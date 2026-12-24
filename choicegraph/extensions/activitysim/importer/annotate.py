@@ -21,6 +21,7 @@ from __future__ import annotations
 import ast
 import copy
 import re
+from collections.abc import Collection
 from dataclasses import dataclass, field
 
 from . import spec as imp
@@ -162,22 +163,16 @@ class _Annot(imp._Translate):
             raise imp.ImportError_(f"{table}.{name} from {self.table}")
         if not self.state.discover(table, name):
             raise imp.ImportError_(f"unknown column {table}.{name}")
-        owner: ast.expr = ast.Name(link.split(".")[0], ast.Load())
-        for part in link.split(".")[1:]:  # a link of a link: person.household
-            owner = ast.Attribute(owner, part, ast.Load())
-        return ast.Attribute(owner, self.state.rename(table, name), ast.Load())
+        return _link(link, self.state.rename(table, name))
 
     def _parent_column(self, name: str) -> ast.AST | None:
         """A column of a table this one links to (a tour's person, the person's household), as ActivitySim's
         merged choosers (tours_merged) hold it: person.age, person.household.auto_ownership."""
         if name in self.state.accessibility and self.table in ("tours", "trips"):  # the person's home zone's
-            return ast.parse(f"person.household.home_zone_id.{name}", mode="eval").body
+            return _link("person.household.home_zone_id", name)
         for (child, parent), link in PARENTS.items():
             if child == self.table and parent != "zones" and name in self.state.columns.get(parent, set()):
-                owner: ast.expr = ast.Name(link.split(".")[0], ast.Load())
-                for part in link.split(".")[1:]:
-                    owner = ast.Attribute(owner, part, ast.Load())
-                return ast.Attribute(owner, self.state.rename(parent, name), ast.Load())
+                return _link(link, self.state.rename(parent, name))
         return None
 
     def _in(self, table: str) -> "_Annot":
@@ -209,8 +204,8 @@ class _Annot(imp._Translate):
         text = ast.unparse(node)
         if isinstance(f, ast.Attribute) and f.attr == "astype":
             return imp._as_type(self.visit(f.value), node)
-        if isinstance(f, ast.Attribute) and f.attr == "isin" and self._zones_where(node.args[0]) is not None:
-            return self.in_zones(f.value, self._zones_where(node.args[0]))
+        if isinstance(f, ast.Attribute) and f.attr == "isin" and (cond := self._zones_where(node.args[0])) is not None:
+            return self.in_zones(f.value, cond)
         if isinstance(f, ast.Name) and f.id == "other_than":
             return self.other_than(node)
         if isinstance(f, ast.Name) and f.id in ("reindex", "reindex_i"):
@@ -302,17 +297,16 @@ class _Annot(imp._Translate):
             raise imp.ImportError_(f"other_than over {ast.unparse(key)}")
         test = self.visit(cond)
         name = self.state.aggregate("households", "n", test)
-        parent = ast.Attribute(ast.Name("household", ast.Load()), name, ast.Load())
-        return ast.Compare(ast.BinOp(parent, ast.Sub(), test), [ast.Gt()], [ast.Constant(0)])
+        return ast.Compare(ast.BinOp(_link("household", name), ast.Sub(), test), [ast.Gt()], [ast.Constant(0)])
 
     def reindex(self, node):
         src, key = node.args
-        if self.table == "tours" and isinstance(src, ast.Call) and self._person_participants(src) is not None:
-            return self._person_participants(src)
+        if self.table == "tours" and (count := self._person_participants(src)) is not None:
+            return count
         if self.table in ("tours", "trips") and isinstance(src, ast.Call):
             return self.counted_for_owner(src)
-        if self.table == "persons" and isinstance(src, ast.Call) and self._household_tours(src) is not None:
-            return self._household_tours(src)
+        if self.table == "persons" and (count := self._household_tours(src)) is not None:
+            return count
         if not isinstance(src, ast.Attribute):
             raise imp.ImportError_(f"reindex of {ast.unparse(src)}")
         table, col = self._table(src.value), src.attr
@@ -342,74 +336,31 @@ class _Annot(imp._Translate):
         """reindex_i(joint_tour_participants.groupby('person_id').size(), joint_tours.person_id), and the same for
         _PARTICIPANTS[cond] (participants merged with their tour): a column of the person that counts the joint
         tours they go on, as the tour's person's column."""
-        f = src.func
-        if not (
-            isinstance(f, ast.Attribute)
-            and f.attr == "size"
-            and isinstance(f.value, ast.Call)
-            and isinstance(f.value.func, ast.Attribute)
-            and f.value.func.attr == "groupby"
-            and ast.unparse(f.value.args[0]) == "'person_id'"
-        ):
+        sets = self.state.participant_sets
+        g = _groups(src)
+        if g is None or (g.how, g.by) != ("size", "'person_id'") or g.name not in {"joint_tour_participants", *sets}:
             return None
-        source = f.value.func.value
-        cond = None
-        if isinstance(source, ast.Subscript):
-            cond, source = source.slice, source.value
-        if not (
-            isinstance(source, ast.Name)
-            and (source.id == "joint_tour_participants" or source.id in self.state.participant_sets)
-        ):
-            return None
-
-        class Plain(ast.NodeTransformer):  # _PARTICIPANTS.tour_type is the participant's tour's
-            def visit_Name(self, node):
-                return ast.Name("participants", ast.Load()) if node.id in self.names else node
-
-            names = set(self.state.participant_sets)
-
-        test = (
-            self._in("joint_tour_participants").visit(Plain().visit(copy.deepcopy(cond))) if cond is not None else None
-        )
-        col = self.state.aggregate("persons", "n_joint", test, over="joint_tours")
-        return ast.Attribute(ast.Name("person", ast.Load()), col, ast.Load())
+        test = None
+        if g.cond is not None:  # _PARTICIPANTS.tour_type is the participant's tour's
+            test = self._in("joint_tour_participants").visit(_as_table(g.cond, sets, "participants"))
+        return _link("person", self.state.aggregate("persons", "n_joint", test, over="joint_tours"))
 
     def _household_tours(self, src) -> ast.AST | None:
         """reindex(SET[cond].groupby('household_id').size(), persons.household_id): the household's count of the
         tours of SET (a _X = tours[cond] temp) that hold cond, as a household column (the sum of its persons' counts)."""
-        f = src.func
-        if not (
-            isinstance(f, ast.Attribute)
-            and f.attr == "size"
-            and isinstance(f.value, ast.Call)
-            and isinstance(f.value.func, ast.Attribute)
-            and f.value.func.attr == "groupby"
-            and ast.unparse(f.value.args[0]) == "'household_id'"
-        ):
+        sets = self.state.subsets
+        g = _groups(src)
+        if g is None or (g.how, g.by) != ("size", "'household_id'") or g.name not in sets:
             return None
-        source = f.value.func.value
-        conds: list[ast.expr] = []
-        if isinstance(source, ast.Subscript):
-            conds.append(source.slice)
-            source = source.value
-        if not (isinstance(source, ast.Name) and source.id in self.state.subsets):
-            return None
-        conds.insert(0, self.state.subsets[source.id])
-
-        class Plain(ast.NodeTransformer):  # SET.tour_type is tours.tour_type
-            def visit_Name(self, node):
-                return ast.Name("tours", ast.Load()) if node.id in self.names else node
-
-            names = set(self.state.subsets)
-
         tours = self._in("tours")
-        parts = [tours.visit(Plain().visit(copy.deepcopy(c))) for c in conds]
-        cond = parts[0]
-        for more in parts[1:]:
-            cond = ast.BoolOp(ast.And(), [cond, more])
-        col = self.state.aggregate("persons", "n", cond, over="tours")
-        total = self.state.aggregate("households", "n", ast.Name(col, ast.Load()), fn="sum")
-        return ast.Attribute(ast.Name("household", ast.Load()), total, ast.Load())
+        cond = tours.visit(_as_table(sets[g.name], sets, "tours"))
+        if g.cond is not None:
+            cond = ast.BoolOp(ast.And(), [cond, tours.visit(_as_table(g.cond, sets, "tours"))])
+        return _link("household", self._household_sum(self.state.aggregate("persons", "n", cond, over="tours")))
+
+    def _household_sum(self, column: str) -> str:
+        """The household column that adds up a count of its persons."""
+        return self.state.aggregate("households", "n", ast.Name(column, ast.Load()), fn="sum")
 
     def visit_Subscript(self, node):
         """od_skims['DIST'] and od_skims[('SOV_TIME', 'MD')] in a prepare column: the value from the zones that
@@ -480,33 +431,18 @@ class _Annot(imp._Translate):
         f = src.func
         if isinstance(f, ast.Name) and f.id in self.state.lambdas:
             cond = self._in(self.state.lambdas[f.id]).visit(ast.parse(self.state.query_of(f.id, src), mode="eval").body)
-            col = self.state.aggregate("households", "n", cond)
-            return ast.Attribute(
-                ast.Attribute(ast.Name("person", ast.Load()), "household", ast.Load()), col, ast.Load()
-            )
-        if (
-            self.table == "tours"
-            and isinstance(f, ast.Attribute)
-            and f.attr == "size"
-            and isinstance(f.value, ast.Call)
-            and isinstance(f.value.func, ast.Attribute)
-            and f.value.func.attr == "groupby"
-            and ast.unparse(f.value.args[0]) in ("'person_id'", "'household_id'")
-        ):
-            by_household = ast.unparse(f.value.args[0]) == "'household_id'"
-            source = f.value.func.value
-            if isinstance(source, ast.Subscript):  # the count is a column of the person: no preprocessor column in it
-                cond = self._inline(self.visit(source.slice))
-                col = self.state.aggregate("persons", "n", cond, over="tours")
-            elif isinstance(source, ast.Name) and source.id == "df":
-                col = self.state.aggregate("persons", "n", ast.Constant(True), over="tours")
-            else:
-                raise imp.ImportError_(f"size of {ast.unparse(source)}")
-            if by_household:  # a household's tours: the sum of its persons' counts
-                total = self.state.aggregate("households", "n", ast.Name(col, ast.Load()), fn="sum")
-                return ast.parse(f"person.household.{total}", mode="eval").body
-            return ast.Attribute(ast.Name("person", ast.Load()), col, ast.Load())
-        raise imp.ImportError_(f"reindex of {ast.unparse(src)}")
+            return _link("person.household", self.state.aggregate("households", "n", cond))
+        g = _groups(src)
+        if self.table != "tours" or g is None or g.how != "size" or g.by not in ("'person_id'", "'household_id'"):
+            raise imp.ImportError_(f"reindex of {ast.unparse(src)}")
+        if g.cond is not None:  # the count is a column of the person: no preprocessor column in it
+            cond = self._inline(self.visit(g.cond))
+        elif g.name == "df":
+            cond = ast.Constant(True)
+        else:
+            raise imp.ImportError_(f"size of {ast.unparse(g.source)}")
+        col = self.state.aggregate("persons", "n", cond, over="tours")
+        return _link("person", col) if g.by == "'person_id'" else _link("person.household", self._household_sum(col))
 
     def counted(self, node, name: str):
         """_PERSON_COUNT('16 <= age', persons, households) and _PERSON_TOUR_COUNT(query, persons, tours)."""
@@ -528,30 +464,23 @@ class _Annot(imp._Translate):
 
     def grouped(self, node):
         """x.groupby(persons.household_id).sum() or tours[cond].groupby('person_id').size()."""
-        f = node.func
-        by = f.value
-        if not (isinstance(by, ast.Call) and isinstance(by.func, ast.Attribute) and by.func.attr == "groupby"):
+        g = _groups(node)
+        if g is None:
             raise imp.ImportError_(f"call {ast.unparse(node)}")
         child = CHILDREN.get(self.table)
         if child is None:
             raise imp.ImportError_(f"groupby from {self.table}")
         sub = self._in(child[0])
-        source = by.func.value
         name = ast.Name(child[1], ast.Load())
-        if (
-            f.attr == "size"
-            and isinstance(source_name(by.func.value), str)
-            and source_name(by.func.value) == "joint_tour_participants"
-        ):
+        if g.how == "sum":
+            return imp._call("sum", name, sub.visit(g.source))
+        if g.cond is not None:
+            return imp._call("count", name, sub.visit(g.cond))
+        if g.name == "joint_tour_participants":
             return imp._call("count", ast.Name("joint_tours", ast.Load()))
-        if f.attr == "size":
-            cond = None
-            if isinstance(source, ast.Subscript):  # tours[cond]
-                cond = sub.visit(source.slice)
-            elif not (isinstance(source, ast.Name) and source.id in ("tours", "persons")):
-                raise imp.ImportError_(f"size of {ast.unparse(source)}")
-            return imp._call("count", name, cond) if cond is not None else imp._call("count", name)
-        return imp._call("sum", name, sub.visit(source))
+        if g.name not in ("tours", "persons"):
+            raise imp.ImportError_(f"size of {ast.unparse(g.source)}")
+        return imp._call("count", name)
 
     def skim(self, node):
         a, b, which = node.args
@@ -598,8 +527,42 @@ class _Annot(imp._Translate):
         return imp._mapped(x, mapping, self.BLANK)
 
 
-def source_name(node) -> str | None:
-    return node.id if isinstance(node, ast.Name) else None
+@dataclass
+class _Groups:
+    """x.groupby(key).size() or .sum(), where x may be table[cond]."""
+
+    source: ast.expr  # x
+    name: str | None  # the table's name, when x is a table or a table[cond]
+    cond: ast.expr | None
+    by: str  # the key's text: 'person_id' in its quotes, persons.household_id
+    how: str  # size or sum
+
+
+def _groups(node: ast.expr) -> _Groups | None:
+    match node:
+        case ast.Call(
+            func=ast.Attribute(
+                attr="size" | "sum" as how,
+                value=ast.Call(func=ast.Attribute(attr="groupby", value=source), args=[key, *_]),
+            )
+        ):
+            table, cond = (source.value, source.slice) if isinstance(source, ast.Subscript) else (source, None)
+            return _Groups(source, table.id if isinstance(table, ast.Name) else None, cond, ast.unparse(key), how)
+    return None
+
+
+def _as_table(tree: ast.expr, names: Collection[str], table: str) -> ast.expr:
+    """tree with each of these names (_JOINT_TOURS = tours[cond]) read as the table its rows are of."""
+    tree = copy.deepcopy(tree)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id in names:
+            node.id = table
+    return tree
+
+
+def _link(path: str, column: str) -> ast.expr:
+    """A column read through a link, or a link of a link: person.household.income."""
+    return ast.parse(f"{path}.{column}", mode="eval").body
 
 
 def _value(node, state: "State"):
