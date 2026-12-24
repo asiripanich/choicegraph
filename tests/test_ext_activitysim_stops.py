@@ -4,6 +4,7 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.graph import describe
 from choicegraph.errors import SpecError
 
 ENTITIES = """
@@ -105,6 +106,19 @@ def test_failed_stops_need_a_failed_column(tmp_path):
 def test_with_names_round_leg_and_next(tmp_path):
     with pytest.raises(SpecError, match="with: takes round"):
         choicegraph.open(make(tmp_path, with_="{round: trip_num}")).simulate()
+
+
+def test_lint_says_which_columns_the_settings_name_are_not_there(tmp_path):
+    root = make(tmp_path, with_="{round: trip_nm, leg: [tour, half], next: origin}")
+    package = root / "packages" / "travel" / "package.yaml"
+    assert [p.partition("with: ")[2] for p in describe(root).problems] == [
+        "names trips.half, which trips does not declare and no step makes",
+        "names trips.trip_nm, which trips does not declare and no step makes",
+    ]
+    made = "steps:\n  - python: steps.halves\n    reads: [trips]\n    writes: [trips.half, trips.trip_nm]\n"
+    package.write_text(package.read_text().replace("steps:\n", made))
+    (package.parent / "steps.py").write_text("def halves(step):\n    pass\n")
+    assert not describe(root).problems
 
 
 def test_stops_keep_the_margin_of_error_term_choices(tmp_path):

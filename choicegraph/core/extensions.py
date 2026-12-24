@@ -162,8 +162,8 @@ class Kind:
 
     `writes(model, options)` and `reads(model, options)` list what the kind touches besides its spec and its choice, as a
     python step's writes: and reads: do (`["trips", "tours.stops"]`: `trips` for new rows of it); lint, the graph
-    and key numbering use them. `plain` says the kind makes one plain choice per chooser, so `cg.model` may compute
-    utilities for it alone.
+    and key numbering use them. Lint reports a column in `reads` that a setting names and no table has. `plain` says the
+    kind makes one plain choice per chooser, so `cg.model` may compute utilities for it alone.
 
     `call_inputs(call, shadow)` is for a plain kind that adds terms to the project's spec when it
     runs (shadow prices): it returns the extra keyword arguments `cg.model` binds the
@@ -247,8 +247,8 @@ class ExtensionStep:
     file up in the package, None when it has none); `reads(options)` and `writes(options)` return
     what a python step lists under reads: and writes:, from those settings.
 
-    A step that writes files for the households it runs on (the tables of a run) gives `join`: a run in blocks then
-    runs the step in every block, on that block's households, and the combine phase calls
+    A step that writes files (to `step.outputs`) for the households it runs on (the tables of a run) gives `join`: a
+    run in blocks then runs the step in every block, on that block's households, and the combine phase calls
     `join(options, saves, folder, partitioned, package)` with the blocks' save folders in block order, the run's
     folder, the tables that blocks divide and the name of the package the step is in, so the blocks' files become the run's. `check(options, decl,
     known)` returns what lint reports about the names in the settings (known(table): the columns the table has).

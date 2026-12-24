@@ -280,6 +280,16 @@ class ModelStep(StepDecl):
             if c.reads:
                 detail.append(f"then {opts['then']} reads " + ", ".join(sorted(c.reads)))
 
+    def check_settings(self, checks: StepChecks) -> list[str]:
+        """The columns that its kind reads because a setting names them are declared, or made by a step or the model's
+        prepare:. The others the kind looks for itself, and may do without."""
+        read = {} if checks.says is None else checks.says.read_columns
+        return [
+            f"with: names {table}.{column}, which {table} does not declare and no step makes"
+            for table, columns in sorted(read.items())
+            for column in sorted((columns & checks.named) - checks.known(table))
+        ]
+
     def _describe_extension(self, checks: StepChecks, model: ExtensionModel) -> tuple[list[str], set[Ref]]:
         """A spec an extension reads, run through one of its kinds: the lines of its box, and what its specs name."""
         where, chooser, tables = checks.where, model.choosers, checks.decl.entities

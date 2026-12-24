@@ -200,6 +200,11 @@ class StepChecks:
     def where(self) -> str:
         return f"{self.pkg.name}.steps[{self.i}]"
 
+    @property
+    def named(self) -> set[str]:
+        """Every value in the step's with:, as text: what its settings may name."""
+        return {str(v) for v in _leaves(self.step.options.get("with"))}
+
     def known(self, table: str) -> set[str]:
         """The columns of a table: declared, or made by a step."""
         return known(self.decl, self.made, table) | self.own.get(table, set())
@@ -237,8 +242,7 @@ class StepChecks:
         self.report(*problems)
         # a step that reads the choice log reads the models its code or its with: options name
         s = self.code
-        named = {str(v) for v in _leaves(step.options.get("with"))} | s.strings
-        self.touch(c, named & self.made.get(MODELS, set()))
+        self.touch(c, (self.named | s.strings) & self.made.get(MODELS, set()))
         for name in sorted(c.reads):
             if name in self.decl.entities:
                 self.g.edge(table_id(name), self.sid, "uses", "reads")
