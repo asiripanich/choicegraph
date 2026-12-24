@@ -55,7 +55,7 @@ from ..tables.matrices import OD_MATRICES, OdMatrices, sum_trips
 from ..packages.phases import COMBINE, ONCE, InBlocks
 from ..choices.reasons import logging_reasons
 from ..choices.skip import skipping
-from .step_checks import MODELS
+from .step_checks import BAD_SPEC, MODELS
 from .team import OD_SUM
 
 # the way out for a python step that reads a divided table and changes nothing or writes a whole table
@@ -91,9 +91,23 @@ class ModelStep(StepDecl):
     def label(self) -> str:
         return self.spec_key[2] or Path(self.target).stem
 
+    @property
+    def as_column(self) -> tuple[str, str | None] | None:
+        """The column that as: makes of the choice, and the label of the alternative it says yes to where as: gives one
+        (as: {no_cars: 0})."""
+        says = self.options.get("as")
+        if says is None:
+            return None
+        column, label = (says, None) if isinstance(says, str) else next(iter(says.items()))
+        return column, None if label is None else str(label)
+
     def load(self) -> Any:
         """The model of its spec, not compiled."""
         return load_model(*self.spec_key, folders=self.folders)
+
+    def spec_files(self) -> list[Path]:
+        """Its spec and the specs it names, and those that they name."""
+        return with_named_specs(self.target, self.folders)
 
     def files(self, models: Models) -> list[Path]:
         pkg = models.declarations.packages[self.package]
@@ -158,9 +172,8 @@ class ModelStep(StepDecl):
         if "then" in self.options:
             checks.read_code(self.options["then"])
         super().before(checks)
-        if "as" in self.options:
-            spec = self.options["as"]
-            checks.made.setdefault("*", set()).add(spec if isinstance(spec, str) else next(iter(spec)))
+        if self.as_column is not None:
+            checks.made.setdefault("*", set()).add(self.as_column[0])
         if "kind" in self.options:
             checks.says = self._kind_says(checks)
             for table, columns in checks.says.columns.items():
@@ -172,7 +185,7 @@ class ModelStep(StepDecl):
         try:
             find_kind(self.options["kind"])
             self.load()
-        except (SpecError, OSError, KeyError, TypeError, ValueError):
+        except BAD_SPEC:
             return Contract(checks.where)
         try:
             says, problems = self.of_kind(checks.decl, checks.where)
@@ -187,12 +200,12 @@ class ModelStep(StepDecl):
         g, decl, t, where = checks.g, checks.decl, checks.touched, checks.where
         try:
             model = self.load()
-        except (SpecError, OSError, KeyError, TypeError, ValueError) as exc:
+        except BAD_SPEC as exc:
             checks.box("model", self.label, [f"cannot load: {exc}"])
             g.not_loaded.append(self.label)
             checks.report(f"{where}: {exc}")
             return
-        g.spec_files[checks.sid] = with_named_specs(self.target, self.folders)
+        g.spec_files[checks.sid] = self.spec_files()
         name = getattr(model, "name", None) or model.spec.name
         checks.made.setdefault(MODELS, set()).add(name)  # for od_matrices mode:
         overlay_constants(model, g.constants)
@@ -226,7 +239,7 @@ class ModelStep(StepDecl):
         if chooser not in decl.entities:
             checks.report(f"{where} {spec.name}: chooser {chooser!r} is not a declared entity")
 
-        opts = self.options
+        opts, column = self.options, self.as_column
         if "use" in opts:
             detail.insert(1, f"use: {opts['use']}")
             if opts["choosers"] != chooser:
@@ -234,10 +247,9 @@ class ModelStep(StepDecl):
                     f"{where} {spec.name}: {opts['use']} is chosen by {opts['choosers']}, "
                     f"but the spec has {chooser} choosing"
                 )
-        if "as" in opts:
-            a = opts["as"]
-            t.write(chooser, [a] if isinstance(a, str) else a)
-            detail.append(f"as: {a}" if isinstance(a, str) else "as: " + ", ".join(f"{k} = {v}" for k, v in a.items()))
+        if column is not None:
+            t.write(chooser, [column[0]])
+            detail.append("as: " + " = ".join(filter(None, column)))
         if "link" in opts:
             detail.append(f"link: {opts['link']}")
         if "then" in opts:
@@ -257,11 +269,9 @@ class ModelStep(StepDecl):
         for ref in model.measures if isinstance(model, EntityChoice) else ():
             g.edge(measure_id(ref.measure), checks.sid, "reads", ref.measure.split(".")[-1])
         if any(r.ns in SKIM_NS for r in refs):
-            g.add_skims()
-            g.edge("skims", checks.sid, "skims")
-        if "as" in opts:
-            a = opts["as"]
-            g.edge(checks.sid, table_id(chooser), "writes", a if isinstance(a, str) else next(iter(a)), dashed=True)
+            g.draw_skims(checks.sid)
+        if column is not None:
+            g.edge(checks.sid, table_id(chooser), "writes", column[0], dashed=True)
         if checks.says is not None:
             if not chooses:
                 detail[0] = f"works out {chooser} columns; nothing is chosen"
@@ -281,7 +291,7 @@ class ModelStep(StepDecl):
                 g.edge(checks.sid, table_id(link.source), "writes", link.name, dashed=True)
                 t.write(link.source, [link.name])
         if "then" in opts:
-            c = checks.draw_names(self)
+            c = checks.draw_names()
             if c.reads:
                 detail.append(f"then {opts['then']} reads " + ", ".join(sorted(c.reads)))
 
@@ -453,14 +463,14 @@ class ModelStep(StepDecl):
         project = ctx.project
         ctx.record(result)
         project.results[result.model] = result.summary()
-        if "as" in self.options:
-            self._as_column(ctx, result)
+        if self.as_column is not None:
+            self._keep_column(ctx, result, *self.as_column)
         if "link" in self.options:
             self._move(ctx, result)
         if "then" in self.options:
             ctx.package.function(self.options["then"])(replace(ctx, contract=project._contract(self)), result)
 
-    def _as_column(self, ctx: StepContext, result: ChoiceResult) -> None:
+    def _keep_column(self, ctx: StepContext, result: ChoiceResult, column: str, label: str | None) -> None:
         """as: makes the choice a column of its choosers."""
         project = ctx.project
         if ctx.mode != "micro":
@@ -468,9 +478,6 @@ class ModelStep(StepDecl):
                 f"{result.model}: 'as:' makes a column, which needs one choice per chooser "
                 f"(micro mode); read log.view() for fractional runs"
             )
-        spec = self.options["as"]
-        column, label = (spec, None) if isinstance(spec, str) else next(iter(spec.items()))
-        label = None if label is None else str(label)  # as: {cars: 0} names alternative 0
         if label is not None and label not in (result.labels or []):
             raise SpecError(f"{result.model}: 'as: {{{column}: {label}}}' names an option the model does not have")
         e = project.declarations.entities[result.chooser]
@@ -537,10 +544,10 @@ class PythonStep(StepDecl):
         super().before(checks)
 
     def describe(self, checks: StepChecks) -> None:
-        g, code = checks.g, checks.code
+        code = checks.code
         detail = [self.options.get("description") or code.doc or "python step"]
         checks.box("python", self.label, detail)
-        c = checks.draw_names(self)
+        c = checks.draw_names()
         if code.params and code.params[0] in checks.decl.entities:  # a table step
             for p in code.params:
                 if p not in c.reads:
@@ -563,8 +570,7 @@ class PythonStep(StepDecl):
                 )
         if declared:
             detail.append("skims " + ", ".join(declared))
-            g.add_skims()
-            g.edge("skims", checks.sid, "skims", ", ".join(declared))
+            checks.g.draw_skims(checks.sid, ", ".join(declared))
 
     def _divided(self, c: Contract, partitioned: frozenset[str]) -> tuple[str, str]:
         """The tables it reads that blocks divide between them, and what it writes that every block holds whole."""
@@ -756,7 +762,13 @@ class MatricesStep(StepDecl):
 
     def sum_blocks(self, project: Project, saves: list[Path]) -> None:
         shares = [OdMatrices.load(p / "sums" / f"{self.target}.npz") for p in saves]
-        project._keep_matrices(self, shares[0].added(shares[1:]))
+        self._keep(project, shares[0].added(shares[1:]))
+
+    def _keep(self, project: Project, raw: OdMatrices) -> None:
+        """Hand the project the matrices, once every household's trips are added up: scaled by the share of households
+        sampled, so that they hold everyone's trips."""
+        rate = project.sample_rate(self.options["from"]) if self.options["expand"] else 1.0
+        project._keep_matrices(self.target, raw if rate == 1.0 else raw.scaled(1 / rate))
 
     def describe(self, checks: StepChecks) -> None:
         decl, t, o = checks.decl, checks.touched, self.options
@@ -781,9 +793,7 @@ class MatricesStep(StepDecl):
         named = [o.get("mode_column"), o.get("weight"), *(c.get("where") for c in o["classes"].values())]
         cols = list(dict.fromkeys([legs[0][0], legs[0][1], *periods, *filter(None, named)]))
         t.read(table, [decl.entities[table].key, *cols])
-        for col in cols:
-            if col not in checks.known(table):
-                checks.report(f"{where}: reads {table}.{col}, which {table} does not declare and no earlier step makes")
+        checks.check_columns(where, table, cols)
         if o.get("mode") and o["mode"] not in checks.made.get(MODELS, set()):
             checks.report(f"{where}: mode: {o['mode']!r} is not a model that runs before it")
 
@@ -818,7 +828,7 @@ class MatricesStep(StepDecl):
             whole=None if large is None else (np.asarray(skims.whole.zone_ids), large),
         )
         raw = project._team.sum(f"{OD_SUM}{self.target}", raw)  # every block's households
-        project._keep_matrices(self, raw)
+        self._keep(project, raw)
 
 
 def _submodels(compiled: Any) -> Iterator[ChoiceModel]:

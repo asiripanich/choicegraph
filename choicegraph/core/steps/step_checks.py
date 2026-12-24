@@ -9,11 +9,15 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import polars as pl
+
 from ..._near import near
+from ...engine import load_coefficients
 from ...errors import SpecError
 from ...spec import ChoiceModel
 from ...spec_tree import SKIM_NS, Ref
@@ -42,6 +46,7 @@ _WRITES = {
     "new_keys": "add",
 }
 _LINKS = {"link": "link", "unlink": "unlink"}
+BAD_SPEC = (SpecError, OSError, KeyError, TypeError, ValueError)  # what a spec that does not load raises
 MODELS = "@models"  # made[MODELS]: names of the models that run before a step
 UNAVAILABLE_AT = -999.0  # a coefficient at or below this reads as ActivitySim's way to mark an alternative unavailable
 
@@ -205,6 +210,11 @@ class StepChecks:
     def report(self, *problems: str) -> None:
         self.g.report(*problems)
 
+    def _line(self, text: str) -> str:
+        """`file:line: ` of the first line of the step's specs that names `text`, for the start of a message, or ''."""
+        at = read_at(text, self.g.spec_files.get(self.sid, ()))
+        return f"{at}: " if at else ""
+
     def box(self, kind: str, label: str, detail: list[str]) -> None:
         """The step's box in the graph; lines added to `detail` afterwards show in it too."""
         self.g.add(self.sid, kind, label, self.pkg.name, self.i + 1, detail)
@@ -228,10 +238,10 @@ class StepChecks:
                     f"{self.where}: {formula!r} reads c.{name}, which constants.yaml does not have{self.g.constants.near(name)}"
                 )
 
-    def draw_names(self, step: StepDecl) -> Contract:
+    def draw_names(self) -> Contract:
         """Edges for what a python step or a then: hook names under reads: and writes:, and
         problems where its names don't fit the declarations or its code touches more."""
-        c, problems = step.contract(self.decl, self.where)
+        c, problems = self.step.contract(self.decl, self.where)
         self.report(*problems)
         # a step that reads the choice log reads the models its code or its with: options name
         s = self.code
@@ -245,10 +255,8 @@ class StepChecks:
                 maker = next((n.id for n in self.g.nodes.values() if n.kind == "python" and n.label == name), None)
                 if maker is not None:
                     self.g.edge(maker, self.sid, "uses", "matrices")
-        for ent, cols in sorted(c.read_columns.items()):  # a column read by name is declared or made before the step
-            known = self.known(ent)
-            for col in sorted(cols - known):
-                self.report(f"{c.where}: reads {ent}.{col}, which {ent} does not declare and no earlier step makes")
+        for ent, cols in sorted(c.read_columns.items()):
+            self.check_columns(c.where, ent, sorted(cols))
         self.draw_writes(c)
 
         # what the code touches (read with ast), against what the step names
@@ -278,6 +286,13 @@ class StepChecks:
             miss("records choices (log)")
         return c
 
+    def check_columns(self, where: str, table: str, columns: Iterable[str]) -> None:
+        """A column that a step's settings name is declared, or made before the step."""
+        known = self.known(table)
+        for col in columns:
+            if col not in known:
+                self.report(f"{where}: reads {table}.{col}, which {table} does not declare and no earlier step makes")
+
     def draw_writes(self, c: Contract) -> list[str]:
         """Edges for what a step says it writes; the names it writes, a table's together, for the step's box."""
         held: dict[str, set[str]] = {ent: set(cols) for ent, cols in c.columns.items()}  # table -> columns and links
@@ -293,8 +308,7 @@ class StepChecks:
         for m in sorted(c.measures):
             self.g.edge(self.sid, measure_id(m), "publishes", "publishes")
         if c.skims:  # a skim version: the models after it read these
-            self.g.add_skims()
-            self.g.edge(self.sid, "skims", "writes", ", ".join(sorted(c.skims)), dashed=True)
+            self.g.draw_skims(self.sid, ", ".join(sorted(c.skims)), writes=True)
         return names
 
     def touch(self, c: Contract, models: set[str] | None = None) -> None:
@@ -334,7 +348,7 @@ class StepChecks:
                 continue
             try:
                 sub = load_logsum_spec(model, name)
-            except (SpecError, OSError, KeyError, TypeError, ValueError) as exc:
+            except BAD_SPEC as exc:
                 self.report(f"{where} {model.name}: logsums: {name}: {exc}")
                 continue
             detail.append(f"logsum of {name}")
@@ -385,13 +399,9 @@ class StepChecks:
         meant to be that low stays as it is; the note only points."""
         if not model.coefficients:
             return
-        import polars as pl
-
-        from ...engine import load_coefficients
-
         try:
             table = load_coefficients(model.coefficients)
-        except (SpecError, OSError, KeyError, TypeError, ValueError, pl.exceptions.PolarsError):
+        except (*BAD_SPEC, pl.exceptions.PolarsError):
             return  # reported where the model is compiled
         used = model.parameter_names()
         low = table.filter(pl.col("name").is_in(used) & (pl.col("value") <= UNAVAILABLE_AT))
@@ -433,7 +443,7 @@ class StepChecks:
             return
         try:
             sub = load_sample_spec(model)
-        except (SpecError, OSError, KeyError, TypeError, ValueError) as exc:
+        except BAD_SPEC as exc:
             self.report(f"{self.where} {model.name}: sample: {exc}")
             return
         detail.append(f"draws {model.sample.size} {model.alternatives_from} from {sub.name}")
@@ -459,9 +469,8 @@ class StepChecks:
                 *[f"{self.where} {model.name}: prepare {n} {p}" for p in self.decl.unknown_codes(chooser, tree)]
             )
             for name in sorted(cexpr.names(tree) - known):
-                line = read_at(name, self.g.spec_files.get(self.sid, ()))
                 self.report(
-                    f"{self.where} {model.name}: {line + ': ' if line else ''}prepare {n} reads {name!r}, "
+                    f"{self.where} {model.name}: {self._line(name)}prepare {n} reads {name!r}, "
                     f"which {chooser} does not declare{near(name, known)}"
                 )
             for path in sorted(cexpr.paths(tree)):
@@ -483,9 +492,8 @@ class StepChecks:
         self.touched.read(entity, names)
         known = self.known(entity)
         for n in sorted(names - known):
-            line = read_at(n, self.g.spec_files.get(self.sid, ()))
             self.report(
-                f"{self.where} {model}: {line + ': ' if line else ''}reads {role} attribute {n!r}, which {entity} does not "
+                f"{self.where} {model}: {self._line(n)}reads {role} attribute {n!r}, which {entity} does not "
                 f"declare and no earlier step makes{near(n, known)}"
             )
 
@@ -535,19 +543,16 @@ class StepChecks:
             if entity is None and r.ns in SKIM_NS:
                 self.touched.read("skims", [r.skim])
             elif entity is None and r.ns not in ("alt", *GIVEN_NS) and model.choosers in self.decl.entities:
-                line = read_at(str(r), self.g.spec_files.get(self.sid, ()))
                 self.report(
-                    f"{where} {model.name}: {line + ': ' if line else ''}reads {r}, but "
-                    f"{self._no_link(model.choosers, r)}"
+                    f"{where} {model.name}: {self._line(str(r))}reads {r}, but {self._no_link(model.choosers, r)}"
                 )
             if entity is None or entity not in self.decl.entities:
                 continue
             self.touched.read(entity, [r.name])
             known = self.known(entity)
             if r.name not in known:
-                line = read_at(str(r), self.g.spec_files.get(self.sid, ()))
                 self.report(
-                    f"{where} {model.name}: {line + ': ' if line else ''}reads {r.ns}.{r.name}, "
+                    f"{where} {model.name}: {self._line(str(r))}reads {r.ns}.{r.name}, "
                     f"which {entity} does not declare{near(r.name, known)}"
                 )
         self.check_codes(where, model)

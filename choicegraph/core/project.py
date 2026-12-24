@@ -683,16 +683,12 @@ class Project:
         finally:
             self.world, self._held = world, held
 
-    def _keep_matrices(self, step: StepDecl, raw: OdMatrices) -> None:
-        """The matrices of an od_matrices step, once every household's trips are added up: scaled by the share
-        of households sampled, averaged over a loop's iterations, and kept for the steps that read them."""
-        table = step.options["from"]
-        rate = self.sample_rate(table) if step.options["expand"] else 1.0
-        if rate != 1.0:
-            raw = raw.scaled(1 / rate)
+    def _keep_matrices(self, name: str, raw: OdMatrices) -> None:
+        """The matrices an od_matrices step summed: averaged over a loop's iterations, and kept for the steps that read
+        them."""
         if self._loop is not None and not self._loop.block:  # a step of the loop that runs now
             raw = self._loop.add(raw)  # what later steps read: the average over the iterations
-        self._matrices[step.target] = raw
+        self._matrices[name] = raw
 
     def sample_rate(self, entity: str) -> float:
         """The share of all its rows that this run has of an entity: the rate at which the

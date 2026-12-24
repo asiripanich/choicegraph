@@ -21,14 +21,14 @@ right, inputs on the left), so drawing needs no Graphviz and no network. The HTM
 from __future__ import annotations
 
 import json
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from ...errors import SpecError
-from ...spec_files import reuse_loaded_specs, with_named_specs
+from ...spec_files import reuse_loaded_specs
 from ...spec_tree import SKIM_NS
 from ..._near import near
 from ..._yaml import NOT_YAML
@@ -36,9 +36,12 @@ from ...schema import NO_FORM, check
 from ...yaml_lines import shown
 from ..tables import expr as cexpr
 from ..tables.constants import Constants
+from ..settings import coefficient_rows
+from ..settings.options import problems as option_problems
+from ..settings.project_decl import ProjectDecl
 from ..world.catalog import store_folders
 from ..packages.decl import Declarations, PackageDecl
-from ..steps.step_checks import StepChecks, known, read_at, read_code, these
+from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, these
 from ..packages.runplan import DEFAULT_FLOW, RunPlan, make_run_plan
 from ..packages.depends import (
     ALL,
@@ -58,9 +61,6 @@ from ..tables.matrices import OD_MATRICES
 from ..world.model_files import model_files
 from .problems import Problem
 from .unread import missing_files, packages_never_run, unread_rows
-
-if TYPE_CHECKING:
-    from ..settings.project_decl import ProjectDecl
 
 
 @dataclass
@@ -114,8 +114,13 @@ class SystemGraph:
         node = Node(*args, **kw)
         self.nodes.setdefault(node.id, node)
 
-    def add_skims(self) -> None:
+    def draw_skims(self, node: str, label: str = "", writes: bool = False) -> None:
+        """An edge from the skims to a node that reads them, or to the skims from a step that writes them."""
         self.add("skims", "skims", "skims", detail=["level of service by origin, destination and period"])
+        if writes:
+            self.edge(node, "skims", "writes", label, dashed=True)
+        else:
+            self.edge("skims", node, "skims", label)
 
     def edge(self, *args, **kw) -> None:
         e = Edge(*args, **kw)
@@ -173,7 +178,7 @@ def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) 
             found = [r / fname for r in roots if (r / fname).exists()]
             files += [(f, kind) for f in (found if kind == "entities" else found[:1])]
     for pkg in decl.packages.values():
-        files += [(f, "model") for st in pkg.models for f in with_named_specs(st.target, st.folders)]
+        files += [(f, "model") for st in pkg.models for f in st.spec_files()]
         # a step listed by name keeps its settings in its own file, which may hold something else than a spec
         files += [(Path(st.file), "step") for st in pkg.steps if st.folder and st.file]
     seen: set[Path] = set()
@@ -208,7 +213,7 @@ def _models(decl: Declarations) -> list[tuple[Path, Any]]:
         for step in pkg.models:
             try:
                 out.append((Path(step.target), step.load()))
-            except (SpecError, OSError, KeyError, TypeError, ValueError):
+            except BAD_SPEC:
                 continue
     return out
 
@@ -231,9 +236,6 @@ def _describe(
     flow: str | None = None,
     scenario: str | None = None,
 ) -> SystemGraph:
-    from ..settings.options import problems as option_problems
-    from ..settings.project_decl import ProjectDecl
-
     pdecl = ProjectDecl.load(root, config, flow, scenario)
     names = packages or pdecl.packages
     whole = set(names) == set(pdecl.packages)  # some of them alone may lack a table, or leave a constant unread
@@ -291,8 +293,6 @@ def _describe(
 
 def _load(g: SystemGraph, pdecl: ProjectDecl, names: list[str]) -> tuple[Declarations, list[str]]:
     """What the packages declare, and the packages that do not load. Reports what is wrong with their files."""
-    from ..settings import coefficient_rows
-
     decl = Declarations(constants=pdecl.constants)
     failed: dict[str, str] = {}  # the packages that do not load, and why
     for name in names:
@@ -330,8 +330,7 @@ def _draw_tables(g: SystemGraph, decl: Declarations) -> None:
             detail.append("derived from skims: " + ", ".join(used))
         g.add(table_id(e.name), "entity", e.name, detail=detail)
         if used:  # derived columns that read skims (skim(...))
-            g.add_skims()
-            g.edge("skims", table_id(e.name), "skims", ", ".join(used))
+            g.draw_skims(table_id(e.name), ", ".join(used))
     for link in decl.links.values():
         g.edge(
             table_id(link.source),
@@ -497,6 +496,13 @@ def _at_step(problem: Problem, checks: dict[str, StepChecks]) -> Problem:
 def _check_summaries(g: SystemGraph, decl: Declarations, pkg: PackageDecl, made: dict[str, set[str]]) -> None:
     """models/summaries.yaml: its tables are declared, its columns are there after the run
     and its Python functions exist."""
+
+    def check_columns(where: str, table: str, columns: Iterable[str]) -> None:
+        have = known(decl, made, table)
+        for col in columns:
+            if col not in have:
+                g.report(f"{where}: reads {table}.{col}, which {table} does not declare and no step makes")
+
     for s in pkg.summaries.values():
         where = f"{pkg.name}/models/summaries.yaml: summaries.{s.name}"
         for table in s.tables() if s.kind == "python" else [s.table]:
@@ -504,10 +510,7 @@ def _check_summaries(g: SystemGraph, decl: Declarations, pkg: PackageDecl, made:
                 g.report(f"{where}: {table!r} is not a declared table")
         for table in s.tables():  # a python summary that names columns (trips.auto_distance)
             if table in decl.entities:
-                have = known(decl, made, table)
-                for col in sorted(s.wanted(table) or ()):
-                    if col not in have:
-                        g.report(f"{where}: reads {table}.{col}, which {table} does not declare and no step makes")
+                check_columns(where, table, sorted(s.wanted(table) or ()))
         for other in s.summaries:
             if other not in pkg.summaries:
                 g.report(f"{where}: summaries: names {other!r}, which {pkg.name}'s summaries.yaml does not have")
@@ -517,10 +520,7 @@ def _check_summaries(g: SystemGraph, decl: Declarations, pkg: PackageDecl, made:
             if not read_code(pkg, s.function).found:
                 g.report(f"{where}: python function {s.function!r} not found in the package folder")
         elif s.table in decl.entities:
-            have = known(decl, made, s.table)
-            for col in s.columns():
-                if col not in have:
-                    g.report(f"{where}: reads {s.table}.{col}, which {s.table} does not declare and no step makes")
+            check_columns(where, s.table, s.columns())
 
 
 def _summaries_under(pkg: PackageDecl, name: str) -> set[str]:
