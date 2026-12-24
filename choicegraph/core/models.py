@@ -1,16 +1,50 @@
-"""The models of a project's steps, compiled with what the project lays over them."""
+"""The models of a project's model steps, loaded and compiled: each once, when it is first asked for.
+
+    model, compiled = Models(decl, decl.declarations(packages)).of(step)
+
+Compiled is ready to run: it reads the project's constants (c.name), the coefficients with the rows the project
+changes, and the models whose logsums or sample its spec names, compiled in the same way. No table is read, so
+`choicegraph status` asks here without a run.
+"""
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from ..engine import SAMPLE_KEY
 from ..errors import SpecError
 from ..spec import ChoiceModel
 from ..spec_files import load_logsum_spec, load_sample_spec
+from ..yaml_lines import at_file
 from .choice import EntityChoice, ExtensionModel, compile_any, overlay_constants, specs_of
 from .constants import Constants
-from .decl import PackageDecl
+from .decl import Declarations, PackageDecl
+
+if TYPE_CHECKING:
+    from .project_decl import ProjectDecl
+    from .steps import ModelStep
+
+
+class Models:
+    def __init__(self, decl: ProjectDecl, declarations: Declarations):
+        self.decl, self.declarations = decl, declarations
+        self._compiled: dict[tuple[str, str | None, str | None], tuple[Any, Any]] = {}
+
+    def of(self, step: ModelStep) -> tuple[Any, Any]:
+        """The step's model and its compiled form. An error in the spec or its coefficients names the file."""
+        key = step.spec_key
+        if key not in self._compiled:
+            with at_file(step.target):
+                model = step.load()
+                _overlay_coefficients(model, self.declarations.packages[step.package], step.target)
+                overlay_constants(model, self.decl.constants)
+                self._compiled[key] = (model, self.compile(model, step))
+        return self._compiled[key]
+
+    def compile(self, model: ChoiceModel | EntityChoice | ExtensionModel, step: ModelStep) -> Any:
+        """The step's model compiled, or one made from it (a sample of another size)."""
+        return compile_any(model, _logsum_models(model, self.declarations.packages[step.package], self.decl.constants))
 
 
 def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:

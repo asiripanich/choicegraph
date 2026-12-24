@@ -227,7 +227,7 @@ def inventory(project: Project) -> dict[str, Any]:
         inv.walk("project.matrices", key, m)
     inv.walk("project.timetables", "timetables", project._timetables)
     inv.walk("project.chains", "chains", project._chains)
-    inv.walk("project.models", "models", project._models)
+    inv.walk("project.models", "models", project._models._compiled)
     inv.walk("project.log", "log", project.log)
     inv.walk("world.other", "world", w)
     inv.walk("project.other", "project", project)
@@ -328,7 +328,7 @@ def teardown(project: Project, out: Path) -> None:
         ("timetables", project._timetables.clear),
         ("chains", project._chains.clear),
         ("matrices", project._matrices.clear),
-        ("compiled models", project._models.clear),
+        ("compiled models", project._models._compiled.clear),
     ]
     torn: list[dict[str, Any]] = []
     for name, drop in drops:

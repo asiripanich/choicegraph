@@ -52,16 +52,11 @@ from .choice import (
     ChoiceSummary,
     EntityChoice,
     combine,
-    compile_any,
-    overlay_constants,
     noting_all_at_once,
 )
-from . import resume as saved_resume
-from .checkpoints import Writer, link_file
-from .checkpoints import parse as parse_checkpoint
-from . import runs
+from . import resume as saved_resume, runs, state as saved_state
+from .checkpoints import Writer, link_file, parse as parse_checkpoint
 from .layout import OUTPUTS, SKIMS, Layout
-from . import state as saved_state
 from .catalog import build_catalog
 from .contract import Contract
 from .decl import (
@@ -76,7 +71,7 @@ from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
 from .inputs import adapter, load_inputs
 from .model_files import model_files, read_model_files
-from .models import _logsum_models, _overlay_coefficients
+from .models import Models
 from .log import ChoiceLog
 from .matrices import Msa, OdMatrices
 from .progress import Progress, memory
@@ -93,9 +88,15 @@ from .reasons import (
 from .store import World
 from .team import ALONE, Team
 from .summaries import Summary, compute_all
-from .options import FLAGS, KERNELS_OPTION, REASONS_OPTION, SAMPLE_OPTION, STATE_OPTION
-from .options import check as check_options
-from .options import given as given_options
+from .options import (
+    FLAGS,
+    KERNELS_OPTION,
+    REASONS_OPTION,
+    SAMPLE_OPTION,
+    STATE_OPTION,
+    check as check_options,
+    given as given_options,
+)
 from .project_decl import ProjectDecl, parse_kernels
 from .steps import ModelStep, PythonStep
 from .step_context import StepContext, _Prepare, handed, weighted
@@ -162,7 +163,7 @@ class Project:
         )
         self.started = runs.now()
         self._t0 = time.perf_counter()
-        self._models: dict[tuple[str, str | None, str | None], tuple] = {}
+        self._models = Models(decl, self.declarations)
         self._key_makers: dict[str, list[StepDecl]] = {}  # entity -> the steps that may add its rows (key_maker)
         self._views: dict[
             str, dict[str, tuple]
@@ -172,7 +173,7 @@ class Project:
         self._extra: dict[str, pl.DataFrame] = {}  # entity -> columns python steps attached
         self._ran: list[str] = []  # the packages run so far, for the summaries
         self._made: dict[str, saved_resume.Made] = {}  # step -> what it was made of when it ran (core.resume)
-        self._declared = saved_resume.declared_files(self)
+        self._declared = saved_resume.declared_files(self._models)
         self._timetables: dict[tuple, Timetable] = {}  # (owner entity, alternatives) -> windows (sequence models)
         self._chains: dict[tuple, Chain] = {}  # (choosers, previous_by, alternatives) -> last choice per chain
         self.results: dict[str, ChoiceSummary] = {}
@@ -391,21 +392,12 @@ class Project:
         return self._later[at] if after else self._later[at] | self._whole[here]
 
     # ---------------------------------------------------------------- models
-    def _compiled(self, step: ModelStep):
-        key = step.spec_key
-        if key not in self._models:
-            pkg = self.declarations.packages[step.package]
-            with at_file(step.target):  # an error in the spec or its coefficients names the file
-                m = step.load()
-                _overlay_coefficients(m, pkg, step.target)
-                overlay_constants(m, self.decl.constants)
-                self._models[key] = (m, compile_any(m, _logsum_models(m, pkg, self.decl.constants)))
-            self._note(step)  # this is the model that runs, whenever its step does
-        return self._models[key]
-
-    def _note(self, step: StepDecl) -> None:
-        """Keep what the step is made of, for the runs saved from here on to record."""
+    def _compiled(self, step: ModelStep) -> tuple[Any, Any]:
+        """The step's model and its compiled form. It is the model that runs, whenever its step does, so what the step
+        is made of is noted now, for the runs saved from here on."""
+        found = self._models.of(step)
         saved_resume.note(self, step)
+        return found
 
     def _specs(self):
         """(spec file, spec) of every model step, loaded but not compiled."""
@@ -451,11 +443,6 @@ class Project:
     def _step_chunk_mb(self, step: StepDecl) -> float | None:
         """The memory budget of a step, in MB: its own chunk_mb, else the project's (None: unlimited)."""
         return step.options.get("chunk_mb", self.decl.chunk_mb)
-
-    def _compile_variant(self, model: ChoiceModel, step: ModelStep):
-        """The step's spec changed (a sample of another size), compiled with the step's coefficients."""
-        pkg = self.declarations.packages[step.package]
-        return compile_any(model, _logsum_models(model, pkg, self.decl.constants))
 
     def model(self, name: str, sample: int | str | None = None, shadow: Any = "run") -> "ModelCall":
         """Compute the utilities of one model on the tables as they stand, with nothing drawn, logged or changed
@@ -709,7 +696,7 @@ class Project:
 
     def _run_step(self, pkg: PackageDecl, step: StepDecl, mode: str) -> ChoiceResult | None:
         if not isinstance(step, ModelStep):  # _compiled notes a model
-            self._note(step)
+            saved_resume.note(self, step)
         return step.run(StepContext(self, pkg, step, mode))
 
     def _explain_stop(self, exc: NoAlternative, reason: str | None = None) -> NoAlternative:
@@ -1084,7 +1071,7 @@ class Project:
         """A python step that changes nothing in the world, run on its own: what a run in blocks puts off until
         every block has finished (core.blocks)."""
         assert isinstance(step, PythonStep)
-        self._note(step)
+        saved_resume.note(self, step)
         step.call(replace(StepContext(self, pkg, step, mode), contract=self._contract(step)))
 
     # ---------------------------------------------------------------- storage

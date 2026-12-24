@@ -71,6 +71,7 @@ SUMMARY_HINT = (
 )
 
 if TYPE_CHECKING:
+    from .models import Models
     from .project import Project
     from .step_checks import StepChecks
     from .step_context import StepContext
@@ -98,23 +99,23 @@ class ModelStep(StepDecl):
         """The model of its spec, not compiled."""
         return load_model(*self.spec_key, folders=self.folders)
 
-    def files(self, project: Project) -> list[Path]:
-        pkg = project.declarations.packages[self.package]
+    def files(self, models: Models) -> list[Path]:
+        pkg = models.declarations.packages[self.package]
         named = _resolved(files_of_spec(self.target, self.folders))
         changed = {_resolved([pkg.find(rel)])[0]: file for rel, file in pkg.changed.items()}  # with the project's rows
         found: list[str | Path | None] = [changed.get(f, f) for f in named]
-        for s in specs_of(project._compiled(self)[0]):
+        for s in specs_of(models.of(self)[0]):
             prepare = getattr(s, "prepare", None)
             if prepare is not None:
-                found.append(self.module(project, prepare.python))
-        return _resolved([*found, *super().files(project)])
+                found.append(self.module(models, prepare.python))
+        return _resolved([*found, *super().files(models)])
 
-    def constants(self, project: Project) -> dict[str, str]:
+    def constants(self, models: Models) -> dict[str, str]:
         """Those of its specs, of the models it reads (logsums:, sample:) and those read in turn, and of its formulas
         (prepare:, filters)."""
-        model, compiled = project._compiled(self)
+        model, compiled = models.of(self)
         names = {name for m in (model, *_submodels(compiled)) for name, _ in constants_of(m)}
-        have = project.decl.constants
+        have = models.decl.constants
         return {n: have.digest(n) for n in sorted(names) if n in have}
 
     @property
@@ -522,8 +523,8 @@ class PythonStep(StepDecl):
 
     writes_skims: ClassVar[bool] = True
 
-    def files(self, project: Project) -> list[Path]:
-        return _resolved([self.module(project, self.target), *super().files(project)])
+    def files(self, models: Models) -> list[Path]:
+        return _resolved([self.module(models, self.target), *super().files(models)])
 
     def adds(self, decl: Declarations) -> frozenset[str]:
         return self.contract(decl)[0].rows

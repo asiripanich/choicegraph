@@ -10,9 +10,10 @@ from choicegraph import cli
 from choicegraph.core.depends import ALL
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.core.status import _Light, status
+from choicegraph.core.status import status
 from choicegraph.core.trace import trace
 from citydata import CITY, copy_city
+from choicegraph.core.models import Models
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -130,11 +131,11 @@ def test_a_run_of_another_version_says_so_and_is_not_stale_for_it(run, capsys):
 def test_every_file_a_spec_names_is_one_of_its_steps_files():
     """Its table of probabilities, its alternatives, the specs it names and their own files."""
     decl = ProjectDecl.load(EXAMPLES / "mtc_small")
-    light = _Light(decl, ["activitysim"])
-    steps = {s.label: s for s in light.declarations.packages["activitysim"].steps}
+    models = Models(decl, decl.declarations(["activitysim"]))
+    steps = {s.label: s for s in models.declarations.packages["activitysim"].steps}
 
     def files(label):
-        return {f.name for f in steps[label].files(light)}
+        return {f.name for f in steps[label].files(models)}
 
     assert "trip_scheduling_probs.csv" in files("trip_scheduling")
     assert "stop_frequency_alternatives.csv" in files("stop_frequency")

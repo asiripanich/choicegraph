@@ -56,10 +56,9 @@ from .._yaml import SOLVE_KEYS, STEP_KEYS, model_file, read_yaml
 from ..errors import SpecError
 from ..spec_files import file_names
 from ..yaml_lines import at_file, key_lines, shown
-from . import expr as cexpr
+from . import expr as cexpr, matrices, step_changes
 from .columns import CheckDecl, ColumnDecl, merge, parse_attrs, parse_checks
 from .entity_files import merge_files
-from . import matrices, step_changes
 from .extensions import extension_model, find_step, installed, offers
 from .matrices import OD_MATRICES
 from .own_code import load_file
@@ -71,6 +70,7 @@ if TYPE_CHECKING:
     from .choice import ChoiceResult
     from .constants import Constants
     from .contract import Contract
+    from .models import Models
     from .project import Project
     from .step_checks import StepChecks
     from .step_context import StepContext
@@ -136,19 +136,19 @@ class StepDecl:
         """What the step goes by in its package."""
         return self.target.split(".")[-1]
 
-    def files(self, project: Project) -> list[Path]:
+    def files(self, models: Models) -> list[Path]:
         """The files that make the step what it is, as absolute paths: a change to one makes its results stale."""
         own = Path(self.file) if self.folder and self.file else None  # listed by name: its settings are in its own file
-        find = project.declarations.packages[self.package].find
+        find = models.declarations.packages[self.package].find
         named = [find(f"{self.folder}{name}") for name in file_names(self.options)]
-        return [f.resolve() for f in (self.module(project, self.options.get("then")), own, *named) if f]
+        return [f.resolve() for f in (self.module(models, self.options.get("then")), own, *named) if f]
 
     def settings(self) -> str:
         """A hash of what the step is told besides its files: its settings, with the changes project.yaml makes."""
         told = {k: v for k, v in self.options.items() if k not in ("description", "chunk_mb")}
         return hashlib.sha256(json.dumps(told, sort_keys=True, default=str).encode()).hexdigest()
 
-    def constants(self, project: Project) -> dict[str, str]:
+    def constants(self, models: Models) -> dict[str, str]:
         """The constants the step reads, {name: a hash of its value}."""
         return {}
 
@@ -213,10 +213,10 @@ class StepDecl:
         """Do the step: what was chosen, or None when it chooses nothing."""
         raise NotImplementedError
 
-    def module(self, project: Project, function: str | None) -> Path | None:
+    def module(self, models: Models, function: str | None) -> Path | None:
         """The package's Python file that holds `module.function`."""
         name = (function or "").rpartition(".")[0]
-        return project.declarations.packages[self.package].find(f"{name}.py") if name else None
+        return models.declarations.packages[self.package].find(f"{name}.py") if name else None
 
 
 @dataclass

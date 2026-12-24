@@ -13,9 +13,7 @@ import yaml
 
 import choicegraph
 from choicegraph import cli
-from choicegraph.core import constants as constants_file
-from choicegraph.core import expr as cexpr
-from choicegraph.core import extends
+from choicegraph.core import constants as constants_file, expr as cexpr, extends
 from choicegraph.core.constants import Constants
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
@@ -225,7 +223,9 @@ def test_a_constant_that_only_the_specs_of_logsums_read_counts_as_read(tmp_path)
     assert g.problems == [] and not any("c.inner" in n for n in g.notes)
     project = choicegraph.open(proj, options={"households": 40})
     (step,) = [s for s in project.declarations.packages["travel"].steps if s.label == "tour_mode"]
-    assert {"walk_limit", "inner", "innermost"} <= set(step.constants(project))  # what run.json keeps of the step
+    assert {"walk_limit", "inner", "innermost"} <= set(
+        step.constants(project._models)
+    )  # what run.json keeps of the step
 
 
 def spec_with(utility: str, alternatives=("a", "z"), **extra):

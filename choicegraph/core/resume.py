@@ -40,13 +40,13 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from ..errors import SpecError
 from ..spec_tree import CONSTANT_PREFIX
-from . import expr as cexpr
-from . import runplan
+from . import expr as cexpr, runplan
 from .decl import StepDecl
 from .options import INPUTS_OPTION, KERNELS_OPTION, REASONS_OPTION, SKIMS_OPTION, STATE_OPTION
 from .skip import OPTION as SKIP_OPTION
 
 if TYPE_CHECKING:
+    from .models import Models
     from .project import Project
     from .project_decl import ProjectDecl
 
@@ -55,17 +55,17 @@ NOT_SET, HASH = "not set", "sha256 "
 CHANGED, GONE, NEW = "changed", "is gone", "is new"  # what files_changed says of a file
 
 
-def _digest(path: Path) -> str:
+def sha256_of(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def declared_constants(project: Project) -> dict[str, str]:
+def declared_constants(models: Models) -> dict[str, str]:
     """The constants the tables' formulas read (entities.yaml derived columns and checks), {name: hash}."""
     names: set[str] = set()
-    for entity in project.declarations.entities.values():
+    for entity in models.declarations.entities.values():
         for src in [*entity.derived.values(), *(c.that for c in entity.checks)]:
             names |= cexpr.constants_read(cexpr.parse(src))
-    have = project.decl.constants
+    have = models.decl.constants
     return {n: have.digest(n) for n in sorted(names) if n in have}
 
 
@@ -140,10 +140,10 @@ class Made(NamedTuple):
     constants: dict[str, str]
 
 
-def made_of(project: Project, step: StepDecl) -> Made:
+def made_of(models: Models, step: StepDecl) -> Made:
     """What the step is made of as its files are now."""
-    reads = {_shown(project, p): _digest(p) for p in step.files(project) if p.exists()}
-    return Made(reads, step.settings(), step.constants(project))
+    reads = {shown_as(models, p): sha256_of(p) for p in step.files(models) if p.exists()}
+    return Made(reads, step.settings(), step.constants(models))
 
 
 def note(project: Project, step: StepDecl) -> None:
@@ -151,7 +151,7 @@ def note(project: Project, step: StepDecl) -> None:
     key = f"{step.package}.{step.label}"
     if key in project._made:
         return
-    made = made_of(project, step)
+    made = made_of(project._models, step)
     for before in project._made.values():  # a package keeps the Python file it read first (PackageDecl.module)
         made.reads.update({f: was for f, was in before.reads.items() if f in made.reads and f.endswith(".py")})
     project._made[key] = made
@@ -163,10 +163,10 @@ def noted(saved: dict) -> dict[str, Made]:
     return {k: Made(files, settings.get(k, ""), constants.get(k, {})) for k, files in saved.get("reads", {}).items()}
 
 
-def declared_files(project: Project) -> dict[str, str]:
+def declared_files(models: Models) -> dict[str, str]:
     """Each package's entities.yaml files, {file: hash}."""
-    files = [Path(f) for pkg in project.declarations.packages.values() for f in pkg.entity_files()]
-    return {_shown(project, f.resolve()): _digest(f) for f in files}
+    files = [Path(f) for pkg in models.declarations.packages.values() for f in pkg.entity_files()]
+    return {shown_as(models, f.resolve()): sha256_of(f) for f in files}
 
 
 def _steps_run(project: Project) -> list[str]:
@@ -192,22 +192,22 @@ def record(project: Project) -> dict:
         "declared": project._declared,
         "constants": {
             "steps": {key: m.constants for key, m in made.items()},
-            "declared": declared_constants(project),
+            "declared": declared_constants(project._models),
         },
         "plan": runplan.saved(project.declarations, project.plan),
     }
 
 
-def _shown(project: Project, path: Path) -> str:
+def shown_as(models: Models, path: Path) -> str:
     """A file as the messages and the record name it: relative to the project folder when it is in it. A coefficients
     file with rows changed by project.yaml's coefficients: is named as the package file it stands for, which it is in a
     saved run's config/."""
-    for pkg in project.declarations.packages.values():
+    for pkg in models.declarations.packages.values():
         for rel, file in pkg.changed.items():
             if file == path:
                 return f"packages/{pkg.name}/{rel.as_posix()}"
     try:
-        return str(path.relative_to(project.decl.config.resolve()))
+        return str(path.relative_to(models.decl.config.resolve()))
     except ValueError:
         return str(path)
 
@@ -225,7 +225,8 @@ def check(project: Project, saved: dict, folder: Path) -> None:
             "Run from the start, or put the steps back"
         )
     problems: dict[str, list[tuple[str, str]]] = {}
-    changed_rows = {_shown(project, f): f for p in project.declarations.packages.values() for f in p.changed.values()}
+    models = project._models
+    changed_rows = {shown_as(models, f): f for p in project.declarations.packages.values() for f in p.changed.values()}
     for step_key, files in saved["reads"].items():
         for shown, digest in files.items():
             path = changed_rows.get(shown) or (
@@ -233,7 +234,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
             )
             if not path.exists():
                 problems.setdefault(shown, []).append((step_key, GONE))
-            elif _digest(path) != digest:
+            elif sha256_of(path) != digest:
                 problems.setdefault(shown, []).append((step_key, CHANGED))
     constants = (saved.get("constants") or {}).get("steps", {})
     for step_key, files in saved["reads"].items() if not problems else ():
@@ -244,7 +245,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
         if step is None:
             continue
         # the files are as they were, but the step may read others now: the project's own copy, or changed rows
-        now = made_of(project, step)
+        now = made_of(models, step)
         shown, what = files_changed(files, now.reads)
         if what:
             problems.setdefault(shown, []).append((step_key, what))

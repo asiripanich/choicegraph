@@ -290,4 +290,4 @@ def test_the_settings_file_of_a_matrices_step_is_one_of_its_files(loop):
     (travel / "package.yaml").write_text(package[:start] + "  - demand\n" + package[end:])
     project = choicegraph.open(loop, options={"households": 10})
     (step,) = [s for s in project.declarations.packages["travel"].steps if s.label == "od_matrices.demand"]
-    assert [f.name for f in step.files(project)] == ["demand.yaml"]
+    assert [f.name for f in step.files(project._models)] == ["demand.yaml"]

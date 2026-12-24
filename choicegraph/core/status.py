@@ -25,11 +25,11 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
 
 from ..errors import SpecError
 from . import resume, runs
 from .depends import node_id
+from .models import Models
 from .runplan import first_change, make_run_plan, saved as saved_plan
 
 
@@ -60,23 +60,6 @@ class Status:
         return out
 
 
-class _Light:
-    """What StepDecl.files needs of a Project, with no data loaded."""
-
-    def __init__(self, decl, packages):
-        self.decl = decl
-        self.declarations = decl.declarations(packages)
-        self._models: dict = {}
-
-    def _compiled(self, step):
-        from .project import Project
-
-        return Project._compiled(self, step)
-
-    def _note(self, step):
-        """It runs no step, so it keeps no note of one."""
-
-
 def status(
     run: str | Path, project: str | Path | None = None, flow: str | None = None, scenario: str | None = None
 ) -> Status:
@@ -99,18 +82,18 @@ def status(
     flow = flow or meta.get("flow")  # a run from before flows ran the first one
     scenario = scenario or meta.get("scenario")
     decl = ProjectDecl.load(root, None, flow, scenario)
-    light: Any = _Light(decl, packages)  # stands in for a Project: a step's files need no more
+    models = Models(decl, decl.declarations(packages))
     g = describe(root, packages, flow=flow, scenario=scenario)
 
     reads: dict[str, dict[str, str]] = saved["reads"]
     whole = resume.settings_changed(saved.get("project"), decl)
     settings = saved.get("settings") or {}
     kept = saved.get("constants") or {}  # the constants each step read, by value (a run from before this has none)
-    moved = resume.constants_changed(kept.get("declared") or {}, resume.declared_constants(light)) if kept else ""
+    moved = resume.constants_changed(kept.get("declared") or {}, resume.declared_constants(models)) if kept else ""
     now: dict[str, tuple[str, int, str]] = {}  # "pkg:label" -> (package, index, label)
     own: dict[str, str] = {}  # node id -> reason
     for name in packages:
-        pkg = light.declarations.packages[name]
+        pkg = models.declarations.packages[name]
         changed_decl = [
             f
             for f, digest in (saved.get("declared") or {}).items()
@@ -132,7 +115,7 @@ def status(
             if moved:  # a formula of a table reads it, so any step may
                 own[sid] = f"constant changed: {moved}"
                 continue
-            made = resume.made_of(light, step)
+            made = resume.made_of(models, step)
             diff = _diff(reads[key], made.reads)
             if not diff and key in kept.get("steps", {}):
                 moved_now = resume.constants_changed(kept["steps"][key], made.constants)
@@ -146,12 +129,12 @@ def status(
     label = {node_id(n, i): lab for n, i, lab in now.values()}
     stale: dict[str, tuple[str, bool]] = {s: (why, True) for s, why in own.items()}
     # a stale step in a loop makes the loop stale, then dependents of stale steps, until nothing is added
-    plan = make_run_plan(light.declarations, decl.run, packages, packages=decl.packages)
+    plan = make_run_plan(models.declarations, decl.run, packages, packages=decl.packages)
     loops = [[node_id(name, i) for name, i in plan.steps[lp.first : lp.last + 1]] for lp in plan.loops]
     # a run order that parts from the saved one makes every step from there on stale: what they read now comes
     # from other steps, or the loop around them is another
     was = saved.get("plan")
-    at = first_change(was, saved_plan(light.declarations, plan)) if was else None
+    at = first_change(was, saved_plan(models.declarations, plan)) if was else None
     if at is not None and at < len(plan.steps):
         first = node_id(*plan.steps[at])
         for k, (name, i) in enumerate(plan.steps[at:], at):
@@ -194,7 +177,7 @@ def _belongs(root: Path, shown: str, pkg) -> bool:
 
 def _digest_of(root: Path, shown: str) -> str | None:
     path = Path(shown) if Path(shown).is_absolute() else root.resolve() / shown
-    return resume._digest(path) if path.exists() else None
+    return resume.sha256_of(path) if path.exists() else None
 
 
 def _diff(saved: dict[str, str], now: dict[str, str]) -> str:

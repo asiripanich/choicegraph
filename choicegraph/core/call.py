@@ -34,8 +34,7 @@ from .. import coef_edit
 from ..errors import DataError, SpecError
 from ..engine import SAMPLE_KEY, BoundModel, CompiledModel
 from ..spec import ChoiceModel
-from . import expected
-from . import expr as cexpr
+from . import expected, expr as cexpr
 from .capacity import Solve, balance
 from .choice import EntityChoice, _with_measures, chunk_rows, cut, opened, reasons_of, weights_of
 from .decl import PackageDecl
@@ -657,5 +656,5 @@ def open_call(project: Project, name: str, sample: int | str | None, shadow: Any
             raise SpecError(f"{model.name}: sample= is 'all', 'run' or a number of draws, not {sample!r}")
         if drawn != model.sample:
             model = replace(model, sample=drawn)
-            compiled = project._compile_variant(model, step)
+            compiled = project._models.compile(model, step)
     return ModelCall(project, pkg, step, model, compiled, entity, shadow)
