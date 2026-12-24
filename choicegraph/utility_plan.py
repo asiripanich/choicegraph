@@ -309,7 +309,7 @@ def plan_utilities(spec: ChoiceModel, text: frozenset[str] = frozenset()) -> Uti
 def _positions(skims, zones: np.ndarray, whole: bool) -> np.ndarray:
     """Where each zone is in the skims. A leg that may have no zone at an end (a tour with no
     park and ride lot) gives -1 there; any other leg with a zone the skims lack is an error."""
-    from .engine import _has_zone
+    from .evaluator import _has_zone
 
     zones = np.asarray(zones)
     if whole:

@@ -33,7 +33,8 @@ from .engine import SAMPLE_KEY, CompiledModel
 from .skimstore import SkimStore
 from . import kernel_runtime, logsum_numba, utility_numba
 from .kernel_plan import NotPlanned, read_only
-from .logsum_plan import LogsumPlan, plan_logsums, varies_for, worth_a_row_kernel
+from .evaluator import varies_for
+from .logsum_plan import LogsumPlan, plan_logsums, worth_a_row_kernel
 from .spec import ChoiceModel
 from .spec_tree import Ref
 from .utility_plan import UtilityPlan, plan_utilities

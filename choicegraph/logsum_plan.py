@@ -179,19 +179,6 @@ def plan_logsums(spec: ChoiceModel, varies: str = "dest") -> LogsumPlan:
     return _LogsumPlanner(spec, varies).build()
 
 
-def varies_for(sub: ChoiceModel, given: dict, id_column: str | None = None) -> str | None:
-    """ "orig" when a parent's logsum_inputs `given` for sub-model `sub` set only the sub-model's
-    origin column to the zone being computed (alt.<id_column>), so its logsum from each zone is
-    planned with the origin varying; else None. Without id_column any alternatives column fits."""
-    orig = sub.od.get("orig")
-    if not (isinstance(orig, Ref) and orig.ns == "chooser" and set(given) == {orig.name}):
-        return None
-    ref = given[orig.name]
-    if isinstance(ref, Ref) and ref.ns == "alt" and (id_column is None or ref.name == id_column):
-        return "orig"
-    return None
-
-
 # ---------------------------------------------------------------- the arrays
 def inputs(
     plan: LogsumPlan,

@@ -23,7 +23,8 @@ from choicegraph import _cache, engine, kernel_report, kernel_runtime, logsum_nu
 from choicegraph.data import DataContext, Skims
 from choicegraph.spec_tree import Ref
 from choicegraph.kernel_plan import Leg, NotPlanned
-from choicegraph.logsum_plan import LogsumInputs, plan_logsums, varies_for
+from choicegraph.evaluator import varies_for
+from choicegraph.logsum_plan import LogsumInputs, plan_logsums
 from choicegraph.no_alternative import BlankUtilities, NoAlternative
 from toy_data import SPECS, build_context
 
