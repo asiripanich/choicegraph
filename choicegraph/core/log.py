@@ -489,6 +489,16 @@ class ChoiceLog:
         return log
 
     @classmethod
+    def _carry_on(cls, whole: Path, folder: Path, record: Path, outputs: Path, link: bool) -> "ChoiceLog":
+        """The log of a run that carries on from a saved one: a copy at `folder`, so that it does not write into the
+        saved run's. record: where the saved run's loop.parquet is; outputs: where this run's goes; link: the copy's
+        partitions are hard links (`_save`)."""
+        if folder.exists():
+            shutil.rmtree(folder)
+        cls.load(whole, record)._save(folder, link, outputs)
+        return cls.load(folder, outputs)
+
+    @classmethod
     def load(cls, folder: str | Path, record: str | Path | None = None) -> "ChoiceLog":
         """A saved log. It reads from folder as it is queried, so only the partitions a
         query needs are read. record: where loop.parquet is (default: folder); demand.parquet is beside the choices."""

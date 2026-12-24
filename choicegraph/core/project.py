@@ -47,7 +47,7 @@ from .choice import ChoiceResult, ChoiceSummary
 from .chunks import noting_all_at_once
 from .entity_choice import EntityChoice
 from . import resume as saved_resume, runs, state as saved_state
-from .checkpoints import Writer, link_file, parse as parse_checkpoint
+from .checkpoints import Writer, parse as parse_checkpoint
 from .layout import OUTPUTS, SKIMS, Layout
 from .catalog import build_catalog
 from .contract import Contract
@@ -1094,20 +1094,14 @@ class Project:
             )
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
         project.world.sample_rates = meta["sample_rates"]
-        record = here.record if here.record != here.log else None
         if (not team.alone or shared) and not keep_log:
             assert log_to is not None, "a phase's log has a folder to stream to"
-            project.log = ChoiceLog._begin_stream(here.log, log_to, record)
-        elif log_to is not None:  # a copy, so the run on from here does not write into the checkpoint
-            if log_to.exists():
-                shutil.rmtree(log_to)
-            shutil.copytree(here.log, log_to, copy_function=link_file if keep_log else shutil.copy2)
-            project.log = ChoiceLog.load(log_to, record)
-            for name in ("loop.parquet", "demand.parquet"):  # loop.parquet goes to outputs/ when this run is saved
-                (log_to / name).unlink(missing_ok=True)
-            project.log._record_to = Layout(run_dir).outputs if run_dir is not None else None
+            project.log = ChoiceLog._begin_stream(here.log, log_to, here.record)
+        elif log_to is not None:
+            assert run_dir is not None, "a run that carries on writes to a folder"
+            project.log = ChoiceLog._carry_on(here.log, log_to, here.record, Layout(run_dir).outputs, link=keep_log)
         else:
-            project.log = ChoiceLog.load(here.log, record)
+            project.log = ChoiceLog.load(here.log, here.record)
         project.log.world = project.world
         project._saved_from = here.shadow  # the folder a call reads the run's shadow prices from
         project._saved_run = folder

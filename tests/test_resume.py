@@ -7,6 +7,7 @@ import pytest
 
 import choicegraph
 from citydata import copy_city, copy_loop
+from choicegraph.core.project import Project
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
 
@@ -69,6 +70,16 @@ def test_the_checkpoint_is_left_as_it_was_and_can_be_resumed_again(city, tmp_pat
     )
     assert before == after
     assert_same(one, two)
+
+
+def test_a_log_that_shares_the_checkpoints_files_leaves_them_as_they_were(city, tmp_path):
+    """A block of the steps after a loop reads the choices the pass logged, in links to the files of its save."""
+    ck = tmp_path / "ck"
+    choicegraph.open(city, options={"households": 40}).run_until("tour_mode", save=ck)
+    before = {p: p.read_bytes() for p in ck.rglob("*") if p.is_file()}
+    rest = Project._resume(ck, tmp_path / "rest", keep_log=True).finish()
+    assert {p: p.read_bytes() for p in ck.rglob("*") if p.is_file()} == before
+    assert_same(rest, choicegraph.resume(ck).finish())
 
 
 def test_a_checkpoint_saved_after_an_edit_holds_what_its_steps_read_before_it(city, tmp_path):
