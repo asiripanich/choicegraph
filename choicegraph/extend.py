@@ -17,7 +17,7 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 - Read a spec format of its own (`SPEC_TYPES`): `ExtensionModel`, `ChoiceModel`, `load_spec`, `named_file` (a file the spec
   names, from the package's folders), `read_spec_yaml` (a model's file without the step's settings), `read_yaml`, and the schema pieces `obj`, `described`, `STR`, `INT`, `BOOL`.
 - Find rows by key: `positions`.
-- Meet a target or a capacity: `ShadowPrices`, `same_targets`, `Solve`, and the module `expected`.
+- Meet a target or a capacity: `ShadowPrices`, `ShadowTargets`, `Solve`, and the module `expected`.
 - Read expressions and write files: the modules `expr` and `outputs`, and `write_omx`.
 """
 
@@ -28,6 +28,7 @@ from .core.choice import METHOD, WORKING_COPIES, ChoiceResult, ExtensionModel, c
 from .spec import ChoiceModel
 from .core.extensions import ExtensionStep, Kind, extension_model, never
 from .core.layout import Layout
+from .core.shadow_targets import ShadowTargets
 from .core.step_context import StepContext
 from .core.store import KEY_ROWS
 from .errors import DataError, SpecError
@@ -46,7 +47,7 @@ from .expressions import apply_numpy
 from .narrow import widen
 from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_with_errors
 from .schema import BOOL, INT, STR, described, obj
-from .shadow import ShadowPrices, same_targets
+from .shadow import ShadowPrices
 from .omx import write_omx
 from .spec_files import load_spec, named_file
 
@@ -70,6 +71,7 @@ __all__ = [
     "Layout",
     "RandomStreams",
     "ShadowPrices",
+    "ShadowTargets",
     "Solve",
     "SpecError",
     "StepContext",
@@ -97,7 +99,6 @@ __all__ = [
     "pick_with_errors",
     "positions",
     "row_chunks",
-    "same_targets",
     "softmax",
     "widen",
     "write_omx",

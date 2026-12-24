@@ -67,7 +67,6 @@ from __future__ import annotations
 
 import dataclasses
 import warnings
-from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -76,15 +75,13 @@ from choicegraph.extend import (
     WORKING_COPIES,
     BoundModel,
     ChoiceResult,
-    DataError,
     Kind,
-    Layout,
     ShadowPrices,
+    ShadowTargets,
     Solve,
     SpecError,
     expected,
     positions,
-    same_targets,
 )
 
 from . import settings
@@ -213,106 +210,42 @@ def _choose(compiled, prepared, zones, *, shadow=None, stream=None) -> ChoiceRes
 
 
 class _ShadowPricing:
+    """ActivitySim's ways of finding the prices: how each one moves them, and when the fit is good enough."""
+
     def __init__(self, step, compiled, prepared, zones, sp):
         self.step, self.compiled, self.prepared, self.zones, self.sp = step, compiled, prepared, zones, sp
-        self.method = sp["method"]
-        self.key = step.project.declarations.entities[compiled.spec.choosers].key
-        self.keys, labels, targets, bound = self._scan()  # keys: the kept choosers
-        self.team = step.project._team
-        # in a run split across workers every worker has the same segments and targets: a worker with
-        # no chooser of a segment has zeros for its target, and the others have the target itself
-        self.segments = tuple(sorted(set().union(*self.team.gather("shadow segments", set(labels.tolist())))))
-        self.codes = positions(np.array(self.segments, str), labels)  # each kept chooser's segment, by number
-        self.zone_ids = np.asarray(bound.alt_ids)
-        self.target = np.zeros((len(self.segments), len(self.zone_ids)))  # (segments, zones), as given
-        for i, segment in enumerate(self.segments):
-            if segment in targets:
-                self.target[i] = targets[segment]
-        if not self.team.alone:
-            self.target = np.max(self.team.gather("shadow targets", self.target), axis=0)
+        self.method, name = sp["method"], compiled.spec.name
+        self.targets = ShadowTargets(step, name, self.method)
+        for choosers, data in prepared.row_chunks(1024):
+            kept = choosers.filter(pl.Series(compiled.keeps(data, choosers)))
+            self.targets.add(BoundModel(compiled, data, kept, build=False))
+        self.targets.agree()
         # ctramp: size factors, else utility adjustments
-        self.values = np.full(self.target.shape, 1.0 if self.method == "ctramp" else 0.0)
+        self.values = np.full(self.targets.target.shape, 1.0 if self.method == "ctramp" else 0.0)
         self.history: list[dict] = []
         self.iterations = int(sp["max_iterations"])
-        saved = self._saved()
+        if self.method == "simulation":
+            if folder := step.project.options.get("shadow_prices"):
+                warnings.warn(f"{name}: the simulation method starts afresh and does not read {folder}", stacklevel=2)
+            return
+        saved = self.targets.saved_prices(scaled=bool(sp["scale_targets"]), who=f"{name}: ")
         if saved is not None:
-            self._start_from(saved)
+            self.values = np.where(np.isnan(saved), self.values, saved)
             if sp["max_iterations_saved"] is not None:
                 self.iterations = int(sp["max_iterations_saved"])
-
-    def _scan(self):
-        """Each kept chooser's shadow price segment and each segment's target, one chunk of choosers at a
-        time: (their keys, their segments, target by segment, a bound model for the zones)."""
-        compiled = self.compiled
-        keys, labels, targets, bound = [], [], {}, None
-        for choosers, data in self.prepared.row_chunks(1024):
-            kept = choosers.filter(pl.Series(compiled.keeps(data, choosers)))
-            bound = BoundModel(compiled, data, kept, build=False)
-            part = bound.shadow_segments().astype(str)
-            keys.append(np.asarray(bound.ids, np.int64))
-            labels.append(part)
-            new = tuple(dict.fromkeys(part.tolist()) - targets.keys())
-            if new:
-                for segment, row in zip(new, bound.shadow_supply_rows(new), strict=True):
-                    targets[segment] = row
-        return np.concatenate(keys), np.concatenate(labels), targets, bound
-
-    # ---- saved prices ----------------------------------------------------
-    def _saved(self) -> pl.DataFrame | None:
-        """The prices to start from: the loop's iteration before, else the run folder that
-        the shadow_prices option names, else (a scenario's run) the base run's."""
-        step, name = self.step, self.compiled.spec.name
-        folder = step.project.options.get("shadow_prices")
-        if self.method == "simulation":
-            if folder:
-                warnings.warn(f"{name}: the simulation method starts afresh and does not read {folder}", stacklevel=2)
-            return None
-        before = step.iteration_before(name)
-        if before is not None:
-            return before.shadow
-        if not folder:
-            return self._base_prices()
-        path = Layout.of(step.project.decl.root / Path(folder)).shadow / f"{name}.parquet"
-        if not path.exists():
-            raise DataError(f"{name}: the shadow_prices option names {folder}, which has no {path}")
-        saved = pl.read_parquet(path)
-        methods = saved["method"].unique().to_list()
-        if methods and methods != [self.method]:
-            raise DataError(f"{name}: {path} holds prices of the method {methods[0]}, and this step uses {self.method}")
-        return saved
-
-    def _base_prices(self) -> pl.DataFrame | None:
-        """A scenario's run: the base run's prices of this model and method (core.warm.base_prices), for the
-        zones whose target is the same in the scenario; the rest start afresh."""
-        base = getattr(self.step.project, "_warm_prices", None)
-        path = None if base is None else Path(base) / f"{self.compiled.spec.name}.parquet"
-        if path is None or not path.exists():
-            return None
-        saved = pl.read_parquet(path)
-        if saved["method"].unique().to_list() != [self.method]:  # the base solved it another way: start afresh
-            return None
-        scaled = bool(self.sp["scale_targets"])
-        return same_targets(saved, self.segments, self.zone_ids, self.target, scaled=scaled)
-
-    def _start_from(self, saved: pl.DataFrame) -> None:
-        seg = {s: i for i, s in enumerate(self.segments)}
-        pos = {int(z): j for j, z in enumerate(self.zone_ids.tolist())}
-        for s, z, v in saved.select("segment", "zone", "value").iter_rows():
-            if s in seg and z in pos:
-                self.values[seg[s], pos[z]] = v
 
     # ---- the loop --------------------------------------------------------
     def run(self) -> ChoiceResult:
         name = self.compiled.spec.name
         final = _choose(self.compiled, self.prepared, self.zones, shadow=self._prices())
-        modelled = self._modelled(final)
+        modelled = self.targets.chosen(final)
         for i in range(2, self.iterations + 1):
             if self._converged(modelled, i - 1):
                 break
             again = self._update(final, modelled, i)
             if again is None:  # everyone chooses again, on the same draws
                 final = _choose(self.compiled, self.prepared, self.zones, shadow=self._prices())
-            elif self.team.sum("shadow: choosers to move", len(again)):
+            elif self.step.project._team.sum("shadow: choosers to move", len(again)):
                 if again:  # this worker's share of them
                     res = _choose(
                         self.compiled,
@@ -324,7 +257,7 @@ class _ShadowPricing:
                     final = merge_results(final, res)
             else:  # the simulation method has no one left to move
                 break
-            modelled = self._modelled(final)
+            modelled = self.targets.chosen(final)
         else:
             self._converged(modelled, self.iterations)
         self.step.record_shadow(
@@ -340,31 +273,26 @@ class _ShadowPricing:
                 for h in self.history
             ],
         )
-        return dataclasses.replace(final, shadow=self._frame(modelled))
+        last = self.history[-1] if self.history else {"iteration": 1, "converged": False}
+        table = self.targets.table(
+            self.values, self._goal(modelled), modelled, rounds=last["iteration"], converged=last["converged"]
+        )
+        return dataclasses.replace(final, shadow=table)
 
     def _prices(self) -> ShadowPrices:
         """The adjustments as utility terms, for the engine."""
-        return ShadowPrices(self.zone_ids, self.segments, shadow_term(self.method, self.values, self.target))
-
-    def _modelled(self, result: ChoiceResult) -> np.ndarray:
-        """Choices by segment and zone (weights in fractional mode)."""
-        S, Z = self.target.shape
-        cell = self._segment_of(result.keys) * Z + positions(self.zone_ids, result.options)
-        out = np.bincount(cell, weights=result.weight, minlength=S * Z).astype(float).reshape(S, Z)
-        return self.team.sum("shadow: modelled", out)  # every worker's choosers
-
-    def _segment_of(self, keys: np.ndarray) -> np.ndarray:
-        """The number of each of these choosers' shadow price segment."""
-        return self.codes[positions(self.keys, keys)]
+        t = self.targets
+        return ShadowPrices(t.zone_ids, t.segments, shadow_term(self.method, self.values, t.target))
 
     def _goal(self, modelled: np.ndarray) -> np.ndarray:
         """What each zone should attract: the target, scaled to each segment's choosers
         unless the step says not to. The size term keeps the target as given."""
+        target = self.targets.target
         if self.method == "simulation" or not self.sp["scale_targets"]:
-            return self.target
-        have, want = modelled.sum(axis=1, keepdims=True), self.target.sum(axis=1, keepdims=True)
+            return target
+        have, want = modelled.sum(axis=1, keepdims=True), target.sum(axis=1, keepdims=True)
         with np.errstate(divide="ignore", invalid="ignore"):
-            return np.where((have > 0) & (want > 0), self.target * have / want, self.target)
+            return np.where((have > 0) & (want > 0), target * have / want, target)
 
     # ---- convergence (check_fit) -------------------------------------------
     def _converged(self, modelled: np.ndarray, iteration: int) -> bool:
@@ -399,8 +327,8 @@ class _ShadowPricing:
 
     def _together(self, M: np.ndarray, s: int) -> np.ndarray:
         """Segment s's choices, with those of the segments that share its target."""
-        same = [t for t in range(len(self.segments)) if np.array_equal(self.target[t], self.target[s])]
-        return M[same].sum(axis=0)
+        group = self.targets.group
+        return M[group == group[s]].sum(axis=0)
 
     # ---- the update (update_shadow_prices) ---------------------------------
     def _update(self, final: ChoiceResult, modelled: np.ndarray, i: int):
@@ -426,12 +354,12 @@ class _ShadowPricing:
 
     def _resample(self, final: ChoiceResult, M: np.ndarray, i: int) -> list:
         tol = float(self.sp["percent_tolerance"]) / 100.0
-        at = positions(self.zone_ids, final.options)  # each chooser's zone, as a column
-        of = self._segment_of(final.keys)
+        at = positions(self.targets.zone_ids, final.options)  # each chooser's zone, as a column
+        of = self.targets.segment_of(final.keys)
         again: list = []
         stream = self.step.project.streams.step(f"{self.compiled.spec.name}.shadow_{i}")
-        for s in range(len(self.segments)):
-            d, m = self.target[s], self._together(M, s)
+        for s, d in enumerate(self.targets.target):
+            m = self._together(M, s)
             with np.errstate(divide="ignore", invalid="ignore"):
                 ratio = (d / d.sum()) / (m / m.sum())
             ratio = np.where(np.isfinite(ratio), ratio, 0.0)
@@ -449,23 +377,6 @@ class _ShadowPricing:
             r = rate[at[mine]]
             again += ids[u >= 1 - r].tolist()
         return again
-
-    def _frame(self, modelled: np.ndarray) -> pl.DataFrame:
-        """The prices and the fit, by segment and zone."""
-        S, Z = self.values.shape
-        last = self.history[-1] if self.history else {"iteration": 1, "converged": False}
-        return pl.DataFrame(
-            {
-                "segment": np.repeat(np.asarray(self.segments, dtype=object), Z).astype(str),
-                "zone": np.tile(self.zone_ids, S),
-                "method": np.full(S * Z, self.method),
-                "target": self._goal(modelled).ravel(),
-                "modelled": modelled.ravel(),
-                "value": self.values.ravel(),
-                "iterations": np.full(S * Z, last["iteration"]),
-                "converged": np.full(S * Z, last["converged"]),
-            }
-        )
 
 
 def merge_results(final: ChoiceResult, again: ChoiceResult) -> ChoiceResult:

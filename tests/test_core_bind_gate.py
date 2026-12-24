@@ -30,7 +30,7 @@ ALLOWED = {
     ("activitysim/location.py", "_logsum_at"): "build=False, its sub-model bound per chunk from row_chunks",
     (
         "activitysim/location.py",
-        "_ShadowPricing._scan",
+        "_ShadowPricing.__init__",
     ): "build=False: shadow segments and targets, no utilities, per chunk from row_chunks",
 }
 
