@@ -5,11 +5,14 @@ from __future__ import annotations
 import html
 import json
 import re
-from dataclasses import asdict
+from collections.abc import Iterator
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
-
 from .graph import Edge, Node, SystemGraph
+
+
+_STEPS = ("model", "python")  # the kinds of node that are steps
 
 
 # ===================================================================== text formats
@@ -58,7 +61,7 @@ def to_mermaid(g: SystemGraph) -> str:
     for k, pkg in enumerate(g.packages, 1):
         out.append(f'  subgraph pkg_{_mid(pkg)} ["{k}. {pkg}"]')
         out.append("    direction LR")
-        out += [node(n) for n in g.nodes.values() if n.package == pkg and n.kind in ("model", "python")]
+        out += [node(n) for n in g.nodes.values() if n.package == pkg and n.kind in _STEPS]
         out.append("  end")
     out += [node(n).strip().join(["  ", ""]) for n in g.nodes.values() if n.kind in ("measure", "skims")]
     arrows = {
@@ -119,7 +122,7 @@ def to_dot(g: SystemGraph) -> str:
     out.append("  }")
     for k, pkg in enumerate(g.packages, 1):
         out.append(f'  subgraph "cluster_{_dq(pkg)}" {{ label="{k}. {_dq(pkg)}"; color="#cccccc";')
-        out += [node(n) for n in g.nodes.values() if n.package == pkg and n.kind in ("model", "python")]
+        out += [node(n) for n in g.nodes.values() if n.package == pkg and n.kind in _STEPS]
         out.append("  }")
     out += [node(n).strip().join(["  ", ""]) for n in g.nodes.values() if n.kind in ("measure", "skims")]
     colour = {
@@ -144,7 +147,7 @@ def to_dot(g: SystemGraph) -> str:
     return "\n".join(out) + "\n"
 
 
-# ===================================================================== SVG layout
+# ===================================================================== SVG
 _COLOURS = {  # (fill, stroke) light; dark mode swaps via CSS
     "entity": ("#fdf3e1", "#b7791f"),
     "model": ("#e6f0fb", "#2b6cb0"),
@@ -199,69 +202,142 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
     cross the whole drawing, so by default each box lists them as text and only
     the run order, the inputs and the links are drawn. io=True draws them too.
     Lines to inputs run in right angles through the gaps below the lanes."""
-    SW, SH, GAP = 236, 122, 34  # step box
-    LANE_HEAD, PAD, CH = 26, 12, 34  # lane header, padding, channel below each lane
-    LANE_H = LANE_HEAD + 8 + SH + PAD
-    TOP = 70
-    IN_X, IN_W, IN_H = 20, 200, 70  # inputs column
-    in_lane = {n.id for n in g.nodes.values() if n.kind in ("model", "python")}
+    at = _layout(g, io)
+    parts = [_head(g, at), _lanes(g, at), _feeds(g, at), _next_lines(g, at), _entity_lines(g, at) if io else ()]
+    parts += [_links(at), _boxes(g, at), _legend(at, io)]  # a later part is drawn over an earlier one
+    return "\n".join([line for part in parts for line in part] + ["</svg>"]) + "\n"
+
+
+# --------------------------------------------------------------------------- where everything stands
+_TOP = 70
+_STEP_W, _STEP_H, _STEP_GAP = 236, 122, 34
+_LANE_HEAD = 26
+_LANE_H = _LANE_HEAD + 8 + _STEP_H + 12
+_LANE_GAP = 34  # the channel below each lane, where the lines to the inputs run
+_IN_X, _IN_W, _IN_H, _IN_GAP = 20, 200, 70, 16
+_ENT_W, _ENT_H, _ENT_GAP = 236, 66, 18
+
+_Point = tuple[float, float]
+
+
+@dataclass(frozen=True)
+class _Layout:
+    """Where the boxes and the lanes stand, and the lines whose number or order the places depend on."""
+
+    box: dict[str, tuple[int, int, int, int]]  # node id -> x, y, width, height
+    lane_x: int
+    lane_w: int
+    lane_y: dict[str, int]  # package -> the top of its lane
+    width: int
+    height: int
+    feeds: list[Edge]  # between a step and an input, those of the steps furthest right first
+    links: list[Edge]  # between two entities, the shortest first
+
+    def point(self, node: str, side: str, k: int = 0, n: int = 1) -> _Point:
+        """Where the k-th of n lines meets one side of a box: l, r, t or b."""
+        x, y, w, h = self.box[node]
+        f = (k + 1) / (n + 1)
+        return {"l": (x, y + h * f), "r": (x + w, y + h * f), "t": (x + w * f, y), "b": (x + w * f, y + h)}[side]
+
+
+def _ends(e: Edge) -> tuple[str, str]:
+    """An edge between a step and something else: the step, and the other."""
+    return (e.src, e.dst) if e.kind in ("alternatives", "writes", "publishes") else (e.dst, e.src)
+
+
+def _layout(g: SystemGraph, io: bool) -> _Layout:
+    """Steps in one lane per package; the inputs left of the lanes and the entities right of them, each near the steps
+    that use it."""
+    steps = {p: [n.id for n in g.nodes.values() if n.package == p and n.kind in _STEPS] for p in g.packages}
+    in_lane = {sid for lane in steps.values() for sid in lane}
     # a skims line can also end at an entity (derived columns that read skims); its box says so instead
     feeds = [e for e in g.edges if e.kind in ("reads", "skims", "publishes") and in_lane & {e.src, e.dst}]
-    LANE_X = IN_X + IN_W + 40 + 9 * max(len(feeds), 1)
-    steps = {p: [n for n in g.nodes.values() if n.package == p and n.kind in ("model", "python")] for p in g.packages}
-    n_max = max([len(v) for v in steps.values()] + [1])
-    lane_w = 24 + n_max * (SW + GAP) - GAP + 24
-    EW, EH, EGAP = 236, 66, 18
-    ENT_X = LANE_X + lane_w + (130 if io else 60)
-    pos: dict[str, tuple[float, float, float, float]] = {}
-    lane_y: dict[str, float] = {}
+    links = [e for e in g.edges if e.kind == "link"]
+    lane_x = _IN_X + _IN_W + 40 + 9 * max(len(feeds), 1)
+    lane_w = 24 + max([len(lane) for lane in steps.values()] + [1]) * (_STEP_W + _STEP_GAP) - _STEP_GAP + 24
+    lane_y = {p: _TOP + k * (_LANE_H + _LANE_GAP) for k, p in enumerate(g.packages)}
+    lanes_bottom = _TOP + len(g.packages) * (_LANE_H + _LANE_GAP)
+    box: dict[str, tuple[int, int, int, int]] = {}
+    for p, lane in steps.items():
+        for j, sid in enumerate(lane):
+            box[sid] = (lane_x + 24 + j * (_STEP_W + _STEP_GAP), lane_y[p] + _LANE_HEAD + 8, _STEP_W, _STEP_H)
 
-    for k, p in enumerate(g.packages):
-        y0: float = TOP + k * (LANE_H + CH)
-        lane_y[p] = y0
-        for j, n in enumerate(steps[p]):
-            pos[n.id] = (LANE_X + 24 + j * (SW + GAP), y0 + LANE_HEAD + 8, SW, SH)
-    lanes_bottom = TOP + len(g.packages) * (LANE_H + CH)
+    def levels(n: Node, edges: list[Edge]) -> list[int]:
+        """How far down the steps are that the edges join a node to."""
+        others = [e.src if e.dst == n.id else e.dst for e in edges if n.id in (e.src, e.dst)]
+        return [box[o][1] for o in others if o in in_lane]
 
-    ents = [n for n in g.nodes.values() if n.kind == "entity"]
-
-    def touch(n: Node) -> float:  # entities sit level with the steps that use them, so lines cross less
-        ys = [
-            pos[e.src][1] if e.dst == n.id else pos[e.dst][1]
-            for e in g.edges
-            if n.id in (e.src, e.dst) and (e.src in pos or e.dst in pos)
-        ]
+    def middle(n: Node) -> float:
+        ys = levels(n, g.edges)
         return sum(ys) / len(ys) if ys else 1e9
 
-    ents.sort(key=touch)
-    for j, n in enumerate(ents):
-        pos[n.id] = (ENT_X, TOP + j * (EH + EGAP), EW, EH)
+    def first(n: Node) -> int:
+        return min(levels(n, feeds), default=lanes_bottom)
 
-    # inputs sit level with the first lane that uses them
-    ins = [n for n in g.nodes.values() if n.kind in ("measure", "skims")]
+    # entities in the order of the steps that use them, so lines cross less
+    entities = sorted((n for n in g.nodes.values() if n.kind == "entity"), key=middle)
+    ent_x = lane_x + lane_w + (130 if io else 60)
+    for j, n in enumerate(entities):
+        box[n.id] = (ent_x, _TOP + j * (_ENT_H + _ENT_GAP), _ENT_W, _ENT_H)
+    # inputs level with the first lane that uses them
+    free = _TOP
+    for n in sorted((n for n in g.nodes.values() if n.kind in ("measure", "skims")), key=first):
+        y = max(first(n) - 8, free)
+        box[n.id] = (_IN_X, y, _IN_W, _IN_H)
+        free = y + _IN_H + _IN_GAP
+    return _Layout(
+        box,
+        lane_x,
+        lane_w,
+        lane_y,
+        width=ent_x + _ENT_W + 60 + 30 * max(len(links), 1) + 30,
+        height=max(lanes_bottom, _TOP + len(entities) * (_ENT_H + _ENT_GAP), free) + 80,
+        feeds=sorted(feeds, key=lambda e: box[_ends(e)[0]][0], reverse=True),
+        links=sorted(links, key=lambda e: abs(box[e.src][1] - box[e.dst][1])),
+    )
 
-    def first_lane(n: Node) -> float:
-        ys = [
-            pos[e.dst if e.src == n.id else e.src][1]
-            for e in feeds
-            if n.id in (e.src, e.dst) and (e.dst if e.src == n.id else e.src) in pos
-        ]
-        return min(ys) if ys else lanes_bottom
 
-    ins.sort(key=first_lane)
-    y_free: float = TOP
-    for n in ins:
-        y = max(first_lane(n) - 8, y_free)
-        pos[n.id] = (IN_X, y, IN_W, IN_H)
-        y_free = y + IN_H + 16
+# --------------------------------------------------------------------------- lines
+def _dash(dashed: bool) -> str:
+    return ' stroke-dasharray="5 4"' if dashed else ""
 
-    link_edges = [e for e in g.edges if e.kind == "link"]
-    width = ENT_X + EW + 60 + 30 * max(len(link_edges), 1) + 30
-    height = max(lanes_bottom, TOP + len(ents) * (EH + EGAP), y_free) + 80
 
-    out = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.0f} {height:.0f}" '
-        f'width="{width:.0f}" height="{height:.0f}" font-family="system-ui, -apple-system, Segoe UI, sans-serif">',
+def _path(d: str, kind: str, dashed: bool = False, label: str = "", opacity: float = 0.85) -> str:
+    return (
+        f'<path d="{d}" fill="none" stroke="{_EDGE[kind]}" stroke-width="1.3" opacity="{opacity}"{_dash(dashed)} '
+        f'marker-end="url(#a-{kind})"><title>{html.escape(kind + (": " + label if label else ""))}</title></path>'
+    )
+
+
+def _curve(start: _Point, end: _Point, e: Edge) -> str:
+    (x1, y1), (x2, y2) = start, end
+    dx = max(abs(x2 - x1) * 0.5, 40) * (1 if x2 >= x1 else -1)
+    d = f"M{x1:.1f},{y1:.1f} C{x1 + dx:.1f},{y1:.1f} {x2 - dx:.1f},{y2:.1f} {x2:.1f},{y2:.1f}"
+    return _path(d, e.kind, e.dashed, e.label, 0.7)
+
+
+def _elbow(points: list[_Point], kind: str, label: str) -> str:
+    """A right-angled line through the points, with rounded corners."""
+    r, d = 6.0, [f"M{points[0][0]:.1f},{points[0][1]:.1f}"]
+    for (ax, ay), (bx, by), (cx, cy) in zip(points, points[1:], points[2:]):
+        r1 = min(r, abs(bx - ax) / 2 + abs(by - ay) / 2, abs(cx - bx) / 2 + abs(cy - by) / 2)
+        ux, uy = (bx - ax, by - ay)
+        vx, vy = (cx - bx, cy - by)
+        lu, lv = max(abs(ux) + abs(uy), 1e-9), max(abs(vx) + abs(vy), 1e-9)
+        d.append(
+            f"L{bx - ux / lu * r1:.1f},{by - uy / lu * r1:.1f} Q{bx:.1f},{by:.1f} "
+            f"{bx + vx / lv * r1:.1f},{by + vy / lv * r1:.1f}"
+        )
+    d.append(f"L{points[-1][0]:.1f},{points[-1][1]:.1f}")
+    return _path(" ".join(d), kind, False, label)
+
+
+# --------------------------------------------------------------------------- the parts of the drawing
+def _head(g: SystemGraph, at: _Layout) -> list[str]:
+    """The size, the styles, the arrow heads and the title."""
+    return [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {at.width} {at.height}" '
+        f'width="{at.width}" height="{at.height}" font-family="system-ui, -apple-system, Segoe UI, sans-serif">',
         "<style>",
         ".t{font-size:12.5px;font-weight:600;fill:var(--fg,#1a1a1a)} .d{font-size:11px;fill:var(--muted,#555)}",
         ".h{font-size:13px;font-weight:600;fill:var(--fg,#1a1a1a)} .el{font-size:10.5px}",
@@ -280,190 +356,140 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
         f'<text x="20" y="46" class="d">Run order {html.escape(g.run_order)}</text>',
     ]
 
-    for k, p in enumerate(g.packages):
-        y0 = lane_y[p]
-        head = f"{k + 1}. {p}"
-        desc = g.descriptions.get(p, "")
-        out.append(f'<rect class="lane" x="{LANE_X}" y="{y0}" width="{lane_w}" height="{LANE_H}" rx="8"/>')
-        out.append(f'<text x="{LANE_X + 12}" y="{y0 + 18}" class="t">{html.escape(head)}</text>')
-        if desc:
-            dx = LANE_X + 12 + _BOLD * len(head) + 14
-            out.append(
-                f'<text x="{dx:.0f}" y="{y0 + 18}" class="d">'
-                f"{html.escape(_fit(desc, LANE_X + lane_w - 12 - dx))}</text>"
-            )
 
-    def anchor(nid: str, side: str, k: int = 0, n: int = 1):
-        x, y, w, h = pos[nid]
-        f = (k + 1) / (n + 1)
-        return {"l": (x, y + h * f), "r": (x + w, y + h * f), "t": (x + w * f, y), "b": (x + w * f, y + h)}[side]
+def _lanes(g: SystemGraph, at: _Layout) -> Iterator[str]:
+    """A lane for each package, with its name and description."""
+    for k, (p, y) in enumerate(at.lane_y.items(), 1):
+        head = f"{k}. {p}"
+        yield f'<rect class="lane" x="{at.lane_x}" y="{y}" width="{at.lane_w}" height="{_LANE_H}" rx="8"/>'
+        yield f'<text x="{at.lane_x + 12}" y="{y + 18}" class="t">{html.escape(head)}</text>'
+        if desc := g.descriptions.get(p, ""):
+            x = at.lane_x + 12 + _BOLD * len(head) + 14
+            desc = _fit(desc, at.lane_x + at.lane_w - 12 - x)
+            yield f'<text x="{x:.0f}" y="{y + 18}" class="d">{html.escape(desc)}</text>'
 
-    def path(d: str, kind: str, dashed: bool, label: str = "", opacity: float = 0.85):
-        dash = ' stroke-dasharray="5 4"' if dashed else ""
-        out.append(
-            f'<path d="{d}" fill="none" stroke="{_EDGE[kind]}" stroke-width="1.3" opacity="{opacity}"{dash} '
-            f'marker-end="url(#a-{kind})"><title>{html.escape(kind + (": " + label if label else ""))}</title></path>'
-        )
 
-    def curve(p, q, kind, dashed, label="", bend=0.5):
-        (x1, y1), (x2, y2) = p, q
-        dx = max(abs(x2 - x1) * bend, 40)
-        s1 = 1 if x2 >= x1 else -1
-        path(
-            f"M{x1:.1f},{y1:.1f} C{x1 + s1 * dx:.1f},{y1:.1f} {x2 - s1 * dx:.1f},{y2:.1f} {x2:.1f},{y2:.1f}",
-            kind,
-            dashed,
-            label,
-            0.7,
-        )
+def _feeds(g: SystemGraph, at: _Layout) -> Iterator[str]:
+    """Steps to inputs: from the step's bottom down into the channel below its lane, left to the gutter beside the
+    inputs, then along to the input; one track per line."""
+    tracks = dict.fromkeys(at.lane_y, 0)  # lines so far in the channel below each lane
+    for k, e in enumerate(at.feeds):
+        step, inp = _ends(e)
+        lane = g.nodes[step].package
+        assert lane is not None  # a step has a package
+        t = tracks[lane]
+        tracks[lane] += 1
+        x, y, w, h = at.box[step]
+        x0 = x + w * (0.3 + 0.12 * (t % 4))
+        cy = at.lane_y[lane] + _LANE_H + 10 + 6 * t
+        gx = at.lane_x - 18 - 9 * k
+        ix, iy, iw, ih = at.box[inp]
+        ty = iy + ih * (0.3 + 0.13 * ((k + 1) % 4))
+        points: list[_Point] = [(x0, y + h), (x0, cy), (gx, cy), (gx, ty), (ix + iw, ty)]
+        yield _elbow(points if e.kind == "publishes" else points[::-1], e.kind, e.label)
 
-    def elbow(points, kind, label=""):
-        """A right-angled line through the points, with rounded corners."""
-        r, d = 6.0, [f"M{points[0][0]:.1f},{points[0][1]:.1f}"]
-        for (ax, ay), (bx, by), (cx, cy) in zip(points, points[1:], points[2:]):
-            r1 = min(r, abs(bx - ax) / 2 + abs(by - ay) / 2, abs(cx - bx) / 2 + abs(cy - by) / 2)
-            ux, uy = (bx - ax, by - ay)
-            vx, vy = (cx - bx, cy - by)
-            lu, lv = max(abs(ux) + abs(uy), 1e-9), max(abs(vx) + abs(vy), 1e-9)
-            d.append(
-                f"L{bx - ux / lu * r1:.1f},{by - uy / lu * r1:.1f} Q{bx:.1f},{by:.1f} "
-                f"{bx + vx / lv * r1:.1f},{by + vy / lv * r1:.1f}"
-            )
-        d.append(f"L{points[-1][0]:.1f},{points[-1][1]:.1f}")
-        path(" ".join(d), kind, False, label)
 
-    # inputs: from the step's bottom down into the channel below its lane, left to
-    # the gutter beside the inputs, then along to the input; one track per line
-    by_lane: dict[str, int] = {}
-    gutter = 0
-    for e in sorted(feeds, key=lambda e: pos.get(e.dst if e.kind != "publishes" else e.src, (0, 0))[0], reverse=True):
-        step, inp = (e.src, e.dst) if e.kind == "publishes" else (e.dst, e.src)
-        if step not in pos or inp not in pos:
-            continue
-        pkg = g.nodes[step].package
-        assert pkg is not None
-        t = by_lane.get(pkg, 0)
-        by_lane[pkg] = t + 1
-        sx, sy, sw, sh = pos[step]
-        x0 = sx + sw * (0.3 + 0.12 * (t % 4))
-        cy = lane_y[pkg] + LANE_H + 10 + 6 * t
-        gx = LANE_X - 18 - 9 * gutter
-        gutter += 1
-        ix, iy, iw, ih = pos[inp]
-        ty = iy + ih * (0.3 + 0.13 * (gutter % 4))
-        pts = [(x0, sy + sh), (x0, cy), (gx, cy), (gx, ty), (ix + iw, ty)]
-        elbow(pts if e.kind == "publishes" else pts[::-1], e.kind, e.label)
-
+def _next_lines(g: SystemGraph, at: _Layout) -> Iterator[str]:
+    """Each step to the next one of its package."""
     for e in g.edges:
         if e.kind == "next":
-            (x1, y1), (x2, y2) = anchor(e.src, "r"), anchor(e.dst, "l")
-            path(f"M{x1:.1f},{y1:.1f} L{x2:.1f},{y2:.1f}", "next", False)
+            (x1, y1), (x2, y2) = at.point(e.src, "r"), at.point(e.dst, "l")
+            yield _path(f"M{x1:.1f},{y1:.1f} L{x2:.1f},{y2:.1f}", "next")
 
-    if io:  # steps to entities, spread along the entity's left side
-        per_ent: dict[str, list[Edge]] = {}
-        for e in g.edges:
-            if e.kind in ("chooser", "uses", "alternatives", "writes") and e.src in pos and e.dst in pos:
-                per_ent.setdefault(e.src if e.kind in ("chooser", "uses") else e.dst, []).append(e)
-        for ent, es in per_ent.items():
-            es.sort(key=lambda e: pos[e.dst if e.kind in ("chooser", "uses") else e.src][1])
-            for k, e in enumerate(es):
-                if e.kind in ("chooser", "uses"):
-                    curve(anchor(ent, "l", k, len(es)), anchor(e.dst, "r", 0, 3), e.kind, False, e.label)
-                else:
-                    slot = 1 if e.kind == "alternatives" else 2
-                    curve(anchor(e.src, "r", slot, 3), anchor(ent, "l", k, len(es)), e.kind, e.dashed, e.label)
 
-    # links between entities: arcs on the right of the entity column
-    # short links inside, long ones outside, so arcs nest instead of crossing;
-    # each label sits just outside its own arc
-    link_edges.sort(key=lambda e: abs(pos[e.src][1] - pos[e.dst][1]))
-    ends: dict[str, int] = {}
-    for k, e in enumerate(link_edges):
-        (x1, y1), (x2, y2) = anchor(e.src, "r"), anchor(e.dst, "r")
-        y1 += 7 * ends.get(e.src, 0) - 10
-        y2 += 7 * ends.get(e.dst, 0) - 10
-        ends[e.src], ends[e.dst] = ends.get(e.src, 0) + 1, ends.get(e.dst, 0) + 1
+def _entity_lines(g: SystemGraph, at: _Layout) -> Iterator[str]:
+    """Steps to entities, spread along the entity's left side."""
+    slot = {"chooser": 0, "uses": 0, "alternatives": 1, "writes": 2}  # where a line meets the step's right side
+    lines: dict[str, list[Edge]] = {}
+    for e in g.edges:
+        if e.kind in slot:
+            lines.setdefault(_ends(e)[1], []).append(e)
+    for entity, edges in lines.items():
+        edges.sort(key=lambda e: at.box[_ends(e)[0]][1])
+        for k, e in enumerate(edges):
+            step, side = at.point(_ends(e)[0], "r", slot[e.kind], 3), at.point(entity, "l", k, len(edges))
+            yield _curve(step, side, e) if e.dst == entity else _curve(side, step, e)
+
+
+def _links(at: _Layout) -> Iterator[str]:
+    """Links between entities: arcs on the right of the entity column, short ones inside and long ones outside, so
+    that arcs nest instead of crossing. Each label sits just outside its own arc."""
+    lines = dict.fromkeys(at.box, 0)  # so far at each entity
+    for k, e in enumerate(at.links):
+        (x1, y1), (x2, y2) = at.point(e.src, "r"), at.point(e.dst, "r")
+        y1 += 7 * lines[e.src] - 10
+        y2 += 7 * lines[e.dst] - 10
+        for end in {e.src, e.dst}:
+            lines[end] += 1
         reach = 34 + 30 * k
         bx = x1 + reach / 0.75
-        dash = ' stroke-dasharray="5 4"' if e.dashed else ""
-        out.append(
+        yield (
             f'<path d="M{x1:.1f},{y1:.1f} C{bx:.1f},{y1:.1f} {bx:.1f},{y2:.1f} {x2:.1f},{y2:.1f}" fill="none" '
-            f'stroke="{_EDGE["link"]}" stroke-width="1.3"{dash} marker-end="url(#a-link)">'
+            f'stroke="{_EDGE["link"]}" stroke-width="1.3"{_dash(e.dashed)} marker-end="url(#a-link)">'
             f"<title>{html.escape(e.label)}</title></path>"
         )
         lx, my = x1 + reach + 13, (y1 + y2) / 2
-        out.append(
+        yield (
             f'<text x="{lx:.1f}" y="{my:.1f}" class="el" fill="{_EDGE["link"]}" '
             f'transform="rotate(-90 {lx:.1f} {my:.1f})" text-anchor="middle">{html.escape(e.label)}</text>'
         )
 
-    writes: dict[str, list[str]] = {}
+
+def _boxes(g: SystemGraph, at: _Layout) -> Iterator[str]:
+    """Every node: its name, and as much of its detail as fits. The tip has all of it."""
+    writes: dict[str, dict[str, None]] = {}  # step -> the names of what it writes, each once
     for e in g.edges:
-        if e.kind == "writes" and e.dst in g.nodes:
-            writes.setdefault(e.src, [])
-            if g.nodes[e.dst].label not in writes[e.src]:
-                writes[e.src].append(g.nodes[e.dst].label)
+        if e.kind == "writes":
+            writes.setdefault(e.src, {})[g.nodes[e.dst].label] = None
     for n in g.nodes.values():
-        if n.id not in pos:
-            continue
-        x, y, w, h = pos[n.id]
+        x, y, w, h = at.box[n.id]
         fill, stroke = _COLOURS[n.kind]
         rx = 14 if n.kind == "model" else 6
-        detail = list(n.detail)
-        if n.id in writes:
-            detail.append("writes " + ", ".join(writes[n.id]))
-        tip = html.escape("\n".join([n.label] + detail))
-        out.append(
+        detail = [*n.detail, *(["writes " + ", ".join(writes[n.id])] if n.id in writes else [])]
+        tip = html.escape("\n".join([n.label, *detail]))
+        yield (
             f'<g><title>{tip}</title><rect class="box" x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" '
             f'fill="{fill}" stroke="{stroke}" stroke-width="1.4"/>'
         )
         title = f"{n.order}. {n.label}" if n.order else n.label
-        out.append(f'<text x="{x + 10}" y="{y + 18}" class="t">{html.escape(_fit(title, w - 16))}</text>')
-        most = 7 if n.kind in ("model", "python") else 3
-        for j, d in enumerate(_wrap(detail, w - 18, most)):
-            out.append(
-                f'<text x="{x + 10}" y="{y + 34 + 13 * j}" class="d" xml:space="preserve">{html.escape(d)}</text>'
-            )
-        out.append("</g>")
+        yield f'<text x="{x + 10}" y="{y + 18}" class="t">{html.escape(_fit(title, w - 16))}</text>'
+        for j, d in enumerate(_wrap(detail, w - 18, 7 if n.kind in _STEPS else 3)):
+            yield f'<text x="{x + 10}" y="{y + 34 + 13 * j}" class="d" xml:space="preserve">{html.escape(d)}</text>'
+        yield "</g>"
 
-    # legend
-    ly = height - 34
-    items = (
-        [("chooser", "chooses", False), ("uses", "step reads", False), ("alternatives", "from", False)]
-        + [("writes", "writes", True)]
-        if io
-        else []
-    )
-    items += [
-        ("reads", "reads / publishes", False),
-        ("next", "next step", False),
-        ("link", "link", False),
-    ]
-    x = 20
-    for kind, text, dashed in items:
-        dash = ' stroke-dasharray="5 4"' if dashed else ""
-        out.append(
-            f'<path d="M{x},{ly} L{x + 30},{ly}" stroke="{_EDGE[kind]}" stroke-width="1.5"{dash} '
+
+def _legend(at: _Layout, io: bool) -> Iterator[str]:
+    x: float = 20
+    y = at.height - 34
+    lines = [("reads", "reads / publishes", False), ("next", "next step", False), ("link", "link", False)]
+    if io:
+        lines = [
+            ("chooser", "chooses", False),
+            ("uses", "step reads", False),
+            ("alternatives", "from", False),
+            ("writes", "writes", True),
+            *lines,
+        ]
+    for kind, text, dashed in lines:
+        yield (
+            f'<path d="M{x},{y} L{x + 30},{y}" stroke="{_EDGE[kind]}" stroke-width="1.5"{_dash(dashed)} '
             f'marker-end="url(#a-{kind})"/>'
         )
-        out.append(f'<text x="{x + 38}" y="{ly + 4}" class="d">{text}</text>')
+        yield f'<text x="{x + 38}" y="{y + 4}" class="d">{text}</text>'
         x += 50 + _CHAR * len(text) + 20
     for kind, text in (("model", "model"), ("python", "python step"), ("entity", "entity"), ("measure", "measure")):
         fill, stroke = _COLOURS[kind]
-        out.append(
-            f'<rect class="box" x="{x}" y="{ly - 8}" width="16" height="16" rx="3" fill="{fill}" stroke="{stroke}"/>'
-        )
-        out.append(f'<text x="{x + 22}" y="{ly + 4}" class="d">{text}</text>')
+        yield f'<rect class="box" x="{x}" y="{y - 8}" width="16" height="16" rx="3" fill="{fill}" stroke="{stroke}"/>'
+        yield f'<text x="{x + 22}" y="{y + 4}" class="d">{text}</text>'
         x += 40 + _CHAR * len(text)
     if not io:
-        out.append(
-            f'<text x="{x + 10}" y="{ly + 4}" class="d">Boxes list what each step chooses, reads and writes; '
+        yield (
+            f'<text x="{x + 10}" y="{y + 4}" class="d">Boxes list what each step chooses, reads and writes; '
             f"--io draws those lines too.</text>"
         )
-    out.append("</svg>")
-    return "\n".join(out) + "\n"
 
 
+# ===================================================================== the page to explore
 _PAGE = Path(__file__).parent / "graph_page"
 
 
