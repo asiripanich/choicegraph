@@ -870,7 +870,8 @@ class Project:
         streamed = self.log.folder is not None and folder.resolve() in self.log.folder.resolve().parents
         if folder.resolve() != written.resolve() and not streamed:  # else what is there is this run's already
             replaced = runs.prepare(folder, protect=() if self._saved_run is None else (self._saved_run,))
-            self.config_kept = None  # what an earlier save wrote there is set aside
+            if self.config_kept is not None and self.config_kept.resolve() == folder.resolve():
+                self.config_kept = None  # what an earlier save wrote there is set aside
         try:
             checkpoints.copy_outputs(written, folder, reuse)
             self._save(folder, reuse, final)

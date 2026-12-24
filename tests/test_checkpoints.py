@@ -8,6 +8,7 @@ import pytest
 import choicegraph
 from citydata import copy_city, copy_loop
 from choicegraph.cli import main
+from choicegraph.core.project import Project
 from choicegraph.core.saved.checkpoints import find
 from choicegraph.core.settings.save import Checkpoint, parse_checkpoints
 from choicegraph.errors import SpecError
@@ -125,7 +126,21 @@ def test_only_the_steps_named_are_checkpointed(city, tmp_path):
     ]  # not accessibility: it is the last step of the run
 
 
-def test_no_checkpoint_once_a_loop_has_averaged_matrices(loop, tmp_path):
+def test_a_run_that_saves_checkpoints_keeps_the_config_it_started_with(city, tmp_path, monkeypatch):
+    package = city / "packages" / "travel" / "package.yaml"
+    was, saved = package.read_text(), Project._save_stopped
+
+    def edited_meanwhile(*args):
+        saved(*args)
+        package.write_text(was + "# edited\n")
+
+    monkeypatch.setattr(Project, "_save_stopped", edited_meanwhile)
+    args = ["run", str(city), "--option", "households=30", "-q", "--out", str(tmp_path / "run")]
+    assert main([*args, "--checkpoint", "make_tours"]) == 0
+    assert (tmp_path / "run" / "config" / "packages" / "travel" / "package.yaml").read_text() == was
+
+
+def test_no_checkpoint_inside_a_loop(loop, tmp_path):
     cg = choicegraph.open(loop, options={"households": 40})
     cg.log._stream_to(tmp_path / "run" / "state" / "log")
     cg.checkpoint_to(tmp_path / "run" / "state" / "checkpoints", "all")

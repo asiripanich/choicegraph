@@ -122,7 +122,7 @@ class Skipper:
     def read(self, saved: Layout, said: dict) -> None:
         """Go on from what a saved run skipped: its skipped_households.parquet, and what run.json says of it
         (`summary`). Its tables hold none of these households."""
-        if said["households"]:
+        if saved.skipped.exists():
             self.records = pl.read_parquet(saved.skipped).to_dicts()
             self._skipped, self._total = {r["household"] for r in self.records}, said.get("total")
 
