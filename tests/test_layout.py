@@ -1,5 +1,6 @@
 """The folders of choicegraph/core are layers: a module imports from its own folder and those above it in the list of
-choicegraph/core/__init__.py, so that a folder can be read, tested and changed without the ones below it."""
+choicegraph/core/__init__.py, so that a folder can be read, tested and changed without the ones below it. The tests have
+one such rule: a test module imports from no other test module."""
 
 import ast
 import re
@@ -65,6 +66,13 @@ def test_a_folder_of_core_imports_only_from_those_before_it():
             if module.startswith("core.") and rank[_place(module)] > rank[_place(me)]:
                 wrong.append(f"{me} imports {module}")
     assert not wrong
+
+
+def test_no_test_module_imports_another():
+    """What two of them share is in a helper module (citydata.py, projects.py) or a fixture of conftest.py."""
+    tests = {p.name: p.read_text() for p in Path(__file__).parent.glob("*.py")}
+    found = {name: re.findall(r"^ *(?:from|import) (test_\w+)", text, re.M) for name, text in tests.items()}
+    assert not {name: modules for name, modules in found.items() if modules}
 
 
 def test_the_library_of_choice_models_does_not_need_core():
