@@ -43,7 +43,7 @@ class Planned:
 
 @dataclass
 class Plan:
-    graph: SystemGraph | None = None  # the described system, which every process of the run is handed
+    graph: SystemGraph  # the described system, which every process of the run is handed
     steps: list[Planned] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)

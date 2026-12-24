@@ -99,20 +99,13 @@ class Layout:
                 yield found
 
 
-def block_folder(base: str | Path, rank: int) -> Path:
-    return Path(base) / "blocks" / str(rank)
-
-
-def shared_folders(base: str | Path, processes: int, name: str = "shared") -> list[Path]:
-    """The saves of the shared phase: `name`/ for one process, `name`/<rank>/ for each of several (each a keyed share of the
-    households, saved as a checkpoint). A loop's pass saves its shared phase as passes/<k>/shared_steps."""
-    where = Path(base) / name
+def shared_saves(base: Path, processes: int) -> list[Path]:
+    """Where the shared phase of a run in blocks saves: shared/ from one process, shared/<rank>/ from each of several (each a
+    keyed share of the households). base: the run's folder, or that of a pass of a loop (core.passes)."""
+    where = base / "shared"
     return [where] if processes == 1 else [where / str(r) for r in range(processes)]
 
 
-def block_source(source: str | list[str], rank: int, blocks: int) -> Path:
-    """The save of the shared phase that block `rank` of `blocks` loads its households from: `source` is one folder, or the
-    folders of the processes of the shared phase (which divide the blocks, so block b is inside process b // (blocks / N))."""
-    if isinstance(source, list):
-        return Path(source[rank // (blocks // len(source))])
-    return Path(source)
+def block_saves(base: Path, blocks: int) -> list[Path]:
+    """Where each block saves, by block."""
+    return [base / "blocks" / str(r) / "save" for r in range(blocks)]

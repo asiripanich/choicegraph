@@ -19,21 +19,21 @@ from typing import TYPE_CHECKING, Sequence
 
 import polars as pl
 
-from . import resume, runs
-from .block_plan import Plan
+from . import resume, runlog, runs
 from .decl import Declarations, StepDecl
-from .layout import Layout, block_folder, shared_folders
+from .layout import Layout
 from .options import STATE_OPTION
 from .phases import BLOCKS, COMBINE
 from .merge import merge, merge_steps, read_skipped, read_steps, write_skipped
+from .project import Project
 from .reasons import partitioned_entities
 from .store import World
 from .summaries import Summary, merged, partial, whole_region
 from .progress import Tell
-from .team import LOG, Job
+from .team import Job
 
 if TYPE_CHECKING:
-    from .project import Project
+    from .passes import Looped
 
 
 def blockwise(s: Summary, decl: Declarations, partitioned: frozenset[str]) -> bool:
@@ -132,83 +132,45 @@ def needed(
 
 
 def finish(
-    folder: Path,
-    job: Job,
-    plan: Plan,
-    first: dict,
-    results: list[dict],
-    saving: bool,
-    *,
-    before: list[Path] | None = None,
-    saves: list[Path] | None = None,
-    looped=None,
-    tell: Tell | None = None,
-) -> dict:
-    """Put the saves together in `folder` (the saved run when --out gave one), then do what blocks left for
-    the whole. Returns the memory this process held at its peak.
-    before, saves: the saves whose choices were made before the blocks began, and the blocks' own saves; a run
-    in blocks has the shared phase's save and the blocks' saves. looped: what a loop that ran in passes left (core.passes).
-    tell: called with the steps run here as they go (core.board)."""
-    from .runlog import phase
-
-    with phase("combine phase", job.extra.get(LOG), tell):
-        return _finish(folder, job, plan, first, results, saving, before=before, saves=saves, looped=looped)
+    job: Job, skipped: dict, before: list[Path], saves: list[Path], tell: Tell, looped: Looped | None = None
+) -> None:
+    """Put the saves together in the run's folder, unless the run is not saved, then do what blocks left for the whole.
+    skipped: how many households were skipped, and their share (core.skip). before: the shared phase's saves, whose choices
+    were made before the blocks began. saves: the blocks' own. tell: called with the steps run here as they go
+    (core.board). looped: what a loop that ran in passes left (core.passes)."""
+    with runlog.phase("combine phase", job.log, tell):
+        _finish(job, skipped, before, saves, looped)
 
 
-def _finish(
-    folder: Path,
-    job: Job,
-    plan: Plan,
-    first: dict,
-    results: list[dict],
-    saving: bool,
-    *,
-    before: list[Path] | None,
-    saves: list[Path] | None,
-    looped,
-) -> dict:
-    from .progress import memory
-    from .project import Project
-    from .project_decl import ProjectDecl
-
-    decl = ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario, seed=job.seed)
-    declarations = decl.declarations(job.packages)
-    save_state = decl.save.keeps_state(job.extra["options"].get(STATE_OPTION))  # as the user set it, not as blocks ran
-    firsts = shared_folders(folder, int(job.extra.get("shared_procs", 1)))  # the shared phase's saves: one, or one each
-    shared = firsts[0]
-    if saves is None:
-        saves = [block_folder(folder, r) / "save" for r in range(len(results))]
-    before = firsts if before is None else before
-    run_dir = folder if saving else None
+def _finish(job: Job, skipped: dict, before: list[Path], saves: list[Path], looped: Looped | None) -> None:
+    plan, folder, saving = job.plan, job.folder, job.out is not None
+    decl = job.request.decl()
+    declarations = decl.declarations(job.request.packages)
+    save_state = decl.save.keeps_state(job.request.options.get(STATE_OPTION))
     if saving:
         meta = merge(saves, folder, declarations, partitioned_entities(declarations), before=before)
         if looped is None:
-            write_skipped(read_skipped([*firsts, *saves]), folder)
-            _steps(firsts, saves, folder)
-            skipped = first["skipped"]["households"] + sum(r["skipped"]["households"] for r in results)
+            write_skipped(read_skipped([*before, *saves]), folder)
+            _steps(before, saves, folder)
         else:
             _looped_files(looped, meta, folder)
-            skipped = len(looped.skipped_ids)
-        meta["skipped"] = {
-            "households": skipped,
-            "share": skipped / first["skip_total"] if first["skip_total"] else 0.0,
-        }
+        meta["skipped"] = skipped
         meta["project"] = runs.project_ref(decl.root, folder)  # the first block's was written for its own folder
         if not (folder / runs.CONFIG).exists():
             runs.write_config(decl, folder)
-        meta["name"] = job.extra.get("name", job.run_id)
-        warm = job.extra.get("warm")
-        meta["warm_start"] = None if warm is None else warm.record()  # where a scenario's loop started (core.warm)
+        meta["name"] = job.name
+        meta["warm_start"] = None if job.warm is None else job.warm.record()  # where a scenario's loop started
         meta["status"] = "checkpoint"  # the caller marks it finished once the run is whole
         meta["saved_run"] = True  # until the project is loaded to work out its summaries
         runs.write(folder, meta)
         base = folder
-        sums = read_sums(declarations, job.packages or decl.packages, saves)
+        packages = job.request.packages or decl.packages
+        sums = read_sums(declarations, packages, saves)
         later = [declarations.packages[p.package].steps[p.index] for p in plan.in_phase(COMBINE)]
-        only = needed(declarations, job.packages or decl.packages, sums, later)
+        only = needed(declarations, packages, sums, later)
     else:
-        base, only, sums = shared, {}, {}
-    project = Project._load(base, only=only, run_dir=run_dir)
+        base, only, sums = before[0], {}, {}
+    project = Project._load(base, only=only, run_dir=folder if saving else None)
     project._save_state = save_state
     if not saving:  # the shared phase's save was a checkpoint: it has run nothing of what is left
         project._upto = None
@@ -242,7 +204,6 @@ def _finish(
             meta["state"].update(ran=project._ran, **{k: told[k] for k in ("reads", "settings", "constants")})
         meta["saved_run"] = save_state
         runs.write(folder, meta)
-    peak = memory().peak
     del project
     if saving:
         for name in ("blocks", "shared", "passes", "tail"):
@@ -253,10 +214,9 @@ def _finish(
             for kind in ("choices", "reasons"):
                 shutil.rmtree(here.log / kind, ignore_errors=True)
             (here.log / "models.json").unlink(missing_ok=True)
-    return {"peak": peak}
 
 
-def _looped_files(looped, meta: dict, folder: Path) -> None:
+def _looped_files(looped: Looped, meta: dict, folder: Path) -> None:
     """What the passes of a loop kept for the saved run: the households skipped, the rows of every step, and the skim
     versions the last pass left (in the run's own folder, named from it)."""
     write_skipped(looped.skipped, folder)

@@ -8,12 +8,13 @@ import signal
 
 import polars as pl
 import pytest
+from blockdata import empty_job
 from citydata import copy_city, copy_loop
 
 from choicegraph.cli import main
 from choicegraph.core import failure, interrupt
 from choicegraph.core.project import Project
-from choicegraph.core.team import PLACE, Job, TeamError, run_alone
+from choicegraph.core.team import TeamError, run_alone
 
 OPT = ["--option", "households=30", "--no-compile"]
 
@@ -114,9 +115,8 @@ def _dies(rank, size, job, team):
 
 
 def test_a_process_that_dies_names_the_step_it_was_in(tmp_path):
-    job = Job("p", None, "run", "micro", {}, str(tmp_path), "", extra={PLACE: "shared phase"})
     with pytest.raises(TeamError, match="died") as caught:
-        run_alone(job, _dies)
+        run_alone(empty_job(tmp_path, place="shared phase"), _dies)
     assert failure.report(caught.value).splitlines() == [
         "FAILED in shared phase, step 2 of 9: travel.accessibility",
         "  the process died (exit code 3); it may have run out of memory",

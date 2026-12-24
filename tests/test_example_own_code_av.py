@@ -16,6 +16,7 @@ from choicegraph.core.block_plan import make_plan
 from choicegraph.core.choice import load_model
 from choicegraph.core.extensions import find_kind
 from choicegraph.core.graph import describe
+from choicegraph.core.launch import RunRequest
 from choicegraph.core.phases import SHARED
 from choicegraph.core.project import Project, load
 from choicegraph.core.project_decl import ProjectDecl
@@ -136,7 +137,7 @@ def test_the_share_is_the_target_in_one_piece_and_in_blocks_and_no_other_choice_
         )
 
     plan = make_plan(Project(ProjectDecl.load(EXAMPLE), None, build=False, options=options), describe(EXAMPLE, None))
-    blocks.run(EXAMPLE, None, plan, 2, 1, out=tmp_path / "many", options=options, quiet=True)
+    blocks.run(RunRequest(EXAMPLE, options=options, quiet=True), plan, 2, 1, out=tmp_path / "many")
     many = load(tmp_path / "many")
     assert_frame_equal(chosen.sort("key"), many.log.choices("av_ownership").sort("key"))
     assert_frame_equal(one.view("households").sort("household_id"), many.view("households").sort("household_id"))

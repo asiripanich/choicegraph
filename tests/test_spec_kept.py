@@ -3,6 +3,7 @@
 import os
 
 import pytest
+from blockdata import empty_job
 
 from choicegraph.engine import compile_model
 from choicegraph.errors import SpecError
@@ -123,14 +124,14 @@ def test_a_block_starts_with_the_specs_the_hub_parsed_and_compiled(spec, tmp_pat
     import multiprocessing
 
     from choicegraph import spec_files as specs
-    from choicegraph.core.team import SPECS, Job, _block_main, hand_over_specs
+    from choicegraph.core.team import _block_main, hand_over_specs
 
     monkeypatch.setattr(specs, "_KEPT", {})
-    job = Job("p", None, "run", "micro", {}, str(tmp_path), "")
-    assert hand_over_specs(job) is None and SPECS not in job.extra  # nothing kept, nothing handed over
+    assert hand_over_specs() is None  # nothing kept, nothing handed over
     compile_model(load_spec(spec))
-    path = hand_over_specs(job)
-    assert path is not None and path.exists() and job.extra[SPECS] == str(path)
+    path = hand_over_specs()
+    assert path is not None and path.exists()
+    job = empty_job(tmp_path, specs=path)
     held = []
     try:
         for there in (True, False):  # without the file a block starts with nothing, and parses
@@ -138,7 +139,7 @@ def test_a_block_starts_with_the_specs_the_hub_parsed_and_compiled(spec, tmp_pat
             if not there:
                 path.unlink()
             mine, theirs = multiprocessing.Pipe()
-            _block_main(0, 1, 1, theirs, None, job, lambda *_: held.append(len(specs._KEPT)))
+            _block_main(0, theirs, None, job, lambda *_: held.append(len(specs._KEPT)))
             assert mine.recv()[0] == "done"
             mine.close()
     finally:

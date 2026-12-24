@@ -1,9 +1,11 @@
 """Small projects for the tests of runs in blocks (tests/test_blocks.py, tests/test_budget.py): a workplace choice with
 shadow prices, and the test city with a step that writes a file."""
 
+from choicegraph.core.block_plan import Plan
+from choicegraph.core.launch import RunRequest
 from choicegraph.core.project import Project, load
-
 from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.team import Job
 from citydata import copy_city
 
 # ------------------------------------------------------------------ a tiny project with shadow prices
@@ -139,3 +141,9 @@ def city_project(tmp_path):
     with (travel / "models" / "summaries.yaml").open("a") as f:
         f.write("  mode_share: {from: tours, share_of: tour_mode}\n")
     return project
+
+
+# ------------------------------------------------------------------ the processes of a run in blocks
+def empty_job(folder, **given):
+    """A job of no project, for work that asks for none."""
+    return Job(RunRequest(project="p"), Plan(graph=None), folder, run_id="run", name="run", **given)

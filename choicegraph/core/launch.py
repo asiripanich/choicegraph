@@ -724,7 +724,7 @@ def _divide(
 
 def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, split: _Split) -> _Done:
     """The project in three phases (core.blocks), each in processes of its own."""
-    from . import blocks, budget, runs
+    from . import blocks, budget
     from .project import Project
 
     kernels_ready()  # compiled before the blocks start, so that they do not all compile
@@ -737,7 +737,6 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
     warm = warm_start(request, probe, mode, saved.folder)
     if decl.save.checkpoints.on:
         print("project.yaml asks for checkpoints, which a run in blocks does not make")
-    assert request.project is not None
     board = saved.board(
         f"{split.blocks} blocks, {split.at_once} at once",
         budget=None if split.picked is None else split.picked.budget_gb,
@@ -745,23 +744,15 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
     )
     with board:
         outcome = blocks.run(
-            request.project,
-            request.packages,
+            request,
             split.plan,
             split.blocks,
             split.at_once,
-            mode=mode,
-            run_id=request.name or runs.default_name(decl),
             out=saved.folder,
             name=saved.name,
-            options=request.options,
-            quiet=request.quiet,
-            board=board,
-            flow=request.flow,
-            scenario=request.scenario,
-            seed=request.seed,
             warm=warm,
             warm_prices=probe._warm_prices,
+            board=board,
         )
     print(f"done in {saved.seconds():.1f} s: {blocks.describe(outcome)}")
     report = budget.report(split.picked, outcome.phase_peaks_gb, outcome.block_peaks_gb, outcome.block_households)

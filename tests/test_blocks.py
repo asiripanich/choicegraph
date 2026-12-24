@@ -3,6 +3,7 @@ the save and leave, the combine phase over the blocks' saves. The run is the run
 
 import json
 import re
+from dataclasses import replace
 
 import numpy as np
 import polars as pl
@@ -12,11 +13,13 @@ from polars.testing import assert_frame_equal
 from choicegraph.core import blocks, combine
 from choicegraph.core.block_plan import make_plan
 from choicegraph.core.graph import describe
+from choicegraph.core.launch import RunRequest
+from choicegraph.core.phase_work import Block
 from choicegraph.core.phases import BLOCKS, COMBINE, ONCE, SHARED
 from choicegraph.core.project import Project, load
 from choicegraph.core.project_decl import ProjectDecl
 from citydata import copy_city, copy_loop
-from blockdata import CITY_STEPS, ENTITIES, NOTE, city_project, shadow_project, solved, whole_run
+from blockdata import CITY_STEPS, ENTITIES, NOTE, city_project, empty_job, shadow_project, solved, whole_run
 
 
 def plan_of(project, **options):
@@ -232,7 +235,7 @@ def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, 
     project = shadow_with_tours(tmp_path / "project", method)
     one = whole_run(project, tmp_path / "one")
     plan = plan_of(project)
-    outcome = blocks.run(project, None, plan, n, k, out=tmp_path / "many", quiet=True)
+    outcome = blocks.run(RunRequest(project, quiet=True), plan, n, k, out=tmp_path / "many")
     # the shared phase runs on as many processes as divide the blocks, up to those at once: each holds a share of the households,
     # adds up the zone counts of every shadow price round with the others, and a block reads one process's save
     assert outcome.shared_procs == {(6, 3): 3, (8, 4): 4}[blocks_at_once]
@@ -278,7 +281,7 @@ def test_a_python_summary_that_names_a_whole_table_works_in_blocks_as_in_one_pie
     want = combine.needed(ProjectDecl.load(project).declarations(None), ["travel"])
     assert want["households"] is None and "worker" in want["persons"]
     one = whole_run(project, tmp_path / "one")
-    blocks.run(project, None, plan_of(project), 3, 2, out=tmp_path / "many", quiet=True)
+    blocks.run(RunRequest(project, quiet=True), plan_of(project), 3, 2, out=tmp_path / "many")
     name = "workers_per_household.csv"
     first = (tmp_path / "one" / "outputs" / "travel" / "summaries" / name).read_text()
     assert (
@@ -294,7 +297,7 @@ def test_the_city_in_blocks_is_the_city_in_one_piece(tmp_path, blocks_at_once):
     n, k = blocks_at_once
     project = city_project(tmp_path)
     one = whole_run(project, tmp_path / "one")
-    outcome = blocks.run(project, None, plan_of(project), n, k, out=tmp_path / "many", quiet=True)
+    outcome = blocks.run(RunRequest(project, quiet=True), plan_of(project), n, k, out=tmp_path / "many")
     many = load(tmp_path / "many")
     assert outcome.blocks == n and outcome.rows == one.log.count() > 1000
     for table, key in (("households", "hh_id"), ("persons", "person_id"), ("tours", "tour_id")):
@@ -347,8 +350,8 @@ def test_a_column_that_a_step_attaches_in_some_blocks_only_is_in_the_run(tmp_pat
     with (travel / "steps.py").open("a") as f:
         f.write(LATE)
     one = whole_run(project, tmp_path / "one", households=households)
-    plan, options = plan_of(project), {"households": households}
-    blocks.run(project, None, plan, 4, 2, out=tmp_path / "many", quiet=True, options=options)
+    request = RunRequest(project, options={"households": households}, quiet=True)
+    blocks.run(request, plan_of(project), 4, 2, out=tmp_path / "many")
     tours = one.view("tours").sort("tour_id")
     assert tours.height > 0 and "late" in tours.columns
     assert_frame_equal(tours, load(tmp_path / "many").view("tours").sort("tour_id"))
@@ -432,21 +435,28 @@ def test_a_column_of_a_whole_table_that_adds_up_households_is_refused_in_blocks(
 
 
 def test_a_phase_that_holds_every_household_runs_in_one_process_and_gives_back_its_answer_or_its_error(tmp_path):
-    from choicegraph.core.team import ALONE, Job, run_alone
+    from choicegraph.core.team import ALONE, run_alone
     from choicegraph.errors import DataError
 
-    job = Job("p", None, "run", "micro", {}, str(tmp_path), "")
+    job = empty_job(tmp_path)
     assert run_alone(job, _answer) == (0, 1, True)
     with pytest.raises(DataError, match="no work"):
         run_alone(job, _fails)
     assert ALONE.sum("x", 4) == 4 and ALONE.once("x", lambda: 5) == 5
 
 
+def test_a_misspelt_part_of_a_job_is_an_error_where_it_is_made_and_not_in_a_process(tmp_path):
+    with pytest.raises(TypeError, match="skiped"):
+        replace(empty_job(tmp_path), skiped=3)
+    with pytest.raises(TypeError, match="keeplog"):
+        Block([tmp_path], keeplog=True)
+
+
 @pytest.mark.slow
 def test_a_team_of_processes_adds_up_gathers_and_runs_once_and_stops_on_different_calls(tmp_path):
-    from choicegraph.core.team import Job, TeamError, run_team
+    from choicegraph.core.team import TeamError, run_team
 
-    job = Job("p", None, "run", "micro", {}, str(tmp_path), "")
+    job = empty_job(tmp_path)
     got = run_team(3, job, _meet)
     assert [g["sum"] for g in got] == [[3.0, 6.0]] * 3 and [g["gather"] for g in got] == [[0, 10, 20]] * 3
     assert [g["once"] for g in got] == ["from 0"] * 3
@@ -777,7 +787,7 @@ def test_a_loop_in_blocks_is_the_loop_of_one_process(tmp_path, blocks_at_once):
     n, k = blocks_at_once
     project = copy_loop(tmp_path / "city")
     one = whole_run(project, tmp_path / "one")
-    outcome = blocks.run(project, None, plan_of(project), n, k, out=tmp_path / "many", quiet=True)
+    outcome = blocks.run(RunRequest(project, quiet=True), plan_of(project), n, k, out=tmp_path / "many")
     many = load(tmp_path / "many")
     assert outcome.loop_passes == len(one.log.loops) > 2 and outcome.rows == one.log.count() > 1000
     check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
@@ -828,7 +838,7 @@ def test_a_loop_in_blocks_records_the_steps_that_no_block_ran(tmp_path):
     plan = plan_of(project)
     assert not plan.problems and plan.steps_in(BLOCKS, "after") == []
     whole_run(project, tmp_path / "one")
-    blocks.run(project, None, plan, 2, 2, out=tmp_path / "many", quiet=True)
+    blocks.run(RunRequest(project, quiet=True), plan, 2, 2, out=tmp_path / "many")
     one, many = (json.loads((tmp_path / k / "run.json").read_text())["state"] for k in ("one", "many"))
     assert list(one["reads"]) == [
         "travel.make_tours",
@@ -859,7 +869,7 @@ def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process
     assert [str(s) for s in plan.steps_in(SHARED, "in")] == ["travel.work_location"]
     assert [str(s) for s in plan.steps_in(BLOCKS, "after")] == ["travel.od_matrices.all_trips"]
     one = whole_run(project, tmp_path / "one")
-    outcome = blocks.run(project, None, plan, n, k, out=tmp_path / "many", quiet=True)
+    outcome = blocks.run(RunRequest(project, quiet=True), plan, n, k, out=tmp_path / "many")
     many = load(tmp_path / "many")
     # the shared phase of every pass runs on the processes that divide the blocks (up to those at once), each with its share
     assert outcome.shared_procs == {(6, 3): 3, (5, 2): 1}[blocks_at_once]

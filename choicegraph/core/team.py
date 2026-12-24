@@ -29,19 +29,24 @@ import tempfile
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from multiprocessing.connection import Connection, wait
 from pathlib import Path
 
 from .. import _cores
 from .._spawn import SPAWN
 from ..errors import ChoicegraphError
+from ..spec_files import save_kept, take_kept
 from . import failure, runlog
+from .layout import block_saves
 from typing import TYPE_CHECKING, Any, Callable
 
 if TYPE_CHECKING:
+    from .block_plan import Plan
     from .board import Board
+    from .launch import RunRequest
     from .progress import At
+    from .warm import WarmStart
 
 
 class TeamError(ChoicegraphError):
@@ -163,77 +168,74 @@ def add(values: list) -> Any:
     return total
 
 
-@dataclass
+@dataclass(frozen=True)
 class Job:
-    """What every phase and block is told: the arguments of `Project` and where to write."""
+    """What every process of a run in blocks is told. The hub makes one for the run (core.blocks), and gives each phase a
+    copy with its own place, folder and counts (`dataclasses.replace`)."""
 
-    project: str
-    packages: list[str] | None
-    run_id: str
-    mode: str
-    options: dict
-    folder: str  # the run's folder: the shared phase's save (shared/) and every block's save go under it
-    run_dir: str  # where the shared phase writes its files while it runs: the run's, or a scratch folder
-    save: bool = True  # each phase saves into its folder
-    quiet: bool = False
-    flow: str | None = None  # the flow of run: the project runs (None: the first one written)
-    scenario: str | None = None  # --scenario: the scenario the run applies (core.scenarios)
-    seed: int | None = None  # the seed of the run's draws (None: project.yaml's)
-    extra: dict = field(default_factory=dict)
+    request: RunRequest  # what was asked for: the project, its packages and options, the flow, the scenario, the seed
+    plan: Plan  # the phase of every step, and the described system, which a process need not describe again
+    folder: Path  # every phase saves under it: the run's folder, or that of a pass of a loop (core.passes)
+    run_id: str  # in the choice log
+    name: str  # in run.json
+    blocks: int = 1
+    at_once: int = 1  # how many of the blocks run side by side
+    out: Path | None = None  # the folder the run is saved in; None: it is not saved
+    warm: WarmStart | None = None  # the base run's final road times, which a scenario's loop starts from
+    warm_prices: Path | None = None  # the base run's shadow prices, which a scenario's start from
+    specs: Path | None = None  # the file of the specs the hub parsed and compiled (`hand_over_specs`)
+    skip_total: float = 0.0  # the weight of the region's households before any is skipped, as the first phase says it
+    # ---- of one phase
+    place: str = ""  # what the log and the errors call it: shared phase; pass 2, once
+    skipped: int = 0  # the households skipped before it, which its count goes on from
+    steps: int | None = None  # the steps each of its processes runs
+    verbose: bool = False  # a line for every step on the console
+    live: bool = False  # the hub draws a screen, so what a process prints goes to it, to put above
+
+    @property
+    def mode(self) -> str:
+        return self.request.mode or "micro"
+
+    @property
+    def log(self) -> Path | None:
+        """The run's run.log (core.runlog), which every process adds its steps to."""
+        return None if self.out is None else self.out / runlog.FILE
+
+
+# What a process does, called as work(rank, size, job, team): a function, or an object that holds what it starts from
+# (core.phase_work). It is pickled to the process, and so is what it returns.
+Work = Callable[[int, int, Job, Team], Any]
 
 
 # --------------------------------------------------------------------------- specs for the blocks
-SPECS = "specs"  # job.extra: the file of the specs the hub parsed and compiled
-
-
-def hand_over_specs(job: Job) -> Path | None:
+def hand_over_specs() -> Path | None:
     """Write the specs and compiled models this process holds (lint read them all) to a file that every block
-    of the job takes over as it starts (`take_specs`): a spawned process starts with nothing, and parsing and
+    takes over as it starts (`Job.specs`): a spawned process starts with nothing, and parsing and
     compiling a project's specs again costs each block seconds. The file's path, for the caller to remove when
     the run ends; None when there was nothing to write.
     The processes of the shared phase do not take it: they read few of the specs, so holding them all would
     cost them more memory than the parsing costs time."""
-    from ..spec_files import save_kept
-
     handle, name = tempfile.mkstemp(prefix="choicegraph-specs-", suffix=".pkl")
     os.close(handle)
     if not save_kept(name):
         os.unlink(name)
         return None
-    job.extra[SPECS] = name
     return Path(name)
 
 
-def take_specs(job: Job) -> None:
-    """In a block's process: take over the specs the hub parsed and compiled, if it wrote any."""
-    name = job.extra.get(SPECS)
-    if name:
-        from ..spec_files import take_kept
-
-        take_kept(name)
-
-
 # --------------------------------------------------------------------------- starting processes
-PLACE = "place"  # job.extra: the phase the processes run (shared phase; pass 2, shared phase), for the log and errors
-LOG = "log"  # job.extra: the run's run.log (core.runlog); None when the run is not saved
-STEPS = "steps"  # job.extra: the steps each process of the phase runs
-VERBOSE = "verbose"  # job.extra: a line for every step on the console
-LIVE = "live"  # job.extra: the hub draws a screen, so what a process prints goes to it, to put above
-
-
 def place_of(job: Job, rank: int = 0, size: int = 1) -> str:
     """What the log and an error call process `rank` of `size` of a phase."""
-    name = job.extra.get(PLACE, "")
-    return name if size == 1 else f"{name}, process {rank + 1} of {size}".lstrip(", ")
+    return job.place if size == 1 else f"{job.place}, process {rank + 1} of {size}".lstrip(", ")
 
 
 def _short(job: Job) -> str:
-    return str(job.extra.get(PLACE, "")).removesuffix(" phase")
+    return job.place.removesuffix(" phase")
 
 
-def for_board(job: Job, board: Board, **extra: Any) -> Job:
+def for_board(job: Job, board: Board) -> Job:
     """The job as the processes of the board's phase get it."""
-    return replace(job, extra={**job.extra, STEPS: board.steps, VERBOSE: board.verbose, LIVE: board.live, **extra})
+    return replace(job, steps=board.steps, verbose=board.verbose, live=board.live)
 
 
 @contextmanager
@@ -244,9 +246,7 @@ def reporting(conn: Connection, job: Job, place: str, who: str | None) -> Iterat
     from .board import Lines
     from .runlog import Sent, logged, phase, terminal
 
-    path = job.extra.get(LOG)
-    verbose, live = bool(job.extra.get(VERBOSE)), bool(job.extra.get(LIVE))
-    lines = None if who is None or job.quiet or live else Lines(terminal(), who, job.extra.get(STEPS), verbose)
+    lines = None if who is None or job.request.quiet or job.live else Lines(terminal(), who, job.steps, job.verbose)
     sent = Sent(lambda text: conn.send(("print", "", text)))
 
     def tell(at: At | None) -> None:
@@ -254,7 +254,7 @@ def reporting(conn: Connection, job: Job, place: str, who: str | None) -> Iterat
         conn.send(("at", "", at))
 
     try:
-        with sent if live else nullcontext(), logged(path), phase(place, path, tell, lines):
+        with sent if job.live else nullcontext(), logged(job.log), phase(place, job.log, tell, lines):
             yield
     except BaseException as exc:  # noqa: BLE001 - reported to the hub, which raises it
         try:
@@ -272,13 +272,13 @@ def threads_for(size: int, cores: int | None = None) -> dict[str, str]:
     """The thread settings of each block: the cores shared out, so that blocks do not compete (a block
     that is told nothing starts a thread for every core). A variable the user already set is left alone, except
     under `--cores`, which set them all to the cap and which are cut to the share here.
-    Numba's threads are cut in the block, not here (`cut_threads`), and OpenMP's are left at every core,
+    Numba's threads are cut in the process, not here (`_cut_threads`), and OpenMP's are left at every core,
     because a step that runs in one process alone, such as the road assignment, should have them all."""
     each = str(max(1, (cores or _cores.available()) // size))
     return {v: each for v in THREAD_VARIABLES if v not in os.environ or _cores.capped()}
 
 
-def cut_threads(size: int) -> None:
+def _cut_threads(size: int) -> None:
     """The cores shared out among `size` processes alive together (Numba's threads; Polars' and BLAS's are cut by the
     environment the processes start with, `threads_for`)."""
     if size > 1 and _cores.share_numba_threads():
@@ -287,9 +287,7 @@ def cut_threads(size: int) -> None:
         numba.set_num_threads(max(1, min(numba.get_num_threads(), _cores.available() // size)))
 
 
-def run_alone(
-    job: Job, work: Callable[[int, int, Job, Team], Any], env: dict[str, str] | None = None, board: Board | None = None
-) -> Any:
+def run_alone(job: Job, work: Work, env: dict[str, str] | None = None, board: Board | None = None) -> Any:
     """Run `work(0, 1, job, ALONE)` in one new process (spawned, never forked: the Numba and Polars thread pools do
     not survive a fork) and return what it returns, or raise its error. A phase that holds every household runs this
     way, so that what it held is given back to the system when it ends.
@@ -331,7 +329,7 @@ def run_alone(
         mine.close()
 
 
-def _main(conn: Connection, job: Job, work) -> None:
+def _main(conn: Connection, job: Job, work: Work) -> None:
     with reporting(conn, job, place_of(job), _short(job)):
         conn.send(("done", "", work(0, 1, job, ALONE)))
 
@@ -339,7 +337,7 @@ def _main(conn: Connection, job: Job, work) -> None:
 def run_team(
     size: int,
     job: Job,
-    work: Callable[[int, int, Job, Team], Any],
+    work: Work,
     env: dict[str, str] | None = None,
     board: Board | None = None,
 ) -> list:
@@ -349,7 +347,7 @@ def run_team(
     are."""
     if board is not None:
         job = for_board(job, board)
-    skipped = SPAWN.Value("q", int(job.extra.get("skipped", 0)))  # households skipped before: by the passes before
+    skipped = SPAWN.Value("q", job.skipped)
     conns: list[Connection] = []
     procs = []
     before = {k: os.environ.get(k) for k in env or {}}
@@ -377,9 +375,10 @@ def run_team(
             c.close()
 
 
-def _member_main(rank: int, size: int, conn: Connection, skipped, job: Job, work) -> None:
+def _member_main(rank: int, size: int, conn: Connection, skipped, job: Job, work: Work) -> None:
     # one process says its steps on the console: they are every process's steps
     with reporting(conn, job, place_of(job, rank, size), _short(job) if rank == 0 else None):
+        _cut_threads(size)
         conn.send(("done", "", work(rank, size, job, _Member(rank, size, conn, skipped))))
 
 
@@ -460,19 +459,20 @@ def _stop_all(conns: list[Connection], ranks: set[int], why: str) -> None:
             pass
 
 
-# --------------------------------------------------------------------------- the blocks phase, a process for each block
-def run_blocks(
-    blocks: int, at_once: int, job: Job, work: Callable[..., dict], board: Board, label: str = ""
-) -> list[dict]:
-    """Run `work(rank, blocks, at_once, skipped, job)` for every block, `at_once` alive at a time (a spawned process each, so its memory goes back when it ends).
-    The first to fail stops the others and its error is raised here. Returns what each block returned, by block."""
-    skipped = SPAWN.Value("q", int(job.extra.get("skipped", 0)))
+# --------------------------------------------------------------------------- the blocks, a process each
+def run_blocks(job: Job, work: Work, board: Board) -> list[dict]:
+    """Run `work(rank, job.blocks, job, team)` for every block, `job.at_once` alive at a time (a spawned process each,
+    so its memory goes back when it ends), with a `BlockTeam` each.
+    The first to fail stops the others and its error is raised here. Returns what each block returned, by block: a dict
+    with the most memory the block held, "peak"."""
+    blocks, at_once, label = job.blocks, job.at_once, job.place
+    skipped = SPAWN.Value("q", job.skipped)
     env = threads_for(at_once)
     before = {k: os.environ.get(k) for k in env}
     waiting = list(range(blocks))
     alive: dict[int, tuple[Any, Connection, float]] = {}
     at: dict[int, At | None] = {}  # the step each block is in
-    job = for_board(job, board, **{PLACE: label})
+    job = for_board(job, board)
     assert board.phase_now is not None
     board.phase_now.blocks = (0, blocks)
     took: list[float] = []  # seconds, of the blocks that ended
@@ -483,9 +483,7 @@ def run_blocks(
             while waiting and len(alive) < at_once:
                 rank = waiting.pop(0)
                 mine, theirs = SPAWN.Pipe()
-                p = SPAWN.Process(
-                    target=_block_main, args=(rank, blocks, at_once, theirs, skipped, job, work), name=f"block-{rank}"
-                )
+                p = SPAWN.Process(target=_block_main, args=(rank, theirs, skipped, job, work), name=f"block-{rank}")
                 p.start()
                 theirs.close()
                 board.say(f"{label}block {rank + 1} of {blocks} started", detail=True)
@@ -559,7 +557,10 @@ def _stop_blocks(alive: dict, failed: int) -> None:
             p.terminate()
 
 
-def _block_main(rank: int, blocks: int, at_once: int, conn: Connection, skipped, job: Job, work) -> None:
-    with reporting(conn, job, f"{job.extra.get(PLACE, '')}block {rank + 1}", f"b{rank + 1}"):
-        take_specs(job)
-        conn.send(("done", "", work(rank, blocks, at_once, skipped, job)))
+def _block_main(rank: int, conn: Connection, skipped, job: Job, work: Work) -> None:
+    with reporting(conn, job, f"{job.place}block {rank + 1}", f"b{rank + 1}"):
+        _cut_threads(job.at_once)
+        if job.specs is not None:
+            take_kept(job.specs)
+        team = BlockTeam(rank, job.blocks, block_saves(job.folder, job.blocks)[rank], skipped)
+        conn.send(("done", "", work(rank, job.blocks, job, team)))

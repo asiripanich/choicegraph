@@ -186,7 +186,7 @@ def fake_blocks(monkeypatch):
     """`blocks.run` stands in for the three phases: what it was asked for, and what a run says after."""
     asked = []
 
-    def run(root, packages, plan, nblocks, at_once, **kw):
+    def run(request, plan, nblocks, at_once, **kw):
         asked.append((nblocks, at_once))
         return Outcome(
             nblocks, at_once, 0, {"shared": 0.5, "blocks": 0.6, "combine": 0.4}, {"households": 0, "share": 0.0}, "x",

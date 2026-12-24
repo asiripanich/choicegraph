@@ -1,12 +1,15 @@
-"""The work of each phase of a run in blocks (core.blocks).
+"""The work of each phase of a run in blocks (core.blocks): what a process does from the moment it starts to the save it
+leaves.
 
-    _shared        every household, up to where the blocks start (or up to the loop, core.passes)
-    _shared_pass   the same for one pass of a loop, from what the steps before the loop left
-    _block         one block's share of the households: the steps after the shared phase, or those of a pass
-    _once          the steps of a pass that need the whole region
+    shared        every household, from the inputs up to where the blocks start, or up to the loop (core.passes)
+    SharedPass    every household, the steps of a pass of the loop up to the last where households meet
+    Block         one block's share of the households, from the shared phase's save on
+    OncePass      the steps of a pass that run once for the whole region, on what its blocks add up
 
-Each runs in a new process that core.team starts, opens the project from its files or from the save of the phase before,
-runs its steps, saves to its own folder and returns the few numbers and records the hub needs."""
+Each is called as `work(rank, size, job, team)` in a process that core.team starts; the last three hold what else they
+start from. It opens the project, runs its steps, saves under `job.folder` (core.layout) and returns the few numbers and
+records the hub needs. `run_shared` runs either of the first two, on one process or on several.
+"""
 
 from __future__ import annotations
 
@@ -16,14 +19,22 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from .. import _cores
+from .block_plan import Plan
+from .board import Board
+from .choice import ChoiceSummary
 from .combine import write_sums
-from .layout import Layout, block_folder, block_source, shared_folders
+from .depends import node_id
+from .layout import Layout, block_saves, shared_saves
+from .options import STATE_OPTION
+from .phases import BLOCKS, ONCE
 from .progress import memory
-from .team import BlockTeam, Job, cut_threads
+from .project import Project, _LoopState
+from .reasons import end_households
+from .runplan import PlanLoop
+from .team import Job, Team, Work, run_alone, run_team, threads_for
 
 if TYPE_CHECKING:
-    from .project import Project
+    from .matrices import Msa
 
 
 @dataclass
@@ -46,227 +57,213 @@ class Outcome:
     shared_procs: int = 1  # the processes the shared phase ran on, each with a keyed share of the households
 
 
-def enter_pass(project: "Project", inside: dict, block: bool) -> int:
-    """Make a project that resumed a saved phase ready to run one pass of the loop: the loop's state at this pass,
-    the skim versions as the passes before left them, the households skipped so far out of every table and, in
-    the shared phase, the prices of the models of the pass before. Returns the position to stop before."""
-    import numpy as np
-
-    from .choice import ChoiceSummary
-    from .project import _LoopState
-    from .reasons import end_households
-
-    lp = next(lp for lp in project.plan.loops if lp.name == inside["loop"])
-    project._keep_versions = lp.keep_versions
-    project.world.skim_catalog.set_versions(inside["versions"], lp.keep_versions)
-    if not inside.get("after"):  # a step after the loop is not in it
-        state = _LoopState(lp, block=block)
-        state.begin(inside["k"])
-        project._loop = state
-        project.progress._at = (lp.name, inside["k"])
-    removed = np.asarray(sorted(inside["removed"]), np.int64)
-    if len(removed):
-        if block:  # the shared phase save had them taken out, unless the blocks load what came before the loop
-            end_households(project.world, removed.tolist())
-        else:
-            project._skip._skipped = set(removed.tolist())
-            project._skip.remove()
-    if not block and inside.get("shadow"):  # the pass before's shared save: with several processes, process 0's
-        folder = Layout(inside["shadow"], flat=True).shadow
-        for path in sorted(folder.glob("*.parquet")) if folder.exists() else []:
-            project.results[path.stem] = ChoiceSummary(path.stem, "", "", 0, shadow=pl.read_parquet(path))
-    return int(inside["stop"])
-
-
-def _households(project) -> int:
-    rows = project.world._rows.get("households")
-    return 0 if rows is None else rows.height
-
-
-# --------------------------------------------------------------------------- the shared phase, in a child process
-def _shared(rank: int, size: int, job: Job, team) -> dict:
-    from .project import Project
-    from .project_decl import ProjectDecl
-
-    cut_threads(size)
-    where = shared_folders(job.folder, size)[rank]
-    project = Project(
-        ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario, seed=job.seed),
-        job.packages,
-        job.options,
-        run_id=job.run_id,
-        run_dir=Path(job.run_dir or job.folder) if size == 1 else where / "run",
-        team=team,
-        graph=job.extra.get("graph"),  # described once, by the command: a process need not do it again
-    )
-    project._warm_prices = job.extra.get("warm_prices")
-    project.log._stream_to(where / "log")
-    if size > 1 and project._skip._total is None:  # a project with no inputs: every process still adds its share up
-        project._skip.share_total(team)
-    skip_total = project._skip.total()  # the whole region's weight, before any household is skipped
-    loop_first = job.extra.get("loop_first")
-    if loop_first is None:
-        package, index = job.extra["split"]
-        project._run_until_at(project.declarations.packages[package], index, mode=job.mode, save=where)
-    else:  # the steps before the loop run once, whatever they are; each pass starts from what they left
-        project._run_range(0, loop_first, job.mode)
-        project._upto = (loop_first, False)
-        project.save(where)
-    return {
-        "rows": project.log.count(),
-        "peak": memory().peak,
-        "households": _households(project),
-        "skipped": project._skip.summary(),
-        "skip_total": skip_total,
-        "skipped_ids": sorted(project._skip._skipped),
-        "steps": len(project.progress.rows),
-        "versions": project.world.skim_catalog.version_records(),
-    }
-
-
-def _together(firsts: list[dict]) -> dict:
-    """What the shared phase on several processes returns, as one process would: counts add up, the rest is every
+# --------------------------------------------------------------------------- the shared phase
+def run_shared(job: Job, work: Work, board: Board, processes: int) -> dict:
+    """The shared phase on so many processes, and what one process would return of it: counts add up, the rest is every
     process's own."""
-    skipped = sum(f["skipped"]["households"] for f in firsts)
-    total = firsts[0].get("skip_total", 0)  # a pass's shared phase has the run's total from the hub
+    if processes == 1:
+        return run_alone(job, work, board=board)
+    firsts = run_team(processes, job, work, env=threads_for(processes), board=board)
     return {
         **firsts[0],
         "rows": sum(f["rows"] for f in firsts),
         "peak": None if any(f["peak"] is None for f in firsts) else sum(f["peak"] for f in firsts),
         "households": sum(f["households"] for f in firsts),
-        "skipped": {"households": skipped, "share": skipped / total if total else 0.0},
-        "skipped_ids": sorted({i for f in firsts for i in f["skipped_ids"]}),
+        "skipped_ids": [i for f in firsts for i in f["skipped_ids"]],
     }
 
 
-# --------------------------------------------------------------------------- the phases of a pass
-def _shared_pass(rank: int, size: int, job: Job, team) -> dict:
-    """The shared phase of a pass: every household (on one process, or a keyed share on each of several that add up
-    where households meet), the loop's steps up to the last where households meet."""
-    from .project import Project
+def shared(rank: int, size: int, job: Job, team: Team) -> dict:
+    """Every household, or a keyed share of them on each of several processes: the steps up to where the blocks start.
+    With a loop in passes, the steps before the loop, which run once whatever they are; each pass starts from what they
+    left."""
+    where = shared_saves(job.folder, size)[rank]
+    loop, request = job.plan.loop, job.request
+    project = Project(
+        request.decl(),
+        request.packages,
+        {**request.options, STATE_OPTION: True},  # the blocks start from the state, kept in the run or not
+        run_id=job.run_id,
+        run_dir=where / "run" if loop is None else job.folder,
+        team=team,
+        graph=job.plan.graph,
+    )
+    project._warm_prices = job.warm_prices
+    project.log._stream_to(where / "log")
+    if size > 1 and project._skip._total is None:  # a project with no inputs: every process still adds its share up
+        project._skip.share_total(team)
+    skip_total = project._skip.total()  # the whole region's weight, before any household is skipped
+    if loop is None:
+        split = job.plan.split
+        assert split is not None  # a plan with no split runs in one piece
+        project._run_until_at(project.declarations.packages[split.package], split.index, mode=job.mode, save=where)
+    else:
+        _run_to(project, loop.first, job.mode)
+        project.save(where)
+    return {
+        **_counts(project),
+        "skip_total": skip_total,
+        "steps": len(project.progress.rows),
+        "versions": project.world.skim_catalog.version_records(),
+    }
 
-    inside = job.extra["inside"]
-    where = shared_folders(inside["dest"], size, "")[rank] if size > 1 else Path(inside["dest"])
-    cut_threads(size)
-    # each process of the shared phase holds a keyed share of the households (the team gives it its slice)
-    project = Project._resume(inside["source"], where, shared=True, team=team, skims=inside["versions"])
-    if job.extra.get("graph") is not None:
-        project.graph = job.extra["graph"]
-    project._warm_prices = job.extra.get(
-        "warm_prices"
-    )  # the first pass's prices: the base run's (later: the pass before)
-    project._skip._total = float(job.extra["skip_total"])
-    stop = enter_pass(project, inside, block=False)
-    project._run_range(project._upto[0] if project._upto else 0, stop, job.mode)
-    project._upto = (stop, False)
-    project.save(where, final=False)
+
+def _counts(project: Project) -> dict:
+    """What the hub adds up over the processes and the blocks."""
+    households = project.world._rows.get("households")
     return {
         "rows": project.log.count(),
         "peak": memory().peak,
-        "households": _households(project),
-        "skipped": project._skip.summary(),
+        "households": 0 if households is None else households.height,
         "skipped_ids": sorted(project._skip._skipped),
-        "steps": project.progress.rows,
     }
 
 
-def _once(rank: int, size: int, job: Job, team) -> dict:
-    """What a pass does once for the whole region: add up the blocks' shares of the loop's matrices, average them
-    over the passes, run the steps that need them (the road assignment), and say how far the demand moved."""
-    from .project import Project, _LoopState
+# --------------------------------------------------------------------------- a loop in passes
+@dataclass(frozen=True)
+class Turn:
+    """Where a loop in passes (core.passes) stands as a phase starts."""
 
-    inside = job.extra["inside"]
-    project = Project._load(inside["base"], only=inside["tables"], run_dir=job.run_dir, skims=inside["versions"])
-    if job.extra.get("graph") is not None:
-        project.graph = job.extra["graph"]
-    plan = project.plan
-    lp = next(lp for lp in plan.loops if lp.name == inside["loop"])
-    state = _LoopState(lp)
-    state.msa = inside["msa"]
-    state.begin(inside["k"])
-    project._loop = state
-    project._keep_versions = lp.keep_versions
-    project.world.skim_catalog.set_versions(inside["versions"], lp.keep_versions)
-    project.progress._at = (lp.name, inside["k"])
-    project._mode = job.mode
-    packages = project.declarations.packages
-    for name, i in inside["blocks"]:
-        packages[name].steps[i].sum_blocks(project, [Path(p) for p in inside["saves"]])
-    for name, i in inside["once"]:
-        pkg = packages[name]
-        if name not in project._ran:
-            project._enter(name, job.mode)
-        with project.progress.step(pkg, i):
-            project._run_once(pkg, pkg.steps[i], job.mode)
-    change = state.change()
-    done = lp.demand_change is not None and change is not None and change < lp.demand_change
-    row = {
-        "demand_change": change,
-        "trips": state.trips(),
-        "skim_change": state.skim_change,
-        "converged": done,
-        "reported": dict(state.reported),
-    }
-    return {
-        "row": row,
-        "done": done,
-        "msa": state.msa,
-        "versions": project.world.skim_catalog.version_records(),
-        "peak": memory().peak,
-        "steps": project.progress.rows,
-        "made": project._made,
-    }
+    k: int  # the pass
+    versions: list[dict]  # the skim versions, as the passes before left them
+    skipped: frozenset[int]  # the households skipped so far, which a save made before that still holds
+    after: bool = False  # pass k was the last: the phase runs the steps after the loop
+
+
+def _enter(project: Project, loop: PlanLoop, turn: Turn, block: bool = False) -> None:
+    """Make a project that opened a save ready to run a phase of `turn`: the loop's state at this pass, and the skim
+    versions as the passes before left them."""
+    project._keep_versions = loop.keep_versions
+    project.world.skim_catalog.set_versions(turn.versions, loop.keep_versions)
+    if not turn.after:
+        project._loop = _LoopState(loop, block=block)
+        project._loop.begin(turn.k)
+        project.progress._at = (loop.name, turn.k)
+
+
+def _run_to(project: Project, stop: int, mode: str) -> None:
+    """Run from where the project stands to position `stop` of the plan, each step once: the hub goes round the loop."""
+    project._run_range(project._upto[0] if project._upto else 0, stop, mode)
+    project._upto = (stop, False)
+
+
+@dataclass(frozen=True)
+class SharedPass:
+    """Every household (or a keyed share on each of several processes): the steps of a pass up to the last where households
+    meet."""
+
+    start: Path  # the save of the steps before the loop
+    turn: Turn
+    stop: int  # the position in the plan to stop before
+    prices: Path | None  # the save of the pass before, whose shadow prices this one starts from
+
+    def __call__(self, rank: int, size: int, job: Job, team: Team) -> dict:
+        loop = job.plan.loop
+        assert loop is not None
+        where = shared_saves(job.folder, size)[rank]
+        project = Project._resume(self.start, where, shared=True, team=team, skims=self.turn.versions)
+        project.graph = job.plan.graph
+        project._warm_prices = job.warm_prices  # the first pass's prices: the base run's (later: the pass before)
+        project._skip._total = job.skip_total
+        _enter(project, loop, self.turn)
+        project._skip._skipped = set(self.turn.skipped)
+        project._skip.remove()
+        if self.prices is not None:
+            for path in sorted(Layout(self.prices, flat=True).shadow.glob("*.parquet")):
+                project.results[path.stem] = ChoiceSummary(path.stem, "", "", 0, shadow=pl.read_parquet(path))
+        _run_to(project, self.stop, job.mode)
+        project.save(where, final=False)
+        return _counts(project)
+
+
+@dataclass(frozen=True)
+class OncePass:
+    """What a pass does once for the whole region: add up the blocks' shares of the loop's matrices, average them over the
+    passes, run the steps that need them (the road assignment), and say how far the demand moved."""
+
+    start: Path  # the save of the steps before the loop
+    turn: Turn
+    saves: list[Path]  # of the pass's blocks
+    msa: dict[str, Msa]  # the matrices, averaged over the passes before
+
+    def __call__(self, rank: int, size: int, job: Job, team: Team) -> dict:
+        plan, loop = job.plan, job.plan.loop
+        assert loop is not None
+        project = Project._load(self.start, only=_tables_read(plan), run_dir=job.folder, skims=self.turn.versions)
+        project.graph = plan.graph
+        _enter(project, loop, self.turn)
+        state = project._loop
+        assert state is not None
+        state.msa = self.msa
+        project._mode = job.mode
+        packages = project.declarations.packages
+        for s in plan.steps_in(BLOCKS, "in"):
+            packages[s.package].steps[s.index].sum_blocks(project, self.saves)
+        for s in plan.steps_in(ONCE, "in"):
+            pkg = packages[s.package]
+            if s.package not in project._ran:
+                project._enter(s.package, job.mode)
+            with project.progress.step(pkg, s.index):
+                project._run_once(pkg, pkg.steps[s.index], job.mode)
+        change = state.change()
+        done = loop.demand_change is not None and change is not None and change < loop.demand_change
+        row = {
+            "demand_change": change,
+            "trips": state.trips(),
+            "skim_change": state.skim_change,
+            "converged": done,
+            "reported": dict(state.reported),
+        }
+        return {
+            "row": row,
+            "done": done,
+            "msa": state.msa,
+            "versions": project.world.skim_catalog.version_records(),
+            "steps": project.progress.rows,
+            "made": project._made,
+        }
+
+
+def _tables_read(plan: Plan) -> dict[str, set[str] | None]:
+    """The tables the steps that run once a pass read, every column of each: what the process that runs them loads
+    of the save (a household table is never one of them: the plan refuses it). What else they read, such as
+    od_matrices, is no table there."""
+    steps = {node_id(s.package, s.index) for s in plan.steps_in(ONCE, "in")}
+    return {table: None for t in plan.graph.touched if t.step in steps for table, _ in t.reads}
 
 
 # --------------------------------------------------------------------------- the blocks
-def shared_of_block(job: Job, rank: int, blocks: int) -> Path:
-    """The save of the shared phase that block `rank` of `blocks` loads its households from. The shared phase ran on `processes`
-    processes, which divide the blocks: the keyed split is nested (block b of B is inside process
-    b // (B / N) of N), so a block reads the one save that holds its households."""
-    return block_source(
-        [str(p) for p in shared_folders(job.folder, int(job.extra.get("shared_procs", 1)))], rank, blocks
-    )
+@dataclass(frozen=True)
+class Block:
+    """One block's share of the households: every step after the shared phase, or those of `turn`."""
 
+    # what the blocks load their households from: the save of each process of the shared phase, which divide the blocks (the
+    # keyed split is nested: block b of B is inside process b // (B / N) of N), or the save of each block of a pass
+    saves: list[Path]
+    turn: Turn | None = None  # of a loop in passes
+    stop: int | None = None  # the position in the plan to stop before; None: the end of the run
+    keep_log: bool = False  # its log goes on from the save's, for steps that read the choices made before
+    sums: bool = True  # leave its share of the summaries that the combine phase adds up
 
-def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
-    from .project import Project
-
-    if _cores.share_numba_threads():  # the cores shared out among the blocks alive together
-        import numba
-
-        numba.set_num_threads(max(1, min(numba.get_num_threads(), _cores.available() // at_once)))
-    where = block_folder(job.folder, rank) / "save"
-    team = BlockTeam(rank, blocks, where, skipped)
-    inside = job.extra.get("block")  # a pass of a loop in blocks (core.passes): which save to carry on from, how far
-    if inside is None:
-        project = Project._resume(shared_of_block(job, rank, blocks), where, team=team)
-    else:
-        source = inside["source"]
+    def __call__(self, rank: int, size: int, job: Job, team: Team) -> dict:
+        where, turn = block_saves(job.folder, size)[rank], self.turn
         project = Project._resume(
-            block_folder(source, rank) / "save" if inside["per_block"] else block_source(source, rank, blocks),
+            self.saves[rank // (size // len(self.saves))],
             where,
             team=team,
-            keep_log=inside["per_block"],  # the steps after a loop read the choices the pass's blocks made
-            skims=inside["versions"],
+            keep_log=self.keep_log,
+            skims=None if turn is None else turn.versions,
         )
-    if job.extra.get("graph") is not None:
-        project.graph = job.extra["graph"]
-    project._skip._total = float(job.extra["skip_total"])
-    if inside is None:
-        project.finish()
-    else:
-        stop = enter_pass(project, inside, block=True)
-        project._run_range(project._upto[0] if project._upto else 0, stop, job.mode)
-        project._upto = (stop, False)
-    if inside is None or inside.get("sums", True):  # a pass with steps left for after the loop writes none
-        write_sums(project, where)  # the summaries the combine phase adds up, from this block's households
-    project.save(where, final=False)
-    return {
-        "rows": project.log.count(),
-        "peak": memory().peak,
-        "households": _households(project),
-        "skipped": project._skip.summary(),
-        "skipped_ids": sorted(project._skip._skipped),
-        "slowest": project.progress.slowest(),
-        "steps": len(project.progress.rows),
-    }
+        project.graph = job.plan.graph
+        project._skip._total = job.skip_total
+        if turn is None:
+            project.finish()
+        else:
+            assert job.plan.loop is not None
+            _enter(project, job.plan.loop, turn, block=True)
+            end_households(project.world, turn.skipped)
+            _run_to(project, len(project.plan) if self.stop is None else self.stop, job.mode)
+        if self.sums:
+            write_sums(project, where)
+        project.save(where, final=False)
+        return {**_counts(project), "slowest": project.progress.slowest()}

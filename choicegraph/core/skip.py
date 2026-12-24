@@ -87,6 +87,12 @@ def parse_skip_limit(raw: object, where: str) -> SkipLimit:
     )
 
 
+def skipped_share(households: int, total: float) -> dict:
+    """What run.json and the run's last line say: how many households were skipped, and which share of `total`
+    (`Skipper.total`)."""
+    return {"households": households, "share": households / total if total else 0.0}
+
+
 class Skipper:
     """The households a run has skipped, and the limit on them. One per project."""
 
@@ -117,9 +123,7 @@ class Skipper:
         self._total = float(team.sum("skip: weight of the households", self._weight()))
 
     def summary(self) -> dict:
-        """What run.json and the run's last line say: how many households, and which share."""
-        total = self.total() if self.skipped else 0.0
-        return {"households": self.skipped, "share": self.skipped / total if total else 0.0}
+        return skipped_share(self.skipped, self.total() if self.skipped else 0.0)
 
     def skip(self, error: NoAlternative) -> None:
         """Take the households of the stranded choosers out of the step: record them, and stop with
