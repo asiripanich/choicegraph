@@ -1,7 +1,7 @@
 """The one folder every compiled kernel lives in.
 
 Numba's cached machine code (`cache=True`) and the kernel sources choicegraph writes
-for a model (logsum_numba) are kept under one root:
+for a model (kernel_runtime) are kept under one root:
 
     <root>/numba/     Numba's cache, for every kernel
     <root>/kernels/   the sources written from specs, loaded by name

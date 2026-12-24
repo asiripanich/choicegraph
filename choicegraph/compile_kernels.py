@@ -32,7 +32,7 @@ from ._spawn import SPAWN
 from .core.project import Project
 from .engine import SAMPLE_KEY, CompiledModel
 from .skimstore import SkimStore
-from . import logsum_numba, utility_numba
+from . import kernel_runtime, logsum_numba, utility_numba
 from .kernel_plan import NotPlanned, read_only
 from .logsum_plan import LogsumPlan, plan_logsums, varies_for, worth_a_row_kernel
 from .spec import ChoiceModel, Ref
@@ -229,7 +229,7 @@ def _warm_helper(helper: Helper, check: bool = False) -> Result:
         return Result(helper, 0.0, False)
     compiled, args = _helper_call(helper)
     if check:
-        return Result(helper, 0.0, logsum_numba._in_cache(compiled, tuple(numba.typeof(a) for a in args)) is not True)  # type: ignore[arg-type]
+        return Result(helper, 0.0, kernel_runtime._in_cache(compiled, tuple(numba.typeof(a) for a in args)) is not True)  # type: ignore[arg-type]
     with _cache.lock(f"helper-{helper.function}-{helper.codes or 'float32'}"):
         start = time.perf_counter()
         before = sum(compiled.stats.cache_misses.values())  # type: ignore[attr-defined]  # not in the stubs

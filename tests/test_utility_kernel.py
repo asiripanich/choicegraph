@@ -27,7 +27,7 @@ from choicegraph.spec import parse_spec
 from choicegraph.engine import SAMPLE_KEY, BoundModel  # noqa: E402
 from choicegraph.kernel_report import KernelRefused, collecting  # noqa: E402
 from choicegraph.kernel_plan import NotPlanned  # noqa: E402
-from choicegraph import logsum_numba  # noqa: E402
+from choicegraph import kernel_runtime  # noqa: E402
 from choicegraph.utility_numba import source  # noqa: E402
 from choicegraph.utility_plan import plan_utilities, utility_inputs  # noqa: E402
 from test_utility_plan import CASES, COEFS, OD, _drawn, _model, _spec, ast_text, ctx  # noqa: E402, F401
@@ -61,7 +61,7 @@ def _plain(text, function="logsums"):
 @pytest.fixture
 def plain(monkeypatch):
     """Kernels run as plain Python, for any number of cells."""
-    monkeypatch.setattr(logsum_numba, "_load", _plain)
+    monkeypatch.setattr(kernel_runtime, "_load", _plain)
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
 
 
@@ -283,7 +283,7 @@ def test_the_skims_reach_the_kernel_where_they_are(ctx, plain, monkeypatch):
         run = _plain(text, function)
         return lambda *args: seen.append(args[10]) or run(*args)  # S, the tuple of the legs' matrices
 
-    monkeypatch.setattr(logsum_numba, "_load", spy)
+    monkeypatch.setattr(kernel_runtime, "_load", spy)
     _bind(_model(["p.b * od.dist", "p.c * do.asym"]), ctx, False)
     assert seen
     for matrices in seen:
@@ -404,9 +404,9 @@ def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(ctx, monkeypatch):
     plan = plan_utilities(model.spec)
     seen: list = []
     monkeypatch.setattr(
-        logsum_numba, "_compile_once", lambda c, name, m, args, check=False: seen.append(args) or (0.0, False)
+        kernel_runtime, "_compile_once", lambda c, name, m, args, check=False: seen.append(args) or (0.0, False)
     )
-    monkeypatch.setattr(logsum_numba, "_load", _plain)
+    monkeypatch.setattr(kernel_runtime, "_load", _plain)
     utility_numba.warm(plan)
     bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=False)
     shape = bound.n, bound.J
@@ -565,9 +565,9 @@ def test_warm_up_arrays_with_givens_have_the_types_of_a_run(ctx, monkeypatch):
     plan = plan_utilities(model.spec)
     seen: list = []
     monkeypatch.setattr(
-        logsum_numba, "_compile_once", lambda c, name, m, args, check=False: seen.append(args) or (0.0, False)
+        kernel_runtime, "_compile_once", lambda c, name, m, args, check=False: seen.append(args) or (0.0, False)
     )
-    monkeypatch.setattr(logsum_numba, "_load", _plain)
+    monkeypatch.setattr(kernel_runtime, "_load", _plain)
     utility_numba.warm(plan)
     bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=False)
     shape = bound.n, bound.J
@@ -799,9 +799,9 @@ def test_the_arrays_of_a_sample_and_table_warm_up_have_the_types_of_a_run(ctx, m
     assert plan.tables and plan.legs
     seen: list = []
     monkeypatch.setattr(
-        logsum_numba, "_compile_once", lambda c, name, m, args, check=False: seen.append((name, args)) or (0.0, False)
+        kernel_runtime, "_compile_once", lambda c, name, m, args, check=False: seen.append((name, args)) or (0.0, False)
     )
-    monkeypatch.setattr(logsum_numba, "_load", _plain)
+    monkeypatch.setattr(kernel_runtime, "_load", _plain)
     utility_numba.warm_sample(plan)
     utility_numba.warm(plan)
     bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=False)
@@ -856,8 +856,8 @@ def test_a_kernel_is_ready_by_the_types_numba_compiles_for():
         a[:, ::2],  # not contiguous at all
         frozen,  # cannot be written
     ]
-    types = [logsum_numba._types((a, (frozen, 1)))] + [logsum_numba._types((x, (frozen, 1))) for x in others]
+    types = [kernel_runtime._types((a, (frozen, 1)))] + [kernel_runtime._types((x, (frozen, 1))) for x in others]
     assert len(set(types)) == len(types)  # each of them is a type of its own
-    assert logsum_numba._types((a.copy(), (frozen, 1))) == types[0]  # a copy of the same kind is the same
+    assert kernel_runtime._types((a.copy(), (frozen, 1))) == types[0]  # a copy of the same kind is the same
     typeof = [numba.typeof(x) for x in (a, *others)]
     assert len(set(typeof)) == len(typeof)  # as Numba tells them apart

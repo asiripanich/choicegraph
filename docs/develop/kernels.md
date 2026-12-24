@@ -95,7 +95,7 @@ The MTC project has 29, and `compile_kernels.helpers` adds the small ones every 
 alone. A lock stops two processes compiling the same kernel at once. `choicegraph run` does
 this too, unless `--no-compile`: `compile_kernels.start` plans the kernels, builds the skim stores
 (the kernels compile for their types), asks Numba's cache index which kernels are missing
-(`logsum_numba._in_cache`, nothing loaded) and compiles those in the background while the data loads.
+(`kernel_runtime._in_cache`, nothing loaded) and compiles those in the background while the data loads.
 
 </details>
 

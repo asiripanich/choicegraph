@@ -1,4 +1,4 @@
-"""The one cache folder (choicegraph._cache) and the threads of the compiled logsums."""
+"""The one cache folder (choicegraph._cache) and the threads of the kernels."""
 
 import ast
 import os
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from choicegraph import _cache, logsum_numba
+from choicegraph import _cache, kernel_runtime
 
 posix = pytest.mark.skipif(not hasattr(os, "getuid"), reason="owners and modes are POSIX")
 
@@ -104,9 +104,9 @@ def test_a_cached_kernel_calls_nothing_of_choicegraphs():
 @posix
 def test_a_kernel_source_is_written_whole_and_replaced(tmp_path):
     path = tmp_path / "k.py"
-    logsum_numba._write(path, "a = 1\n")
+    kernel_runtime._write(path, "a = 1\n")
     assert path.read_text() == "a = 1\n" and stat.S_IMODE(path.stat().st_mode) == 0o600
-    logsum_numba._write(path, "a = 2\n")
+    kernel_runtime._write(path, "a = 2\n")
     assert path.read_text() == "a = 2\n"
     assert [p.name for p in tmp_path.iterdir()] == ["k.py"]  # no scratch files left
 
@@ -117,21 +117,21 @@ def test_a_failed_write_leaves_no_scratch_file(tmp_path, monkeypatch):
 
     monkeypatch.setattr(os, "replace", fail)
     with pytest.raises(OSError, match="disk full"):
-        logsum_numba._write(tmp_path / "k.py", "a = 1\n")
+        kernel_runtime._write(tmp_path / "k.py", "a = 1\n")
     assert list(tmp_path.iterdir()) == []
 
 
 def test_pools_are_kept_by_thread_count_and_stopped_cleanly():
-    logsum_numba.shutdown()
-    two, three = logsum_numba._pool(2), logsum_numba._pool(3)
-    assert logsum_numba._pool(2) is two and three is not two
+    kernel_runtime.shutdown()
+    two, three = kernel_runtime._pool(2), kernel_runtime._pool(3)
+    assert kernel_runtime._pool(2) is two and three is not two
     assert two.submit(sum, [1, 2]).result() == 3 and three.submit(sum, [3]).result() == 3  # both usable
-    logsum_numba.shutdown()
+    kernel_runtime.shutdown()
     with pytest.raises(RuntimeError):
         two.submit(sum, [1])
-    again = logsum_numba._pool(2)  # starts a new one
+    again = kernel_runtime._pool(2)  # starts a new one
     assert again is not two and again.submit(sum, [4]).result() == 4
-    logsum_numba.shutdown()
+    kernel_runtime.shutdown()
 
 
 @posix

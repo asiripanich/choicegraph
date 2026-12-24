@@ -1,5 +1,5 @@
 """`choicegraph compile` and what it stands on: the compile lock (choicegraph/_cache.py),
-the first call of a kernel under it (logsum_numba) and the kernels a project's models need
+the first call of a kernel under it (kernel_runtime) and the kernels a project's models need
 (choicegraph/compile_kernels.py)."""
 
 import os
@@ -274,7 +274,7 @@ def test_a_check_looks_at_the_cache_and_compiles_nothing(tmp_path):
     code = (
         "import sys\n"
         f"sys.path.insert(0, {str(TESTS)!r})\n"
-        "from choicegraph import logsum_numba\nfrom choicegraph.spec import load_spec\n"
+        "from choicegraph import kernel_runtime, logsum_numba\nfrom choicegraph.spec import load_spec\n"
         "from choicegraph.logsum_plan import plan_logsums\n"
         "from toy_data import SPECS\n"
         "plan = plan_logsums(load_spec(SPECS / 'tour_mode.yaml'))\n"
@@ -282,7 +282,7 @@ def test_a_check_looks_at_the_cache_and_compiles_nothing(tmp_path):
         "say('before', logsum_numba.warm(plan, check=True))\n"
         "say('warm', logsum_numba.warm(plan)[1])\n"
         "say('after', logsum_numba.warm(plan, check=True)[1])\n"
-        "say('once more', logsum_numba._in_cache(logsum_numba._load(logsum_numba.source(plan)), ()))\n"
+        "say('once more', kernel_runtime._in_cache(kernel_runtime._load(logsum_numba.source(plan)), ()))\n"
     )
     env = {**os.environ, "CHOICEGRAPH_CACHE": str(tmp_path / "root")}
     env.pop("NUMBA_CACHE_DIR", None)

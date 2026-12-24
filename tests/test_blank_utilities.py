@@ -170,9 +170,9 @@ def test_a_sample_model_with_blank_utilities_stops_the_sample(fused, monkeypatch
     model = compile_model(_dest(["log(dest.jobs)"], sample=4), {"b_dist": -0.3}, {SAMPLE_KEY: sampler})
     if fused:
         from test_utility_kernel import _plain
-        from choicegraph import logsum_numba
+        from choicegraph import kernel_runtime
 
-        monkeypatch.setattr(logsum_numba, "_load", _plain)
+        monkeypatch.setattr(kernel_runtime, "_load", _plain)
         monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
     with pytest.raises(DataError, match=r"place_sample: \d+ choosers have blank utilities \(NaN\)") as e:
         model.bind(data, draws=RandomStreams(1).step("place.sample"))

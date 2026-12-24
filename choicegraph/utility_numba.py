@@ -53,7 +53,7 @@ import numba
 import numpy as np
 
 from .kernel_source import CELL, TOP, ValueWriter
-from . import logsum_numba
+from . import kernel_runtime
 from .kernel_plan import ALT_END, Value, example_legs
 from .utility_plan import (
     ALT_KIND,
@@ -553,7 +553,9 @@ def sample_source(plan: UtilityPlan) -> str:
 
 def _in_ranges(compiled: Callable, args: tuple, n: int, step: int, threads: int) -> None:
     """compiled(first, last, *args) for each range of `step` choosers among n, on the threads."""
-    list(logsum_numba._pool(threads).map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step)))
+    list(
+        kernel_runtime._pool(threads).map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step))
+    )
 
 
 # ---------------------------------------------------------------- the tables
@@ -620,9 +622,9 @@ def _table_blocks(
     ru = np.ascontiguousarray(rows[first:last][reps], dtype=np.float64)
     out = np.empty((len(plan.tables), len(reps), alts.shape[0]))
     args = (ru, np.ascontiguousarray(alts, dtype=np.float64), out)
-    logsum_numba._compile_once(compiled, name, plan.model, args)
+    kernel_runtime._compile_once(compiled, name, plan.model, args)
     threads, width = numba.get_num_threads(), max(alts.shape[0], 1)
-    step = max(-(-logsum_numba._SLICE[0] // width), len(reps) // (8 * threads))
+    step = max(-(-kernel_runtime._SLICE[0] // width), len(reps) // (8 * threads))
     if threads == 1 or len(reps) <= step:
         compiled(0, len(reps), *args)
     else:
@@ -677,8 +679,8 @@ def _warm_tables(plan: UtilityPlan, text: str, check: bool = False) -> tuple[flo
     if not plan.tables:
         return 0.0, False
     floats = np.zeros((1, 1))
-    compiled, name = logsum_numba._load(text, "tables"), logsum_numba._name(text) + ".tables"
-    return logsum_numba._compile_once(compiled, name, plan.model, (floats, floats, np.zeros((1, 1, 1))), check)
+    compiled, name = kernel_runtime._load(text, "tables"), kernel_runtime._name(text) + ".tables"
+    return kernel_runtime._compile_once(compiled, name, plan.model, (floats, floats, np.zeros((1, 1, 1))), check)
 
 
 def warm(plan: UtilityPlan, coding: Mapping[str, str] | None = None, check: bool = False) -> tuple[float, bool]:
@@ -705,8 +707,8 @@ def warm(plan: UtilityPlan, coding: Mapping[str, str] | None = None, check: bool
         by_term(plan),
     )
     spent, made = _warm_tables(plan, text, check)
-    seconds, fresh = logsum_numba._compile_once(
-        logsum_numba._load(text, "utilities"), logsum_numba._name(text), plan.model, args, check
+    seconds, fresh = kernel_runtime._compile_once(
+        kernel_runtime._load(text, "utilities"), kernel_runtime._name(text), plan.model, args, check
     )
     return seconds + spent, fresh or made
 
@@ -720,8 +722,8 @@ def kernel(plan: UtilityPlan) -> Callable[[UtilityInputs, np.ndarray, np.ndarray
     time, the block's givens worked out just before (`Givens.block`); a plan with tables, a
     block for each set of tables."""
     text = source(plan)
-    compiled, name = logsum_numba._load(text, "utilities"), logsum_numba._name(text)
-    tables = logsum_numba._load(text, "tables") if plan.tables else None
+    compiled, name = kernel_runtime._load(text, "utilities"), kernel_runtime._name(text)
+    tables = kernel_runtime._load(text, "tables") if plan.tables else None
     flipped = by_term(plan)
 
     def run(inputs: UtilityInputs, linear: np.ndarray, fixed: np.ndarray, avail: np.ndarray) -> None:
@@ -746,9 +748,9 @@ def kernel(plan: UtilityPlan) -> Callable[[UtilityInputs, np.ndarray, np.ndarray
                     args = _arguments(
                         data, coefs, rows, part.skims, given, first, linear, fixed, avail, table, tcode, flipped
                     )
-                    logsum_numba._compile_once(compiled, name, plan.model, args)
+                    kernel_runtime._compile_once(compiled, name, plan.model, args)
                     step = max(
-                        -(-logsum_numba._SLICE[0] // width), n // (8 * threads)
+                        -(-kernel_runtime._SLICE[0] // width), n // (8 * threads)
                     )  # choosers, about 4,096 cells at least
                     if threads == 1 or n <= step:
                         compiled(0, n, *args)
@@ -852,8 +854,8 @@ def warm_sample(plan: UtilityPlan, coding: Mapping[str, str] | None = None, chec
         ints.copy(),
     )
     spent, made = _warm_tables(plan, text, check)
-    seconds, fresh = logsum_numba._compile_once(
-        logsum_numba._load(text, "sample"), logsum_numba._name(text), plan.model, args, check
+    seconds, fresh = kernel_runtime._compile_once(
+        kernel_runtime._load(text, "sample"), kernel_runtime._name(text), plan.model, args, check
     )
     return seconds + spent, fresh or made
 
@@ -872,8 +874,8 @@ def sample_kernel(plan: UtilityPlan) -> Callable:
     The plan has no givens: a sample model that reads a logsum is computed by the utility kernel."""
     assert not plan.givens
     text = sample_source(plan)
-    compiled, name = logsum_numba._load(text, "sample"), logsum_numba._name(text)
-    tables = logsum_numba._load(text, "tables") if plan.tables else None
+    compiled, name = kernel_runtime._load(text, "sample"), kernel_runtime._name(text)
+    tables = kernel_runtime._load(text, "tables") if plan.tables else None
 
     def pass_over(inputs, mstart, uniform, poisson, cap, limit, prices, width):
         data, coefs = inputs.data, inputs.coefs
@@ -910,9 +912,9 @@ def sample_kernel(plan: UtilityPlan) -> Callable:
                     prob,
                     took,
                 )
-                logsum_numba._compile_once(compiled, name, plan.model, args)
+                kernel_runtime._compile_once(compiled, name, plan.model, args)
                 count = len(rows)
-                step = max(-(-logsum_numba._SLICE[0] // zones), count // (8 * threads))
+                step = max(-(-kernel_runtime._SLICE[0] // zones), count // (8 * threads))
                 if threads == 1 or count <= step:
                     compiled(0, count, *args)
                 else:

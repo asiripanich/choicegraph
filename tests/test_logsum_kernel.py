@@ -18,7 +18,7 @@ import pytest
 from choicegraph.engine import compile_model
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import load_spec, parse_spec
-from choicegraph import _cache, engine, kernel_report, logsum_numba, logsum_plan
+from choicegraph import _cache, engine, kernel_report, kernel_runtime, logsum_numba, logsum_plan
 from choicegraph.data import DataContext, Skims
 from choicegraph.spec import Ref
 from choicegraph.kernel_plan import LEGS, Leg, NotPlanned
@@ -50,7 +50,7 @@ def _plain(text, function="compute"):
 @pytest.fixture
 def plain(monkeypatch):
     """Kernels run as plain Python, for any number of pairs."""
-    monkeypatch.setattr(logsum_numba, "_load", _plain)
+    monkeypatch.setattr(kernel_runtime, "_load", _plain)
     monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", 0)
 
 
@@ -458,8 +458,8 @@ def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, tmp_path):
     exp and log are the C library's, numpy's may be its own, so the match is to rounding."""
     monkeypatch.setattr(_cache, "_FOLDER", tmp_path)  # a folder of its own for the source it writes
     (tmp_path / "kernels").mkdir()
-    monkeypatch.setattr(logsum_numba, "_SLICE", (64, 64))  # several slices, so the threads run
-    monkeypatch.setattr(logsum_numba, "_LOADED", {})  # another test may have loaded this kernel
+    monkeypatch.setattr(kernel_runtime, "_SLICE", (64, 64))  # several slices, so the threads run
+    monkeypatch.setattr(kernel_runtime, "_LOADED", {})  # another test may have loaded this kernel
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
@@ -475,7 +475,7 @@ def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, tmp_path):
 def test_compiled_kernel_with_the_origin_varying_matches_the_engine(ctx, monkeypatch, tmp_path):
     monkeypatch.setattr(_cache, "_FOLDER", tmp_path)
     (tmp_path / "kernels").mkdir()
-    monkeypatch.setattr(logsum_numba, "_LOADED", {})
+    monkeypatch.setattr(kernel_runtime, "_LOADED", {})
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
@@ -599,7 +599,7 @@ def _same(numpy_, kernel):
 @pytest.fixture
 def rows(monkeypatch):
     """The utilities of named alternatives run as plain Python kernels, for any number of cells."""
-    monkeypatch.setattr(logsum_numba, "_load", _plain)
+    monkeypatch.setattr(kernel_runtime, "_load", _plain)
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
     monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 0)  # the toy models are far smaller than the rule asks
 
@@ -722,8 +722,8 @@ def test_compiled_utilities_match_the_engine(ctx, monkeypatch, tmp_path):
     compiles the same functions once, and gives the arrays the NumPy engine does."""
     monkeypatch.setattr(_cache, "_FOLDER", tmp_path)
     (tmp_path / "kernels").mkdir()
-    monkeypatch.setattr(logsum_numba, "_SLICE", (16, 16))  # several slices, so the threads run
-    monkeypatch.setattr(logsum_numba, "_LOADED", {})
+    monkeypatch.setattr(kernel_runtime, "_SLICE", (16, 16))  # several slices, so the threads run
+    monkeypatch.setattr(kernel_runtime, "_LOADED", {})
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
     monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 0)
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
