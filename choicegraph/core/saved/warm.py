@@ -30,6 +30,7 @@ from ..world.layout import Layout
 from ..packages.runplan import DEFAULT_FLOW
 
 if TYPE_CHECKING:
+    from ..project import Project
     from ..settings.project_decl import ProjectDecl
 
 
@@ -101,28 +102,28 @@ def base_run(decl) -> Path:
 
 
 def find(
-    decl: ProjectDecl,
-    packages: list[str] | None,
-    options: dict,
-    mode: str,
-    *,
-    loop: bool,
-    cold: str = "",
-    into: Path | None = None,
+    project: Project, mode: str, *, cold: bool = False, into: Path | None = None, ran: dict | None = None
 ) -> tuple[Warm, list[str]]:
-    """Where a run starts, and the lines it says of it (none for a run with no scenario). decl: the scenario's project;
-    packages, options, mode: what the run runs with, as the Project has them; loop: whether the run has a loop; cold:
-    why it starts cold whatever the base run is ('' when it does not have to); into: the folder the run is saved to.
+    """Where a run of the project in this mode starts, and the lines it says of it (none for a run with no scenario).
+    cold: --cold; into: the folder the run is saved to; ran: run.json of the checkpoint it carries on from, whose run
+    started cold or not, and so does this one.
 
     A model takes the base's price of a zone only where the zone's target is the same in the scenario
     (core.choices.shadow_targets): a scenario that moves jobs starts those zones afresh."""
+    decl = project.decl
     if decl.scenario is None:
         return COLD, []
     folder, lines = base_run(decl), []
-    meta, why = ({}, "") if cold else _base(decl, folder, packages, options, mode, into)
-    afresh = f" ({cold})" if cold else f": {why}" if why else ""
+    meta: dict = {}
+    if cold:
+        afresh = " (--cold)"
+    elif ran is not None and not (ran["warm_start"] or ran["warm_prices"]):
+        afresh = " (as the run it carries on from did)"
+    else:
+        meta, why = _base(project, folder, mode, into)
+        afresh = f": {why}" if why else ""
     times = prices = None
-    if loop:
+    if project.plan.loops:
         times, line = (None, f"loop: starts from the project's skims{afresh}") if afresh else _times(decl, folder, meta)
         lines.append(line)
     saved = Layout.of(folder).shadow
@@ -131,11 +132,6 @@ def find(
         start = f"start afresh{afresh}" if afresh else f"start from those of {_shown(folder)}; --cold starts afresh"
         lines.append(f"shadow prices: {start}")
     return Warm(times, prices), lines
-
-
-def started_cold(meta: dict) -> str:
-    """`cold` of `find`, for a run that carries on from a checkpoint with this run.json: it starts as that run did."""
-    return "" if meta.get("warm_start") or meta.get("warm_prices") else "as the run it carries on from did"
 
 
 def _times(decl: ProjectDecl, folder: Path, meta: dict) -> tuple[WarmStart | None, str]:
@@ -153,10 +149,11 @@ def _times(decl: ProjectDecl, folder: Path, meta: dict) -> tuple[WarmStart | Non
     return None, f"loop: starts from the project's skims: {why}"
 
 
-def _base(decl, folder: Path, packages, options: dict, mode: str, into: Path | None) -> tuple[dict, str]:
+def _base(project: Project, folder: Path, mode: str, into: Path | None) -> tuple[dict, str]:
     """The base run's run.json, and why a scenario cannot start from it ('' when it can): it must have finished
     with the scenario's seed, flow, packages, mode and options (but those the scenario sets)."""
-    scenario = decl.scenario
+    decl, scenario = project.decl, project.decl.scenario
+    assert scenario is not None  # only a scenario has a base run
     if into is not None and Path(into).resolve() == folder.resolve():
         return {}, f"this run is saved over the base run, {_shown(folder)}"
     if not runs.is_run(folder):
@@ -167,12 +164,12 @@ def _base(decl, folder: Path, packages, options: dict, mode: str, into: Path | N
     if meta.get("scenario"):
         return meta, f"{_shown(folder)} ran scenarios/{meta['scenario']}.yaml, not the base"
     theirs = {k: v for k, v in (meta.get("options") or {}).items() if k not in scenario.options}
-    ours = {k: v for k, v in options.items() if k not in scenario.options}
+    ours = {k: v for k, v in project.options.items() if k not in scenario.options}
     state = meta.get("state") or {}
     for what, was, now in [
         ("seed", meta.get("seed"), decl.seed),
         ("flow", meta.get("flow"), decl.flow),
-        ("packages", meta.get("packages"), packages),
+        ("packages", meta.get("packages"), project.packages),
         ("mode", state.get("mode", "micro"), mode),
     ]:
         if was != now:

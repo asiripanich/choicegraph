@@ -1055,14 +1055,7 @@ class Project:
         if carried is None:  # a run of its own from here on: what the steps before the checkpoint left is its own too
             checkpoints.copy_outputs(folder, into)
             project.progress.carry_on(project._carried.steps)
-            project.warm, _ = warm.find(
-                project.decl,
-                project.packages,
-                project.options,
-                project._mode,
-                loop=bool(project.plan.loops),
-                cold=warm.started_cold(meta),
-            )
+            project.warm, _ = warm.find(project, project._mode, ran=meta)
         return project
 
     @classmethod

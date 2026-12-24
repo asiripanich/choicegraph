@@ -1,5 +1,6 @@
 """Several runs of a project at once (`run --seeds N`, `run --scenario a,b`), as many as the memory budget and the
-cores allow.
+cores allow: `run_each`, the command, works out which runs those are and keeps what their seeds share, `run_all` makes
+them.
 
 Each run is a process of its own. Another one starts only while the runs going and the next one, each at its
 estimate, fit the budget (`--memory`, `memory:`, or the memory available). The estimate is core.parallel.budget's for a

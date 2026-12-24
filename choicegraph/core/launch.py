@@ -296,8 +296,7 @@ def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready
     project = Project.resume(checkpoint, saved.folder)
     try:
         print(f"resuming {project.decl.name} from {checkpoint}", flush=True)
-        cold = warm.started_cold(runs.read(checkpoint))
-        project.warm = warm_start(request, project, project._mode, saved.folder, cold)
+        project.warm = warm_start(request, project, project._mode, saved.folder, runs.read(checkpoint))
         return _walk(request, project, saved, project.finish)
     finally:
         if saved.folder is None:  # it made a temporary folder: gone when this ends
@@ -587,18 +586,11 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
 
 
 # ----------------------------------------------------------------------------------------- shared pieces
-def warm_start(request: RunRequest, project: Project, mode: str, into: Path | None, cold: str = "") -> warm.Warm:
-    """Where a scenario's loop and its shadow prices start (core.saved.warm). Says so on the run's first lines.
-    cold: why it starts cold without --cold."""
-    found, lines = warm.find(
-        project.decl,
-        project.packages,
-        project.options,
-        mode,
-        loop=bool(project.plan.loops),
-        cold="--cold" if request.cold else cold,
-        into=into,
-    )
+def warm_start(
+    request: RunRequest, project: Project, mode: str, into: Path | None, ran: dict | None = None
+) -> warm.Warm:
+    """Where a scenario's loop and its shadow prices start (core.saved.warm.find). Says so on the run's first lines."""
+    found, lines = warm.find(project, mode, cold=request.cold, into=into, ran=ran)
     for line in lines:
         print(line, flush=True)
     return found
