@@ -654,6 +654,55 @@ class CompiledModel:
                 self._row_kernel = str(exc)
         return self._row_kernel
 
+    def pair_logsums(
+        self,
+        ctx: DataContext,
+        choosers: pl.DataFrame,
+        row: np.ndarray,
+        zone_ids: np.ndarray,
+        zone: np.ndarray,
+        unit: str | None = None,
+        varies: str = "dest",
+    ) -> np.ndarray:
+        """This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]): the zone takes the place of the
+        chooser's od.dest (with varies="orig": od.orig, for a logsum from the zone). A compiled kernel works them out,
+        or NumPy a block at a time when there are few of them or the model or its data has no kernel."""
+        if len(row) >= KERNEL_MIN_PAIRS:
+            logsums = self.kernel_logsums(ctx, choosers, row, zone_ids, zone, unit, varies)
+            if logsums is not None:
+                return logsums
+        column = self.spec.od[varies].name
+        pairs = lambda s: choosers[row[s]].with_columns(pl.Series(column, zone_ids[zone[s]]))
+        return self.row_logsums(ctx, len(row), pairs, unit)
+
+    def row_logsums(
+        self, ctx: DataContext, n: int, rows_of: Callable[[slice], pl.DataFrame], unit: str | None = None
+    ) -> np.ndarray:
+        """This model's logsum for each of n choosers, made a block at a time by rows_of(slice). Each is a pair of
+        itself and its own od.dest, so the compiled kernel computes utilities for a block of KERNEL_ROWS when the
+        model has one; NumPy computes utilities for the rest."""
+        out = np.empty(n)
+        dest = self.spec.od.get("dest")
+        column = dest.name if isinstance(dest, Ref) and dest.ns == "chooser" else None
+        by_kernel = n >= KERNEL_MIN_PAIRS and column is not None
+        step = KERNEL_ROWS if by_kernel else LOGSUM_ROWS
+        for i in range(0, n, step):
+            part = slice(i, min(i + step, n))
+            frame = rows_of(part)
+            if by_kernel and frame.height >= KERNEL_MIN_PAIRS and column in frame.columns:
+                zone_ids, zone = np.unique(frame[column].to_numpy(), return_inverse=True)
+                logsums = self.kernel_logsums(ctx, frame, np.arange(frame.height), zone_ids, zone.ravel(), unit=unit)
+                if logsums is not None:
+                    out[part] = logsums
+                    continue
+                by_kernel = False  # the model or the data has none: NumPy for the rest
+            computed(self.spec.name, frame.height, kernel=False)
+            for j in range(0, frame.height, LOGSUM_ROWS):
+                out[part.start + j : part.start + min(j + LOGSUM_ROWS, frame.height)] = self.bind(
+                    ctx, frame.slice(j, LOGSUM_ROWS), apply_filter=False, unit=unit
+                ).logsums()
+        return out
+
     def kernel_logsums(
         self,
         ctx: DataContext,
@@ -1502,33 +1551,6 @@ class BoundModel:
         self._cache[key] = out
         return out
 
-    def _logsums_in_blocks(self, sub, n: int, rows_of, unit: str | None = None) -> np.ndarray:
-        """Logsums of n rows of a sub-model, a block at a time; rows_of(slice) makes the rows.
-        Each row is a pair of itself and its own od.dest, so the sub-model's compiled kernel
-        computes utilities for a block of KERNEL_ROWS when it has one; NumPy computes utilities for the rest."""
-        out = np.empty(n)
-        dest = sub.spec.od.get("dest")
-        by_kernel = n >= KERNEL_MIN_PAIRS and isinstance(dest, Ref) and dest.ns == "chooser"
-        step = KERNEL_ROWS if by_kernel else LOGSUM_ROWS
-        for i in range(0, n, step):
-            part = slice(i, min(i + step, n))
-            frame = rows_of(part)
-            if by_kernel and frame.height >= KERNEL_MIN_PAIRS and dest.name in frame.columns:
-                zone_ids, zone = np.unique(frame[dest.name].to_numpy(), return_inverse=True)
-                logsums = sub.kernel_logsums(
-                    self.ctx, frame, np.arange(frame.height), zone_ids, zone.ravel(), unit=unit
-                )
-                if logsums is not None:
-                    out[part] = logsums
-                    continue
-                by_kernel = False  # the model or the data has none: NumPy for the rest
-            computed(sub.spec.name, frame.height, kernel=False)
-            for j in range(0, frame.height, LOGSUM_ROWS):
-                out[part.start + j : part.start + min(j + LOGSUM_ROWS, frame.height)] = sub.bind(
-                    self.ctx, frame.slice(j, LOGSUM_ROWS), apply_filter=False, unit=unit
-                ).logsums()
-        return out
-
     def _table_rows(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
         """The row of the alternatives table in each (row, column)."""
         return cols if self.drawn is None else self.drawn[rows, cols]
@@ -1551,37 +1573,13 @@ class BoundModel:
         dest = sub.spec.od.get("dest")
         if not (isinstance(dest, Ref) and dest.ns == "chooser"):
             raise SpecError(f"sub-model {name!r} needs od.dest as a chooser column to be used per destination")
-        if self.picks is not None:  # sample: drawn pairs only; the rest are unavailable
-            rows, cols = np.nonzero(self.picks)
-            out = np.zeros((self.n, self.J))
-            if rows.size:
-                logsums = self._kernel_logsums(sub, choosers, rows, cols)
-                if logsums is None:
-                    pairs = lambda s: choosers[rows[s]].with_columns(
-                        pl.Series(dest.name, self._ids_at(rows[s], cols[s]))
-                    )
-                    logsums = self._logsums_in_blocks(sub, rows.size, pairs, self.spec.choosers)
-                out[rows, cols] = logsums
-            return out
-        if self.drawn is None:
-            pair = np.arange(self.n * self.J)
-            logsums = self._kernel_logsums(sub, choosers, pair // self.J, pair % self.J)
-            if logsums is not None:
-                return logsums.reshape(self.n, self.J)
-
-        def every(s: slice) -> pl.DataFrame:
-            pair = np.arange(s.start, s.stop)
-            return choosers[pair // self.J].with_columns(pl.Series(dest.name, self.alt_ids[pair % self.J]))
-
-        return self._logsums_in_blocks(sub, self.n * self.J, every, self.spec.choosers).reshape(self.n, self.J)
-
-    def _kernel_logsums(self, sub, choosers: pl.DataFrame, rows: np.ndarray, cols: np.ndarray) -> np.ndarray | None:
-        """Sub-model sub's logsum for each chooser and alternative (rows, cols) from its
-        compiled kernel, or None when there are too few pairs or it has none."""
-        if rows.size < KERNEL_MIN_PAIRS:
-            return None
-        zone = cols if self.drawn is None else self.drawn[rows, cols]  # rows of the alternatives table
-        return sub.kernel_logsums(self.ctx, choosers, rows, self.every_alt_id, zone, unit=self.spec.choosers)
+        # with a sample the drawn pairs only: the rest are unavailable
+        pairs = np.divmod(np.arange(self.n * self.J), self.J) if self.picks is None else np.nonzero(self.picks)
+        out = np.zeros((self.n, self.J))
+        out[pairs] = sub.pair_logsums(
+            self.ctx, choosers, pairs[0], self.every_alt_id, self._table_rows(*pairs), self.spec.choosers
+        )
+        return out
 
     def _submodel_logsum_by_inputs(self, sub, inputs: dict, choosers: pl.DataFrame) -> np.ndarray:
         """Port addition. The sub-model sees each chooser once per distinct combination of
@@ -1590,29 +1588,20 @@ class BoundModel:
         With a sample: it sees each chooser once per drawn alternative."""
         assert self.spec.alternatives_from is not None
         alts = self.ctx.table(self.spec.alternatives_from)
-        if self.picks is not None:  # sample: drawn pairs only; the rest are unavailable
-            rows, cols = np.nonzero(self.picks)
-            out = np.zeros((self.n, self.J))
-            if rows.size >= KERNEL_MIN_PAIRS and varies_for(
-                sub.spec, inputs, self.ctx.id_column(self.spec.alternatives_from)
-            ):
-                # the zone is the sub-model's origin: its kernel with the origin varying
-                zone = self.drawn[rows, cols] if self.drawn is not None else cols
-                logsums = sub.kernel_logsums(
-                    self.ctx, choosers, rows, self.every_alt_id, zone, unit=self.spec.choosers, varies="orig"
+        if self.picks is not None:
+            out, pairs = np.zeros((self.n, self.J)), np.nonzero(self.picks)
+            rows, at = pairs[0], self._table_rows(*pairs)
+            if varies_for(sub.spec, inputs, self.ctx.id_column(self.spec.alternatives_from)):
+                # the zone is the sub-model's origin
+                out[pairs] = sub.pair_logsums(
+                    self.ctx, choosers, rows, self.every_alt_id, at, self.spec.choosers, varies="orig"
                 )
-                if logsums is not None:
-                    out[rows, cols] = logsums
-                    return out
-            if rows.size:
-                base = choosers.drop([c for c in inputs if c in choosers.columns])
-                pairs = lambda s: base[rows[s]].with_columns(
-                    [
-                        pl.Series(c, alts[ref.name].to_numpy()[self._table_rows(rows[s], cols[s])])
-                        for c, ref in inputs.items()
-                    ]
-                )
-                out[rows, cols] = self._logsums_in_blocks(sub, rows.size, pairs, self.spec.choosers)
+                return out
+            base = choosers.drop([c for c in inputs if c in choosers.columns])
+            drawn = lambda s: base[rows[s]].with_columns(
+                pl.Series(c, alts[ref.name].to_numpy()[at[s]]) for c, ref in inputs.items()
+            )
+            out[pairs] = sub.row_logsums(self.ctx, rows.size, drawn, self.spec.choosers)
             return out
         keys = pl.DataFrame({col: alts[ref.name] for col, ref in inputs.items()})
         uniq = keys.unique(maintain_order=True)
@@ -1629,8 +1618,7 @@ class BoundModel:
             pair = np.arange(s.start, s.stop)
             return base[pair // K].with_columns([pl.Series(c, uniq[c].to_numpy()[pair % K]) for c in uniq.columns])
 
-        ls = self._logsums_in_blocks(sub, self.n * K, each).reshape(self.n, K)
-        return ls[:, inverse]
+        return sub.row_logsums(self.ctx, self.n * K, each).reshape(self.n, K)[:, inverse]
 
     def _eval(self, node: ast.AST, template: bool):
         key = attribute_key(node)  # an attribute is evaluated once per bind

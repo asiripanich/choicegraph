@@ -409,8 +409,7 @@ def test_a_sample_computes_a_logsum_from_each_drawn_zone_in_the_kernel(ctx, plai
 
 # ---------------------------------------------------------------- rows with their own destination
 def _own_ends(ctx, monkeypatch, mode, kernel_rows, require=False):
-    """The rows a model with logsum_inputs: hands to _logsums_in_blocks, computed both ways."""
-    dest = compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode})
+    """The rows a model with logsum_inputs: hands to row_logsums, computed both ways."""
     tours = ctx.table("tours")
     rng = np.random.default_rng(7)
     n = 3 * tours.height  # every tour three times, each with a destination, period and origin of its own
@@ -421,13 +420,12 @@ def _own_ends(ctx, monkeypatch, mode, kernel_rows, require=False):
         period=pl.Series(rng.choice(["AM", "IP"], n)).cast(pl.Categorical),
         back_period=pl.Series(rng.choice(["AM", "IP"], n)).cast(pl.Categorical),
     )
-    bound = dest.bind(ctx, tours)
     monkeypatch.setattr(engine, "KERNEL_ROWS", kernel_rows)
     got = {}
     for name, pairs in (("kernel", 0), ("numpy", 10**9)):
         monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", pairs)
         with kernel_report.collecting(require) as report:
-            got[name] = bound._logsums_in_blocks(mode, n, lambda s: rows[s], unit="tours"), report
+            got[name] = mode.row_logsums(ctx, n, lambda s: rows[s], unit="tours"), report
     return got, n
 
 
