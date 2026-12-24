@@ -65,7 +65,8 @@ from .inputs import adapter, load_inputs
 from .model_files import model_files, read_model_files
 from .models import Models
 from .log import ChoiceLog
-from .matrices import Msa, OdMatrices
+from .loop import LoopState
+from .matrices import OdMatrices
 from .memory import memory
 from .progress import Progress
 from .runplan import PlanLoop, Ref, RunPlan, make_run_plan
@@ -166,7 +167,7 @@ class Project:
         self._declared = saved_resume.declared_files(self._models)
         self.results: dict[str, ChoiceSummary] = {}
         self._matrices: dict[str, OdMatrices] = {}  # name -> od_matrices steps read
-        self._loop: _LoopState | None = None  # the loop running now
+        self._loop: LoopState | None = None  # the loop running now
         self._graph: SystemGraph | None = graph  # describe() of this project, made when first needed
         self._step_reads_made: StepReads | None = None  # _step_reads, made from the graph when first needed
         self._mode = "micro"  # micro or fractional, as the steps run so far ran
@@ -621,7 +622,7 @@ class Project:
         hold: a step of the loop to leave the tables before, as its last iteration found them
         (what run_until stops at): the loop runs on to the end, then the tables, the skim
         versions and the averaged matrices of that iteration come back."""
-        keep, state = self._keep_versions, _LoopState(loop)
+        keep, state = self._keep_versions, LoopState(loop)
         self._keep_versions, self._loop = loop.keep_versions, state
         if self._warm is not None and not self._warmed:  # the base run's final road times, over the skims read before
             self._warmed = True  # the first loop starts there; a later loop from where the one before ended
@@ -1139,40 +1140,6 @@ def open(  # noqa: A001
     if run_dir is None:
         opened._write_to_scratch(Path(tempfile.mkdtemp(prefix="choicegraph-open-")))
     return opened
-
-
-class _LoopState:
-    """What one running loop keeps between its iterations."""
-
-    def __init__(self, loop: PlanLoop, k: int = 0, block: bool = False):
-        self.loop = loop
-        self.block = block  # a block of a run in blocks: it runs one pass's steps and sees no other pass (core.passes)
-        self.msa: dict[str, Msa] = {}
-        self.begin(k)
-
-    def begin(self, k: int) -> None:
-        self.iteration = k
-        self.moved = self.base = 0.0
-        self.skim_change: float | None = None
-        self.reported: dict[str, float] = {}
-
-    def add(self, raw: OdMatrices) -> OdMatrices:
-        msa = self.msa.setdefault(raw.name, Msa())
-        moved, base = msa.add(raw)
-        self.moved += moved
-        self.base += base
-        assert msa.average is not None
-        return msa.average
-
-    def change(self) -> float | None:
-        """Sum of |this iteration's trips - the previous average| over the previous
-        average's total trips, across the loop's matrices; None on the first iteration."""
-        if self.iteration < 2 or not self.msa:
-            return None
-        return self.moved / self.base if self.base else 0.0
-
-    def trips(self) -> float:
-        return sum(m.average.total() for m in self.msa.values() if m.average is not None)
 
 
 def load(folder: str | Path, project: str | Path | None = None) -> Project:

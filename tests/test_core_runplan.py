@@ -63,14 +63,14 @@ def test_run_until_inside_a_loop_says_so_and_holds_the_stop(tmp_path):
 
 
 def test_a_step_context_knows_the_loop_that_runs_it(tmp_path):
-    from choicegraph.core.project import _LoopState
+    from choicegraph.core.loop import LoopState
     from choicegraph.core.step_context import StepContext
 
     cg = choicegraph.open(copy_loop(tmp_path / "loop"), options={"households": 20})
     pkg = cg.declarations.packages["travel"]
     ctx = StepContext(cg, pkg, pkg.steps[1], "micro")
     assert ctx.loop is None
-    cg._loop = _LoopState(cg.plan.loops[0])
+    cg._loop = LoopState(cg.plan.loops[0])
     assert ctx.loop == "demand_supply"
 
 

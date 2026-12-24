@@ -27,7 +27,8 @@ from .layout import Layout, block_saves, shared_saves
 from .memory import memory
 from .options import STATE_OPTION
 from .phases import BLOCKS, ONCE
-from .project import Project, _LoopState
+from .loop import LoopState
+from .project import Project
 from .reasons import end_households
 from .team import Job, Team, Work, run_alone, run_team, threads_for
 
@@ -118,7 +119,7 @@ def _counts(project: Project) -> dict:
 class Turn:
     """Where a loop in passes (core.passes) stands as a phase starts."""
 
-    state: _LoopState | None  # the loop's own, begun on this pass; None once the loop is over
+    state: LoopState | None  # the loop's own, begun on this pass; None once the loop is over
     versions: list[dict]  # the skim versions, as the phases before left them
     skipped: frozenset[int]  # the households skipped so far, which a save made before that still holds
 

@@ -41,7 +41,7 @@ from .merge import merge_steps, read_skipped, read_steps
 from .phase_work import Block, OncePass, Outcome, SharedPass, Turn, run_shared, shared
 from .phases import BLOCKS, COMBINE, ONCE, SHARED
 from .progress import SCHEMA
-from .project import _LoopState
+from .loop import LoopState
 from .resume import Made
 from .skip import skipped_share
 from .team import Job, run_alone, run_blocks
@@ -137,7 +137,7 @@ def run_passes(job: Job, board: Board) -> Outcome:
         board.loop_pass(f"pass {k}")
         began = time.perf_counter()
         in_pass = replace(job, within=f"passes/{k}")
-        state = _LoopState(lp, k)
+        state = LoopState(lp, k)
         skipped = frozenset(looped.skipped_ids)
         record: dict = {"pass": k}
         saves = [start]
@@ -170,7 +170,7 @@ def run_passes(job: Job, board: Board) -> Outcome:
             t = time.perf_counter()
             block = Block(
                 saves,
-                Turn(_LoopState(lp, k, block=True), looped.versions, skipped),
+                Turn(LoopState(lp, k, block=True), looped.versions, skipped),
                 stop=min([s.position for s in once], default=lp.last + 1),  # the steps for the whole region wait
                 # The combine phase adds up the sums of the last blocks to run. With steps after the loop, those are not
                 # these, and a summary may read a column those steps make.
