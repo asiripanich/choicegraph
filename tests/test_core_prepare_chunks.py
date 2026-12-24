@@ -10,7 +10,7 @@ import pytest
 import choicegraph
 from citydata import chunk_counts
 from choicegraph.core.packages import extensions
-from choicegraph.core.world.store import KeyIndex
+from choicegraph.core.world.snapshot import KeyIndex
 
 ENTITIES = """
 entities:

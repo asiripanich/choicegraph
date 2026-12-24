@@ -27,7 +27,7 @@ from ..packages.contract import LOG, Contract
 from ..packages.decl import Declarations, PackageDecl, StepDecl
 from ..packages.depends import ALL, Touched, label, read_by
 from ..tables.matrices import OD_MATRICES
-from ..world.store import relations_of
+from ..world.links import relations_of
 
 if TYPE_CHECKING:
     from ..lint.graph import SystemGraph

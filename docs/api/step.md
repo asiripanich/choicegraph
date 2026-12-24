@@ -13,5 +13,5 @@ A run holds one state of every table. `World` is that state, and `Snapshot` is t
 
 ```{eval-rst}
 .. autoclass:: choicegraph.core.world.store.World()
-.. autoclass:: choicegraph.core.world.store.Snapshot
+.. autoclass:: choicegraph.core.world.snapshot.Snapshot
 ```

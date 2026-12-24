@@ -174,10 +174,10 @@ def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
 
 def test_batch_size_does_not_change_aggregates(tmp_path, monkeypatch):
     """Batches of one aggregate give the same columns as the default batch."""
-    from choicegraph.core.world import store
+    from choicegraph.core.world import snapshot
 
     def run(batch):
-        monkeypatch.setattr(store, "AGGREGATE_BATCH", batch)
+        monkeypatch.setattr(snapshot, "AGGREGATE_BATCH", batch)
         folder = tmp_path / str(batch)
         folder.mkdir()
         snap = choicegraph.open(make(folder, ENTITIES)).world.snapshot()
