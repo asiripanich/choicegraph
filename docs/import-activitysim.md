@@ -9,7 +9,24 @@ $ choicegraph import activitysim configs myproject
 made myproject: 31 steps; 0 rows not converted, 0 models not imported; see myproject/import_report.md
 ```
 
-That line is from prototype_mtc's configs, where every one of its 3,981 spec and preprocessor rows converts.
+That line is from prototype_mtc's configs, where every one of its 4,037 spec and preprocessor rows converts.
+
+## Which ActivitySim examples import
+
+Each ActivitySim 1.6.0 example below was imported, and the first four were run on the data that ActivitySim ships
+with them.
+
+| Example | Rows converted | Runs every step |
+| --- | --- | --- |
+| prototype_mtc | 4,037 of 4,037 | yes, as imported |
+| placeholder_psrc (two zones) | 4,022 of 4,022 | yes, as imported |
+| prototype_arc | 5,257 of 5,257 | after two edits that the report names: the skims file under `skims:` in `project.yaml`, and a column `auto_ownership` of 0 in `households.csv` |
+| prototype_mwcog | 4,890 of 4,890 | after two edits that the report names (the skims file, and a `rename` line for a column the persons file lacks) and one that it does not: delete the three `time_window_overlap_*` columns of households from `entities.yaml` and `models/write_tables.yaml` |
+| prototype_mtc_extended | 4,416 of 4,475 | not yet: school escorting and disaggregate accessibility run here (the MTC starter has them), but the import does not add them; 59 rows of vehicle type, vehicle allocation, mode choice and scheduling are left to write |
+| production_semcog | 4,773 of 4,779 | not as imported: 6 rows are left to write (text methods on NAICS codes, two `other_than` rows), and its data needs edits; its four university models and `input_checker` are not imported |
+
+A model written in a region's own Python in `extensions/` is not imported, and three-zone transit (TVPB) is not
+supported.
 
 ## What becomes what
 
@@ -73,9 +90,8 @@ Three of ActivitySim's ways to write a row need care:
 - **`&` and `|` between two numbers**, which pandas takes bit by bit, are refused and reported. Between flags
   they are `and` and `or`.
 
-The import reads ActivitySim 1.6 only. A model written in a region's own Python in `extensions/` is not
-imported, and three-zone transit (TVPB) is not supported. [Coverage](extensions/activitysim/coverage.md)
-lists every ActivitySim step and how it runs here.
+The import reads ActivitySim 1.6 only ([which examples import](#which-activitysim-examples-import)).
+[Coverage](extensions/activitysim/coverage.md) lists every ActivitySim step and how it runs here.
 
 ## 4. Point it at your data
 
