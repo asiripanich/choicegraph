@@ -10,7 +10,7 @@ from types import ModuleType
 import pytest
 
 from choicegraph.cli import main
-from citydata import copy_city
+from citydata import CITY, copy_city
 
 BENCHMARKS = Path(__file__).resolve().parents[1] / "benchmarks"
 
@@ -56,3 +56,14 @@ def test_the_digest_is_the_same_for_the_same_choices(saved):
     base, again, other = (json.loads(line.split(" ", 1)[1]) for line in done.stdout.splitlines())
     assert base == again != other
     assert base["households"][0] == 100 and list(base) == ["households", "persons", "tours"]
+
+
+@pytest.mark.slow  # compiles a kernel into an empty cache
+def test_compile_profile_shows_the_passes_of_a_models_kernel():
+    command = [sys.executable, str(BENCHMARKS / "kernels" / "compile_profile.py"), str(CITY)]
+    done = subprocess.run([*command, "residential_location"], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.startswith("residential_location: utilities over a table, 0 skims\ncompiles in ")
+    assert "numba/core/lowering.py" in done.stdout and "(_runPass)" in done.stdout
+    refused = subprocess.run([*command, "tour_mode"], capture_output=True, text=True)
+    assert refused.returncode == 1 and "tour_mode has no kernel" in refused.stderr
