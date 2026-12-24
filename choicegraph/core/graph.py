@@ -25,7 +25,7 @@ from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..errors import SpecError
 from ..spec import SKIM_NS, reuse_loaded_specs, with_named_specs
@@ -46,6 +46,9 @@ from .matrices import OD_MATRICES
 from .model_files import model_files
 from .problems import Problem
 from .unread import missing_files, packages_never_run, unread_rows
+
+if TYPE_CHECKING:
+    from .project_decl import ProjectDecl
 
 
 @dataclass
@@ -188,11 +191,11 @@ def describe(
         return _describe(root, packages, options, config, flow, scenario)
 
 
-def _models(decl: Declarations, names) -> list[tuple[Path, Any]]:
+def _models(decl: Declarations) -> list[tuple[Path, Any]]:
     """(spec file, model) of every model step whose spec loads; the step's own node reports one that does not."""
     out = []
-    for name in names:
-        for step in decl.packages[name].models if name in decl.packages else []:
+    for pkg in decl.packages.values():
+        for step in pkg.models:
             try:
                 out.append((Path(step.target), step.load()))
             except (SpecError, OSError, KeyError, TypeError, ValueError):
@@ -200,10 +203,10 @@ def _models(decl: Declarations, names) -> list[tuple[Path, Any]]:
     return out
 
 
-def _spec_files(g: SystemGraph, decl: Declarations, names) -> dict[str, InputDecl]:
+def _spec_files(g: SystemGraph, decl: Declarations) -> dict[str, InputDecl]:
     """An inputs: entry for each table that a model spec names under files: (core.model_files)."""
     try:
-        found = model_files([(path.name, model) for path, model in _models(decl, names)])
+        found = model_files([(path.name, model) for path, model in _models(decl)])
     except SpecError as exc:
         g.report(str(exc))
         return {}
@@ -218,16 +221,68 @@ def _describe(
     flow: str | None = None,
     scenario: str | None = None,
 ) -> SystemGraph:
-    from . import coefficient_rows
     from .options import problems as option_problems
     from .project_decl import ProjectDecl
 
     pdecl = ProjectDecl.load(root, config, flow, scenario)
     names = packages or pdecl.packages
-    title = pdecl.name if set(names) == set(pdecl.packages) else f"{pdecl.name}: {', '.join(names)}"
-    g = SystemGraph(title, [], list(names))
+    whole = set(names) == set(pdecl.packages)  # some of them alone may lack a table, or leave a constant unread
+    all_options = {**pdecl.options, **(options or {})}
+    g = SystemGraph(pdecl.name if whole else f"{pdecl.name}: {', '.join(names)}", [], list(names))
     g.report(*option_problems(options or {}, pdecl))
     g.constants = pdecl.constants
+    decl, failed = _load(g, pdecl, names)
+    in_files = [p.located() for p in g.problems]  # all there is to say when a package does not load
+    g.report(*decl.check(pdecl.constants))
+    g.constants_read |= decl.constants_read
+    try:
+        plan = make_run_plan(decl, pdecl.run, names, packages=pdecl.packages)
+    except SpecError as exc:
+        g.report(str(exc))
+        plan = make_run_plan(decl, None, names, packages=pdecl.packages)  # so that the rest is still checked
+    g.plan, g.run, g.order_text = plan, plan.packages, plan.order(decl)
+    g.flow = pdecl.flow
+    g.descriptions = {n: p.description for n, p in decl.packages.items()}
+
+    _draw_tables(g, decl)
+    checks, made = _describe_steps(g, decl)
+    for pkg in decl.packages.values():
+        _check_summaries(g, decl, pkg, made)
+    if whole:
+        _check_settings(checks)
+    for m in decl.measures.values():
+        if not any(e.kind == "publishes" and e.dst == f"m:{m.qualified}" for e in g.edges):
+            g.report(f"measure {m.qualified}: no step of {m.package} publishes it")
+    g.report(*_skim_problems(g, all_options, pdecl, checks.values()))
+    if whole:
+        g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, all_options))
+        g.report(*packages_never_run(pdecl.config, names))
+        g.notes += missing_files(pdecl.inputs, pdecl.skims, pdecl.root, all_options)
+        g.notes += unread_rows((model for _, model in _models(decl)), pdecl.root)
+        g.notes += [
+            f"constants.yaml ({pdecl.constants.origins[n]}): c.{n} is read by nothing"
+            for n in pdecl.constants
+            if n not in g.constants_read
+        ]
+    g.problems = [_at_step(p, checks) for p in g.problems]
+    g.touched = _put_in_order(g, checks)
+    g.depends = dependencies(decl, g.touched)
+    if failed:  # what is left would complain of tables, columns and constants that the package has
+        g.problems = _once(in_files)
+        g.notes = [f"nothing else was checked, since {these('package', failed)} did not load"]
+        return g
+    _check_loops(g)
+    g.needs = [replace(n, first=g.nodes[n.first].label) for n in needed_from_inputs(decl, g.touched)]
+    if whole:
+        _check_needs(g, decl, pdecl, all_options)
+    g.problems = _once(g.problems)
+    return g
+
+
+def _load(g: SystemGraph, pdecl: ProjectDecl, names: list[str]) -> tuple[Declarations, list[str]]:
+    """What the packages declare, and the packages that do not load. Reports what is wrong with their files."""
+    from . import coefficient_rows
+
     decl = Declarations(constants=pdecl.constants)
     failed: dict[str, str] = {}  # the packages that do not load, and why
     for name in names:
@@ -245,18 +300,11 @@ def _describe(
             wrong = [p for p in wrong if p not in same]
             wrong.append(f"package {name}: {why}")
     g.report(*wrong)
-    first = [p.located() for p in g.problems]
-    g.report(*decl.check(pdecl.constants))
-    g.constants_read |= decl.constants_read
-    try:
-        plan = make_run_plan(decl, pdecl.run, names, packages=pdecl.packages)
-    except SpecError as exc:
-        g.report(str(exc))
-        plan = make_run_plan(decl, None, names, packages=pdecl.packages)  # so that the rest is still checked
-    g.plan, g.run, g.order_text = plan, plan.packages, plan.order(decl)
-    g.flow = pdecl.flow
-    g.descriptions = {n: p.description for n, p in decl.packages.items()}
+    return decl, list(failed)
 
+
+def _draw_tables(g: SystemGraph, decl: Declarations) -> None:
+    """The tables, the links between them, and the measures that packages publish."""
     for e in decl.entities.values():
         detail = [f"key {e.key}"]
         if e.attrs:
@@ -290,75 +338,60 @@ def _describe(
             detail=[f"by {m.key}" + (f" and {', '.join(m.by)}" if m.by else ""), f"published by {m.package}"],
         )
 
+
+def _describe_steps(g: SystemGraph, decl: Declarations) -> tuple[dict[str, StepChecks], dict[str, set[str]]]:
+    """Draw every step, and report what does not fit in it and in its package's reads:. What each step was checked
+    with, by its node's id, and the columns that steps make, by table."""
     aliases = {e.alias: e.name for e in decl.entities.values() if e.alias}
     made: dict[str, set[str]] = {}  # columns that steps make: table -> names (as:, attach)
-    checks: dict[str, StepChecks] = {}  # by step, in the packages' order
+    checks: dict[str, StepChecks] = {}  # in the packages' order
     for pkg in decl.packages.values():
         for i, step in enumerate(pkg.steps):
-            sid, lp = node_id(pkg.name, i), plan.loop_of_step(pkg.name, i)
-            t = Touched(sid, pkg.name, lp.name if lp else None, plan.position(pkg.name, i) is not None)
+            sid, lp = node_id(pkg.name, i), g.plan.loop_of_step(pkg.name, i)
+            t = Touched(sid, pkg.name, lp.name if lp else None, g.plan.position(pkg.name, i) is not None)
             checks[sid] = StepChecks(g, decl, pkg, i, t, aliases, made)
             with g.about(sid):
                 step.before(checks[sid])
-    touched = {sid: c.touched for sid, c in checks.items()}  # filled in as each step is described
     for pkg in decl.packages.values():
         for i, step in enumerate(pkg.steps):
             sid = node_id(pkg.name, i)
             with g.about(sid):
                 step.describe(checks[sid])
-            loop = plan.loop_of_step(pkg.name, i)
-            if loop is not None and sid in g.nodes:
+            loop = g.plan.loop_of_step(pkg.name, i)
+            if loop is not None:
                 until = f" until demand changes under {loop.demand_change:g}" if loop.demand_change else ""
                 g.nodes[sid].detail.append(f"in loop {loop.name}: repeats up to {loop.max_iterations} times{until}")
         for r in pkg.reads:
             read_by = {g.nodes[e.dst].package for e in g.edges if e.kind == "reads" and e.src == f"m:{r}"}
             if f"m:{r}" in g.nodes and pkg.name not in read_by:
                 g.report(f"package {pkg.name} lists {r} under reads but no model in it reads it")
-    for pkg in decl.packages.values():
-        _check_summaries(g, decl, pkg, made)
-    if set(names) == set(pdecl.packages):  # some of the packages may not have every table
-        _check_settings(checks)
-    for m in decl.measures.values():
-        if not any(e.kind == "publishes" and e.dst == f"m:{m.qualified}" for e in g.edges):
-            g.report(f"measure {m.qualified}: no step of {m.package} publishes it")
-    g.report(*_skim_problems(g, {**pdecl.options, **(options or {})}, pdecl, checks.values()))
-    if set(names) == set(pdecl.packages):  # some of the packages may not have every table
-        g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, {**pdecl.options, **(options or {})}))
-        g.report(*packages_never_run(pdecl.config, names))
-        g.notes += missing_files(pdecl.inputs, pdecl.skims, pdecl.root, {**pdecl.options, **(options or {})})
-        g.notes += unread_rows((model for _, model in _models(decl, names)), pdecl.root)
-    if set(names) == set(pdecl.packages):  # some of the packages may not read every constant
-        g.notes += [
-            f"constants.yaml ({pdecl.constants.origins[n]}): c.{n} is read by nothing"
-            for n in pdecl.constants
-            if n not in g.constants_read
-        ]
-    g.problems = [_at_step(p, checks) for p in g.problems]
-    in_order = [node_id(p, i) for p, i in plan.steps]  # the run's steps in the order they run, then the rest
-    rest = [t.step for p in g.packages_in_order for t in touched.values() if t.package == p and t.step not in in_order]
-    ran = [touched[sid] for sid in [*in_order, *rest] if sid in touched and sid in g.nodes]
-    unplanned = [n.id for p in g.packages_in_order for n in g.nodes.values() if n.package == p and n.order]
-    for k, sid in enumerate(dict.fromkeys([*in_order, *rest, *unplanned])):  # the page draws boxes in this order
-        if sid in g.nodes:
-            g.nodes[sid].position = k
-    for one in (in_order, rest):  # the order the steps of one package run in
+    return checks, made
+
+
+def _put_in_order(g: SystemGraph, checks: dict[str, StepChecks]) -> list[Touched]:
+    """Give each step its place in the run, its stage and what it writes, and join it to the next one of its package.
+    What the steps read and write, in that order: the run's steps, then those of packages it leaves out."""
+    in_order = [node_id(p, i) for p, i in g.plan.steps]
+    rest = [sid for p in g.packages_in_order for sid, c in checks.items() if c.pkg.name == p and sid not in in_order]
+    ordered = [checks[sid] for sid in [*in_order, *rest]]
+    for k, c in enumerate(ordered):  # the page draws the boxes in this order
+        node = g.nodes[c.sid]
+        node.position, node.stage = k, c.step.stage
+        node.writes = sorted(label(*w) for w in c.touched.writes if w[0] != "log")
+    for one in (in_order, rest):
         for a, b in zip(one, one[1:]):
             if checks[a].pkg is checks[b].pkg:
                 g.edge(a, b, "next")
-    for t in ran:
-        g.nodes[t.step].stage = checks[t.step].step.stage
-        g.nodes[t.step].writes = sorted(label(*w) for w in t.writes if w[0] != "log")
-    if failed:  # what is left would complain of tables, columns and constants that the package has
-        g.problems = _once(first)
-        g.notes = [f"nothing else was checked, since {these('package', failed)} did not load"]
-        g.touched, g.depends = ran, dependencies(decl, ran)
-        return g
-    g.touched = ran
-    g.depends = dependencies(decl, ran)
-    for lp in plan.loops:  # what a loop needs to be worth repeating
-        inside = {node_id(*plan.steps[k]) for k in range(lp.first, lp.last + 1)}
+    return [c.touched for c in ordered]
+
+
+def _check_loops(g: SystemGraph) -> None:
+    """What a loop needs to be worth repeating."""
+    touched = {t.step: t for t in g.touched}
+    for lp in g.plan.loops:
+        inside = {node_id(*g.plan.steps[k]) for k in range(lp.first, lp.last + 1)}
         if lp.demand_change is not None and not any(
-            table == OD_MATRICES for sid in inside for table, _ in checks[sid].touched.writes
+            table == OD_MATRICES for sid in inside for table, _ in touched[sid].writes
         ):
             g.report(
                 f"run: loop {lp.name}: until: demand_change measures the trips an od_matrices step sums, and no step "
@@ -369,23 +402,21 @@ def _describe(
                 f"loop {lp.name}: no step in it writes skims or a measure that an earlier step of it reads, "
                 f"so nothing feeds back from one pass to the next"
             )
-    g.needs = [replace(n, first=g.nodes[n.first].label) for n in needed_from_inputs(decl, ran)]
-    if set(names) == set(pdecl.packages):
-        g.details += need_notes(g.needs) if pdecl.inputs else []
-        entries = dict(pdecl.inputs)
-        if entries:  # the files the specs name (files:) fill their tables too
-            entries.update(_spec_files(g, decl, names))
-        missing = need_problems(
-            g.needs, g.nodes, entries, decl, pdecl.root, {**pdecl.options, **(options or {})}, bool(pdecl.data)
+
+
+def _check_needs(g: SystemGraph, decl: Declarations, pdecl: ProjectDecl, options: dict) -> None:
+    """Whether the inputs hold what the steps read before any step writes it (g.needs)."""
+    entries = dict(pdecl.inputs)
+    if entries:  # the files the specs name (files:) fill their tables too
+        g.details += need_notes(g.needs)
+        entries.update(_spec_files(g, decl))
+    missing = need_problems(g.needs, g.nodes, entries, decl, pdecl.root, options, bool(pdecl.data))
+    if g.not_loaded and missing:  # a column such a step writes would look like one the inputs lack
+        g.notes.append(
+            f"inputs: their columns were not checked, since the spec of {these('step', g.not_loaded)} did not load"
         )
-        if g.not_loaded and missing:  # a column such a step writes would look like one the inputs lack
-            g.notes.append(
-                f"inputs: their columns were not checked, since the spec of {these('step', g.not_loaded)} did not load"
-            )
-        else:
-            g.problems += [Problem(p).located() for p in missing]
-    g.problems = _once(g.problems)
-    return g
+    else:
+        g.problems += [Problem(p).located() for p in missing]
 
 
 def _once(problems: list[Problem]) -> list[Problem]:
@@ -409,7 +440,7 @@ def _skim_problems(g: SystemGraph, options: dict, pdecl, checks: Collection[Step
     readers: dict[str, list[StepChecks]] = {}  # skim -> the steps that read it
     for c in checks:
         for where, name in c.touched.reads:
-            if where == "skims" and name not in have and name != ALL and c.sid in g.nodes:
+            if where == "skims" and name not in have and name != ALL:
                 readers.setdefault(name, []).append(c)
     # a slip in a spec that nine steps read is one problem, at the spec's line, not nine
     found: dict[tuple[str, str | None, tuple[str, ...]], list[str]] = {}  # (file:line, step, labels) -> skims
