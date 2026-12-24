@@ -6,6 +6,7 @@ faster, which matters because a project's lint reads every spec and package file
 
 from __future__ import annotations
 
+import copy
 import functools
 from pathlib import Path
 from typing import Any
@@ -147,6 +148,11 @@ def read_yaml(path: str | Path, text: str | None = None, kind: str = "") -> Any:
     (`schema.KINDS`); one that is not made as its kind is a SpecError too (`schema.expect`)."""
     path = Path(path)
     text = path.read_text() if text is None else text
+    if kind:
+        from .schema import expect  # here, as it reads YAML too
+
+        expect(path, text, kind)
+        return copy.deepcopy(parsed(path, text))  # the check has it parsed; what is returned may be changed
     try:
         raw = load_yaml(text)
     except yaml.YAMLError as exc:
@@ -158,8 +164,4 @@ def read_yaml(path: str | Path, text: str | None = None, kind: str = "") -> Any:
         error = SpecError(f"{shown(path)}{f':{line}' if line else ''}: {NOT_YAML} {what}")
         error.file, error.line = str(path), line  # type: ignore[attr-defined]
         raise error from None
-    if kind:
-        from .schema import expect  # here, as it reads YAML too
-
-        expect(path, text, kind)
     return raw
