@@ -746,10 +746,21 @@ class CompiledModel:
             return type(exc)(exc.model, exc.unit, ids, exc.rows)
         return DataError(f"{self.spec.name}: {len(ids)} choosers {kind.what}, e.g. ids {ids[:SHOWN].tolist()}")
 
-    def _stop_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, bad, kind) -> DataError:
+    def _stop_pairs(
+        self,
+        ctx: DataContext,
+        choosers: pl.DataFrame,
+        row: np.ndarray,
+        zone_ids: np.ndarray,
+        zone: np.ndarray,
+        unit: str | None,
+        varies: str,
+        bad: np.ndarray,
+        kind: type[NoAlternative],
+    ) -> DataError:
         """`stop_for` the choosers of the pairs of a logsum kernel that the mask `bad` marks."""
         key = self.spec.od[varies]
-        assert isinstance(key, Ref)  # a chooser column, or the model has no plan
+        assert isinstance(key, Ref)  # the chooser column of the zone: a model without one has no kernel
         at = np.flatnonzero(bad)
         ids = np.unique(choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[row[at]])
         first = at[:STOP_ROWS]
@@ -2154,8 +2165,10 @@ class BoundModel:
             lse = logsumexp(U)
             with np.errstate(invalid="ignore"):
                 return np.nan_to_num(np.exp(U - lse[:, None])), lse
-        iv, p = self.inclusive_values(U), {"": np.ones(self.n)}
-        P, col = np.zeros((self.n, self.J)), {a: j for j, a in enumerate(self.alt_names)}
+        iv = self.inclusive_values(U)
+        P = np.zeros((self.n, self.J))
+        col = {a: j for j, a in enumerate(self.alt_names)}
+        p = {"": np.ones(self.n)}  # the probability of the root and of each nest
         for name, members, mu in self._nests():
             for m in members:
                 with np.errstate(invalid="ignore"):
