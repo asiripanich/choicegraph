@@ -1,7 +1,7 @@
 name: tests
 
-# Changes to only docs, the changelog, the README or licence files skip these jobs (they
-# cannot break lint or tests). AGENTS.md is not listed: a test checks its generated blocks.
+# Changes to only docs, the changelog, the README or licence files skip these jobs: docs-check.yml
+# runs the lint and the few tests that read them. AGENTS.md is not listed: a test checks it.
 # No check is a required status, so a skipped workflow cannot leave a PR pending; if one
 # becomes required, switch to a changes-detection job instead of paths-ignore.
 on:
