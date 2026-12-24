@@ -36,7 +36,7 @@ import polars as pl
 
 from .._near import closest, near
 from .._yaml import read_yaml
-from ..spec import SpecError
+from ..errors import SpecError
 from ..yaml_lines import key_lines
 from . import extends
 from .options import refuse_settings

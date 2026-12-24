@@ -67,7 +67,8 @@ import numpy as np
 from . import _cores as _capped
 from ._cache import lock_file
 from ._limits import ensure_open_files
-from .data import CodedMatrix, DataError, Skims
+from .errors import DataError
+from .data import CodedMatrix, Skims
 
 ALIGN = 16384  # each matrix starts at a multiple of this many bytes in skims.bin
 VALUES_ALIGN = 64  # and each table of values at a multiple of this

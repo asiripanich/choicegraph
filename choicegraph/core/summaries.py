@@ -30,8 +30,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
-from ..data import DataError
-from ..spec import SpecError
+from ..errors import DataError, SpecError
 from . import expr as cexpr
 
 if TYPE_CHECKING:

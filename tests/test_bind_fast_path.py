@@ -15,7 +15,8 @@ import pytest
 from choicegraph.engine import compile_model
 from choicegraph.shadow import ShadowPrices
 from choicegraph.spec import load_spec, parse_spec
-from choicegraph.data import DataContext, DataError, PeriodGroups
+from choicegraph.errors import DataError
+from choicegraph.data import DataContext, PeriodGroups
 from choicegraph.engine import BoundModel
 from choicegraph.spec import Ref
 from toy_data import MODE7, SPECS, build_context, build_fractional_context

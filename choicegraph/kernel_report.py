@@ -29,7 +29,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 
-from .data import DataError
+from .errors import DataError
 
 
 class KernelRefused(DataError):

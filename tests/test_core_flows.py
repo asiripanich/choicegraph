@@ -7,7 +7,7 @@ from choicegraph.core import runs
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.runplan import DEFAULT_FLOW, Ref, parse_flows
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 
 def with_flows(city, text):

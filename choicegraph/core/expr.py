@@ -31,7 +31,8 @@ import polars as pl
 from .._near import near
 from ..expressions import apply_polars, function_names
 from ..narrow import wide_type
-from ..spec import CONSTANT, SpecError, child_nodes
+from ..errors import SpecError
+from ..spec import CONSTANT, child_nodes
 
 if TYPE_CHECKING:
     from .constants import Constants

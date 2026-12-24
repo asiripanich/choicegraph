@@ -20,7 +20,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..spec import SpecError
+from ..errors import SpecError
 from .skip import OPTION as SKIP_OPTION
 
 if TYPE_CHECKING:

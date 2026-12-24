@@ -7,7 +7,7 @@ import pytest
 from choicegraph.core.decl import Declarations, load_package
 from choicegraph.core.log import ChoiceLog
 from choicegraph.core.store import World
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 
 @pytest.fixture

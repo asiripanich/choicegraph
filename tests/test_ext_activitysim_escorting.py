@@ -13,7 +13,7 @@ from choicegraph.engine import compile_model
 from choicegraph.spec import load_spec, parse_spec
 from choicegraph.data import DataContext
 from choicegraph.extensions.activitysim import escorting
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 MODELS = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/mtc/packages/activitysim/models"
 

@@ -10,10 +10,10 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
-from ..data import DataError
+from ..errors import DataError, SpecError
 from ..narrow import narrow_frame, widen
 from ..engine import CompiledModel, compile_model
-from ..spec import ChoiceModel, Lookup, SpecError
+from ..spec import ChoiceModel, Lookup
 from ..timetable import Timetable
 from .rounds import timetable_for
 from .choice import (

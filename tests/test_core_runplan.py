@@ -8,7 +8,7 @@ from choicegraph.core import runplan
 from choicegraph.core.decl import load_package
 from choicegraph.core.depends import Touched
 from choicegraph.core.graph import describe
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 
 def test_the_plan_lists_each_loaded_package_in_run_order_with_its_loop_span(tmp_path):

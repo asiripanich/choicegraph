@@ -53,7 +53,8 @@ from typing import TYPE_CHECKING, ClassVar
 
 from .._near import near
 from .._yaml import SOLVE_KEYS, STEP_KEYS, model_file, read_yaml
-from ..spec import SpecError, file_names
+from ..errors import SpecError
+from ..spec import file_names
 from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
 from .columns import CheckDecl, ColumnDecl, merge, parse_attrs, parse_checks

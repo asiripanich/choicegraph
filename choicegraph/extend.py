@@ -29,7 +29,8 @@ from .core.extensions import ExtensionStep, Kind, extension_model, never
 from .core.layout import Layout
 from .core.step_context import StepContext
 from .core.store import KEY_ROWS
-from .data import DataContext, DataError, positions
+from .errors import DataError, SpecError
+from .data import DataContext, positions
 from .engine import (
     SAMPLE_KEY,
     BoundModel,
@@ -46,7 +47,7 @@ from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_wi
 from .schema import BOOL, INT, STR, described, obj
 from .shadow import ShadowPrices, same_targets
 from .skimstore import write_omx
-from .spec import SpecError, load_spec, named_file
+from .spec import load_spec, named_file
 
 __all__ = [
     "BOOL",

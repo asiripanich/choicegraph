@@ -26,9 +26,8 @@ from dataclasses import dataclass, fields
 import numpy as np
 import polars as pl
 
-from ..data import DataError
+from ..errors import DataError, SpecError
 from ..engine import softmax
-from ..spec import SpecError
 
 MODES = ("match", "ceiling")
 METHODS = ("expected",)  # the methods the core solves with; extensions add their own

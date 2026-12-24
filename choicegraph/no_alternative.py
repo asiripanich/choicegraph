@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
-from .data import DataError
+from .errors import DataError
 from .spec import AT
 
 if TYPE_CHECKING:

@@ -8,7 +8,7 @@ from citydata import copy_city
 import choicegraph
 from choicegraph.cli import main as cli
 from choicegraph.core import agent_skills as skills
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 SOURCE = skills.bundled()["choicegraph-specs"]
 

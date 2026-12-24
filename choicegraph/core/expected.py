@@ -52,9 +52,9 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ..data import DataError, positions
+from ..errors import DataError, SpecError
+from ..data import positions
 from ..shadow import ShadowPrices, same_targets
-from ..spec import SpecError
 from .capacity import Solve
 from .choice import ChoiceResult, _stream, weights_of
 from .layout import Layout

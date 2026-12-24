@@ -19,7 +19,7 @@ from pathlib import Path
 import yaml
 
 from ._yaml import compose
-from .spec import SpecError
+from .errors import SpecError
 
 _TOKEN = re.compile(r"\[(\d+)\]|([^.\[\]]+)")
 

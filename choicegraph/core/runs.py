@@ -34,7 +34,7 @@ from pathlib import Path
 import yaml
 
 from .._yaml import read_yaml
-from ..spec import SpecError
+from ..errors import SpecError
 from . import constants as constants_file
 from . import entity_files, extends, scenarios
 from .options import SAMPLE_OPTION

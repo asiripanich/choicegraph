@@ -8,7 +8,7 @@ import choicegraph
 from choicegraph import cli
 from choicegraph.core import options
 from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 from citydata import copy_city
 from mtcdata import copy_starter
 

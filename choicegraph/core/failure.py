@@ -21,7 +21,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..spec import SpecError
+from ..errors import SpecError
 
 if TYPE_CHECKING:
     from .progress import At
@@ -139,7 +139,7 @@ def _read(exc: BaseException) -> Failure:
     """What the error itself says. One written for the user (a SpecError, a DataError, a message choicegraph raises
     as a KeyError or a ValueError) is its text alone; any other has its type's name, without which 'zone' says
     nothing."""
-    from ..data import DataError
+    from ..errors import DataError
     from .team import TeamError
 
     text = str(exc.args[0]) if isinstance(exc, KeyError) and exc.args else str(exc)

@@ -23,7 +23,8 @@ from pathlib import Path
 from ._near import near
 from ._yaml import SOLVE_KEYS, read_yaml, split_step
 from .core.capacity import MODES
-from .spec import ALT_LEGS, LEG_KEYS, SAMPLE_METHODS, SEQUENCE_KEYS, SpecError
+from .errors import SpecError
+from .spec import ALT_LEGS, LEG_KEYS, SAMPLE_METHODS, SEQUENCE_KEYS
 
 NO_FORM = "is not one of the forms this key takes"
 DRAFT = "http://json-schema.org/draft-07/schema#"

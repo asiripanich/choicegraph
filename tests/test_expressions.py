@@ -26,7 +26,7 @@ from choicegraph.core import expr  # noqa: E402
 from choicegraph.core.constants import Constants  # noqa: E402
 from choicegraph.data import DataContext  # noqa: E402
 from choicegraph.expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, NODES, OPERATIONS, UNARY  # noqa: E402
-from choicegraph.spec import SpecError  # noqa: E402
+from choicegraph.errors import SpecError  # noqa: E402
 from test_logsum_kernel import A_Z, _by_numpy, _every_pair, _model, ctx, plain  # noqa: E402,F401  (fixtures)
 
 NAN, INF = float("nan"), float("inf")

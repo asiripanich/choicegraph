@@ -30,16 +30,9 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 import polars as pl
 
-from ..data import DataError
+from ..errors import DataError, SpecError
 from ..no_alternative import NoAlternative
-from ..spec import (
-    SKIM_NS,
-    ChoiceModel,
-    Ref,
-    SpecError,
-    files_of_spec,
-    with_named_specs,
-)
+from ..spec import SKIM_NS, ChoiceModel, Ref, files_of_spec, with_named_specs
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from . import expected

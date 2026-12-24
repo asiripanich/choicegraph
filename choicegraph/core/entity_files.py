@@ -17,7 +17,7 @@ two packages that declare the same entity are (core.decl.Declarations.add):
 
 from __future__ import annotations
 
-from ..spec import SpecError
+from ..errors import SpecError
 from .columns import ColumnDecl, parse_attrs
 
 _LISTED = ("attrs", "derived", "links")

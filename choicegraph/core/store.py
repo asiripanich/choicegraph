@@ -38,7 +38,8 @@ import numpy as np
 import polars as pl
 import yaml
 
-from ..data import DataContext, DataError, Skims
+from ..errors import DataError
+from ..data import DataContext, Skims
 from ..narrow import label_type, narrow, narrowable
 from ..rng import RandomStreams
 from ..spec import NAMESPACES, PARAM

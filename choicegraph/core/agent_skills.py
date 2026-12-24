@@ -16,7 +16,7 @@ from pathlib import Path
 import yaml
 
 from .. import __version__
-from ..spec import SpecError
+from ..errors import SpecError
 from .runs import find_project
 
 PACKAGE = "choicegraph.skills"

@@ -41,8 +41,7 @@ from .core.launch import (
     say_local,
 )
 from .core.options import INPUTS_OPTION, SKIMS_OPTION
-from .errors import ChoicegraphError
-from .spec import SpecError
+from .errors import ChoicegraphError, SpecError
 
 
 def cmd_graph(args) -> int:
@@ -987,7 +986,7 @@ def _wanted_cores(args) -> int | None:
     """The cores a run or compile may use: `--cores`, else `cores:` in local.yaml (None: not asked for)."""
     from . import _cores
     from .core.project_decl import ProjectDecl
-    from .data import DataError
+    from .errors import DataError
 
     if getattr(args, "cores", None) is not None:
         return _cores.parse(args.cores, "--cores")

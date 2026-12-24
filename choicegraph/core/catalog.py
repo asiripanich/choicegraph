@@ -34,8 +34,8 @@ from typing import cast
 
 import numpy as np
 
-from ..data import DataError, Skims
-from ..spec import SpecError
+from ..errors import DataError, SpecError
+from ..data import Skims
 from .options import INPUTS_OPTION, SKIMS_OPTION
 
 

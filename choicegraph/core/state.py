@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
-from ..data import DataError
+from ..errors import DataError
 from ..timetable import Timetable
 from . import resume, runs
 from .rounds import Chain

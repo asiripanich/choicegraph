@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from choicegraph.core.capacity import balance
-from choicegraph.data import DataError
+from choicegraph.errors import DataError
 from choicegraph.shadow import ShadowPrices
 
 

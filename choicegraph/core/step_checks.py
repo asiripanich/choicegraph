@@ -13,14 +13,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .._near import near
-from ..spec import (
-    SKIM_NS,
-    ChoiceModel,
-    Ref,
-    SpecError,
-    load_logsum_spec,
-    load_sample_spec,
-)
+from ..errors import SpecError
+from ..spec import SKIM_NS, ChoiceModel, Ref, load_logsum_spec, load_sample_spec
 from ..utility_plan import GIVEN_NS
 from ..yaml_lines import shown
 from . import expr as cexpr

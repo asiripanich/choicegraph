@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..spec import SpecError
+from ..errors import SpecError
 from .inputs import InputDecl, load_inputs
 
 

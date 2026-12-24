@@ -9,7 +9,8 @@ from pathlib import Path
 
 import polars as pl
 
-from ..spec import ChoiceModel, SpecError, load_logsum_spec, load_sample_spec
+from ..errors import SpecError
+from ..spec import ChoiceModel, load_logsum_spec, load_sample_spec
 from .choice import EntityChoice, ExtensionModel
 from .catalog import store_folders
 from .inputs import InputDecl, table_file

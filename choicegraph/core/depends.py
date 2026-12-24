@@ -29,7 +29,7 @@ import ast
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from ..spec import SpecError
+from ..errors import SpecError
 from . import expr as cexpr
 from .decl import Declarations
 

@@ -22,7 +22,8 @@ from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.engine import compile_model
 from choicegraph.schema import check
-from choicegraph.spec import SpecError, parse_spec
+from choicegraph.errors import SpecError
+from choicegraph.spec import parse_spec
 from citydata import copy_city
 
 TESTS = Path(__file__).resolve().parent

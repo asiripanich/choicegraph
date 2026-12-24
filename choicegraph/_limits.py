@@ -50,7 +50,7 @@ def raise_open_file_limit() -> int | None:
 
 def ensure_open_files(needed: int, purpose: str) -> None:
     """Raise the limit, then stop with a message if the store needs more handles than it allows."""
-    from .data import DataError
+    from .errors import DataError
 
     soft = raise_open_file_limit()
     if soft is None or soft == _inf():

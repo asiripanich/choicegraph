@@ -40,7 +40,7 @@ from typing import NamedTuple
 import numpy as np
 import polars as pl
 
-from ..data import DataError
+from ..errors import DataError
 
 DEMAND_SCHEMA = {
     "run": pl.String,

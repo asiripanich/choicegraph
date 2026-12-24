@@ -9,7 +9,7 @@ from choicegraph._spawn import python
 from choicegraph.core import budget
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.team import threads_for
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 from blockdata import city_project
 from test_blocks import shadow_with_tours
 from test_budget import fake_blocks

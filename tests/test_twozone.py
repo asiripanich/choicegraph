@@ -17,7 +17,8 @@ from choicegraph.spec import parse_spec
 from choicegraph.core.catalog import build_catalog, parse_catalog
 from choicegraph.core.graph import describe
 from choicegraph.core.matrices import sum_trips
-from choicegraph.data import PARALLEL_GATHER_MIN, DataError, PeriodGroups
+from choicegraph.errors import DataError
+from choicegraph.data import PARALLEL_GATHER_MIN, PeriodGroups
 from choicegraph.skimstore import store_digest, sync_store
 from choicegraph.twozone import SmallZones, SmallZonesWriter, TwoZoneSkims, write_two_zone_store
 

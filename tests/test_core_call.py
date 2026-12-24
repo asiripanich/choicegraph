@@ -6,8 +6,7 @@ import pytest
 
 import choicegraph
 from citydata import CITY, copy_loop
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
+from choicegraph.errors import DataError, SpecError
 
 
 @pytest.fixture(scope="module")

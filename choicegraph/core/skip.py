@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Iterator
 import polars as pl
 
 from ..no_alternative import NoAlternative
-from ..spec import SpecError
+from ..errors import SpecError
 from .decl import HOUSEHOLDS
 from .layout import Layout
 from .reasons import end_households, households_of

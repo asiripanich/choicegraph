@@ -5,8 +5,7 @@ import pytest
 
 from choicegraph.core.decl import Declarations, load_package
 from choicegraph.core.store import World
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
+from choicegraph.errors import DataError, SpecError
 
 ENTITIES = """
 entities:

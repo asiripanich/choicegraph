@@ -10,8 +10,7 @@ import choicegraph
 from choicegraph.core.choice import ChoiceResult
 from choicegraph.core.graph import describe
 from choicegraph.extensions.activitysim.location import merge_results
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
+from choicegraph.errors import DataError, SpecError
 
 ENTITIES = """
 entities:

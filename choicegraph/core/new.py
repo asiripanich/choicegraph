@@ -17,7 +17,7 @@ from pathlib import Path
 
 import yaml
 
-from ..spec import SpecError
+from ..errors import SpecError
 from . import extends, extensions
 from .catalog import parse_catalog
 from .runs import CONFIG, write_config

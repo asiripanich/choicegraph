@@ -5,7 +5,7 @@ import pytest
 
 from choicegraph.core import blocks, budget
 from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 from test_blocks import plan_of, shadow_with_tours
 from blockdata import city_project
 
@@ -315,7 +315,7 @@ def test_shared_processes_divide_the_blocks_the_budget_rounds_up_and_the_user_is
 def test_workers_is_a_number_or_auto(tmp_path, capsys):
     from choicegraph.cli import main
     from choicegraph.core.launch import parse_workers
-    from choicegraph.spec import SpecError
+    from choicegraph.errors import SpecError
 
     assert (
         parse_workers(None) is None

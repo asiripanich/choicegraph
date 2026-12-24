@@ -5,7 +5,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.data import DataError
+from choicegraph.errors import DataError
 from test_core_sequence import make  # the scheduling project: work tours, then the other tours, in rounds
 
 

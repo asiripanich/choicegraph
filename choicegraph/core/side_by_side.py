@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import IO
 
 from .._spawn import python
-from ..spec import SpecError
+from ..errors import SpecError
 from . import runs
 
 SPARE = 0.9  # runs at once keep 10% of the budget spare: they reach their peaks at much the same steps

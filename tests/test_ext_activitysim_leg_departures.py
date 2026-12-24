@@ -7,9 +7,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.data import DataError
+from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.activitysim.leg_departures import _departs, splits
-from choicegraph.spec import SpecError
 
 ENTITIES = """
 entities:

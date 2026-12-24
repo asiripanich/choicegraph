@@ -7,7 +7,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 ENTITIES = """
 entities:

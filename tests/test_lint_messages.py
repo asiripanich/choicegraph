@@ -8,7 +8,7 @@ from choicegraph.cli import main
 from choicegraph.core.extensions import extension_model
 from choicegraph.core.graph import describe
 from choicegraph.skimstore import convert_omx, write_omx
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 from citydata import copy_city
 
 

@@ -17,7 +17,7 @@ from choicegraph.core.extensions import find_kind
 from choicegraph.core.graph import describe
 from choicegraph.core.project import Project, load
 from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 import cg_av
 

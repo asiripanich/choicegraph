@@ -433,7 +433,7 @@ def test_a_column_of_a_whole_table_that_adds_up_households_is_refused_in_blocks(
 
 def test_a_phase_that_holds_every_household_runs_in_one_process_and_gives_back_its_answer_or_its_error(tmp_path):
     from choicegraph.core.team import ALONE, Job, run_alone
-    from choicegraph.data import DataError
+    from choicegraph.errors import DataError
 
     job = Job("p", None, "run", "micro", {}, str(tmp_path), "")
     assert run_alone(job, _answer) == (0, 1, True)
@@ -473,7 +473,7 @@ def _answer(rank, size, job, team):
 
 
 def _fails(rank, size, job, team):
-    from choicegraph.data import DataError
+    from choicegraph.errors import DataError
 
     raise DataError("no work for this block")
 

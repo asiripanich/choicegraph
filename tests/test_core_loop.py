@@ -13,8 +13,7 @@ from choicegraph.core.runplan import make_run_plan, parse_run
 from choicegraph.core.graph import describe
 from choicegraph.core.matrices import Cells, Msa, OdMatrices, sum_trips
 from choicegraph.core.project import load
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
+from choicegraph.errors import DataError, SpecError
 
 
 # ------------------------------------------------------------------ trips to matrices

@@ -30,7 +30,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from ..spec import SpecError
+from ..errors import SpecError
 from ..timetable import Timetable
 from .choice import ChoiceResult, combine, run_prepared
 

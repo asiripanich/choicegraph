@@ -7,7 +7,7 @@ import pytest
 
 import choicegraph
 from citydata import copy_city
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 
 def project(tmp_path, method: str | None, name: str = "proj"):

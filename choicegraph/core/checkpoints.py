@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .._near import near
-from ..spec import SpecError
+from ..errors import SpecError
 from .layout import Layout
 
 if TYPE_CHECKING:

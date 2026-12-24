@@ -7,7 +7,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.data import DataError
+from choicegraph.errors import DataError
 
 from test_call_destination import DEST, project
 

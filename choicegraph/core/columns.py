@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from ..spec import SpecError
+from ..errors import SpecError
 from . import expr as cexpr
 
 if TYPE_CHECKING:

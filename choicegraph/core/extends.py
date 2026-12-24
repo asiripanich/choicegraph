@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .._yaml import read_yaml
-from ..spec import SpecError
+from ..errors import SpecError
 from . import coefficient_rows, constants, entity_files, extensions, local, step_changes
 from .decl import DEFAULT_CHUNK_MB
 from .options import FLAGS

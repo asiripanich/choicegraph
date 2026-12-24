@@ -39,13 +39,13 @@ from typing import TYPE_CHECKING, Any
 import polars as pl
 
 from .._near import near
-from ..data import DataError
+from ..errors import DataError, SpecError
 from ..no_alternative import NoAlternative
 from ..kernel_report import collecting
 from ..narrow import narrow_frame
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY
-from ..spec import ChoiceModel, SpecError, load_logsum_spec, load_sample_spec
+from ..spec import ChoiceModel, load_logsum_spec, load_sample_spec
 from ..timetable import Timetable
 from .rounds import Chain, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (

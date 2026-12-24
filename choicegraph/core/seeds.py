@@ -19,7 +19,7 @@ from pathlib import Path
 
 import polars as pl
 
-from ..spec import SpecError
+from ..errors import SpecError
 from . import runs
 
 FILE = "seeds.json"

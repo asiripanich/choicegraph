@@ -12,7 +12,7 @@ from citydata import chunk_counts, copy_city
 from choicegraph.core import choice, local, step_context
 from choicegraph.core.decl import DEFAULT_CHUNK_MB
 from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
 ZONE = "alternatives_from: zones\nalternatives: [zone]\nutilities: [log(dest.jobs)]\ncoefficients: coef.csv\n"

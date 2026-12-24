@@ -23,7 +23,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..spec import SpecError
+from ..errors import SpecError
 from . import runs, seeds
 from .layout import Layout
 from .runplan import DEFAULT_FLOW

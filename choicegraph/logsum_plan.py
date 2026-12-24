@@ -43,7 +43,8 @@ from typing import Any, NoReturn
 import numpy as np
 import polars as pl
 
-from .data import CodedMatrix, DataContext, DataError
+from .errors import DataError
+from .data import CodedMatrix, DataContext
 from .expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, UNARY, Op
 from .spec import ChoiceModel, Ref, _index_nodes, _is_param_leaf, split_period
 

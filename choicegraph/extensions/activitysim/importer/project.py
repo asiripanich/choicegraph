@@ -25,7 +25,7 @@ import yaml
 
 from choicegraph._yaml import load_yaml
 from choicegraph.core.extensions import find_step
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 from . import accessibility, annotate, cdap, location, scheduling, segments, unread
 from . import spec as imp

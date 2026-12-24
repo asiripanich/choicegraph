@@ -12,7 +12,7 @@ import pytest
 import choicegraph
 from choicegraph.core import extensions
 from choicegraph.core.own_code import load_file
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 from citydata import copy_city, copy_loop
 
 

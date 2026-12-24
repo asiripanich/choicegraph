@@ -38,7 +38,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from ..spec import CONSTANT_PREFIX, SpecError
+from ..errors import SpecError
+from ..spec import CONSTANT_PREFIX
 from . import expr as cexpr
 from . import runplan
 from .decl import StepDecl

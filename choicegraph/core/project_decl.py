@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .._near import closest
-from ..spec import SpecError
+from ..errors import SpecError
 from .choice import (
     METHODS,
 )

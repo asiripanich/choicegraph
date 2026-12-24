@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .._near import near
 from .._yaml import read_yaml
-from ..spec import SpecError
+from ..errors import SpecError
 from .decl import MODELS, PackageDecl
 from .steps import ModelStep
 

@@ -13,7 +13,7 @@ from choicegraph.core import extends
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.reasons import NONE
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 from citydata import copy_city
 
 OPT = ["-q", "--no-compile"]

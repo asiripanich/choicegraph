@@ -15,7 +15,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO
 
-from ..spec import SpecError
+from ..errors import SpecError
 from . import interrupt, runlog
 from .options import given as given_options
 from .runplan import LoopEntry
@@ -604,7 +604,7 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None)
     `--workers N` runs N blocks at once, in blocks even when one piece would fit; `--blocks` overrides the number of
     blocks."""
     from . import budget
-    from ..data import DataError
+    from ..errors import DataError
 
     if request.blocks is not None and request.blocks < 1:
         raise NotRun("--blocks is at least 1")
@@ -656,7 +656,7 @@ def _divide(
     on in one piece."""
     from . import blocks, budget
     from .project import Project
-    from ..data import DataError
+    from ..errors import DataError
 
     def say_plan(plan: blocks.Plan) -> None:
         for line in plan.lines():  # what each phase runs is a detail

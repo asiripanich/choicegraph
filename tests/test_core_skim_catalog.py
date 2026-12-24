@@ -13,9 +13,9 @@ from choicegraph.core.blocks import BlockTeam
 from choicegraph.core.catalog import SkimCatalog, SkimSource, build_catalog, parse_catalog
 from choicegraph.core.log import ChoiceLog
 from choicegraph.core.project import Project
-from choicegraph.data import DataError, Skims
+from choicegraph.errors import DataError, SpecError
+from choicegraph.data import Skims
 from choicegraph.skimstore import SkimStoreWriter, export_omx, store_digest
-from choicegraph.spec import SpecError
 
 
 def store(folder, zones, scale=1.0):

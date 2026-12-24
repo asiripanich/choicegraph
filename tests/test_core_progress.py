@@ -111,7 +111,7 @@ def test_mapped_files_are_not_own_memory(tmp_path):
 
 
 def test_the_heartbeat_is_seconds_from_zero():
-    from choicegraph.spec import SpecError
+    from choicegraph.errors import SpecError
 
     assert progress.parse_heartbeat(None, "x") is None
     assert progress.parse_heartbeat("30", "--heartbeat") == 30.0 and progress.parse_heartbeat(0, "x") == 0.0

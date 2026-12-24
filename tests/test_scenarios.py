@@ -15,7 +15,7 @@ from choicegraph.core.extends import config_rows
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.status import status
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 from citydata import Ended, copy_city, copy_loop
 
 TESTS = Path(__file__).resolve().parent

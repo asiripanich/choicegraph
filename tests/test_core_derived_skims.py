@@ -9,7 +9,7 @@ from citydata import copy_city
 from choicegraph.core import expr as cexpr
 from choicegraph.core.graph import describe
 from choicegraph.core.render import to_html, to_svg
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 
 @pytest.fixture

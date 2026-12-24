@@ -10,7 +10,7 @@ import pytest
 import choicegraph
 from choicegraph.core import reasons as R
 from choicegraph.core.reasons import Reasons, parse_reasons
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
 SMALL = {"households": 200, "firms": 100}

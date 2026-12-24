@@ -27,8 +27,8 @@ from typing import TYPE_CHECKING, Any, Callable
 import numpy as np
 import polars as pl
 
-from ..data import DataError
-from ..spec import ChoiceModel, SpecError
+from ..errors import DataError, SpecError
+from ..spec import ChoiceModel
 from ..spec import Sequence as SequenceSpec
 from .choice import Tap, chunked, choosing, tapping
 from .rounds import Chain, owner_link, run_rounds

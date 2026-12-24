@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..spec import SpecError
+from ..errors import SpecError
 from .checkpoints import Checkpoint
 from .checkpoints import parse as parse_checkpoints
 from .options import STATE_OPTION

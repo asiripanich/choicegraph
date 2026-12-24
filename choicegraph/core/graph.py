@@ -27,12 +27,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from ..spec import (
-    SKIM_NS,
-    SpecError,
-    reuse_loaded_specs,
-    with_named_specs,
-)
+from ..errors import SpecError
+from ..spec import SKIM_NS, reuse_loaded_specs, with_named_specs
 from .._near import near
 from .._yaml import NOT_YAML
 from ..schema import NO_FORM

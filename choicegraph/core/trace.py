@@ -13,7 +13,7 @@ from __future__ import annotations
 import difflib
 from dataclasses import dataclass, field
 
-from ..spec import SpecError
+from ..errors import SpecError
 from .decl import Declarations
 from .depends import ALL
 from .graph import SystemGraph

@@ -19,7 +19,8 @@ sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
 from choicegraph.engine import compile_model
 from choicegraph.spec import load_spec, parse_spec
-from choicegraph.data import DataContext, DataError, Skims  # noqa: E402
+from choicegraph.errors import DataError
+from choicegraph.data import DataContext, Skims  # noqa: E402
 from choicegraph.engine import BoundModel  # noqa: E402
 from choicegraph.expressions import OPERATIONS  # noqa: E402
 from choicegraph.logsum_plan import Leg, NotPlanned  # noqa: E402

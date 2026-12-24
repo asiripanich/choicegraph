@@ -16,7 +16,7 @@ import choicegraph  # noqa: E402
 from choicegraph import engine, kernel_report, logsum_plan  # noqa: E402
 from choicegraph.core.graph import describe  # noqa: E402
 from choicegraph.core.project_decl import parse_kernels  # noqa: E402
-from choicegraph.spec import SpecError  # noqa: E402
+from choicegraph.errors import SpecError  # noqa: E402
 from test_core_logsums import project  # noqa: E402
 from test_logsum_kernel import A_Z, OD, _every_pair, _model, ctx, plain  # noqa: E402,F401  (fixtures)
 

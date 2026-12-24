@@ -11,7 +11,7 @@ from choicegraph.engine import compile_model
 from choicegraph.skimstore import SkimStoreWriter
 from choicegraph.spec import parse_spec
 from choicegraph.core.choice import choosing, chunked, run_prepared
-from choicegraph.data import DataError
+from choicegraph.errors import DataError
 from choicegraph.engine import SAMPLE_KEY
 from choicegraph.no_alternative import BlankUtilities, InfiniteUtilities, NoAlternative
 from choicegraph.rng import RandomStreams

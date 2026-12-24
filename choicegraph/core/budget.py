@@ -25,8 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 from .. import _cores
-from ..data import DataError
-from ..spec import SpecError
+from ..errors import DataError, SpecError
 
 if TYPE_CHECKING:
     from .blocks import Plan

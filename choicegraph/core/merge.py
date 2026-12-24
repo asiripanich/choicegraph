@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ..data import DataError
+from ..errors import DataError
 from .decl import WEIGHT, Declarations
 from . import runs
 from . import state as state_files

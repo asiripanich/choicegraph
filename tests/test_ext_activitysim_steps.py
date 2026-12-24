@@ -12,7 +12,7 @@ from choicegraph.core.decl import load_package
 from choicegraph.core.extensions import package_roots
 from choicegraph.core.steps import PythonStep
 from choicegraph.extensions.activitysim import STEPS
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 STARTERS = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects"
 

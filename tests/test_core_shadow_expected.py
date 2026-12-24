@@ -8,7 +8,7 @@ import pytest
 import choicegraph
 from choicegraph.core import expected
 from choicegraph.core.graph import describe
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 from test_ext_activitysim_shadow import TARGETS, counts, make
 

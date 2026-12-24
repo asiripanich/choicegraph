@@ -27,7 +27,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..spec import SpecError
+from ..errors import SpecError
 from . import resume, runs
 from .runplan import first_change, make_run_plan, saved as saved_plan
 

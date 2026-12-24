@@ -7,7 +7,7 @@ import pytest
 import choicegraph
 from choicegraph.extensions.activitysim.departures import _neighbours, schedule
 from choicegraph.rng import RandomStreams
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 ENTITIES = """
 entities:

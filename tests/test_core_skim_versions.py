@@ -9,9 +9,9 @@ import choicegraph
 from citydata import copy_city
 from choicegraph.core.catalog import SkimCatalog, SkimSource
 from choicegraph.core.graph import describe
-from choicegraph.data import DataError, Skims
+from choicegraph.errors import DataError, SpecError
+from choicegraph.data import Skims
 from choicegraph.skimstore import SkimStack, SkimStore, SkimStoreWriter, store_digest
-from choicegraph.spec import SpecError
 
 ZONES = [1, 2, 3]
 

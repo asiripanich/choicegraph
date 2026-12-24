@@ -41,7 +41,7 @@ import numpy as np
 import polars as pl
 
 from .._yaml import read_spec_yaml
-from ..data import DataError
+from ..errors import DataError, SpecError
 from ..engine import BIND_GATE, OPEN, BoundModel, CompiledModel, compile_model, keeping_sample_rows
 from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
 from ..yaml_lines import at_file
@@ -51,7 +51,6 @@ from ..spec import (
     ChoiceModel,
     FUNCTIONS,
     PARAM,
-    SpecError,
     is_constant_name,
     load_spec,
     model_name,

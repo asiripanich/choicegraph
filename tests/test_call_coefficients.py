@@ -7,7 +7,8 @@ import choicegraph
 from citydata import CITY, copy_city
 from choicegraph import coef_edit
 from choicegraph.engine import BoundModel, compile_model, load_coefficients
-from choicegraph.spec import SpecError, load_spec
+from choicegraph.errors import SpecError
+from choicegraph.spec import load_spec
 
 CHANGES = {
     "asc[low/shared_ride]": 0.5,

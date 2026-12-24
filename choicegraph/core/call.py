@@ -31,9 +31,9 @@ import numpy as np
 import polars as pl
 
 from .. import coef_edit
-from ..data import DataError
+from ..errors import DataError, SpecError
 from ..engine import SAMPLE_KEY, BoundModel, CompiledModel
-from ..spec import ChoiceModel, SpecError
+from ..spec import ChoiceModel
 from . import expected
 from . import expr as cexpr
 from .capacity import Solve, balance

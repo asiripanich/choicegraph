@@ -7,8 +7,7 @@ import numpy as np
 import pytest
 
 from choicegraph.core.matrices import Cells, OdMatrices
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
+from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.activitysim.matrices import options as checked
 from choicegraph.extensions.activitysim.matrices import write_trip_matrices
 

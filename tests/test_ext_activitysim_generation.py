@@ -8,7 +8,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.graph import describe
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 ALTS = "  mtf_alts: {key: row, attrs: [alt, work, school]}\n"  # the counts table
 

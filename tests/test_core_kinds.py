@@ -9,7 +9,7 @@ import choicegraph
 from citydata import copy_city
 from choicegraph.core import extensions
 from choicegraph.core.graph import describe
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 
 KIND = """

@@ -12,7 +12,7 @@ import pytest
 import choicegraph
 from citydata import copy_city
 from choicegraph.core import extensions
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 from choicegraph.testing import assert_chunking
 
 ROOT = Path(__file__).resolve().parent.parent

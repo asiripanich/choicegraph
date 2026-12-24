@@ -5,7 +5,7 @@ import pytest
 from citydata import CITY
 
 import choicegraph
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 
 @pytest.fixture(scope="module")

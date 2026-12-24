@@ -12,8 +12,7 @@ from dataclasses import replace
 
 from choicegraph.core import call
 from choicegraph.core.call import ModelCall
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
+from choicegraph.errors import DataError, SpecError
 
 
 DEST = """

@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .._near import closest
-from ..spec import SpecError
+from ..errors import SpecError
 
 if TYPE_CHECKING:
     from .decl import Declarations, StepDecl

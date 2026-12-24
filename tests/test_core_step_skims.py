@@ -7,7 +7,7 @@ import pytest
 import choicegraph
 from citydata import copy_city
 from choicegraph.core.graph import describe
-from choicegraph.data import DataError
+from choicegraph.errors import DataError
 
 
 STEP = """

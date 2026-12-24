@@ -10,7 +10,7 @@ from citydata import CITY, copy_city
 from choicegraph.core.decl import load_package
 from choicegraph.core.graph import describe
 from choicegraph.core.render import to_json
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECTS = ROOT / "choicegraph" / "extensions" / "activitysim" / "projects"

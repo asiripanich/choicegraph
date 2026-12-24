@@ -5,7 +5,8 @@ import os
 import pytest
 
 from choicegraph.engine import compile_model
-from choicegraph.spec import SpecError, load_spec
+from choicegraph.errors import SpecError
+from choicegraph.spec import load_spec
 
 SPEC = """
 model: mode

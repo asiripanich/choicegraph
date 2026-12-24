@@ -9,8 +9,7 @@ import pytest
 from choicegraph.core.decl import Declarations, load_package
 from choicegraph.core.reasons import end_households, household_links
 from choicegraph.core.store import World, child_keys
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
+from choicegraph.errors import DataError, SpecError
 
 
 # ===================================================================== world

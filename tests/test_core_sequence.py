@@ -6,7 +6,8 @@ import pytest
 
 import choicegraph
 from choicegraph.core.graph import describe
-from choicegraph.spec import SpecError, parse_spec
+from choicegraph.errors import SpecError
+from choicegraph.spec import parse_spec
 
 ENTITIES = """
 entities:

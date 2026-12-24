@@ -42,7 +42,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
-from ..spec import SpecError
+from ..errors import SpecError
 from . import runs, scenarios, seeds
 from .extends import Layer
 from .layout import Layout

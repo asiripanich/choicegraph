@@ -6,7 +6,7 @@ import pytest
 
 import choicegraph
 from choicegraph.extensions.activitysim.participation import fits
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 
 def test_a_party_fits_its_composition():

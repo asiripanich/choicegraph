@@ -43,7 +43,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from .._near import closest
-from ..spec import SpecError
+from ..errors import SpecError
 
 KEY = "steps"  # the project.yaml key
 FIXED = ("stage", "loop")  # what a change can't set: a stage and a loop are package.yaml's and run:'s

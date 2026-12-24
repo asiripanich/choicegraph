@@ -21,7 +21,7 @@ from choicegraph.core.decl import Declarations
 from choicegraph.core.outputs import column_of, logsum_of, parse_tables, path_of, problems_of
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.summaries import Summary, parse_summaries
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 from .configs import Configs, extension_yaml, load_yaml_file
 from .report import ModelLine, Report

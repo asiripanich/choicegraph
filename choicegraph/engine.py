@@ -32,7 +32,8 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from .data import PeriodGroups, DataContext, DataError, Skims
+from .errors import DataError, SpecError
+from .data import PeriodGroups, DataContext, Skims
 from .no_alternative import (
     SHOWN,
     BlankUtilities,
@@ -65,7 +66,6 @@ from .spec import (
     VIA_NS,
     ChoiceModel,
     Ref,
-    SpecError,
     Term,
     _index_nodes,
     _param_name,

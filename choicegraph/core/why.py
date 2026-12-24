@@ -15,8 +15,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from ..data import DataError
-from ..spec import SpecError
+from ..errors import DataError, SpecError
 from .log import Explanation, LogQuery
 
 if TYPE_CHECKING:

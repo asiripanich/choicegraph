@@ -41,7 +41,7 @@ import yaml
 
 from .._yaml import load_yaml
 from ..rng import StepStream, _key
-from ..spec import SpecError
+from ..errors import SpecError
 from .decl import HOUSEHOLDS, Declarations, LinkDecl
 
 if TYPE_CHECKING:

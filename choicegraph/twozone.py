@@ -24,7 +24,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .data import PARALLEL_GATHER_MIN, DataError, Skims
+from .errors import DataError
+from .data import PARALLEL_GATHER_MIN, Skims
 from .skimstore import ALL, IndexedSkims, SkimStack, SkimStore, _check_name
 
 FORMAT = "choicegraph-small-zones/1"

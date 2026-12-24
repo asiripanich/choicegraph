@@ -13,7 +13,7 @@ from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.engine import load_coefficients
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 from citydata import copy_city
 
 RUN = ["-q", "--no-compile", "--option", "households=150"]

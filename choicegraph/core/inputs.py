@@ -43,8 +43,7 @@ from typing import Any
 import polars as pl
 
 from .._near import near
-from ..data import DataError
-from ..spec import SpecError
+from ..errors import DataError, SpecError
 from .catalog import inputs_folder, skims_folder
 from .decl import HOUSEHOLDS
 from .options import INPUTS_OPTION, SAMPLE_OPTION, SKIMS_OPTION

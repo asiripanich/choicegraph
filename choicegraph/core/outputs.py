@@ -43,7 +43,7 @@ import numpy as np
 import polars as pl
 
 from ..narrow import wide_type
-from ..spec import SpecError
+from ..errors import SpecError
 from .decl import HOUSEHOLDS
 from .layout import Layout
 from .progress import counted

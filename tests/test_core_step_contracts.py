@@ -8,7 +8,7 @@ from citydata import CITY, copy_city
 from choicegraph.core.decl import load_package
 from choicegraph.core.graph import describe
 from choicegraph.core.steps import PythonStep
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 
 STEPS = '''

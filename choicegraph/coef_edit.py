@@ -25,7 +25,8 @@ import polars as pl
 
 from ._near import near
 from .engine import ALT_COLUMN, SAMPLE_KEY, KEY_SEP, CompiledModel, _param_name, _param_nodes, index_patterns
-from .spec import SpecError, _index_nodes
+from .errors import SpecError
+from .spec import _index_nodes
 
 _KEY = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
 _COLUMNS = {"name": pl.String, "index": pl.String, "value": pl.Float64, ALT_COLUMN: pl.String}

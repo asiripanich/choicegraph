@@ -9,7 +9,7 @@ import choicegraph
 from citydata import copy_city, copy_loop
 from choicegraph.cli import main
 from choicegraph.core.checkpoints import Checkpoint, find, parse
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 CITY = Path(__file__).resolve().parent / "data" / "city"

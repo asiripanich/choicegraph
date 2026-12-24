@@ -127,7 +127,7 @@ from typing import TYPE_CHECKING, Any
 
 from .._near import near
 from .._yaml import read_yaml
-from ..spec import SpecError
+from ..errors import SpecError
 
 if TYPE_CHECKING:
     from .choice import ExtensionModel

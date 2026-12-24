@@ -18,9 +18,8 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from ..data import DataError
+from ..errors import DataError, SpecError
 from ..narrow import widen_series
-from ..spec import SpecError
 from .columns import ColumnDecl
 
 if TYPE_CHECKING:

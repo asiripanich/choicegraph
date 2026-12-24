@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 
 import polars as pl
 
-from ..spec import SpecError
+from ..errors import SpecError
 from .decl import OD_MATRICES, Declarations
 
 LOG = "log"

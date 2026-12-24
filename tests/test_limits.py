@@ -6,7 +6,7 @@ import pytest
 
 from choicegraph import _limits
 from choicegraph.cli import main
-from choicegraph.data import DataError
+from choicegraph.errors import DataError
 
 resource = pytest.importorskip("resource")
 

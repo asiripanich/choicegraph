@@ -24,7 +24,8 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from ..spec import ChoiceModel, SpecError, load_logsum_spec, load_sample_spec
+from ..errors import SpecError
+from ..spec import ChoiceModel, load_logsum_spec, load_sample_spec
 from ..yaml_lines import key_lines
 from .._near import closest, near
 from .choice import ExtensionModel, specs_of

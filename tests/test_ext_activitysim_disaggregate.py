@@ -7,7 +7,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim import disaggregate
 
 DIST = np.array([[1.0, 2.0, 4.0], [2.0, 1.0, 3.0], [4.0, 3.0, 1.0]])

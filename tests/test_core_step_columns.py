@@ -9,7 +9,7 @@ import pytest
 import choicegraph
 from choicegraph.core.step_context import StepContext
 from choicegraph.core.graph import describe
-from choicegraph.data import DataError
+from choicegraph.errors import DataError
 
 ENTITIES = """
 entities:

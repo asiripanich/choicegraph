@@ -15,15 +15,8 @@ from choicegraph.cli import main as cli
 from choicegraph.core.capacity import EntityShadowPrice, Solve
 from choicegraph.core.graph import describe
 from choicegraph.schema import CHOICE_SPEC, ENTITY_SPEC, GLOBS, KINDS, NOT_MODELS, check, problems, schema
-from choicegraph.spec import (
-    GRID_KEYS,
-    PREPARE_KEYS,
-    PROBABILITY_KEYS,
-    SAMPLE_KEYS,
-    SHADOW_KEYS,
-    SpecError,
-    with_named_specs,
-)
+from choicegraph.errors import SpecError
+from choicegraph.spec import GRID_KEYS, PREPARE_KEYS, PROBABILITY_KEYS, SAMPLE_KEYS, SHADOW_KEYS, with_named_specs
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMED = {
