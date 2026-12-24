@@ -193,29 +193,17 @@ class Chunks:
         """The project as it would be with chunk c's households only (their persons, tours and trips): a copy
         that shares every table of other households' rows and every table of no household's, so derived columns
         and link hops are worked out for these rows alone."""
-        world = copy.copy(project.world)
-        world._rows = {
-            name: rows.filter(pl.Series(self.ids[name] == c)) if name in self.ids else rows
-            for name, rows in project.world._rows.items()
-        }
-        world._links = {
-            name: pairs.filter(pl.Series(self.links[name] == c)) if name in self.links else pairs
-            for name, pairs in project.world._links.items()
-        }
-        world._snapshot = None
-        world._derived = {}
-        world._versions = dict(project.world._versions)
-        world._wanted = frozenset()  # keep no derived column: this world is gone with the chunk
         sliced = copy.copy(project)
-        sliced.world = world
-        extra = {}
+        sliced.world = project.world.part(
+            {name: ids == c for name, ids in self.ids.items()}, {name: ids == c for name, ids in self.links.items()}
+        )
+        sliced._extra = {}
         for name, frame in project._extra.items():
-            key = project.declarations.entities[name].key
             if name in self.ids:
-                keep = world._rows[name][key] if name in world._rows else pl.Series(key, [], pl.Int64)
-                frame = frame.filter(pl.col(key).is_in(keep.cast(frame.schema[key]).implode()))
-            extra[name] = frame
-        sliced._extra = extra
+                key = project.declarations.entities[name].key
+                mine = sliced.world.snapshot().columns(name, set())[key].cast(frame.schema[key])
+                frame = frame.filter(pl.col(key).is_in(mine.implode()))
+            sliced._extra[name] = frame
         return sliced
 
 

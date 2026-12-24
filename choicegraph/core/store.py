@@ -25,6 +25,7 @@ it first.
 from __future__ import annotations
 
 import ast
+import copy
 import functools
 import json
 import re
@@ -660,6 +661,19 @@ class World:
         if self._snapshot is None:
             self._snapshot = Snapshot(self)
         return self._snapshot
+
+    def part(self, rows: dict[str, np.ndarray], links: dict[str, np.ndarray]) -> World:
+        """This world with only the rows and the pairs of links to many rows that these masks keep, to read from: what
+        they do not name is shared, and derived columns are worked out for its rows alone and not kept."""
+
+        def kept(tables: dict[str, pl.DataFrame], masks: dict[str, np.ndarray]) -> dict[str, pl.DataFrame]:
+            return {n: df.filter(pl.Series(masks[n])) if n in masks else df for n, df in tables.items()}
+
+        world = copy.copy(self)
+        world._rows, world._links = kept(self._rows, rows), kept(self._links, links)
+        world._snapshot, world._derived, world._versions = None, {}, dict(self._versions)
+        world._wanted = frozenset()
+        return world
 
     # ---------------------------------------------------------------- storage
     def save(self, folder: str | Path, reuse: Any = None) -> None:
