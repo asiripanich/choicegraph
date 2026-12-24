@@ -241,11 +241,9 @@ def import_model(
         spec_csv = cfgs.path(seg_list[0].get("SPEC"))
     if spec_csv is None:
         raise ImportError_("no single SPEC csv (segmented or kind-specific models are imported with their wiring)")
-    if missing := [
-        yml[k]
-        for k in ("COEFFICIENTS", "COEFFICIENT_TEMPLATE", "LEGACY_COEFFICIENTS")
-        if yml.get(k) and cfgs.path(yml[k]) is None
-    ] + [e["COEFFICIENTS"] for e in seg_list or [] if e.get("COEFFICIENTS") and cfgs.path(e["COEFFICIENTS"]) is None]:
+    files = [yml.get(k) for k in ("COEFFICIENTS", "COEFFICIENT_TEMPLATE", "LEGACY_COEFFICIENTS")]
+    files += [e.get(k) for e in seg_list or [] for k in ("SPEC", "COEFFICIENTS")]
+    if missing := [name for name in files if name and cfgs.path(name) is None]:
         raise ImportError_(
             f"{', '.join(missing)} not found in the configs folders (a folder that this one inherits from? --configs-dir)"
         )

@@ -229,6 +229,15 @@ def test_a_file_the_configs_do_not_have_is_reported_not_raised(tmp_path):
             },
             "cannot read term '0.5'",
         ),
+        (
+            "stop_frequency",
+            {
+                "stop_frequency.yaml": "SEGMENT_COL: primary_purpose\nSPEC_SEGMENTS:\n"
+                "- {primary_purpose: work, SPEC: stops_work.csv}\n- {primary_purpose: school, SPEC: stops_school.csv}\n",
+                "stops_work.csv": "Description,Expression,none,one\nout,df.outbound,0.5,0.5\n",
+            },
+            "stops_school.csv not found in the configs folders (a folder that this one inherits from? --configs-dir)",
+        ),
         ("compute_accessibility", {}, "accessibility.csv not found"),
     ],
 )
