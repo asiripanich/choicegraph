@@ -21,7 +21,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..errors import SpecError
+from ..errors import DataError, SpecError, TeamError
 
 if TYPE_CHECKING:
     from .progress import At
@@ -73,8 +73,6 @@ def mark(exc: BaseException, **known: str | int | None) -> None:
 def packed(exc: BaseException) -> tuple[Failure, BaseException]:
     """In the process that failed: what to send the hub, the mark with the traceback, and the error (another in its
     place when it cannot cross the pipe)."""
-    from .team import TeamError
-
     found = replace(of(exc), trace="".join(traceback.format_exception(exc)))
     try:
         pickle.loads(pickle.dumps(exc))
@@ -91,8 +89,6 @@ def unpacked(found: Failure, exc: BaseException) -> BaseException:
 
 def died(what: str, exitcode: int | None, place: str | None, at: At | None) -> BaseException:
     """The error of a process that ended without a word, in the step `at` it had said it started."""
-    from .team import TeamError
-
     exc = TeamError(f"{what} died (exit code {exitcode}); it may have run out of memory")
     if at is not None:
         mark(exc, step=at.step, number=at.number, total=at.total)
@@ -139,9 +135,6 @@ def _read(exc: BaseException) -> Failure:
     """What the error itself says. One written for the user (a SpecError, a DataError, a message choicegraph raises
     as a KeyError or a ValueError) is its text alone; any other has its type's name, without which 'zone' says
     nothing."""
-    from ..errors import DataError
-    from .team import TeamError
-
     text = str(exc.args[0]) if isinstance(exc, KeyError) and exc.args else str(exc)
     ours = isinstance(exc, (KeyError, ValueError, FileNotFoundError)) and " " in text and _raised_by_us(exc)
     if ours or isinstance(exc, (SpecError, DataError, TeamError)):

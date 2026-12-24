@@ -35,7 +35,7 @@ from pathlib import Path
 
 from .. import _cores
 from .._spawn import SPAWN
-from ..errors import ChoicegraphError
+from ..errors import TeamError
 from ..spec_files import save_kept, take_kept
 from . import failure, runlog
 from .layout import block_saves
@@ -47,10 +47,6 @@ if TYPE_CHECKING:
     from .launch import RunRequest
     from .progress import At
     from .warm import WarmStart
-
-
-class TeamError(ChoicegraphError):
-    """A phase or block stopped for a reason other than an error the run would give in one piece."""
 
 
 class Team:

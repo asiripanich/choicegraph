@@ -11,6 +11,7 @@ from citydata import copy_city
 
 import choicegraph
 from choicegraph import ChoicegraphError, DataError, NotRun, SpecError
+from choicegraph.errors import TeamError
 
 
 @pytest.fixture(scope="module")
@@ -41,8 +42,6 @@ def test_run_and_open_take_the_seed_the_sample_and_the_folders_by_name(tmp_path,
 
 
 def test_every_error_of_its_own_has_one_base_class(tmp_path, saved):
-    from choicegraph.core.team import TeamError
-
     assert all(issubclass(e, ChoicegraphError) for e in (SpecError, DataError, NotRun, TeamError))
     city, project = saved
     with pytest.raises(SpecError, match="no step called 'tour_mod'; did you mean 'tour_mode'"):
