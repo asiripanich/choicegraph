@@ -49,6 +49,7 @@ from .blocks import (
     run_blocks,
     shared_folders,
 )
+from .depends import node_id
 from .layout import Layout
 from .matrices import OdMatrices
 from .merge import merge_steps, read_skipped, read_steps
@@ -480,5 +481,5 @@ def _tables_read(plan: Plan, once: list[Planned]) -> dict[str, set[str] | None]:
     of the save (a household table is never one of them: the plan refuses it). What else they read, such as
     od_matrices, is no table there."""
     assert plan.graph is not None
-    steps = {f"s:{s.package}:{s.index}" for s in once}
+    steps = {node_id(s.package, s.index) for s in once}
     return {table: None for t in plan.graph.touched if t.step in steps for table, _ in t.reads}

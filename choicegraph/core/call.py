@@ -128,7 +128,7 @@ class ModelCall:
     def _warn_later_columns(self) -> None:
         """A finished run: columns that steps after the model wrote, which the model reads, hold
         what they ended as, not what the model saw."""
-        from .depends import later_writes
+        from .depends import later_writes, node_id
 
         p = self.project
         g = p.graph
@@ -136,7 +136,7 @@ class ModelCall:
             (
                 i
                 for i, t in enumerate(g.touched)
-                if t.step == f"s:{self.package.name}:{self.package.steps.index(self.step)}"
+                if t.step == node_id(self.package.name, self.package.steps.index(self.step))
             ),
             None,
         )
@@ -150,7 +150,7 @@ class ModelCall:
             found = {k: v for k, v in found.items() if not k.endswith(" time windows")}
         if found:
             said = {
-                f"s:{pkg}:{i}": f"{pkg}.{s.label}"
+                node_id(pkg, i): f"{pkg}.{s.label}"
                 for pkg, d in p.declarations.packages.items()
                 for i, s in enumerate(d.steps)
             }

@@ -29,6 +29,7 @@ from typing import Any
 
 from ..errors import SpecError
 from . import resume, runs
+from .depends import node_id
 from .runplan import first_change, make_run_plan, saved as saved_plan
 
 
@@ -118,7 +119,7 @@ def status(
         for i, step in enumerate(pkg.steps):
             key = f"{name}.{step.label}"
             now[key] = (name, i, step.label)
-            sid = f"s:{name}:{i}"
+            sid = node_id(name, i)
             if key not in reads:
                 own[sid] = "new step"
                 continue
@@ -142,19 +143,19 @@ def status(
                 own[sid] = diff
     gone = sorted(k for k in reads if k not in now)
 
-    label = {f"s:{n}:{i}": lab for n, i, lab in now.values()}
+    label = {node_id(n, i): lab for n, i, lab in now.values()}
     stale: dict[str, tuple[str, bool]] = {s: (why, True) for s, why in own.items()}
     # a stale step in a loop makes the loop stale, then dependents of stale steps, until nothing is added
     plan = make_run_plan(light.declarations, decl.run, packages, packages=decl.packages)
-    loops = [[f"s:{name}:{i}" for name, i in plan.steps[lp.first : lp.last + 1]] for lp in plan.loops]
+    loops = [[node_id(name, i) for name, i in plan.steps[lp.first : lp.last + 1]] for lp in plan.loops]
     # a run order that parts from the saved one makes every step from there on stale: what they read now comes
     # from other steps, or the loop around them is another
     was = saved.get("plan")
     at = first_change(was, saved_plan(light.declarations, plan)) if was else None
     if at is not None and at < len(plan.steps):
-        first = f"s:{plan.steps[at][0]}:{plan.steps[at][1]}"
+        first = node_id(*plan.steps[at])
         for k, (name, i) in enumerate(plan.steps[at:], at):
-            sid = f"s:{name}:{i}"
+            sid = node_id(name, i)
             if sid in label and sid not in stale:
                 stale[sid] = (
                     ("run order changed here" if k == at else f"after {label[first]}, where the run order changed"),
@@ -177,7 +178,7 @@ def status(
                 changed = True
     where = {step: k for k, step in enumerate(plan.steps)}  # run order: the plan's steps, then any the run leaves out
     ordered = sorted(now.values(), key=lambda v: where.get((v[0], v[1]), len(where)))
-    out = [Stale(name, lab, *stale[sid]) for name, i, lab in ordered if (sid := f"s:{name}:{i}") in stale]
+    out = [Stale(name, lab, *stale[sid]) for name, i, lab in ordered if (sid := node_id(name, i)) in stale]
     order = [(n, lab) for n, _, lab in ordered]
     return Status(str(folder), str(root), len(now), out, gone, order, str(meta.get("choicegraph") or ""))
 

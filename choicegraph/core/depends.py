@@ -37,6 +37,12 @@ ALL = "*"
 Names = set[tuple[str, str]]
 
 
+def node_id(package: str, i: int) -> str:
+    """The id of a step in the graph, i its place in the package: what names it in `Touched`, `Dependency` and
+    `Problem.step`. A saved run's id of a step is another one (core.runplan.step_id)."""
+    return f"s:{package}:{i}"
+
+
 @dataclass
 class Dependency:
     src: str  # node id of the step that writes

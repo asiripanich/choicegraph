@@ -21,7 +21,7 @@ right, inputs on the left), so drawing needs no Graphviz and no network. The HTM
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -37,9 +37,9 @@ from . import expr as cexpr
 from .constants import Constants
 from .catalog import store_folders
 from .decl import Declarations, PackageDecl
-from .step_checks import StepChecks, known, read_at, read_code, step_id, table_id, these
+from .step_checks import StepChecks, known, read_at, read_code, table_id, these
 from .runplan import DEFAULT_FLOW, RunPlan, make_run_plan
-from .depends import ALL, Dependency, Need, Touched, dependencies, label, needed_from_inputs
+from .depends import ALL, Dependency, Need, Touched, dependencies, label, needed_from_inputs, node_id
 from .extensions import package_roots
 from .inputs import InputDecl, input_problems, need_notes, need_problems
 from .matrices import OD_MATRICES
@@ -295,7 +295,7 @@ def _describe(
     checks: dict[str, StepChecks] = {}  # by step, in the packages' order
     for pkg in decl.packages.values():
         for i, step in enumerate(pkg.steps):
-            sid, lp = step_id(pkg.name, i), plan.loop_of_step(pkg.name, i)
+            sid, lp = node_id(pkg.name, i), plan.loop_of_step(pkg.name, i)
             t = Touched(sid, pkg.name, lp.name if lp else None, plan.position(pkg.name, i) is not None)
             checks[sid] = StepChecks(g, decl, pkg, i, t, aliases, made)
             with g.about(sid):
@@ -303,7 +303,7 @@ def _describe(
     touched = {sid: c.touched for sid, c in checks.items()}  # filled in as each step is described
     for pkg in decl.packages.values():
         for i, step in enumerate(pkg.steps):
-            sid = step_id(pkg.name, i)
+            sid = node_id(pkg.name, i)
             with g.about(sid):
                 step.describe(checks[sid])
             loop = plan.loop_of_step(pkg.name, i)
@@ -311,12 +311,8 @@ def _describe(
                 until = f" until demand changes under {loop.demand_change:g}" if loop.demand_change else ""
                 g.nodes[sid].detail.append(f"in loop {loop.name}: repeats up to {loop.max_iterations} times{until}")
         for r in pkg.reads:
-            if f"m:{r}" not in g.nodes:
-                continue
-            readers = [
-                e for e in g.edges if e.kind == "reads" and e.src == f"m:{r}" and e.dst.startswith(f"s:{pkg.name}:")
-            ]
-            if not readers:
+            read_by = {g.nodes[e.dst].package for e in g.edges if e.kind == "reads" and e.src == f"m:{r}"}
+            if f"m:{r}" in g.nodes and pkg.name not in read_by:
                 g.report(f"package {pkg.name} lists {r} under reads but no model in it reads it")
     for pkg in decl.packages.values():
         _check_summaries(g, decl, pkg, made)
@@ -325,7 +321,7 @@ def _describe(
     for m in decl.measures.values():
         if not any(e.kind == "publishes" and e.dst == f"m:{m.qualified}" for e in g.edges):
             g.report(f"measure {m.qualified}: no step of {m.package} publishes it")
-    g.report(*_skim_problems(g, {**pdecl.options, **(options or {})}, pdecl, touched.values()))
+    g.report(*_skim_problems(g, {**pdecl.options, **(options or {})}, pdecl, checks.values()))
     if set(names) == set(pdecl.packages):  # some of the packages may not have every table
         g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, {**pdecl.options, **(options or {})}))
         g.report(*packages_never_run(pdecl.config, names))
@@ -337,8 +333,8 @@ def _describe(
             for n in pdecl.constants
             if n not in g.constants_read
         ]
-    g.problems = [_at_step(p, decl) for p in g.problems]
-    in_order = [step_id(p, i) for p, i in plan.steps]  # the run's steps in the order they run, then the rest
+    g.problems = [_at_step(p, checks) for p in g.problems]
+    in_order = [node_id(p, i) for p, i in plan.steps]  # the run's steps in the order they run, then the rest
     rest = [t.step for p in g.packages_in_order for t in touched.values() if t.package == p and t.step not in in_order]
     ran = [touched[sid] for sid in [*in_order, *rest] if sid in touched and sid in g.nodes]
     unplanned = [n.id for p in g.packages_in_order for n in g.nodes.values() if n.package == p and n.order]
@@ -347,10 +343,10 @@ def _describe(
             g.nodes[sid].position = k
     for one in (in_order, rest):  # the order the steps of one package run in
         for a, b in zip(one, one[1:]):
-            if a.rpartition(":")[0] == b.rpartition(":")[0]:
+            if checks[a].pkg is checks[b].pkg:
                 g.edge(a, b, "next")
     for t in ran:
-        g.nodes[t.step].stage = decl.packages[t.package].steps[int(t.step.rpartition(":")[2])].stage
+        g.nodes[t.step].stage = checks[t.step].step.stage
         g.nodes[t.step].writes = sorted(label(*w) for w in t.writes if w[0] != "log")
     if failed:  # what is left would complain of tables, columns and constants that the package has
         g.problems = _once(first)
@@ -360,7 +356,7 @@ def _describe(
     g.touched = ran
     g.depends = dependencies(decl, ran)
     for lp in plan.loops:  # what a loop needs to be worth repeating
-        inside = {step_id(*plan.steps[k]) for k in range(lp.first, lp.last + 1)}
+        inside = {node_id(*plan.steps[k]) for k in range(lp.first, lp.last + 1)}
         if lp.demand_change is not None and not any(
             table == OD_MATRICES for sid in inside for table, _ in checks[sid].touched.writes
         ):
@@ -402,29 +398,29 @@ def _once(problems: list[Problem]) -> list[Problem]:
     return list(dict.fromkeys(out))
 
 
-def _skim_problems(g: SystemGraph, options: dict, pdecl, touched) -> list[Problem]:
+def _skim_problems(g: SystemGraph, options: dict, pdecl, checks: Collection[StepChecks]) -> list[Problem]:
     """Skims that steps read and no store holds. Only the stores' manifests are read,
     and only when every store project.yaml names is there."""
     manifests = [store / "manifest.json" for store in store_folders(pdecl.skims, pdecl.root, options)]
     if not manifests or not all(m.exists() for m in manifests):
         return []
     have = {e["name"] for m in manifests for e in json.loads(m.read_text())["matrices"]}
-    have |= {name for t in touched for where, name in t.writes if where == "skims"}
-    readers: dict[str, list[Touched]] = {}  # skim -> the steps that read it
-    for t in touched:
-        for where, name in t.reads:
-            if where == "skims" and name not in have and name != ALL and t.step in g.nodes:
-                readers.setdefault(name, []).append(t)
+    have |= {name for c in checks for where, name in c.touched.writes if where == "skims"}
+    readers: dict[str, list[StepChecks]] = {}  # skim -> the steps that read it
+    for c in checks:
+        for where, name in c.touched.reads:
+            if where == "skims" and name not in have and name != ALL and c.sid in g.nodes:
+                readers.setdefault(name, []).append(c)
     # a slip in a spec that nine steps read is one problem, at the spec's line, not nine
     found: dict[tuple[str, str | None, tuple[str, ...]], list[str]] = {}  # (file:line, step, labels) -> skims
     for name, steps in sorted(readers.items()):
         places: dict[tuple[str, str | None], list[str]] = {}  # a spec's line, or a step whose spec does not name it
-        for t in steps:
-            files = g.spec_files.get(t.step, ())
+        for c in steps:
+            files = g.spec_files.get(c.sid, ())
             texts = [*(f"{side}.{name}" for side in SKIM_NS), name]
             at = next((at for text in texts if (at := read_at(text, files))), "")
-            place = (at, None) if at else (f"{t.package}.steps[{t.step.rpartition(':')[2]}]", t.step)
-            places.setdefault(place, []).append(g.nodes[t.step].label)
+            place = (at, None) if at else (c.where, c.sid)
+            places.setdefault(place, []).append(g.nodes[c.sid].label)
         for (at, step), labels in places.items():
             found.setdefault((at, step, tuple(labels)), []).append(name)
     return [
@@ -441,17 +437,13 @@ def _check_settings(checks: dict[str, StepChecks]) -> None:
     """What the extension steps of the run say about the names in their settings."""
     for sid, c in checks.items():
         with c.g.about(sid):
-            step = c.pkg.steps[c.i]
-            c.report(*(f"{c.pkg.name}.{step.label}: {p}" for p in step.check_settings(c)))
+            c.report(*(f"{c.pkg.name}.{c.step.label}: {p}" for p in c.step.check_settings(c)))
 
 
-def _at_step(problem: Problem, decl: Declarations) -> Problem:
+def _at_step(problem: Problem, checks: dict[str, StepChecks]) -> Problem:
     """The problem with its file and line in front: those its text names (a line of a model spec), else those of the
     step it is about."""
-    if problem.step is None:
-        return problem.located()
-    _, name, i = problem.step.split(":")
-    return problem.located(decl.packages[name].steps[int(i)].at)
+    return problem.located(checks[problem.step].step.at) if problem.step else problem.located()
 
 
 def _check_summaries(g: SystemGraph, decl: Declarations, pkg: PackageDecl, made: dict[str, set[str]]) -> None:

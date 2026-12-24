@@ -29,6 +29,7 @@ from multiprocessing.connection import Connection, wait
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from .depends import node_id
 from .matrices import OD_MATRICES
 from .summaries import whole_region
 from .phases import BLOCKS, COMBINE, ONCE, SHARED
@@ -265,7 +266,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
         if says.refused:
             plan.problems.append(f"--blocks: {planned} {says.refused}")
         planned.phase, planned.why = says.phase, says.why
-        for table, name in t.writes if (t := touched.get(f"s:{pkg.name}:{i}")) else ():
+        for table, name in t.writes if (t := touched.get(node_id(pkg.name, i))) else ():
             if table == OD_MATRICES:
                 writes_od[name] = planned
     if plan.loop is not None:
@@ -336,7 +337,7 @@ def _leading(run, order, touched, partitioned: frozenset[str]) -> int:
     zones): they run once, in the shared phase, instead of again in every block."""
     n = 0
     for k, (pkg, i) in enumerate(order):
-        t = touched.get(f"s:{pkg.name}:{i}")
+        t = touched.get(node_id(pkg.name, i))
         if t is None or any(w[0] in partitioned or w[0] in ("log", "od_matrices") for w in (*t.reads, *t.writes)):
             break
         if run.loop_of(k) is not None:
@@ -350,7 +351,7 @@ def _check_reads(plan: Plan, order, touched, where, writes_od: dict[str, Planned
     the matrices of an od_matrices step (summed in the combine phase), the matrices or choices of a step in the shared phase."""
     made_in_1: dict[tuple[str, str], Planned] = {}
     for (pkg, i), planned in zip(order, plan.steps):
-        t = touched.get(f"s:{pkg.name}:{i}")
+        t = touched.get(node_id(pkg.name, i))
         if t is None:
             continue
         if planned.phase == SHARED:
@@ -387,7 +388,7 @@ def _rows_made(plan: Plan, order, touched, partitioned: frozenset[str]) -> dict[
     for (pkg, i), planned in zip(order, plan.steps):
         if planned.phase != SHARED:
             continue
-        t = touched.get(f"s:{pkg.name}:{i}")
+        t = touched.get(node_id(pkg.name, i))
         for w in sorted(t.writes if t else ()):
             if w[1] == "*" and w[0] in partitioned and w[0] not in ("households", "persons"):
                 made.setdefault(w[0], f"{planned}")

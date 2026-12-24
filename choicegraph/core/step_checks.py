@@ -120,10 +120,6 @@ def table_id(name: str) -> str:
     return f"e:{name}"
 
 
-def step_id(package: str, i: int) -> str:
-    return f"s:{package}:{i}"
-
-
 def these(what: str, names) -> str:
     """package a; packages a and b; steps a, b and 4 more."""
     names = list(dict.fromkeys(names))
@@ -185,6 +181,10 @@ class StepChecks:
     @property
     def sid(self) -> str:
         return self.touched.step
+
+    @property
+    def step(self) -> StepDecl:
+        return self.pkg.steps[self.i]
 
     @property
     def where(self) -> str:

@@ -74,6 +74,7 @@ from .decl import (
     StepDecl,
 )
 from .constants import Constants
+from .depends import node_id
 from .warm import WarmStart
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
@@ -353,7 +354,7 @@ class Project:
         i = step if isinstance(step, int) else next((k for k, s in enumerate(pkg.steps) if s is step), None)
         if i is None or not self._plan() or self._places is None:
             return None
-        return self._places.get(f"s:{pkg.name}:{i}")
+        return self._places.get(node_id(pkg.name, i))
 
     def _named_columns(self, pkg: PackageDecl, step: StepDecl) -> dict[str, frozenset[str]] | None:
         """The derived columns of each entity that a model step reads by name, the columns
