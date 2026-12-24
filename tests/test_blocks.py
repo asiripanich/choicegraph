@@ -516,7 +516,7 @@ def test_lint_shows_the_stage_of_every_step(tmp_path, capsys):
 
 # ------------------------------------------------------------------ the phases
 def test_files_stack_with_one_type_per_column_and_a_weight_in_all_or_none(tmp_path):
-    from choicegraph.core.merge import stack_files
+    from choicegraph.core.stack import stack_files
 
     a = pl.DataFrame(
         {"id": [1, 2], "n": pl.Series([1, 2], dtype=pl.Int8), "k": pl.Series(["x", "y"], dtype=pl.Enum(["x", "y"]))}

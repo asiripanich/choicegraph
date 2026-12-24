@@ -48,6 +48,7 @@ from .decl import HOUSEHOLDS, STREAM_CHUNK_MB
 from .layout import Layout
 from .progress import counted
 from .reasons import household_links
+from .stack import stack_files
 
 if TYPE_CHECKING:
     from .project import Project
@@ -380,7 +381,7 @@ def write_tables(
             _write_part(chunk_frame(project, spec["table"], spec, sums), folder, spec, files)
     for spec in specs:
         target = folder / f"{spec['file']}.parquet"
-        _stack(files[spec["file"]], target)
+        stack_files(files[spec["file"]], target)
         shutil.rmtree(folder / f".{spec['file']}")
         if joined and format == "csv":
             pl.scan_parquet(target).sink_csv(target.with_suffix(".csv"))
@@ -392,12 +393,6 @@ def _write_part(frame: pl.DataFrame, folder: Path, spec: dict[str, Any], files: 
     found = files[spec["file"]]
     found.append(folder / f".{spec['file']}" / f"{len(found):05d}.parquet")
     frame.write_parquet(found[-1])
-
-
-def _stack(files: list[Path], target: Path) -> None:
-    from .merge import stack_files
-
-    stack_files(files, target)
 
 
 def join_tables(
@@ -418,7 +413,7 @@ def join_tables(
         if not files:
             continue
         target = folder / f"{spec['file']}.parquet"
-        _stack(files if table in partitioned else files[:1], target)
+        stack_files(files if table in partitioned else files[:1], target)
         if format == "csv":
             pl.scan_parquet(target).sink_csv(target.with_suffix(".csv"))
             target.unlink()

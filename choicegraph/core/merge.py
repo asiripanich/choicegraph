@@ -24,13 +24,12 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ..errors import DataError
-from .decl import WEIGHT, Declarations
+from .decl import Declarations
 from . import runs
 from . import state as state_files
 from .layout import Layout
 from .log import TABLES
-from .store import _stack
+from .stack import stack_files
 
 SMALL = ("skims.parquet", "loop.parquet", "demand.parquet", "shadow_rounds.parquet")
 
@@ -59,82 +58,6 @@ def merge(
 
 
 # --------------------------------------------------------------------------- world
-def stack_frames(frames: list[pl.DataFrame]) -> pl.DataFrame:
-    """Frames of one table, one after another: the weight column in all of them or none, and one type
-    for each column (an Enum with the labels of every save; the wider of two integer types)."""
-    if len(frames) == 1:
-        return frames[0]
-    if any(WEIGHT in f.columns for f in frames):
-        frames = [f if WEIGHT in f.columns else f.with_columns(pl.lit(1.0).alias(WEIGHT)) for f in frames]
-    for c in frames[0].columns:
-        columns = [f[c] for f in frames if c in f.columns]
-        if len({col.dtype for col in columns}) > 1 and any(isinstance(col.dtype, pl.Enum) for col in columns):
-            labels = _all_labels(columns)
-            if labels is not None:
-                frames = [f.with_columns(f[c].cast(pl.Enum(labels))) if c in f.columns else f for f in frames]
-    return _stack(frames)
-
-
-def stack_files(files: list[Path], target: Path, fill: bool = False) -> None:
-    """The parquet files one after another in target, as stack_frames would stack their tables, without holding a
-    table in memory: every column has one type, the weight is in every file or none, and the rows are written
-    as they are read. fill: a column that a file lacks is null in its rows, not an error."""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if len(files) == 1:
-        shutil.copy2(files[0], target)
-        return
-    schemas = [pl.read_parquet_schema(f) for f in files]
-    names = list(dict.fromkeys(c for sc in schemas for c in sc))
-    weighted = WEIGHT in names
-    types: dict[str, pl.DataType] = {}
-    for c in names:
-        found = [(f, sc[c]) for f, sc in zip(files, schemas) if c in sc]
-        kinds = {t for _, t in found}
-        if len(kinds) == 1:
-            types[c] = found[0][1]
-        elif any(isinstance(t, pl.Enum) for _, t in found):
-            labels: list[str] = []
-            for f, t in found:
-                names_ = (
-                    t.categories.to_list()
-                    if isinstance(t, pl.Enum)
-                    else [
-                        x
-                        for x in pl.read_parquet(f, columns=[c])[c].unique(maintain_order=True).to_list()
-                        if x is not None
-                    ]
-                )
-                labels += [x for x in names_ if x not in labels]
-            types[c] = pl.Enum(labels)
-        else:  # the wider of two integer types, a float for an integer and a float: as stacking would give
-            empty = [pl.DataFrame(schema={c: t}) for _, t in found]
-            types[c] = pl.concat(empty, how="vertical_relaxed")[c].dtype
-    lazies = []
-    for f, sc in zip(files, schemas):
-        lazy = pl.scan_parquet(f)
-        if weighted and WEIGHT not in sc:
-            lazy = lazy.with_columns(pl.lit(1.0).alias(WEIGHT))
-        have = {*sc, *([WEIGHT] if weighted else [])}
-        if not fill and have != set(names):
-            raise DataError(f"{f}: its columns differ from the other blocks' ({sorted(set(names) ^ have)})")
-        lazies.append(lazy.select([(pl.col(c) if c in have else pl.lit(None).alias(c)).cast(types[c]) for c in names]))
-    pl.concat(lazies, how="vertical").sink_parquet(target)
-
-
-def _all_labels(columns: list[pl.Series]) -> list[str] | None:
-    """The labels of Enum columns together, in order of appearance; None unless every column is an Enum or text."""
-    labels: list[str] = []
-    for col in columns:
-        if isinstance(col.dtype, pl.Enum):
-            names = col.dtype.categories.to_list()
-        elif col.dtype == pl.String:
-            names = [x for x in col.unique(maintain_order=True).to_list() if x is not None]
-        else:
-            return None
-        labels += [x for x in names if x not in labels]
-    return labels
-
-
 def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozenset[str]) -> None:
     for kind in ("entity", "link", "measure"):
         for file in sorted({f.name for p in saves for f in (p / kind).glob("*.parquet")}):
@@ -229,7 +152,8 @@ def _state(saves: list[Path], out: Path, states: list[dict], partitioned: frozen
     for c, (key, files) in enumerate(chains.items()):
         (state / "chains").mkdir(parents=True, exist_ok=True)
         frames = [pl.read_parquet(f) for f in (files if key[0] in partitioned else files[:1])]
-        stack_frames(frames).sort("key").write_parquet(state / "chains" / f"{c}.parquet")  # a Chain's keys are sorted
+        whole = pl.concat(frames, how="vertical_relaxed").sort("key")  # a Chain's keys are sorted
+        whole.write_parquet(state / "chains" / f"{c}.parquet")
     return {**states[0], "extra": list(extra), "timetables": list(timetables), "chains": list(chains)}
 
 
