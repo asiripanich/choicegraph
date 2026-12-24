@@ -35,6 +35,7 @@ from ..._near import near
 from ..._yaml import NOT_YAML
 from ...schema import NO_FORM, check
 from ...yaml_lines import shown
+from ...machine.memory import no_garbage_collection
 from ..tables import expr as cexpr
 from ..tables.constants import Constants
 from ..settings import coefficient_rows
@@ -211,7 +212,7 @@ def describe(
     that need no data are collected in .problems rather than raised, so a broken
     project still draws. flow: which of project.yaml's flows of run: to draw (None: the first).
     scenario: a file of scenarios/ to apply (core.settings.scenarios); its coefficient changes are checked too."""
-    with reuse_loaded_specs():
+    with reuse_loaded_specs(), no_garbage_collection():  # it keeps nearly all it makes: the specs' trees
         return _describe(root, packages, options, config, flow, scenario)
 
 

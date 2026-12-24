@@ -13,6 +13,7 @@ benchmarks/memory/ reports what is held. docs/performance.md says how to have it
 from __future__ import annotations
 
 import ctypes
+import gc
 import multiprocessing
 import os
 import re
@@ -20,6 +21,8 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
 
@@ -231,3 +234,16 @@ def parse_memory(value, where: str) -> float | None:
             raise SpecError(f"{where}: memory: {value:g}% needs the machine's memory, which cannot be read; give GB")
         return total * value / 100
     return float(value)
+
+
+@contextmanager
+def no_garbage_collection() -> Iterator[None]:
+    """Inside the block Python does not look for garbage: for code that makes many objects and keeps nearly all of
+    them, where looking through them again and again finds nothing and takes a good part of the time."""
+    was = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if was:
+            gc.enable()
