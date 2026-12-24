@@ -21,7 +21,8 @@ draws a choice for each row and records it, and the next step reads the result.
    `choicegraph lint`, with what the types share in `core/step_checks.py`, and says which phase
    of a run in blocks it belongs to (`core/phases.py`).
 3. It builds a snapshot of the tables the step reads from `core/store.py`: the stored
-   frames, plus the derived columns the step needs.
+   frames, plus the derived columns the step needs (`core/depends.py` knows which) and the columns made for this run
+   alone (`core/state.py`).
 4. A plain model goes to `core/choice.py`; a step that names a kind goes to that kind's
    code in an extension, which calls the same machinery.
 5. `engine.py` binds the compiled model to the rows in chunks. A Numba kernel computes their

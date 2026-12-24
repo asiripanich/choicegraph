@@ -51,7 +51,8 @@ A kind runs a model step whose spec and coefficients the project owns. It is a `
 
 | field | is |
 |---|---|
-| `run(step, model, compiled)` | runs the step and returns the `ChoiceResult` to log, or `None` for a kind that only writes columns |
+| `run(step, model, compiled)` | runs the step and returns the `ChoiceResult` to log, or `None` for a kind that only writes columns; `step.options` is the settings `options` returned |
+| `options(model, given, decl)` | the step's settings, checked and with the defaults filled in, from `given`: what the step has under `with:` and, when the step finds shadow prices, `shadow_pricing`, the block's `method:` and its settings. `decl` is what the project declares (`decl.entities`, `decl.link("tours", "person")`). It raises `SpecError` for a setting the kind cannot take. A kind without `options` takes no settings |
 | `writes(model, options)` | what the kind writes besides its choice, as a python step lists it under `writes:` (`["trips", "tours.stops"]`: new rows of trips, and one column of tours); lint checks the names, and the graph shows them |
 | `reads(model, options)` | the same, for what the kind reads that the spec does not name |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
@@ -59,16 +60,14 @@ A kind runs a model step whose spec and coefficients the project owns. It is a `
 | `meets(model, options)` | required: the reason households meet inside the step (`"a target share of all households"`), or `None`; `meets=never` (from the same module) for a kind where they never do. A run in blocks runs such a step in the shared phase, on every household together, and everything before it |
 | `call_inputs(call, shadow)` | extra arguments `cg.model` binds the model with, for a kind that adds terms of its own, such as shadow prices |
 
-`writes`, `reads` and `meets` get the step's `with:` settings; `meets` also gets `shadow_pricing`, the block's `method:` and
-its settings, when the step finds shadow prices.
+`writes`, `reads` and `meets` get the settings that `options` returned, as `run` does: only `options` checks them or
+knows a default.
 A hook that raises, or returns the wrong shape, is an error naming the kind. The AV ownership kind:
 
 `examples/own_code/cg_av/cg_av/__init__.py`:
 
 ```python
-KINDS = {
-    "target_share": Kind(run=target_share, reads=reads_and_writes, writes=reads_and_writes, plain=True, meets=meets)
-}
+KINDS = {"target_share": Kind(run=target_share, options=options, plain=True, meets=meets)}
 ```
 
 `run` is where the work is, and the same rules as a core step bind it:
@@ -81,9 +80,9 @@ KINDS = {
   `prepared.run(compiled.with_coefficients(...))` to choose once.
 - **Choose with the run's draws.** `prepared.run` draws with the run's own seed and the chooser's key, so the
   same households choose the same way in one piece and in blocks.
-- **Say what meets.** A kind that adds up over all households (`team.sum`, a share, capacity) gives a `meets` that returns the reason. Leaving `meets` out is an error, because a run in blocks would choose wrongly.
-- **Refuse a bad setting with `SpecError`**, naming the step. `target_share` checks `with:` and the spec in
-  `_options`, and lint calls it through `reads` and `writes`, so a mistake shows before a run.
+- **Say what meets.** A kind that adds up over all households (`step.team.sum`, a share, capacity) gives a `meets` that returns the reason. Leaving `meets` out is an error, because a run in blocks would choose wrongly.
+- **Refuse a bad setting in `options`**, with a `SpecError` that starts at the setting (`target: is a share from 0 to 1, not
+  10`): lint reports it, and a run stops with it before the step does anything. choicegraph puts the model and the kind in front.
 
 [Developer guide: kinds](kinds.md) has every call on `step` that binds a model.
 
@@ -107,7 +106,7 @@ road assignment. It runs as a Python step:
 ```python
 STEPS = {
     "assign": ExtensionStep(
-        assign_roads,
+        roads.assign_roads,
         _settings(True),
         _reads,
         _writes,
@@ -115,14 +114,14 @@ STEPS = {
         "(and, with transit:, the transit skims on those roads)",
     ),
     "free_flow": ExtensionStep(
-        assign_roads,
+        roads.assign_roads,
         _settings(False),
         _reads,
         _writes,
         "skims of the empty roads, so that every model reads skims of one network",
     ),
     "transit_assign": ExtensionStep(
-        assign_transit,
+        transit.assign_transit,
         _transit_settings,
         _transit_reads,
         lambda opts: [],
