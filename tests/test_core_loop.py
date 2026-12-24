@@ -245,7 +245,6 @@ def test_without_until_the_loop_runs_every_iteration_and_keeps_all_versions(tmp_
     cg.run_package("travel")
     assert cg.log.loops["iteration"].to_list() == [1, 2, 3]
     assert len(cg.world.skim_catalog.versions()) == 3
-    assert cg._keep_versions == 2  # the loop's setting lasts while it runs
     cg.run_package("travel")  # a re-run starts its loop rows afresh
     assert cg.log.loops["iteration"].to_list() == [1, 2, 3]
 

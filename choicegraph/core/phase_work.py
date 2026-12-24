@@ -91,9 +91,7 @@ def shared(rank: int, size: int, job: Job, team: Team) -> dict:
     if size > 1 and project._skip._total is None:  # a project with no inputs: every process still adds its share up
         project._skip.share_total(team)
     skip_total = project._skip.total()  # the whole region's weight, before any household is skipped
-    project._mode = job.mode
-    project._walk(project.plan, 0, stop, job.mode)
-    project._upto = (stop, False)
+    project._run_to(stop, job.mode)
     project.save(where)
     if plan.loop is not None:
         project._start_loop(plan.loop)
@@ -129,17 +127,9 @@ class Turn:
 def _enter(project: Project, plan: Plan, turn: Turn) -> None:
     """Make a project that opened a save ready to run a phase of `turn`."""
     assert plan.loop is not None
-    project._keep_versions = plan.loop.keep_versions
     project.world.skim_catalog.set_versions(turn.versions, plan.loop.keep_versions)
     if turn.state is not None:
         project._loop = turn.state
-        project.progress._at = (plan.loop.name, turn.state.iteration)
-
-
-def _run_to(project: Project, stop: int, mode: str) -> None:
-    """Run from where the project stands to position `stop` of the plan, each step once: the hub goes round the loop."""
-    project._run_range(project._upto[0] if project._upto else 0, stop, mode)
-    project._upto = (stop, False)
 
 
 @dataclass(frozen=True)
@@ -166,7 +156,7 @@ class SharedPass:
         if self.prices is not None:
             for path in sorted(Layout(self.prices, flat=True).shadow.glob("*.parquet")):
                 project.results[path.stem] = ChoiceSummary(path.stem, "", "", 0, shadow=pl.read_parquet(path))
-        _run_to(project, self.stop, job.mode)
+        project._run_to(self.stop, loops=False)
         project.save(where, final=False)
         return {**_counts(project), "state": project._loop, "versions": project.world.skim_catalog.version_records()}
 
@@ -193,7 +183,7 @@ class OncePass:
             pkg = packages[s.package]
             if s.package not in project._ran:
                 project._enter(s.package, job.mode)
-            with project.progress.step(pkg, s.index):
+            with project.progress.step(pkg, s.index, project._loop):
                 project._run_once(pkg, pkg.steps[s.index], job.mode)
         return {
             "state": project._loop,
@@ -240,7 +230,7 @@ class Block:
         else:
             _enter(project, job.plan, turn)
             end_households(project.world, turn.skipped)
-            _run_to(project, len(project.plan) if self.stop is None else self.stop, job.mode)
+            project._run_to(len(project.plan) if self.stop is None else self.stop, loops=False)
         if self.sums:
             write_sums(project, where)
         project.save(where, final=False)

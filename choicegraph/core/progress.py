@@ -41,6 +41,7 @@ from .memory import memory
 if TYPE_CHECKING:
     from .board import Lines
     from .decl import PackageDecl
+    from .loop import LoopState
     from .runplan import PlanLoop
 
 logger = logging.getLogger("choicegraph.run")
@@ -239,7 +240,6 @@ class Progress:
 
     def __init__(self) -> None:
         self.rows: list[dict] = []
-        self._at: tuple[str | None, int | None] = (None, None)  # the loop running now and its iteration
 
     def package(self, pkg: "PackageDecl") -> None:
         """Head the rows of a package's steps."""
@@ -261,22 +261,19 @@ class Progress:
         """One pass of a loop. The block may append to the list it gets: what to say at its end."""
         notes: list[str] = []
         logger.info("  %s, pass %d of at most %d", loop.name, k, loop.max_iterations)
-        start, self._at = time.perf_counter(), (loop.name, k)
+        start = time.perf_counter()
         if _working["loop_pass"] is not None:
             _working["loop_pass"](f"pass {k}", None)
-        try:
-            yield notes
-        finally:
-            self._at = (None, None)
+        yield notes
         said = "".join(f", {n}" for n in notes)
         logger.info("  pass %d done in %.1f s%s", k, time.perf_counter() - start, said)
         if _working["loop_pass"] is not None:
             _working["loop_pass"](f"pass {k}", said.removeprefix(", "))
 
     @contextmanager
-    def step(self, pkg: "PackageDecl", i: int) -> Iterator[dict]:
-        """Step i of the package. The block may set "rows", "all_at_once" and the fields of
-        kernel_report.Report.row(), in the dict it gets."""
+    def step(self, pkg: "PackageDecl", i: int, running: "LoopState | None" = None) -> Iterator[dict]:
+        """Step i of the package, in the loop that is running (None: in no loop). The block may set "rows",
+        "all_at_once" and the fields of kernel_report.Report.row(), in the dict it gets."""
         interrupt.check()
         name = pkg.steps[i].label
         where = f"{i + 1:>3}  {name:<{self._width(pkg)}}"
@@ -284,7 +281,7 @@ class Progress:
         waiting: threading.Timer | None = None
         lines = _working["lines"]
         start = time.perf_counter()
-        loop, k = self._at
+        loop, k = (None, None) if running is None else (running.loop.name, running.iteration)
         which = {"package": pkg.name, "step": i + 1, "name": name, "loop": loop, "iteration": k}
         try:
             _enter(At(pkg.name, name, i + 1, len(pkg.steps), time.time(), pid=os.getpid()))

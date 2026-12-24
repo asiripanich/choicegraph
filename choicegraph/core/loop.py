@@ -36,5 +36,19 @@ class LoopState:
             return None
         return self.moved / self.base if self.base else 0.0
 
-    def trips(self) -> float:
-        return sum(m.average.total() for m in self.msa.values() if m.average is not None)
+    def averages(self) -> dict[str, OdMatrices]:
+        """The loop's matrices, averaged over the iterations so far."""
+        return {name: m.average for name, m in self.msa.items() if m.average is not None}
+
+    def row(self) -> dict:
+        """The iteration's row of log.loops, once its steps have run. `converged`: the demand moved by less than the
+        loop's until: asks, so it is the last."""
+        change, until = self.change(), self.loop.demand_change
+        return {
+            "iteration": self.iteration,
+            "demand_change": change,
+            "trips": sum(m.total() for m in self.averages().values()),
+            "skim_change": self.skim_change,
+            "converged": until is not None and change is not None and change < until,
+            "reported": self.reported,
+        }

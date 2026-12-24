@@ -133,7 +133,6 @@ class Project:
         # where the run writes files while it runs (skim versions); runs/<run_id> by default (run_id: the run's name)
         self.run_dir = Path(run_dir) if run_dir is not None else runs.run_folder(decl.root, run_id)
         self._temporary = False  # run_dir is a temporary folder: what is in it goes where the project is saved
-        self._keep_versions: int | None = 2  # skim versions kept: the final one and the one before
         self.warm = COLD  # where a scenario's loop and its shadow prices start: what its base run ended on
         self._warmed = False  # a loop has started from there
         self._clean_up: weakref.finalize | None = None  # removes that folder
@@ -402,18 +401,26 @@ class Project:
         self.progress.package(self.declarations.packages[package])
 
     def _walk(
-        self, plan: RunPlan, first: int, stop: int, mode: str, hold: bool = False, keep: bool = False
+        self,
+        plan: RunPlan,
+        first: int,
+        stop: int,
+        mode: str,
+        hold: bool = False,
+        keep: bool = False,
+        loops: bool = True,
     ) -> list[ChoiceResult]:
         """The steps of the plan at positions first..stop-1, loops whole. hold: stop is a step of a loop, which runs
         to the end; the tables are then put back as the loop's last iteration found them before step `stop`.
-        keep: collect the steps' full results for the caller; otherwise each is dropped once logged."""
+        keep: collect the steps' full results for the caller; otherwise each is dropped once logged.
+        loops: False runs the steps of a loop once each."""
         if plan is self.plan:
             for name in self.packages:  # packages of tables alone have no steps to run, and ran
                 if not self.declarations.packages[name].steps and name not in self._ran:
                     self._ran.append(name)
         was, self._walking = self._walking, plan
         try:
-            return self._walk_steps(plan, first, stop, mode, hold, keep)
+            return self._walk_steps(plan, first, stop, mode, hold, keep, loops)
         finally:
             self._walking = was
 
@@ -425,14 +432,14 @@ class Project:
         return self.declarations.packages[name], i
 
     def _walk_steps(
-        self, plan: RunPlan, first: int, stop: int, mode: str, hold: bool, keep: bool
+        self, plan: RunPlan, first: int, stop: int, mode: str, hold: bool, keep: bool, loops: bool
     ) -> list[ChoiceResult]:
         loop = plan.loop_of(stop) if hold and stop < len(plan) else None
         end = stop if loop is None else loop.first
         out: list[ChoiceResult] = []
         k = first
         while k < end:
-            lp = plan.loop_at(k)
+            lp = plan.loop_at(k) if loops else None
             if lp is not None:
                 out += self._run_loop(plan, lp, mode, collect=keep)
                 k = lp.last + 1
@@ -506,22 +513,15 @@ class Project:
             self.save(save)
         return self
 
-    def _run_range(self, first: int, stop: int, mode: str | None = None) -> None:
-        """The steps of the plan at positions first..stop-1, each once, loops not wrapped: a run in blocks runs the
-        loop pass by pass (core.passes) and calls this for the steps of one pass."""
-        plan = self.plan
-        mode = mode or self._mode
-        self._mode = mode
-        for name in self.packages:  # packages of tables alone have no steps to run, and ran
-            if not self.declarations.packages[name].steps and name not in self._ran:
-                self._ran.append(name)
-        was, self._walking = self._walking, plan
-        try:
-            for k in range(first, stop):
-                pkg, i = self._step_at(plan, k, mode)
-                self._run_logged(pkg, i, mode)
-        finally:
-            self._walking = was
+    def _run_to(self, stop: int, mode: str | None = None, *, loops: bool = True) -> None:
+        """Run on from where the project stands to position `stop` of the plan, which may be its end, in the mode the
+        steps before ran in unless `mode` says another. loops: False runs the steps of a loop once each, for a run in
+        blocks, which goes round the loop itself (core.passes)."""
+        first = 0 if self._upto is None else self._upto[0]
+        self._mode, self._upto = mode or self._mode, None
+        self._walk(self.plan, first, stop, self._mode, loops=loops)
+        if stop < len(self.plan):
+            self._upto = (stop, False)
 
     def _label_at(self, position: int) -> str:
         name, i = self.plan.steps[position]
@@ -537,14 +537,12 @@ class Project:
         if state is None:
             raise SpecError("finish: the project is not stopped before a step (run_until, or choicegraph.resume)")
         at, in_loop = state
-        mode = mode or self._mode
         if in_loop:
             raise SpecError(
                 f"finish: stopped inside a loop before {self._label_at(at)}, whose earlier iterations are not "
                 f"in the tables; stop (or resume) before the loop instead"
             )
-        self._upto = None
-        self._walk(self.plan, at, len(self.plan), mode)
+        self._run_to(len(self.plan), mode)
         return self
 
     def _reasons_setting(self, step: ModelStep) -> Reasons:
@@ -568,7 +566,7 @@ class Project:
         step, plan = pkg.steps[i], self._walking or self.plan
         self.world._keep_derived(self._step_reads.wanted(step, plan, after=False))
         with (
-            self.progress.step(pkg, i) as row,
+            self.progress.step(pkg, i, self._loop) as row,
             collecting(self._kernels_required) as engines,
             noting_all_at_once() as reasons,
         ):
@@ -619,8 +617,7 @@ class Project:
         hold: a step of the loop to leave the tables before, as its last iteration found them
         (what run_until stops at): the loop runs on to the end, then the tables, the skim
         versions and the averaged matrices of that iteration come back."""
-        keep, state = self._keep_versions, LoopState(loop)
-        self._keep_versions, self._loop = loop.keep_versions, state
+        state = self._loop = LoopState(loop)
         self._start_loop(loop)
         out: list[ChoiceResult] = []
         start = self._checkpoint()
@@ -641,32 +638,21 @@ class Project:
                         result = self._run_logged(step_pkg, i, mode)
                         if collect and result is not None:
                             out.append(result)
-                    change = state.change()
-                    if change is not None:
-                        notes.append(f"demand changed {change:.2%}")
+                    row = state.row()
+                    if row["demand_change"] is not None:
+                        notes.append(f"demand changed {row['demand_change']:.2%}")
                 # a step with no choosers may log nothing: its earlier choices are not this iteration's
                 for model in sorted(logged - self.log._logged):
                     self.log._forget(self.run_id, model)
                     self.results.pop(model, None)
                 logged = set(self.log._logged)
-                done = loop.demand_change is not None and change is not None and change < loop.demand_change
-                self.log._record_loop(
-                    run=self.run_id,
-                    loop=loop.name,
-                    iteration=k,
-                    demand_change=change,
-                    trips=state.trips(),
-                    skim_change=state.skim_change,
-                    converged=done,
-                    reported=state.reported,
-                )
-                if done:
+                self.log._record_loop(run=self.run_id, loop=loop.name, **row)
+                if row["converged"]:
                     break
         finally:
-            self._keep_versions, self._loop = keep, None
-        for name, msa in state.msa.items():
-            if msa.average is not None:
-                self.log._record_demand(self.run_id, msa.average)
+            self._loop = None
+        for average in state.averages().values():
+            self.log._record_demand(self.run_id, average)
         if held is not None:
             self._restore(held[0])
             self.world.skim_catalog, self._matrices = held[1], held[2]

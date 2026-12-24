@@ -749,7 +749,8 @@ class SkimVersionWriter:
             return
         folder = self._w.close()
         p = self._ctx.project
-        p.world.skim_catalog.add_version(folder, keep=p._keep_versions)
+        keep = 2 if p._loop is None else p._loop.loop.keep_versions  # 2: the final version and the one before
+        p.world.skim_catalog.add_version(folder, keep=keep)
 
 
 class DeclaredSkims:

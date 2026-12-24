@@ -127,7 +127,7 @@ def run_passes(job: Job, board: Board) -> Outcome:
     saves: list[Path] = []
     results: list[dict] = []
     rows_last = 0
-    done, k = False, 0
+    done, k, state = False, 0, LoopState(lp)
     while k < lp.max_iterations and not done:
         k += 1
         board.loop_pass(f"pass {k}")
@@ -198,18 +198,9 @@ def run_passes(job: Job, board: Board) -> Outcome:
         looped.keep_versions(got["versions"])
         looped.made = got["made"]
         looped.steps.append(pl.DataFrame(got["steps"], schema=SCHEMA))
-        change = state.change()
-        done = lp.demand_change is not None and change is not None and change < lp.demand_change
-        looped.rows.append(
-            {
-                "iteration": k,
-                "demand_change": change,
-                "trips": state.trips(),
-                "skim_change": state.skim_change,
-                "converged": done,
-                "reported": state.reported,
-            }
-        )
+        row = state.row()
+        looped.rows.append(row)
+        change, done = row["demand_change"], row["converged"]
         if k > 1:  # the pass is whole: the one before it is not needed
             shutil.rmtree(folder / "passes" / str(k - 1), ignore_errors=True)
         record["seconds"] = round(time.perf_counter() - began, 1)
@@ -219,7 +210,7 @@ def run_passes(job: Job, board: Board) -> Outcome:
         )
         board.say(", ".join([f"pass {k} done in {record['seconds']} s", *said]))
         board.loop_pass(f"pass {k}", ", ".join(said))
-    looped.averages = {n: m.average for n, m in msa.items() if m.average is not None}
+    looped.averages = state.averages()
     before = [start] + (shared_saves(folder / "passes" / str(k), procs) if shared_steps else [])
     # ---- the steps after the loop, in blocks again, from the last pass's saves
     if tail:
