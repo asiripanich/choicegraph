@@ -7,6 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/asiripanich/choicegraph/actions/workflows/tests.yml"><img src="https://github.com/asiripanich/choicegraph/actions/workflows/tests.yml/badge.svg?branch=main" alt="tests"></a>
+  <a href="https://pypi.org/project/choicegraph/"><img src="https://img.shields.io/pypi/v/choicegraph" alt="PyPI"></a>
 </p>
 
 Choice simulation for strategic transport models, built to be faster than ActivitySim and to use
