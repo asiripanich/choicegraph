@@ -428,13 +428,17 @@ def test_the_projects_rows_reach_a_logsum_whose_model_is_not_listed(city, capsys
 
 
 def test_values_are_not_accepted_into_another_model_than_was_fitted(city, capsys):
-    """Whatever they hang on: a coefficient that was not fitted, the spec, a coefficient inside the logsum."""
+    """Whatever they hang on: a coefficient that was not fitted, the spec, a constant, a coefficient inside the logsum."""
     ask(city, body("tour_destination").replace("  - {rows: {tour_mode: b_cost}}\n", ""))
+    spec = city / "packages/travel/models/tour_destination.yaml"
+    spec.write_text(spec.read_text().replace("p.b_cbd * dest.is_cbd", "p.b_cbd * c.k * dest.is_cbd"))
+    (city / "constants.yaml").write_text("k: 1.0\n")
     assert main(["estimate", "modes", str(city)]) == 0
     models = city / "packages/travel/models"
     for file, old, new, says in [
         ("tour_destination.csv", "size_jobs,mid,0.2", "size_jobs,mid,0.4", "its coefficient size_jobs"),
-        ("tour_destination.yaml", "p.b_cbd * dest.is_cbd", "p.b_cbd * 10 * dest.is_cbd", "its spec"),
+        ("tour_destination.yaml", "p.b_cbd * c.k", "p.b_cbd * 10 * c.k", "its spec"),
+        ("../../../constants.yaml", "k: 1.0", "k: 2.0", "c.k"),
         ("tour_mode.csv", "b_pass,,0.8", "b_pass,,0.1", "the logsum of tour_mode"),
         ("tour_mode.yaml", "p.b_pass * ", "p.b_pass * 2 * ", "the logsum of tour_mode"),
     ]:

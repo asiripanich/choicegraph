@@ -527,21 +527,20 @@ def _own_values(found: Survey, project: Project) -> tuple[list[str], list[Proble
             f"the survey project has its own c.{name}{said}, which {', '.join(models)} read: the values fitted go with it, "
             f"and not with your project's"
         )
-    for model, rows in found.decl.changed_rows.items():
-        at = next((at for _, at in rows if Path(at.rpartition(":")[0]).parent.resolve() in folders), None)
-        if at is None:
+    for named in found.decl.changed_rows:
+        if Path(named.by).parent.resolve() not in folders:
             continue
         packages = {p: found.project.load_package(p) for p in found.project.packages}
         of = [
             files.get((p, estimate._file_of(pkg, s)))
             for p, pkg in packages.items()
             for s in pkg.models
-            if s.label == model
+            if s.label == named.model
         ]
         if fitted := next((m for m in of if m), None):
             wrong.append(
                 Problem(
-                    f"{at}: coefficients.{model}: the fit of {fitted} would start from the survey project's own values, "
+                    f"{named.at}: coefficients.{named.model}: the fit of {fitted} would start from the survey project's own values, "
                     f"which --accept cannot give your project; move them to your project.yaml, or take them out"
                 )
             )

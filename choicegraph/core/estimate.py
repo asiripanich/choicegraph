@@ -53,7 +53,7 @@ import yaml
 
 from .._yaml import load_yaml, read_spec_yaml, read_yaml
 from ..engine import ALT_COLUMN, SAMPLE_KEY, CompiledModel
-from ..spec import SpecError
+from ..spec import SpecError, is_constant_name
 from ..yaml_lines import key_lines
 from . import coefficient_rows, parameters, scenarios
 from .bundle import Bundle
@@ -1180,16 +1180,17 @@ def _check_unmoved(project: Project, cells: pl.DataFrame, said: str) -> None:
 
 
 def fingerprints(project: Project, models: list[str]) -> dict[str, dict[str, str]]:
-    """What the fitted values of each model hang on in a project: (its spec, a coefficient, a logsum it reads) -> a hash."""
+    """What the fitted values of each model hang on in a project: (its spec, a coefficient, a constant, a logsum it
+    reads) -> a hash."""
     steps = [s for package in project.declarations.packages.values() for s in package.models if s.label in models]
     return {s.label: {"its spec": _hash(read_spec_yaml(s.target)), **_hashes(project._compiled(s)[1])} for s in steps}
 
 
 def _hashes(compiled: CompiledModel) -> dict[str, str]:
     rows: dict[str, list] = {}
-    for name, *row in compiled.coefficients.select("name", "index", ALT_COLUMN, "value").sort(pl.all()).iter_rows():
-        rows.setdefault(name, []).append(row)
-    out = {f"its coefficient {name}": _hash(those) for name, those in rows.items()}
+    for name, *row in compiled.values.select("name", "index", ALT_COLUMN, "value").sort(pl.all()).iter_rows():
+        rows.setdefault(name if is_constant_name(name) else f"its coefficient {name}", []).append(row)
+    out = {what: _hash(those) for what, those in rows.items()}
     for name, sub in compiled.submodels.items():
         if name != SAMPLE_KEY:
             out[f"the logsum of {name}"] = _hash([read_spec_yaml(compiled.spec.logsums[name]), _hashes(sub)])
