@@ -426,7 +426,8 @@ The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `run.log` (what the
 
 `run.json` is written when the run starts (`status: running`, the process and the time) and again when it ends:
 `finished`, `failed` (with the message) or `stopped` (Ctrl-C), with the time it took, its peak memory, the seed,
-choicegraph's version and the project's git commit. The project and the skim versions the run wrote are recorded
+choicegraph's version and the project's git commit. `finished` is written last, when every file is there, so a run
+that was killed never says so. The project and the skim versions the run wrote are recorded
 relative to the run's folder, so a run folder can be moved and opened from anywhere.
 
 A run that fails says where on stderr, and exits with 1: the step, the block or phase it ran in, and the line of the project's own Python

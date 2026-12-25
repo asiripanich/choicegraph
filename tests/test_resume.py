@@ -10,7 +10,9 @@ import pytest
 
 import choicegraph
 from choicegraph.core.project import Project
+from choicegraph.core.saved import runs
 from choicegraph.core.status import status
+from choicegraph.core.world.log import ChoiceLog
 from choicegraph.errors import SpecError
 from citydata import assert_same
 
@@ -159,7 +161,7 @@ AFTER = """
   - {stage: after, python: steps.count_tours, reads: [tours], writes: []}
   - {python: steps.count_cars, reads: [od_matrices.demand], writes: []}
 """
-NOW = ["started", "ended", "seconds", "peak_gb", "memory_gb", "memory_with_files_gb"]  # differ from run to run
+NOW = ["started", "ended", "seconds", "peak_gb", "memory_gb", "memory_with_files_gb", "key"]  # differ from run to run
 
 
 def loop_between_steps(loop):
@@ -251,11 +253,74 @@ def test_a_folder_with_files_that_are_no_run_is_refused(city, tmp_path):
     assert (tmp_path / "mine" / "notes.txt").read_text() == "mine"
 
 
-def test_a_folder_that_another_process_writes_a_run_to_is_refused(city, tmp_path):
+@pytest.mark.parametrize("marker", runs.MARKERS)
+@pytest.mark.parametrize("pid", [os.getppid, os.getpid])
+def test_a_folder_that_another_process_writes_a_run_to_is_refused(city, tmp_path, pid, marker):
+    """Also one with this process's id: in two containers that share a folder both may be process 1."""
     (tmp_path / "run").mkdir()
-    (tmp_path / "run" / "run.json").write_text(json.dumps({"status": "running", "pid": os.getppid()}))
+    (tmp_path / "run" / marker).write_text(
+        json.dumps({"status": "running", "pid": pid(), "key": "another", "seeds": [1]})
+    )
     with pytest.raises(SpecError, match="written by a run that is still going"):
         choicegraph.open(city, run_dir=tmp_path / "run")
+
+
+def test_a_run_whose_folder_another_took_is_over(loop, tmp_path):
+    """Two projects of one session that were given one run_dir: the folder never holds the files of both."""
+    run, options = tmp_path / "run", {"households": 30}
+    one = choicegraph.open(loop_between_steps(loop), options={"households": 20}, run_dir=run)
+    one.checkpoint_to(run / "state" / "checkpoints").run_until("count_tours")
+    two = choicegraph.open(loop, options=options, run_dir=run)
+    two.simulate()
+    for on in (one.finish, one.save, lambda: one.save(tmp_path / "copy"), lambda: one.model("tour_mode")):
+        with pytest.raises(
+            SpecError, match="no longer holds this run.* it is in .*run.before until the new run is saved"
+        ):
+            on()
+    two.save()
+    with pytest.raises(SpecError, match="removed, since this project was opened or loaded there. Load the folder"):
+        one.save()
+    alone = choicegraph.open(loop, options=options)
+    alone.simulate()
+    assert files_of(run) == files_of(alone.save(tmp_path / "alone"))
+    assert not (run / "state" / "checkpoints").exists() and not (tmp_path / "copy").exists()
+    two.save()  # which holds the folder still
+
+
+def test_a_loaded_run_does_not_read_the_choices_of_another(city, tmp_path):
+    run = tmp_path / "run"
+    choicegraph.open(city, options={"households": 30}, run_dir=run).run_until("accessibility").save()
+    old = choicegraph.load(run)
+    made, tours = old.log.count(), old.view("tours").height
+    new = choicegraph.open(city, options={"households": 40}, run_dir=run)
+
+    def refused(project):
+        reads = (project.log.count, lambda: project.explain("tour_mode"), lambda: project.log.view("tour_mode"))
+        for use in (*reads, lambda: project.model("tour_mode"), lambda: project.save(tmp_path / "copy")):
+            with pytest.raises(SpecError, match="no longer holds this run"):
+                use()
+
+    refused(old)
+    aside = choicegraph.load(tmp_path / "run.before")  # where the message says it is
+    assert aside.log.count() == made == old.view("tours").height == tours > 0
+    new.run_until("accessibility").save()
+    refused(old)
+    refused(aside)
+    stopped = choicegraph.load(run)
+    new.finish().save()  # the same run, further on
+    refused(stopped)
+    assert choicegraph.load(run).log.count() == new.log.count() > 0 and not (tmp_path / "copy").exists()
+
+
+def test_a_checkpoint_carried_on_in_a_folder_says_so_before_it_is_read(city, tmp_path, monkeypatch):
+    """The session may be stopped then: a later run may replace what it left."""
+    choicegraph.open(city, options={"households": 30}).run_until("tour_mode", save=tmp_path / "ck")
+    said, carry_on = [], ChoiceLog._carry_on
+    monkeypatch.setattr(
+        ChoiceLog, "_carry_on", lambda *a, **k: said.append(runs.read(tmp_path / "rest")["status"]) or carry_on(*a, **k)
+    )
+    choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest")
+    assert said == ["running"]
 
 
 def test_a_run_is_not_carried_on_in_the_folder_that_holds_its_checkpoint(city, tmp_path):
@@ -271,22 +336,27 @@ def test_a_run_is_not_carried_on_in_the_folder_that_holds_its_checkpoint(city, t
     assert_same(choicegraph.load(tmp_path / "rest"), cg)
 
 
+def without_key(run):
+    """run.json but for its key, which is new at every save."""
+    return {k: v for k, v in json.loads((run / "run.json").read_text()).items() if k != "key"}
+
+
 def test_a_run_read_back_and_saved_where_it_is_stays_as_it_was(loop, tmp_path):
     run = tmp_path / "run"
     cg = choicegraph.open(loop_between_steps(loop), options={"households": 40}, run_dir=run)
     cg.name = "study"
     cg.checkpoint_to(run / "state" / "checkpoints").simulate()
     cg.save()
-    was, said = files_of(run), json.loads((run / "run.json").read_text())
+    was, said = files_of(run), without_key(run)
     kept = [p.name for p in (run / "state" / "checkpoints").iterdir()]
     back = choicegraph.load(run)
     back.save()
     assert files_of(run) == was and "config/project.yaml" in was
-    assert json.loads((run / "run.json").read_text()) == said  # its name, times and memory too
+    assert without_key(run) == said  # its name, times and memory too
     back.save(tmp_path / "copy")
     back.save()
     assert files_of(run) == files_of(tmp_path / "copy") == was
-    assert json.loads((tmp_path / "copy" / "run.json").read_text()) == said
+    assert without_key(tmp_path / "copy") == said
     assert [p.name for p in (run / "state" / "checkpoints").iterdir()] == kept != []
 
 

@@ -32,6 +32,7 @@ import shutil
 import tempfile
 import time
 import weakref
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -127,6 +128,7 @@ class Project:
         self.run_dir = Path(run_dir) if run_dir is not None else runs.run_folder(decl.root, run_id)
         self._temporary = False  # run_dir is a temporary folder: what is in it goes where the project is saved
         self._replaced: runs.Replaced | None = None  # the run that was in run_dir, until this one is saved there
+        self._still_there: Callable[[], None] = lambda: None  # raises once run_dir is another run's (_take)
         self.warm = warm.COLD  # where a scenario's loop and its shadow prices start: what its base run ended on
         self._clean_up: weakref.finalize | None = None  # removes that folder
         self.packages = [packages] if isinstance(packages, str) else packages or decl.packages
@@ -344,6 +346,7 @@ class Project:
         choicegraph.shadow.ShadowPrices of your own."""
         from .steps.call import open_call  # here to avoid an import cycle
 
+        self._still_there()
         return open_call(self, name, sample, shadow)
 
     def explain(self, model: str, top: int = 2, **where) -> "Explanation":
@@ -563,6 +566,7 @@ class Project:
 
     def _run_logged(self, pkg: PackageDecl, i: int, mode: str) -> ChoiceResult | None:
         """Run step i of the package, and log its time and memory (core.reporting.progress)."""
+        self._still_there()  # the step may write there
         step, plan = pkg.steps[i], self._walking or self.plan
         self.world._keep_derived(self._step_reads.wanted(step, plan, after=False))
         with (
@@ -869,6 +873,7 @@ class Project:
         folder = Path(folder)
         if not final:
             return self._save(folder, reuse, final)
+        self._still_there()
         if folder.resolve() == self.run_dir.resolve():
             return self._save_in_place(reuse)
         if folder.resolve() in self.run_dir.resolve().parents:
@@ -877,9 +882,11 @@ class Project:
             )
         replaced = runs.prepare(folder, protect=() if self._saved_run is None else (self._saved_run,))
         try:
+            runs.Record.start(folder, self.decl.root, self.name, self.decl.seed, git=False)
             checkpoints.copy_outputs(self.run_dir, folder, reuse)
             self._save(folder, reuse, final)
         except BaseException:
+            shutil.rmtree(folder, ignore_errors=True)
             if replaced is not None:
                 replaced.put_back()
             raise
@@ -891,10 +898,17 @@ class Project:
         """The run has run_dir to itself from here on, and its run.json says it is running. replaced: the run that was
         there (runs.prepare), which goes when this one is saved in its place."""
         self._replaced = replaced
-        runs.Record.start(self.run_dir, self.decl.root, self.name, self.decl.seed)
+        runs.Record.start(self.run_dir, self.decl.root, self.name, self.decl.seed, git=False)
+        self._take(self.run_dir)
+
+    def _take(self, folder: Path) -> None:
+        """The run in `folder` is this one. Another may be opened or saved there later, and this one is then over: its
+        files are gone, so it runs no step, reads no choices from there, and is not saved."""
+        self._still_there = self.log._still_there = runs.claim(folder)
 
     def _save_in_place(self, reuse: Any) -> Path:
         """Save into run_dir, which holds nothing but this run: what was there was set aside when it began."""
+        self._begin(self._replaced)  # its files are written over from here on
         if self._upto is None:  # a checkpoint this run saved here before, which the folder would be read as (Layout.of)
             flat = Layout(self.run_dir, flat=True)
             for old in (flat.world, flat.log, flat.shadow, flat.state / "matrices"):
@@ -916,7 +930,8 @@ class Project:
 
     def _save(self, folder: Path, reuse: Any, final: bool) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
-        where = Layout(folder, flat=not (final and self._upto is None))
+        whole = final and self._upto is None  # not a checkpoint, nor a part of a run in blocks
+        where = Layout(folder, flat=not whole)
         kept = self._save_state or where.flat  # a checkpoint, or a part of a run in blocks, is there to go on from
         if kept:
             self.world.save(where.world, reuse)
@@ -924,7 +939,20 @@ class Project:
         else:
             self.log._save_record(where.log, record=where.record)
         self._skip.flush(where)  # skipped_households.parquet
-        runs.write(
+        if (steps := self.progress.frame()).height:  # none when no step ran
+            steps.write_csv(where.steps)
+        before = self._saved_from  # the prices of the steps before those run since
+        if before is not None and before.exists() and before.resolve() != where.shadow.resolve():
+            shutil.copytree(before, where.shadow, dirs_exist_ok=True)
+        for model, result in self.results.items():
+            if result.shadow is not None:
+                where.shadow.mkdir(parents=True, exist_ok=True)
+                result.shadow.write_parquet(where.shadow / f"{model}.parquet")
+        if whole:  # a checkpoint has no summaries, which need a finished run
+            if not (folder / runs.CONFIG).exists():  # the command writes it as the run starts
+                runs.write_config(self.decl, folder)
+            self._write_results(folder)
+        runs.write(  # last: until here run.json says the run is being written
             folder,
             {
                 **runs.identity(
@@ -933,10 +961,10 @@ class Project:
                     self.name,
                     self.decl.seed,
                     self.started,
-                    git=final and self._upto is None,
+                    git=whole,
                 ),
                 "run_id": self.run_id,
-                "status": "finished" if final and self._upto is None else "checkpoint",
+                "status": "finished" if whole else "checkpoint",
                 "ended": runs.now(),
                 "seconds": round(time.perf_counter() - self._t0, 1),
                 "peak_gb": None if (peak := memory().peak) is None else round(peak / 1e9, 3),
@@ -957,20 +985,6 @@ class Project:
                 "state": saved_state.write(self, folder, part=not final),
             },
         )
-        if (steps := self.progress.frame()).height:  # none when no step ran
-            steps.write_csv(where.steps)
-        before = self._saved_from  # the prices of the steps before those run since
-        if before is not None and before.exists() and before.resolve() != where.shadow.resolve():
-            shutil.copytree(before, where.shadow, dirs_exist_ok=True)
-        for model, result in self.results.items():
-            if result.shadow is not None:
-                where.shadow.mkdir(parents=True, exist_ok=True)
-                result.shadow.write_parquet(where.shadow / f"{model}.parquet")
-        if self._upto is not None or not final:  # a checkpoint: summaries need a finished run
-            return folder
-        if not (folder / runs.CONFIG).exists():  # the command writes it as the run starts
-            runs.write_config(self.decl, folder)
-        self._write_results(folder)
         return folder
 
     def _write_results(self, folder: Path, merged: dict[str, dict[str, pl.DataFrame]] | None = None) -> None:
@@ -993,7 +1007,7 @@ class Project:
         The specs and coefficients are read from the run's own config/, so editing the project later
         does not change what the run says; the inputs (the skim store) are read from the project folder
         run.json names, or `project` when another is given. To carry on from a checkpoint use resume."""
-        return cls._load(folder, project)
+        return cls._load(Path(folder).absolute(), None if project is None else Path(project).absolute())
 
     @classmethod
     def _load(
@@ -1023,10 +1037,14 @@ class Project:
         `choicegraph.open`; a new temporary folder when left out.
         A change to a file that a step the checkpoint holds read (a spec, a coefficient file, a
         Python module) is refused, naming the file and the step; core.saved.resume says what is covered."""
+        folder = Path(folder).absolute()
         if into is None:
             return cls._resume(folder)
-        replaced = runs.prepare(into, protect=(Path(folder),))
+        into = Path(into).absolute()
+        replaced = runs.prepare(into, protect=(folder,))
         try:
+            # first of all, as a run that stops while the checkpoint is read is one that a later run may replace
+            runs.Record.start(into, runs.project_of(folder), into.name, None, git=False)
             project = cls._resume(folder, into)
         except BaseException:
             shutil.rmtree(into, ignore_errors=True)
@@ -1160,7 +1178,9 @@ class Project:
         project.log.world = project.world
         project._saved_from = here.shadow  # the folder a call reads the run's shadow prices from
         project._saved_run = folder
-        project._read_back = meta if log_to is None else None
+        if log_to is None:  # it is read, and not carried on from
+            project._read_back = meta
+            project._take(folder)
         project._held = saved_state.Held(project.declarations, meta["views"])
         if saved is not None:
             versions = None if carried is None else carried.versions
@@ -1198,9 +1218,12 @@ def open(
     inputs_dir, skims_dir: the folder of the input files and of the skim stores.
     options: the project's own options, as `run --option` gives them; one the project does not take is an error.
     run_dir: the run's own folder: the steps write their files there as they run, and `save` saves to it. A run that is
-    there is set aside as NAME.before until this one is saved, and a folder with other files is refused. Left out, the
+    there is set aside as NAME.before until this one is saved, and a folder with other files is refused. Another project
+    that was opened there before runs no further and cannot be saved: give each a folder of its own. Left out, the
     steps write to a temporary folder: nothing is written to the project until `save`, and runs/base stays the run it was."""
-    decl = ProjectDecl.load(project, flow=flow, scenario=scenario, seed=seed)
+    # absolute: the working folder may change before the run is saved
+    decl = ProjectDecl.load(Path(project).absolute(), flow=flow, scenario=scenario, seed=seed)
+    run_dir = None if run_dir is None else Path(run_dir).absolute()
     opened = Project(decl, packages, given_options(options, sample, inputs_dir, skims_dir), run_dir=run_dir)
     if run_dir is None:
         opened._write_to_scratch(Path(tempfile.mkdtemp(prefix="choicegraph-open-")))

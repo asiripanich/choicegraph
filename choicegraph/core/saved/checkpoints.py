@@ -84,8 +84,13 @@ def copy_outputs(run: Path, folder: Path, reuse: Reuse | None = None) -> None:
     def copy(src: str, dst: str) -> None:
         kept.file(Path(src), Path(src).relative_to(run), Path(dst))
 
-    if (run / OUTPUTS).is_dir() and run.resolve() != folder.resolve():
-        shutil.copytree(run / OUTPUTS, folder / OUTPUTS, copy_function=copy, dirs_exist_ok=True)
+    here = folder.resolve()
+
+    def itself(parent: str, names: list[str]) -> list[str]:  # `folder` may be among the outputs
+        return [n for n in names if Path(parent, n).resolve() == here]
+
+    if (run / OUTPUTS).is_dir() and run.resolve() != here:
+        shutil.copytree(run / OUTPUTS, folder / OUTPUTS, ignore=itself, copy_function=copy, dirs_exist_ok=True)
 
 
 class Writer:

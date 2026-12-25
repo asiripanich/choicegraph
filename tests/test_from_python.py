@@ -10,8 +10,10 @@ from pathlib import Path
 import pytest
 
 import choicegraph
+from blockdata import city_project
 from choicegraph.core.packages import extensions
 from choicegraph.core.packages.own_code import load_file
+from choicegraph.core.world.layout import Layout
 from choicegraph.errors import SpecError
 from citydata import copy_loop
 
@@ -47,6 +49,87 @@ def test_a_save_that_fails_puts_the_run_before_it_back(city, monkeypatch):
     with pytest.raises(ZeroDivisionError):
         project.save()
     assert everything(base) == was and [p.name for p in base.parent.iterdir()] == ["base"]
+
+
+def broken_summary(city: Path) -> None:
+    """A summary that stops the save after nearly every file is written."""
+    with (city / "packages" / "travel" / "models" / "summaries.yaml").open("a") as f:
+        f.write("  mine: {python: steps.mine, reads: [tours]}\n")
+    with (city / "packages" / "travel" / "steps.py").open("a") as f:
+        f.write("\n\ndef mine(tours):\n    return tours.select('no_such_column')\n")
+
+
+def test_a_save_that_fails_in_its_own_folder_leaves_the_finished_run_beside_it(city, tmp_path):
+    run, before = tmp_path / "run", tmp_path / "run.before"
+    project = choicegraph.open(city, options={"households": 30}, run_dir=run)
+    project.simulate()
+    project.save()
+    was = everything(run)
+    broken_summary(city)
+    for _ in range(2):  # the user opens the project again to try once more
+        project = choicegraph.open(city, options={"households": 40}, run_dir=run)
+        project.simulate()
+        for _ in range(2):
+            with pytest.raises(Exception, match="no_such_column"):
+                project.save()
+        assert json.loads((run / "run.json").read_text())["status"] == "running"
+        assert sorted(size for _, size in everything(before).values()) == sorted(size for _, size in was.values())
+    with pytest.raises(Exception, match="no_such_column"):
+        project.save(tmp_path / "elsewhere")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["city", "run", "run.before"]
+
+
+@pytest.mark.parametrize("blocks", [None, pytest.param(2, marks=pytest.mark.slow)])
+def test_a_run_says_it_is_finished_when_every_file_is_there(tmp_path, blocks):
+    """Whatever kills it before then: the summaries are among the last files, and one of them reads run.json."""
+    city = city_project(tmp_path)
+    base = city / "runs" / "base"
+    travel = city / "packages" / "travel"
+    with (travel / "models" / "summaries.yaml").open("a") as f:
+        f.write("  said: {python: steps.said, reads: [tours]}\n")
+    with (travel / "steps.py").open("a") as f:
+        f.write(f"\n\ndef said(tours):\n    return pl.read_json({str(base / 'run.json')!r}).select('status')\n")
+    choicegraph.run(city, options={"households": 30}, blocks=blocks)
+    assert (base / "outputs" / "travel" / "summaries" / "said.csv").read_text() == "status\nrunning\n"
+    meta = json.loads((base / "run.json").read_text())
+    assert meta["status"] == "finished" and "pid" not in meta
+
+
+def test_a_project_and_its_run_stay_where_they_are_when_the_working_folder_changes(city, tmp_path, monkeypatch):
+    for name in ("here", "there"):
+        (tmp_path / name).mkdir()
+    choicegraph.open(city, options={"households": 20}).run_until("tour_mode", save=tmp_path / "here" / "ck")
+
+    def from_here(function, *args, **options):
+        monkeypatch.chdir(tmp_path / "here")
+        project = function(*args, **options)
+        monkeypatch.chdir(tmp_path / "there")
+        return project
+
+    for _ in range(2):  # the second time the first run is set aside
+        project = from_here(choicegraph.open, "../city", options={"households": 30}, run_dir="run")
+        project.simulate()
+        assert project.save() == tmp_path / "here" / "run"
+        assert from_here(choicegraph.resume, "ck", into="rest").finish().save() == tmp_path / "here" / "rest"
+    loaded = from_here(choicegraph.load, "run", project="../city")
+    assert loaded.log.count() == project.log.count() > 0 and loaded.save() == tmp_path / "here" / "run"
+    project = from_here(choicegraph.open, "../city", options={"households": 30})
+    project.simulate()
+    assert project.save().resolve() == city / "runs" / "base"
+    assert sorted(p.name for p in (tmp_path / "here").iterdir()) == ["ck", "rest", "run"]
+    assert not list((tmp_path / "there").iterdir())
+
+
+def test_a_run_may_be_saved_among_its_own_outputs(tmp_path):
+    loop = copy_loop(tmp_path / "loop")
+    project = choicegraph.open(loop, options={"households": 30}, run_dir=tmp_path / "run")
+    project.simulate()
+    where = Layout(tmp_path / "run").outputs / "copy"
+    (where.parent / "mine").mkdir(parents=True)
+    for _ in range(2):
+        project.save(where)
+        assert [p.name for p in (where / "outputs").iterdir() if p.name in ("copy", "mine")] == ["mine"]
+    assert choicegraph.load(where).log.count() == project.log.count() > 0
 
 
 def test_a_saved_project_takes_along_what_its_steps_wrote(tmp_path):

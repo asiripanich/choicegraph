@@ -8,6 +8,10 @@ a reader knows what a folder is without opening anything else, and a second run 
 over one that is still writing. A rerun under the same name replaces the run: the folder is cleared
 first, and only a folder that holds a run.json is ever cleared.
 
+`finished` is the last thing a save writes, so a folder that says so has every file. The `key` in run.json is new
+each time a run begins or is saved in the folder (`Record.start`). It tells a run from another that took its
+folder (`claim`), and a run of this process from one of another container, where the process id may be the same.
+
 A run folder also keeps `config/`: a copy of what the run was made from (project.yaml, the input adapter
 and the project's own packages/), so a run opens with the specs and coefficients that made it even after
 the project is edited, moved or renamed (`Project.load` reads them from there, and the inputs from the
@@ -24,9 +28,11 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import time
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -45,6 +51,7 @@ DEFAULT_NAME = "base"
 RUNS = "runs"
 MARKERS = ("run.json", "seeds.json")  # what makes a folder a saved run: one run, or a run per seed (core.saved.seeds)
 _NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
+_BEGUN: set[str] = set()  # the keys of the runs that this process began (Record.start)
 
 
 def check_name(name: str) -> str:
@@ -206,6 +213,11 @@ def is_run(folder: str | Path) -> bool:
 
 
 def write(folder: Path, meta: dict) -> None:
+    """Write run.json, with the key that the run in the folder has (`Record.start`)."""
+    _dump(folder, {**meta, "key": read(folder).get("key") if is_run(folder) else None})
+
+
+def _dump(folder: Path, meta: dict) -> None:
     (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
 
 
@@ -292,15 +304,15 @@ class Record:
         self._t = time.perf_counter()
 
     @classmethod
-    def start(cls, folder: Path, root: str | Path, name: str, seed: object) -> "Record":
+    def start(cls, folder: Path, root: str | Path, name: str, seed: object, git: bool = True) -> "Record":
+        """Say that a run is being written to `folder` from here on, under a key of its own. git: False leaves out the
+        project's commit, for a save, which writes it at its end."""
         folder.mkdir(parents=True, exist_ok=True)
-        meta = {**identity(root, folder, name, seed, now()), "status": "running", "pid": os.getpid()}
-        record = cls(folder, meta)
-        record._write()
-        return record
-
-    def _write(self) -> None:
-        write(self.folder, self.meta)
+        key = secrets.token_hex(8)
+        _BEGUN.add(key)
+        meta = {**identity(root, folder, name, seed, now(), git), "status": "running", "pid": os.getpid(), "key": key}
+        _dump(folder, meta)
+        return cls(folder, meta)
 
     def end(self, status: str, message: str | None = None, peak: float | None = None, no_step: bool = False) -> None:
         """Mark the run finished, failed (with the message) or stopped, keeping what run.json holds
@@ -319,7 +331,29 @@ class Record:
         if peak is not None:
             meta["peak_gb"] = round(peak / 1e9, 3)
         self.meta = meta
-        self._write()
+        write(self.folder, meta)
+
+
+def claim(folder: Path) -> Callable[[], None]:
+    """A check for who goes on using the files of the run that is in `folder` now: it raises once they are another
+    run's, or those of a later save, or gone."""
+    key = read(folder).get("key")
+
+    def holds(where: Path) -> bool:
+        return is_run(where) and read(where).get("key") == key
+
+    def check() -> None:
+        if holds(folder):
+            return
+        kept = _beside(folder)
+        where = f"; it is in {kept} until the new run is saved" if holds(kept) else ""
+        raise SpecError(
+            f"{folder} no longer holds this run: the folder was written again, or removed, since this project was "
+            f"opened or loaded there{where}. Load the folder again to read what it holds now, and give runs that you "
+            "use side by side a folder each (run_dir=)"
+        )
+
+    return check
 
 
 # --------------------------------------------------------------------------- config/
@@ -487,7 +521,9 @@ def _replaceable(folder: Path, protect: tuple[Path, ...]) -> dict | None:
     except (OSError, ValueError):
         meta = {}
     pid = meta.get("pid") if meta.get("status") == "running" else None
-    if isinstance(pid, int) and pid != os.getpid() and alive(pid):  # one of this process is over, or was given up
+    # one of this process is over, or was given up; the process id alone does not tell: two containers may share it
+    given_up = pid == os.getpid() and meta.get("key") in _BEGUN
+    if isinstance(pid, int) and alive(pid) and not given_up:
         raise SpecError(
             f"{folder} is being written by a run that is still going (process {pid}); "
             "wait for it, or give this run another --name"

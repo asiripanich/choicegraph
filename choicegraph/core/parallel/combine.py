@@ -13,6 +13,7 @@ the summaries that the blocks could not add up read (`needed`).
 
 from __future__ import annotations
 
+import os
 import shutil
 from collections.abc import Sequence
 from pathlib import Path
@@ -152,9 +153,8 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
             runs.write_config(decl, folder)
         meta["name"] = job.name
         meta.update(job.warm.record())
-        meta["status"] = "checkpoint"  # the caller marks it finished once the run is whole
-        meta["saved_run"] = True  # until the project is loaded to work out its summaries
-        runs.write(folder, meta)
+        # read by the project loaded below, which works out the summaries: the run has no end yet
+        runs.write(folder, {**meta, "status": "running", "pid": os.getpid(), "saved_run": True})
         base = folder
         packages = job.request.packages or decl.packages
         sums = read_sums(declarations, packages, saves)
@@ -181,8 +181,6 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
         if looped is not None:
             told = resume.record(project)
             meta["state"].update(ran=project._ran, **{k: told[k] for k in ("reads", "settings", "constants")})
-        meta["saved_run"] = save_state
-        runs.write(folder, meta)
     del project
     if saving:
         for name in ("blocks", "shared", "passes", "tail"):
@@ -191,3 +189,5 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
             here = Layout(folder)
             shutil.rmtree(here.world, ignore_errors=True)
             drop_choices(here.log)
+        # last, when every file is there; the caller marks it finished
+        runs.write(folder, {**meta, "status": "checkpoint", "saved_run": save_state})
