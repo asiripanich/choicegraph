@@ -62,7 +62,7 @@ def _sample_case():
     Q[g.random(Q.shape) < 0.4] = 0  # unavailable alternatives
     Q[0] = 0  # no alternative at all: column 0, drawn once
     Q /= np.where(Q.sum(axis=1, keepdims=True) > 0, Q.sum(axis=1, keepdims=True), 1)
-    row = g.integers(0, len(Q), 2_000)  # many choosers share a row
+    row = g.integers(0, len(Q), 4_000)  # many choosers share a row
     k = np.where(row == 0, 1, g.integers(1, 13, len(row)))
     return Q, row, RandomStreams(1).step("s").uniform(np.arange(len(row)), 12), k
 
