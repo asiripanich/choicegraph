@@ -15,8 +15,8 @@ one names (its logsums, its sample, the models of its members) and the files the
 probabilities or of alternatives), and the Python modules it names (prepare: python, then:). For a python step: its
 module. For every step: the files its settings name, and a hash of the settings, which project.yaml's steps: may change.
 Recorded apart: in state.project the settings of the whole run (seed, method, options, inputs:, skims:), and in
-state.declared each package's entities.yaml. Not recorded: what is in the input data. The skim versions a run wrote that
-are gone or differ are warned about when the state is read (core.saved.state).
+state.declared each package's entities.yaml. Not recorded: what is in the input data. A skim store that is not the one
+the run read is warned about, and so are the skim versions a run wrote that are gone or differ (core.saved.state).
 
 Constants (constants.yaml, c.name) are recorded by value, not by file: for each step the constants its models read
 (a hash of each), and apart the constants the tables' formulas read (entities.yaml derived columns and checks),
@@ -33,6 +33,7 @@ which every step may depend on. So an edit to a constant marks only the steps th
 from __future__ import annotations
 
 import hashlib
+import warnings
 from collections.abc import Collection
 from dataclasses import asdict
 from pathlib import Path
@@ -216,7 +217,7 @@ def shown_as(models: Models, path: Path) -> str:
 
 def check(project: Project, saved: dict, folder: Path) -> None:
     """Refuse to carry on when what a saved step read has changed, or the steps before the stop
-    are not those the checkpoint holds. Raises SpecError naming each file and step."""
+    are not those the checkpoint holds. Raises SpecError naming each file and step; other skims are a warning."""
     if not saved or "plan" not in saved:
         raise SpecError(f"cannot resume {folder}: it was saved before runs recorded their plan; run it again")
     upto = project._upto[0] if project._upto is not None else len(project.plan)
@@ -270,4 +271,10 @@ def check(project: Project, saved: dict, folder: Path) -> None:
             f"cannot resume {folder}: what steps the checkpoint already ran read has changed:\n  "
             + "\n  ".join(lines)
             + "\nRun from an earlier checkpoint, or put it back. Files only later steps read may change."
+        )
+    if saved.get("skims") not in (None, project.world.skim_catalog.digest()):
+        warnings.warn(
+            f"{folder}: the skim store is not the one that the steps before the checkpoint read (it was changed or made "
+            "again), so the steps after it may read other skims",
+            stacklevel=4,  # who called resume
         )

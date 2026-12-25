@@ -1,6 +1,7 @@
 """The skims catalog: one store, named by project.yaml's skims:, and the versions written over it."""
 
 import os
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -199,3 +200,18 @@ def test_a_block_refuses_a_store_made_again_since_its_run_started(tmp_path):
         choicegraph.open(proj, options={"households": 10})  # another run of the project starts
     with pytest.raises(DataError, match="skim store changed while the run was going"):
         Project._resume(tmp_path / "shared", tmp_path / "other", team=team)
+
+
+def test_a_resume_says_that_the_skim_store_is_not_the_checkpoints(tmp_path):
+    pytest.importorskip("h5py")
+    proj, write = omx_project(tmp_path)
+    write(1.0, 0)
+    choicegraph.open(proj, options={"households": 30}).run_until("accessibility", save=tmp_path / "ck")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        choicegraph.resume(tmp_path / "ck")
+    write(2.0, 5)
+    with pytest.warns(UserWarning, match="converted again"):
+        choicegraph.open(proj, options={"households": 10})
+    with pytest.warns(UserWarning, match="ck: the skim store is not the one that the steps before the checkpoint read"):
+        choicegraph.resume(tmp_path / "ck")

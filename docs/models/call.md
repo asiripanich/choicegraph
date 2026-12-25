@@ -281,8 +281,8 @@ $ choicegraph run --from runs/ck --out runs/rest
   that is what a checkpoint is for. A run order or step list that changed before the
   checkpoint is refused too, and so is a setting of the whole run in `project.yaml`, such as `seed:`,
   `method:`, `options:`, `inputs:` or `skims:`, unless the command gave it.
-- **Not covered:** `entities.yaml`, and what is in the input data and the skim store. A skim version that the
-  run wrote and that is gone or differs is a warning, not a refusal.
+- **Not covered:** `entities.yaml`, and what is in the input data. A skim store that was changed or made again, and a
+  skim version that the run wrote and that is gone or differs, are a warning, not a refusal.
 - **What the run keeps** is up to `project.yaml` as it is now ([`save:`](../concepts/packages.md#what-a-run-keeps)),
   where the command did not say. A checkpoint itself always has its tables and choices, also with
   `save: {state: false}`.
