@@ -47,6 +47,8 @@ ANY_MAP = {"type": "object"}
 AS = {
     "type": ["string", "object"],
     "additionalProperties": {"type": ["string", "integer"]},
+    "minProperties": 1,
+    "maxProperties": 1,
     "description": "the column the choice is written to, or {column: alternative} for a yes/no flag",
 }
 CHUNK_MB = {

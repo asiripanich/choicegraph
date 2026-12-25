@@ -178,6 +178,10 @@ def test_project_yaml_adds_a_step_the_package_holds_and_does_not_list(tmp_path):
             ("[s]", {"s": f"python: steps.s\nreads: []\nwrites: []\n{key}: b\n"}, "pkg", f"{key}: is for model steps")
             for key in ("as", "link", "then")
         ),
+        *(
+            ("[m]", {"m": f"as: {{{columns}}}\nmodel: m\n"}, "pkg", f"as: makes one column .* this names {said}")
+            for columns, said in (("a: go, b: stay", "a, b"), ("", "none"))
+        ),
         ("[{model: models/m.yaml, choosers: b}]", {"m": "model: m\n"}, "pkg", "says who chooses, with unit:"),
         ("[s]", {"s": "with: {x: 1\nmodel: s\n"}, "pkg", r"models/s.yaml:\d+: not valid YAML"),
         ("[a, b]", {"a": "like: b\npython: s.a\n", "b": "like: a\npython: s.b\n"}, "pkg", "round in a circle"),

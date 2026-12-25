@@ -227,6 +227,11 @@ def _settings(s: dict, kind: str, where: str) -> dict:
     for k in ("kind", "as", "link", "then", "chunk_mb"):
         if k in s and kind != "model":
             raise SpecError(f"{where}: {k}: is for model steps")
+    if isinstance(s.get("as"), dict) and len(s["as"]) != 1:
+        raise SpecError(
+            f"{where}: as: makes one column of the choice, by its name or as {{column: alternative}}, and this names "
+            f"{', '.join(map(str, s['as'])) or 'none'}"
+        )
     if "chunk_mb" in s:
         s = {**s, "chunk_mb": chunk_mb(s["chunk_mb"], where)}
     if "with" in s and not isinstance(s["with"], dict):
