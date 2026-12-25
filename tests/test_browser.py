@@ -45,7 +45,9 @@ def page(browser):
     page = window.new_page()
     page.set_default_timeout(10 * SECONDS)
     wrong: list[str] = []
-    page.on("pageerror", lambda e: wrong.append(f"error: {e}"))
+    # what WebKit says of a question to our own server that a reload cuts off; one to another machine is seen below
+    cut_off = re.compile(r"/127\.0\.0\.1:\d+/api/\S+ due to access control checks\.$")
+    page.on("pageerror", lambda e: None if cut_off.search(str(e)) else wrong.append(f"error: {e}"))
     page.on("console", lambda m: wrong.append(f"console: {m.text} {m.location}") if m.type == "error" else None)
     page.on("request", lambda r: wrong.append(f"asked {r.url}") if urlsplit(r.url).hostname != "127.0.0.1" else None)
     yield page
