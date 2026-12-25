@@ -299,7 +299,7 @@ pass is a shared phase (`phase_work.SharedPass`, loop steps up to the last meeti
 once-step, and a child for the once-steps (`phase_work.OncePass`: adds the blocks' `sums/` shares, Msa average, `supply.assign`, returns the skim
 version records). `LoopState.row` (`core/steps/loop.py`) decides whether the demand has settled. Carried between passes: skim versions
 (`SkimCatalog.set_versions`, children never delete them), averaged matrices, the shared phase's shadow prices (`iteration_before` raises in a
-block), skipped households. After the last pass the steps after the loop run in blocks again and `combine.finish(looped=)` writes `log.loops`,
+block), what steps keep (`step.keep`: the once-a-pass steps' only), skipped households. After the last pass the steps after the loop run in blocks again and `combine.finish(looped=)` writes `log.loops`,
 demand, the merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` (the run in blocks equals the run of one
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
 

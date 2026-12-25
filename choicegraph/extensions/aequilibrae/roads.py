@@ -35,6 +35,11 @@ trips: adds traffic that the models do not make (trucks, cars from outside the r
 each period of periods:, for everyone and not for the sample, so scale: leaves them alone. They are read from the
 run's skims, usually a file of their own in the list of skims:, and are the same in every pass of a loop.
 
+In a loop, a pass goes on from the volumes the last one ended with (see start.py): AequilibraE starts with the part of
+the last trips that are still made on their roads, and the new trips on the paths that carried most. The first pass stops
+at 10 times the gap:, since the loop's averages leave its trips out, and the second starts from empty roads as a rule, since
+its trips are all new.
+
 The run folder's outputs/<package>/links.parquet holds each link's final time and volumes in vehicles (the volume over
 capacity counts each by its pce), and its distance when links: names one (`choicegraph compare` sums volume times
 distance and volume times time from it).
@@ -49,21 +54,27 @@ version (models read one version at a time, so road and transit skims come toget
           per_minute: 100              # the skims' units a minute (MTC's are hundredths); boardings are counts
 
 It reads transit_segments and walk_links (see transit.py). A piece of a line whose road_link names a link
-takes that link's time in the period plus the piece's delay; the others keep their minutes.
+takes that link's time in the period plus the piece's delay; the others keep their minutes. A period whose lines
+take the times they had when it was last skimmed, give or take skim_again: minutes, keeps its transit skims.
 """
 
 from __future__ import annotations
 
 import warnings
+import zlib
+from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
+from typing import NamedTuple
 
 import numpy as np
 import polars as pl
 
 from choicegraph.extend import DataError, OdMatrices, SpecError, StepContext
 
+from .start import Load, Start, assignment, cheapest, spread, still_there
 from .transit import (
+    Skimmed,
     check_skims,
     lines_and_walks,
     needs_aequilibrae,
@@ -76,6 +87,7 @@ from .transit import (
 MODES = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"  # AequilibraE's mode letters, one per class
 _SETTINGS = {"periods", "links", "bpr", "classes", "algorithm", "gap", "max_iterations", "cores"}
 _OPTIONAL = {"matrices", "scale", "transit"}
+FIRST_PASS = 10  # times gap: is near enough in the first pass of a loop
 
 
 @dataclass
@@ -139,37 +151,88 @@ class Loaded:
     volumes: dict[str, np.ndarray] = field(default_factory=dict)  # by class, vehicles
     gap: float = 0.0
     iterations: int = 0
+    loads: list[Load] = field(default_factory=list)  # what the volumes are a mean of (start.py)
 
 
 def equilibrium(
-    roads: Roads, classes: list[RoadClass], *, algorithm: str, gap: float, max_iterations: int, cores: int
+    roads: Roads,
+    classes: list[RoadClass],
+    *,
+    algorithm: str,
+    gap: float,
+    max_iterations: int,
+    cores: int,
+    start: Start | None = None,
 ) -> Loaded:
-    """Assign the classes together until no driver could save time on another path."""
+    """Assign the classes together until no driver could save time on another path. `start` has the volumes of the
+    classes that have trips."""
     n = len(roads.time)
     volumes = {c.name: np.zeros(n) for c in classes}
     driven = [c for c in classes if c.demand.sum() > 0]  # a class with no trips costs a path search each iteration
     if not driven:
         return Loaded(roads.time.copy(), volumes)
+    a = _aequilibrae(assignment(start), roads, driven, [c.demand for c in driven], algorithm)
+    out = a.execute(max_iterations=max_iterations, rgap=gap, cores=cores, log_specification=False)
+    for i, c in enumerate(driven):
+        volumes[c.name] = _by_link(out, i, n)
+    report = a.assignment.convergence_report
+    found = float(report["rgap"][-1]), int(report["iteration"][-1])
+    return Loaded(np.array(a.congested_time), volumes, *found, a.assignment.loads())
+
+
+def start_from(
+    roads: Roads, classes: list[RoadClass], last: Loaded, was: Callable[[str], np.ndarray], cores: int
+) -> Start | None:
+    """Volumes of the classes' trips to start their assignment from, near where it ends (start.py). `last` is the
+    equilibrium of other trips on the same roads, and was(class) are those trips. None when no part of them is left."""
+    driven = [c for c in classes if c.demand.sum() > 0]
+    part = (
+        min(still_there(was(c.name), c.demand) for c in driven) if driven else 0.0
+    )  # a class at a time: they are large
+    if part <= 0 or not last.loads:
+        return None
+    volumes = [part * last.volumes[c.name] for c in driven]
+    new = [np.maximum(c.demand - part * was(c.name), 0.0) for c in driven]
+    whole = sum(load.share for load in last.loads)
+    for load, found in zip(last.loads, _cheapest(roads, driven, new, last.loads, cores), strict=True):
+        for i, v in enumerate(found):
+            volumes[i] += load.share / whole * v
+    return Start(volumes, spread(part, last.loads))
+
+
+def _cheapest(
+    roads: Roads, classes: list[RoadClass], trips: list[np.ndarray], loads: list[Load], cores: int
+) -> list[list[np.ndarray]]:
+    """For each load, the vehicles on each link when each class's `trips` take the paths that are cheapest at its times."""
+    some = [i for i, t in enumerate(trips) if t.any()]
+    found = [[np.zeros(len(roads.time)) for _ in classes] for _ in loads]
+    if some:
+        made = cheapest([load.time for load in loads])
+        a = _aequilibrae(made, roads, [classes[i] for i in some], [trips[i] for i in some], "all-or-nothing")
+        a.execute(cores=cores, log_specification=False)
+        for each, volumes in zip(found, a.assignment.volumes, strict=True):
+            for i, v in zip(some, volumes, strict=True):
+                each[i] = v
+    return found
+
+
+def _aequilibrae(made, roads: Roads, classes: list[RoadClass], trips: list[np.ndarray], algorithm: str):
+    """AequilibraE's assignment of the classes' `trips`, together on the roads: `made`, its class, or one of start.py's."""
     from aequilibrae.matrix import AequilibraeMatrix
-    from aequilibrae.traffic import TrafficAssignment, TrafficClass
+    from aequilibrae.traffic import TrafficClass
     from aequilibrae.traffic.vdf import bpr
 
     loaded = []
-    for i, c in enumerate(driven):
+    for i, (c, t) in enumerate(zip(classes, trips, strict=True)):
         m = AequilibraeMatrix(index=roads.zones.astype(np.int64))
-        m[f"trips_{i}"] = c.demand.astype(np.float64)  # AequilibraE's names, so that any class name works
+        m[f"trips_{i}"] = t.astype(np.float64, copy=False)  # names of its own, so that any class name works
         loaded.append(
             TrafficClass(
-                name=f"class_{i}",
-                mode=MODES[i],
-                cost="free_time",
-                demand=m,
-                pce=c.pce,
-                fixed_cost_field=f"fixed_{i}",
+                name=f"class_{i}", mode=MODES[i], cost="free_time", demand=m, pce=c.pce, fixed_cost_field=f"fixed_{i}"
             )
         )
-    a = TrafficAssignment(
-        network=roads.network(driven),
+    return made(
+        network=roads.network(classes),
         classes=loaded,
         time_field="free_time",
         capacity_field="capacity",
@@ -177,11 +240,11 @@ def equilibrium(
         name_mapping={"alpha": "alpha", "beta": "beta"},
         algorithm=algorithm,
     )
-    out = a.execute(max_iterations=max_iterations, rgap=gap, cores=cores, log_specification=False)
-    for i, c in enumerate(driven):
-        volumes[c.name] = out[f"trips_{i}_ab"].reindex(np.arange(1, n + 1), fill_value=0.0).to_numpy(np.float64)
-    report = a.assignment.convergence_report
-    return Loaded(np.array(a.congested_time), volumes, float(report["rgap"][-1]), int(report["iteration"][-1]))
+
+
+def _by_link(out, i: int, n: int) -> np.ndarray:
+    """The vehicles of the i-th class on each link, from AequilibraE's table."""
+    return out[f"trips_{i}_ab"].reindex(np.arange(1, n + 1), fill_value=0.0).to_numpy(np.float64)
 
 
 def skim(roads: Roads, cls: RoadClass, time: np.ndarray, sums: dict[str, np.ndarray], cores: int) -> dict:
@@ -211,6 +274,11 @@ class _Links:
     table: pl.DataFrame
     opts: dict
     where: str  # what a message starts with
+    given: dict[tuple[str, str], list[int]] = field(default_factory=dict)  # a checksum of each matrix of trips: read
+
+    def mark(self) -> int:
+        """A checksum of the table."""
+        return zlib.crc32(np.ascontiguousarray(self.table.hash_rows().to_numpy()).data)
 
     def column(self, name, what: str) -> np.ndarray:
         """A column of links, or one number for them all."""
@@ -234,33 +302,58 @@ class _Links:
         return Roads(a, b, time, capacity, alpha, beta, zones)
 
     def classes(self, step: StepContext, period: str, demand: OdMatrices | None, n_zones: int) -> list[RoadClass]:
-        """The classes in the period, with their trips (none without demand): those of the matrices the run summed,
-        times scale:, and those that trips: names in the skims, as they are."""
-        out, scale = [], float(self.opts["scale"])
-        for name, c in self.opts["classes"].items():
-            trips = None if demand is None else demand.get((name, period))
-            trips = np.zeros((n_zones, n_zones)) if trips is None else trips * scale
-            for matrix in c["trips"] if demand is not None else ():
-                if step.skims.whole.has(matrix, ""):  # it would be loaded once in each period
-                    raise DataError(
-                        f"{self.where}: class {name}: trips: {matrix} has no period; give {matrix}__{period}"
-                    )
-                more = np.asarray(step.skims.whole.matrix(matrix, period), np.float64)
-                if not (np.isfinite(more).all() and more.min() >= 0):
-                    raise DataError(
-                        f"{self.where}: class {name}: trips: {matrix} has cells below 0 or missing in {period}"
-                    )
-                trips += more
-            out.append(
-                RoadClass(
-                    name,
-                    trips,
-                    self.column(_for(c.get("cost", 0), period), f"{name} cost"),
-                    self.column(_for(c.get("closed", 0), period), f"{name} closed") > 0,
-                    float(c.get("pce", 1)),
-                )
+        """The classes in the period, with their trips (none without demand)."""
+        return [
+            RoadClass(
+                name,
+                np.zeros((n_zones, n_zones)) if demand is None else self.trips(step, name, period, demand),
+                self.column(_for(c.get("cost", 0), period), f"{name} cost"),
+                self.column(_for(c.get("closed", 0), period), f"{name} closed") > 0,
+                float(c.get("pce", 1)),
             )
-        return out
+            for name, c in self.opts["classes"].items()
+        ]
+
+    def trips(self, step: StepContext, name: str, period: str, demand: OdMatrices) -> np.ndarray:
+        """A class's vehicles in the period: those of the matrices the run summed, times scale:, and those that trips:
+        names in the skims, as they are."""
+        summed, n = demand.get((name, period)), len(demand.zone_ids)
+        trips = np.zeros((n, n)) if summed is None else summed * float(self.opts["scale"])
+        marks = []
+        for matrix in self.opts["classes"][name]["trips"]:
+            if step.skims.whole.has(matrix, ""):  # it would be loaded once in each period
+                raise DataError(f"{self.where}: class {name}: trips: {matrix} has no period; give {matrix}__{period}")
+            more = np.asarray(step.skims.whole.matrix(matrix, period), np.float64)
+            if not (np.isfinite(more).all() and more.min() >= 0):
+                raise DataError(f"{self.where}: class {name}: trips: {matrix} has cells below 0 or missing in {period}")
+            trips += more
+            if (name, period) not in self.given:
+                marks.append(zlib.crc32(np.ascontiguousarray(more).data))
+        self.given.setdefault((name, period), marks)
+        return trips
+
+
+class _Last(NamedTuple):
+    """What the step keeps of a pass of the loop, for the next one to start from."""
+
+    links: int  # a checksum of their table
+    given: dict[tuple[str, str], list[int]]
+    demand: OdMatrices
+    loaded: dict[str, Loaded]  # by period
+
+    def start(
+        self, step: StepContext, period: str, links: _Links, roads: Roads, classes: list[RoadClass]
+    ) -> Start | None:
+        """Where to start the period's assignment; None when the roads are others now, or the trips of trips: (a step of
+        the loop may write them). None for msa too, whose second iteration takes half of any start away."""
+        same = all(self.given[name, period] == links.given[name, period] for name in links.opts["classes"])
+        if not same or links.mark() != self.links or links.opts["algorithm"] == "msa":
+            return None
+
+        def was(name: str) -> np.ndarray:
+            return links.trips(step, name, period, self.demand)
+
+        return start_from(roads, classes, self.loaded[period], was, links.opts["cores"])
 
 
 def assign_roads(step: StepContext) -> None:
@@ -272,13 +365,17 @@ def assign_roads(step: StepContext) -> None:
     if not links.table.height:
         raise DataError(f"{where}: the links table is empty")
     demand = _demand(step, opts, where) if "matrices" in opts else None
-    run = {k: opts[k] for k in ("algorithm", "max_iterations", "cores")} | {"gap": float(opts["gap"])}
+    gap = float(opts["gap"]) * (FIRST_PASS if step.goes_on else 1)
+    run = {k: opts[k] for k in ("algorithm", "max_iterations", "cores")} | {"gap": gap}
+    keeps = bool(demand is not None and step.loop and step.team.alone)
+    last: _Last | None = step.kept() if keeps else None
     zones = skim_zones(step, where)
     distance = links.column(opts["links"]["distance"], "distance") if "distance" in opts["links"] else None
     transit = opts.get("transit")
     if transit is not None:
         lines = lines_and_walks(step, where, list(opts["periods"]), transit["walk"], zones.astype(np.int64))
-    flows, results = [], []
+        before = Skimmed(step, transit, lines)
+    flows, results = [], {}
     written = transit is not None or any(c["skims"] for c in opts["classes"].values())
     # a version with no skims would hide the last one, which has the loop's road times
     with step.write_skims() if written else nullcontext() as w:
@@ -289,14 +386,15 @@ def assign_roads(step: StepContext) -> None:
                 if not (values > 0).all():
                     raise DataError(f"{where}: {what}: {int((~(values > 0)).sum())} links are not above 0")
             classes = links.classes(step, period, demand, len(zones))
-            done = equilibrium(roads, classes, **run)
+            start = None if last is None else last.start(step, period, links, roads, classes)
+            done = equilibrium(roads, classes, **run, start=start)
             if done.gap > run["gap"]:
                 warnings.warn(
                     f"{where}: {period}: the assignment stopped after {done.iterations} iterations at a gap of "
                     f"{done.gap:.1e}, above gap: {run['gap']:.1e}; raise max_iterations:",
                     stacklevel=2,
                 )
-            results.append(done)
+            results[period] = done
             flows.append(_flows(links.table, period, roads, classes, done, distance))
             for c in classes:
                 names = opts["classes"][c.name]["skims"]
@@ -310,21 +408,29 @@ def assign_roads(step: StepContext) -> None:
             if transit is not None:  # the lines on the roads as assigned: a bus on a road takes its time
                 segments, near = lines
                 timed = with_road_times(segments, links.table["link_id"].to_numpy(), done.time, where)
+                assert w is not None
+                if before.keeps(timed, period):
+                    for skim_name in transit_skim_names(opts):
+                        w.add(skim_name, period, before.skim(skim_name, period))
+                    continue
                 skims = skim_transit(timed, period, near, zones.astype(np.int64), transit, int(opts["cores"]))
                 for name, found in skims:
                     for measure, names in transit["classes"][name]["skims"].items():  # written as each is found
                         m = found[measure] * (1.0 if measure == "boardings" else float(transit["per_minute"]))
-                        assert w is not None
                         for skim_name in skim_names(names):
                             w.add(skim_name, period, m)
+    if transit is not None:
+        before.save()
     if demand is None:
         return
     out = pl.concat(flows)
     out.write_parquet(step.outputs / "links.parquet")
     if step.loop:
+        if keeps:
+            step.keep(_Last(links.mark(), links.given, demand, results))
         step.report(
-            gap=max(r.gap for r in results),
-            assignment_iterations=max(r.iterations for r in results),
+            gap=max(r.gap for r in results.values()),
+            assignment_iterations=max(r.iterations for r in results.values()),
             vehicle_hours=float((out["volume"] * out["time"]).sum()) / 60,
         )
 

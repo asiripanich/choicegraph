@@ -146,6 +146,7 @@ def make_tours(step):
 | `step.write_skims()` | a new [skim version](../skims.md#skim-versions), which the steps after this one read |
 | `step.matrices(name)` | the trip matrices an `od_matrices` step summed (see [loops](loops.md)) |
 | `step.loop`, `step.report(...)` | the name of the [loop](loops.md) the step runs in (`None` outside one), and numbers for the iteration's row of `log.loops` |
+| `step.keep(value)`, `step.kept()`, `step.goes_on` | something the step keeps for its next pass of the loop, what it kept in the last one, and whether this is the first pass of a loop that may run more ([a Python step in a loop](loops.md#a-python-step-in-a-loop)) |
 
 ### Keys of new rows
 

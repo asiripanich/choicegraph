@@ -38,10 +38,13 @@ street); the others keep their minutes.
 
 from __future__ import annotations
 
+import json
 import os
 import warnings
+import zlib
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -407,6 +410,8 @@ def _best_strategy(graph: Graph, how: Riding, usable: np.ndarray, measures: list
         on_type = mine["type"].is_in(ts).fill_null(False)
         fields[f"ride_{i}"] = np.where((kind == "ride") & on_type, minutes, 0.0)
         fields[f"board_{i}"] = (kind.is_in(BOARD) & on_type).cast(pl.Float64).to_numpy()
+    if not measures:  # only who takes which lines: each sum takes time to find
+        fields = {k: v for k, v in fields.items() if k in ("trav_time", "boards", "board_key")}
     shape = (len(graph.zones),) * 2
     found = {m: np.zeros(shape) for m in measures}
     out = _Strategy(found, np.zeros(shape, bool), np.full(shape, np.inf), np.zeros(shape))
@@ -417,6 +422,13 @@ def _best_strategy(graph: Graph, how: Riding, usable: np.ndarray, measures: list
     _, got = _strategies(mine, fields, z, ends, np.zeros((len(z), len(z))), cores)
     ok = np.isfinite(got["trav_time"]) & (got["boards"] > 0)
     np.fill_diagonal(ok, False)
+    idx = np.ix_(present, present)
+    out.ok[idx] = ok
+    out.felt[idx] = np.where(ok, got["trav_time"], np.inf)
+    if how.key:
+        out.key_boards[idx] = np.where(ok, got["board_key"], 0.0)
+    if not measures:
+        return out
     walked = got["acc"] + got["egr"] + got["xwalk"]
     weight = float(how.perceived.get("wait", 1))
     waited = np.clip(got["trav_time"] - got["felt"], 0.0, None) / weight  # the time skim counts the waits too
@@ -436,15 +448,10 @@ def _best_strategy(graph: Graph, how: Riding, usable: np.ndarray, measures: list
     }
     for i, measure in enumerate(on):  # only where enough riders board those lines (ride_share)
         value[measure] = np.where(got[f"board_{i}"] >= how.ride_share, got[f"ride_{i}"], 0.0)
-    idx = np.ix_(present, present)
     for measure in measures:
         block = np.zeros_like(got["trav_time"])
         block[ok] = value[measure][ok]
         out.measures[measure][idx] = block
-    out.ok[idx] = ok
-    out.felt[idx] = np.where(ok, got["trav_time"], np.inf)
-    if how.key:
-        out.key_boards[idx] = np.where(ok, got["board_key"], 0.0)
     return out
 
 
@@ -531,6 +538,60 @@ def skim_transit(
     graph = transit_graph(segments, period, near, zones, float(settings["wait"]))
     for name, c in settings["classes"].items():
         yield name, transit_skims(graph, riding(settings, name), list(c["skims"]), cores)[0]
+
+
+class Skimmed:
+    """The minutes of the lines that this run's last skim version was made with, for a period to keep its skims.
+
+    Skimming the lines takes most of a pass. Their skims change with the minutes of the buses on the roads alone, and those
+    hardly change in the quiet periods and in a loop's later passes: `skim_again` is how many minutes a line may gain or lose
+    first. The minutes are kept beside the skims, in their version's folder, and stay those that the skims were made with
+    for as long as the skims are kept, so small changes can't add up. A scenario that starts from the skims of its base run
+    makes its own first, so that `compare` finds a change that is smaller than `skim_again`."""
+
+    FILE = "lines.npz"
+
+    def __init__(self, step: StepContext, settings: dict, lines: tuple[pl.DataFrame, Walks]):
+        self._step, (segments, near) = step, lines
+        settings = dict(settings)
+        self._may_change = float(settings.pop("skim_again"))
+        self._line = segments["line"].rank("dense").to_numpy() - 1
+        mark = zlib.crc32(json.dumps(settings, sort_keys=True).encode())
+        walked = [a for part in (near.access, near.egress, near.transfer) for a in part]
+        for a in (segments.hash_rows().to_numpy(), *walked):
+            mark = zlib.crc32(np.ascontiguousarray(a).data, mark)
+        self._made_with = mark
+        self._minutes: dict[str, np.ndarray] = {}
+        self._last: dict[str, np.ndarray] = {}
+        versions = step.world.skim_catalog.versions()
+        if versions and (versions[-1].folder / self.FILE).exists():
+            with np.load(versions[-1].folder / self.FILE) as f:
+                if f["of"].tolist() == self._of(versions[-1].folder):
+                    self._last = {k: f[k] for k in f.files if k != "of"}
+                    self._skims = versions[-1].store
+
+    def _of(self, folder: Path) -> list[str]:
+        """What the minutes in the folder belong to: the lines and settings, and the folder itself, which is another one
+        when a scenario takes over the skims of its base run."""
+        return [str(self._made_with), str(folder.resolve())]
+
+    def keeps(self, timed: pl.DataFrame, period: str) -> bool:
+        """Whether the last version's skims of the period are near enough for the lines with these minutes."""
+        runs = (timed[f"headway_{period}"] > 0).to_numpy()
+        now, was = np.where(runs, timed["minutes"].to_numpy(), 0.0), self._last.get(period)
+        if was is None or np.bincount(self._line, np.abs(now - was)).max(initial=0.0) > self._may_change:
+            self._minutes[period] = now
+            return False
+        self._minutes[period] = was
+        return True
+
+    def skim(self, name: str, period: str) -> np.ndarray:
+        return np.asarray(self._skims.matrix(name, period))
+
+    def save(self) -> None:
+        """Keep the minutes beside the version that the step has just written."""
+        folder = self._step.world.skim_catalog.versions()[-1].folder
+        np.savez(folder / self.FILE, of=self._of(folder), **self._minutes)  # type: ignore[arg-type]  # numpy's flags
 
 
 def assign_transit(step: StepContext) -> None:
@@ -634,7 +695,7 @@ def check(where: str, opts: dict) -> dict:
 
 
 _SKIM_SETTINGS = {"classes", "walk"}
-_SKIM_OPTIONAL = {*_DEFAULTS, "per_minute", "perceived"}
+_SKIM_OPTIONAL = {*_DEFAULTS, "per_minute", "perceived", "skim_again"}
 
 
 def check_skims(where: str, opts) -> dict:
@@ -647,7 +708,9 @@ def check_skims(where: str, opts) -> dict:
         raise SpecError(f"{where}: transit: needs {missing or 'nothing more'} and has unknown keys {unknown or 'none'}")
     if "per_minute" in opts and not (_number(opts["per_minute"]) and opts["per_minute"] > 0):
         raise SpecError(f"{where}: transit: per_minute: is a number above 0 (100 for MTC's hundredths of a minute)")
-    return {"per_minute": 1.0, **_check_common(f"{where} transit:", opts, skims=True)}
+    if "skim_again" in opts and not (_number(opts["skim_again"]) and opts["skim_again"] >= 0):
+        raise SpecError(f"{where}: transit: skim_again: is minutes, 0 or more")
+    return {"per_minute": 1.0, "skim_again": 0.0, **_check_common(f"{where} transit:", opts, skims=True)}
 
 
 def _check_common(where: str, opts: dict, skims: bool) -> dict:

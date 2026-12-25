@@ -56,6 +56,17 @@ The first run after the update compiles the kernels once more.
 - `examples/mtc_region/build.py --other-traffic` puts trucks, commercial vehicles, cars from outside the region, ride hail and taxis on
   the roads, and [a new page](docs/bay-area-counts.md) sets the whole Bay Area beside the traffic counts of 2015.
 
+### Roads and transit in a loop
+
+- Each road assignment starts from the volumes that the last pass ended with, and AequilibraE goes on from there. The first pass, whose
+  trips the second replaces, stops at 10 times `gap:`.
+- `skim_again:` under `transit:` keeps a period's transit skims until some line on the roads takes this many minutes more or less than
+  when they were made. The MTC examples set it to 1.
+- `aequilibrae.transit_assign` finds only what it needs when a class has `key:` lines.
+- The `aequilibrae` extra takes AequilibraE 2.0 only, not a later 2.x, until the start has been tried with it.
+- For steps: `step.keep(value)` keeps something for the step's next pass of a loop, `step.kept()` gives it back, and `step.goes_on` says
+  whether this is the first pass of a loop that may run more.
+
 ### Added
 
 - Targets: `targets:` in a package's `models/summaries.yaml` gives a summary the values it should have (a CSV with
