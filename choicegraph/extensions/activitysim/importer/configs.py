@@ -146,6 +146,10 @@ def extension_yaml(name: str) -> dict:
 
 # ActivitySim reads its csv files with pandas' comment="#": a # outside quotes ends its line
 _COMMENT = re.compile(r'(^#[^\r\n]*|(?:^|,)"(?:[^"]|"")*")|#[^\r\n]*', re.MULTILINE)
+# what pandas reads as a blank
+_BLANK = set(
+    ",#N/A,#N/A N/A,#NA,-1.#IND,-1.#QNAN,-NaN,-nan,1.#IND,1.#QNAN,<NA>,N/A,NA,NULL,NaN,None,n/a,nan,null".split(",")
+)
 
 
 def csv_text(path: str | Path) -> str:
@@ -171,7 +175,8 @@ def cut_rows(path: Path) -> list[str]:
 
 
 def read_table(path: str | Path, *needs: str) -> pl.DataFrame:
-    """A csv file of the configs with each cell as a text, an empty one None. needs: the columns that it must have."""
+    """A csv file of the configs with each cell as a text, and None for a blank, which NA is too, as in pandas. needs:
+    the columns that it must have."""
     text = re.sub(r"^#.*", "", csv_text(path), flags=re.MULTILINE)
     rows = [row for row in csv.reader(io.StringIO(text, newline="")) if len(row) > 1 or "".join(row).strip()]
     if not rows:
@@ -181,7 +186,7 @@ def read_table(path: str | Path, *needs: str) -> pl.DataFrame:
     names = [f"{name}{twice[i]}" if name else f"Unnamed: {i}" for i, name in enumerate(first)]
     if lost := [name for name in needs if name not in names]:
         raise ImportError_(f"{Path(path).name} has no column {', '.join(lost)}")
-    cells = [[cell or None for cell in [*row, *[""] * len(names)][: len(names)]] for row in rows]
+    cells = [[None if cell in _BLANK else cell for cell in [*row, *[""] * len(names)][: len(names)]] for row in rows]
     return pl.DataFrame(cells, schema=dict.fromkeys(names, pl.String), orient="row")
 
 

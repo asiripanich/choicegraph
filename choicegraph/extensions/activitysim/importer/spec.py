@@ -192,11 +192,10 @@ def import_spec(
     `value` when every alternative reads the same coefficient, else a column per
     alternative and `p.name[alt]`.
     """
-    label_col, *others = sheet.columns
-    if "Coefficient" in others:
-        column_of = {"alt": "Coefficient"}
-    else:
-        column_of = {a: a for a in alternatives or [c for c in others if c not in ("Description", "Expression")]}
+    label_col = "Label" if "Label" in sheet.columns else sheet.columns[0]
+    columns = [c for c in sheet.columns if c not in (label_col, "Description", "Expression")]
+    one = next((c for c in columns if c.lower() == "coefficient"), None)  # the column of an interaction spec
+    column_of = {"alt": one} if one else {a: a for a in alternatives or columns}
     alts = list(column_of)
     derived = derived or {}
     translator = Translator(
@@ -213,6 +212,8 @@ def import_spec(
     unavailable: list[Unavailable] = []
     skipped = []
     remarks: list[tuple[str, str]] = []
+    if any(a.startswith("Unnamed: ") for a in alts):
+        remarks.append(("the header", "a column without a name is one more alternative, as it is in ActivitySim"))
     rows = 0
     for r in sheet.iter_rows(named=True):
         label, expr = ((r.get(c) or "").strip() for c in (label_col, "Expression"))
@@ -251,7 +252,7 @@ def import_spec(
         if row:
             data.append((label, tree, row))
 
-    listed = alts if not ("Coefficient" in others or alternatives_from) else []
+    listed = alts if not (one or alternatives_from) else []
     key = coefs.segment.split(".")[1] if coefs.segment else None  # the name the coefficients index by
     if key in derived:
         key = coefs.segment
@@ -334,9 +335,10 @@ def _nests(top: dict, coefs: Coefficients) -> tuple[dict[str, list[str]], list[d
 
 
 def _cell(text: str) -> tuple[str | float, float]:
-    """The coefficient, a name or a number, that a spec's cell gives, and the factor in front of it: "2 * coef_x"."""
-    if m := re.match(r"^([-+]?\d*\.?\d+)\s*\*\s*([A-Za-z_]\w*)$", text):
-        factor = float(m[1])
+    """The coefficient, a name or a number, that a spec's cell gives, and the factor in front of it: "2 * coef_x", or
+    "-coef_x"."""
+    if m := re.match(r"^(?:([-+]?\d*\.?\d+)\s*\*|-)\s*([A-Za-z_]\w*)$", text):
+        factor = float(m[1] or -1)
         return m[2], int(factor) if factor.is_integer() else factor
     try:
         return float(text), 1

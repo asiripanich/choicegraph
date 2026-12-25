@@ -287,6 +287,19 @@ def test_a_csv_of_the_configs_is_read_as_pandas_reads_it(tmp_path):
         read_table(tmp_path / "s.csv", "Target")
 
 
+def test_a_spec_with_its_columns_in_another_order_and_odd_cells(tmp_path):
+    """The label second, a blank written as NA, a minus before a coefficient, and a comma too many in the header."""
+    csv = tmp_path / "s.csv"
+    csv.write_text("Description,Label,Expression,car,bus,\n,util_x,time,-coef_ivt,NA,\n,util_y,cars,nan,0.5,\n")
+    got = imp.import_spec(read_table(csv), _coefficients(COEFS), model="m", unit="tours")
+    assert got.yaml["alternatives"] == ["car", "bus", "Unnamed: 5"]  # so has ActivitySim, with a utility of 0
+    assert got.yaml["utilities"] == ["p.coef_ivt[alt] * (-1 * chooser.time)", "p.y[alt] * chooser.cars"]
+    assert got.remarks == [("the header", "a column without a name is one more alternative, as it is in ActivitySim")]
+    csv.write_text("Label,Expression,coefficient\nutil_x,time,coef_ivt\n")  # an interaction spec, in lower case
+    got = imp.import_spec(read_table(csv), _coefficients(COEFS), model="m", unit="tours")
+    assert got.yaml["alternatives"] == ["alt"] and got.yaml["utilities"] == ["p.coef_ivt * chooser.time"]
+
+
 def test_a_preprocessor_identity_row_is_not_a_column(tmp_path):
     (tmp_path / "p.csv").write_text("Description,Target,Expression\nsame,ptype,df.ptype\nnew,old,df.age >= 65\n")
     made = imp.import_preprocessor(expression_rows(tmp_path / "p.csv"), Translator({}))
