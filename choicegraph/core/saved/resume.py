@@ -86,6 +86,7 @@ def settings_of(decl: ProjectDecl, given: Collection[str] = ()) -> dict[str, str
         path = decl.adapter_root(code) / code.partition(":")[0]
         if path.is_file():
             out[path.name] = _hash(path.read_bytes())
+    out |= {"skims: times:": str(decl.scaling)} if decl.scaling is not None else {}
     return {**out, "skims:": _hash(str(decl.skims).encode())}
 
 

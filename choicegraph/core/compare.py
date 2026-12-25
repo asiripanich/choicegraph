@@ -288,6 +288,7 @@ def edited_between(a: Side, b: Side) -> list[str]:
     # an option, the sample and the seed have a line of their own
     said = {"seed", *(k for s in (a, b) for k in s.meta.get("options") or {})}
     said |= {f"inputs: {table}" for s in own for table in s.inputs} | {"skims:" for s in own if s.skims is not None}
+    said |= {"skims: times:" for s in own if s.skims is not None or s.scaling is not None}
     out += [k for k in _unlike(was["project"], now["project"]) if k not in said]
     return list(dict.fromkeys(out))
 

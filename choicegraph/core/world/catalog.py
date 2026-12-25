@@ -6,6 +6,13 @@ project.yaml's `skims:` names one skim store (a run is one year, so there is one
     skims: skims/base                               # a store that is made already
     skims: {store: base, omx: [am.omx, md.omx]}     # several OMX files, converted to one store
 
+    skims:                                          # some skims read times a number, every period of them
+      store: base
+      times: {"*_FAR": 1.2, "SOV_BTOLL|HOV2_BTOLL": 1.1}   # * any text, a|b either; names without their period
+
+times: is mostly a scenario's, where it may stand alone: the store is then the project's own, mapped as it is and
+shared with every other run (`Scaling`).
+
 With zones at two levels (docs/two-zone.md), store: holds the skims between large zones
 and small_zones: the folder with the small zones and the skims between pairs of them.
 
@@ -26,20 +33,83 @@ final one and the one before it).
 
 from __future__ import annotations
 
+import json
+import math
+import re
 import shutil
 import warnings
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
 import numpy as np
 
+from ..._near import closest
 from ...data import Skims
 from ...errors import DataError, SpecError
 
 # settings of local.yaml that a run takes as options, each with a flag of its own (--skims-dir)
 INPUTS_OPTION = "inputs_dir"  # the folder of the input files
 SKIMS_OPTION = "skims_dir"  # the folder of the skim stores
+
+
+@dataclass(frozen=True)
+class Scaling:
+    """`times:` of skims:, the numbers that some skims are read times."""
+
+    factors: dict[str, float]  # a pattern of skim names -> the number, in the patterns' order
+    where: str  # the file that says so, for messages
+
+    def __str__(self) -> str:
+        return json.dumps(self.factors)
+
+    def of(self, names: Collection[str]) -> dict[str, float]:
+        """{skim: its number}, for those of these skims that a pattern fits."""
+        problems = self.problems(names)
+        if problems:
+            raise SpecError("\n".join(problems))
+        return {name: factor for pattern, factor in self.factors.items() for name in _fits(pattern, names)}
+
+    def problems(self, names: Collection[str]) -> list[str]:
+        """What is wrong with the patterns, for a store that holds these skims."""
+        out, taken = [], dict[str, str]()  # skim -> the pattern that fits it
+        for pattern in self.factors:
+            for part in pattern.split("|"):
+                if not _fits(part, names):
+                    some = f"; the store has {', '.join(sorted(names)[:3])}, ..."
+                    out.append(self._about(part, f"fits no skim{closest(part.replace('*', ''), sorted(names), some)}"))
+            twice = {taken[n]: n for n in _fits(pattern, names) if n in taken}
+            out += [
+                self._about(pattern, f"fits {n}, and so does {other!r}: a skim takes one number")
+                for other, n in twice.items()
+            ]
+            taken |= dict.fromkeys(_fits(pattern, names), pattern)
+        return out
+
+    def written(self, names: Iterable[str], step: str) -> list[str]:
+        """What is wrong with the patterns that fit one of these skims, which a step of the run writes."""
+        return [
+            self._about(
+                pattern, f"fits {name}, which the step {step} writes: only a skim that no step writes can be scaled"
+            )
+            for pattern in self.factors
+            for name in _fits(pattern, names)[:1]
+        ]
+
+    def _about(self, pattern: str, says: str) -> str:
+        return f"{self.where}: skims: times: {pattern!r} {says}"
+
+
+def _fits(pattern: str, names: Iterable[str]) -> list[str]:
+    """The names that a pattern fits, sorted: * is any text, a|b either."""
+    either = "|".join(".*".join(map(re.escape, part.split("*"))) for part in pattern.split("|"))
+    return sorted(n for n in names if re.fullmatch(either, n))
+
+
+def held_skims(folders: Iterable[Path]) -> set[str]:
+    """The names of the skims in these stores and small zones folders, from their manifests alone."""
+    return {e["name"] for f in folders for e in json.loads((f / "manifest.json").read_text())["matrices"]}
 
 
 @dataclass
@@ -51,6 +121,7 @@ class SkimSource:
     skims: Skims | None = None  # in-memory skims, or the store once opened
     digest: str | None = None  # the store's digest, once read
     small_zones: Path | None = None  # two zone levels: the small zones laid over the store
+    scaling: Scaling | None = None  # the skims to read times a number
 
     def open(self) -> Skims:
         if self.skims is None:
@@ -62,11 +133,13 @@ class SkimSource:
                 if not self.omx:
                     raise DataError(f"skims: {self.store} is not a skim store (no manifest.json) and names no omx:")
                 make_store(self.store, self.omx)
-            self.skims = SkimStore(self.store)
+            folders = [self.store] if self.small_zones is None else [self.store, self.small_zones]
+            times = {} if self.scaling is None else self.scaling.of(held_skims(folders))
+            self.skims = SkimStore(self.store, times=times)
             if self.small_zones is not None:
                 from ...twozone import SmallZones, TwoZoneSkims
 
-                self.skims = TwoZoneSkims(self.skims, SmallZones.open(self.small_zones))
+                self.skims = TwoZoneSkims(self.skims, SmallZones.open(self.small_zones, times))
         return self.skims
 
     def built(self) -> bool:
@@ -88,7 +161,8 @@ class SkimSource:
             make_store(self.store, self.omx, again=True)
 
     def describe(self) -> tuple[str, str | None]:
-        """(store, digest) for the choice log; in-memory skims have no digest."""
+        """(store, digest) for the choice log; in-memory skims have no digest. The digest of skims read times a number
+        ends with the numbers, as they are not those of the store."""
         if self.store is None:
             return "in memory", None
         if self.digest is None:
@@ -98,6 +172,8 @@ class SkimSource:
             self.digest = store_digest(self.store)
             if self.small_zones is not None:
                 self.digest += "+" + store_digest(self.small_zones)
+            if self.scaling is not None:
+                self.digest += f" times {self.scaling}"
         return str(self.store) if self.small_zones is None else f"{self.store}+{self.small_zones}", self.digest
 
 
@@ -266,6 +342,20 @@ class SkimCatalog:
 Entry = tuple[str, list[str], str | None]
 
 
+def take_scaling(raw, where: str) -> tuple[object, Scaling | None]:
+    """skims: as written, in two: without its times:, None when it holds nothing else, and what times: says."""
+    if not isinstance(raw, dict) or "times" not in raw:
+        return raw, None
+    times = raw["times"]
+    if not isinstance(times, dict) or not times:
+        raise SpecError(f'{where}: skims: times: maps skim names to a number, as {{"*_FAR": 1.2}}')
+    for pattern, number in times.items():
+        if isinstance(number, bool) or not isinstance(number, (int, float)) or not 0 <= number < math.inf:
+            raise SpecError(f"{where}: skims: times: {pattern}: a number of 0 or more, not {number!r}")
+    factors = {str(pattern): float(times[pattern]) for pattern in sorted(times, key=str)}
+    return {k: v for k, v in raw.items() if k != "times"} or None, Scaling(factors, where)
+
+
 def parse_catalog(raw, where: str) -> Entry | None:
     """project.yaml's skims: as its one entry, or None when it names none."""
     if raw is None:
@@ -283,7 +373,7 @@ def _entry(entry, where: str) -> Entry:
     if isinstance(entry, dict):
         unknown = set(entry) - {"store", "omx", "small_zones"}
         if unknown:
-            raise SpecError(f"{where} has unknown keys {sorted(unknown)}; allowed: store, omx, small_zones")
+            raise SpecError(f"{where} has unknown keys {sorted(unknown)}; allowed: store, omx, small_zones, times")
         if not isinstance(entry.get("store"), str):
             raise SpecError(f"{where}: store: names the skim store folder")
         omx = entry.get("omx") or []
@@ -313,12 +403,12 @@ def store_folders(entry: Entry | None, root: Path, options: dict) -> list[Path]:
     return [skims_folder(root, options) / f for f in (entry[0], entry[2]) if f is not None] if entry else []
 
 
-def build_catalog(entry: Entry | None, root: Path, options: dict) -> SkimCatalog:
+def build_catalog(entry: Entry | None, root: Path, options: dict, scaling: Scaling | None = None) -> SkimCatalog:
     """The run's skims, with nothing opened yet."""
     cat = SkimCatalog()
     if entry is not None:
         store, *small = store_folders(entry, root, options)
         source = SkimSource(store, [inputs_folder(root, options) / f for f in entry[1]])
-        source.small_zones = small[0] if small else None
+        source.small_zones, source.scaling = small[0] if small else None, scaling
         cat.add(source)
     return cat

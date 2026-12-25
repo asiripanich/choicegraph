@@ -8,7 +8,8 @@
       tour_mode_choice: dearer_driving.csv  # only the changed rows (name, index, value), beside this file
     inputs:
       land_use: {file: land_use_2030.csv}   # an inputs: entry, replaced whole
-    skims: skims_2030.omx                   # the skims:, replaced whole
+    skims: skims_2030.omx                   # the skims:, replaced whole; or, of the project's own skims,
+    # skims: {times: {"*_FAR": 1.2}}        # some of them read times a number (core.world.catalog.Scaling)
     options:
       parking_cost: high                         # a data option
 
@@ -38,6 +39,7 @@ from ..._near import closest, near
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
+from ..world.catalog import Scaling, take_scaling
 from . import extends
 from .options import refuse_settings
 
@@ -73,7 +75,8 @@ class Scenario:
     constants: dict = field(default_factory=dict)
     coefficients: dict[str, Path] = field(default_factory=dict)  # model -> the CSV of its changed rows
     inputs: dict = field(default_factory=dict)  # table -> an inputs: entry, replacing the base's whole
-    skims: object = None  # the skims: block, replacing the base's whole (None: the base's)
+    skims: object = None  # the skims: block but its times:, replacing the base's whole (None: the base's)
+    scaling: Scaling | None = None  # times: of skims:, which goes with its store, or alone with the base's
     options: dict = field(default_factory=dict)
 
     @property
@@ -110,7 +113,7 @@ def read(chain: list[Layer], name: str) -> Scenario:
         others = f"; it has {', '.join(have)}" if have else "; write the file, listing only what the scenario changes"
         raise SpecError(f"--scenario {name}: the project has no {rel}{closest(name, have, others)}")
     where = f"{FOLDER}/{name}.yaml"
-    raw = read_yaml(path)
+    raw = read_yaml(path, kind="scenario")
     if not isinstance(raw, dict) or not raw:
         raise SpecError(f"{where}: a scenario is a mapping of what it changes: {', '.join(KEYS[1:])}")
     for key in raw:
@@ -137,6 +140,8 @@ def read(chain: list[Layer], name: str) -> Scenario:
         if not csv.is_file():
             raise SpecError(f"{where}: coefficients.{model}: no file {file} beside {where}")
         coefficients[str(model)] = csv
+    line = key_lines(path.read_text()).get(("skims", "times"), 1)
+    skims, scaling = take_scaling(raw.get("skims"), f"{where}:{line}")
     return Scenario(
         name,
         path,
@@ -144,7 +149,8 @@ def read(chain: list[Layer], name: str) -> Scenario:
         dict(raw.get("constants") or {}),
         coefficients,
         dict(raw.get("inputs") or {}),
-        raw.get("skims"),
+        skims,
+        scaling,
         dict(raw.get("options") or {}),
     )
 

@@ -1,0 +1,265 @@
+"""Skims read times a number: `skims: {times: {"*_fare": 1.2}}` of a scenario (core.world.catalog.Scaling), over the
+project's own store, whose files and codes stay shared."""
+
+import json
+
+import numpy as np
+import pytest
+import yaml
+from polars.testing import assert_frame_equal
+
+import choicegraph
+from choicegraph import SkimStore
+from choicegraph.cli import main
+from choicegraph.core.compare import compare
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.project import Project
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.status import status
+from choicegraph.core.world.catalog import Scaling
+from choicegraph.data import CodedMatrix
+from choicegraph.errors import SpecError
+from choicegraph.omx import write_omx
+from choicegraph.skimstore import SkimStack, SkimStoreWriter, store_digest
+from citydata import copy_city, copy_loop
+
+OPT = ["--option", "households=30", "-q", "--no-compile"]
+CODED = ("train_fare", "bus_fare", "ferry_fare", "train_wait")
+
+
+@pytest.fixture(scope="module")
+def cells(tmp_path_factory):
+    """The test city's skims, as float32: {(name, period): matrix}, and its zones."""
+    skims = choicegraph.open(copy_city(tmp_path_factory.mktemp("cells") / "city"), options={"households": 1})
+    held = skims.world.current_skims()
+    return {k: np.asarray(m, np.float32) for k, m in held._m.items()}, held.zone_ids
+
+
+def stored(project, cells):
+    """The project with these skims in inputs/skims, some of them coded, and named by its project.yaml."""
+    matrices, zones = cells
+    with SkimStoreWriter(project / "inputs" / "skims", zones) as w:
+        for (name, period), m in matrices.items():
+            w.add(name, period, m)
+        for name in CODED:
+            assert w.encode(name)
+    with (project / "project.yaml").open("a") as f:
+        f.write("skims: skims\n")
+    return project
+
+
+@pytest.fixture
+def city(tmp_path, cells):
+    """The test city with a tour column that reads a skim."""
+    project = stored(copy_city(tmp_path / "city"), cells)
+    entities, column = project / "packages" / "travel" / "entities.yaml", "      dest_zone: person.work_zone\n"
+    fare = "      fare: skim('bus_fare', 'AM', home_zone, dest_zone)\n"
+    entities.write_text(entities.read_text().replace(column, column + fare))
+    return project
+
+
+@pytest.fixture
+def loop(tmp_path, cells):
+    """The city in a demand and supply loop, whose step assign writes car_time."""
+    return stored(copy_loop(tmp_path / "loop"), cells)
+
+
+def scenario(project, name, skims):
+    (project / "scenarios").mkdir(exist_ok=True)
+    (project / "scenarios" / f"{name}.yaml").write_text(yaml.safe_dump({"skims": skims}))
+    return name
+
+
+def choices(project, name=None, **given):
+    cg = choicegraph.open(project, scenario=name, options={"households": 200, **given})
+    cg.run_package("travel")
+    return cg
+
+
+def bits(m) -> np.ndarray:
+    return np.ascontiguousarray(m[:]).view(np.uint32)
+
+
+# ------------------------------------------------------------------ the store
+def test_a_scaled_store_shares_its_codes_and_copies_only_the_float_matrices_it_reads(tmp_path):
+    odd = np.array([[1.5, np.nan, -0.0], [0.0, np.inf, 3.1], [7.0, 0.1, 1e-3]], np.float32)
+    with SkimStoreWriter(tmp_path / "s", [1, 2, 3]) as w:
+        for name in ("CODED", "PLAIN", "LEFT"):
+            for period in ("AM", "PM") if name != "LEFT" else (None,):
+                w.add(name, period, odd)
+        assert w.encode("CODED")
+    plain, times = SkimStore(tmp_path / "s"), {"CODED": 1.1, "PLAIN": 1.1}
+    store, same = SkimStore(tmp_path / "s", times=times), SkimStore(tmp_path / "s", times=dict.fromkeys(times, 1.0))
+    want = (odd.astype(np.float64) * 1.1).astype(np.float32)
+    mapped = lambda a: np.shares_memory(a, np.frombuffer(store._data(), np.uint8))
+
+    turned = store.transposed("PLAIN", "AM")
+    assert not store._open, "the transpose needs no copy of the matrix itself"
+    assert np.array_equal(turned, want.T, equal_nan=True)
+    assert np.array_equal(bits(plain.transposed("PLAIN", "AM")), bits(odd.T)), (
+        "the shared file holds the store's values"
+    )
+    for period in ("AM", "PM"):
+        coded, copied = store.matrix("CODED", period), store.matrix("PLAIN", period)
+        assert isinstance(coded, CodedMatrix) and mapped(coded.codes) and not mapped(coded.values)
+        assert np.array_equal(coded[:], want, equal_nan=True) and np.array_equal(copied, want, equal_nan=True)
+        assert store.transposed("CODED", period).values is coded.values
+        for m in (coded.values, copied, turned):  # the types the kernels were compiled for
+            assert m.dtype == np.float32 and m.flags.c_contiguous and not m.flags.writeable
+        assert all(np.array_equal(bits(same.matrix(n, period)), bits(plain.matrix(n, period))) for n in times)
+    assert mapped(store.matrix("LEFT", "AM")) and store.coding == plain.coding
+
+    with SkimStoreWriter(tmp_path / "v", [1, 2, 3]) as w:  # a loop's version over it
+        w.add("NEW", "AM", odd)
+    stack = SkimStack(store, SkimStore(tmp_path / "v"))
+    assert stack.warm({"CODED", "NEW"}, ["AM"]) > 0 and store._warm == {("CODED", "AM")}
+    assert stack.matrix("CODED", "AM") is store.matrix("CODED", "AM")
+
+
+# ------------------------------------------------------------------ a scenario
+def test_times_one_makes_the_same_choices_and_a_scaled_run_those_of_a_store_multiplied_before(city, cells):
+    matrices, zones = cells
+    decoded = CodedMatrix.decoded
+    base = choices(city)
+    one = choices(city, scenario(city, "one", {"times": {"*": 1}}))
+    assert_frame_equal(one.log.frame, base.log.frame)
+    dear = choices(city, scenario(city, "dear", {"times": {"*_fare": 1.7, "dist|car_cost": 0.6}}))
+    assert CodedMatrix.decoded == decoded and not dear.log.frame.equals(base.log.frame)
+
+    # the same skims multiplied in the OMX file: a cell is a float32 here, so both round the same product once.
+    # Had the file more digits, it would be rounded after the product there and before it here: a last bit apart
+    factor = lambda name: 1.7 if name.endswith("_fare") else 0.6 if name in ("dist", "car_cost") else 1.0
+    omx = ((f"{n}__{p}", m.astype(np.float64) * factor(n)) for (n, p), m in matrices.items())
+    write_omx(city / "inputs" / "dear.omx", zones, omx)
+    made = choices(city, scenario(city, "made", "dear.omx"))
+    assert_frame_equal(dear.log.frame, made.log.frame)
+    fares = [cg.view("tours")["fare"] for cg in (dear, made, base)]  # a derived column reads them too
+    assert fares[0].equals(fares[1]) and np.allclose(fares[0], 1.7 * fares[2])
+
+
+def test_a_saved_run_says_what_it_read_and_reads_it_again(city, capsys):
+    scenario(city, "dear", {"times": {"*_fare": 1.7}})
+    run = ["run", str(city), *OPT]
+    assert main(run) == main([*run, "--scenario", "dear"]) == 0
+    runs, digest = city / "runs", store_digest(city / "inputs" / "skims")
+    said = digest + ' times {"*_fare": 1.7}'
+    base, dear = (json.loads((runs / name / "run.json").read_text())["state"] for name in ("base", "dear"))
+    assert base["skims"] == digest and dear["skims"] == said
+    ran, loaded = choices(city, "dear", households=30), choicegraph.load(runs / "dear")
+    assert set(loaded.log.skims["digest"]) == {said}
+    fare = loaded.world.current_skims().matrix("bus_fare", "AM")[0, 1]
+    assert fare == pytest.approx(1.7 * SkimStore(city / "inputs" / "skims").matrix("bus_fare", "AM")[0, 1])
+    live, read = (cg.model("tour_mode").probabilities() for cg in (ran, loaded))
+    assert_frame_equal(live, read)
+
+    assert compare(runs / "dear", runs / "base").told == []  # what the scenario says is no edit
+    assert status(runs / "dear").stale == []
+    scenario(city, "dear", {"times": {"*_fare": 1.8}})
+    assert "skims: times:" in status(runs / "dear").stale[0].reason
+    capsys.readouterr()
+    assert main(["config", str(city), "--scenario", "dear"]) == 0
+    line = next(line for line in capsys.readouterr().out.splitlines() if "skims.times" in line)
+    assert '{"*_fare": 1.8}' in line and "scenarios/dear.yaml" in line
+
+
+def test_times_goes_with_the_store_it_stands_beside(city):
+    scenario(city, "alone", {"times": {"dist": 2}})
+    scenario(city, "own", "other")
+    scenario(city, "both", {"store": "other", "times": {"dist": 3}})
+    text = (city / "project.yaml").read_text()
+    (city / "project.yaml").write_text(text.replace("skims: skims", "skims: {store: skims, times: {dist: 4}}"))
+    read = lambda name: ProjectDecl.load(city, scenario=name)
+    found = {n: (read(n).skims[0], read(n).scaling and read(n).scaling.factors) for n in (None, "alone", "own", "both")}
+    assert found == {
+        None: ("skims", {"dist": 4.0}),
+        "alone": ("skims", {"dist": 2.0}),
+        "own": ("other", None),
+        "both": ("other", {"dist": 3.0}),
+    }
+
+
+# ------------------------------------------------------------------ what is refused
+@pytest.mark.parametrize(
+    "skims, problem",
+    [
+        ({"times": {"dist": -1}}, r"scenarios/bad.yaml:2: skims: times: dist: a number of 0 or more, not -1"),
+        ({"times": {"dist": "2"}}, "a number of 0 or more, not '2'"),
+        ({"times": {"dist": True}}, "a number of 0 or more, not True"),
+        ({"times": {"dist": float("inf")}}, "a number of 0 or more, not inf"),
+        ({"times": 2}, "times: maps skim names to a number"),
+        ({"times": {"dist": 2}, "tims": {}}, r"unknown keys \['tims'\]; allowed: store, omx, small_zones, times"),
+    ],
+)
+def test_a_times_that_cannot_be_read_is_refused(city, skims, problem):
+    scenario(city, "bad", skims)
+    with pytest.raises(SpecError, match=problem):
+        ProjectDecl.load(city, scenario="bad")
+
+
+def test_times_needs_a_store_to_scale(tmp_path):
+    city = copy_city(tmp_path / "city")  # its skims are made in memory
+    scenario(city, "dear", {"times": {"dist": 2}})
+    with pytest.raises(SpecError, match="scenarios/dear.yaml:2: skims: times: goes with a store"):
+        ProjectDecl.load(city, scenario="dear")
+
+
+def test_patterns_fit_each_skim_once():
+    names = {"WLK_LOC_WLK_FAR", "WLK_LOC_WLK_TOTIVT", "SOV_TIME", "SOVTOLL_TIME", "HOV2_TIME"}
+    told = lambda **times: Scaling({k.replace("X", "*"): v for k, v in times.items()}, "f").problems(names)
+    assert Scaling({"SOV*|HOV2_TIME": 2.0, "WLK*FAR": 3.0}, "f").of(names) == {
+        "SOV_TIME": 2.0, "SOVTOLL_TIME": 2.0, "HOV2_TIME": 2.0, "WLK_LOC_WLK_FAR": 3.0,
+    }  # fmt: skip
+    assert told(SOV_TME=2)[0].startswith("f: skims: times: 'SOV_TME' fits no skim; closest: SOV_TIME")
+    assert "the store has HOV2_TIME, SOVTOLL_TIME, SOV_TIME, ..." in told(QQQ=2)[0]
+    assert told(SOV_X=2, X_TIME=2) == [
+        "f: skims: times: '*_TIME' fits SOV_TIME, and so does 'SOV_*': a skim takes one number"
+    ]
+    with pytest.raises(SpecError, match="'HOV3' fits no skim"):  # each side of | fits something
+        Scaling({"HOV2_TIME|HOV3": 2.0}, "f").of(names)
+
+
+def test_lint_finds_a_pattern_that_fits_no_skim_or_one_that_a_step_writes(loop, tmp_path):
+    scenario(loop, "typo", {"times": {"bus_faer": 2}})
+    said = "scenarios/typo.yaml:2: skims: times: 'bus_faer' fits no skim; closest: bus_fare"
+    assert any(p.startswith(said) for p in describe(loop, scenario="typo").problems)
+    with pytest.raises(SpecError, match="'bus_faer' fits no skim"):  # without lint, once a model reads the skims
+        choicegraph.open(loop, scenario="typo", options={"households": 20}).simulate()
+
+    scenario(loop, "roads", {"times": {"car_*": 2}})
+    written = "'car_*' fits car_time, which the step assign writes"
+    (loop / "inputs" / "skims").rename(tmp_path / "away")  # a store not built yet: found all the same
+    [problem] = describe(loop, scenario="roads").problems
+    assert problem.startswith("scenarios/roads.yaml:2: ") and written in problem
+    (tmp_path / "away").rename(loop / "inputs" / "skims")
+    with pytest.raises(SpecError, match="fits car_time, which the step assign writes"):
+        choicegraph.open(loop, scenario="roads", options={"households": 20}, run_dir=tmp_path / "run").simulate()
+
+
+# ------------------------------------------------------------------ loops and blocks
+def test_a_loop_starts_from_the_base_road_times_with_scaled_skims(loop, capsys):
+    scenario(loop, "dear", {"times": {"*_fare": 1.7}})
+    assert main(["run", str(loop), *OPT]) == main(["run", str(loop), "--scenario", "dear", *OPT]) == 0
+    assert "starts from the final road times of runs/base" in capsys.readouterr().out
+    assert json.loads((loop / "runs" / "dear" / "run.json").read_text())["warm_start"]["base"] == "runs/base"
+    skims = choicegraph.load(loop / "runs" / "dear").world.current_skims()
+    assert isinstance(skims, SkimStack) and skims.base._times.keys() == {"bus_fare", "train_fare", "ferry_fare"}
+
+
+@pytest.mark.slow
+def test_blocks_read_scaled_skims_as_one_piece_does(loop):
+    scenario(loop, "dear", {"times": {"*_fare": 1.7, "car_cost": 2}})
+    run = ["run", str(loop), "--scenario", "dear", *OPT]
+    assert main(["run", str(loop), *OPT]) == main(run) == main([*run, "--blocks", "2", "--name", "many"]) == 0
+    base, one, many = (choicegraph.load(loop / "runs" / n).log for n in ("base", "dear", "many"))
+    rows = lambda log: log.frame.drop("run").sort("model", "key", "option")
+    assert_frame_equal(rows(one), rows(many))
+    assert not rows(one).equals(rows(base))
+    assert set(many.skims["digest"]) == set(one.skims["digest"])
+
+
+def test_compile_reads_the_same_types(city):
+    from choicegraph.core.compile_kernels import store_coding
+
+    scenario(city, "dear", {"times": {"*": 2}})
+    plain, dear = (Project(ProjectDecl.load(city, scenario=n), build=False) for n in (None, "dear"))
+    assert store_coding(plain) == store_coding(dear) and dear.world.skim_catalog.current().coding.keys() == {*CODED}

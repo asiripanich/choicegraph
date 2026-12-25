@@ -324,6 +324,7 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
     if scenario is not None:  # what the scenario replaces, and the coefficient rows it changes
         changed = {f"inputs.{t}": e for t, e in scenario.inputs.items()}
         changed |= {"skims": scenario.skims} if scenario.skims is not None else {}
+        changed |= {"skims.times": str(scenario.scaling)} if scenario.scaling is not None else {}
         rows = [(k, _value(changed[k]), scenario.label) if k in changed else (k, v, o) for k, v, o in rows]
         rows += [(k, _value(v), scenario.label) for k, v in changed.items() if k not in {r[0] for r in rows}]
         rows += [

@@ -188,7 +188,7 @@ class Project:
         self._option_sources = {
             k: "--option" if k in data_options else decl.option_sources.get(k, "--option") for k in self.options
         }
-        self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
+        self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options, decl.scaling)
         if build:
             if team.alone:  # a run of its own, starting: its skims are those of the OMX files as they are now
                 self.world.skim_catalog.refresh()
