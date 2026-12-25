@@ -935,6 +935,8 @@ class Project:
                 "skipped": self._skip.summary(),
                 "sample_rates": self.world.sample_rates,
                 "views": self._held.chosen(),
+                **(self._read_back or {}),  # a run read back is the run it was, but for where its files are
+                "project": runs.project_ref(self.decl.root, folder),
                 "state": saved_state.write(self, folder, part=not final),
             },
         )

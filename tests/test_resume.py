@@ -299,16 +299,19 @@ def test_a_run_carried_on_in_the_folder_of_its_checkpoint_keeps_that_one(city, t
 def test_a_run_read_back_and_saved_where_it_is_stays_as_it_was(loop, tmp_path):
     run = tmp_path / "run"
     cg = choicegraph.open(loop_between_steps(loop), options={"households": 40})
+    cg.name = "study"
     cg.checkpoint_to(run / "state" / "checkpoints").simulate()
     cg.save(run)
-    was = files_of(run)
+    was, said = files_of(run), json.loads((run / "run.json").read_text())
     kept = [p.name for p in (run / "state" / "checkpoints").iterdir()]
     back = choicegraph.load(run)
     back.save()
     assert files_of(run) == was and "config/project.yaml" in was
+    assert json.loads((run / "run.json").read_text()) == said  # its name, times and memory too
     back.save(tmp_path / "copy")
     back.save()
     assert files_of(run) == files_of(tmp_path / "copy") == was
+    assert json.loads((tmp_path / "copy" / "run.json").read_text()) == said
     assert [p.name for p in (run / "state" / "checkpoints").iterdir()] == kept != []
 
 
