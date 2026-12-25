@@ -8,7 +8,7 @@
       tour_mode_choice: dearer_driving.csv  # only the changed rows (name, index, value), beside this file
     inputs:
       land_use: {file: land_use_2030.csv}   # an inputs: entry, replaced whole
-    skims: skims_2030.omx                   # the skims:, replaced whole
+    skims: [skims.omx, new_line.omx]        # the skims:, replaced whole: here the base's, and a few new matrices over them
     options:
       parking_cost: high                         # a data option
 

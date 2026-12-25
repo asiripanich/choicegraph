@@ -209,8 +209,9 @@ PROJECT = obj(
             "how micro choices are drawn: eet, explicit error terms (the default), or monte_carlo, one draw against the probabilities",
         ),
         "skims": {
-            **_SKIM_ENTRY,
-            "description": "the run's skims, in the inputs folder: an OMX file, a store folder, or store: and omx: (and small_zones:)",
+            "anyOf": [*_SKIM_ENTRY["anyOf"], {"type": "array", "items": _SKIM_ENTRY, "minItems": 1}],
+            "description": "the run's skims, in the inputs folder: an OMX file, a store folder, or store: and omx: (and small_zones:); "
+            "a list lays each over the ones before it",
         },
         "save": obj(
             {

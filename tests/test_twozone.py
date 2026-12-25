@@ -231,6 +231,10 @@ def test_the_catalog_lays_versions_over_the_large_zones(folders, tmp_path):
     for name, p in (("TIME", "PM"), ("DISTWALK", "AM"), ("BIKE", "AM")):
         assert np.array_equal(get(after, name, p), get(before, name, p))
     after.warm({"TIME", "BIKE"}, ["AM"])  # pair skims have nothing to prefetch
+    # a second store of skims: lies over the large zones too
+    spec = parse_catalog([{"store": "large", "small_zones": "small"}, str(tmp_path / "v1")], "p")
+    listed = build_catalog(spec, tmp_path, {"skims_dir": str(large.parent)})
+    assert listed.two_zones and np.array_equal(get(listed.current(), "TIME", "AM"), get(after, "TIME", "AM"))
 
 
 def test_trips_between_small_zones_are_summed_between_the_large_ones(two):
@@ -274,7 +278,7 @@ def test_a_project_reads_writes_and_lints_two_zone_levels(folders, tmp_path):
     cg = choicegraph.open(tmp_path, run_dir=tmp_path / "run")
     cg.run_package("travel")
     now = cg.world.current_skims()
-    assert isinstance(now, TwoZoneSkims) and now.whole.version.shape == (4, 4)
+    assert isinstance(now, TwoZoneSkims) and now.whole.upper[0].shape == (4, 4)
     assert (now.lookup("TIME", SMALL, SMALL[::-1], "AM") == 7).all()
     assert set(cg.log.frame["option"].to_list()) <= set(SMALL.tolist())
 

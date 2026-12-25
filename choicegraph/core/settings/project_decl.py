@@ -45,7 +45,7 @@ class ProjectDecl:
         default_factory=dict
     )  # options:, and sample, inputs_dir and skims_dir (core.settings.options)
     run: list[RunEntry] | None = None  # the chosen flow: packages, stages and loops, in order
-    skims: Entry | None = None  # the run's skim store, as parse_catalog reads skims:
+    skims: list[Entry] = field(default_factory=list)  # the run's skim stores, as parse_catalog reads skims:
     method: str = "eet"  # how micro choices are drawn: eet (explicit error terms) or monte_carlo
     save: Save = field(default_factory=Save)  # save: what a run keeps on disk beside its results (core.settings.save)
     skip_failed_households: SkipLimit = NO_SKIP  # households a run may skip when a chooser has no alternative
