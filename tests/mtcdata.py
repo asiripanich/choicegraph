@@ -19,7 +19,7 @@ ZONES = 25
 
 
 def asim_configs(example: str) -> Path:
-    """ActivitySim's configs folder of `example` (prototype_mtc, prototype_mwcog or prototype_arc), as checked in.
+    """ActivitySim's configs folder of `example`, as checked in (tests/data/asim_configs has five).
 
     $ACTIVITYSIM_PROTOTYPE_MTC_CONFIGS (or _ARC_) points at another copy, to try the importer on a newer one."""
     other = os.environ.get(f"ACTIVITYSIM_{example.upper()}_CONFIGS")

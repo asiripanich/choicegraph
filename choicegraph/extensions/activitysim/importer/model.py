@@ -361,9 +361,10 @@ class Model:
         hours = {
             c: e for c, e in self.tables.needed.get("persons", {}).items() if re.search(r"_tour\d+_(start|end)$", c)
         }
-        columns, note = escorting.wrapped({**earlier, **self.prepare}, hours)
-        self.prepare = imp.reached(columns, [self.csv.read_text()])
-        if note and self.prepare != imp.reached({**earlier, **self.prepare}, [self.csv.read_text()]):
+        plain, spec = {**earlier, **self.prepare}, [self.csv.read_text()]
+        columns, note = escorting.wrapped(plain, hours)
+        self.prepare = imp.reached(columns, spec)
+        if self.prepare != imp.reached(plain, spec):
             self.report.notes.append(f"{self.label}: {note}")
 
     def _read_mode_preprocessor(self) -> None:

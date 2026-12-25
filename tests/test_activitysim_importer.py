@@ -3,16 +3,19 @@ a coefficient CSV with a column per alternative."""
 
 import ast
 
+import numpy as np
 import polars as pl
 import pytest
 
+from choicegraph.core.tables.expr import to_polars
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
-from choicegraph.extensions.activitysim.importer import cdap, segments as asim_segments, spec as imp
+from choicegraph.extensions.activitysim.importer import cdap, escorting, segments as asim_segments, spec as imp
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
 from choicegraph.extensions.activitysim.importer.configs import Configs, expression_rows
 from choicegraph.extensions.activitysim.importer.periods import Periods
 from choicegraph.extensions.activitysim.importer.translator import ImportError_, Translator
+from choicegraph.extensions.activitysim.importer.vehicles import Fleet
 from choicegraph.no_alternative import BlankUtilities
 from choicegraph.spec import parse_spec
 
@@ -254,7 +257,7 @@ def test_pandas_eval_precedence_joins_whole_comparisons():
 
 
 def test_a_flag_and_a_count_of_free_hours_is_whether_the_count_is_odd():
-    """PSRC and SEMCOG write `(df.tour_type_num > 1) & tt.adjacent_window_before(...)`: True & 2 is 0 in numpy."""
+    """PSRC writes `(df.tour_type_num > 1) & tt.adjacent_window_before(...)`: True & 2 is 0 in numpy."""
     asim = "@(df.tour_type_num > 1) & tt.adjacent_window_before(df.person_id, df.start)"
     assert _t(asim) == "chooser.tour_type_num > 1 and tt.adjacent_before % 2 == 1"
     ends = "@(df.tour_type_num > 1) & tt.previous_tour_ends(df.person_id, df.start)"
@@ -411,3 +414,39 @@ def test_an_hour_is_in_the_skim_period_it_ends(tmp_path):
     (tmp_path / "network_los.yaml").write_text("zone_system: 1\n")
     with pytest.raises(ImportError_, match="has no skim_time_periods"):
         Periods.read(Configs([tmp_path])).expression("start")
+
+
+@pytest.mark.parametrize(
+    ("asim", "pandas"),
+    [
+        ("df['vehicle_type'].str.contains('Van', na=False)", [False, True, False, False]),
+        ("df.vehicle_type.str.contains('EV', na=False)", [False, True, True, False]),
+        ("df['vehicle_type'].str.contains('1', na=False)", [True, False, True, False]),
+        ("df['vehicle_type'].str.len() > 0", [True, True, True, False]),
+    ],
+)
+def test_a_test_of_a_vehicles_text_is_one_of_its_columns(asim, pandas):
+    """The texts are Car_1_Gas, Van_2_BEV, Car_11_PEV and a blank, for a vehicle that has no type yet."""
+    parts = {"body_type": ["Car", "Van"], "age": [1, 2, 11, 12], "fuel_type": ["Gas", "BEV", "PEV"]}
+    fleet = Fleet(parts, [], ["vehicle_type"], "veh_num", "non_hh_veh", "auto_ownership", [])
+    rows = [("Car", 1, "Gas"), ("Van", 2, "BEV"), ("Car", 11, "PEV"), ("", None, "")]
+    test = to_polars(fleet.of_row(ast.parse(asim, mode="eval").body))
+    got = pl.DataFrame(rows, schema=list(parts), orient="row").select(test.fill_null(False)).to_series()
+    assert got.to_list() == pandas
+
+
+def test_the_minutes_of_child_1s_hours_are_kept_in_one_byte():
+    columns = {"leaves": "child1.school_tour1_start", "minutes": "leaves * 60 + 5", "others": "child2.x * 60"}
+    out, note = escorting.wrapped(columns, {"school_tour1_start": "..."})
+    with np.errstate(over="ignore"):
+        want = [int(np.int8(hour) * np.int8(60)) + 5 for hour in range(24)]
+    assert want[8] == -27
+    hours = pl.DataFrame({"leaves": range(24)})
+    assert hours.select(to_polars(ast.parse(out["minutes"], mode="eval").body)).to_series().to_list() == want
+    assert out["others"] == columns["others"] and "`leaves * 60` overflows in ActivitySim" in note
+
+
+def test_a_temporary_of_the_escorting_preprocessor_is_a_column():
+    """Given twice it is one for each time, and a row that only gives a column another name is left out."""
+    rows = [("_t", "a + 1"), ("_t", "_t * 2"), ("b", "_t"), ("_c", "b"), ("d", "_c + _t")]
+    assert escorting.as_columns(rows) == [("t_1", "a + 1"), ("t", "t_1 * 2"), ("b", "t"), ("d", "b + t")]
