@@ -27,6 +27,7 @@ from ..tables.matrices import OdMatrices
 from ..world.layout import Layout
 from ..world.log import LOOP_COLUMNS, ChoiceLog
 from ..world.store import World
+from .loop import LoopState
 from .steps import ModelStep
 from .team import BlockTeam, Team
 
@@ -591,6 +592,36 @@ class StepContext:
         if state is None or state.iteration < 2:
             return None
         return self.project.results.get(model)
+
+    @property
+    def goes_on(self) -> bool:
+        """Whether this is the first pass of a loop that may run more. Another is then sure to follow, so what the step
+        finds is only for its models, and may be rougher than what the loop ends with."""
+        state = self.project._loop
+        return state is not None and state.goes_on
+
+    def keep(self, value: Any) -> None:
+        """Keep something of this step's own for the loop's next pass, such as a solution to start from: kept() has it
+        there. In a run in blocks it goes from process to process, so keep plain values, arrays and tables."""
+        self._passes("keep()").kept[self.package.name, self.step.label] = value
+
+    def kept(self) -> Any:
+        """What this step kept in the loop's last pass; None in the first pass, and outside a loop."""
+        if self.project._loop is None:
+            return None
+        return self._passes("kept()").kept.get((self.package.name, self.step.label))
+
+    def _passes(self, what: str) -> LoopState:
+        state = self.project._loop
+        if state is not None and not state.block and self.team.alone:
+            return state
+        if state is None:
+            why = "has no other pass"
+        elif state.block:
+            why = "holds no more than this pass, in a block of households"
+        else:
+            why = "is one of the processes that share the step's households"
+        raise SpecError(f"{self.package.name}.{self.step.label}: {what} is for the passes of a loop:, and this {why}")
 
     def record(self, result: ChoiceResult, model: str | None = None) -> None:
         """Put what `result` chose in the choice log, under the name `model` (left out: the result's own)."""

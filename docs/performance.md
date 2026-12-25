@@ -282,8 +282,8 @@ earlier passes and runs the steps that run once a pass (the road assignment). It
 decides in the main process whether to go round again, and the blocks' saves of the last pass are put together once: the steps
 that come after the loop run in blocks from the last pass's save, so they see the roads of the last pass.
 
-What passes between the passes is only the skim versions, the averaged matrices, the shared phase's shadow prices and the
-households skipped so far. Every pass starts from the tables as they were before the loop, and the draws belong to the
+What passes between the passes is only the skim versions, the averaged matrices, the shared phase's shadow prices, what the
+once-a-pass steps keep (the road assignment's last volumes) and the households skipped so far. Every pass starts from the tables as they were before the loop, and the draws belong to the
 step and the household, so each pass's `demand_change` and the final tables are what one process makes (the sums of
 trips differ in the last digit, the order in which blocks are added). The saved blocks of a pass are replaced by those of
 the next, so a run keeps the blocks of one pass on disk at a time. A step that asks in a block for a result that only

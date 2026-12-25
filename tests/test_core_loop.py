@@ -278,6 +278,30 @@ def test_run_until_in_a_loop_that_keeps_few_versions_gives_the_skims_the_step_re
     assert np.array_equal(*times)
 
 
+KEEP = """
+
+once = assign
+
+
+def assign(step):
+    last = step.kept()
+    step.report(before=-1 if last is None else last, goes_on=step.goes_on)
+    step.keep(1 if last is None else last + 1)
+    once(step)
+"""
+
+
+@pytest.mark.parametrize("n, goes_on", [(3, [1, 0, 0]), (1, [0])])
+def test_a_step_keeps_something_for_its_next_pass(tmp_path, n, goes_on):
+    proj = project(tmp_path, n=n, until=False)
+    steps = proj / "packages" / "travel" / "steps.py"
+    steps.write_text(steps.read_text() + KEEP)
+    cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 100})
+    for _ in range(2):  # a run again starts with nothing kept
+        cg.run_package("travel")
+        assert cg.log.loops["before"].to_list() == [-1, 1, 2][:n] and cg.log.loops["goes_on"].to_list() == goes_on
+
+
 def test_a_fractional_run_sums_probabilities(tmp_path):
     cg = choicegraph.open(
         project(tmp_path, n=1), run_dir=tmp_path / "run", options={"households": 100, "segment_size": 5}
@@ -301,6 +325,11 @@ def test_report_and_matrices_outside_a_loop(tmp_path):
     assert not describe(proj).problems
     cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 100})
     with pytest.raises(SpecError, match="report\\(\\) is for a step inside a loop"):
+        cg.run_package("travel")
+    steps = proj / "packages" / "travel" / "steps.py"
+    steps.write_text(steps.read_text() + KEEP.replace("    step.report", "    assert not step.goes_on  # step.report"))
+    cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 100})
+    with pytest.raises(SpecError, match="keep\\(\\) is for the passes of a loop:, and this has no other pass"):
         cg.run_package("travel")
     assert cg._matrices["demand"].keys() == [("car", "all")]  # one period without period:
     assert cg.log.loops.height == 0 and cg.log.demand.height == 0
