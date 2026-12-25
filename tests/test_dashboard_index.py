@@ -6,13 +6,15 @@ import json
 import os
 import shutil
 from collections.abc import Collection, Mapping
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import polars as pl
 import pytest
+from polars.testing import assert_frame_equal
 
 import dashboard_project
-from choicegraph.core.dashboard import arrays, coded, columns, counting, source
+from choicegraph.core.dashboard import arrays, coded, columns, counting, offered, source
 from choicegraph.core.dashboard.index import Index
 from choicegraph.core.dashboard.panels import panels
 from choicegraph.core.project import Project
@@ -369,6 +371,17 @@ def test_a_build_that_is_killed_leaves_nothing_that_is_trusted(own, plain, monke
     assert not list(folder.glob("*.new"))
 
 
+def test_two_that_open_a_run_at_once_work_it_out_once(own, monkeypatch):
+    made: list[int] = []
+    work_out = Index._work_out
+    monkeypatch.setattr(Index, "_work_out", lambda self: (made.append(1), work_out(self)))
+    with ThreadPoolExecutor(2) as both:
+        first, second = both.map(Index.open, [own / "runs" / "base"] * 2)
+    assert made == [1]
+    for name, table in first.tables({}).items():
+        assert_frame_equal(second.tables({})[name].frame, table.frame)
+
+
 def test_runs_share_the_arrays_they_have_in_common(own, monkeypatch):
     """A scenario leaves the people as they were, so what is worked out of them is one file on disk."""
     run, other = own / "runs" / "base", own / "runs" / "other"
@@ -502,6 +515,12 @@ def test_the_values_of_a_column(run, plain, monkeypatch):
         "value"
     ]
     assert [v["label"] for v in index.values("households", "home_zone.county", {})["values"]] == ["North", "South"]
+    # many numbers that each have a text are listed too, the most common first
+    monkeypatch.setattr(offered, "MOST", 2)
+    said = index.values("persons", "ptype", {})["values"]
+    assert {v["label"] for v in said} == {"works", "studies", "at home"}
+    assert [v["rows"] for v in said] == sorted((v["rows"] for v in said), reverse=True)
+    monkeypatch.undo()
     ends = plain.project.view("trips")["miles"].drop_nulls()
     assert index.values("trips", "miles", {}) == {"low": ends.min(), "high": ends.max()}
     monkeypatch.setattr(columns, "MOST", 5)
@@ -523,6 +542,11 @@ def test_every_panel_of_the_mtc_starter(tmp_path):
     run = root / "runs" / "base"
     plain, index = Plain(Project.load(run)), Index.open(run)
     assert set(index.shown.left_out) == {"accessibility_peak", "accessibility_offpeak"}
+    for name, table in index.tables({}).items():
+        panel = index.shown.shown[name]
+        if panel.step is not None:
+            assert table.rows, f"{name} counts nobody"
+            assert not table.frame.null_count().sum_horizontal().sum(), f"{name} counts rows it did not choose for"
     for filters in (
         {},
         {"households": "income < 50000 and home_zone_id.county_id == 1", "trips": "trip_mode != 'WALK'"},
