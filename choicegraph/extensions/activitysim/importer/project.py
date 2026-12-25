@@ -121,6 +121,7 @@ def _split(asim: str, yml: dict, known: dict, run: Import) -> list[Planned]:
         run.wiring["models"][model] = {**over, "spec": spec, "prepare": {**over.get("prepare", {}), **more["prepare"]}}
     run.tables.done.setdefault("tours", set()).update(wired["writes"]["stored"])
     run.tables.need("tours", wired["writes"]["derived"])
+    run.report.notes.append(f"{asim}: {wired['note']}")
     return [*before, *choices, *after]
 
 

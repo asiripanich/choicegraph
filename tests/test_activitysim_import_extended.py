@@ -113,7 +113,7 @@ def test_an_hour_in_one_byte_overflows_as_in_activitysim_and_the_report_says_so(
     text = (out / "packages/activitysim/models/school_escorting_outbound.yaml").read_text()
     assert "(pref_depart_time_school1 * c.mins_per_time_bin + 128) % 256 - 128" in text
     assert "pref_depart_time_school2 * c.mins_per_time_bin + 128" not in text  # some child 2 has no such tour: floats
-    assert [n for n in report.notes if "keeps a tour's hours in one byte" in n]
+    assert len([n for n in report.notes if "keeps a tour's hours in one byte" in n]) == 1
 
 
 def test_a_rule_that_reads_a_school_tour_is_not_asked_of_a_child_without_one(imported):

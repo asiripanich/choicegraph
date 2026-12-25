@@ -99,7 +99,8 @@ def wrapped(columns: dict[str, str], tours: dict[str, str]) -> tuple[dict[str, s
     return out, (
         f"`{changed[0]}` overflows in ActivitySim, which keeps a tour's hours in one byte: 8 * 60 reads as -32. It decides "
         "whether a household can make a second trip to a school. The import keeps it, so that the project chooses what "
-        f"ActivitySim does. To mend it, write `{changed[0]}` for `({changed[0]} + 128) % 256 - 128` in prepare:"
+        f"ActivitySim does. To mend it, write `{changed[0]}` for `({changed[0]} + 128) % 256 - 128` in the three "
+        "models' prepare:"
     )
 
 

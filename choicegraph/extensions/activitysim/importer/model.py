@@ -364,8 +364,9 @@ class Model:
         plain, spec = {**earlier, **self.prepare}, [self.csv.read_text()]
         columns, note = escorting.wrapped(plain, hours)
         self.prepare = imp.reached(columns, spec)
-        if self.prepare != imp.reached(plain, spec):
-            self.report.notes.append(f"{self.label}: {note}")
+        line = f"school_escorting: {note}"  # once for its three choices
+        if self.prepare != imp.reached(plain, spec) and line not in self.report.notes:
+            self.report.notes.append(line)
 
     def _read_mode_preprocessor(self) -> None:
         """A mode choice's preprocessor: its rows are attributes that read the skims' zones."""

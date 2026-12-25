@@ -38,6 +38,11 @@ split:
   school_escorting:
     before: [{use: activitysim.school_escort_participants}]
     after: [{use: activitysim.school_escort_tours, with: {order: time_home_to_school}}]
+    note: >-
+      a chauffeur can be given a trip of their own to a school that ends before they pick up another child on the way
+      home from work. The run then stops at non_mandatory_tour_scheduling, which finds no free hours for that trip (one
+      household in the whole of the MTC region). The last 12 clauses of `availability:` in the MTC starter's
+      school_escorting_inbound.yaml prevent it, and ActivitySim has no such rule
     writes:   # on the tours; the second are columns that the models after it read
       stored: [school_esc_outbound, school_esc_inbound, school_escort_direction, num_escortees, next_pure_escort_start]
       derived: {is_pure_escort: "where(school_escort_direction == 'outbound' or school_escort_direction == 'inbound', True, False)"}
