@@ -43,6 +43,10 @@ body[data-theme="dark"] {
 .cg-figure svg { display: block; width: 100%; min-width: 480px; height: auto; }
 .cg-figure text { font-family: var(--font-stack); fill: var(--color-foreground-primary); }
 
+.cg-video { margin: 1.25rem 0; }
+.cg-video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--color-background-border); border-radius: 8px; }
+.cg-video figcaption { margin-top: 0.5rem; font-size: 0.85rem; color: var(--color-foreground-secondary); text-align: left; }
+
 .cg-chart .cg-title { font-size: 14px; font-weight: 600; }
 .cg-chart .cg-label { font-size: 12.5px; }
 .cg-chart .cg-value, .cg-chart .cg-tick { font-size: 12px; fill: var(--color-foreground-secondary); font-variant-numeric: tabular-nums; }
