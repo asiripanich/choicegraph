@@ -125,6 +125,10 @@ A pass does not start afresh:
 :file: ../_generated/showcase/pass-start.html
 ```
 
+```{raw} html
+:file: ../_generated/showcase/video-faster-loop.html
+```
+
 | pass | starts from | stops at |
 | --- | --- | --- |
 | first | empty roads | 10 times `gap:` (0.01 at most), since the second pass's trips [replace these](../models/loops.md#averaging) |
