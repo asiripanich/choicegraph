@@ -221,7 +221,7 @@ most.
 | `mean`, `sd` | the mean and the standard deviation of the drawn runs |
 | `moved_by`, `share` | the input that moves it most, and its share of the ups and downs (0 to 1); empty when no one input can be said to |
 | `explained` | the share that all inputs explain one by one, less what chance would give; under 0.5 is the `?` |
-| `runs` | how many drawn runs the figures are of: all of them for a count, a sum or a share, where a run without the row counts as 0; for a mean, those that have the row |
+| `runs` | how many drawn runs the figures are of: all of them for a count, a sum or a share, where a run without the row counts as 0; for a mean, those that have the row, and for the shares of a table, those in which it counts anyone |
 
 In `effects.csv`, `effect` is what the result changes by, in its own unit, when the input goes from its 5th percentile
 to its 95th and the others stay. `share` is that input's part of the ups and downs, and `chance` the share that an

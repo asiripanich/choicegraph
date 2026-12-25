@@ -8,7 +8,7 @@ tables.
 **The range.** low, middle and high are the 5th, 50th and 95th percentile of the drawn runs: 90 in 100 runs lie
 between low and high. With fewer than 20 drawn runs they are the lowest, the median and the highest, and all runs lie
 between them. A row that a run lacks counts 0 when its value is a count, a sum or a share, as in compare; another
-value (a mean) is left out of that run.
+value (a mean) is left out of that run, and so are the shares of a table that counts nobody there.
 
 **What moves it.** Each result y is fitted by least squares on all inputs at once, y = a + f1(x1) + f2(x2) + ...
 where f is a straight line, or a line and a square when there are three runs or more for each term, and a number for
@@ -172,7 +172,7 @@ def _measures(name: str, df: pl.DataFrame) -> pl.DataFrame:
 @dataclass
 class Grid:
     """The numbers of several runs: a row for each table, row and value that any of them has, in the order they are
-    first met, and a column for each run. A row that a run lacks is 0 when it is a count, a sum or a share, else NaN."""
+    first met, and a column for each run. A row that a run lacks is as `_filled` has it."""
 
     rows: pl.DataFrame
     runs: list[int]
@@ -192,9 +192,7 @@ class Grid:
         grid = np.full((len(rows), len(order)), np.nan)
         for i, column in enumerate(columns):
             grid[: len(column), i] = column
-        sums = rows["value"].is_in(SUMS).to_numpy()
-        grid[sums] = np.nan_to_num(grid[sums])
-        return cls(rows, order, grid)
+        return cls(rows, order, _filled(rows, grid))
 
 
 def _places(rows: pl.DataFrame, more: pl.DataFrame) -> tuple[pl.DataFrame, np.ndarray]:
@@ -205,16 +203,27 @@ def _places(rows: pl.DataFrame, more: pl.DataFrame) -> tuple[pl.DataFrame, np.nd
     return rows, at.to_numpy()
 
 
+def _filled(rows: pl.DataFrame, grid: np.ndarray) -> np.ndarray:
+    """The grid with 0 where a run lacks a count, a sum or a share. What else it lacks stays NaN, and so do the shares of a
+    table of which it has none: a share of nobody is no number."""
+    lacks = np.isnan(grid) & rows["value"].is_in(SUMS).to_numpy()[:, None]
+    shares = (rows["value"] == "share").to_numpy()
+    of = rows["table"].rank("dense").to_numpy()[shares].astype(int)
+    has = np.zeros((of.max(initial=0) + 1, grid.shape[1]), bool)
+    np.logical_or.at(has, of, ~np.isnan(grid[shares]))
+    lacks[shares] &= has[of]
+    return np.where(lacks, 0.0, grid)
+
+
 def changes(scenario: Grid, base: Grid) -> Grid:
     """The scenario's numbers less the base's, run by run, for the runs that both have. A row that one of the two
-    lacks counts 0 there when it is a count, a sum or a share, and is left out otherwise."""
+    lacks there is as `_filled` has it, and is left out where that is no number."""
     order = [k for k in scenario.runs if k in base.runs]
     rows, at = _places(scenario.rows, base.rows)
     a, b = (np.full((len(rows), len(order)), np.nan) for _ in range(2))
     a[: len(scenario.rows)] = scenario.number[:, [scenario.runs.index(k) for k in order]]
     b[at] = base.number[:, [base.runs.index(k) for k in order]]
-    sums = rows["value"].is_in(SUMS).to_numpy()
-    a[sums], b[sums] = np.nan_to_num(a[sums]), np.nan_to_num(b[sums])
+    a, b = _filled(rows, a), _filled(rows, b)
     change = a - b
     change[np.abs(change) <= SAME * np.maximum(np.abs(a), np.abs(b))] = 0.0
     both = ~np.isnan(change).all(1)

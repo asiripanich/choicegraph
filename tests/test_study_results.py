@@ -159,6 +159,19 @@ def test_a_mean_that_only_the_scenario_has_is_no_change_of_0():
     assert cells(changes(Grid.of({0: pl.concat([free[0], riders])}), Grid.of(base)))["transit", "ferry"] == [40]
 
 
+def test_a_share_of_nobody_is_left_out_of_a_run_and_does_not_count_0():
+    def shares(**of):
+        rows = [("modes", json.dumps({"mode": k}), "share", v) for k, v in of.items()]
+        return pl.DataFrame(rows, schema=["table", "row", "value", "number"], orient="row")
+
+    grid = Grid.of({0: shares(car=0.5, walk=0.5), 1: shares(car=1.0), 2: shares().cast(shares(car=1.0).schema)})
+    got = cells(grid)
+    assert got["modes", "car"] == pytest.approx([0.5, 1, np.nan], nan_ok=True)
+    assert got["modes", "walk"] == pytest.approx([0.5, 0, np.nan], nan_ok=True)
+    change = cells(changes(Grid.of(dict.fromkeys(range(3), shares(car=1.0))), grid))
+    assert change["modes", "walk"] == pytest.approx([-0.5, 0, np.nan], nan_ok=True)
+
+
 def test_the_grid_of_runs_read_from_their_files_one_by_one(tmp_path):
     runs = {k: run(b=k, trips={"car": k}) if k % 2 else run(a=1, b=k) for k in range(4)}
     for k, df in runs.items():
