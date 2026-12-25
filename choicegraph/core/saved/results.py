@@ -1,7 +1,7 @@
 """What a finished run says, read from its folder: its summaries, what the roads and the transit lines carry, the trips
 in its matrices, and what it cost.
 
-`choicegraph compare` puts two runs' results side by side (core.compare), and a study draws the range of each result
+`choicegraph compare` puts two runs' results side by side (core.compare_many), and a study draws the range of each result
 over many runs (core.saved.study_ranges). Neither loads a model.
 """
 

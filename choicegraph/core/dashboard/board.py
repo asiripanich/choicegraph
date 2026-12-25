@@ -29,7 +29,7 @@ from __future__ import annotations
 import threading
 from collections import OrderedDict
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 from typing import TypeVar
@@ -44,7 +44,7 @@ from ..panels.index import Index, Table
 from ..panels.levels import Level, above, levels
 from ..panels.panels import Panel, Panels, panels
 from ..saved import runs as saved_runs, seeds, study_runs
-from ..saved.beside import other_people, told_differently
+from ..saved.beside import OtherPeople, other_people, told_differently
 from ..saved.results import Results
 from ..saved.study_ranges import FEW as FEW_DRAWS
 from ..settings import extends, segments
@@ -123,18 +123,17 @@ class View:
     ]  # each of `shown` as said["heads"] and said["panels"] have it, and those that they leave out
 
 
-class _Refused(SpecError):
-    """The run is of other people than the base's."""
-
-
 class Board:
     """The runs of one project. It keeps what it has read, so a second question about them is quick, and several threads may
     ask at once.
 
-    folders: runs that are not in the project's runs folder, by the name they are asked for."""
+    folders: runs that are not in the project's runs folder, by the name they are asked for. models: whether what each model
+    chose is looked at. Without it the project's summaries are as the runs wrote them, and no run's rows are read unless
+    some are left out."""
 
-    def __init__(self, root: str | Path, folders: Mapping[str, Path] | None = None) -> None:
+    def __init__(self, root: str | Path, folders: Mapping[str, Path] | None = None, models: bool = True) -> None:
         self.root = Path(root)
+        self.models = models
         self._elsewhere = dict(folders or {})
         self._reading: Path | None = None  # the run whose tables are being worked out
         self._runs: dict[Path, bool] = {}  # the runs of the question being answered -> whether it came to them yet
@@ -194,8 +193,8 @@ class Board:
                 continue
             try:
                 beside[name] = self._pair(first, self._run(name), name in anyway)
-            except _Refused as exc:
-                refused[name] = str(exc)
+            except OtherPeople as exc:
+                refused[name] = exc.why
             except WRONG as exc:
                 cannot[name] = _said(exc)
         folders = [a.folder for b in beside.values() for a, _ in b.pairs] or [r.folder for r in first.each.values()]
@@ -209,7 +208,7 @@ class Board:
         own = {str(r.folder): self._see(r, asked, without) for r in ours}
         warned = {n: notes for n, b in beside.items() if (notes := self._notes(first, b, without, len(ours)))}
         top = own[str(ours[0].folder)]
-        if not top.rows:
+        if _stateless(ours[0]):
             warned[base] = ["it keeps no tables (save: {state: false}), so the rows of each table are not known"]
         elif asked:
             with self._lock:
@@ -247,9 +246,19 @@ class Board:
         }
         return View(said, first, beside, without, warned, shown, rows)
 
-    def folder(self, name: str) -> Path:
-        """Where the finished run of this name is, as `view` finds it."""
-        return self._run(name).folder
+    def pair(self, base: str, name: str, anyway: bool = False) -> tuple[Run, Beside]:
+        """The base, and a run beside it as `look` puts it there, without their tables."""
+        first = self._run(base)
+        return first, self._pair(first, self._run(name), anyway)
+
+    def told(self, b: Beside) -> list[str]:
+        """What the run was told differently than the base, in any of its seeds."""
+        out: list[str] = []
+        for a, r in b.pairs:
+            with self._lock:
+                told = _keep(self._told, (_key(a), _key(r)), KEPT, partial(told_differently, a, r))
+            out += told
+        return list(dict.fromkeys(out))
 
     def reading(self) -> tuple[Path | None, int, int]:
         """The run whose tables are being worked out, for a page that waits to say so, and how many of the question's runs it
@@ -308,7 +317,7 @@ class Board:
     @staticmethod
     def _results(folder: Path, name: str) -> Results:
         """A finished run, called as it was asked for."""
-        run = Results.of(folder, "the dashboard")
+        run = Results.of(folder, "compare")
         return Results(run.folder, {**run.meta, "name": name})
 
     def _about(self, run: Run) -> dict:
@@ -338,7 +347,9 @@ class Board:
         notes = []
         if both:
             pairs = [(base.each[k], run.each[k]) for k in both]
-            if len(both) < max(len(base.each), len(run.each)):
+            if len(both) < len(
+                {k for r in (base, run) for k in (seeds.read(r.folder)["seeds"] if r.kind == SEEDS else r.each)}
+            ):
                 which = f"seed {both[0]} is" if len(both) == 1 else f"seeds {', '.join(map(str, both))} are"
                 notes.append(
                     f"only {which} in both {base.name} and {run.name}, so the change is of {_these(both, 'it')} alone"
@@ -347,7 +358,7 @@ class Board:
             pairs = list(zip(base.each.values(), run.each.values()))
         why = next((said for a, b in pairs if (said := other_people(a, b))), "")
         if why and not anyway:
-            raise _Refused(why)
+            raise OtherPeople(why)
         return Beside(run, pairs, [why, *notes] if why else notes, bool(why))
 
     def _agree(
@@ -392,12 +403,11 @@ class Board:
         if by and b.run.kind == STUDY:
             out.append(f"some runs skipped households ({', '.join(by)}), and the study's own numbers are with them")
         elif by:
-            out.append(f"the households that a run skipped are left out of all ({', '.join(by)})")
-        for a, r in b.pairs:
-            with self._lock:
-                told = _keep(self._told, (_key(a), _key(r)), KEPT, partial(told_differently, a, r))
-            out += told
-        return list(dict.fromkeys(out))
+            out.append(
+                f"the households that a run skipped are left out of all ({', '.join(by)}), but for the trips in the "
+                "matrices, roads and transit"
+            )
+        return list(dict.fromkeys([*out, *self.told(b)]))
 
     # ---------------------------------------------------------------- what the runs say
     def _ask(self, run: Results, question: Callable[[Index], T]) -> T:
@@ -438,6 +448,17 @@ class Board:
             return found
 
     def _look(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
+        if self.models:
+            return self._look_at_all(run, asked, without)
+        if asked or without:
+            seen = self._look_at_all(run, asked, without)
+        else:
+            shown, decl = _declared(run, of_models=False)
+            seen = _Seen(shown, decl, kept.from_summaries(run.folder), run.folder, levels(decl))
+        summaries = {name: p for name, p in seen.panels.shown.items() if p.step is None}
+        return replace(seen, panels=replace(seen.panels, shown=summaries))
+
+    def _look_at_all(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
         if _stateless(run):
             return self._look_kept(run, asked, without)
 
@@ -741,14 +762,14 @@ def _cannot_leave_out(run: Results, n: int) -> str:
     return f"{run.name} keeps no tables (save: {{state: false}}), so it can't be shown without the {_several(n, 'household')}"
 
 
-def _declared(run: Results) -> tuple[Panels, Declarations]:
+def _declared(run: Results, of_models: bool = True) -> tuple[Panels, Declarations]:
     """The panels of a run, from its own copy of the project."""
     config = run.folder / saved_runs.CONFIG
     root, meta = saved_runs.project_of(run.folder, run.meta), run.meta
     use = config if config.is_dir() else None
     scenario = meta.get("scenario") if use else saved_runs.scenario_of(run.folder, meta, root)
     decl = ProjectDecl.load(root, use, flow=meta.get("flow"), scenario=scenario).declarations(meta["packages"])
-    return panels(decl, meta["packages"]), decl
+    return panels(decl, meta["packages"], of_models), decl
 
 
 def _same_columns(tables: list[Table]) -> bool:

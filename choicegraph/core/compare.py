@@ -1,8 +1,9 @@
-"""choicegraph compare NAME: a scenario's saved run beside its base run.
+"""The tables of a run beside its base, as `choicegraph compare NAME` writes them (core.compare_many puts them together).
 
     runs/NAME/compare/
       summaries/<name>.csv   every summary both runs wrote: its group columns, then each value as
                              <value>_base, <value>_scenario and <value>_change
+      models/<model>.csv     the same of what each model chose, where that was asked for
       trips.csv              each trip matrix's total (file, matrix): base, scenario, change
       roads.csv              vehicle distance and vehicle hours by period, from each run's links.parquet
       transit.csv            boardings, passenger hours and passenger distance by period and line type, from each
@@ -19,15 +20,8 @@ A Python summary is matched on its text columns (and the whole numbers it takes 
 none, on a first column of whole numbers that has no repeats (a zone's id). A row that only one run has counts 0 in
 the other (an empty group), except in a Python summary, where it is left empty.
 
-Two runs of different people say little about a scenario: most of what differs is the sample or the random draws.
-compare stops when the runs drew different households or ran with different seeds, and compares them all the same
-when it is told to (`--anyway`). What else they were told differently (options, flow, packages, and edits to the
-project between the two runs that are not the scenario's own) is in the printed header, since that can be the point of
-the comparison.
-
-Households that either run skipped (skip_failed_households) are left out of both: each run is loaded again
-without them and its summaries are worked out afresh. The trip matrices, the road volumes and the transit riders
-stay as the runs wrote them.
+Households that either run skipped (skip_failed_households) are left out of both, and the summaries are worked out
+afresh. The trip matrices, the road volumes and the transit riders stay as the runs wrote them.
 """
 
 from __future__ import annotations
@@ -38,28 +32,20 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import numpy as np
 import polars as pl
 
-from ..errors import SpecError
-from .saved import runs, seeds
+from .saved import runs
 from .saved.beside import (
-    OtherPeople,
     edited_between,
     keys_of,
     mean_of,
-    other_people,
     scenario_ran,
-    side_by_side,
-    told_differently,
     unlike,
     value_of,
-    values_of,
 )
-from .saved.results import MANY, SKIPPED, Results, key_columns
+from .saved.results import Results
 
 FOLDER = "compare"
-ROWS = 8  # rows of a mode share that the printed table shows
 
 
 @dataclass
@@ -67,7 +53,7 @@ class Comparison:
     base: Results
     scenario: Results
     summaries: dict[str, pl.DataFrame] = field(default_factory=dict)  # name -> the table side by side
-    values: dict[str, str | None] = field(default_factory=dict)  # name -> the value the printed table shows
+    values: dict[str, str | None] = field(default_factory=dict)  # name -> its value; None: whichever it has
     kinds: dict[str, str] = field(default_factory=dict)  # name -> share_of, stat, bins or python
     totals: pl.DataFrame | None = None  # one row each: time, vehicle distance, trips and the summaries of one row
     by_seed: dict[int, pl.DataFrame] = field(default_factory=dict)  # seed -> its totals (run --seeds)
@@ -111,96 +97,6 @@ class Comparison:
         (folder / "compare.json").write_text(json.dumps(about, indent=1), encoding="utf-8")
         return folder
 
-    def lines(self, top: int = 6) -> list[str]:
-        """The short table `choicegraph compare` prints: the totals, each small table of counts or shares by one
-        column (trips by mode), then the other summaries that changed most. Tables by zone are only counted."""
-        rows: list[tuple[str, ...]] = []
-        if self.totals is not None:
-            for r in self.totals.iter_rows(named=True):
-                if r["measure"] == SKIPPED and not (r["base"] or r["scenario"]):
-                    continue
-                if r["measure"] not in self.summaries or r["change"]:
-                    rows.append(self._row(r["measure"], r, ""))
-        same = [name for name, df in self.summaries.items() if _biggest(name, df, self.values.get(name)) is None]
-        shown = {name for name, df in self.summaries.items() if df.height == 1}
-        long = [name for name, df in self.summaries.items() if self._long(name) and name not in same]
-        for name in self._shares():
-            if name in same:
-                continue
-            shown.add(name)
-            df, value = self.summaries[name], value_of(self.summaries[name], self.values.get(name))
-            key = keys_of(df)[0]
-            df = df.sort(pl.col(f"{value}_base").fill_null(0), descending=True, maintain_order=True)
-            rows.append((f"{name}{'' if value == name else f' ({value})'}", *[""] * (len(self._head()) - 1)))
-            rows += [self._row(f"  {r[key]}", r, f"{value}_") for r in df.head(ROWS).iter_rows(named=True)]
-            if df.height > ROWS:
-                rows.append((f"  and {df.height - ROWS} more", *[""] * (len(self._head()) - 1)))
-        moved = []
-        for name, df in self.summaries.items():
-            if name in shown or name in long or name in same:
-                continue
-            biggest = _biggest(name, df, self.values.get(name))
-            assert biggest is not None  # it is not among the same
-            moved.append(biggest)
-        moved.sort(key=lambda m: -m[0])
-        rows += [self._row(label, r, prefix) for _, label, r, prefix in moved[:top]]
-        head = self._head()
-        width = [max(len(r[i]) for r in [head, *rows]) for i in range(len(head))]
-        out = [
-            "  ".join(v.rjust(w) if i else v.ljust(w) for i, (v, w) in enumerate(zip(r, width, strict=True))).rstrip()
-            for r in [head, *rows]
-        ]
-        if self.by_seed:
-            n = len(self.by_seed)
-            out.append(
-                f"means over {n} seeds; the range holds the change 95 times in 100, and ? marks one that may be zero"
-                if n >= seeds.FEWEST
-                else f"means over {n} seed{'s' if n > 1 else ''}; {seeds.FEWEST} or more give the range of each change"
-            )
-        rest = len(moved[top:]) + len(long)
-        if rest:
-            out.append(f"{rest} more summaries changed; every table is in summaries/")
-        if same:
-            out.append(f"{len(same)} of {len(self.summaries)} summaries are the same in both runs")
-        if self.only_one:
-            out.append(f"only one run wrote {', '.join(self.only_one)}")
-        return out
-
-    def _head(self) -> tuple[str, ...]:
-        head = ("", self.base.name, self.scenario.name, "change")
-        return (*head, "95% range") if len(self.by_seed) >= seeds.FEWEST else head
-
-    def _row(self, label: str, r: dict, prefix: str) -> tuple[str, ...]:
-        """One printed line: the base, the scenario, the change and, over seeds, the range the change lies in."""
-        base = r[f"{prefix}base"]
-        cells = _cells(base, r[f"{prefix}scenario"], r[f"{prefix}change"])
-        if len(self._head()) == 4:
-            return (label, *cells)
-        return (label, *cells, _range(base, r[f"{prefix}low"], r[f"{prefix}high"]))
-
-    def _long(self, name: str) -> bool:
-        """Whether a table's rows are too many, or too small, to name one: by zone, say."""
-        df, keys = self.summaries[name], keys_of(self.summaries[name])
-        numbered = len(keys) == 1 and df[keys[0]].dtype.is_integer() and self.kinds.get(name) == "python"
-        return df.height > MANY or numbered
-
-    def _shares(self) -> list[str]:
-        """The summaries by one column of names with few rows: shares first, then those that changed most."""
-
-        def moved(name: str) -> float:
-            value = value_of(self.summaries[name], self.values.get(name))
-            return float(self.summaries[name][f"{value}_change"].abs().sum() or 0) / self._whole(name, value)
-
-        out = []
-        for name, df in self.summaries.items():
-            keys = keys_of(df)
-            if len(keys) == 1 and 1 < df.height <= MANY and not df[keys[0]].dtype.is_numeric():
-                out.append(name)
-        return sorted(out, key=lambda n: (self.kinds.get(n) != "share_of", -moved(n), n))
-
-    def _whole(self, name: str, value: str) -> float:
-        return float(self.summaries[name][f"{value}_base"].abs().sum() or 0) or 1.0
-
 
 def clear(folder: Path) -> None:
     """Take away what `Comparison.write` put in a folder. What it holds besides, the folders of segments, stays."""
@@ -230,52 +126,6 @@ def _steps(state: dict) -> tuple:
     """The steps of a run in order, and its loops; how many versions a loop keeps on disk changes no result."""
     loops = {name: {**loop, "keep_versions": None} for name, loop in state["plan"]["loops"].items()}
     return state["plan"]["steps"], state["plan"]["stages"], loops
-
-
-def compare(scenario: Path, base: Path, anyway: bool = False) -> Comparison:
-    """The scenario's run beside the base run (see the module). anyway: also when the runs are of different
-    households or seeds. Two folders of seeds (run --seeds) are compared seed by seed; a run beside a folder of
-    seeds is compared with the one of its own seed."""
-    scenario, base = Path(scenario), Path(base)
-    if seeds.is_seeds(scenario) and seeds.is_seeds(base):
-        return _over_seeds(scenario, base, anyway)
-    if seeds.is_seeds(base):
-        base = seeds.of_seed(base, runs.read(scenario).get("seed", 0))
-    elif seeds.is_seeds(scenario):
-        n = len(seeds.read(scenario)["seeds"])
-        raise SpecError(
-            f"{scenario} holds {n} seeds and {base} is one run: run the base with --seeds {n} too, or compare one "
-            f"of the seeds, such as {scenario.name}/{seeds.PREFIX}{seeds.read(scenario)['seeds'][0]}"
-        )
-    return _one(scenario, base, anyway)
-
-
-def _one(scenario: Path, base: Path, anyway: bool) -> Comparison:
-    """One saved run beside another."""
-    a, b = (Results.of(folder, "compare") for folder in (base, scenario))
-    if a.folder.resolve() == b.folder.resolve():
-        raise SpecError(f"{a.folder} is the run itself; give --base another run")
-    other = other_people(a, b)
-    if other and not anyway:
-        raise OtherPeople(other)
-    out = Comparison(a, b, told=[*([other] if other else []), *told_differently(a, b)])
-    skipped = {a.name: a.skipped(), b.name: b.skipped()}
-    left_out = set().union(*skipped.values())
-    out.left_out = {name: len(ids) for name, ids in skipped.items()}
-    tables = (_recomputed(a, left_out), _recomputed(b, left_out)) if left_out else (a.summaries, b.summaries)
-    for name in sorted(set(tables[0]) | set(tables[1])):
-        if name not in tables[0] or name not in tables[1]:
-            out.only_one.append(name)
-            continue
-        summary = b.declared.get(name) or a.declared.get(name)
-        kind = summary.kind if summary is not None else "python"
-        keys = key_columns(summary, tables[0][name], tables[1][name])
-        out.summaries[name] = side_by_side(tables[0][name], tables[1][name], keys, zero=kind != "python")
-        out.kinds[name] = kind
-        out.values[name] = None if summary is None or kind == "python" else (summary.stat or "share")
-    read_region(out)
-    out.totals = totals(out)
-    return out
 
 
 def read_region(c: Comparison) -> None:
@@ -308,19 +158,6 @@ def _side_by_side(base: dict[str, float | None], scenario: dict[str, float | Non
 
 
 # --------------------------------------------------------------------------- several seeds
-def _over_seeds(scenario: Path, base: Path, anyway: bool) -> Comparison:
-    """The runs of two folders of seeds, paired seed by seed: the mean of each value, and the range of its change."""
-    both, left = seeds.pairs(scenario, base)
-    each = {k: _one(ours, theirs, anyway) for k, (ours, theirs) in both.items()}
-    a, b = (Results(folder, {"name": folder.name}) for folder in (base, scenario))
-    told = [line.replace(f"/{seeds.PREFIX}{k}", "") for k, c in each.items() for line in c.told]
-    out = together(a, b, each, [*left, *dict.fromkeys(told)])
-    for c in each.values():
-        for side, name in ((c.base, base.name), (c.scenario, scenario.name)):
-            out.left_out[name] = out.left_out.get(name, 0) + c.left_out[side.name]
-    return out
-
-
 def together(base: Results, scenario: Results, each: dict[int, Comparison], told: list[str]) -> Comparison:
     """The comparisons of each seed as one: the mean of every value, and the range of its change."""
     first = next(iter(each.values()))
@@ -342,56 +179,6 @@ def together(base: Results, scenario: Results, each: dict[int, Comparison], told
     out.by_seed = {k: c.totals for k, c in each.items() if c.totals is not None}
     out.segment = first.segment
     return out
-
-
-# --------------------------------------------------------------------------- summaries
-def _recomputed(side: Results, households: set[int]) -> dict[str, pl.DataFrame]:
-    """The run's summaries worked out again without these households."""
-    from .parallel.combine import needed
-    from .project import Project
-    from .world.links import end_households, partitioned_entities
-
-    if not side.meta.get("saved_run", True):
-        raise SpecError(
-            f"{side.folder} was run with save: {{state: false}}, so its summaries cannot be worked out again "
-            f"without the {len(households)} households a run skipped; run it again with --option save.state=true"
-        )
-    from .settings.project_decl import ProjectDecl
-
-    decl = ProjectDecl.load(
-        runs.project_of(side.folder, side.meta),
-        side.folder / runs.CONFIG,
-        flow=side.meta.get("flow"),
-        scenario=side.meta.get("scenario"),
-    )
-    declarations = decl.declarations(side.meta["packages"])
-    only = needed(declarations, side.meta["packages"])
-    for entity in partitioned_entities(declarations):  # their keys and links, to find what belongs to a household
-        only.setdefault(entity, set())
-    project = Project._load(side.folder, only=only)
-    end_households(project.world, households)
-    return {name: df for tables in project._summaries_by_package().values() for name, df in tables.items()}
-
-
-def _biggest(name: str, df: pl.DataFrame, value: str | None = None) -> tuple[float, str, dict, str] | None:
-    """The row of a summary that changed most, for the printed table: (how much, label, the row, its value's prefix).
-    value: the column to show (a share, or the stat: of a summary; None: share, sum, mean or count, whichever it has).
-    The row is the one with the largest change; summaries are ranked by that change over the summary's whole
-    base (all its rows), so a few trips moving between small groups do not come first. None when nothing changed."""
-    if not values_of(df):
-        return None
-    value, keys = value_of(df, value), keys_of(df)
-    b, s, c = (np.nan_to_num(df[f"{value}_{e}"].to_numpy().astype(float)) for e in ("base", "scenario", "change"))
-    if not len(c) or np.abs(c).max() <= 1e-12:
-        return None
-    i = int(np.abs(c).argmax())
-    whole = np.abs(b).sum()
-    size = abs(c[i]) / whole if whole else np.inf
-    where = ", ".join(str(df[k][i]) for k in keys)
-    if len(where) > 32:
-        where = where[:31] + "…"
-    label = f"{name}{f' [{where}]' if where else ''}{'' if value == name else f' {value}'}"
-    return float(size), label, df.row(i, named=True), f"{value}_"
 
 
 # --------------------------------------------------------------------------- trips, roads and what each run cost
@@ -438,28 +225,3 @@ def _transit(a: Results, b: Results) -> pl.DataFrame | None:
     )
     joined = joined.rename({"value": "base", "value_right": "scenario"})
     return joined.select("measure", "period", "type", "base", "scenario", change=pl.col("scenario") - pl.col("base"))
-
-
-def _cells(base, scenario, change) -> tuple[str, str, str]:
-    def number(x) -> str:
-        if x is None or (isinstance(x, float) and np.isnan(x)):
-            return "-"
-        x = float(x)
-        if x == int(x) and abs(x) < 1e15:
-            return f"{int(x):,}"
-        return f"{x:,.1f}" if abs(x) >= 100 else f"{x:.4g}"
-
-    if change is None or base is None or scenario is None:
-        return number(base), number(scenario), "-"
-    pct = f" ({change / base:+.1%})" if base and change else ""
-    sign = "+" if change > 0 else ""
-    return number(base), number(scenario), f"{sign}{number(change)}{pct}"
-
-
-def _range(base: float | None, low: float | None, high: float | None) -> str:
-    """The range of a change, in percent of the base when there is one; ? when the change may be zero."""
-    if low is None or high is None or low == high == 0:  # no range, or the same in every seed
-        return "-  "
-    ends = [f"{x / base:+.1%}" for x in (low, high)] if base else [f"{x:+.4g}" for x in (low, high)]
-    unsure = low <= 0 <= high
-    return f"{ends[0]} to {ends[1]}{' ?' if unsure else '  '}"

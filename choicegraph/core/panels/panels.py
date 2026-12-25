@@ -54,13 +54,15 @@ class Panels:
     left_out: dict[str, str]  # the label of a model -> why it has no panel
 
 
-def panels(decl: Declarations, packages: list[str]) -> Panels:
-    """The panels of a run of these packages."""
+def panels(decl: Declarations, packages: list[str], of_models: bool = True) -> Panels:
+    """The panels of a run of these packages; without of_models, of its summaries only."""
     divided = partitioned_entities(decl)
     models = [(name, s) for name in packages for s in decl.packages[name].steps if isinstance(s, ModelStep)]
     taken = {s for name in packages for s in decl.packages[name].summaries}
     shown: dict[str, Panel] = {}
     left_out: dict[str, str] = {}
+    if not of_models:  # no spec is read then, and there may be dozens
+        models = []
     distance, meanings = _distance_of([s for _, s in models]), Meanings(decl, packages)
     for package, step in models:
         name = step.label if step.label not in taken else f"{package}.{step.label}"

@@ -9,6 +9,7 @@ holds which row of a file a model chose (`alternatives_from:` with `files:`), wh
 from __future__ import annotations
 
 import ast
+from functools import cached_property
 from pathlib import Path
 
 import polars as pl
@@ -26,30 +27,35 @@ Name = tuple[str, str]  # a table and a column of it
 
 class Meanings:
     def __init__(self, decl: Declarations, packages: list[str]) -> None:
-        self.decl = decl
-        self._files: dict[
-            str, Path | pl.DataFrame
-        ] = {}  # a table of alternatives -> its file, or the rows a spec lists
-        self._chosen: dict[Name, str] = {}  # a column -> the table of alternatives that it holds a row's key of
+        self.decl, self.packages = decl, packages
         self._read: dict[str, dict[object, str]] = {}
-        for step in (s for name in packages for s in decl.packages[name].steps if isinstance(s, ModelStep)):
+
+    @cached_property
+    def _alternatives(self) -> tuple[dict[str, Path | pl.DataFrame], dict[Name, str]]:
+        """(a table of alternatives -> its file, or the rows a spec lists; a column -> the table of alternatives that it holds
+        a row's key of). Reads every model's spec, so only a column that entities.yaml has no text for asks for it."""
+        files: dict[str, Path | pl.DataFrame] = {}
+        chosen: dict[Name, str] = {}
+        decl = self.decl
+        for step in (s for name in self.packages for s in decl.packages[name].steps if isinstance(s, ModelStep)):
             model = step.load()
             table = getattr(model, "alternatives_from", None)
             for named, path in (getattr(model, "files", None) or {}).items():
-                self._files.setdefault(named, Path(path))
+                files.setdefault(named, Path(path))
             if table is None:
                 continue
             if model.alternatives_table is not None:
-                self._files.setdefault(table, model.alternatives_table)
+                files.setdefault(table, model.alternatives_table)
             if step.as_column is not None and step.as_column[1] is None:
-                self._chosen.setdefault((model.choosers, step.as_column[0]), table)
+                chosen.setdefault((model.choosers, step.as_column[0]), table)
         for link in decl.links.values():
             if not link.many:
-                self._chosen.setdefault((link.source, link.name), link.target)
+                chosen.setdefault((link.source, link.name), link.target)
+        return files, chosen
 
     def lists(self, table: str) -> bool:
         """Whether the table is a list of alternatives that a model's spec has in a file."""
-        return table in self._files
+        return table in self._alternatives[0]
 
     def of(self, table: str, name: str) -> dict[object, str]:
         """A value of the column (or of the one that a link path leads to) -> what it stands for; empty where nothing says it."""
@@ -59,14 +65,14 @@ class Meanings:
             at = way(self.decl, table, name)[-1]
         about = self.decl.entities[at[0]].attrs.get(at[1])
         said = {} if about is None else {value: str(text) for value, text in about.codes.items() if text}
-        return said or self._rows(self._chosen.get(at))
+        return said or self._rows(self._alternatives[1].get(at))
 
     def _rows(self, table: str | None) -> dict[object, str]:
         """The key of each row of a table of alternatives -> what the row says."""
-        if table is None or table not in self._files:
+        if table is None or not self.lists(table):
             return {}
         if table not in self._read:
-            its, entity = self._files[table], self.decl.entities.get(table)
+            its, entity = self._alternatives[0][table], self.decl.entities.get(table)
             key = table if entity is None else entity.key
             try:
                 rows = its if isinstance(its, pl.DataFrame) else read_input(its, comment="#")
