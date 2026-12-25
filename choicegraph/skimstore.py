@@ -852,6 +852,8 @@ def convert_omx(
     if isinstance(omx_paths, (str, Path)):
         omx_paths = [omx_paths]
     omx_paths = [Path(p) for p in omx_paths]
+    if gone := [str(p) for p in omx_paths if not p.exists()]:
+        raise DataError(f"{', '.join(gone)}: the skim file is not there")
     include = [include] if isinstance(include, str) else include
     exclude = [exclude] if isinstance(exclude, str) else exclude
     rename = rename or {}

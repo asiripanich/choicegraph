@@ -2,8 +2,11 @@
 no flow runs, a coefficient row no term reads, an input file that is not there (core.unread)."""
 
 import polars as pl
+import pytest
 
+from choicegraph.core.catalog import build_catalog, parse_catalog
 from choicegraph.core.graph import describe
+from choicegraph.data import DataError
 from citydata import copy_city
 
 
@@ -60,3 +63,20 @@ def test_input_files_and_a_skim_store_that_are_not_there_are_notes(tmp_path):
     assert "skims: there is no skim store at inputs/skims yet, so skim names were not checked" in g.notes
     elsewhere = describe(city, options={"inputs_dir": str(tmp_path)})  # the run's own options say where to look
     assert any(f"{tmp_path}/households.csv (households)" in n for n in elsewhere.notes)
+
+
+@pytest.mark.parametrize("skims", ["skims.omx", "../elsewhere/skims.omx"])
+def test_a_skim_file_that_is_not_there_is_named_with_where_it_was_looked_for(tmp_path, skims):
+    city = copy_city(tmp_path / "city")
+    _edit(city / "project.yaml", "data: data.py:build\n", f"data: data.py:build\nskims: {skims}\n")
+    where = str(city / "elsewhere/skims.omx") if "/" in skims else str(city / "inputs/skims.omx")
+    (note,) = [n for n in describe(city).notes if n.startswith("skims:")]
+    shown = where.removeprefix(f"{city}/")
+    assert note.startswith(f"skims: neither the store {shown.removesuffix('.omx')} nor {shown} is there")
+    assert note.endswith("a path in skims: counts from inputs/")
+    with pytest.raises(DataError, match="skims.omx: the skim file is not there"):
+        build_catalog(parse_catalog(skims, "project.yaml"), city, {}).build_stores()
+    (city / "elsewhere").mkdir(exist_ok=True)
+    (city / "inputs").mkdir(exist_ok=True)
+    (city / "inputs" / skims).write_bytes(b"")  # not converted yet: only the store is missing
+    assert any("there is no skim store at" in n for n in describe(city).notes)
