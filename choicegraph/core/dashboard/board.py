@@ -2,12 +2,15 @@
 
 `Board.view` answers one question at a time, as plain values for JSON:
 
-    base, runs            the names of what is beside each other, in the order they were asked for
-    refused, warned       run -> why it can't be beside the base; what to know of one that is there all the same
+    base, columns         what is beside each other: the base's name, and each run beside it, in the order they were asked for
+    refused, cannot       run -> why it is not there: it is of other people (ask for it `anyway`), or no filter reaches it
+    warned                run -> what to know of one that is there all the same
     filters, segment      the filters it is under, table -> expression, and the saved segment they are, if they are one
+    segments              the saved ones
     levels                a table of households each, from the top: its rows, how many the filters keep in the base, its own filter
     heads, panels         the tables of one number, and the others: see `_panel`
     left_out              model -> why it has no panel
+    command               the command that prints the same; None when the filters have no name yet
 
 A change is the run's value less the base's. Runs of several seeds are taken seed by seed, and a change then is the mean over
 the seeds, with the range it lies in 95 times in 100 (core.saved.seeds). `clear`: the range leaves out zero.
@@ -82,7 +85,9 @@ class Board:
         """These runs beside the base, under the filters (table -> expression)."""
         filters = dict(filters or {})
         named = {name: self._seeds(name) for name in dict.fromkeys([base, *runs])}
-        refused, warned, pairs = {}, {}, {}
+        refused: dict[str, str] = {}
+        warned: dict[str, str] = {}
+        pairs: dict[str, dict[int, tuple[Path, Path]]] = {}
         for name in dict.fromkeys(runs):
             if name == base:
                 continue
@@ -94,7 +99,6 @@ class Board:
             if why or notes:
                 warned[name] = "; ".join([*([why] if why else []), *notes])
             pairs[name] = both
-        shown = list(pairs)
         first = self._index(next(iter(named[base].values())))
         tables: dict[Path, dict[str, Table]] = {}
         without = self._skipped([f for both in pairs.values() for pair in both.values() for f in pair])
@@ -113,17 +117,29 @@ class Board:
             made = self._panel(first, panel, [t[name] for t in ours], sides, filters)
             (heads if made.pop("one") else panels).append(made)
         have = segments.read(ProjectDecl.load(self.root).chain)
+        named_as = next((n for n, s in have.items() if s.filters == filters), None) if filters else None
+        listed = {r["name"]: r for r in self.runs()}
+        columns = [
+            {"name": n, "run": n, "n": len(both), **{k: listed[n][k] for k in ("kind", "scenario", "about")}}
+            for n, both in pairs.items()
+        ]
+        command = f"choicegraph compare {','.join(pairs)} --base {base}" if pairs else None
+        if command and filters:
+            command = f"{command} --segment {named_as}" if named_as else None
         return {
             "base": base,
-            "runs": shown,
+            "columns": columns,
             "refused": refused,
+            "cannot": {},
             "warned": warned,
             "filters": filters,
-            "segment": next((n for n, s in have.items() if s.filters == filters), None) if filters else None,
+            "segment": named_as,
+            "segments": [{"name": n, "description": s.description, "filters": s.filters} for n, s in have.items()],
             "levels": self._levels(first, filters, without),
             "heads": heads,
             "panels": panels,
             "left_out": first.shown.left_out,
+            "command": command,
         }
 
     # ---------------------------------------------------------------- the parts of a view
@@ -179,6 +195,8 @@ class Board:
         found = list(rows.values())
         for row in found:
             row["values"].setdefault(BASE_SIDE, 0.0 if zero else None)
+            if panel.groups:
+                row["group"] = panel.groups.get(row["key"][-1])
         counts = [t.rows for t in base]
         behind = None if None in counts else round(sum(c or 0 for c in counts) / len(counts))
         levels = [] if s.table not in index.tree else above(index.tree, s.table)
@@ -195,7 +213,8 @@ class Board:
             "narrowed": all(t.narrowed for t in base),
             "not_narrowed_by": [t for t in filters if t not in levels] if levels else list(filters),
             "alternatives": found,
-            "groups": {str(k): v for k, v in panel.groups.items()},
+            "groups": [],
+            "biggest": {run: big for run in runs if (big := _biggest(found, run)) is not None},
             "one": len(found) == 1 and not keys,
         }
 
@@ -240,6 +259,15 @@ def _together(pairs: Sequence[tuple[Table, Table]], keys: list[str], zero: bool)
     """The base's table and the run's side by side, as the mean over the pairs (one for each seed)."""
     frames = [side_by_side(a.frame, b.frame, keys, zero=zero) for a, b in pairs]
     return frames[0] if len(frames) == 1 else mean_of(frames, zero=zero)
+
+
+def _biggest(rows: list[dict], run: str) -> dict | None:
+    """The alternative whose clear change in this run is the largest, or None when no change is clear."""
+    clear = [r for r in rows if r["changes"].get(run, {}).get("clear")]
+    if not clear:
+        return None
+    row = max(clear, key=lambda r: abs(r["changes"][run]["change"]))
+    return {"key": row["key"], "label": row["label"], "change": row["changes"][run]["change"], "clear": True}
 
 
 def _label(panel: Panel, keys: list[str], at: tuple) -> str:
