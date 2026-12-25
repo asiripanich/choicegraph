@@ -30,7 +30,8 @@ tiers.
 <summary>CI</summary>
 
 GitHub Actions runs on GitHub's own runners: lint and the tests on Python 3.11 for every pull request, and the tests on 3.11, 3.12, 3.13 and 3.14 on `main`.
-The tests run on Linux, Windows and macOS each time (`ubuntu-latest`, `windows-latest` and `macos-latest`), side by side.
+The tests run on Linux, Windows and macOS each time (`ubuntu-latest`, `windows-latest` and `macos-latest`), side by side; `main` takes 3.11 and 3.14 on Windows and macOS.
+For a pull request, each system's tests are split over two or three machines, so each job runs a part of them. `uv run pytest --runslow --part 2/3` runs the same part on yours.
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
 Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
 `scripts/container_checks.sh` runs the same lint and test jobs on your own machine.
