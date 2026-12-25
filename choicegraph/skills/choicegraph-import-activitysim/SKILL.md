@@ -78,92 +78,52 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
 
 ## Check the accuracy
 
-A project that imports and runs is not yet one that chooses like ActivitySim. Do these in order and
-stop at the first one that fails.
+A project that imports and runs is not yet one that chooses like ActivitySim. `choicegraph compare activitysim` finds
+every choice that differs. It runs each model of the project from the tables of a finished ActivitySim run, as they
+stood just before ActivitySim ran that model, with the random numbers ActivitySim drew. So no difference is chance, and
+one in an early model does not spread to the models after it.
 
-1. **Report and lint clean** (step 2 and 3): 0 rows not converted, 0 models not imported (or each one
+1. **Report and lint clean** (steps 2 and 3): 0 rows not converted, 0 models not imported (or each one
    explained to the user), `choicegraph lint OUT` with no problems.
-2. **Same households on both sides.** ActivitySim's `households_sample_size` takes the first N
-   households of the file and choicegraph's `--sample N` draws a random sample, so the two
-   would not be the same households. Cut `households` and `persons` to the same N households (a file of
-   their own, or a list of ids) and run both on all of them: `households_sample_size: 0` in ActivitySim,
-   no `sample:` in choicegraph. With `method: monte_carlo` in project.yaml (the import sets it)
-   choicegraph draws like ActivitySim; with `eet` it does not. Draws are not shared between the two
-   tools, so every count differs a little by chance.
-3. **Several seeds on each side.** Run 3 or more seeds of each: ActivitySim's `rng_base_seed` in
-   settings.yaml, choicegraph's `--seeds 3` (a run for each, `runs/base/seed_K/`). A gap between
-   one run of each is not a finding.
-4. **Compare the counts.** Both sides write `final_*` tables (ActivitySim with `output_tables` in its
-   settings.yaml). Save the script at the end of this page as `compare.py` and run
-   `python compare.py CG_RUN1,CG_RUN2,CG_RUN3 ASIM_OUT1,ASIM_OUT2,ASIM_OUT3`. Each argument is a
-   comma-separated list of folders with one `final_tours`, `final_trips` and `final_persons` file each
-   (a choicegraph run's `outputs/` folder; it looks in the subfolders).
+2. **One ActivitySim 1.6 run with its tables kept**, on the input files the project reads. Ask the user for one, or run it
+   where ActivitySim is installed. It needs these lines in the `settings.yaml` of the first configs folder; put them
+   in a copy, not in the user's own file:
 
-   Add the shares you care about (work and school locations by district: join
-   `workplace_zone_id` to the land use file's district column). ActivitySim numbers zones from 0
-   inside a run; compare the smallest zone id of each side before comparing zones, and shift one side
-   if they differ by one.
-5. **Read the gaps.** Ranges that overlap are chance. A cell that stays apart over all seeds is a
-   real difference: name the model (`tour_mode`, `trip_mode`...), and look at `reference/coverage.md`,
-   whose "Gaps" section lists differences that are known and on purpose (school escorting, joint trips,
-   shadow pricing). A gap in a model the import changed (a row you wrote by hand) is yours to check
-   first: `choicegraph explain RUN MODEL --shares --analytic` shows the shares the model's own
-   probabilities give against what was chosen. Say plainly that a count comparison cannot tell which
-   side is wrong; ActivitySim's own configs have bugs too.
+   ```yaml
+   households_sample_size: 5000
+   checkpoints: True
+   checkpoint_format: parquet
+   multiprocess: False
+   use_shadow_pricing: False
+   use_explicit_error_terms: False
+   ```
 
-## The comparison script
-
-```python compare
-import sys
-from pathlib import Path
-
-import polars as pl
-
-
-def read(folder, table):
-    for path in sorted(Path(folder).rglob(f"final_{table}.*")):
-        if path.suffix == ".parquet":
-            return pl.read_parquet(path)
-        if path.suffix == ".csv":
-            return pl.read_csv(path, infer_schema_length=10000)
-    raise SystemExit(f"no final_{table} under {folder}")
-
-
-def counts(folders, table, column):
-    """{value: [count in each folder]}"""
-    out = {}
-    for i, folder in enumerate(folders):
-        for value, n in read(folder, table).group_by(column).len().iter_rows():
-            out.setdefault(value, [0] * len(folders))[i] = n
-    return out
-
-
-def main(cg, asim):
-    print("table.column value: choicegraph min-max | ActivitySim min-max")
-    checks = [
-        ("tours", "tour_type"),
-        ("tours", "tour_mode"),
-        ("trips", "purpose"),
-        ("trips", "trip_mode"),
-    ]
-    for table, column in checks:
-        a, b = counts(cg, table, column), counts(asim, table, column)
-        for value in sorted(set(a) | set(b), key=str):
-            x, y = a.get(value, [0]), b.get(value, [0])
-            apart = " <- ranges do not overlap" if max(x) < min(y) or max(y) < min(x) else ""
-            print(f"{table}.{column} {value}: {min(x)}-{max(x)} | {min(y)}-{max(y)}{apart}")
-    for name, side in (("choicegraph", cg), ("ActivitySim", asim)):
-        per = [len(read(f, "tours")) / len(read(f, "persons")) for f in side]
-        print(f"tours per person, {name}: {min(per):.3f}-{max(per):.3f}")
-
-
-if __name__ == "__main__":
-    main(sys.argv[1].split(","), sys.argv[2].split(","))
-```
+   Use a few thousand households: a small error in a coefficient changes no choice among a few hundred. The project
+   needs no `--sample`, as the command takes the run's households.
+3. **Compare.** `choicegraph compare activitysim ASIM_OUTPUT OUT`, where `ASIM_OUTPUT` holds
+   `pipeline.parquetpipeline/`. It ends with 0 when nothing differs, 1 when something does, 2 when the two cannot be
+   compared (the message says which setting to change).
+4. **Correct the columns that differ first, then the models in the order of the run.** The models after a wrong
+   column are compared with ActivitySim's values of it. For a model, `--model NAME` prints the terms of the utilities of
+   the first choices that differ. Hold them against the rows of ActivitySim's spec: a missing term, another
+   coefficient, a rule of availability. A model whose logsums differ has its fault in the mode choice spec it reads
+   or in its `logsum_inputs:`. When that is not enough, run ActivitySim again with `trace_hh_id:` set to the
+   `household` in `differences.csv` and compare its traced terms one by one. A spec row you wrote by hand is the first
+   suspect.
+5. **Leave ActivitySim's own faults.** A line such as `4 of these: ActivitySim counts ...` names one that the command
+   recognises. Do not copy it into the project unless the user asks for it. The exit code stays 1.
+6. **Read "Not compared"** at the end of the report, and compare counts for those models alone: location models with
+   shadow prices, destinations sampled among two-zone small zones, a region's own steps. Run both sides whole on
+   the same households, 3 or more seeds each (`rng_base_seed` in ActivitySim's settings.yaml, `--seeds 3` here), and
+   compare the shares in the `final_*` tables. ActivitySim's `households_sample_size` takes the first N households and
+   `--sample N` a random N, so cut the input files to the same households. Ranges that overlap are chance; a share that
+   stays apart over every seed is a real difference. The "Gaps" section of `reference/coverage.md` lists those that
+   are known.
 
 ## Tell the user
 
 Say what was imported (steps, rows converted), what is left (the models with no step, each row not
-converted, with the reason), what you ran (households, seeds) and the comparison table, with the cells
-that stayed apart. Say so when you could not run for lack of data or of an ActivitySim run: a project
+converted, with the reason), and the first two lines of the comparison: how many models choose the same, for how many
+households. Then name each model or column that still differs with its cause, or say that you did not find it, and what
+was not compared. Say so when you could not compare for lack of data or of an ActivitySim run: a project
 that lints clean has not been compared.

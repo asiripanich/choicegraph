@@ -8,6 +8,7 @@ import yaml
 from choicegraph import SpecError
 from choicegraph.cli import main as cli
 from choicegraph.extensions.activitysim.importer.configs import Configs
+from choicegraph.extensions.activitysim.importer.model import parts_of
 from choicegraph.extensions.activitysim.importer.project import import_project
 from choicegraph.spec import parse_spec
 
@@ -403,6 +404,18 @@ def _with_matrices(folder: Path) -> Path:
         settings.read_text().replace("  - write_tables\n", "  - write_trip_matrices\n  - write_tables\n")
     )
     return folder
+
+
+def test_university_students_are_scheduled_by_the_spec_the_config_gives_them():
+    wired = {"parts": {part: {"spec": {"filter": part}} for part in ("work", "school", "univ")}}
+    assert (
+        parts_of(wired, {"TOUR_SPEC_SEGMENTS": {"work": "work", "school": "school", "univ": "univ"}}) == wired["parts"]
+    )
+    shared = parts_of(wired, {"TOUR_SPEC_SEGMENTS": {"work": "work", "school": "school", "univ": "school"}})
+    assert {part: p["spec"]["filter"] for part, p in shared.items()} == {
+        "work": "work",
+        "school": "chooser.tour_type == 'school'",
+    }
 
 
 def test_output_tables_become_the_write_tables_step(tmp_path):

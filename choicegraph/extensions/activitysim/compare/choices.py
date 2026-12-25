@@ -1,0 +1,116 @@
+"""What ActivitySim chose, in the options of the project's own models, and what an option is called.
+
+The two sides hold a choice differently: a name, the key of a zone, a tour's start and end hours, a flag, a link to a
+row. `Theirs.of` reads ActivitySim's tables after a step as the choice log of the project's model would have it, and
+`Theirs.labels` turns an option back into words.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+import numpy as np
+import polars as pl
+
+from choicegraph.core.choices.choice import ChoiceResult
+from choicegraph.core.steps.steps import ModelStep
+from choicegraph.data import positions
+
+from .tables import Tables, column_of, ids_in, whole
+from .watch import Choices
+
+
+class Theirs:
+    """ActivitySim's choices, read from its tables."""
+
+    def __init__(self, tables: Tables):
+        self.tables, self.project = tables, tables.project
+
+    def of(self, step: ModelStep, model: Any, after: int) -> pl.DataFrame | None:
+        """(key, option): what ActivitySim chose for each chooser, as the choice log holds a choice; None where its
+        tables do not say."""
+        name = model.choosers
+        theirs = self.tables.theirs(name, after)
+        if theirs is None:
+            return None
+        key = pl.col(theirs.columns[0]).cast(pl.Int64).alias("key")
+        sequence = getattr(model, "sequence", None)
+        if sequence is not None and set(sequence.keep) & set(theirs.columns):
+            alts, alt_id = self._alternatives(model)
+            shared = [c for c in sequence.keep if c in theirs.columns and not alts[c].dtype.is_float()]
+            option = pl.int_range(pl.len(), dtype=pl.Int64) if sequence.timetable else pl.col(alt_id).cast(pl.Int64)
+            text = [c for c in shared if alts[c].dtype == pl.String]
+            same = [pl.col(c).cast(pl.String if c in text else pl.Float64) for c in shared]
+            return theirs.select(key, *same).join(alts.select(*same, option.alias("option")), on=shared).drop(shared)
+        if "link" in step.options:
+            link = self.project.declarations.link(name, step.options["link"])
+            column = None if link is None else column_of(link, theirs.columns)
+            if column is None:
+                return None
+            return theirs.select(key, ids_in(column).alias("option")).drop_nulls()
+        if step.as_column is None or step.as_column[0] not in theirs.columns:
+            return None
+        column, label = step.as_column
+        if getattr(model, "alternatives_from", None) is not None:
+            return theirs.select(key, pl.col(column).cast(pl.Int64).alias("option")).drop_nulls()
+        names = names_of(model)
+        if label is None:
+            text_of = whole(theirs[column]).cast(pl.String)
+        else:  # a flag: which of the two alternatives it stands for
+            other = [n for n in names if n != label]
+            if len(other) != 1:
+                return None
+            text_of = theirs[column].cast(pl.Int64).replace_strict([0, 1], [other[0], label], default=None)
+        chosen = text_of.replace_strict(names, list(range(len(names))), default=None, return_dtype=pl.Int64)
+        return pl.DataFrame({"key": theirs.select(key)["key"], "option": chosen}).drop_nulls()
+
+    def of_result(self, step: ModelStep, model: Any, result: ChoiceResult, stay: str, after: int) -> Choices | None:
+        """The choices of a step that went on with its own, from what it logged; None where ActivitySim's tables do not
+        say what it chose. stay: the setting that names the alternative of those whom ActivitySim's table keeps."""
+        theirs = self.tables.theirs(model.choosers, after)
+        if stay:
+            kept_as = names_of(model).index(str(step.own_options(self.project.declarations)[stay]))
+            kept = [] if theirs is None else theirs[theirs.columns[0]].to_list()
+            their = np.where(np.isin(result.keys, kept), kept_as, 1 - kept_as)
+        elif step.as_column is not None and result.labels is None and theirs is not None:  # the option is the value
+            row = positions(theirs[theirs.columns[0]].to_numpy(), result.keys)
+            their = whole(theirs[step.as_column[0]])[row].fill_null(-1).cast(pl.Int64).to_numpy()
+        else:
+            return None
+        unknown = np.full(len(result.keys), np.nan)
+        return Choices(result.keys, result.options, their, result.prob, unknown, unknown, unknown, unknown > 0)
+
+    def labels(self, model: Any) -> Callable[[np.ndarray], list[str | None]]:
+        """Options in the words of the tables: a name, a zone's number, a tour's hours."""
+        sequence = getattr(model, "sequence", None)
+        if getattr(model, "alternatives_from", None) is None:
+            table = dict(enumerate(names_of(model)))
+        elif sequence is None or not sequence.keep:
+            table = {}
+        else:
+            alts, alt_id = self._alternatives(model)
+            keep = [c for c in sequence.keep if c in alts.columns and c != "duration" and not alts[c].dtype.is_float()]
+            between = " to " if sequence.timetable else "_"
+            names = alts.select(pl.concat_str(pl.col(keep or [alt_id]).cast(pl.String), separator=between)).to_series()
+            table = dict(zip(range(alts.height) if sequence.timetable else alts[alt_id].to_list(), names.to_list()))
+        return lambda options: [table.get(o, None if o < 0 else str(o)) for o in options.tolist()]
+
+    def _alternatives(self, model: Any) -> tuple[pl.DataFrame, str]:
+        """The alternatives of a model that chooses in rounds, and their key."""
+        if model.alternatives_entity is None:
+            return model.alternatives_table, model.alternatives_from
+        entity = model.alternatives_entity
+        return self.project.view(entity), self.project.declarations.entities[entity].key
+
+
+def names_of(model: Any) -> list[str]:
+    names = getattr(model, "alternative_names", None)
+    return [str(a) for a in (names if names is not None else model.spec.member_alternatives)]
+
+
+def columns_of(step: ModelStep, model: Any) -> set[str]:
+    """The columns of its choosers that a model step's choice goes to."""
+    sequence = getattr(model, "sequence", None)
+    named = [step.as_column[0] if step.as_column else None, step.options.get("link")]
+    return {c for c in (*named, *(sequence.keep if sequence is not None else ())) if c}

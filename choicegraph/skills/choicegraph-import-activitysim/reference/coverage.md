@@ -7,6 +7,11 @@ of 40 runs a side of the starter MTC project with ActivitySim, on every model: 3
 standard errors, and [Performance](https://cg.amarin.dev/stable/performance.html#parity-with-activitysim) lists those that are not (the raw
 results are in `benchmarks/activitysim/results/mtc_full_parity.json`).
 
+Your own project can be checked choice by choice: `choicegraph compare activitysim` runs its models with a finished
+ActivitySim run's tables and random numbers
+([how](import.md#6-check-that-it-chooses-the-same)). The MTC starter was, on 10,000 households of the
+whole region: every choice and column that differed came from one of ActivitySim's faults that the Gaps below name.
+
 | ActivitySim step | Here | Checked against ActivitySim |
 | --- | --- | --- |
 | input_checker | the project's `inputs:` and entity checks | not compared |
@@ -63,10 +68,18 @@ results are in `benchmarks/activitysim/results/mtc_full_parity.json`).
 - ARC's trip timing ignores escort trips.
 - School escorting differs on purpose: tour duration is recomputed, an escortee
   dropped off only on the way back starts at school, a trip's num_escortees is a
-  true count (ActivitySim gives 1 to every trip), a pick-up tour of several children
+  true count (ActivitySim gives 1 to every trip), the trips of an escorted university student
+  keep the purpose univ (ActivitySim writes school), a pick-up tour of several children
   has the first school as its destination so its trips join up (ActivitySim uses the
   last), and the trip mode copy goes from the chauffeur to the child (ActivitySim's
   runs backwards, so a driver can take a child's mode).
+- ActivitySim's own faults, which the starters do not repeat: a tour that school escorting moved still takes up its old
+  hours in the models that read a person's free hours, and a count of tours times an hour is worked out in 8 bits, where
+  8 times 16 is -128 (`non_mandatory_tour_scheduling`, for a person with six or more escort tours, or with three or
+  more tours where the day has 48 periods).
+- An import of MWCOG's or SEMCOG's configs schedules a person's non-mandatory tours one type after the other, where
+  ActivitySim takes them in turn across types, so a person with tours of two types can get other hours (25 of 297 tours
+  on MWCOG's example).
 - Transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the
   project gives.
 - The starter MTC project uses prototype_mtc's specs, so mode choice costs a mile

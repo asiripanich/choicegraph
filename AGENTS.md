@@ -24,6 +24,7 @@ uv run choicegraph lint PROJECT                                    # check decla
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph list PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
 uv run choicegraph compare RUN PROJECT                             # a scenario's run beside its base run: summaries, trips, roads, time and memory
+uv run choicegraph compare activitysim OUTPUT PROJECT              # whether each model of a project chooses what ActivitySim chose, from its output folder
 uv run choicegraph new NAME                                        # make a project folder that extends a starter and holds only your changes (--copy: all its files)
 uv run choicegraph copy STEPS                                      # copy one step's files (its spec, coefficients) from the project's parent into it, to edit them
 uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
@@ -129,6 +130,7 @@ choicegraph/core/tables/                             # What is worked out from t
 choicegraph/core/world/                              # What a run holds: its tables, its skims and its choice log, how the inputs fill them, and where each lies on disk.
 choicegraph/extensions/                              # extensions that ship with choicegraph, one folder each
 choicegraph/extensions/activitysim/                  # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
+choicegraph/extensions/activitysim/compare/          # `choicegraph compare activitysim`: a project's steps held against an ActivitySim run; check.py is what is special about each step, known.py ActivitySim's own faults
 choicegraph/extensions/activitysim/importer/         # `choicegraph import activitysim`: spec.py converts one spec, model.py one model, project.py a whole configs folder, wiring.yaml
 choicegraph/extensions/activitysim/projects/mtc/     # starter project on prototype_mtc data: a demo and parity check
 choicegraph/extensions/activitysim/projects/mwcog/   # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute

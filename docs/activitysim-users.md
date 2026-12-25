@@ -58,6 +58,9 @@ configs folder into a project and lists what it could not convert.
   summaries are within two standard errors of ActivitySim's over 40 seeds
   ([parity](performance.md#parity-with-activitysim)). The MTC, SANDAG and MWCOG starters
   use ActivitySim's own specs and coefficients.
+- **The choices, which you can check.** `choicegraph compare activitysim` runs each model of your project from an
+  ActivitySim run's own tables, with ActivitySim's random numbers, and lists every choice that differs
+  ([check that it chooses the same](import-activitysim.md#6-check-that-it-chooses-the-same)).
 - **The inputs.** The same households, persons and land use files, and the same `skims.omx`.
 - **The outputs.** The same `final_households`, `final_persons`, `final_tours` and `final_trips` tables, and the
   same trip matrices.

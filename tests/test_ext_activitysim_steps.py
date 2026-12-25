@@ -44,14 +44,14 @@ def test_a_step_says_what_it_reads_writes_and_the_skims_it_needs_from_its_settin
     assert step.writes(options) == ["trips.auto_distance"]
     assert step.skims is not None and step.skims(options) == ["SOV_DIST", "DRV_LOC_WLK_DDIST"]
     tours = STEPS["school_escort_tours"]
-    assert tours.reads({"order": "time_to_school"})[0] == "persons.time_to_school"
+    assert tours.reads({"drop_off_order": "am", "pick_up_order": "pm"})[:2] == ["persons.am", "persons.pm"]
 
 
 @pytest.mark.parametrize(
     ("name", "given", "match"),
     [
         ("initialize_vehicles", {"cars": 1}, r"initialize_vehicles takes no with:; unknown: cars"),
-        ("school_escort_tours", {}, r"with: takes order:.*; missing: order"),
+        ("school_escort_tours", {"drop_off_order": "am"}, r"with: takes drop_off_order:.*; missing: pick_up_order"),
         ("scale_operating_cost", {"mean": -1}, r"mean: is a number above 0"),
         ("trip_purpose_and_destination", {"purposes": "p"}, r"unknown: purposes"),
         ("trip_purpose_and_destination", {"purpose": "p", "destination": "d", "max_iterations": 0}, r"is 1 or more"),

@@ -253,6 +253,8 @@ class Translator(ast.NodeTransformer):
                     raise ImportError_("'in' needs a list")
                 eq = isin(left, c.elts)
                 out.append(ast.UnaryOp(ast.Not(), eq) if isinstance(op, ast.NotIn) else eq)
+            elif isinstance(op, ast.Lt) and _is_zone(left) and isinstance(c, ast.Constant) and c.value == 0:
+                out.append(call("isnull", left))  # ActivitySim's -1 for no zone is a null here
             else:
                 out.append(ast.Compare(left, [op], [c]))
             left = c
@@ -404,6 +406,7 @@ TT_CALLS = {
     "remaining_periods_available": ("remaining", ("start", "end")),
     "max_time_block_available": ("longest_free", ()),
 }
+TT_COUNTS = ("tt.adjacent_before", "tt.adjacent_after", "tt.remaining", "tt.longest_free")  # the others are flags
 
 
 def skim_of(lookup: ast.Subscript | ast.Call) -> tuple[str, ...]:
@@ -483,6 +486,11 @@ def attribute(owner: str, name: str) -> ast.Attribute:
     return ast.Attribute(ast.Name(owner, ast.Load()), name, ast.Load())
 
 
+def _is_zone(x: ast.expr) -> bool:
+    """Is a translated expression a column of zones (workplace_zone_id)."""
+    return isinstance(x, (ast.Name, ast.Attribute)) and ast.unparse(x).endswith("zone_id")
+
+
 def _is_flag(x: ast.expr) -> bool:
     """Is a translated expression true or false by its form."""
     if isinstance(x, ast.Constant):
@@ -498,7 +506,7 @@ def _is_number(x: ast.expr) -> bool:
     """Is a translated expression a number other than true or false by its form. A column on its own can be either."""
     if isinstance(x, ast.Constant):
         return isinstance(x.value, (int, float)) and not isinstance(x.value, bool)
-    return isinstance(x, ast.BinOp)
+    return isinstance(x, ast.BinOp) or ast.unparse(x) in TT_COUNTS
 
 
 def _of_bits(op: ast.operator, left: ast.expr, right: ast.expr) -> ast.expr:

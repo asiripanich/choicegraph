@@ -1,0 +1,208 @@
+"""What `choicegraph compare activitysim` prints, and the files it writes.
+
+compare-activitysim/
+  differences.csv   a row for each choice that differs: the model, the table and id of the chooser, its household,
+                    both choices, the probability our model gives each, the draw, how far the draw lies from the
+                    edge of ActivitySim's choice, whether that is rounding, and the known fault of ActivitySim's it
+                    comes from; and a row for each tour, trip or other row that one side alone made
+  columns.csv       a row for each value that differs in a column that both sides work out, with the known fault of
+                    ActivitySim's it comes from
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import polars as pl
+
+from .found import CHOICE_SCHEMA, ColumnFound, Comparison, ModelFound
+
+FOLDER = "compare-activitysim"
+COLUMNS, VALUES = 10, 3  # columns that the screen shows, and differing rows of each
+TERM = 60  # characters of a term that the utilities of --model show
+
+
+def lines(found: Comparison, folder: Path) -> list[str]:
+    """The report, the answer first. folder: where `write` puts the files."""
+    out = _answer(found)
+    if found.other_numbers:
+        out += [
+            "",
+            f"Nearly every choice differs, so ActivitySim probably drew other random numbers than those of base seed "
+            f"{found.base_seed}: look for rng_base_seed in the settings.yaml of its run and give it with --base-seed.",
+        ]
+    out += ["", *_table(found.models)]
+    if differ := _differ([m for m in found.models if m.differs]):
+        out += ["", *differ]
+    for name, why in found.failed.items():
+        out += ["", f"{name} could not run from ActivitySim's tables: {why}"]
+    if found.columns:
+        out += ["", "Columns that differ:", *_columns(found.columns)]
+    for step, who, terms in found.explained:
+        out += ["", *_utilities(next(m for m in found.models if m.step == step), who, terms)]
+    if found.left_out:
+        out += ["", "Not compared:", *(f"  {', '.join(names)}: {why}" for why, names in found.left_out.items())]
+    files = {
+        "differences.csv": any(m.differ.height or m.rows_alone for m in found.models),
+        "columns.csv": found.columns,
+    }
+    if any(files.values()):
+        out += ["", "All differences: " + ", ".join(str(folder / name) for name, has in files.items() if has)]
+    return out
+
+
+def write(found: Comparison, folder: Path) -> None:
+    """The files. They have no rows where nothing differs, so that none of an earlier comparison stays behind."""
+    folder.mkdir(parents=True, exist_ok=True)
+    choices = [pl.DataFrame(schema={"model": pl.String, **CHOICE_SCHEMA})]
+    for m in found.models:
+        for part in (m.differ, *(_alone(name, rows) for name, rows in m.rows_alone.items())):
+            choices.append(part.select(pl.lit(m.step).alias("model"), pl.all()))
+    pl.concat(choices, how="diagonal").write_csv(folder / "differences.csv")
+    names = ("after", "table", "column", "id", "activitysim", "choicegraph", "known_fault")
+    values = [pl.DataFrame(schema=dict.fromkeys(names, pl.String))]
+    for c in found.columns:
+        where = [pl.lit(v).alias(n) for n, v in zip(names, (c.step, c.table, c.column))]
+        values.append(c.differ.select(*where, pl.first().alias("id"), *names[4:]).cast(pl.String))
+    pl.concat(values).write_csv(folder / "columns.csv")
+
+
+def _answer(found: Comparison) -> list[str]:
+    choosing = [m for m in found.models if m.choices or m.rows_alone]
+    names = [*(m.step for m in choosing), *found.failed]
+    same = sum(not m.differs for m in choosing)
+    out = []
+    if len(names) == 1:
+        out.append(f"{names[0]} {'chooses' if same else 'does not choose'}")
+    elif names:
+        out.append(f"All {len(names)} models choose" if same == len(names) else f"{same} of {len(names)} models choose")
+    out = [f"{said} what ActivitySim chose, for {found.households:,} households." for said in out]
+    wrong, every = len(found.columns), found.columns_compared
+    which = f"{every - wrong} of the {every}" if wrong else f"All {every}"
+    return [*out, f"{which} columns that both sides work out hold the same values."]
+
+
+def _table(models: list[ModelFound]) -> list[str]:
+    """A line per model, and below one that differs what is known of it."""
+    rows = [("model", "choices", "differ", "logsums off by", "")]
+    for m in models:
+        off = "" if m.logsum is None else f"{m.logsum:.0e}" if m.logsum else "0"
+        notes = _notes(m) or [""]
+        chose = m.choices or m.rows_alone
+        rows.append((m.step, f"{m.choices:,}" if chose else "", f"{m.faults:,}" if chose else "", off, notes[0]))
+        rows += [("", "", "", "", note) for note in notes[1:]]
+    wide = [max(len(r[c]) for r in rows) for c in range(4)]
+    return [
+        f"{r[0]:<{wide[0]}}  {r[1]:>{wide[1]}}  {r[2]:>{wide[2]}}  {r[3]:>{wide[3]}}  {r[4]}".rstrip() for r in rows
+    ]
+
+
+def _notes(m: ModelFound) -> list[str]:
+    out = []
+    if not m.choices and m.columns:
+        out.append(f"{m.columns} columns")
+    if m.faults:
+        r = m.differ.filter(~pl.col("rounding")).row(0, named=True)
+        given = "" if math.isnan(r["p_activitysim"]) else f" (we give it {r['p_activitysim']:.2g})"
+        out.append(f"first: {_who(r)}, {r['activitysim']} in ActivitySim{given}, {r['choicegraph']} here")
+    known = _known(m.differ.filter(~pl.col("rounding")))
+    out += [f"{r['count']:,} of these: {r['known_fault']}" for r in known.iter_rows(named=True)]
+    if m.rounding:
+        out.append(f"{m.rounding:,} more by rounding: the draw is within a millionth of the edge")
+    if m.logsums_differ:
+        out.append(f"{m.logsums_differ:,} logsums differ, by up to {m.logsum:.2g}")
+    for table, rows in m.rows_alone.items():
+        theirs = rows["choicegraph"].null_count()
+        out.append(f"{theirs:,} {table} made by ActivitySim alone, {rows.height - theirs:,} here alone")
+    return out
+
+
+def _known(differ: pl.DataFrame) -> pl.DataFrame:
+    return differ["known_fault"].drop_nulls().value_counts(sort=True)
+
+
+def _differ(models: list[ModelFound]) -> list[str]:
+    """The models that differ, those apart that read the logsums of one that does: its fault is in them too."""
+    logsums_of: dict[str, list[ModelFound]] = {"": []}
+    for m in models:
+        source = next((o.step for o in models if o is not m and m.reads & set(o.models)), "")
+        logsums_of.setdefault(source, []).append(m)
+    return [
+        f"Differ{f' and read the logsums of {source}' if source else ''}: "
+        + ", ".join(f"{m.step} ({_how_many(m)})" for m in those)
+        for source, those in logsums_of.items()
+        if those
+    ]
+
+
+def _how_many(m: ModelFound) -> str:
+    said = [f"{m.faults:,} of {m.choices:,}"] if m.faults else []
+    said += ["its logsums"] if m.logsums_differ else []
+    return ", ".join([*said, *(f"rows of {table}" for table in m.rows_alone)])
+
+
+def _who(row: dict) -> str:
+    return f"{row['table'].removesuffix('s')} {row['id']}"
+
+
+def _columns(found: list[ColumnFound]) -> list[str]:
+    """The first of them with their first rows; those of one known cause together."""
+    causes: dict[tuple[str, str], list[ColumnFound]] = {}
+    for c in found:
+        causes.setdefault((c.step, c.known_fault or f"{c.table}.{c.column}"), []).append(c)
+    out = []
+    for c, *others in list(causes.values())[:COLUMNS]:
+        rows, who = c.differ.head(VALUES).rows(), c.table.removesuffix("s")
+        shown = "; ".join(f"{who} {i} has {_value(a)} in ActivitySim, {_value(b)} here" for i, a, b, _ in rows)
+        out.append(f"  {c.table}.{c.column} ({c.differ.height:,} of {c.rows:,}, after {c.step}): {shown}")
+        out += [f"    {r['count']:,} of these: {r['known_fault']}" for r in _known(c.differ).iter_rows(named=True)]
+        if others:
+            out.append(f"    and so do {', '.join(f'{o.table}.{o.column}' for o in others)}")
+    left = sum(len(columns) for columns in list(causes.values())[COLUMNS:])
+    return out + ([f"  and {left} more, in columns.csv"] if left else [])
+
+
+def _value(value: object) -> str:
+    return "nothing" if value is None else f"{value:.6g}" if isinstance(value, float) else str(value)
+
+
+def _utilities(m: ModelFound, who: int, why: pl.DataFrame) -> list[str]:
+    """The terms of our utilities of both sides' choices, for one chooser."""
+    r = m.differ.filter(pl.col("id") == who).row(0, named=True)
+    home = "" if r["table"] == "households" else f" of household {r['household']}"
+    out = [
+        f"{m.step}, {_who(r)}{home}: {r['activitysim']} in ActivitySim, {r['choicegraph']} here. The project gives them "
+        f"the probabilities {r['p_activitysim']:.4g} and {r['p_choicegraph']:.4g}; the draw, {r['draw']:.6f}, is "
+        f"{r['distance']:.2g} from the edge of ActivitySim's choice."
+    ]
+    for (name,), terms in why.group_by("alternative", maintain_order=True):
+        rows = [(f"{name}", "coefficient", "value", "utility")]
+        for t in terms.iter_rows(named=True):
+            term = t["term"].removesuffix(f" @ {name}")
+            if t["contribution"] or term.startswith("="):
+                term = term if len(term) <= TERM else term[: TERM - 3] + "..."
+                beta = "" if t["beta"] is None else f"{t['beta']:.6g}"
+                rows.append((term, beta, "" if t["x"] is None else f"{t['x']:.6g}", f"{t['contribution']:.4f}"))
+        wide = [max(len(row[c]) for row in rows) for c in range(4)]
+        out += [
+            "",
+            *("  " + "  ".join([f"{row[0]:<{wide[0]}}", *(f"{row[c]:>{wide[c]}}" for c in (1, 2, 3))]) for row in rows),
+        ]
+    return out
+
+
+def _alone(table: str, rows: pl.DataFrame) -> pl.DataFrame:
+    """The rows of a table that one side alone made, as rows of differences.csv: what names each stands on its side."""
+    names = [c for c in rows.columns if c not in ("activitysim", "choicegraph")]
+    text = pl.concat_str(
+        [pl.format(f"{n.replace('{', '')} {{}}", pl.col(n).cast(pl.String)) for n in names],
+        separator=", ",
+        ignore_nulls=True,
+    )
+    return rows.select(
+        pl.col("activitysim").alias("id"),
+        pl.lit(table).alias("table"),
+        pl.when(pl.col("activitysim").is_not_null()).then(text).alias("activitysim"),
+        pl.when(pl.col("choicegraph").is_not_null()).then(text).alias("choicegraph"),
+    )

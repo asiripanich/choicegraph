@@ -99,7 +99,7 @@ The import reads ActivitySim 1.6 only ([which examples import](#which-activitysi
 `skims.omx` files in `OUT_DIR/inputs/`, or leave them where they are and write `inputs_dir: FOLDER` in
 `OUT_DIR/local.yaml`. `choicegraph lint` then lists the columns the models read that the files lack.
 
-## 5. Run it small, then check it
+## 5. Run it small
 
 ```console
 $ choicegraph run OUT_DIR --sample 5000
@@ -108,11 +108,127 @@ $ choicegraph run OUT_DIR --sample 5000
 A failed run names the file and the line. The results go to `runs/base/outputs/activitysim/`, with the same
 table names as ActivitySim's.
 
-To check that the project chooses as ActivitySim does, run both on the same households (ActivitySim's
-`households_sample_size` takes the first N households, `--sample N` draws them at random) with several seeds
-each (`--seeds 3`), and compare the counts. A gap between one run of each is chance; one that stays over every
-seed is a real difference. The Gaps section of [Coverage](extensions/activitysim/coverage.md) lists the
-differences that are known.
+## 6. Check that it chooses the same
+
+**`choicegraph compare activitysim` lists every choice your project makes that ActivitySim did not.** It reads the
+output folder of one finished ActivitySim run. For each ActivitySim step it takes ActivitySim's own tables from just
+before that step, runs your project's step on them with the random numbers ActivitySim drew, and compares the choices.
+So no difference is chance, and one in an early model does not spread to the models after it. It needs neither
+ActivitySim nor pandas.
+
+Run ActivitySim 1.6 once with these lines in the `settings.yaml` of its first configs folder. A few thousand households
+are enough:
+
+```yaml
+households_sample_size: 5000
+checkpoints: True             # keep the tables after every step
+checkpoint_format: parquet
+multiprocess: False
+use_shadow_pricing: False
+use_explicit_error_terms: False
+```
+
+Then give the command its output folder and your project, which must read the same input files:
+
+```console
+$ choicegraph compare activitysim ASIM_OUTPUT OUT_DIR
+24 of 25 models choose what ActivitySim chose, for 200 households.
+All 158 columns that both sides work out hold the same values.
+
+model                          choices  differ  logsums off by
+school_location                     55       0           4e-07
+workplace_location                 158       0           1e-07
+auto_ownership_simulate            200       0
+...
+stop_frequency                     380       4                  first: tour 171019444, 2out_1in in ActivitySim (we give it 0.0044), 2out_0in here
+                                                                4 of these: ActivitySim counts the shopping and maintenance tours of the household whose number is the person's
+...
+Differ: stop_frequency (4 of 380)
+
+Not compared:
+  trip_purpose_and_destination: nobody had this choice to make in the run
+
+All differences: compare-activitysim/differences.csv
+```
+
+That is prototype_mtc's import on the 200 households of the test data (the table is shortened). The first two lines are
+the answer: how many models make all of ActivitySim's choices, and how many columns (the annotate files' and the
+preprocessors' that both sides keep) hold the same values. Then comes a line per model, what differs, and what was not
+compared and why. The command ends with 0 when nothing differs apart from rounding, 1 when something does, and 2 when
+the two cannot be compared.
+
+`compare-activitysim/differences.csv` has a row for each differing choice: both choices, the probability your project
+gives each, the random number, and how far that number lies from the edge of ActivitySim's choice. A small distance is a
+small difference in a utility. `columns.csv` has the values that differ in a column. Both name ActivitySim's own fault
+where the command recognises one.
+
+A comparison takes far less than the ActivitySim run it reads. With 10,000 households of the whole MTC region (1,454
+zones) the MTC starter's 28 models took 45 seconds and 3.6 GB on four cores, against ActivitySim's 5.9 minutes and 8.4
+GB. The first one also compiles the project's kernels and converts its skims.
+
+### Find the cause of a difference
+
+Take the first model that differs, and correct the columns that differ before the models that read them:
+
+```console
+$ choicegraph compare activitysim ASIM_OUTPUT OUT_DIR --model stop_frequency
+```
+
+`--model` compares that model alone and prints the terms of your project's utilities for the first three choices that
+differ. To see ActivitySim's side of one, run it again with `trace_hh_id:` set to the `household` in
+`differences.csv`, and compare the terms one by one.
+
+| What the report says | What it usually means |
+| --- | --- |
+| a model differs in many choices | a coefficient, a rule of availability or a term of its spec is not ActivitySim's |
+| only a model's logsums differ, or its choices and logsums both | the mode choice spec it reads, or what the model gives it (`logsum_inputs:`), such as the period |
+| `Differ and read the logsums of ...` | the fault is in the model whose logsums they read: correct that one first |
+| a column differs | its row of an annotate file; the models after it are compared with ActivitySim's values, so it is counted once |
+| `N of these: ActivitySim ...` | a fault of ActivitySim's own that the command recognises; nothing to correct in your project |
+| `N more by rounding` | nothing: the random number lies within a millionth of the edge between two alternatives |
+| rows made by one side alone | the step makes other tours or trips, so look at the choice that makes them |
+| nearly every choice differs | ActivitySim's run had an `rng_base_seed`: give it with `--base-seed` |
+
+### What it does not compare
+
+The report lists each of these under "Not compared", so that nothing is passed over in silence:
+
+- **Location models with shadow prices.** Run ActivitySim with `use_shadow_pricing: False` to compare them; the other
+  models are compared either way.
+- **Destinations sampled among two-zone small zones** (PSRC, SANDAG). ActivitySim draws a sample of large zones and then
+  a small zone in each, choicegraph draws small zones at once, so the samples hold other zones.
+- **A model that nobody in the run had to choose in**, a step that only one side has, and columns that only number rows.
+
+For these, compare counts over several seeds of whole runs: a gap that stays over every seed is a real difference.
+
+A run made with several processes, without the tables of every step, or with explicit error terms is refused, and the
+message says which setting to change.
+
+### What is left in ActivitySim's examples
+
+The examples were imported and compared with ActivitySim 1.6.0 on 400 households each (prototype_mtc on 200). The MTC
+starter was compared with prototype_mtc_extended on 10,000 households of the whole region:
+
+| Example | Models that choose the same | What differs |
+| --- | --- | --- |
+| prototype_mtc | 24 of 25 | `stop_frequency`, 4 of 380 choices: ActivitySim's fault |
+| prototype_arc | 25 of 26 | `stop_frequency`, 22 of 1,287: ActivitySim's fault |
+| prototype_mwcog | 26 of 29 | `stop_frequency`, 5 of 663: ActivitySim's fault; `non_mandatory_tour_scheduling`, 25 of 297: ActivitySim schedules a person's tours of every type in turn, the import one type after the other; one logsum of 357 in `trip_destination` is 0.005 off: the import takes the wait for a taxi on the way on from a stop at the stop, ActivitySim at the trip's start |
+| the MTC starter | 23 of 28 | 1,910 choices of four models, 1,876 of them in `trip_mode_choice`: all ActivitySim's faults; one logsum of 15,174 in `non_mandatory_tour_destination` is 0.007 off, as a random number of its sample lies on the edge between two zones |
+| placeholder_psrc | 18 of 19 | `stop_frequency`, 12 of 1,144: ActivitySim's fault; its six destination models are sampled among two-zone small zones and not compared |
+
+The faults of ActivitySim 1.6 that the command recognises, each written beside the choices it changes:
+
+- `stop_frequency` looks up a household's shopping and maintenance tours by the person's number
+  ([issue 429](https://github.com/asiripanich/choicegraph/issues/429)).
+- `trip_mode_choice` gives a driver who escorts a child to school the mode drawn for the child, not the child the
+  driver's.
+- `joint_tour_frequency`, `non_mandatory_tour_frequency` and the other models that read a person's free hours take the
+  hours a tour had before school escorting moved it for busy still.
+- `non_mandatory_tour_scheduling` multiplies a count of tours by an hour in 8 bits, where 8 times 16 is -128. It
+  concerns a person with six or more escort tours, or with three or more tours where the day has 48 periods.
+
+[Coverage](extensions/activitysim/coverage.md) lists the other known differences.
 
 ## How a spec is converted
 

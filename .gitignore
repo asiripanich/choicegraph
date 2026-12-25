@@ -27,6 +27,8 @@ benchmarks/activitysim/runs/
 *.h5
 *.zarr/
 *.parquet
+# the tables of an ActivitySim run on it, 0.5 MB
+!tests/data/mtc/activitysim_run/**/*.parquet
 pipeline/
 benchmarks/skims/data/
 

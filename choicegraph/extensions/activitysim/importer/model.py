@@ -16,7 +16,7 @@ import polars as pl
 
 from . import accessibility, cdap, location, scheduling, segments, spec as imp
 from .coefficients import Coefficients
-from .configs import Configs
+from .configs import Configs, expression_rows
 from .folder import ModelsFolder
 from .periods import Periods
 from .report import ModelLine, Report
@@ -46,8 +46,11 @@ class Planned:
 def parts_of(over: dict, yml: dict) -> dict:
     """The specs a model is imported as, one step each: wiring.yaml's parts:, or, for a config that gives a spec
     per tour type (SPEC_SEGMENTS) and no SPEC of its own, one part per type that picks its tours."""
-    if over.get("parts"):
-        return over["parts"]
+    if parts := over.get("parts"):
+        if "univ" in parts and (yml.get("TOUR_SPEC_SEGMENTS") or {}).get("univ") != "univ":
+            # university students have the school spec (MTC's), else a spec of their own (ARC's)
+            return {"work": parts["work"], "school": {"spec": {"filter": "chooser.tour_type == 'school'"}}}
+        return parts
     if yml.get("SPEC") or not isinstance(yml.get("SPEC_SEGMENTS"), dict):
         return {}
     base = (over.get("spec") or {}).get("filter")
@@ -130,6 +133,8 @@ class Model:
         if got.skipped or self.skipped:
             got.yaml["not_imported"] = _reasons([*self.skipped, *got.skipped])
         self.folder.add_spec(got)
+        if "merged" in self.over:
+            self.folder.merged[got.yaml["model"]] = self.over["merged"]
 
     def _count(self, file: str, rows: int, skipped: list, unavailable: Iterable[imp.Unavailable] = ()) -> None:
         """The rows of one file, in the report."""
@@ -221,7 +226,7 @@ class Model:
     def _name_columns(self) -> None:
         """What the spec's plain column names read, where that is not the chooser's own column."""
         cfgs, yml, over = self.cfgs, self.yml, self.over
-        names = {**self.tables.names_for(self.unit), **(over.get("names") or {})}
+        names = {**self.tables.names_for(self.unit, over.get("merged", "")), **(over.get("names") or {})}
         if yml.get("ALT_DEST_COL_NAME"):  # a destination choice's spec reads the alternative zone by this column name
             names.setdefault(str(yml["ALT_DEST_COL_NAME"]), "alt.zone_id")
         if over.get("mode"):
@@ -267,14 +272,28 @@ class Model:
             skip={*windows.get("skip", []), *(over.get("skip") or [])},
             periods=Periods.read(self.cfgs),
             accessibility=set(targets(zones)) if zones else set(),
+            choosers=str((over.get("spec") or {}).get("filter") or "").replace("chooser.", ""),
         )
         self.prepare = result.columns
-        links = self.tables.names_for(self.unit)
+        links = self.tables.names_for(self.unit, self.over.get("merged", ""))
         for column in result.derived:  # a column that the preprocessor makes hides the person's of the same name
             if column in links and self.names.get(column) == links[column]:
                 del self.names[column]
+        self._scale_hooked(csv, windows.get("adds", []))
         self._count(csv.name, result.rows, result.skipped)
         self.skipped += result.skipped
+
+    def _scale_hooked(self, csv: Path, hooked: list[str]) -> None:
+        """A column of the python hook's that the preprocessor divides (MWCOG's day is in half hours, and its overlaps
+        are `_HH_OVERLAPS['aa']/2.25`): what reads the column reads the quotient."""
+        for column, expr in expression_rows(csv):
+            by = re.search(r"/\s*([\d.]+)$", expr) if column in hooked else None
+            if by is None:
+                continue
+            quotient = f"{column} / {by[1]}"
+            self.prepare = {c: re.sub(rf"\b{column}\b", f"({quotient})", str(e)) for c, e in self.prepare.items()}
+            self.prepare[f"{column}_scaled"] = quotient
+            self.names[column] = f"chooser.{column}_scaled"
 
     def _read_mode_preprocessor(self) -> None:
         """A mode choice's preprocessor: its rows are attributes that read the skims' zones."""
@@ -436,14 +455,13 @@ class Model:
 
     def _tdd_logsum(self, got: imp.Imported) -> None:
         """A mandatory tour's logsum, computed for each start and end hour (tdd)."""
-        self.tables.need("tdd_alts", scheduling.tdd_columns(self.cfgs, list(self.over["parts"])))
+        self.tables.need("tdd_alts", scheduling.tdd_columns(self.cfgs, list(parts_of(self.over, self.yml))))
         has_segments = self.cfgs.path(scheduling.SEGMENTS_FILE) is not None
         if not scheduling.logsum(got, self.yml, str(self.part), segments=has_segments):
             return
         block, _ = self._logsum_chooser(self.over["logsum"])
-        if (tours := self.yml.get("TOUR_SPEC_SEGMENTS")) and any(k != v for k, v in tours.items()):
-            univ = next(k for k, v in tours.items() if k != v)  # university students use the school spec
-            block["tour_purpose"] = f"where(tour_type == '{tours[univ]}' and person.is_university, '{univ}', tour_type)"
+        # whichever spec university students have, their logsum's coefficients are those of univ
+        block["tour_purpose"] = "where(tour_type == 'school' and person.is_university, 'univ', tour_type)"
         self.prepare = {**block, **self.prepare}
 
     def _logsum_chooser(self, wired: dict) -> tuple[dict, dict]:
