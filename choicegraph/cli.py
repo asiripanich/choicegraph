@@ -179,6 +179,12 @@ def add_compare(commands: argparse._SubParsersAction) -> None:
         "tables have every model's choices too, and go to runs/NAME/compare/SEGMENT",
     )
     p.add_argument(
+        "--models",
+        action="store_true",
+        help="of one run, what every model chose too, as for several: the shares of its alternatives, or of its bins of "
+        "distance and time",
+    )
+    p.add_argument(
         "--anyway",
         action="store_true",
         help="compare runs of different households or seeds too; much of the change is then the sample or the random draws",
@@ -195,7 +201,7 @@ def cmd_compare(args) -> int:
                 f"to compare two runs, use choicegraph compare {args.run} --base {args.project}; for two beside their "
                 f"base, choicegraph compare {args.run},{args.project}"
             )
-    if args.segment is not None or ("," in args.run and not Path(args.run).exists()):
+    if args.segment is not None or args.models or ("," in args.run and not Path(args.run).exists()):
         return _compare_many(args)
     scenario = runs.resolve_run(args.run, args.project)
     if study_runs.is_study(scenario):  # several columns, with the ranges of its draws
@@ -214,6 +220,7 @@ def cmd_compare(args) -> int:
         )
     for line in result.lines():
         print(line)
+    print("\nwhat every model chose too: add --models")
     return 0
 
 

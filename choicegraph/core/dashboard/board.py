@@ -705,6 +705,8 @@ def _command(base: str, beside: Mapping[str, Beside], asked: Mapping[str, str], 
     if not beside or (asked and segment is None):
         return None
     flags = [f"--segment {segment}"] if asked else []
+    if not asked and len(beside) == 1 and next(iter(beside.values())).run.kind != STUDY:
+        flags.append("--models")  # which several runs, a segment and a study have by themselves
     flags += ["--anyway"] if any(b.anyway for b in beside.values()) else []
     return " ".join([f"choicegraph compare {','.join(beside)} --base {base}", *flags])
 

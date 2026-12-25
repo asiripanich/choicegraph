@@ -30,8 +30,8 @@ from .reporting.board import Board
 from .reporting.progress import FILE as EVENTS, parse_heartbeat, rows_to, working
 from .reporting.screen import wanted
 from .saved import checkpoints, runs, seeds, warm
-from .settings import calibration, coefficient_rows, extends, local
-from .settings.options import given as given_options
+from .settings import calibration, coefficient_rows, extends, local, segments
+from .settings.options import STATE_OPTION, given as given_options
 from .settings.project_decl import ProjectDecl
 from .settings.save import Checkpoint, parse_checkpoints
 from .status import checkpoint_before_stale, format_text, status
@@ -196,8 +196,8 @@ def execute(request: RunRequest) -> RunResult:
             return RunResult("nothing to rerun")
         request, checkpoint = found
         return _carry_out(request, partial(_resumed, checkpoint=checkpoint), (Path(source),))
-    _check_segments(request)
     request, graph = _lint(request)
+    _check_segments(request)
     split = _split(request, memory, workers, graph)
     if split is not None:
         return _carry_out(request, partial(_in_blocks, split=split))
@@ -222,8 +222,11 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
     assert request.project is not None
     options = None if request.resume_from else request.options  # a checkpoint's were checked when it ran
     graph = describe(request.project, request.packages, options, flow=request.flow, scenario=request.scenario)
-    if graph.problems:
+    aside = [] if _leaves_tables(request) else [p for p in graph.problems if Path(p.file or "").name == segments.FILE]
+    if len(aside) < len(graph.problems):
         raise NotRun("lint found problems, so nothing was run:", graph.problems)
+    for problem in aside:
+        runlog.say(f"note: {problem}; the run goes on, as it does not read that file")
     decl = request.decl() if request.scenario and not request.resume_from else None
     if decl is not None and decl.scenario is not None and calibration.ours(decl.scenario.file):
         # a calibration's scenario that a killed pass left as its trial
@@ -237,9 +240,15 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
     return replace(request, dropped=graph.dropped), graph
 
 
+def _leaves_tables(request: RunRequest) -> bool:
+    """Whether the run works out its tables as it ends, for everyone and each segment (core.panels.kept)."""
+    return request.save and not request.decl().save.keeps_state(request.options.get(STATE_OPTION))
+
+
 def _check_segments(request: RunRequest) -> None:
-    """The segments.yaml of a run that works out its tables as it ends (core.panels.kept) is right."""
-    if not request.save:
+    """The segments of a run that leaves its tables are right, also when it runs some of the packages, which lint does not
+    check the segments of."""
+    if not _leaves_tables(request):
         return
     try:
         decl = request.decl()
@@ -552,8 +561,8 @@ def _divide(
         raise NotRun(str(exc)) from None
     if plan.problems and (request.blocks is not None or workers is not None):
         raise NotRun("blocks cannot run this project, so nothing was run:", plan.problems)
-    segments = to_keep(decl, project.declarations, request.options) if request.save else None
-    if segments is not None and (n := left_to_combine(project.declarations, project.packages, segments)):
+    asked = to_keep(decl, project.declarations, request.options) if request.save else None
+    if asked is not None and (n := left_to_combine(project.declarations, project.packages, asked)):
         plan.whole_summaries["the dashboard"] = f"{n} of the tables it keeps read skims or whole columns"
     if workers is not None:
         return _by_workers(request, plan, workers, households, limit)

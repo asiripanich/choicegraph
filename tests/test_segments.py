@@ -8,6 +8,7 @@ import polars as pl
 import pytest
 
 from choicegraph.cli import main
+from choicegraph.core.launch import NotRun, RunRequest, _lint, execute
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings import extends, segments
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -206,6 +207,28 @@ def test_a_file_that_is_no_file_of_segments_is_told_by_its_schema(city, capsys):
         assert main(["lint", str(city)]) == 1
         said = capsys.readouterr()
         assert says in said.out + said.err
+
+
+@pytest.mark.parametrize("text", ["low:\n  households: incomee < 5\n", "low: [\n"])
+def test_only_a_run_that_leaves_its_tables_is_refused_for_a_mistake_in_segments(city, capsys, text):
+    """Such a run works out every segment as it ends. Another does not read the file, which can be mended at any time."""
+    write(city, text)
+    _lint(RunRequest(project=city))
+    assert "segments.yaml" in capsys.readouterr().out
+    with pytest.raises(NotRun, match="so nothing was run"):
+        _lint(RunRequest(project=city, options={"save.state": False}))
+    _lint(RunRequest(project=city, options={"save.state": False}, save=False))
+
+
+def test_a_package_that_does_not_load_is_told_with_all_that_is_wrong(city):
+    """Lint comes first, so that every mistake is named and not only the first that stops the packages from loading."""
+    (city / "packages" / "travel" / "models" / "tour_mode.yaml").unlink()
+    summaries = city / "packages" / "travel" / "models" / "summaries.yaml"
+    summaries.write_text(summaries.read_text() + "wrong_one: {fro: tours}\n")
+    with pytest.raises(NotRun) as refused:
+        execute(RunRequest(project=city, options={"save.state": False}))
+    said = "\n".join(refused.value.problems)
+    assert "tour_mode.yaml" in said and "wrong_one" in said
 
 
 def test_the_schema_of_segments_is_written_with_the_others(city):

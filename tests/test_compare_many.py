@@ -40,7 +40,10 @@ def test_several_runs_have_a_column_each_and_their_own_files(city, capsys):
     set_modes(runs / "bikes", dict.fromkeys(tours(runs / "base")["tour_id"].to_list(), "bike"))
     assert main(["compare", "short_walks", str(city)]) == 0
     alone = files(runs / "short_walks" / "compare")
-    capsys.readouterr()
+    assert capsys.readouterr().out.endswith("what every model chose too: add --models\n")
+    assert main(["compare", "short_walks", str(city), "--models"]) == 0  # what the UI's Compare screen shows of it
+    was, walks = (shares(tours(runs / name), "mode")["bike"] for name in ("base", "short_walks"))
+    assert row(capsys.readouterr().out, "bike") == [f"{was:.1%}", f"{walks:.1%}", f"{100 * (walks - was):+.1f} pts"]
     assert main(["compare", "short_walks, bikes", str(city)]) == 0
     out = capsys.readouterr().out
     lines = out.splitlines()

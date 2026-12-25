@@ -146,7 +146,7 @@ def test_other_people_are_refused_or_shown_with_a_warning_that_stays(city):
     assert view["refused"] == {"short_walks": why} and view["columns"] == [] and view["warned"] == {}
     view = board.view("base", ["short_walks"], {}, anyway=["short_walks"])
     assert view["refused"] == {} and view["warned"]["short_walks"].startswith(why)
-    assert view["command"] == "choicegraph compare short_walks --base base --anyway"
+    assert view["command"] == "choicegraph compare short_walks --base base --models --anyway"
     assert view["columns"][0]["about"] == "20% of households, seed 42"
 
 
