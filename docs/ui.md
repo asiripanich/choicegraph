@@ -1,5 +1,12 @@
 # The browser app
 
+Read a model, change it, run the project and compare the results, all in the browser. The app works on the
+project's own files, so you can go back and forth between it, an editor and the command line:
+
+```{raw} html
+:file: _generated/showcase/ui-flow.html
+```
+
 The app is experimental: its screens and what they write may still change.
 
 ```console
@@ -114,7 +121,15 @@ one line of the CSV, and comments, line ends and every other line stay as they w
 meant, a term that is two terms, or a value that is not a number is refused and nothing is written. An edit shows at once, and lint checks
 the project again when you pause.
 
-A starter's files are never written. The first edit copies the one file it needs into the project's own package folder, at the same
+### Which file an edit goes to
+
+In a project that extends a starter, the starter's files are never written:
+
+```{raw} html
+:file: _generated/showcase/ui-writes.html
+```
+
+The first edit copies the one file it needs into the project's own package folder, at the same
 place, where the run finds it first: a number copies only the CSV, a term only the spec. The foot of the
 table then says **this project's own copy**, and the starter's later changes to that file no longer reach the
 project. When a revert leaves the copy the same as the starter's file, the copy is taken away.
@@ -131,7 +146,7 @@ project. When a revert leaves the copy the same as the starter's file, the copy 
   The steps the project took out are listed under the run order, each with **Put back**.
   A step that now reads a column before it is written does not fit.
 
-Where it writes:
+Where it writes, [in a picture](#which-file-an-edit-goes-to):
 
 - A setting of a starter's step goes to `steps:` in project.yaml, as the smallest change that gives the value
   you asked for (the starter's file is not copied). How shadow prices are found always goes there.
@@ -162,7 +177,8 @@ rows and peak memory, with the memory the run holds now. All of it comes from th
 them. **Stop it** stops the run as Ctrl-C would, and its run.json says stopped. A run that goes on all the same
 is asked again, and ended after 20 seconds. A run goes on if you stop the
 app, and the app follows a run that is going when it opens, whether an earlier app or a shell started it. On the
-right are the project's saved runs, as `choicegraph list` lists them.
+right are the project's saved runs, as `choicegraph list` lists them. A [study](studies.md) made by
+`choicegraph study` is listed too; read it with that command, as Results opens single runs.
 
 ## Results
 
