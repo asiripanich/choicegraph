@@ -34,6 +34,7 @@ _GONE = object()  # Workspace._order: the project's own steps: has no entry for 
 if TYPE_CHECKING:
     from ..core.decl import Declarations, PackageDecl, StepDecl
     from ..core.graph import SystemGraph
+    from ..core.problems import Problem
     from ..core.step_changes import Names
     from ..core.project_decl import ProjectDecl
     from .parts import Meaning, Part
@@ -91,6 +92,15 @@ class _State:
     error: str | None = None  # project.yaml or a package could not be read at all
     loaded: _Loaded | None = None  # None when error is set
     checked: bool = True  # False: read again after an edit, with lint's answer from before it
+
+
+@dataclass
+class _Fault:
+    """One of lint's problems."""
+
+    text: str
+    steps: list[str]  # the steps to mend it in
+    readers: list[str]  # those that only read a file it is in, such as the mode choice a logsum comes from
 
 
 class Workspace:
@@ -248,6 +258,48 @@ class Workspace:
                 return f"{layer.label}: {p.relative_to(layer.folder.resolve())}"
         return str(p)
 
+    def _faults(self, loaded: _Loaded) -> list[_Fault]:
+        """Lint's problems, each once: two steps that use one spec have the same one."""
+        graph = loaded.graph
+        out: dict[str, _Fault] = {}
+        for p in graph.problems:
+            at, touched = [], []
+            for sid, (package, index) in loaded.ids.items():
+                step = loaded.declarations.packages[package].steps[index]
+                own = shown(step.file) if step.folder and step.file else None
+                if p.step == f"s:{package}:{index}" or p.step is None and own and p.file == own:
+                    at.append(sid)
+                elif re.search(rf", which {re.escape(step.label)} reads| first by {re.escape(step.label)}$", p):
+                    at.append(sid)  # a column or a table nobody has, at the first step to read it
+                elif own and p.file == own:
+                    at.append(sid)  # two steps in one file
+                elif p in graph.problems_of(f"s:{package}:{index}"):
+                    touched.append(sid)
+            if not at:  # of no step's own file: those that read it have to show it
+                at, touched = touched, []
+            text = self._fault_text(loaded, p, at)
+            fault = out.setdefault(text, _Fault(text, [], []))
+            fault.steps += [s for s in at if s not in fault.steps]
+            fault.readers += [s for s in touched if s not in fault.readers]
+        for fault in out.values():
+            fault.readers = [s for s in fault.readers if s not in fault.steps]
+        return list(out.values())
+
+    def _fault_text(self, loaded: _Loaded, p: "Problem", at: list[str]) -> str:
+        """What is wrong, without the step's place in its package, and (the file) as the page names files."""
+        said, where = str(p), ""
+        if p.file:
+            line = f":{p.line}" if p.line else ""
+            said = said.removeprefix(f"{p.file}{line}: ")
+            where = f" ({self._shown(p.file) if Path(p.file).exists() else p.file}{line})"
+        said = re.sub(r"^\w+\.steps\[\d+\](?: \S+)?: ", "", said)
+        for sid in at:
+            said = said.removeprefix(f"{sid.partition('.')[2]}: ")
+        for layer in loaded.decl.chain[1:]:
+            for folder in (layer.folder.resolve(), shown(layer.folder)):
+                said = said.replace(f"{folder}/", f"{layer.label}: ")
+        return shorter(said, self.root) + where
+
     def owned(self, path: str | Path) -> bool:
         return Path(path).resolve().is_relative_to(self.root)
 
@@ -263,7 +315,7 @@ class Workspace:
                 flow=graph.flow,
                 flows=list(decl.flows),
                 order=graph.order_text,
-                problems=[shorter(p, self.root) for p in graph.problems],
+                problems=[{"text": f.text, "steps": f.steps} for f in self._faults(s.loaded)],
             )
         return out
 
@@ -273,6 +325,7 @@ class Workspace:
         if loaded is None:
             return {"error": self.state().error, "steps": [], "loops": [], "taken_out": []}
         plan = loaded.graph.plan
+        at = [sid for f in self._faults(loaded) for sid in f.steps]
         steps = []
         scopes = {name: "stage" if self._in_place(loaded, name) else "package" for name in loaded.declarations.packages}
         for k, (package, index) in enumerate(plan.steps):
@@ -289,7 +342,7 @@ class Workspace:
                     "kind": self._kind(step),
                     "stage": plan.stages[k],
                     "loop": None if loop is None else loop.name,
-                    "problems": len(_problems(loaded.graph, step, index)),
+                    "problems": at.count(f"{package}.{step.label}"),
                     "scope": scopes[package],
                     "list": {"owned": scopes[package] == "stage"} if step.file else None,
                 }
@@ -339,6 +392,7 @@ class Workspace:
         loop = None if position is None else graph.plan.loop_of(position)
         names = {f"s:{p}:{i}": sid for sid, (p, i) in loaded.ids.items()}
         feeds = _feeds(graph, f"s:{package}:{index}", names)
+        faults = self._faults(loaded)
         out: dict = {
             "error": None,
             "id": step_id,
@@ -353,7 +407,8 @@ class Workspace:
             "writes": list(node.writes) if node else [],
             "reads_from": feeds["from"],
             "read_by": feeds["to"],
-            "problems": [shorter(p, self.root) for p in _problems(graph, step, index)],
+            "problems": [f.text for f in faults if step_id in f.steps],
+            "reads_unfit": list(dict.fromkeys(sid for f in faults if step_id in f.readers for sid in f.steps)),
             "checked": state.checked,
             "settings": self._settings_json(loaded, package, step),
             "list": self._list_json(loaded, package, index, step) if step.file else None,
@@ -414,6 +469,10 @@ class Workspace:
         view.names = names_in.json()
         model = view.to_json()
         model["sheet"] = sheet
+        before = list(loaded.ids)[: list(loaded.ids).index(step_id)]
+        needs = loaded.graph.needs  # what the inputs have, also of a column that a later step writes again
+        later = {c for c, by in loaded.writers().items() if not set(by) & set(before)} - {n.name for n in needs}
+        model["offered"] = names_in.offered(later, {*loaded.decl.inputs, *(n.entity for n in needs)})
         model["brief"] = {k: self._brief(loaded, view.parts, k, v) for k, v in names_in.found.items()}
         model["tree"] = nests_of(view, words)
         csv = view.coefficients_path and Path(view.coefficients_path).resolve()
@@ -501,7 +560,11 @@ class Workspace:
             return self._set_value(step_id, file, args)
         with self._at_once():  # held from reading the files to writing them, so two edits at once are both kept
             pkg, spec, csv_path = self._spec_of(step_id, file)
-            if op in ROW_OPS and csv_path is not None and _changed_rows(pkg, spec, csv_path.name) is not None:
+            if (
+                (op in ROW_OPS or args.get("rows"))
+                and csv_path is not None
+                and _changed_rows(pkg, spec, csv_path.name) is not None
+            ):
                 raise EditError(
                     f"coefficients: in project.yaml changes rows of {csv_path.name}, and the app does not edit those "
                     f"yet; change them in the CSV that project.yaml names"
@@ -1041,15 +1104,6 @@ def _is_model(step: "StepDecl") -> bool:
     from ..core.steps import ModelStep
 
     return isinstance(step, ModelStep)
-
-
-def _problems(graph: "SystemGraph", step: "StepDecl", index: int) -> list[str]:
-    """Lint's problems with a step: those about it or in a spec it reads, those in the file of its settings, and a
-    column of the inputs that it is the first to read and nobody has (its own writer may come later in the run)."""
-    found = graph.problems_of(f"s:{step.package}:{index}")
-    own = shown(step.file) if step.folder and step.file else None
-    reads = f", which {step.label} reads"
-    return [*found, *(p for p in graph.problems if p not in found and (own and p.file == own or reads in p))]
 
 
 def _run_row(name: str, meta: dict, size: int | None) -> dict:

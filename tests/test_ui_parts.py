@@ -105,6 +105,37 @@ def test_a_column_answers_with_the_step_that_writes_it_or_its_formula(ws):
     assert "".join(t["text"] for t in names["hh.income_k"]["formula"]) == "clip(income / 1000, 10, 250)"
 
 
+def test_a_new_term_is_offered_the_columns_that_are_filled_by_then(ws):
+    from choicegraph.core.decl import Declarations, EntityDecl, LinkDecl
+    from choicegraph.ui.parts import Names
+
+    offered = ws.step("travel.tour_mode")["model"]["offered"]
+    assert {"chooser.purpose", "chooser.home_zone", "person.age", "person.licensed_adult"} <= set(offered)
+
+    derived = {"busy": "count(tours) > 2", "far": "home.distance > 9"}
+    declared = Declarations(
+        entities={
+            "persons": EntityDecl("persons", "person_id", {}, derived),
+            "homes": EntityDecl("homes", "home_id", {}, {"distance": "2 * miles", "near": "miles < 1"}),
+            "tours": EntityDecl("tours", "tour_id"),
+        },
+        links={
+            "persons.home": LinkDecl("home", "persons", "homes"),
+            "tours.person": LinkDecl("person", "tours", "persons", back="tours"),
+        },
+    )
+    names = Names({}, [], tokens, declared, {}, {}, {}, "persons", None)
+
+    def got(*later: str) -> set[str]:
+        return {c for c in names.offered(set(later), ["persons", "homes"]) if not c.endswith(("_id", ".weight"))}
+
+    assert got() == {"chooser.busy", "chooser.far", "home.distance", "home.near"}
+    assert got("tours rows") == {"chooser.far", "home.distance", "home.near"}  # no tour to count yet
+    assert got("homes.miles") == {"chooser.busy"}  # nor what is worked out from a column nobody has written
+    assert got("persons.home") == {"chooser.busy"}
+    assert got("homes rows") == got()  # the inputs have homes, whoever adds more
+
+
 def test_a_prepared_column_of_the_same_name_reads_the_tables_own(tmp_path):
     from choicegraph.core.decl import Declarations, EntityDecl
     from choicegraph.ui.parts import Names

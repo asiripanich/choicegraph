@@ -115,6 +115,45 @@ def child(tmp_path):
     return tmp_path
 
 
+def test_a_number_that_changed_since_the_page_read_it_is_not_replaced(child):
+    out = edit_rows(CSV, "set_cells", 4, "b_cost", {"value": "-0.75"}, was="-0.5")
+    assert out == CSV.replace("b_cost,,-0.5,", "b_cost,,-0.75,")
+    with pytest.raises(EditError, match="it is -0.5 now, not -0.4. -0.75 was not written"):
+        edit_rows(CSV, "set_cells", 4, "b_cost", {"value": "-0.75"}, was="-0.4")
+    with pytest.raises(EditError, match="it is -0.5 now, not blank"):
+        edit_rows(CSV, "set_cells", 4, "b_cost", {"value": "-0.75"}, was="")
+
+    ws = Workspace(child / "city")
+    row = next(r for r in ws.step("travel.tour_mode")["model"]["rows"] if r["name"] == "b_cost")
+    cell = {"line": row["line"], "expect": "b_cost", "column": "value", "was": row["values"]["value"]}
+    ws.edit("travel.tour_mode", None, "set_cells", {"cells": [{**cell, "value": "-7"}]})
+    csv = child / "city" / "packages" / "travel" / "models" / "tour_mode.csv"
+    before = csv.read_text()
+    with pytest.raises(EditError, match="it is -7 now"):  # what a page that has not read the -7 yet sends
+        ws.edit("travel.tour_mode", None, "set_cells", {"cells": [{**cell, "value": "-8"}]})
+    assert csv.read_text() == before
+
+
+def test_a_term_and_the_rows_of_its_new_coefficient_are_one_edit(child):
+    ws = Workspace(child / "child")
+    own = child / "child" / "packages"
+    rows = [{"name": "b_new", "train": "0", "bus": "0"}]
+    with pytest.raises(EditError, match="one term"):  # a term that is refused leaves no row behind
+        ws.edit("travel.tour_mode", None, "add_term", {"text": "p.b_new[alt] * a + p.b * c", "rows": rows})
+    with pytest.raises(EditError):  # and rows that are refused leave no term
+        ws.edit("travel.tour_mode", None, "add_term", {"text": "p.b_new[alt]", "rows": [{"name": "b_new", "bus": "x"}]})
+    assert not own.exists()
+
+    got = ws.edit("travel.tour_mode", None, "add_term", {"text": "p.b_new[alt] * hh.cars", "rows": rows})
+    model = got["step"]["model"]
+    row = next(r for r in model["rows"] if r["name"] == "b_new")
+    assert model["terms"][-1]["missing"] == [] and (row["values"]["train"], row["values"]["bus"]) == ("0", "0")
+    assert ws.step("travel.tour_mode")["problems"] == []
+
+    ws.undo({"all": True})
+    assert not own.exists()
+
+
 def test_a_starters_file_is_copied_on_its_first_edit_and_undo_all_takes_the_copies_away(child):
     ws = Workspace(child / "child")
     starter = child / "city" / "packages" / "travel" / "models"

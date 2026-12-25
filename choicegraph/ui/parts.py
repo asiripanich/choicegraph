@@ -10,7 +10,7 @@ runs from and to. The page shows the answer under the line the name was clicked 
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -257,6 +257,34 @@ class Names:
 
     def json(self) -> dict:
         return {k: asdict(v) for k, v in self.found.items()}
+
+    def offered(self, later: set[str], filled: Iterable[str]) -> list[str]:
+        """The columns a new term can read: the choosers' own (chooser.age), and those of a table one of their links
+        leads to (household.income). later: the `table.column` and `table rows` that only this step or a later one
+        writes; what is worked out from one of those is left out. filled: the tables whose rows the inputs give."""
+        from ..core.depends import stored
+
+        entities = self.declared.entities
+        mine = self.chooser
+        if mine is None or mine not in entities:
+            return []
+        ways = {"chooser": mine}
+        for link in self.declared.links.values():
+            if link.source == mine and not link.many:
+                ways[link.name] = link.target
+        none_yet = {t for t in entities if f"{t} rows" in later and t not in filled}
+
+        def ready(table: str, column: str, link: str) -> bool:
+            reads = stored(self.declared, {(table, column), *([(mine, link)] if link != "chooser" else [])})
+            return all(t not in none_yet and f"{t}.{c}" not in later for t, c in reads)
+
+        return [
+            f"{way}.{c}"
+            for way, table in ways.items()
+            if table in entities
+            for c in dict.fromkeys([*entities[table].columns, *entities[table].derived])
+            if ready(table, c, way)
+        ]
 
     def sources(self, key: str, formula: str) -> tuple[list[str], list[str]]:
         """Where a prepared column's value comes from: (the steps that write what its formula reads, by id; the

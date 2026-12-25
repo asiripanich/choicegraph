@@ -107,6 +107,33 @@ def test_a_problem_shows_at_the_step_it_is_about_and_no_other(tmp_path):
     assert all("tour_mode.yaml" in p for p in ws.step("travel.tour_mode")["problems"])
 
 
+def test_the_projects_problems_name_their_step_and_the_file_without_its_folder(tmp_path):
+    root = copy_city(tmp_path / "city")
+    spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
+    spec.write_text(spec.read_text().replace("p.b_pass * transit_pass", "p.b_pass * transit_past"))
+    ws = Workspace(root)
+    (problem,) = ws.project()["problems"]
+    assert problem["steps"] == ["travel.tour_mode"] and problem["text"] == ws.step("travel.tour_mode")["problems"][0]
+    assert "(packages/travel/models/tour_mode.yaml" in problem["text"] and str(root) not in problem["text"]
+
+
+@pytest.mark.slow  # reads the whole MTC starter
+def test_a_problem_of_a_spec_that_several_steps_read_is_listed_once_at_the_steps_whose_spec_it_is(tmp_path):
+    (tmp_path / "project.yaml").write_text("name: kid\nextends: activitysim/mtc\n")
+    ws = Workspace(tmp_path)
+    modes = ["activitysim.tour_mode_choice", "activitysim.atwork_subtour_mode_choice"]
+    row = next(r for r in ws.step(modes[0])["model"]["rows"] if r["key"] == "mu/SHAREDRIDE2")
+    ws.edit(
+        modes[0], None, "set_cells",
+        {"cells": [{"line": row["line"], "expect": row["key"], "column": "value", "value": "0.9"}]},
+    )  # fmt: skip
+    (problem,) = ws.project()["problems"]
+    assert problem["steps"] == modes and "SHAREDRIDE2" in problem["text"] and str(tmp_path) not in problem["text"]
+    assert [s["id"] for s in ws.steps()["steps"] if s["problems"]] == modes
+    reader = ws.step("activitysim.workplace_location")  # it takes a logsum from that spec
+    assert reader["problems"] == [] and reader["reads_unfit"] == modes
+
+
 def test_an_edit_to_a_file_is_read_on_the_next_request(tmp_path):
     root = copy_city(tmp_path / "city")
     ws = Workspace(root)
