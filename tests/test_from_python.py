@@ -138,12 +138,15 @@ def test_a_project_and_its_run_stay_where_they_are_when_the_working_folder_chang
         project.simulate()
         assert project.save() == tmp_path / "here" / "run"
         assert from_here(choicegraph.resume, "ck", into="rest").finish().save() == tmp_path / "here" / "rest"
+    done = from_here(choicegraph.run, "../city", options={"households": 30}, out="ran")
+    assert done.load().log.count() > 0 and done.folder == tmp_path / "here" / "ran"
+    assert from_here(choicegraph.run, "../city", options={"households": 30}, name="named").load().log.count() > 0
     loaded = from_here(choicegraph.load, "run", project="../city")
     assert loaded.log.count() == project.log.count() > 0 and loaded.save() == tmp_path / "here" / "run"
     project = from_here(choicegraph.open, "../city", options={"households": 30})
     project.simulate()
     assert project.save().resolve() == city / "runs" / "base"
-    assert sorted(p.name for p in (tmp_path / "here").iterdir()) == ["ck", "rest", "run"]
+    assert sorted(p.name for p in (tmp_path / "here").iterdir()) == ["ck", "ran", "rest", "run"]
     assert not list((tmp_path / "there").iterdir())
 
 
