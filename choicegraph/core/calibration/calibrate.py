@@ -59,9 +59,10 @@ from ..packages.extensions import find_kind
 from ..project import Project, with_rows
 from ..reporting.progress import within
 from ..saved import runs
-from ..settings import calibration, coefficient_rows
-from ..settings.calibration import Calibration, Shift
+from ..settings import calibration, coefficient_rows, parameters
+from ..settings.calibration import Calibration, link_of
 from ..settings.options import STATE_OPTION
+from ..settings.parameters import Cell, Group
 from ..steps.call import ModelCall
 from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep
@@ -1071,7 +1072,7 @@ class Plan:
     """What a calibration will do, worked out from the project with no data: lint checks this, the run follows it."""
 
     cal: Calibration
-    shifts: list[Shift]
+    shifts: list[Group]
     files: dict[str, Path]  # each model the calibration names -> its coefficients file
     matched: list[Matched]
     drivers: dict[str, list[Driver]]  # summary -> the models it is worked out from
@@ -1113,7 +1114,7 @@ class Plan:
         """The rows the shifts change at these values, by coefficients file (project.with_rows). every: also the
         cells of a shift at 0, to put back a value an earlier pass moved."""
         out: dict[Path, tuple[list[str], list[pl.DataFrame]]] = {}
-        for model, table in calibration.rows(self.shifts, values, every).items():
+        for model, table in parameters.rows(self.shifts, values, every=every).items():
             names, tables = out.setdefault(self.files[model], ([], []))
             names.append(model)
             tables.append(table)
@@ -1160,7 +1161,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
     files: dict[str, Path] = {}
     for model in cal.models:
         if model not in steps:
-            continue  # calibration.shifts names the closest
+            continue  # parameters.groups names the closest
         compiled = project._compiled(steps[model][2])[1]
         own = _coefficients(project, compiled)
         if own is not None:
@@ -1170,7 +1171,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
                 f"{cal.label}: parameters: {model} is run by {steps[model][2].options['kind']}, which a calibration "
                 f"cannot shift yet: it moves only the coefficients of a plain choice model"
             )
-    found, notes = calibration.shifts(cal, tables)
+    found, notes = parameters.groups(cal.parameters, tables)
     by_file: dict[Path, str] = {}
     for model, path in files.items():
         by_file.setdefault(path, model)
@@ -1395,14 +1396,14 @@ def _first(at: Plan, name: str) -> str:
 
 
 def _links(
-    cal: Calibration, found: list[Shift], wanted: list[Matched], reported: list[Reported], notes: list[str]
+    cal: Calibration, found: list[Group], wanted: list[Matched], reported: list[Reported], notes: list[str]
 ) -> tuple[np.ndarray | None, np.ndarray | None, dict[str, str], np.ndarray | None]:
     """(for each shift the fitted target rows its entry's link: names, the shifts linked with direction: down, each
     shift's rows as text, each shift's own damping or nan). A shift is linked to the rows of the link's target that pass its where: and hold, in one
     of their group columns, an alternative of the shift's cells and each index key or name it is grouped by
-    (Shift.key). method: log_ratio needs a link for every shift."""
+    (Group.key). method: log_ratio needs a link for every shift."""
     needed = cal.method.use == "log_ratio"
-    if not needed and all(s.entry is None or s.entry.link is None for s in found):
+    if not needed and all(link_of(s) is None for s in found):
         return None, None, {}, None
     by_name = {m.name: m for m in wanted}
     links = np.zeros((len(found), sum(m.rows.height for m in wanted)), bool)
@@ -1412,7 +1413,7 @@ def _links(
     for i, shift in enumerate(found):
         entry = shift.entry
         assert entry is not None
-        link = entry.link
+        link = link_of(shift)
         if link is None:
             if needed:
                 raise SpecError(
@@ -1850,7 +1851,7 @@ def run(
 
     def again(x: np.ndarray, folder: Path, note: str) -> "Project":
         """The project from the checkpoint, with the scenario of these shifts written and read."""
-        file = calibration.write_scenario(root, cal, calibration.rows(at.shifts, x), note, run_name)
+        file = calibration.write_scenario(root, cal, parameters.rows(at.shifts, x), note, run_name)
         made = Project._resume(checkpoint, folder, scenario=cal.name if file is not None else None)
         declare(made, cal, at.homes)
         return made
@@ -2010,7 +2011,7 @@ def run(
             if since_best >= 2:
                 reason = "worse"
                 break
-    kept = calibration.write_scenario(root, cal, calibration.rows(at.shifts, best_x), reason_text(reason), run_name)
+    kept = calibration.write_scenario(root, cal, parameters.rows(at.shifts, best_x), reason_text(reason), run_name)
     t = time.perf_counter()
     if best_number == len(rows):  # the last pass ran under these very shifts: it runs on from where it stopped
         ran_on = not current.whole
@@ -2093,7 +2094,7 @@ def write(result: Result, folder: Path) -> Path:
     shifts = pl.DataFrame(
         {
             "shift": [s.name for s in at.shifts],
-            "value": np.round(result.x, calibration.DECIMALS),
+            "value": np.round(result.x, parameters.DECIMALS),
             "lowest": [s.lo for s in at.shifts],
             "highest": [s.hi for s in at.shifts],
             "at_limit": [bool(v <= s.lo + 1e-9 or v >= s.hi - 1e-9) for s, v in zip(at.shifts, result.x)],
@@ -2111,7 +2112,7 @@ def write(result: Result, folder: Path) -> Path:
                 c.index,
                 c.alt,
                 c.value,
-                calibration.moved(c, v),
+                parameters.moved(c, v),
             )
             for s, v in zip(at.shifts, result.x)
             for c in s.cells
@@ -2203,12 +2204,12 @@ def write(result: Result, folder: Path) -> Path:
     return out
 
 
-def file_of(project: "Project", at: Plan) -> Callable[[calibration.Cell], str]:
+def file_of(project: "Project", at: Plan) -> Callable[[Cell], str]:
     """The file that gives a cell its value, as cells.csv names it: the CSV of changed rows project.yaml's
     `coefficients:` names, for a cell it gives, else the model's coefficients file."""
     given = _given(project)
 
-    def shown(cell: calibration.Cell) -> str:
+    def shown(cell: Cell) -> str:
         path = at.files[cell.model]
         row = given.get(path, {}).get((cell.name, _joined(cell.index, cell.alt)))
         return _shown(path if row is None else row.source, project.decl)
@@ -2220,7 +2221,7 @@ def _given(project: "Project") -> dict[Path, dict[tuple[str, str], coefficient_r
     """The rows project.yaml's `coefficients:` changes, by the package's own coefficients file."""
     out = {}
     for pkg in project.declarations.packages.values():
-        for rel, rows in coefficient_rows.given(project.decl.changed_rows, pkg).items():
+        for rel, rows in coefficient_rows.given(project.decl.changed_rows, project.decl.with_named(pkg)).items():
             found = pkg.find(rel)
             if found is not None:
                 out[found.resolve()] = rows
@@ -2333,15 +2334,10 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
             ]
             texts[source] = _edited(texts.get(source) or source.read_bytes(), source.name, pl.DataFrame(rows))
             lines.append(f"{_shown(source, decl)}: {len(rows)} rows written")
-        new = [
-            (r["name"], _joined(KEY_SEP.join(keys), r["alt"]), r["after"])
-            for r in in_rows
-            if r not in there
-            for keys in index_patterns(r["index"])
-        ]
+        new = [(r["name"], _joined(r["index"], r["alt"]), r["after"]) for r in in_rows if r not in there]
         if not new:
             continue
-        named = [f for f, at in decl.changed_rows.get(model, []) if Path(at.rpartition(":")[0]).parent.resolve() == own]
+        named = [n.file for n in decl.changed_rows if n.model == model and Path(n.by).parent.resolve() == own]
         if named:
             source, head = named[-1], texts.get(named[-1]) or named[-1].read_bytes()
         else:
@@ -2451,10 +2447,9 @@ def _as_in_scenario(cells: pl.DataFrame, scenario: Path, said: str) -> tuple[pl.
     after: list[float] = []
     used: set[tuple[str, str, str]] = set()
     for r in cells.iter_rows(named=True):
-        places = [
-            (r["model"], r["name"], KEY_SEP.join([*keys, *([r["alt"]] if r["alt"] else [])]))
-            for keys in index_patterns(r["index"])
-        ]
+        # a row for several keys may be written by hand as one for each
+        each = [_joined(KEY_SEP.join(keys), r["alt"]) for keys in index_patterns(r["index"])]
+        places = [(r["model"], r["name"], at) for at in dict.fromkeys([_joined(r["index"], r["alt"]), *each])]
         used |= set(places)
         found = {have[k] for k in places if k in have}
         at = f"{r['model']}: {r['name']}[{_joined(r['index'], r['alt'])}]"
@@ -2462,7 +2457,7 @@ def _as_in_scenario(cells: pl.DataFrame, scenario: Path, said: str) -> tuple[pl.
             raise SpecError(f"{said}: the scenario gives {at} more than one value; give each row of it the same")
         value = found.pop() if found else r["before"]
         if abs(value - r["after"]) > 1e-9 * max(1.0, abs(r["after"])):
-            how = f"the scenario holds {value:g}" if places[0] in have else "the scenario leaves it out"
+            how = f"the scenario holds {value:g}" if have.keys() & set(places) else "the scenario leaves it out"
             lines.append(f"{at}: {how}, not the calibration's {r['after']:g}; the scenario's value is the one written")
         after.append(value)
     extra = sorted(set(have) - used)

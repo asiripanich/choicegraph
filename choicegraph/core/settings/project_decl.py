@@ -15,7 +15,7 @@ from ..packages.decl import DEFAULT_CHUNK_MB, Declarations, PackageDecl
 from ..packages.extensions import package_roots
 from ..packages.runplan import DEFAULT_FLOW, RunEntry, packages_of, parse_flows
 from ..packages.step_changes import Place
-from ..steps.package_files import load_package
+from ..steps.package_files import load_package, step_names
 from ..tables import constants as constants_file
 from ..tables.constants import Constants
 from ..world.catalog import Entry, Scaling, parse_catalog, take_scaling
@@ -75,9 +75,11 @@ class ProjectDecl:
     step_changes: dict[str, dict[str, dict | None]] = field(default_factory=dict)
     # "<package>.<step label>" -> where steps: of the project and of those it extends changes it, nearest first
     step_places: dict[str, list[Place]] = field(default_factory=dict)
-    # coefficients: of project.yaml and the projects it extends, model -> its CSVs of changed rows
-    # (core.settings.coefficient_rows)
-    changed_rows: coefficient_rows.Rows = field(default_factory=dict)
+    # coefficients: of project.yaml and the projects it extends, in the order they apply (core.settings.coefficient_rows)
+    changed_rows: coefficient_rows.Rows = field(default_factory=list)
+    # a survey project read for an estimation (core.estimation): package -> the steps whose models it reads, which are
+    # there whether its package.yaml lists them or not, and choose nothing. None: a project as any other
+    estimated: dict[str, tuple[str, ...]] | None = None
     # a parent's summaries this run cannot work out, left out of the packages: {package: {summary: why}} (core.lint.graph)
     dropped: dict[str, dict[str, str]] = field(default_factory=dict)
 
@@ -207,31 +209,63 @@ class ProjectDecl:
     def load_package(self, name: str) -> PackageDecl:
         """One of the project's packages, its files looked up along the chain and its steps changed as
         project.yaml's steps: says."""
-        changes = self.step_changes.get(name, {})
-        places = {label: self.step_places.get(f"{name}.{label}", []) for label in changes}
-        rows = self.coefficient_rows
+        estimated = None if self.estimated is None else self.estimated.get(name, ())
+        runs = estimated is None or self.run is None or name in packages_of({self.flow: self.run})
+        changes, places = self._changes(name)
         own = Path(self.folders[0]) / "packages" / name
-        pkg = load_package(package_roots(self.folders, name), changes, places, own)
-        if rows:
-            pkg.changed = coefficient_rows.apply(rows, pkg)
+        pkg = load_package(package_roots(self.folders, name), changes, places, estimated, runs, own)
+        pkg.changed = self.changed_files(pkg)
         return pkg.without(self.dropped.get(name))
+
+    def _changes(self, package: str) -> tuple[dict[str, dict | None], dict[str, list[Place]]]:
+        """What steps: changes in a package, and where, by the step's label."""
+        changes = self.step_changes.get(package, {})
+        return changes, {label: self.step_places.get(f"{package}.{label}", []) for label in changes}
+
+    def changed_files(self, pkg: PackageDecl) -> dict[Path, Path]:
+        """The coefficients files of a package whose rows the project changes, and the files read in their place."""
+        rows = self.coefficient_rows
+        return coefficient_rows.apply(rows, self.with_named(pkg)) if rows else {}
+
+    def with_named(self, pkg: PackageDecl) -> PackageDecl:
+        """The package with the models `coefficients:` names and its package.yaml does not list, as a project it extends
+        has them: a model that is listed may read their files (a logsum), and so may an estimation's."""
+        there = {s.label for s in pkg.models}
+        left = [m for m in coefficient_rows.by_model(self.coefficient_rows) if m not in there]
+        (changes, places), read = self._changes(pkg.name), (self.estimated or {}).get(pkg.name, ())
+        listed = _listed(pkg) if left else []
+        more = [m for m in left if m in listed or changes.get(m) is not None]
+        return load_package(pkg.roots, changes, places, (*read, *more)) if more else pkg
+
+    def unknown_rows(self, packages: dict[str, PackageDecl]) -> list[str]:
+        """A problem for each model of `coefficients:` that no package has. This project's own rows are for models it
+        lists; those of a project it extends, and all of an estimation's, are for any model of the packages."""
+        below = {str(layer.folder / "project.yaml") for layer in self.chain[1:]}
+        far = [n for n in self.coefficient_rows if self.estimated is not None or n.by in below]
+        near = [n for n in self.coefficient_rows if n not in far]
+        whole = {name: self.with_named(pkg) for name, pkg in packages.items()}
+        out = coefficient_rows.unknown(near, packages)
+        return out + coefficient_rows.unknown(far, whole, lambda: [m for p in packages.values() for m in _listed(p)])
 
     @property
     def coefficient_rows(self) -> coefficient_rows.Rows:
         """The coefficient rows changed over the packages' CSVs: project.yaml's, and the scenario's over them."""
-        out = dict(self.changed_rows)
-        for model, file in (self.scenario.rows if self.scenario is not None else {}).items():
-            out[model] = [*out.get(model, []), file]
-        return out
+        return [*self.changed_rows, *(self.scenario.rows if self.scenario is not None else [])]
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
         decl = Declarations(constants=self.constants)
         for name in packages or self.packages:
             decl.add(self.load_package(name))
         if set(decl.packages) == set(self.packages):
-            for problem in coefficient_rows.unknown(self.coefficient_rows, decl.packages):
+            for problem in self.unknown_rows(decl.packages):
                 raise SpecError(problem)
         return decl
+
+
+def _listed(pkg: PackageDecl) -> list[str]:
+    """The steps that any package.yaml among a package's folders lists, also one that another stands over."""
+    layers = [pkg.roots[i:] for i, root in enumerate(pkg.roots) if (root / "package.yaml").exists()]
+    return [label for roots in layers for label in step_names(pkg.name, roots).listed]
 
 
 def _parse_method(raw: object, where: str) -> str:

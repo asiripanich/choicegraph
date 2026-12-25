@@ -26,6 +26,8 @@ import yaml
 
 from choicegraph._yaml import load_yaml
 
+from . import ties
+
 TERM = re.compile(r"^p\.(\w+)(\[alt\])?(?: \* (.+))?$", re.S)
 
 
@@ -74,9 +76,15 @@ def _named_numbers(specs: dict[str, dict], tables: dict[str, pl.DataFrame]) -> t
     return specs, tables
 
 
-def merge(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) -> tuple[list, pl.DataFrame]:
+def merge(
+    specs: dict[str, dict],
+    tables: dict[str, pl.DataFrame],
+    by: str,
+    sources: dict[str, pl.DataFrame] | None = None,
+) -> tuple[list, pl.DataFrame, pl.DataFrame]:
     """The merged utilities and coefficient table of `{segment: spec}`, indexed by
-    the key that `segment_key(by)` declares."""
+    the key that `segment_key(by)` declares, and where each cell of the table came from (ties.py) when each segment's
+    `sources` are given. A cell for a segment that leaves the term out is a held 0."""
     specs, tables = _named_numbers(specs, tables)
     segs = list(specs)
     rows_of = {seg: {r["name"]: r for r in tables[seg].iter_rows(named=True)} for seg in segs}
@@ -90,6 +98,14 @@ def merge(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) -> t
     utilities: list = []
     rows: list[dict] = []
     columns: dict = {}
+    from_of = {
+        seg: {
+            (r["name"], r["alt"]): (r["source"], r["held"])
+            for r in (sources or {}).get(seg, ties.empty()).iter_rows(named=True)
+        }
+        for seg in segs
+    }
+    merged_from: list[tuple] = []
     for (name, alt, expr), have in order.items():
         k = kinds[name]
         merged = name if len(k) == 1 else f"{name}_{k.index((alt, expr)) + 1}"
@@ -104,10 +120,22 @@ def merge(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) -> t
             for c in filled:
                 v = rows_of[seg][name].get(c) if seg in have else None  # a segment may lack an alternative
                 row[c] = 0.0 if v is None else v
+                merged_from.append(
+                    (
+                        merged,
+                        seg,
+                        "" if c == "value" else c,
+                        *(
+                            from_of[seg].get((name, "" if c == "value" else c), ("", True))
+                            if v is not None
+                            else ("", True)
+                        ),
+                    )
+                )
             rows.append(row)
     named = [c for c in columns if c != "value"]
     schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **dict.fromkeys(named, pl.Float64)}
-    return utilities or [0], pl.DataFrame(rows, schema=schema)
+    return utilities or [0], pl.DataFrame(rows, schema=schema), ties.records(merged_from)
 
 
 def segment_key(by: str, segments: list[str]) -> dict:
@@ -115,11 +143,16 @@ def segment_key(by: str, segments: list[str]) -> dict:
     return {by.split(".")[-1]: {"from": by, "values": [segment_value(x) for x in segments]}}
 
 
-def combine(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) -> tuple[dict, pl.DataFrame]:
-    """One spec and coefficient table from `{segment: spec}` and `{segment: coefficients}`, the
-    coefficients indexed by the chooser column `by` (`chooser.primary_purpose`)."""
+def combine(
+    specs: dict[str, dict],
+    tables: dict[str, pl.DataFrame],
+    by: str,
+    sources: dict[str, pl.DataFrame] | None = None,
+) -> tuple[dict, pl.DataFrame, pl.DataFrame]:
+    """One spec and coefficient table (and where its cells came from) from `{segment: spec}` and
+    `{segment: coefficients}`, the coefficients indexed by the chooser column `by` (`chooser.primary_purpose`)."""
     segs = list(specs)
-    utilities, table = merge(specs, tables, by)
+    utilities, table, from_ = merge(specs, tables, by, sources)
     first = specs[segs[0]]
     availability = {}
     alternatives = list(dict.fromkeys(alt for seg in segs for alt in specs[seg]["alternatives"]))
@@ -148,7 +181,7 @@ def combine(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) ->
     spec["utilities"] = utilities
     if availability:
         spec["availability"] = availability
-    return spec, table
+    return spec, table, from_
 
 
 def main(argv=None):
@@ -163,7 +196,7 @@ def main(argv=None):
         (y,) = Path(d).glob("*.yaml")
         specs[seg] = load_yaml(y.read_text(encoding="utf-8"))
         tables[seg] = pl.read_csv(next(Path(d).glob("*.csv")), schema_overrides={"index": pl.String})
-    spec, table = combine(specs, tables, o.by)
+    spec, table, _ = combine(specs, tables, o.by)
     out = Path(o.out)
     out.mkdir(parents=True, exist_ok=True)
     name = spec["model"]

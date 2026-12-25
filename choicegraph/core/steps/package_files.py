@@ -65,6 +65,8 @@ def load_package(
     roots: str | Path | list,
     changes: dict[str, dict | None] | None = None,
     places: dict[str, list[step_changes.Place]] | None = None,
+    estimated: tuple[str, ...] | None = None,
+    runs: bool = True,
     own: Path | None = None,
 ) -> PackageDecl:
     """A package from one folder, or from several where the first folder that
@@ -72,6 +74,9 @@ def load_package(
     names the file and line it points at. changes: {step label: change} from project.yaml's
     steps: (core.packages.step_changes), which take steps out, move and add them and change their settings
     before they are read. places: {step label: where each project.yaml changes it, nearest first}.
+    estimated: the steps an estimation reads (core.estimation), added after the last step where package.yaml does
+    not list them, as the project it extends has them; changes of steps that are then not there are left out.
+    runs: False for a package whose other steps the estimation does not run: it has those of `estimated` alone.
     own: the project's own folder of the package; a summary in a file outside it is a parent's (inherited)."""
     roots = [Path(r) for r in (roots if isinstance(roots, (list, tuple)) else [roots])]
     path = next((r / "package.yaml" for r in roots if (r / "package.yaml").exists()), None)
@@ -81,7 +86,7 @@ def load_package(
     # (core/packages/entity_files.py), so a project adds its region's columns without repeating the extension's file
     entity_files = [r / "entities.yaml" for r in roots if (r / "entities.yaml").exists()]
     with at_file(path, *entity_files):
-        return _load_package(roots, path, entity_files, dict(changes or {}), places or {}, own)
+        return _load_package(roots, path, entity_files, dict(changes or {}), places or {}, estimated, runs, own)
 
 
 def _load_package(
@@ -90,13 +95,15 @@ def _load_package(
     entity_files: list[Path],
     changes: dict[str, dict | None],
     places: dict[str, list[step_changes.Place]],
+    estimated: tuple[str, ...] | None,
+    runs: bool,
     own_folder: Path | None = None,
 ) -> PackageDecl:
     text = path.read_text(encoding="utf-8")
     raw = read_yaml(path, text, "package") or {}
     name = raw.get("package") or path.parent.name
     pkg = PackageDecl(name, roots, *read_entities(raw, entity_files, name), steps=[])
-    pkg.steps = _steps(pkg, raw.get("steps"), key_lines(text), changes, places)
+    pkg.steps = _steps(pkg, raw.get("steps"), key_lines(text), changes, places, estimated, runs)
     for m, body in (raw.get("publishes") or {}).items():
         pkg.publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))
     stray = pkg.find("summaries.yaml")
@@ -129,11 +136,15 @@ def _steps(
     lines: dict[tuple, int],
     changes: dict[str, dict | None],
     places: dict[str, list[step_changes.Place]],
+    estimated: tuple[str, ...] | None = None,
+    runs: bool = True,
 ) -> list[StepDecl]:
     """The package's steps in the order they run: those its package.yaml lists (raw), with project.yaml's steps:
-    (changes) taking steps out, moving and adding them, then changing their settings."""
+    (changes) taking steps out, moving and adding them, then changing their settings. estimated, runs: see
+    load_package."""
     file = str(pkg.find("package.yaml"))
     items: list[step_changes.Item] = []
+    stage = pkg.name
     for where, s, stage, line in _staged(raw, pkg.name, lines):
         if isinstance(s, str) and "." not in s:
             items.append(_by_name(pkg, s, where, stage))
@@ -148,7 +159,12 @@ def _steps(
             return None
         return _by_name(pkg, label, f"project.yaml: steps: {pkg.name}.{label}", added=True)
 
+    if estimated is not None:
+        changes, more = step_changes.for_estimation(items, changes, estimated)
+        items += [_inherited(pkg, label, stage) for label in more]
     items, settings = step_changes.arrange(pkg.name, items, changes, ready)
+    if not runs:
+        items = [item for item in items if item.label in (estimated or ())]
     steps = []
     for item in items:
         at = places.get(item.label, [])
@@ -172,6 +188,26 @@ def _steps(
     _check_read(pkg, steps)
     check_labels(pkg.name, steps)
     return steps
+
+
+def _inherited(pkg: PackageDecl, label: str, stage: str) -> step_changes.Item:
+    """A step the survey project does not list, as the package.yaml of a project it extends has it."""
+    own = pkg.find("package.yaml")
+    for file in (root / "package.yaml" for root in pkg.roots):
+        if file == own or not file.exists():
+            continue
+        text = file.read_text(encoding="utf-8")
+        for where, s, _, line in _listed((read_yaml(file, text) or {}).get("steps"), pkg.name, key_lines(text)):
+            if isinstance(s, str) and "." not in s:
+                if s == label:
+                    return _by_name(pkg, label, where, stage)
+                continue
+            if isinstance(s, dict):
+                s = {k: v for k, v in s.items() if k != "stage"}
+            step = _read_step(pkg, s, where)
+            if step.label == label:
+                return step_changes.Item(label, stage, s, where, str(file), line, step=step)
+    return _by_name(pkg, label, f"{pkg.name}.{label}", stage)
 
 
 def _step(pkg: PackageDecl, item: step_changes.Item, change: dict | None) -> StepDecl:

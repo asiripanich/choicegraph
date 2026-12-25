@@ -69,7 +69,7 @@ from .spec_tree import (
     param_reads_in,
 )
 from .yaml_lines import at_file
-from .zonesample import Drawn, draw, keeping_sample_rows
+from .zonesample import MOST_CORRECTION, Drawn, draw, keeping_sample_rows
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
 SAMPLE_KEY = "@sample"
@@ -346,23 +346,8 @@ class CompiledModel:
         if memo_key in self._memo:
             return self._memo[memo_key]
         key = tuple(map(key_text, key))
-        if (name, key) in self._exact:  # no wildcard: the most specific match
-            self._memo[memo_key] = self._exact[name, key]
-            return self._exact[name, key]
-        first = key[0] if key else None
-        candidates = (
-            self._by_first.get((name, first), [])
-            + self._by_first.get((name, ANY), [])
-            + ([] if first is None else self._by_first.get((name, None), []))
-        )
-        best, best_wild = None, None
-        for pattern, value in candidates:
-            wild = _wildness(pattern, len(key))
-            if wild is None or not _covers(pattern, key):
-                continue
-            if best_wild is None or wild < best_wild:
-                best, best_wild = value, wild
-        if best is None:
+        pattern = self.match(name, key)
+        if pattern is None:
             shown = f"{name}[{', '.join(key)}]" if key else name
             row = f"{name},{KEY_SEP.join(key)}" if key else name
             if is_constant_name(name):
@@ -374,8 +359,48 @@ class CompiledModel:
                 f"{self.spec.name}: no value for {shown} in the coefficients file; add a row {row},<value> "
                 f"(or a row with * to cover it, such as {name},*,0)"
             )
-        self._memo[memo_key] = best
+        self._memo[memo_key] = self._exact[name, pattern]
+        return self._memo[memo_key]
+
+    def match(self, name: str, key: tuple[str, ...]) -> tuple[str, ...] | None:
+        """The keys, as the coefficients file writes them, that give parameter `name` its value at `key` (written by
+        `key_text`): the most specific match. None when no row covers it."""
+        if (name, key) in self._exact:  # no wildcard: the most specific match
+            return key
+        first = key[0] if key else None
+        candidates = (
+            self._by_first.get((name, first), [])
+            + self._by_first.get((name, ANY), [])
+            + ([] if first is None else self._by_first.get((name, None), []))
+        )
+        best, best_wild = None, None
+        for pattern, _ in candidates:
+            wild = _wildness(pattern, len(key))
+            if wild is None or not _covers(pattern, key):
+                continue
+            if best_wild is None or wild < best_wild:
+                best, best_wild = pattern, wild
         return best
+
+    @functools.cached_property
+    def values(self) -> pl.DataFrame:
+        """Every value a parameter can take: the rows of `coefficients`, then those of the project's `constants`."""
+        return pl.concat([self.coefficients, self.constants.select(self.coefficients.columns)])
+
+    @functools.cached_property
+    def _row_of(self) -> dict[tuple, int]:
+        out = {}
+        for i, (n, idx, _, column) in enumerate(self.values.iter_rows()):
+            for keys in index_patterns(idx, n):
+                out[n, (*keys, key_text(column)) if column else keys] = i
+        return out
+
+    def value_row(self, name: str, key: tuple = ()) -> int:
+        """Which row of `values` gives parameter `name` its value at index `key`."""
+        self.parameter(name, key)  # an error when none does
+        pattern = self.match(name, tuple(map(key_text, key)))
+        assert pattern is not None
+        return self._row_of[name, pattern]
 
     def _index_values(self, index: Any) -> tuple:
         """What one index of a parameter can be before data is read: the constant, the
@@ -495,6 +520,8 @@ class CompiledModel:
         sample_method: str | None = None,
         terms: bool = True,
         skip_stranded: bool = False,
+        observed: np.ndarray | None = None,
+        past_blanks: bool = False,
     ) -> "BoundModel":
         """The model on these choosers. unit names the table the choosers are rows of
         when it is not the spec's own: a tour mode model evaluated for each person and
@@ -508,7 +535,11 @@ class CompiledModel:
         value of a term (reasons, the design array, a recompute): the utilities of a model over
         an alternatives table then come from a compiled kernel, which makes none of them.
         skip_stranded: choosers with no available alternative do not stop the bind; the error
-        that would have stopped it is kept as `stranded_error`, for the caller to drop them."""
+        that would have stopped it is kept as `stranded_error`, for the caller to drop them.
+        observed: the row of the alternatives table each chooser is known to have chosen, which makes the sample one
+        to fit coefficients to (`zonesample.draw`).
+        past_blanks: with skip_stranded and terms, a missing value in a model whose logsum this one reads does not stop
+        the bind either. A fit asks for it; a run never does: skip_failed_households does not reach into a logsum."""
         check_bind(self.spec.name)
         df = ctx.table(self.spec.choosers) if choosers is None else choosers
         self.check_data(ctx, df)
@@ -518,7 +549,8 @@ class CompiledModel:
         if picks is not None:
             if not self.spec.sample:
                 raise SpecError(f"{self.spec.name}: picks are a sample, so the spec needs sample:")
-            sample = Drawn(None, *map(np.asarray, picks))
+            counts, prob = map(np.asarray, picks)
+            sample = Drawn(None, counts, prob)
         elif self.spec.sample:
             if draws is None:
                 raise DataError(
@@ -529,8 +561,9 @@ class CompiledModel:
             if sampler is None:
                 raise SpecError(f"{self.spec.name}: names a sample model, but none was compiled with it")
             prices = None if shadow is None or shadow.expected else shadow
-            sample = draw(Evaluator(self, ctx, df, unit), sampler, draws, sample_method, prices, skip_stranded)
-        bound = BoundModel(self, ctx, df, unit, sample, terms, skip_stranded)
+            main = Evaluator(self, ctx, df, unit)
+            sample = draw(main, sampler, draws, sample_method, prices, skip_stranded, observed)
+        bound = BoundModel(self, ctx, df, unit, sample, terms, skip_stranded, past_blanks)
         return bound.with_shadow(shadow) if shadow is not None else bound
 
     def check_data(self, ctx: DataContext, choosers: pl.DataFrame) -> None:
@@ -646,24 +679,31 @@ class CompiledModel:
         zone: np.ndarray,
         unit: str | None = None,
         varies: str = "dest",
+        stop: Callable[[DataError], None] | None = None,
     ) -> np.ndarray:
         """This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]): the zone takes the place of the
         chooser's od.dest (with varies="orig": od.orig, for a logsum from the zone). A compiled kernel works them out,
-        or NumPy a block at a time when there are few of them or the model or its data has no kernel."""
+        or NumPy a block at a time when there are few of them or the model or its data has no kernel. stop: called with
+        the error of choosers who have no logsum, in place of raising it."""
         if len(row) >= KERNEL_MIN_PAIRS:
-            logsums = self.kernel_logsums(ctx, choosers, row, zone_ids, zone, unit, varies)
+            logsums = self.kernel_logsums(ctx, choosers, row, zone_ids, zone, unit, varies, stop)
             if logsums is not None:
                 return logsums
         column = self.spec.od[varies].name
         pairs = lambda s: choosers[row[s]].with_columns(pl.Series(column, zone_ids[zone[s]]))
-        return self.row_logsums(ctx, len(row), pairs, unit)
+        return self.row_logsums(ctx, len(row), pairs, unit, stop)
 
     def row_logsums(
-        self, ctx: DataContext, n: int, rows_of: Callable[[slice], pl.DataFrame], unit: str | None = None
+        self,
+        ctx: DataContext,
+        n: int,
+        rows_of: Callable[[slice], pl.DataFrame],
+        unit: str | None = None,
+        stop: Callable[[DataError], None] | None = None,
     ) -> np.ndarray:
         """This model's logsum for each of n choosers, made a block at a time by rows_of(slice). Each is a pair of
         itself and its own od.dest, so the compiled kernel computes utilities for a block of KERNEL_ROWS when the
-        model has one; NumPy computes utilities for the rest."""
+        model has one; NumPy computes utilities for the rest. stop: see pair_logsums."""
         out = np.empty(n)
         dest = self.spec.od.get("dest")
         column = dest.name if isinstance(dest, Ref) and dest.ns == "chooser" else None
@@ -674,17 +714,33 @@ class CompiledModel:
             frame = rows_of(part)
             if by_kernel and frame.height >= KERNEL_MIN_PAIRS and column in frame.columns:
                 zone_ids, zone = np.unique(frame[column].to_numpy(), return_inverse=True)
-                logsums = self.kernel_logsums(ctx, frame, np.arange(frame.height), zone_ids, zone.ravel(), unit=unit)
+                rows = np.arange(frame.height)
+                logsums = self.kernel_logsums(ctx, frame, rows, zone_ids, zone.ravel(), unit, stop=stop)
                 if logsums is not None:
                     out[part] = logsums
                     continue
                 by_kernel = False  # the model or the data has none: NumPy for the rest
             computed(self.spec.name, frame.height, kernel=False)
             for j in range(0, frame.height, LOGSUM_ROWS):
-                out[part.start + j : part.start + min(j + LOGSUM_ROWS, frame.height)] = self.bind(
-                    ctx, frame.slice(j, LOGSUM_ROWS), apply_filter=False, unit=unit
-                ).logsums()
+                out[part.start + j : part.start + min(j + LOGSUM_ROWS, frame.height)] = self.numpy_logsums(
+                    ctx, frame.slice(j, LOGSUM_ROWS), unit, stop
+                )
         return out
+
+    def numpy_logsums(
+        self,
+        ctx: DataContext,
+        choosers: pl.DataFrame,
+        unit: str | None = None,
+        stop: Callable[[DataError], None] | None = None,
+    ) -> np.ndarray:
+        """This model's logsum for each of these choosers, computed with NumPy in one go. stop: see pair_logsums."""
+        past = stop is not None
+        bound = self.bind(ctx, choosers, apply_filter=False, unit=unit, skip_stranded=past, past_blanks=past)
+        if stop is not None:
+            for error in bound.stops:
+                stop(error)
+        return bound.logsums()
 
     def kernel_logsums(
         self,
@@ -695,12 +751,13 @@ class CompiledModel:
         zone: np.ndarray,
         unit: str | None = None,
         varies: str = "dest",
+        stop: Callable[[DataError], None] | None = None,
     ) -> np.ndarray | None:
         """This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]) from its
         compiled kernel: what bind(...).logsums() gives for those choosers with od.dest set
         to the zone (with varies="orig": od.orig, for a logsum from the zone), to rounding.
         None when the model or the data has no kernel (logsum_plan says which), and the
-        caller computes its utilities with NumPy."""
+        caller computes its utilities with NumPy. stop: see pair_logsums."""
         from .kernels.logsum_plan import inputs, plan_logsums
 
         kernels = self.__dict__.setdefault("_logsum_kernels", {})
@@ -716,7 +773,8 @@ class CompiledModel:
             refused(self.spec.name, kernels[varies])
             return None
         plan, run = kernels[varies]
-        self._check_pairs(ctx, choosers, row, zone_ids, zone, unit, varies)
+        stop = stop or _raise
+        told = self._check_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, stop)
         try:
             parts = inputs(plan, self, ctx, choosers, row, zone_ids, zone, unit)
         except NotPlanned as exc:
@@ -728,26 +786,31 @@ class CompiledModel:
             stranded += bad
         blank = ~(out < np.inf)  # NaN or +inf
         if no_alternative.BLANK_STOPS and blank.any():
-            raise self._stop_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank, BlankUtilities)
-        if stranded and not self.allow_stranded:
-            raise self._stop_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, np.isneginf(out), NoAlternative)
+            stop(self._stop_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank, BlankUtilities))
+        if stranded and not self.allow_stranded and (closed := np.isneginf(out) & ~told).any():
+            stop(self._stop_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, closed, NoAlternative))
         computed(self.spec.name, len(row), kernel=True)
         return out
 
-    def _check_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies) -> None:
+    def _check_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, stop) -> np.ndarray:
         """Stop when a missing value decides an availability of one of these pairs (see blank_availability). The pairs
-        are looked at only when a column that the availability reads has a missing value."""
+        are looked at only when a column that the availability reads has a missing value. Returns the pairs of the
+        choosers it was told of, when `stop` goes on past them."""
+        told = np.zeros(len(row), bool)
         key = self.spec.od.get(varies)
         if not (isinstance(key, Ref) and key.ns == "chooser"):
-            return
+            return told
         # a relation is read through the chooser's own columns, and a zone's columns by the pairs' zones
         refs = blank_refs(Evaluator(self, ctx, choosers, unit))
         for lo in range(0, len(row) if refs else 0, KERNEL_ROWS):
             at = slice(lo, lo + KERNEL_ROWS)
             frame = choosers[row[at]].with_columns(pl.Series(key.name, zone_ids[zone[at]]))
-            error = blank_availability(Evaluator(self, ctx, frame, unit), refs)
+            values = Evaluator(self, ctx, frame, unit)
+            error = blank_availability(values, refs)
             if error is not None:
-                raise error
+                stop(error)
+                told[at] = np.isin(values.ids, error.ids)
+        return told
 
     def stop_for(
         self, ctx: DataContext, unit: str | None, ids: np.ndarray, some: pl.DataFrame, kind: type[NoAlternative]
@@ -780,6 +843,10 @@ class CompiledModel:
         first = at[: no_alternative.STOP_ROWS]
         some = choosers[row[first]].with_columns(pl.Series(key.name, zone_ids[zone[first]]))
         return self.stop_for(ctx, unit, ids, some, kind)
+
+
+def _raise(error: DataError) -> None:
+    raise error
 
 
 def compile_model(
@@ -996,8 +1063,9 @@ class BoundModel(Evaluator):
         sample: Drawn | None = None,
         terms: bool = True,
         skip_stranded: bool = False,
+        past_blanks: bool = False,
     ):
-        """sample: the alternatives each chooser holds, in place of every one; terms, skip_stranded: see
+        """sample: the alternatives each chooser holds, in place of every one; terms, skip_stranded, past_blanks: see
         CompiledModel.bind."""
         if sample is None:
             super().__init__(compiled, ctx, choosers, unit)
@@ -1009,13 +1077,18 @@ class BoundModel(Evaluator):
         self.pick_prob = None if sample is None else sample.prob
         self.terms = terms
         self._skip_stranded = skip_stranded
-        self.stranded_error: NoAlternative | None = None  # the stop a skip_stranded bind went on past
+        self.stops: list[NoAlternative] = []  # those a skip_stranded bind went on past
+        self.blank = np.zeros(self.n, bool)  # the choosers of them whom a missing value keeps from choosing
+        # a bind that keeps no terms works its logsums out in views, which cannot say whom they went past
+        self.past_blanks = past_blanks and terms and skip_stranded
         self.kept: pl.DataFrame | None = (
             None  # core.choices.chunks.model_chunks: columns of the chunk's rows before the filter
         )
         self.variant = 0  # core.choices.chunks.model_chunks: which of the kind's variants of the chunk this is
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
+        for passed in () if sample is None else sample.stops:
+            self._stop(passed)
         self.warm_skims()
         # a bind that keeps no terms keeps no columns either
         if (error := blank_availability(self if terms else self.take(slice(None)))) is not None:
@@ -1034,20 +1107,33 @@ class BoundModel(Evaluator):
         top = self._U0.max(axis=1, initial=-np.inf)
         if np.isfinite(top).all():
             return
-        if no_alternative.BLANK_STOPS and (np.isnan(top) | (top == np.inf)).any():
-            self._stop(diagnose_blank(self, np.isnan(self._U0), self._U0 == np.inf))
+        if no_alternative.BLANK_STOPS and ((np.isnan(top) | (top == np.inf)) & ~self.blank).any():
+            new = ~self.blank[:, None]
+            self._stop(diagnose_blank(self, np.isnan(self._U0) & new, (self._U0 == np.inf) & new))
         self._stop_stranded(top, lambda stranded: diagnose(self, stranded))
 
     def _stop(self, error: NoAlternative) -> None:
-        """Raise the error, or keep the first one when the bind goes on past it (skip_stranded)."""
+        """Raise the error, or keep it when the bind goes on past it (skip_stranded)."""
         if not self._skip_stranded:
             raise error
-        self.stranded_error = self.stranded_error or error
+        self.stops = [*self.stops, error]
+        if isinstance(error, BlankUtilities):
+            self.blank = self.blank | np.isin(self.ids, error.ids)
+
+    @property
+    def stranded_error(self) -> NoAlternative | None:
+        """The first stop a skip_stranded bind went on past."""
+        return self.stops[0] if self.stops else None
+
+    def _stop_in_logsum(self, error: DataError) -> None:
+        super()._stop_in_logsum(error)
+        assert isinstance(error, BlankUtilities)
+        self._stop(error)
 
     def _stop_stranded(self, top: np.ndarray, why: Callable[[np.ndarray], NoAlternative]) -> None:
         """Stop when a chooser's largest utility is -inf; compiled.allow_stranded keeps such choosers
         (logsum -inf, probabilities 0)."""
-        stranded = np.isneginf(top)
+        stranded = np.isneginf(top) & ~self.blank
         if stranded.any() and not getattr(self.compiled, "allow_stranded", False):
             self._stop(why(stranded))
 
@@ -1273,7 +1359,8 @@ class BoundModel(Evaluator):
 
     @property
     def corrected(self) -> bool:
-        return self.picks is not None and (self.spec.sample is None or self.spec.sample.correction)
+        to_fit = self._sample is not None and self._sample.to_fit
+        return self.picks is not None and (self.spec.sample is None or self.spec.sample.correction or to_fit)
 
     def sample_correction(self) -> np.ndarray:
         """log(times drawn / probability of a draw) of each drawn alternative, which the
@@ -1281,7 +1368,8 @@ class BoundModel(Evaluator):
         assert self.picks is not None and self.pick_prob is not None
         drawn = self.picks > 0
         with np.errstate(divide="ignore"):
-            return np.where(drawn, np.minimum(np.log(self.picks / np.where(drawn, self.pick_prob, 1.0)), 60.0), 0.0)
+            correction = np.log(self.picks / np.where(drawn, self.pick_prob, 1.0))
+        return np.where(drawn, np.minimum(correction, MOST_CORRECTION), 0.0)
 
     # ---- outputs ---------------------------------------------------------
     def utilities(self, shadow: bool = True) -> np.ndarray:

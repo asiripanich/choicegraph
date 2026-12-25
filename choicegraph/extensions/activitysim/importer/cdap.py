@@ -17,7 +17,7 @@ from pathlib import Path
 
 import polars as pl
 
-from . import spec as imp
+from . import spec as imp, ties
 from .coefficients import Coefficients
 from .configs import Configs, extension_yaml, read_table
 from .folder import ModelsFolder
@@ -121,14 +121,17 @@ def import_cdap(
         indiv.insert({"od": {"orig": "chooser.home_zone_id"}})
     rows = interactions(inter_csv)
     said = {str(r["name"]): r for r in indiv.coefficients.iter_rows(named=True)}  # cdap.csv is of both
+    from_ = {}  # an interaction's coefficient -> its name in ActivitySim, and whether that is held (ties.py)
     for r in rows:
-        if re.fullmatch(r"[-+]?\d*\.?\d+(e[-+]?\d+)?", name := r["coef"], re.IGNORECASE):  # a number (MWCOG)
+        name, number = r["coef"], re.fullmatch(r"[-+]?\d*\.?\d+(e[-+]?\d+)?", r["coef"], re.IGNORECASE)
+        if number:  # a number (MWCOG) is a coefficient of its own, which is held
             name = "coef_" + name.replace("-", "neg").replace("+", "").replace(".", "_")
             coefs.values[name] = float(r["coef"])
+        source = name, bool(number) or name in coefs.held
         if name in said and name in coefs and (said[name]["index"] or said[name]["value"] != coefs.value(name)):
             coefs.values[f"{name}_interaction"] = coefs.values[name]  # a term for some alternatives has the name
             name = f"{name}_interaction"
-        r["coef"] = name
+        r["coef"], from_[name] = name, source
     shared = pl.DataFrame(
         [{"name": r["coef"], "index": "", "value": coefs.value(r["coef"])} for r in rows if r["coef"] in coefs]
         + [{"name": c, "index": "", "value": v} for c, v in coefs.values.items() if c.startswith("coef_joint")],
@@ -138,6 +141,10 @@ def import_cdap(
         [indiv.coefficients, shared.filter(~pl.col("name").is_in(indiv.coefficients["name"].implode()))], how="diagonal"
     )
     folder.add_file("cdap.csv", table)
+    indiv.coefficients = table  # the one file the spec and the interactions share
+    more = [n for n in shared["name"] if n not in set(indiv.sources["name"])]
+    more_sources = ties.records((n, "", "", *from_.get(n, (n, n in coefs.held))) for n in more)
+    indiv.sources = pl.concat([indiv.sources, more_sources])
     folder.add("cdap_indiv", _flag_reads(indiv.yaml), indiv.header)
     persons = yml.get("PERSON_TYPE_MAP") or {}
     members = {

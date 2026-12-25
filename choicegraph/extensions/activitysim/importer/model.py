@@ -15,7 +15,7 @@ from pathlib import Path
 
 import polars as pl
 
-from . import accessibility, cdap, escorting, location, scheduling, segments, spec as imp, vehicles
+from . import accessibility, cdap, escorting, location, scheduling, segments, spec as imp, ties, vehicles
 from .coefficients import Coefficients
 from .configs import NOT_FOUND, Configs, Settings, as_settings, csv_text, header, read_table
 from .folder import ModelsFolder
@@ -146,6 +146,22 @@ class Model:
         self.folder.add_spec(got)
         for column, test in (self.over.get("empties") or {}).items():
             self.tables.emptied[column] = ast.parse(test, mode="eval").body
+        csv = self.cfgs.path(self.yml.get("COEFFICIENTS"))
+        if self._add_parameters(got, self.label, self.csv.name) and csv is not None:
+            self.report.readers.setdefault((self.csv.name, csv.name), []).append(self.label)
+
+    def _add_parameters(self, got: imp.Imported, name: str, source: str) -> bool:
+        """`<name>.parameters.yaml`: which coefficients ActivitySim shares between cells and which it holds fixed.
+        Whether it has that file."""
+        made = ties.file(name, source, got.coefficients, got.sources)
+        if isinstance(made, str):
+            self.report.notes.append(made)
+        elif made is not None:
+            found, text = made
+            self.folder.add_file(f"{name}.parameters.yaml", text.encode())
+            self.report.ties.append((name, found.names, found.free, found.held))
+            return True
+        return False
 
     def _count(
         self,
@@ -170,6 +186,7 @@ class Model:
         )
         file = str(self.yml["INDIV_AND_HHSIZE1_SPEC"])
         self._count(file, indiv.rows, indiv.skipped, indiv.unavailable, indiv.remarks)
+        self._add_parameters(indiv, "cdap", Path(str(self.yml["COEFFICIENTS"])).name)
         self.line.note = f"{n_inter} interaction rows; cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv"
 
     def _accessibility(self) -> None:
@@ -531,6 +548,7 @@ class Model:
             sheet, numbers = imp.name_cells(read_table(self.csv, "Expression"), [e["NAME"] for e in self.segments])
         parts: dict[str, imp.Imported] = {}
         files: dict[str, imp.Imported] = {}
+        own_files = len({e.get("COEFFICIENTS") for e in self.segments}) > 1  # a coefficients file for each segment
         for e in self.segments:
             csv, column = self.cfgs.file(e["SPEC"]), None
             assert csv is not None  # the model has a SPEC for a segment that names none
@@ -542,19 +560,27 @@ class Model:
             one = self._translate(csv, coefs, sheet, column)
             if column:  # every segment's column is the one alternative, alt
                 one.rename_alternatives({column: "alt"})
+            source = pl.col("source")
+            if numbers:  # the import made the names: ActivitySim has numbers, one for each segment
+                one.sources = one.sources.with_columns(source=pl.lit(""), held=pl.lit(True))
+            elif own_files and e.get("COEFFICIENTS"):  # a name in two files is two coefficients
+                by_file = source + f" ({Path(str(e['COEFFICIENTS'])).stem})"
+                one.sources = one.sources.with_columns(pl.when(source != "").then(by_file).otherwise(source))
             parts[str(e.get(by, e.get(by.upper(), e.get("NAME"))))] = one
             said = files.setdefault(csv.name, imp.Imported({}, one.coefficients))
             said.rows += one.rows
             said.unavailable += one.unavailable
             said.skipped += [s for s in one.skipped if s not in said.skipped]  # each once, where segments share a file
             said.remarks += [r for r in one.remarks if r not in said.remarks]
-        merged, table = segments.combine(
+        merged, table, sources = segments.combine(
             {value: one.yaml for value, one in parts.items()},
             {value: one.coefficients for value, one in parts.items()},
             f"chooser.{by}",
+            {value: one.sources for value, one in parts.items()},
         )
         skipped = list(dict.fromkeys(row for one in files.values() for row in one.skipped))
-        return imp.Imported(merged, table, skipped, files=files, header=next(iter(parts.values())).header)
+        header = next(iter(parts.values())).header
+        return imp.Imported(merged, table, skipped, files=files, header=header, sources=sources)
 
     # ---- a spec: what ActivitySim's engine makes for it
     def _destination(self, got: imp.Imported) -> None:

@@ -68,6 +68,7 @@ from .panels import kept as panels_kept
 from .reporting.progress import Progress, saved_steps
 from .saved import checkpoints, resume as saved_resume, runs, state as saved_state, warm
 from .saved.why import explain
+from .settings import coefficient_rows
 from .settings.options import (
     FLAGS,
     KERNELS_OPTION,
@@ -364,10 +365,22 @@ class Project:
         saved_resume.note(self, step)
         return found
 
+    def _change_coefficients(self, rows: dict[str, Path], why: str) -> None:
+        """From here on the project's models read these rows too (model -> a CSV of changed rows), over those it has, as
+        with `coefficients:` in project.yaml. Nothing a step has made is made again."""
+        more = [coefficient_rows.Named(m, path, why, 1) for m, path in rows.items()]
+        self.decl = replace(self.decl, changed_rows=[*self.decl.changed_rows, *more])
+        for package in self.declarations.packages.values():
+            package.changed = self.decl.changed_files(package)
+        self._models = Models(self.decl, self.declarations)
+
     def _specs(self):
         """(spec file, spec) of every model step, loaded but not compiled."""
-        for name, i in self.plan.steps:
-            step = self.declarations.packages[name].steps[i]
+        packages = self.declarations.packages
+        steps = [packages[name].steps[i] for name, i in self.plan.steps]
+        for name, labels in (self.decl.estimated or {}).items():  # read by an estimation, in the run or not
+            steps += [s for s in packages[name].steps if s.label in labels]
+        for step in steps:
             if isinstance(step, ModelStep):
                 with at_file(step.target):
                     yield Path(step.target).name, step.load()

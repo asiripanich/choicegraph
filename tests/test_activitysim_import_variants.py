@@ -252,6 +252,10 @@ def test_an_interaction_of_cdap_keeps_its_number_where_a_term_has_its_name(tmp_p
     variant(tmp_path, MTC, ["cdap"], {spec: theirs("prototype_mtc", spec).rstrip("\n") + "\n" + row})
     read = {one["coef"] for one in model(tmp_path, "cdap")["interactions"]}
     assert f"{name}_interaction" in read and name not in read
+    said = yaml.safe_load(
+        (tmp_path / "out/packages/activitysim/models/cdap.parameters.yaml").read_text(encoding="utf-8")
+    )
+    assert [e["rows"] for e in said["parameters"] if e["name"] == name] == [{"cdap": [f"{name}_interaction"]}]
 
 
 def test_the_modes_of_a_chauffeur_and_an_escortee_match_unless_the_mode_choice_says_not(tmp_path):

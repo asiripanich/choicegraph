@@ -1,0 +1,23 @@
+# every key an estimation takes, for tests/test_schema.py
+description: The modes of the 2023 survey
+survey: ../../survey
+models:
+  tour_mode: {observed: tours.said, weight: tours.household_weight}
+  tour_destination:
+    sample: 200
+  trip_mode:
+parameters:
+  - rows: {tour_mode: "asc[*/bus|rail]"}
+    group: index
+    move: [-2, 2]
+    bounds: [-20, null]
+  - rows: {tour_mode: [b_time, {re: "^b_wait"}], trip_mode: b_time}
+    keep_sign: true
+    name: time
+  - rows: {trip_mode: {re: "^asc"}}
+    group: [name, alt]
+fixed:
+  tour_mode: ["asc[*/walk]"]
+  trip_mode: b_cost
+min_choosers: 20
+hold_size_unit: false

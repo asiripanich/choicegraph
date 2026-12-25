@@ -5,9 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## 0.2.0 (unreleased)
 
-Calibration, uncertainty studies, `explain` in plain sentences, a comparison with ActivitySim choice by choice, Windows, and a
-review of the whole code: bugs put right, faster start and lookups, and modules in folders. Models choose as they did in 0.1.0,
-except where a fix below says otherwise. The first run after the update compiles the kernels once more.
+Calibration, estimation, uncertainty studies, `explain` in plain sentences, a comparison with ActivitySim choice by choice,
+Windows, and a review of the whole code: bugs put right, faster start and lookups, and modules in folders. Models choose as they
+did in 0.1.0, except where a fix below says otherwise. The first run after the update compiles the kernels once more.
 
 ### Studies and scenarios
 
@@ -227,6 +227,16 @@ Import a folder again to get the changes below: a project that an earlier versio
   weighted by its chance of that choice. `--accept` takes the values the scenario holds, and a calibration that is
   stopped or fails puts the last result back (its saved run waits in `runs/NAME.before`, as any replaced run's does), one killed outright has its scenario put back by the next calibration (until then `run --scenario` and `--accept` refuse its pass's trial), and a calibration of a name still running is refused. `--accept` reads a calibration that a stopped run of its scenario set aside.
 
+- Experimental: `choicegraph estimate NAME` fits coefficients of plain and nested logit models to what a survey's people
+  chose. `estimations/NAME/estimation.yaml` lists the models and `parameters:` the coefficients (for an ActivitySim import,
+  the `.parameters.yaml` beside each spec). The model as it runs computes what each coefficient multiplies. The result is a
+  report with household-robust standard errors and a scenario; `--accept` makes it the project's own. `--bundle-only`
+  writes the data and fits nothing. `choicegraph lint --estimation NAME` checks the files without data. Models are fitted
+  in the order listed, a destination with the logsum of the tour mode values fitted before it. Destinations are fitted over
+  every zone, in memory that does not grow with the survey, or to a sample of zones for each chooser (`sample: 200`),
+  corrected for the draws, for regions with tens of thousands of zones. `examples/mtc_estimation` fits 12 models to the
+  survey of ActivitySim's estimation example and compares the answers with ActivitySim's.
+- `choicegraph schema` writes schemas for `estimation.yaml` and `<spec>.parameters.yaml` too.
 - `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
   same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.
   `summaries: {}` takes none of the parent's. A parent's summary that the project's run cannot work out (it reads
@@ -262,6 +272,12 @@ Import a folder again to get the changes below: a project that an earlier versio
 
 ### Fixed
 
+- Where two models read one coefficients CSV, a scenario's changed rows could be overridden without a word by the project's
+  rows under the other model, and a child's by its parent's. The nearest now wins.
+- Changed rows inherited from a parent also count when the child does not list their model, which was an error.
+- A changed row for several keys (`a|b`) no longer crashes, and one with a lone `*` is no longer refused.
+- `choicegraph compare` no longer calls a scenario's changed coefficients an edit of the project when another step reads the
+  same file, as destination choice does for its logsum.
 - Location models: a sample with nothing to draw, or a logsum with nothing to choose, names who and why.
   `skip_failed_households` and `allow_zero_probs` work for the sample, with one zone level and with two; a logsum still stops the run.
 - A model of trip destinations no longer stops at a derived column of its table that it does not read.
@@ -318,6 +334,8 @@ Import a folder again to get the changes below: a project that an earlier versio
 
 ### Checks
 
+- Errors for links and periods with no match name the first of them, and `lint` says where it looked for a skim file
+  when neither it nor its store is there.
 - A value of the wrong type in a project's YAML (`entities: [a]`, `reads: 3`) is named with its file, line and key, what was
   found and what is expected, by every command that loads the file.
 - `lint` checks the settings under `with:` and `shadow_pricing:` of every ActivitySim kind, and the columns they name. A mistake in what

@@ -8,18 +8,19 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,ui,lint,config,list,compare,compare
+                   {graph,ui,lint,estimate,config,list,compare,compare
                    activitysim,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,ui,lint,config,list,compare,compare activitysim,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     ui                  open the project in a local browser app: the run order, each model's
                         utilities and coefficients
     lint                check declarations, models, links and measures without loading data
+    estimate            experimental: fit a model's coefficients to what a survey's people chose
     config              print what project.yaml resolves to, each value with the file it came from
                         (no run)
     list                list the project's saved runs: name, status, time, memory, households,
@@ -100,6 +101,7 @@ options:
 usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME|FILE]
                         [--calibration NAME] [--option OPTION] [--sample N|PERCENT|IDS]
                         [--inputs-dir FOLDER] [--skims-dir FOLDER] [--blocks] [-v]
+                        [--estimation NAME]
                         [project]
 
 positional arguments:
@@ -130,6 +132,26 @@ options:
                         blocks start, which steps are put off, and what a run in blocks cannot do
   -v, --verbose         also list the files the project replaces and adds, what the kernels are
                         given from NumPy, and what the inputs must hold
+  --estimation NAME     check estimations/NAME/estimation.yaml and its survey project instead:
+                        that each model can be computed alone, that the survey's files hold what
+                        was observed, and which coefficients would be fitted
+```
+
+### choicegraph estimate
+
+```text
+usage: choicegraph estimate [-h] [--bundle-only | --accept] name [project]
+
+positional arguments:
+  name           the estimation: estimations/NAME/estimation.yaml
+  project        project folder (default: the project this folder is in)
+
+options:
+  -h, --help     show this help message and exit
+  --bundle-only  write what each model computes from the survey to runs/NAME/estimation/ and stop,
+                 with nothing fitted
+  --accept       make the values of the last fit the project's own: its rows go under
+                 coefficients: in project.yaml
 ```
 
 ### choicegraph config

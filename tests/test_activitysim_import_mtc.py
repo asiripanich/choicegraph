@@ -13,7 +13,9 @@ import polars as pl
 import pytest
 import yaml
 
+from choicegraph.core.settings.parameters import cells, groups, parse
 from choicegraph.core.steps.package_files import load_package
+from choicegraph.engine import load_coefficients
 from choicegraph.extensions.activitysim.importer.project import import_project
 from mtcdata import asim_configs, copy_slice, copy_starter
 
@@ -252,6 +254,7 @@ def test_mwcog_imports_whole_and_lints_clean(tmp_path, capsys):
     report = import_project([_configs("prototype_mwcog")], tmp_path / "mwcog")
     assert sum(m.unconverted for m in report.models) == 0
     assert not [m for m in report.models if m.note.startswith("not imported")]
+    assert _ties_of_two_values(tmp_path / "mwcog") == []
     cli(["lint", str(tmp_path / "mwcog")])
     assert "no problems" in capsys.readouterr().out
     # its tour mode choice has a cost coefficient beside the time's; its trip mode choice multiplies cost by the time's
@@ -435,6 +438,7 @@ def test_arc_imports_whole_and_lints_clean(tmp_path):
     composition = tmp_path / "arc/packages/activitysim/models/joint_tour_composition.yaml"
     derived = yaml.safe_load(composition.read_text())["prepare"]["derived"]
     assert derived["is_suburban"] == "person.household.is_suburban"
+    assert _ties_of_two_values(tmp_path / "arc") == []
 
 
 def test_the_import_skill_works_on_prototype_mtc(tmp_path):
@@ -453,3 +457,59 @@ def test_the_import_skill_works_on_prototype_mtc(tmp_path):
         assert f"models/{name}.yaml" in skill.read_text()
         assert (out / f"packages/activitysim/models/{name}.yaml").is_file()
     assert "## What a run writes" in report
+
+
+@pytest.mark.parametrize(
+    "model", ["auto_ownership", "joint_tour_frequency", "mandatory_tour_scheduling_work", "workplace_location", "cdap"]
+)
+def test_parameters_cover_every_cell_once_and_a_tie_holds_one_value(imported, model):
+    """<model>.parameters.yaml: each cell of the coefficients is in one entry or in fixed:, and the cells of an
+    entry (one ActivitySim coefficient) are one number."""
+    folder = imported / "packages/activitysim/models"
+    block = yaml.safe_load((folder / f"{model}.parameters.yaml").read_text())
+    table = load_coefficients(folder / f"{model}.csv")
+    found, _ = groups(parse(block["parameters"], model), {model: table})
+    fixed = block.get("fixed") or {}
+    held, _ = groups(parse([{"name": "fixed", "rows": fixed}], "fixed"), {model: table}) if fixed else ([], [])
+    picked = [c.shown for g in [*found, *held] for c in g.cells]
+    live = [c.shown for c in cells(model, table) if abs(c.value) < 999]
+    assert sorted(picked) == sorted(live)
+    assert [g.name for g in found if len({c.value for c in g.cells}) > 1] == []
+
+
+def _ties_of_two_values(project: Path) -> list[str]:
+    """The entries of a project's parameters files whose cells are not one number."""
+    files = sorted((project / "packages/activitysim/models").glob("*.parameters.yaml"))
+    assert len(files) > 15
+    out = []
+    for file in files:
+        model = file.name.removesuffix(".parameters.yaml")
+        if entries := yaml.safe_load(file.read_text())["parameters"]:
+            found, _ = groups(parse(entries, model), {model: load_coefficients(file.with_name(f"{model}.csv"))})
+            out += [f"{model}: {g.name}" for g in found if len({c.value for c in g.cells}) > 1]
+    return out
+
+
+def test_no_entry_ties_two_values_and_models_of_one_spec_are_named(imported):
+    assert _ties_of_two_values(imported) == []
+    said = " ".join((imported / "import_report.md").read_text().split())
+    assert "joint_tour_destination and non_mandatory_tour_destination read the same files in ActivitySim" in said
+
+
+def test_a_mode_choice_coefficient_is_one_entry_over_its_alternatives_and_nests_are_held(imported):
+    folder = imported / "packages/activitysim/models"
+    block = yaml.safe_load((folder / "tour_mode_choice.parameters.yaml").read_text())
+    ivt = next(e for e in block["parameters"] if e["name"] == "coef_ivt_atwork")
+    assert len(ivt["rows"]["tour_mode_choice"]) > 10  # one ActivitySim coefficient, a cell for each mode
+    assert "mu" in block["fixed"]["tour_mode_choice"]  # every nest coefficient has constrain T
+    names = [e["name"] for e in block["parameters"]]
+    assert len(names) == len(set(names)) and not any(n.startswith("nest ") for n in names)
+
+
+def test_the_weights_of_a_size_are_entries_and_its_zeros_are_held(imported):
+    folder = imported / "packages/activitysim/models"
+    for model, free, held in (("workplace_location", "size_RETEMPN[1]", None), ("trip_destination", "size_TOTHH[escort]", "size_FPSEMPN[shopping]")):  # fmt: skip
+        block = yaml.safe_load((folder / f"{model}.parameters.yaml").read_text())
+        entry = next(e for e in block["parameters"] if e["name"] == free)
+        assert entry == {"name": free, "rows": {model: [free]}, "group": "one"}
+        assert held is None or held in block["fixed"][model]

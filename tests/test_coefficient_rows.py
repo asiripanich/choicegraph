@@ -10,6 +10,7 @@ import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.saved import resume
+from choicegraph.core.settings import coefficient_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.engine import load_coefficients
@@ -44,6 +45,17 @@ def modes(project: Path, name: str = "base") -> list[str]:
     return choicegraph.load(project / "runs" / name).log.choices("tour_mode").sort("key")["option"].to_list()
 
 
+def add_a_second_model(parent: Path) -> None:
+    """mode_again, on the same tour_mode.csv."""
+    models = parent / "packages/travel/models"
+    (models / "mode_again.yaml").write_text(
+        (models / "tour_mode.yaml").read_text().replace("model: tour_mode", "model: mode_again")
+    )
+    package = parent / "packages/travel/package.yaml"
+    step = "  - model: models/tour_mode.yaml\n"
+    package.write_text(package.read_text().replace(step, step + "  - model: models/mode_again.yaml\n"))
+
+
 def test_a_run_with_changed_rows_is_the_run_of_a_project_with_the_whole_csv(tmp_path, parent):
     child = child_of(parent, tmp_path / "child", {"tour_mode": "name,value\nb_cost,-0.7\n"})
     whole = copy_city(tmp_path / "whole")
@@ -71,13 +83,7 @@ def test_the_childs_rows_go_over_its_parents_and_null_drops_them(tmp_path, paren
 
 
 def test_a_scenarios_row_goes_over_the_projects_for_every_step_that_reads_the_file(tmp_path, parent):
-    models = parent / "packages/travel/models"  # a second model on the same tour_mode.csv
-    (models / "mode_again.yaml").write_text(
-        (models / "tour_mode.yaml").read_text().replace("model: tour_mode", "model: mode_again")
-    )
-    package = parent / "packages/travel/package.yaml"
-    step = "  - model: models/tour_mode.yaml\n"
-    package.write_text(package.read_text().replace(step, step + "  - model: models/mode_again.yaml\n"))
+    add_a_second_model(parent)
     both = child_of(parent, tmp_path / "both", {"tour_mode": "name,value\nb_cost,-0.7\nb_pass,0.5\n"})
     (both / "scenarios").mkdir()
     (both / "scenarios/dear.yaml").write_text("coefficients: {tour_mode: dear.csv}\n")
@@ -98,6 +104,44 @@ def test_a_scenarios_row_goes_over_the_projects_for_every_step_that_reads_the_fi
     assert status(both / "runs/dear").stale == []
 
 
+def test_the_nearest_projects_row_wins_whichever_model_of_the_file_it_names(tmp_path, parent):
+    add_a_second_model(parent)
+    mid = child_of(parent, tmp_path / "mid", {"mode_again": "name,value\nb_cost,-0.1\nb_pass,0.5\n"})
+    low = child_of(mid, tmp_path / "low", {"tour_mode": "name,value\nb_cost,-0.9\n"})
+    assert values(low, "b_cost") == [-0.9] and values(low, "b_pass") == [0.5]
+    (low / "scenarios").mkdir()
+    (low / "scenarios/dear.yaml").write_text("coefficients: {tour_mode: dear.csv}\n")
+    (low / "scenarios/dear.csv").write_text("name,value\nb_pass,0.6\n")
+    changed = ProjectDecl.load(low, scenario="dear").load_package("travel").changed
+    table = load_coefficients(changed[TOUR_MODE]).filter(pl.col("name").is_in(["b_cost", "b_pass"]))
+    assert dict(table.select("name", "value").rows()) == {"b_cost": -0.9, "b_pass": 0.6}
+
+
+def test_a_parents_rows_change_a_file_also_where_the_child_does_not_list_the_model(tmp_path, parent):
+    """Another model may read the file: a destination, the logsum of its modes."""
+    mid = child_of(parent, tmp_path / "mid", {"tour_mode": "name,value\nb_cost,-0.7\n"})
+    low = child_of(mid, tmp_path / "low", {})
+    (low / "packages/travel").mkdir(parents=True)
+    listed = (parent / "packages/travel/package.yaml").read_text().replace("  - model: models/tour_mode.yaml\n", "")
+    (low / "packages/travel/package.yaml").write_text(listed)
+    assert describe(low).problems == [] and values(low, "b_cost") == [-0.7]
+    # the project's own rows are for the models it lists, and a name that is nowhere is wrong anywhere
+    (low / "mine.csv").write_text("name,value\nb_cost,-0.9\n")
+    (low / "project.yaml").write_text((low / "project.yaml").read_text().replace("{}", "{tour_mode: mine.csv}"))
+    assert [p for p in describe(low).problems if "the project has no model tour_mode" in p]
+    (low / "project.yaml").write_text(f"extends: {mid}\n")
+    (mid / "project.yaml").write_text((mid / "project.yaml").read_text().replace("tour_mode:", "tour_mod:"))
+    (problem,) = describe(low).problems
+    assert problem.startswith(f"{mid / 'project.yaml'}:3: ") and "no model tour_mod; closest: tour_mode" in problem
+
+
+def test_a_row_given_under_two_models_of_a_file_is_an_error(tmp_path, parent):
+    add_a_second_model(parent)
+    rows = {"tour_mode": "name,index,value\nasc,low|mid/bus,1\n", "mode_again": "name,index,value\nasc,mid/bus,2\n"}
+    (problem,) = describe(child_of(parent, tmp_path / "child", rows)).problems
+    assert "is given twice, by tour_mode: asc and by mode_again: asc" in problem
+
+
 @pytest.mark.parametrize(
     ("rows", "says"),
     [
@@ -112,6 +156,15 @@ def test_lint_names_the_line_of_project_yaml(tmp_path, parent, rows, says):
     assert says in problem
     line = next(i for i, t in enumerate((child / "project.yaml").read_text().splitlines(), 1) if "tour_mod" in t)
     assert problem.startswith(f"{child / 'project.yaml'}:{line}: ")
+
+
+def test_a_csv_is_edited_line_by_line():
+    row = coefficient_rows.row
+    text = "value,name\r\n# kept\r\n1.50,a\r\n2.50,logsum.m.a\r\n"
+    new = coefficient_rows.edited(text, {row("logsum.m.a", ""): 1e-12}, [])
+    assert new == "value,name\r\n# kept\r\n1.50,a\r\n1e-12,logsum.m.a\r\n"
+    new = coefficient_rows.edited("name,value\n\n# kept\na,1.50", {}, [("b", "x|y/bus", 0.5)])
+    assert new == "name,value,index\n\n# kept\na,1.50,\nb,0.5,x|y/bus\n"  # an index: column where a row needs one
 
 
 def test_a_file_that_is_not_there_is_an_error(tmp_path, parent):

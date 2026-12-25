@@ -15,7 +15,7 @@ from ...spec_files import load_logsum_spec, load_sample_spec
 from ..choices.entity_choice import EntityChoice
 from ..choices.models import ExtensionModel
 from ..steps.step_checks import BAD_SPEC
-from ..world.catalog import store_folders
+from ..world.catalog import inputs_folder, store_folders
 from ..world.inputs import InputDecl, table_file
 
 
@@ -95,11 +95,19 @@ def missing_files(entries: Mapping[str, InputDecl], skims, root: Path, options: 
         if not path.exists():
             gone.append(f"{_shown(path, root)} ({table})")
     out = [f"inputs: not there, so their columns were not checked: {', '.join(gone)}"] if gone else []
-    out += [
-        f"skims: there is no skim store at {_shown(path, root)} yet, so skim names were not checked"
-        for path in store_folders(skims, root, options)
-        if not (path / "manifest.json").exists()
-    ]
+    inputs = inputs_folder(root, options)
+    for entry in skims:
+        for i, path in enumerate(store_folders([entry], root, options)):
+            if (path / "manifest.json").exists():
+                continue
+            # the files the store itself is made from, not the small zones laid over it
+            lost = [_shown(inputs / f, root) for f in entry[1] if not (inputs / f).exists()] if i == 0 else []
+            out.append(
+                f"skims: neither the store {_shown(path, root)} nor {', '.join(lost)} is there, so skim names were not "
+                f"checked; a path in skims: counts from {_shown(inputs, root)}/"
+                if lost
+                else f"skims: there is no skim store at {_shown(path, root)} yet, so skim names were not checked"
+            )
     return out
 
 

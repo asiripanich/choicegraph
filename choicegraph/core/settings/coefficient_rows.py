@@ -7,8 +7,9 @@
 The file has the columns of a scenario's coefficient CSV (core.settings.scenarios): the index in full, the alternative
 last when the coefficient differs by alternative. A name may start with `sample.` or `logsum.<name>.`, for the model
 that draws the sample or gives the logsum. The rows change the model's coefficients file itself, so every step, logsum
-and sample that reads the file gets them. Along `extends:` a parent's rows apply first and the child's over them;
-`tour_mode_choice: null` drops the parent's. The rows of a scenario's `coefficients:` go over all of them.
+and sample that reads the file gets them. Along `extends:` a parent's rows apply first and the child's over them,
+whichever of the models that read the file each of them names; `tour_mode_choice: null` drops the parent's rows of that
+name. The rows of a scenario's `coefficients:` go over all of them.
 
 The changed file is written whole to choicegraph's cache folder, named by its contents, and a package reads it in place
 of its own (`PackageDecl.changed`). A saved run's config/ holds it as a package file, and no `coefficients:`.
@@ -16,12 +17,15 @@ of its own (`PackageDecl.changed`). A saved run's config/ holds it as a package 
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import os
 import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import polars as pl
 import yaml
@@ -41,7 +45,22 @@ if TYPE_CHECKING:
 
 KEY = "coefficients"
 KEPT = 30 * 86400  # seconds a changed file nothing has read since stays in the cache folder
-Rows = dict[str, list[tuple[Path, str]]]  # model -> (a CSV of changed rows, file:line that names it), a parent's first
+
+
+class Named(NamedTuple):
+    """A CSV of changed rows that one `coefficients:` names."""
+
+    model: str
+    file: Path
+    by: str  # the project.yaml or the scenario that names it
+    line: int
+
+    @property
+    def at(self) -> str:
+        return f"{self.by}:{self.line}"
+
+
+Rows = list[Named]  # in the order they apply: the root parent's first, a scenario's last
 
 
 # --------------------------------------------------------------------------- project.yaml
@@ -52,19 +71,27 @@ def combine(below: Rows, raw: object, layer: Layer) -> Rows:
     where = f"{file_}:{lines.get((KEY,), 1)}: {KEY}:"
     if not isinstance(raw, dict):
         raise SpecError(f"{where} maps a model to a CSV of the rows to change, {{tour_mode_choice: my_rows.csv}}")
-    out = dict(below)
+    out = list(below)
     for model, file in raw.items():
-        at = f"{file_}:{lines.get((KEY, str(model)), 1)}"
-        where = f"{at}: {KEY}."
+        line = lines.get((KEY, str(model)), 1)
+        where = f"{file_}:{line}: {KEY}."
         if file is None:
-            out.pop(str(model), None)
+            out = [named for named in out if named.model != str(model)]
             continue
         if not isinstance(file, str):
             raise SpecError(f"{where}{model}: names a CSV of the rows to change, not {file!r}")
         path = layer.folder / file
         if not path.is_file():
             raise SpecError(f"{where}{model}: there is no file {file} in the project folder")
-        out[str(model)] = [*out.get(str(model), []), (path.resolve(), at)]
+        out.append(Named(str(model), path.resolve(), str(file_), line))
+    return out
+
+
+def by_model(rows: Rows) -> dict[str, list[Path]]:
+    """The CSVs of each model that `coefficients:` names, in the order they apply."""
+    out: dict[str, list[Path]] = {}
+    for named in rows:
+        out.setdefault(named.model, []).append(named.file)
     return out
 
 
@@ -73,29 +100,93 @@ def apply(rows: Rows, pkg: PackageDecl) -> dict[Path, Path]:
     """{a coefficients file of the package, by its path in it: the file with the rows changed}."""
     from ...engine import index_patterns, load_coefficients
 
-    mine = [(s.label, s) for s in pkg.models if s.label in rows]
     tables: dict[Path, pl.DataFrame] = {}
-    given: dict[tuple, str] = {}  # (file, the project.yaml that gives it, name, *keys) -> the model that gave the row
-    for label, step in mine:
-        model = step.load()
-        for source, at in rows[label]:
-            where = f"{at}: {KEY}.{label}"
-            for prefix, changes in _by_prefix(_read(source, where)).items():
-                for spec, path, part in _parts(model, step.target, prefix, changes, pkg, tables, where):
-                    for name, index in part.select("name", "index").iter_rows():
-                        me = f"{label}: {prefix}.{name}" if prefix else f"{label}: {name}"
-                        keys = index_patterns(index, where)
-                        first = given.setdefault((path, at.rpartition(":")[0], name, *keys), me)
-                        if first != me:
-                            raise SpecError(
-                                f"{where}: a row of {path.name} is given twice, by {first} and by {me}: "
-                                "every model that reads the file gets the row, so give it once"
-                            )
-                    base = tables.get(path)
-                    if base is None:
-                        base = load_coefficients(_found(pkg, path))
-                    tables[path] = _changed(spec, base, part, where)
+    given: dict[tuple, str] = {}  # (file, the project.yaml that changes it, name, key) -> the model that gave the row
+    for named, prefix, spec, path, part in _each(rows, pkg):
+        where = f"{named.at}: {KEY}.{named.model}"
+        for name, index in part.select("name", "index").iter_rows():
+            me = f"{named.model}: {_there(prefix, name)}"
+            for keys in index_patterns(index, where):
+                first = given.setdefault((path, named.by, name, keys), me)
+                if first != me:
+                    raise SpecError(
+                        f"{where}: a row of {path.name} is given twice, by {first} and by {me}: "
+                        "every model that reads the file gets the row, so give it once"
+                    )
+        base = tables.get(path)
+        if base is None:
+            base = load_coefficients(_found(pkg, path))
+        tables[path] = _changed(spec, base, part, where)
     return {path: _write(table, path, pkg.name) for path, table in tables.items()}
+
+
+def _each(rows: Rows, pkg: PackageDecl) -> Iterator[tuple[Named, str, ChoiceModel, Path, pl.DataFrame]]:
+    """The rows by the coefficients file they change, in the order they apply: (what names their CSV, the prefix of
+    their names there, the spec that reads the file, the file by its path in the package, the rows)."""
+    for named, step in ((n, s) for n in rows for s in pkg.models if s.label == n.model):
+        where = f"{named.at}: {KEY}.{named.model}"
+        model = step.load()
+        for prefix, changes in _by_prefix(_read(named.file, where)).items():
+            for spec, path, part in _parts(model, step.target, prefix, changes, pkg, where):
+                yield named, prefix, spec, path, part
+
+
+def _there(prefix: str, name: str) -> str:
+    """A coefficient's name as the CSV of changed rows has it."""
+    return f"{prefix}.{name}" if prefix else name
+
+
+# --------------------------------------------------------------------------- new values in a project's own CSVs
+Row = tuple[
+    str, frozenset[tuple[str, ...]]
+]  # a coefficient's name, and the keys of its index with the alternative last
+
+
+def row(name: str, index: str) -> Row:
+    """A row of a CSV of changed rows, however its index is spaced."""
+    from ...engine import index_patterns
+
+    return name, frozenset(index_patterns(index))
+
+
+def places(rows: Rows, pkg: PackageDecl, file: Path) -> dict[Row, tuple[Path, str]]:
+    """Each row that changes this coefficients file, whichever model it is given under: its CSV and its name there."""
+    return {
+        row(name, index): (named.file, _there(prefix, name))
+        for named, prefix, _, path, part in _each(rows, pkg)
+        if path == file
+        for name, index in part.select("name", "index").iter_rows()
+    }
+
+
+def edited(text: str, values: dict[Row, float], more: list[tuple[str, str, float]]) -> str:
+    """The text of a CSV of changed rows with new values for some rows, by their names there, and more rows (name,
+    index, value) at its end. Every other line stays as it is."""
+
+    def line(cells: list) -> str:
+        out = io.StringIO()
+        csv.writer(out, lineterminator="").writerow(cells)
+        return out.getvalue()
+
+    end = "\r\n" if "\r\n" in text else "\n"
+    lines = text.removesuffix(end).split(end)
+    head, *body = [i for i, x in enumerate(lines) if x.strip() and not x.startswith("#")]
+    columns = next(csv.reader([lines[head]]))
+    if "index" not in columns and any(index for _, index, _ in more):
+        columns.append("index")
+        for i in (head, *body):
+            lines[i] += ",index" if i == head else ","
+    for i in body:
+        cells = next(csv.reader([lines[i]]))
+        have = dict(zip(columns, cells))
+        value = values.get(row(have["name"], have.get("index", "").strip()))
+        if value is not None:
+            cells[columns.index("value")] = str(value)
+            lines[i] = line(cells)
+    for name, index, value in more:
+        have = {"name": name, "index": index, "value": str(value)}
+        lines.append(line([have[c] for c in columns]))
+    return end.join(lines) + end
 
 
 @dataclass(frozen=True)
@@ -112,14 +203,9 @@ def given(rows: Rows, pkg: PackageDecl) -> dict[Path, dict[tuple[str, str], Give
     """The rows as `apply` puts them in place: {a coefficients file of the package, by its path in it:
     {(name, index): where the row is given}}, the last to give it."""
     out: dict[Path, dict[tuple[str, str], Given]] = {}
-    for step in pkg.models:
-        for source, at in rows.get(step.label, ()):
-            layer = Path(at.rpartition(":")[0]).parent.resolve()
-            for prefix, changes in _by_prefix(_read(source, KEY)).items():
-                for _, path, part in _parts(step.load(), step.target, prefix, changes, pkg, {}, KEY):
-                    for name, index in part.select("name", "index").iter_rows():
-                        full = f"{prefix}.{name}" if prefix else name
-                        out.setdefault(path, {})[name, index] = Given(source, full, layer)
+    for one, prefix, _, path, part in _each(rows, pkg):
+        for name, index in part.select("name", "index").iter_rows():
+            out.setdefault(path, {})[name, index] = Given(one.file, _there(prefix, name), Path(one.by).parent.resolve())
     return out
 
 
@@ -152,28 +238,29 @@ def named(text: str, model: str, file: str) -> str:
     return out
 
 
-def unknown(rows: Rows, packages: dict[str, PackageDecl]) -> list[str]:
-    """A problem for each model of `coefficients:` that no package has."""
+# --------------------------------------------------------------------------- what is said of the changes
+def unknown(rows: Rows, packages: dict[str, PackageDecl], others: Callable[[], list[str]] = list) -> list[str]:
+    """A problem for each model of `coefficients:` that no package has. others: more names it may stand for."""
     labels = [s.label for p in packages.values() for s in p.models]
     out = []
-    for model in rows:
+    for model, named in {n.model: n for n in rows}.items():
         if model not in labels:
-            at = f"{rows[model][-1][1]}: {KEY}.{model}"
-            out.append(f"{at}: the project has no model {model}{closest(model, labels)}")
+            at = f"{named.at}: {KEY}.{model}"
+            out.append(f"{at}: the project has no model {model}{closest(model, sorted({*labels, *others()}))}")
     return out
 
 
-def count(files: list[tuple[Path, str]]) -> int:
+def count(files: list[Path]) -> int:
     """How many rows the files of one model change, a row that two of them give counted once."""
-    return pl.concat([_read(path, KEY) for path, _ in files]).select("name", "index").n_unique()
+    return pl.concat([_read(path, KEY) for path in files]).select("name", "index").n_unique()
 
 
 def said(rows: Rows) -> list[str]:
     """One line for the changes, for a run's first lines."""
     parts = []
-    for model, files in rows.items():
+    for model, files in by_model(rows).items():
         n = count(files)
-        parts.append(f"{n} row{'s' if n != 1 else ''} of {model} ({', '.join(path.name for path, _ in files)})")
+        parts.append(f"{n} row{'s' if n != 1 else ''} of {model} ({', '.join(path.name for path in files)})")
     return [f"{KEY}: changes {', '.join(parts)}"] if parts else []
 
 
@@ -192,7 +279,7 @@ def _by_prefix(changes: pl.DataFrame) -> dict[str, pl.DataFrame]:
     return {k: pl.DataFrame(v, schema=changes.schema) for k, v in out.items()}
 
 
-def _parts(model, target, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, tables: dict, where: str):
+def _parts(model, target, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, where: str):
     """(spec, its coefficients file in the package, its rows) for the rows given under one prefix. An extension's own
     kind of model may read several files: a row goes to the one that has its name."""
     from ...engine import load_coefficients
@@ -207,9 +294,7 @@ def _parts(model, target, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, 
         yield spec, _place(pkg, target, spec), changes
         return
     specs = _files(model, target, pkg)
-    names = {
-        path: set((tables[path] if path in tables else load_coefficients(_found(pkg, path)))["name"]) for path in specs
-    }
+    names = {path: set(load_coefficients(_found(pkg, path))["name"]) for path in specs}
     for name in changes["name"].unique(maintain_order=True):
         path = next((p for p in specs if name in names[p]), None)
         if path is None:

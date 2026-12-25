@@ -145,6 +145,8 @@ the model runs, as only then are their values known. `choicegraph coefficients
 SPEC NAME` prints a parameter as a table of keys by alternatives, the values the
 model uses (see [the command line](../cli.md#coefficients)).
 
+[`choicegraph estimate`](../estimation.md) fits these values to a survey.
+
 The CSV holds estimated values only. Fixed numbers, such as a cost per kilometre, are
 [constants](inputs.md#constants), read in the spec as `c.name`. Calibration writes to the
 coefficients file and never to a constant.
