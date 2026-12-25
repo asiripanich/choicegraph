@@ -240,7 +240,8 @@ These were decided by the project owner. Don't change them without being asked.
 - A run has its folder (`run_dir`) to itself from when it starts: `runs.prepare` (`core/saved/runs.py`) sets aside what an earlier run left
   there, and nothing else removes it. The code that writes a run only writes. `run.json` says `running` before the first file is written and
   `finished` after the last, and holds a new `key` at each start and save: what goes on using a run's files later asks `runs.claim(folder)`
-  first, which raises once the key is another's.
+  first, which raises once the key is another's. Write run.json with `runs.write` and delete a run's folder with `runs.clear`, which takes
+  run.json last, so what a killed process leaves can still be replaced.
 - A command is in one place in `cli.py`: `add_NAME` declares its flags right above `cmd_NAME`, which does the work and returns the exit code;
   `build_parser` only lists them, in the order of the help.
 - `core/launch.py` starts one run; several at once (`--seeds`, `--scenario a,b`) are in `core/side_by_side.py`.
@@ -249,8 +250,9 @@ These were decided by the project owner. Don't change them without being asked.
   `dict.fromkeys`.
 - To find the rows of ids use `data.RowIndex` (extensions: `extend.positions`), not another argsort and searchsorted. For sparse keys in random
   order a Polars join can be faster, so measure.
-- A value becomes the text of a key (a coefficient's index, a segment, a period) through `data.factorise` or `data.key_text`, never with a cast
-  to text: a column of codes with an empty cell can be held as floats, and 1.0 is the code 1.
+- A value becomes the text it is looked up by (a coefficient's index, a segment, a period, a mode) through `data.key_text`, a column through
+  `data.key_texts` or `data.factorise`, never with `str()` or a cast: a column of codes with an empty cell can be held as floats, and 1.0 is
+  the code 1. `engine.index_patterns` does it for a CSV's index.
 - A step that makes rows uses `world.add_rows(name, rows, links)`; filling missing columns with null by hand loses the draws of a `draw:` column.
 - A step's id in the graph is made by `depends.node_id`, a saved run's by `runplan.step_id`; neither is ever taken apart.
 - An extension works through `StepContext` (`step.declarations`, `step.key(table)`, `step.streams`, `step.outputs`, `step.rederive(...)`), with no
@@ -271,8 +273,8 @@ work. What the phases already over leave to the next is `Carried` (`core/steps/t
 - **shared** (`phase_work.shared`) runs every household together, up to the last step where households meet inside the step (`Kind.meets`,
   `ExtensionStep.meets`, or `shadow_pricing:` on a choice among entities), and the steps at the start that touch no household table. With `--workers N` it is a team of N
   processes (`processes.run_team`): each holds a keyed share, the hub adds up `team.sum`/`gather`/`once` and the zone counts of shadow prices, and
-  each saves to `shared/<rank>/`, of which a block loads the one that holds its households, so N divides the blocks (`Plan.shared_processes`;
-  `Plan.shared_alone` says when it stays one process).
+  each saves to `shared/<rank>/`, of which a block loads the one that holds its households, so N divides the blocks (`Plan.shared_processes`).
+  It stays one process (`Plan.shared_alone`) when a step in it does not say `summed=True`: that `step.team` adds up what households meet over.
 - **blocks** (`phase_work.Block`) starts B blocks, K at a time. Each loads only its share of the save (`core/world/share.py`), runs the rest,
   streams its log, saves its own files and exits. Its `BlockTeam.sum` writes its share to `<save>/sums/`, and `team.once` does nothing.
 - **combine** (`combine.finish`) stacks the blocks' saves file by file (`stack.stack_files`), adds up what blocks left for the whole
