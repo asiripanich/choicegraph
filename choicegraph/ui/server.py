@@ -4,6 +4,7 @@
     GET /static/...          its scripts and styles
     GET /api/project         the project: name, parents, flows, lint's problems
     GET /api/steps           the run order
+    GET /api/flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
     GET /api/step?id=&file=  one step and its model (file: another spec the step reads)
     GET /api/signature       changes when a file of the project changes; the page asks every two seconds
     GET /api/changes         what the project changes in its models and steps, one change at a time (history.py)
@@ -126,6 +127,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(ws.project())
             if route == "steps":
                 return self._json(ws.steps())
+            if route == "flow":
+                return self._json(ws.of_flow(query.get("name", "")))
             if route == "step":
                 return self._json(ws.step(query.get("id", ""), query.get("file") or None))
             if route == "signature":

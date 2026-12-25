@@ -17,6 +17,7 @@ import math
 from pathlib import Path
 
 from ..spec import SpecError
+from .runner import summarise
 
 ROWS = 300  # rows of a table sent to the page
 
@@ -68,8 +69,9 @@ def _folder(root: Path, name: str) -> Path:
 
 def _steps(folder: Path) -> list[dict]:
     path = folder / "steps.csv"
-    if not path.exists():
-        return []
+    if not path.exists():  # it stopped before the end, where steps.csv is written: the steps it had begun
+        begun = summarise(folder / "progress.jsonl", going=False)["steps"]
+        return [{**s, "parts": s["ended"]} for s in begun]
     out: dict[tuple, dict] = {}
     for r in csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))):
         key = (r.get("package"), r.get("name"), r.get("loop"), r.get("iteration"))
@@ -93,6 +95,7 @@ def run_view(root: Path, name: str) -> dict:
 
     folder = _folder(root, name)
     meta = runs.read(folder)
+    meta["status"] = runs.status(meta)  # stopped, when its process is gone and wrote no end
     summaries = []
     outputs = Layout(folder).outputs
     for path in sorted(outputs.glob("*/summaries/*.csv")):
@@ -121,8 +124,10 @@ def run_view(root: Path, name: str) -> dict:
 
 def compare_view(root: Path, base: str, scenario: str, save: bool = False, anyway: bool = False) -> dict:
     """Two saved runs side by side, as `choicegraph compare SCENARIO --base BASE` works them out. Runs of different
-    households or seeds come back as {"refused": why} until the page asks for them `anyway`."""
-    from ..core.compare import FOLDER, OtherPeople, _biggest, compare
+    households or seeds come back as {"refused": why} until the page asks for them `anyway`. edited: what was edited
+    between the two, apart from what else they were told differently (told): a change that is most often the one
+    to see."""
+    from ..core.compare import EDITED, FOLDER, OtherPeople, _biggest, compare
 
     a, b = _folder(root, base), _folder(root, scenario)
     try:
@@ -157,7 +162,8 @@ def compare_view(root: Path, base: str, scenario: str, save: bool = False, anywa
     return {
         "base": base,
         "anyway": anyway,
-        "told": result.told,
+        "told": [line for line in result.told if not line.startswith(EDITED)],
+        "edited": next((line.removeprefix(EDITED) for line in result.told if line.startswith(EDITED)), None),
         "scenario": scenario,
         "tables": tables,
         "summaries": ranked,

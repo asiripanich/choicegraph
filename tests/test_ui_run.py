@@ -1,21 +1,23 @@
 """`choicegraph ui` runs: the command it starts, progress.jsonl read back as one row per step, start and stop."""
 
 import json
+import os
 import subprocess
 import sys
 import time
 
 import pytest
 
+from choicegraph.core import runs, seeds
 from choicegraph.spec import SpecError
 from choicegraph.ui.runner import Runner, command, free_name, summarise
 from choicegraph.ui.workspace import Workspace
-from citydata import copy_city
+from citydata import copy_city, copy_loop
 
 
 def test_the_command_is_the_one_a_person_would_type(tmp_path):
     cmd = command(tmp_path, {"name": "", "memory": "16", "workers": "auto", "scenario": "dearer"})
-    assert cmd == [sys.executable, "-m", "choicegraph", "run", str(tmp_path), "--name", "base", "--scenario", "dearer",
+    assert cmd == [sys.executable, "-P", "-m", "choicegraph", "run", str(tmp_path), "--name", "base", "--scenario", "dearer",
                    "--memory", "16", "--workers", "auto"]  # fmt: skip
     for bad in ({"name": "../x"}, {"name": "-x"}, {"memory": "--out /etc"}, {"workers": "2 --no-save"}):
         with pytest.raises(SpecError):
@@ -49,6 +51,7 @@ def test_progress_lines_from_several_processes_become_one_row_per_step(tmp_path)
     first, second = got["steps"]
     assert first["status"] == "done" and first["seconds"] == 2.0 and first["rows"] == 10
     assert second["status"] == "running" and second["where"] == ["b2"] and second["ended"] == 1
+    assert first["peak_gb"] == 1.0 and second["peak_gb"] == 0.5
     assert got["memory_gb"] == 0.7 and got["processes"] == 1  # b2's latest line; shared and b1 are done
     ended = summarise(tmp_path / "progress.jsonl", going=False)  # killed: b2 wrote no end line
     assert [s["status"] for s in ended["steps"]] == ["done", "stopped"]
@@ -56,26 +59,173 @@ def test_progress_lines_from_several_processes_become_one_row_per_step(tmp_path)
     assert summarise(tmp_path / "nothing.jsonl")["steps"] == []
 
 
+def test_the_peaks_of_the_blocks_are_added_up_as_steps_csv_has_them(tmp_path):
+    lines = [
+        json.dumps(
+            {"event": "end", "where": where, "package": "p", "step": 1, "name": "s1", "seconds": 1, "peak_gb": gb}
+        )
+        for where, gb in (("b1", 0.2), ("b2", 0.3), (None, 0.4))  # None: the run's own process, after the blocks
+    ]
+    (tmp_path / "progress.jsonl").write_text("\n".join(lines))
+    assert summarise(tmp_path / "progress.jsonl")["steps"][0]["peak_gb"] == 0.5
+
+
+def saved(folder, **meta):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "run.json").write_text(json.dumps({"status": "running", "started": runs.now(), **meta}))
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="processes")
+def test_a_process_with_a_dead_runs_number_is_not_taken_for_the_run(tmp_path):
+    other = subprocess.Popen([sys.executable, "-c", "input()", "choicegraph", "run"], stdin=subprocess.PIPE)
+    try:
+        saved(tmp_path / "runs" / "old", pid=other.pid, started="2026-01-01T00:00:00+00:00")
+        runner = Runner(tmp_path)
+        assert runner.status() == {"started": False}
+        with pytest.raises(SpecError, match="no run is going"):
+            runner.stop()
+        assert runs.list_runs(tmp_path)[0]["meta"]["status"] == "stopped"
+        assert runs.prepare(tmp_path / "runs" / "old") is not None  # a new run may have its name
+        saved(tmp_path / "runs" / "new", pid=other.pid)
+        now = runner.status()
+        assert now["running"] and now["name"] == "new" and now["seconds"] < 60
+        other.kill()  # a zombie until its parent looks
+        until = time.monotonic() + 10
+        while runner.status()["running"]:
+            assert time.monotonic() < until
+            time.sleep(0.02)
+        assert runner.status()["status"] == "stopped"
+    finally:
+        other.kill()
+        other.wait()
+
+
+def test_a_run_that_writes_its_run_json_before_its_end_still_goes(tmp_path):
+    saved(tmp_path, pid=os.getpid(), started="2026-01-01T00:00:00+00:00")
+    kept = runs.still_going(tmp_path)
+    assert (kept["status"], kept["pid"], kept["started"]) == ("running", os.getpid(), "2026-01-01T00:00:00+00:00")
+    saved(tmp_path, pid=os.getpid() + 1)
+    assert runs.still_going(tmp_path) == {}
+    saved(tmp_path, status="finished")
+    assert runs.still_going(tmp_path) == {} and runs.still_going(tmp_path / "nothing") == {}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="signals")
+def test_a_run_of_several_seeds_is_followed_and_stopped(tmp_path):
+    folder = tmp_path / "runs" / "often"
+    (tmp_path / "project.yaml").write_text("name: x\n")
+    code = "import time\ntry: time.sleep(60)\nexcept KeyboardInterrupt: print('stopped')"
+    whole, one = (subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True) for _ in range(2))
+    try:
+        record = seeds.Record(folder, tmp_path, "often", None, [1, 2])
+        record.meta["pid"] = whole.pid
+        record._write()
+        saved(folder / "seed_1", status="finished", seconds=1.0)
+        saved(folder / "seed_2", pid=one.pid)
+        progress = {"event": "start", "where": None, "package": "p", "step": 1, "name": "s1"}
+        (folder / "seed_2" / "progress.jsonl").write_text(json.dumps(progress))
+        time.sleep(0.3)  # until both can be interrupted
+        runner = Runner(tmp_path)
+        st = runner.status()
+        assert st["running"] and (st["name"], st["shown"]) == ("often", "often/seed_2") and st["status"] == "running"
+        assert [s["status"] for s in st["progress"]["steps"]] == ["running"]
+        runner.stop()  # neither leads a group of processes: each is told
+        assert [p.communicate(timeout=10)[0] for p in (whole, one)] == ["stopped\n"] * 2
+        assert not runner.status()["running"] and runner.status()["status"] == "stopped"
+    finally:
+        for p in (whole, one):
+            p.kill()
+
+
+@pytest.mark.slow
+def test_a_run_in_blocks_goes_until_its_combine_phase_has_ended(tmp_path):
+    root = copy_loop(tmp_path / "city")
+    argv = ["run", str(root), "--name", "b", "--workers", "2", "--no-compile", "-q"]
+    proc = subprocess.Popen([sys.executable, "-P", "-m", "choicegraph", *argv], start_new_session=True)
+    seen = set()
+    try:
+        while proc.poll() is None:
+            row = next((r["meta"] for r in runs.list_runs(root)), {"status": None})
+            if proc.poll() is None:
+                seen.add(row["status"])
+            time.sleep(0.01)
+    finally:
+        proc.kill()
+    # the run ends a moment after it wrote finished; unreadable: the file was being written
+    assert proc.returncode == 0 and seen <= {None, "running", "unreadable", "finished"}
+    meta = json.loads((root / "runs" / "b" / "run.json").read_text())
+    assert meta["status"] == "finished" and "pid" not in meta and meta["seconds"] > 0
+
+
+@pytest.mark.slow
+def test_a_run_from_the_app_says_why_it_failed_and_ignores_the_projects_queue_py(tmp_path):
+    root = copy_city(tmp_path / "city")
+    (root / "queue.py").write_text("# hides the queue of Python's own from `python -m`\n")
+    ws = Workspace(root)
+
+    def ended():
+        until = time.monotonic() + 60
+        while (st := ws.runner.status())["running"]:
+            assert time.monotonic() < until
+            time.sleep(0.1)
+        return st
+
+    ws.runner.start({"name": "one"})
+    st = ended()
+    meta = json.loads((root / "runs" / "one" / "run.json").read_text())
+    assert (st["status"], st["message"], st["seconds"]) == ("finished", None, meta["seconds"])
+
+    ws.runner.start({"name": "two", "memory": "lots"})  # refused before it had a folder
+    st = ended()
+    assert st["status"] == "failed" and st["message"].startswith("--memory") and "'lots'" in st["message"]
+    assert st["shown"] is None
+
+    steps = root / "packages" / "travel" / "steps.py"
+    steps.write_text(
+        steps.read_text().replace('    """Labour market access', '    raise ValueError("no zone")\n    """L', 1)
+    )
+    ws.runner.start({"name": "two"})
+    st = ended()
+    assert st["status"] == "failed" and "accessibility" in st["message"] and "no zone" in st["message"]
+    assert [s["status"] for s in st["progress"]["steps"]][-1] == "failed"
+    row = {r["name"]: r for r in ws.runs()["runs"]}["two"]
+    assert row["outcome"] == "failed" and row["opens"]
+    v = ws.run("two")
+    assert v["meta"]["message"] == st["message"] and v["meta"]["flow"] and v["summaries"] == []
+    assert v["steps"][-1]["name"] == "accessibility" and v["steps"][-1]["status"] == "stopped"
+
+
+def test_the_run_screen_reads_the_run_order_of_another_flow(tmp_path):
+    root = copy_city(tmp_path / "city", "travel", "landuse")
+    project = root / "project.yaml"
+    flows = "run:\n  all: [travel, landuse]\n  short: [travel]\n"
+    project.write_text(project.read_text().replace("run: [travel, landuse]", flows))
+    ws = Workspace(root, flow="short")
+    assert ws.project()["flow"] == "short" and {s["package"] for s in ws.steps()["steps"]} == {"travel"}
+    own, other = ws.of_flow("short"), ws.of_flow("all")
+    assert own["order"] == ws.steps() and own["problems"] == ws.project()["problems"]
+    assert {s["package"] for s in other["order"]["steps"]} == {"travel", "landuse"} and other["error"] is None
+    assert "nothing" in ws.of_flow("nothing")["error"]
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="signals")
 @pytest.mark.parametrize("followed", [False, True], ids=["its own", "one it follows"])
 def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypatch, followed):
     # as when an interrupt lands inside a Polars query that drops it: the run goes on
     monkeypatch.setattr("choicegraph.ui.runner.ASK_AGAIN", 0.1)
-    monkeypatch.setenv("COLUMNS", "20")  # ps cuts its lines at this width unless told not to
     folder = tmp_path / "runs" / "one"
     folder.mkdir(parents=True)
     code = (
         "import json, os, pathlib, signal, sys, time\n"
         "run, asked = pathlib.Path(sys.argv[1]), []\n"
         "signal.signal(signal.SIGINT, lambda *_: asked.append(1))\n"
-        "say = lambda s: run.write_text(json.dumps({'status': s, 'pid': os.getpid(), 'started': '2026-01-01T00:00:00'}))\n"
+        "now = time.strftime('%Y-%m-%dT%H:%M:%S')\n"
+        "say = lambda s: run.write_text(json.dumps({'status': s, 'pid': os.getpid(), 'started': now}))\n"
         "say('running')\n"
         "while len(asked) < 2: time.sleep(0.01)\n"
         "say('stopped')\n"
     )
-    proc = subprocess.Popen(
-        [sys.executable, "-c", code, str(folder / "run.json"), "choicegraph"], start_new_session=True
-    )
+    proc = subprocess.Popen([sys.executable, "-c", code, str(folder / "run.json")], start_new_session=True)
     try:
         runner = Runner(tmp_path)
         if not followed:
