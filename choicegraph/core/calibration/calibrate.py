@@ -1,4 +1,4 @@
-"""`choicegraph calibrate NAME`: find the shifts of a calibration file (core.calibration) and keep them as a scenario.
+"""`choicegraph calibrate NAME`: find the shifts of a calibration file (core.settings.calibration) and keep them as a scenario.
 
 How a calibration runs:
 
@@ -7,7 +7,7 @@ How a calibration runs:
              (its choosers, tables and probabilities) as the run passes it.
              From those calls every matched summary is worked out from probabilities, nothing drawn, for any
              values of the shifts: a second or two each. Solve for the values that close all the gaps at once
-             (core.calibration_solve).
+             (core.calibration.solve).
     pass 2+  run again from the checkpoint with the shifts in, same seed. What the shifts did upstream of a model
              (other workplaces, other car ownership) now shows; the difference from what pass 1 expected is learned
              as a correction, and the solve is done again from this pass's calls.
@@ -242,7 +242,7 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
             continue
         why = None
         keep: tuple[str, ...] = ()
-        if model.sequence is not None:  # a call runs its rounds again on scratch state (core.replay)
+        if model.sequence is not None:  # a call runs its rounds again on scratch state (core.steps.replay)
             attrs = project.declarations.entities[model.choosers].attrs
             keep = tuple(c for c in model.sequence.keep if c in attrs)
             if not column and keep:
@@ -846,7 +846,7 @@ class _Marginals:
 
 
 def _bound(call: "ModelCall") -> Any:
-    """The call's bound model: one, or for a model that chooses in rounds its rounds (core.replay) as one, each round
+    """The call's bound model: one, or for a model that chooses in rounds its rounds (core.steps.replay) as one, each round
     computed on the choices the run logged for the rounds before it."""
     if not call._replayed:
         return call._bound
@@ -1723,7 +1723,7 @@ def _walk(
             if _together(project, d)
             else project.model(d.name, sample="run" if d.destination else None, shadow="run" if d.prices else None)
         )
-        if not call._replayed:  # rounds are run again once the step has logged its choices (core.replay)
+        if not call._replayed:  # rounds are run again once the step has logged its choices (core.steps.replay)
             call._prepared  # noqa: B018  the rows and tables, read now
         before = _keys(project, d.makes) if d.makes is not None else None
         if d.position + 1 < len(run_plan):
@@ -2255,7 +2255,7 @@ def killed_trial(root: Path, name: str, run_folder: Path) -> str:
 def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
     """Make the cells a calibration moved the project's own, and take its scenario away. A cell of a CSV in the
     project's folder is written there. A cell of an installed extension's CSV, or of a project this one extends, goes
-    to a CSV of changed rows that project.yaml's `coefficients:` names (core.coefficient_rows), and so does a cell
+    to a CSV of changed rows that project.yaml's `coefficients:` names (core.settings.coefficient_rows), and so does a cell
     those rows give already. The cells are read from the run's calibration/cells.csv; a cell whose value is no longer
     the one the calibration started from is refused, with nothing written. Returns what was done, a line each."""
 

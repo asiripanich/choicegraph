@@ -32,7 +32,7 @@ to, so under it an entry of parameters: says which rows with `link:`:
 
 `choicegraph calibrate work_modes` finds one number for each shift, adds it to every cell the shift holds, and
 keeps the result as a scenario, `scenarios/work_modes.yaml`, so the calibrated project is run, compared and looked
-at as any scenario is. `--accept` then makes the cells the project's own (core.calibrate
+at as any scenario is. `--accept` then makes the cells the project's own (core.calibration.calibrate
 does the finding; docs/calibration.md is the guide).
 
 A row pattern is a coefficient the way the spec reads it, `name[key/key]`, the last key the alternative for a

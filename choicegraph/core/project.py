@@ -1233,7 +1233,7 @@ class Project:
         blocks). carried: what the phases before this one leave besides their saves (core.steps.team).
 
         scenario: carry on under this scenario of the project and not the checkpoint's own (none): a pass of a
-        calibration, whose rows change only files that steps after the checkpoint read (core.calibration)."""
+        calibration, whose rows change only files that steps after the checkpoint read (core.calibration.calibrate)."""
         folder = Path(folder)
         temporary = into is None
         into = Path(tempfile.mkdtemp(prefix="choicegraph-resume-")) if into is None else Path(into)

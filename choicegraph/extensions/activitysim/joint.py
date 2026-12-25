@@ -228,7 +228,7 @@ class CompiledJoint:
         check_bind(self.spec.name)
         return BoundJoint(self, ctx, members)
 
-    # what a calibration reads and changes (core.calibrate, core.project.with_rows)
+    # what a calibration reads and changes (core.calibration.calibrate, core.project.with_rows)
     @property
     def coefficient_table(self) -> pl.DataFrame:
         """The cells a calibration may move: the member model's coefficients (its file holds the interactions too)."""
