@@ -4,6 +4,8 @@ classes ride only their lines, and trips that no line joins are counted, on netw
 import importlib.util
 import shutil
 import sys
+import threading
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import numpy as np
@@ -11,6 +13,7 @@ import polars as pl
 import pytest
 
 from choicegraph.errors import SpecError
+from choicegraph.extensions.aequilibrae import transit
 from choicegraph.extensions.aequilibrae.transit import (
     Graph,
     Riding,
@@ -239,6 +242,28 @@ def test_skims_add_up_the_walks_waits_and_rides_a_rider_expects():
         {"total": 43.75, "in_vehicle": 20, "first_wait": 3.75, "transfer_wait": 10, "boardings": 2}
     )
     assert got["total"][0, 0] == 0 and got["total"][0, 3] == 0 and got["total"][3, 0] == 0  # within, and no stop
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_a_search_does_not_wait_for_aequilibraes_progress_thread_and_finds_the_same(monkeypatch):
+    from aequilibrae.utils.cython import bridge
+
+    started = []
+
+    class Counted(threading.Thread):
+        def start(self):
+            started.append(self)
+            super().start()
+
+    counting = SimpleNamespace(Thread=Counted)
+    monkeypatch.setattr(bridge, "threading", counting)
+    at_once = skims({"bus": ["local"]})["bus"]
+    assert not started and bridge.threading is counting  # AequilibraE has its own thread back
+    monkeypatch.setattr(transit, "_at_once", nullcontext)
+    waited = skims({"bus": ["local"]})["bus"]
+    assert started  # AequilibraE still starts one, so the stand-in is still needed
+    assert at_once.keys() == waited.keys() and all(np.array_equal(at_once[k], m) for k, m in waited.items())
 
 
 @needs_aequilibrae

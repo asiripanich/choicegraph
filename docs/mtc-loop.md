@@ -374,7 +374,7 @@ seconds); the pages of the guide that show its YAML say so.
 
 `examples/mtc_small` is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
 5,000 households, with the traffic scaled up by 120 to load its roads. It downloads ActivitySim's own
-4.7 MB of data and 14 MB for the roads and transit lines, takes about a minute and a half on 4 cores once its kernels are
+4.7 MB of data and 14 MB for the roads and transit lines, takes a little over a minute on 4 cores once its kernels are
 compiled, peaks near 1 GB, and settles in three passes. Unlike the region's run it also assigns transit riders. It
 shows that the parts fit and that times and trips answer each other; it says nothing about San Francisco. Its
 [README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_small) has the commands, and

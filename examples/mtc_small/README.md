@@ -22,8 +22,8 @@ uv run choicegraph run examples/mtc_small --name mtc_small
 On a Mac, run `brew install libomp` first. The downloads are 4.7 MB of example data, then 11 MB for the roads and 3 MB
 for the transit lines, once each.
 
-The run takes about a minute and a half on 4 cores once its kernels are compiled (30 s for the empty roads and their
-transit skims, 12 s a pass, and 24 s for the transit assignment), and peaks near 1 GB. The
+The run takes a little over a minute on 4 cores once its kernels are compiled (15 s for the empty roads and their
+transit skims, 15 s a pass, and 8 s for the transit assignment), and peaks near 1 GB. The
 loop stops after three passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
 again (accessibility, school and work location, car ownership, vehicles) on the latest
 skims, as MTC's Travel Model One does in each feedback pass; on this small sample almost no

@@ -43,7 +43,9 @@ import os
 import warnings
 import zlib
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -235,6 +237,33 @@ def with_perceived(edges: pl.DataFrame, perceived: dict[str, Any]) -> pl.DataFra
     )
 
 
+class _NoThread:
+    """Stands in for the thread in which AequilibraE draws a progress bar beside each search."""
+
+    def __init__(self, target: Any = None):
+        pass
+
+    def start(self) -> None:
+        pass
+
+    join = start
+
+
+@contextmanager
+def _at_once() -> Iterator[None]:
+    """AequilibraE's searches without their progress thread. It sleeps half a second at a time and is waited for, so that a
+    search of 20 milliseconds takes 500. Its bar is not seen in a run; what is lost is that Ctrl-C ends a search in the
+    middle: it now ends the run after the search. Nothing in AequilibraE 2.0 turns the thread off."""
+    from aequilibrae.utils.cython import bridge
+
+    threads = bridge.threading
+    bridge.threading = SimpleNamespace(Thread=_NoThread)
+    try:
+        yield
+    finally:
+        bridge.threading = threads
+
+
 def _strategies(mine: pl.DataFrame, fields: dict, zones: np.ndarray, dest: np.ndarray, trips: np.ndarray, cores: int):
     """AequilibraE's optimal strategies on the edges `mine` for trips between `zones` (whose ends are the nodes
     `dest`): the riders on each edge (by link_id) and the skims of `fields` (edge columns).
@@ -277,7 +306,8 @@ def _strategies(mine: pl.DataFrame, fields: dict, zones: np.ndarray, dest: np.nd
         a.set_classes([cls])
         a.set_algorithm("os")
         a.set_cores(cores)
-        a.execute(log_specification=False)
+        with _at_once():
+            a.execute(log_specification=False)
     skims = {k: np.asarray(cls.results.skims[k], np.float64) for k in fields}
     return cls.results.get_load_results()["volume"], skims
 

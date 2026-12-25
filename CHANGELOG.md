@@ -80,6 +80,8 @@ did in 0.1.0, except where a fix below says otherwise. The first run after the u
 - `skim_again:` under `transit:` keeps a period's transit skims until some line on the roads takes this many minutes more or less than
   when they were made. The MTC examples set it to 1. With the roads' start it takes a whole run with transit from 41 minutes to 32.
 - `aequilibrae.transit_assign` finds only what it needs when a class has `key:` lines: 284 s for those riders, where it took 415 s.
+- A transit search no longer waits for the thread of AequilibraE's progress bar, which sleeps half a second at a time.
+  `examples/mtc_small` takes 71 s, where it took 91 s.
 - A road assignment frees its matrices before the next one starts. A run of 50,000 households peaks at
   2.6 GB with transit and 1.5 GB without, where it was 3.8 and 2.0 GB.
 - The `aequilibrae` extra takes AequilibraE 2.0 only, not a later 2.x, until the start has been tried with it.
