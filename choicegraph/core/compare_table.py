@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 from ..yaml_lines import shown
 from .compare_many import Compared
-from .dashboard.board import SEEDS, STUDY
+from .dashboard.board import SEEDS, STUDY, counts_a_level
 from .dashboard.rows import BASE_SIDE, FEW
 from .saved import seeds
 from .saved.results import MANY
@@ -115,18 +115,22 @@ def _choose(found: Compared) -> tuple[list[dict], dict[str, list[str]]]:
 
 # --------------------------------------------------------------------------- the lines of the table
 def _totals(found: Compared) -> list[_Line]:
-    """What there is of everything: the rows a segment keeps or, for everyone, roads, transit and the trips in the matrices;
-    then the project's summaries of one number."""
+    """What there is of everything: for everyone, roads, transit and the trips in the matrices; how many rows of each table a
+    run has, where a run has another number: of the tables that a segment reaches or, for everyone, of those that a
+    summary counts; then the project's summaries of one number."""
     said = found.view.said
-    out = []
-    if found.segment is not None:
-        out += [_Line(v["table"], v) for v in said["levels"] if _reached(v) and any(_changes(v, v["changes"]))]
+    levels = {v["table"]: v for v in said["levels"]}
+    counts = {s.panel.name: str(s.panel.summary.table) for s in found.view.shown if counts_a_level(s.panel, levels)}
+    heads = [p for p in said["heads"] if p["name"] not in found.not_narrowed]
+    there = {counts.get(p["name"]) for p in heads}  # where the levels do not have every run
+    if found.segment is None:
+        out = [_Line(name, row) for name, row in _region(found).items()]
+        wanted = set(counts.values())
     else:
-        out += [_Line(name, row) for name, row in _region(found).items()]
-    for p in said["heads"]:
-        if p["name"] not in found.not_narrowed:
-            out += [_Line(p["name"], row) for row in p["alternatives"]]
-    return out
+        out, wanted = [], {t for t, v in levels.items() if _reached(v)}
+    rows = [(t, v) for t, v in levels.items() if t in wanted - there]
+    rows += [(p["name"], row) for p in heads for row in p["alternatives"]]
+    return out + [_Line(n, r) for n, r in rows if not (n in levels or n in counts) or any(_changes(r, r["changes"]))]
 
 
 def _reached(level: Mapping) -> bool:

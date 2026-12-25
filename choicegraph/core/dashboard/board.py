@@ -8,7 +8,9 @@
     filters, segment      the filters it is under, table -> expression, and the saved segment they are, if they are one
     segments              the saved ones
     levels                a table of households each, from the top: its rows, how many the filters keep in the base, its own
-                          filter, and how many they keep in each column (values and changes, as a panel's row has them)
+                          filter, and how many they keep in each column (values and changes, as a panel's row has them).
+                          Not in the column of a run that keeps no tables, or of a study: a summary that counts the
+                          table's rows is among the heads then
     heads, panels         the tables of one number, and the others: `_what` here, and their rows in core.dashboard.rows
     left_out              model or summary -> why it has no panel
     command               the command that prints the same; None when the filters have no name yet
@@ -43,7 +45,7 @@ from ..settings.local import runs_folder
 from ..settings.project_decl import ProjectDecl
 from ..world.layout import Layout
 from .index import Index, Table
-from .levels import Level, above
+from .levels import Level, above, levels
 from .panels import Panel, Panels, panels
 from .rows import FEW, Column, Shown, alike, keys_for, made, one_row, usable
 
@@ -78,8 +80,8 @@ class _Seen:
     decl: Declarations
     tables: dict[str, Table]
     folder: Path
-    tree: dict[str, Level] = field(default_factory=dict)
-    rows: Counts = field(default_factory=dict)  # {}: not known
+    tree: dict[str, Level]
+    rows: Counts = field(default_factory=dict)  # {}: not known, of a run that keeps no tables
 
 
 @dataclass
@@ -180,7 +182,7 @@ class Board:
         warned = {n: notes for n, b in beside.items() if (notes := self._notes(first, b, without, len(ours)))}
         top = own[str(ours[0].folder)]
         if not top.rows:
-            warned[base] = [f"{base} keeps no tables (save: {{state: false}}), so the rows of each table are not known"]
+            warned[base] = ["it keeps no tables (save: {state: false}), so the rows of each table are not known"]
         columns, sides = self._columns(beside, own, asked, without)
         shown, left_out, unlike = _panels(base, list(own.values()), sides)
         for name, note in dict.fromkeys([*((s.run, s.note) for s in sides if s.note), *unlike.items()]):
@@ -193,7 +195,7 @@ class Board:
             warned.setdefault(base, []).append(f"{_said(exc)}, so no segment is listed")
         named = next((n for n, s in have.items() if segments.same(s.filters, asked)), None) if asked else None
         rows = _rows(shown, top, asked, left_out)
-        heads, others = _heads(rows, shown, top.tree)
+        heads, others = _heads(rows, shown, list(own.values()), sides)
         said = {
             "base": base,
             "columns": columns,
@@ -401,7 +403,7 @@ class Board:
                 "saved before it ran: save this filter as a segment, and run it again"
             )
         shown, decl = _declared(run)
-        return _Seen(shown, decl, tables, run.folder)
+        return _Seen(shown, decl, tables, run.folder, levels(decl))
 
     def _sides(self, study: Run, asked: Mapping[str, str]) -> list:
         """The study's columns: the project as it is, then each scenario it ran."""
@@ -456,6 +458,11 @@ class _Side:
     ranges: Mapping[str, pl.DataFrame] = field(default_factory=dict)  # of a study, also of a model's nests
     of_change: bool = False
     note: str = ""  # what to know of its tables
+
+    def counted(self, table: str) -> bool:
+        """Whether it is known how many of the table's rows the filters keep, in every run of the column. Not of a run
+        that keeps no tables, nor of a study."""
+        return bool(self.rows) and all(table in rows for pair in self.rows for rows in pair)
 
 
 def _panels(called: str, own: list[_Seen], sides: list[_Side]) -> tuple[list[Shown], dict[str, str], dict[str, str]]:
@@ -514,10 +521,13 @@ def _rows(shown: list[Shown], top: _Seen, asked: Mapping[str, str], left_out: di
     return out
 
 
-def _heads(rows: Mapping[str, dict], shown: list[Shown], tree: Mapping[str, Level]) -> tuple[list[dict], list[dict]]:
-    """The panels of one number, and the others. How many rows a table of households has is not among them unless there is
-    nothing else: the levels say that."""
-    plain = {s.panel.name for s in shown if _counts_a_level(s.panel, tree)}
+def _heads(
+    rows: Mapping[str, dict], shown: list[Shown], own: list[_Seen], sides: list["_Side"]
+) -> tuple[list[dict], list[dict]]:
+    """The panels of one number, and the others. How many rows a table of households has is not among them where the levels
+    say it of the base and of every column, unless there is nothing else."""
+    known = [t for t in own[0].tree if all(seen.rows for seen in own) and all(side.counted(t) for side in sides)]
+    plain = {s.panel.name for s in shown if counts_a_level(s.panel, known)}
     one = {s.panel.name for s in shown if s.panel.name in rows and rows[s.panel.name].pop("one")}
     heads = [p for name, p in rows.items() if name in one]
     return [h for h in heads if h["name"] not in plain] or heads, [p for name, p in rows.items() if name not in one]
@@ -559,12 +569,11 @@ def _not_by(panel: Panel, seen: _Seen, asked: Mapping[str, str]) -> list[str]:
         found = [counted(own[name]) if name in own else None for name in s.summaries]
         return None if None in found else set().union(*(f for f in found if f is not None))
 
-    tree = seen.tree or {}
-    reached = {up for t in counted(panel) or () if t in tree for up in above(tree, t)}
+    reached = {up for t in counted(panel) or () if t in seen.tree for up in above(seen.tree, t)}
     return [t for t in asked if t not in reached]
 
 
-def _counts_a_level(panel: Panel, tree: Mapping[str, Level]) -> bool:
+def counts_a_level(panel: Panel, tree: Collection[str]) -> bool:
     """Whether the panel is how many rows a table of households has, and nothing else."""
     s = panel.summary
     return s.kind == "stat" and s.stat == "count" and s.where is None and not s.by and s.table in tree
@@ -572,16 +581,12 @@ def _counts_a_level(panel: Panel, tree: Mapping[str, Level]) -> bool:
 
 def _levels(own: list[_Seen], sides: list[_Side], asked: Mapping[str, str]) -> list[dict]:
     """The tables that belong to households, and how many of their rows the filters keep: the mean over the base's seeds."""
-    top = own[0]
-    if not top.rows:
+    own = [seen for seen in own if seen.rows]  # a run that keeps no tables does not say
+    if not own:
         return []
-    out = []
+    top, out = own[0], []
     for table, level in top.tree.items():
-        each = {
-            side.name: [(a[table][0], b[table][0]) for a, b in side.rows]
-            for side in sides
-            if side.rows and all(table in rows for pair in side.rows for rows in pair)
-        }
+        each = {side.name: [(a[table][0], b[table][0]) for a, b in side.rows] for side in sides if side.counted(table)}
         kept = [seen.rows[table][0] for seen in own]
         out.append(
             {

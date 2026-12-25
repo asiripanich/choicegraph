@@ -9,6 +9,7 @@ import pytest
 from choicegraph.cli import main
 from choicegraph.core import compare_many, compare_table
 from choicegraph.core.dashboard.board import Board
+from choicegraph.core.dashboard.index import Table
 from choicegraph.errors import SpecError
 from dashboard_city import Side, edit_meta, make, seeds_of, set_modes, shares, study_of, tables_of, tours
 
@@ -113,17 +114,29 @@ def test_more_runs_than_fit_are_printed_in_tables_of_four(city, capsys):
     assert len(row(out, "walk")) == 5
 
 
+def test_how_many_rows_a_run_has_is_printed_once(city, capsys):
+    (city / "segments.yaml").write_text("walkers:\n  tours: mode == 'walk'\n")
+    assert main(["compare", "short_walks", str(city), "--segment", "walkers"]) == 0
+    out = capsys.readouterr().out
+    was, now = (tours(city / "runs" / r).filter(pl.col("mode") == "walk").height for r in ("base", "short_walks"))
+    assert row(out, "tours")[:2] == [f"{was}", f"{now}"] and was != now
+    assert "tour_count" not in out
+
+
 def test_a_study_is_printed_and_written_with_its_ranges(city, monkeypatch):
     runs = city / "runs"
     study_of(city)
     ranges = {"tour_mode": pl.DataFrame({"mode": ["walk"], "low": [-0.4], "high": [-0.01], "moved_by": ["fuel"]})}
+    n = tours(runs / "base").height
     own = Side("how_sure", None, 2, tables_of(runs / "base", {}))
-    sides = [own, Side("how_sure: short", "short", 2, tables_of(runs / "short_walks", {}), ranges)]
+    fewer = {**tables_of(runs / "short_walks", {}), "tour_count": Table(pl.DataFrame({"count": [n - 7]}), n - 7)}
+    sides = [own, Side("how_sure: short", "short", 2, fewer, ranges)]
     monkeypatch.setattr(Board, "_sides", lambda board, study, asked: sides)
     found = compare_many.compare_many(Board(city), "base", ["how_sure"])
     compare_many.write(found)
     printed = "\n".join(compare_table.lines(found))
     assert "how_sure:" in printed and "of a study, ? marks a change" in printed
+    assert row(printed, "tour_count") == [f"{n}", "0", f"{-700 / n:.1f}%"]  # how many tours is only in its tables
     folder = runs / "how_sure" / "compare"
     table = pl.read_csv(folder / "models" / "tour_mode.csv")
     walk = table.filter(pl.col("mode") == "walk").sort("scenario", nulls_last=False)
