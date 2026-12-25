@@ -62,12 +62,15 @@ def _of_package(
         if p.stem not in spares and p.resolve() not in known and _says_step(p)
     ]
     last = list(now)[-1] if now else ""
-    for steps in (*map(_listed, reversed(before)), starter, {last: [*(now[last] if now else []), *mine]}):
+    spare = {last: [*(now[last] if now else []), *mine]}
+    for steps, source in (*((_listed(t), t) for t in reversed(before)), (starter, None), (spare, None)):
         for stage, items in steps.items() if isinstance(steps, dict) else ():
             labels = [label_of(item) for item in items]
             for k, item in enumerate(items):
                 if labels[k] not in there and labels[k] not in out and stage in now and _loads(pkg, labels[k]):
-                    out[labels[k]] = partial(add_to_stage, stage=stage, name=flow(item), before=labels[:k])
+                    out[labels[k]] = partial(
+                        add_to_stage, stage=stage, name=flow(item), before=labels[:k], source=source
+                    )
     return out
 
 

@@ -590,7 +590,7 @@ def _project_without(
         entry = _dropped(own.get(sid, {}), was, keys)
         name = named[sid] if there and sid not in own else ws._key(loaded, sid)
         put = set_step_change(text, name, TAKE_OUT if there and entry is None and was is None else entry)
-        if there and entry == was and apps:  # steps: moves and adds in the order it writes them
+        if there and entry == was and (apps or sid not in own):  # steps: moves and adds in the order it writes them
             # back to its place among the others, unless it is one of those that kept their order: another has moved then
             goes = sid not in own or PLACE in keys or "" in keys and sid in moved(list(old), list(own))
             put = as_it_stood(original, text, ("steps", name), put, moved_beside(name, original, mine, text), back=goes)

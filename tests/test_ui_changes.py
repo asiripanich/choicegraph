@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from choicegraph._yaml import load_yaml
-from choicegraph.ui.changes import changes_between, moved, moved_since, same, where_it_stood, without
+from choicegraph.ui.changes import changes_between, moved, moved_since, same, steps_carried, where_it_stood, without
 from choicegraph.ui.edits import EditError, edit_terms
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
@@ -990,6 +990,114 @@ def test_a_move_takes_the_comments_of_a_steps_entry_with_it_and_back(tmp_path, w
     (item,) = [c for c in items_of(ws) if c["here"] and c["kind"] == "place"]
     ws.undo({"items": [item["id"]], "made_here": True})  # that alone: the setting stays
     assert project.read_text() == top + last + LOGSUMS.replace("z: 1", "z: 2") + MODES
+
+
+@pytest.mark.parametrize("own", [False, True])
+@pytest.mark.parametrize("back", ["revert", "move"])
+def test_all_of_steps_goes_back_with_a_blank_line_in_it_and_a_comment_typed_since(tmp_path, ws, own, back):
+    ws = Workspace(copy_city(tmp_path / "own")) if own else ws
+    project = ws.root / "project.yaml"
+    top = project.read_text()
+    last = ACCESS if back == "revert" else MODE
+    place = {ACCESS: "make_tours", MODE: "accessibility"}[last]
+    first = "  tour_mode: {after: make_tours}\n\n" if back == "revert" else ""
+    project.write_text(top + f"steps:\n{first}  # for the 2026 survey\n  {last[7:]}: {{after: {place}}}\n")
+    ws.edit(last, None, "move_step", {"to": 0})
+    project.write_text(typed := project.read_text().replace("{first_in: travel}\n", "{first_in: travel}  # memo\n"))
+    assert "# memo" in typed
+    if back == "revert":
+        ws.undo({"all": True})
+        assert load_yaml(project.read_text()).get("steps", {}).keys() == (
+            {"tour_mode", "accessibility"} if own else set()
+        )
+    else:
+        ws.edit(last, None, "move_step", {"to": 1})  # where its package has it
+        assert project.read_text() == top
+    if not own:  # and the app still knows what it does itself
+        ws.edit(ACCESS, None, "move_step", {"to": 0})
+        assert [c["here"] for c in items_of(ws)] == [True]
+
+
+def test_what_is_carried_of_steps_is_an_entry_with_its_comments_or_nothing():
+    a, b = "  a:\n    after: x\n", "  b:\n    after: x\n    # end of b\n"
+    top, q = "name: n\nsteps:\n", "    with: {q: 2}\n"
+    # b is taken out by hand, which the app gave a setting: that is not left to the entry above it
+    out, clear = steps_carried(f"{top}{a}{b}{q}", f"{top}{a}{b}", top + a)
+    assert out == f"{top}{a}{b}{q}" and clear == f"{top}{a}{b}"
+    # a comment typed beside the entry that the app changed is a person's
+    typed = b.replace("end", "the end")
+    out, clear = steps_carried(f"{top}{a}{b}", f"{top}{a}{q}{b}", f"{top}{a}{q}{typed}")
+    assert out == f"{top}{a}{typed}" and clear == f"{top}{a}{q}{typed}"
+    # the key does not go from above an entry that stays, whatever else is there
+    texts = (f"{top}{a}\n\n{b}{q}", f"{top}{a}\n{b}", "name: n\n\n")
+    out, clear = steps_carried(*texts)
+    assert list(load_yaml(out)["steps"]) == ["a", "b"] and clear == texts[1]
+
+
+C_AND_D = """\
+steps:
+  # late
+  accessibility: {after: make_tours}
+  # the mode: memo 13
+  tour_mode:
+    # see memo 14
+    after: make_tours
+    # and 15
+"""
+
+
+def test_the_comments_of_an_entry_that_a_revert_takes_out_go_with_it(ws):
+    project = ws.root / "project.yaml"
+    was = project.read_text() + C_AND_D + line_of("n_a")
+    project.write_text(was)
+    ws.undo({"step": MODE})
+    assert project.read_text() == was.replace(C_AND_D[C_AND_D.index("  # the mode") :], "")
+    ws.undo({"bring_back": True})
+    assert project.read_text() == was
+
+
+def test_the_comments_of_an_entry_that_a_move_takes_out_come_back_with_it(tmp_path):
+    project = copy_city(tmp_path / "own") / "project.yaml"
+    was = project.read_text() + C_AND_D + line_of("n_a")
+    project.write_text(was)
+    ws = Workspace(project.parent)
+    ws.edit(ACCESS, None, "move_step", {"to": 3})  # where its package has it
+    gone = was.replace("  # late\n  accessibility: {after: make_tours}\n", "")
+    assert project.read_text() == gone
+    project.write_text(gone.replace("memo 13", "memo 13, checked"))  # right under where it stood
+    ws.undo({"step": ACCESS})
+    assert project.read_text() == was.replace("memo 13", "memo 13, checked")
+
+
+def test_an_entry_goes_back_under_the_comments_of_the_one_above_whatever_they_say_now(tmp_path):
+    project = copy_city(tmp_path / "own") / "project.yaml"
+    top, mode = project.read_text() + "steps:\n", C_AND_D[C_AND_D.index("  # the mode") :]
+    project.write_text(top + mode + "  accessibility: {after: make_tours}\n")
+    ws = Workspace(project.parent)
+    ws.edit(ACCESS, None, "move_step", {"to": 0})
+    project.write_text(project.read_text().replace("and 15", "and 15, 2026"))
+    ws.undo({"step": ACCESS, "made_here": True})
+    assert (
+        project.read_text() == top + mode.replace("and 15", "and 15, 2026") + "  accessibility: {after: make_tours}\n"
+    )
+
+
+def test_a_comment_in_an_entry_is_there_once_after_a_move_and_an_undo(tmp_path):
+    project = copy_city(tmp_path / "own") / "project.yaml"
+    was = project.read_text() + (
+        "steps:\n  accessibility: {after: make_tours,  # see memo\n    with: {q: 3}}\n"
+        + line_of("n_a")
+        + line_of("n_b")
+    )
+    project.write_text(was)
+    ws = Workspace(project.parent)
+    ws.edit("travel.n_b", None, "move_step", {"to": 0})
+    now = project.read_text()
+    for _ in range(2):
+        ws.edit(ACCESS, None, "move_step", {"to": 0})
+        assert project.read_text().count("# see memo") == 1
+        ws.undo({"step": ACCESS, "made_here": True})
+        assert project.read_text() == now
 
 
 def test_a_step_that_goes_back_last_has_its_comments(ws):

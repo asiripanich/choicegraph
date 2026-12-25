@@ -72,12 +72,41 @@ def test_moves_stay_in_the_stage_and_the_stage_line_goes_to_the_new_first_step()
         reorder(PACKAGE, 1, 3)
 
 
-def test_take_out_keeps_the_stage_and_the_comments():
+def test_take_out_keeps_the_stage_and_the_comments_of_the_other_steps():
     out = reorder(PACKAGE, 0, None)
     assert load_yaml(out)["steps"][:2] == [{"stage": "first", "use": "x.b"}, "x.c"] and "# about c" in out
-    assert reorder(PACKAGE, 2, None) == PACKAGE.replace("  - x.c\n", "")
+    assert reorder(PACKAGE, 2, None) == PACKAGE.replace("  # about c\n  - x.c\n", "")
     with pytest.raises(EditError, match="only step of its stage"):
         reorder(PACKAGE.replace("  - use: x.e\n", ""), 3, None)
+
+
+def test_the_comments_right_above_a_step_go_where_it_goes_and_what_a_blank_line_sets_apart_stays():
+    a, b, c = "  - x.a\n", "  # b: the 2023 survey\n  - use: x.b\n    # end of b\n", "  # c: ask Ana\n  - x.c\n"
+    top, apart = "package: p\nsteps:\n", "\n  # evening\n\n"
+    text = top + a + apart + b + c
+    assert reorder(text, 1, 2) == top + a + apart + c + b
+    assert reorder(text, 0, 2) == top + b + apart + c + a and reorder(text, 2, 0) == top + c + apart + a + b
+    assert reorder(text[:-1], 0, 2) == top + b + apart + c + a  # with no line break at the end
+    assert reorder(text, 1, None) == top + a + apart + c
+    for index in range(3):
+        assert load_yaml(add_from(reorder(text, index, None), text, index)) == load_yaml(text)
+    assert add_from(reorder(text, 1, None), text, 1) == text and add_from(reorder(text, 2, None), text, 2) == text
+    # one above a stage: line is the stage's, one under it the step's
+    staged = top + "  # the day\n  - stage: day\n    # a: ask Bo\n    use: x.a\n" + b
+    moved = top + "  # the day\n  - stage: day\n    # b: the 2023 survey\n    use: x.b\n    # end of b\n"
+    assert reorder(staged, 0, 1) == moved + "  # a: ask Bo\n  - use: x.a\n"
+    assert reorder(reorder(staged, 0, 1), 0, 1) == staged
+
+
+def test_a_step_in_a_list_by_stage_keeps_its_comment_when_it_moves_or_is_put_back():
+    text = "steps:\n  s:\n    # a: ask Bo\n    - a\n    - b\n\n    # c: ask Ana\n    - c\n"
+    a, c = "    # a: ask Bo\n    - a\n", "    # c: ask Ana\n    - c\n"
+    assert reorder_stage(text, "s", 0, 2) == f"steps:\n  s:\n    - b\n{c}\n{a}"
+    for k, before in enumerate(([], ["a"], ["a", "b"])):
+        gone = reorder_stage(text, "s", k, None)
+        assert gone.count("#") == (2 if k == 1 else 1)
+        out = add_to_stage(gone, "s", "abc"[k], before, text)
+        assert load_yaml(out) == load_yaml(text) and a in out and c in out
 
 
 def test_project_yaml_steps_entries_are_added_replaced_and_taken_out():
@@ -284,7 +313,7 @@ def test_in_a_list_by_stage_the_names_change_places_and_the_rest_stays():
     assert reorder_stage("steps: {s: [a, b]}\n", "s", 1, None) == "steps: {s: [a]}\n"
     got = reorder_stage(BY_STAGE, "second", 0, 1)
     assert got == BY_STAGE.replace(
-        "    - x.d   # about d\n    # before e\n    - e\n", "    - e\n    # before e\n    - x.d   # about d\n"
+        "    - x.d   # about d\n    # before e\n    - e\n", "    # before e\n    - e\n    - x.d   # about d\n"
     )
     assert reorder_stage(BY_STAGE, "second", 2, None) == BY_STAGE.replace("    - {use: x.f}\n", "")
     with pytest.raises(EditError, match="only step"):

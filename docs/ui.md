@@ -143,7 +143,7 @@ before goes back with them or without. What you had already put back as the star
 one it cannot do exactly, or that would leave a project that does not load, is refused with the reason.
 
 Each edit changes only its own lines: a term is the lines from its `- ` to the next item, a coefficient row is
-one line of the CSV, and comments, line ends and every other line stay as they were. An edit that would not read back as
+one line of the CSV, and line ends and every other line, comments too, stay as they were. An edit that would not read back as
 meant, a term that is two terms, a value that is not a number, or a change the project would not load with is refused with the
 reason, and nothing is written. So is a change of a file that is read only. An edit shows at once, and lint checks
 the project again when you pause.
@@ -179,11 +179,13 @@ Where it writes:
 - A move or a take out in a starter's package is one line of `steps:` in project.yaml
   ([changing one step](concepts/packages.md#changing-one-step)): `after:` the step before it, `first_in:` its stage when it is
   first, or `null` to take it out. The starter's `package.yaml` is not copied, so its later changes still reach
-  the project. A step moved back to where the starter has it loses its line. A line that goes after the others, as they apply in the
-  order they are written, takes its comments with it, those right above it too. A move that would need the line of another step
-  is refused, and says which step to move instead.
+  the project. A step moved back to where the starter has it loses its line. A line that has to apply after the others goes below them.
+  A move that would need the line of another step is refused, and says which step to move instead.
 - In a package.yaml the project owns (and whose steps project.yaml does not move), a move or take out edits
   that file in place: the step's name moves in its stage's list. Such moves stay inside a stage.
+
+In both files a step's comments are those on its lines and those right above it. They go where the step's lines go: along with a move, out when
+the lines go, and back with **Put back**, **Undo** and **Bring my changes back**. A comment that a blank line sets apart stays where it is, as does one right above a `- stage:` line.
 
 ## Running
 
