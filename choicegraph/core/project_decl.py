@@ -19,6 +19,7 @@ from .decl import (
     Declarations,
     PackageDecl,
     load_package,
+    step_names,
 )
 from . import constants as constants_file
 from . import coefficient_rows, extends, scenarios, step_changes
@@ -205,12 +206,35 @@ class ProjectDecl:
         """One of the project's packages, its files looked up along the chain and its steps changed as
         project.yaml's steps: says."""
         changes = self.step_changes.get(name)
-        rows = self.coefficient_rows
         estimated = None if self.estimated is None else self.estimated.get(name, ())
         pkg = load_package(package_roots(self.folders, name), changes, self._added(name, changes or {}), estimated)
-        if rows:
-            pkg.changed = coefficient_rows.apply(rows, pkg)
+        pkg.changed = self.changed_files(pkg)
         return pkg
+
+    def changed_files(self, pkg: PackageDecl) -> dict[Path, Path]:
+        """The coefficients files of a package whose rows the project changes, and the files read in their place."""
+        rows = self.coefficient_rows
+        return coefficient_rows.apply(rows, self._with_named(pkg)) if rows else {}
+
+    def _with_named(self, pkg: PackageDecl) -> PackageDecl:
+        """The package with the models `coefficients:` names and its package.yaml does not list, as a project it extends
+        has them: a model that is listed may read their files (a logsum), and so may an estimation's."""
+        there = {s.label for s in pkg.models}
+        left = [m for m in coefficient_rows.by_model(self.coefficient_rows) if m not in there]
+        changes, read = self.step_changes.get(pkg.name) or {}, (self.estimated or {}).get(pkg.name, ())
+        listed = _listed(pkg) if left else []
+        more = [m for m in left if m in listed or changes.get(m) is not None]
+        return load_package(pkg.roots, changes, self._added(pkg.name, changes), (*read, *more)) if more else pkg
+
+    def unknown_rows(self, packages: dict[str, PackageDecl]) -> list[str]:
+        """A problem for each model of `coefficients:` that no package has. This project's own rows are for models it
+        lists; those of a project it extends, and all of an estimation's, are for any model of the packages."""
+        below = {str(layer.folder / "project.yaml") for layer in self.chain[1:]}
+        far = [n for n in self.coefficient_rows if self.estimated is not None or n.by in below]
+        near = [n for n in self.coefficient_rows if n not in far]
+        whole = {name: self._with_named(pkg) for name, pkg in packages.items()}
+        out = coefficient_rows.unknown(near, packages)
+        return out + coefficient_rows.unknown(far, whole, lambda: [m for p in packages.values() for m in _listed(p)])
 
     @property
     def coefficient_rows(self) -> coefficient_rows.Rows:
@@ -236,10 +260,16 @@ class ProjectDecl:
         decl = Declarations(constants=self.constants)
         for name in packages or self.packages:
             decl.add(self.load_package(name))
-        if set(decl.packages) == set(self.packages) and self.estimated is None:
-            for problem in coefficient_rows.unknown(self.coefficient_rows, decl.packages):
+        if set(decl.packages) == set(self.packages):
+            for problem in self.unknown_rows(decl.packages):
                 raise SpecError(problem)
         return decl
+
+
+def _listed(pkg: PackageDecl) -> list[str]:
+    """The steps that any package.yaml among a package's folders lists, also one that another stands over."""
+    layers = [pkg.roots[i:] for i, root in enumerate(pkg.roots) if (root / "package.yaml").exists()]
+    return [label for roots in layers for label in step_names(pkg.name, roots).listed]
 
 
 def _parse_method(raw: object, where: str) -> str:

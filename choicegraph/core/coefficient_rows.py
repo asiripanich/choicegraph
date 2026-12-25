@@ -21,6 +21,7 @@ import difflib
 import hashlib
 import os
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -114,13 +115,13 @@ def apply(rows: Rows, pkg: PackageDecl) -> dict[Path, Path]:
     return {path: _write(table, path, pkg.name) for path, table in tables.items()}
 
 
-def unknown(rows: Rows, packages: dict[str, PackageDecl]) -> list[str]:
-    """A problem for each model of `coefficients:` that no package has."""
+def unknown(rows: Rows, packages: dict[str, PackageDecl], others: Callable[[], list[str]] = list) -> list[str]:
+    """A problem for each model of `coefficients:` that no package has. others: more names it may stand for."""
     labels = [s.label for p in packages.values() for s in p.models]
     out = []
     for model, named in {n.model: n for n in rows}.items():
         if model not in labels:
-            near = difflib.get_close_matches(model, labels, n=3)
+            near = difflib.get_close_matches(model, {*labels, *others()}, n=3)
             out.append(
                 f"{named.at}: {KEY}.{model}: the project has no model {model}"
                 + (f"; closest: {', '.join(near)}" if near else "")

@@ -120,6 +120,24 @@ def test_the_nearest_projects_row_wins_whichever_model_of_the_file_it_names(tmp_
     assert dict(table.select("name", "value").rows()) == {"b_cost": -0.9, "b_pass": 0.6}
 
 
+def test_a_parents_rows_change_a_file_also_where_the_child_does_not_list_the_model(tmp_path, parent):
+    """Another model may read the file: a destination, the logsum of its modes."""
+    mid = child_of(parent, tmp_path / "mid", {"tour_mode": "name,value\nb_cost,-0.7\n"})
+    low = child_of(mid, tmp_path / "low", {})
+    (low / "packages/travel").mkdir(parents=True)
+    listed = (parent / "packages/travel/package.yaml").read_text().replace("  - model: models/tour_mode.yaml\n", "")
+    (low / "packages/travel/package.yaml").write_text(listed)
+    assert describe(low).problems == [] and values(low, "b_cost") == [-0.7]
+    # the project's own rows are for the models it lists, and a name that is nowhere is wrong anywhere
+    (low / "mine.csv").write_text("name,value\nb_cost,-0.9\n")
+    (low / "project.yaml").write_text((low / "project.yaml").read_text().replace("{}", "{tour_mode: mine.csv}"))
+    assert [p for p in describe(low).problems if "the project has no model tour_mode" in p]
+    (low / "project.yaml").write_text(f"extends: {mid}\n")
+    (mid / "project.yaml").write_text((mid / "project.yaml").read_text().replace("tour_mode:", "tour_mod:"))
+    (problem,) = describe(low).problems
+    assert problem.startswith(f"{mid / 'project.yaml'}:3: ") and "no model tour_mod; closest: tour_mode" in problem
+
+
 def test_a_row_given_under_two_models_of_a_file_is_an_error(tmp_path, parent):
     add_a_second_model(parent)
     rows = {"tour_mode": "name,index,value\nasc,low|mid/bus,1\n", "mode_again": "name,index,value\nasc,mid/bus,2\n"}

@@ -455,7 +455,7 @@ class Project:
         more = [coefficient_rows.Named(m, path, why, 1) for m, path in rows.items()]
         self.decl = replace(self.decl, changed_rows=[*self.decl.changed_rows, *more])
         for package in self.declarations.packages.values():
-            package.changed = coefficient_rows.apply(self.decl.coefficient_rows, package)
+            package.changed = self.decl.changed_files(package)
         self._models.clear()
 
     def _specs(self):

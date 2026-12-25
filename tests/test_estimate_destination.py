@@ -372,6 +372,28 @@ def test_the_logsum_is_that_of_the_project_with_the_new_values(city):
     np.testing.assert_array_equal(logsum(city)[0], new)
 
 
+def test_the_projects_rows_reach_a_logsum_whose_model_is_not_listed(city, capsys):
+    """tour_mode is in no package.yaml of the survey and not in the estimation."""
+    dest = body("tour_destination").replace("  - {rows: {tour_mode: b_cost}}\n", "")
+    ask(city, dest)
+    assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0
+    old, _ = logsum(city)
+    (city / "rows.csv").write_text("name,value\nb_cost,-0.35\n")
+    whole = (city / "project.yaml").read_text()
+    (city / "project.yaml").write_text(whole + "coefficients: {tour_mode: rows.csv}\n")
+    assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0
+    alone, _ = logsum(city)
+    ask(city, body("tour_mode", "tour_destination"))
+    assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0
+    np.testing.assert_array_equal(alone, logsum(city)[0])
+    assert not np.allclose(alone, old)
+    capsys.readouterr()
+    ask(city, dest)
+    (city / "project.yaml").write_text(whole + "coefficients: {tour_mod: rows.csv}\n")
+    assert main(["estimate", "modes", str(city), "--bundle-only"]) == 1
+    assert "the project has no model tour_mod; closest: tour_mode" in "".join(capsys.readouterr())
+
+
 def test_the_weights_of_a_size_from_the_file_to_the_project(people, city, capsys):
     """Those the people chose by, asked back from a project where the weight of homes is another."""
     path = city / "packages/travel/models/tour_destination.csv"

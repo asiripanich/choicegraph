@@ -231,7 +231,6 @@ def _describe(
     scenario: str | None = None,
     given: ProjectDecl | None = None,
 ) -> SystemGraph:
-    from . import coefficient_rows
     from .options import problems as option_problems
     from .project_decl import ProjectDecl
 
@@ -249,8 +248,8 @@ def _describe(
             decl.add(pdecl.load_package(name))
         except (SpecError, OSError) as exc:
             failed[name] = str(exc)
-    if set(decl.packages) == set(pdecl.packages) and estimated is None:
-        g.report(*coefficient_rows.unknown(pdecl.coefficient_rows, decl.packages))
+    if set(decl.packages) == set(pdecl.packages):
+        g.report(*pdecl.unknown_rows(decl.packages))
     wrong = _schema_problems(pdecl.folders, decl, names)
     for name, why in failed.items():  # the schema and the loader find the same slip: keep the one that says more
         file = Problem(why).located().file
