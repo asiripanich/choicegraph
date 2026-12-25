@@ -201,10 +201,18 @@ def text(model: str, source: str, found: Block) -> str:
     """`<model>.parameters.yaml`: the block, with a comment on what it is."""
     import yaml
 
-    lines = [
-        f"# Which coefficients of {model} are one number, read from ActivitySim's {source}.",
+    about = [
         "# parameters: one entry for each ActivitySim coefficient; its rows are the cells that coefficient fills, so they",
         "#   are one number (group: one). A coefficient that fills one cell is an entry of one cell.",
+    ]
+    if not found.entries:
+        about = [
+            "# parameters: is empty: ActivitySim's spec has the numbers themselves, or ActivitySim holds them all. To fit",
+            "#   some, name them under parameters: in estimation.yaml, which takes the place of this file.",
+        ]
+    lines = [
+        f"# Which coefficients of {model} are one number, read from ActivitySim's {source}.",
+        *about,
         "# fixed: cells ActivitySim holds (constrain T), numbers its spec writes, terms a segment leaves out, and the 0s",
         "#   of a size term.",
         f"# {found.names} free coefficients fill {found.free} cells; {found.held} more cells are fixed.",

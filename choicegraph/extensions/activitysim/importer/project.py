@@ -407,6 +407,8 @@ def import_model(
                 else {},
                 [column] if column else None,
             )
+            if named:  # the import made the names: ActivitySim has numbers, one for each segment
+                one.sources = one.sources.with_columns(source=pl.lit(""), held=pl.lit(True))
             if column:  # every segment's column is the one alternative, alt
                 one.yaml["alternatives"] = ["alt"]
                 if "availability" in one.yaml:
@@ -600,7 +602,7 @@ def import_model(
     if got.skipped or skipped:
         got.yaml["not_imported"] = [f"{label}: {why}" for label, _expr, why in [*skipped, *got.skipped]]
     got.write(folder, label)
-    _parameters(got, folder, label, spec_csv.name, report)
+    _parameters(got, folder, label, spec_csv.name, report, coef_csv)
     return step
 
 
@@ -844,12 +846,16 @@ def _insert_after(d: dict, key: str, new: dict) -> dict:
     return out
 
 
-def _parameters(got: imp.Imported, folder: Path, name: str, source: str, report: Report) -> None:
+def _parameters(
+    got: imp.Imported, folder: Path, name: str, source: str, report: Report, coef_csv: Path | None = None
+) -> None:
     """`<name>.parameters.yaml`: which coefficients ActivitySim shares between cells and which it holds fixed."""
     found, notes = ties.write(folder, name, source, got.coefficients, got.sources)
     report.notes += notes
     if found is not None:
         report.ties.append((name, found.names, found.free, found.held))
+        if coef_csv is not None:
+            report.readers.setdefault((source, coef_csv.name), []).append(name)
 
 
 def _stub(path: Path, model: str, unit: str, why: str) -> None:

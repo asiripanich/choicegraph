@@ -254,6 +254,7 @@ def test_mwcog_imports_whole_and_lints_clean(tmp_path, capsys):
     report = import_project([_configs("prototype_mwcog")], tmp_path / "mwcog")
     assert sum(m.unconverted for m in report.models) == 0
     assert not [m for m in report.models if m.note.startswith("not imported")]
+    assert _ties_of_two_values(tmp_path / "mwcog") == []
     cli(["lint", str(tmp_path / "mwcog")])
     assert "no problems" in capsys.readouterr().out
 
@@ -371,6 +372,7 @@ def test_arc_imports_whole_and_lints_clean(tmp_path):
     stop = next(m for m in report.models if m.model == "stop_frequency")
     assert not stop.note.startswith("not imported")
     assert describe(tmp_path / "arc").problems == []
+    assert _ties_of_two_values(tmp_path / "arc") == []
 
 
 def test_the_import_skill_works_on_prototype_mtc(tmp_path):
@@ -407,6 +409,25 @@ def test_parameters_cover_every_cell_once_and_a_tie_holds_one_value(imported, mo
     live = [c.shown for c in cells(model, table) if abs(c.value) < 999]
     assert sorted(picked) == sorted(live)
     assert [g.name for g in found if len({c.value for c in g.cells}) > 1] == []
+
+
+def _ties_of_two_values(project: Path) -> list[str]:
+    """The entries of a project's parameters files whose cells are not one number."""
+    files = sorted((project / "packages/activitysim/models").glob("*.parameters.yaml"))
+    assert len(files) > 15
+    out = []
+    for file in files:
+        model = file.name.removesuffix(".parameters.yaml")
+        if entries := yaml.safe_load(file.read_text())["parameters"]:
+            found, _ = groups(parse(entries, model), {model: load_coefficients(file.with_name(f"{model}.csv"))})
+            out += [f"{model}: {g.name}" for g in found if len({c.value for c in g.cells}) > 1]
+    return out
+
+
+def test_no_entry_ties_two_values_and_models_of_one_spec_are_named(imported):
+    assert _ties_of_two_values(imported) == []
+    said = " ".join((imported / "import_report.md").read_text().split())
+    assert "joint_tour_destination and non_mandatory_tour_destination read the same files in ActivitySim" in said
 
 
 def test_a_mode_choice_coefficient_is_one_entry_over_its_alternatives_and_nests_are_held(imported):

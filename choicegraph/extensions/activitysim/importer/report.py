@@ -38,6 +38,7 @@ class Report:
     ties: list[tuple] = field(
         default_factory=list
     )  # (model, coefficients, free cells, fixed cells) of each <model>.parameters.yaml
+    readers: dict[tuple[str, str], list[str]] = field(default_factory=dict)  # (SPEC, COEFFICIENTS) -> the models of it
 
     @property
     def not_imported(self) -> list[str]:
@@ -85,6 +86,23 @@ class Report:
                 "|---|---|---|---|",
             ]
             out += [f"| {m} | {n} | {free} | {held} |" for m, n, free, held in self.ties]
+            if any(n == 0 for _, n, *_ in self.ties):
+                out += [
+                    "",
+                    "A model with 0 free coefficients has its numbers in ActivitySim's spec itself, or ActivitySim holds",
+                    "them all (`constrain`). To fit some, name them under `parameters:` in estimation.yaml, as",
+                    "`- rows: {MODEL: NAME}` with a name of `MODEL.csv`. That takes the place of the model's file.",
+                ]
+            for (spec, coefficients), models in self.readers.items():
+                if len(models) > 1:
+                    rows = ", ".join(f"{m}: NAME" for m in models)
+                    out += [
+                        "",
+                        f"{' and '.join(models)} read the same files in ActivitySim ({spec}, {coefficients}), so the",
+                        "coefficients in them are one set of numbers. Here each model has its own copy, and an estimation of",
+                        "one leaves the other as it was. To keep a coefficient one number, list the models in estimation.yaml",
+                        f"and name them in one entry of its `parameters:`: `- rows: {{{rows}}}`.",
+                    ]
         if self.notes:
             out += ["", "## Notes", ""] + [f"- {n}" for n in self.notes]
         if self.unavailable:

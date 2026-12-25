@@ -134,6 +134,49 @@ def test_shared_and_constrained_coefficients_are_written_as_parameters_and_fixed
     assert next(g for g in found if g.name == "coef_zone").cells[0].value == 0.01
 
 
+def test_a_spec_that_holds_its_numbers_has_nothing_free_and_says_how_to_fit_some(tmp_path):
+    configs = make_configs(tmp_path / "configs")
+    spec = AUTO_SPEC
+    for name, value in (("inc1", 0.1), ("inc2", 0.2), ("zone", 0.01), ("asc1", -1), ("asc2", -2)):
+        spec = spec.replace(f"coef_{name}", str(value))
+    (configs / "auto_ownership.csv").write_text(spec)
+    out = tmp_path / "out"
+    report = import_project([configs], out, name="small")
+    assert [t[:3] for t in report.ties if t[0] == "auto_ownership"] == [("auto_ownership", 0, 0)]
+    text = (out / "packages/activitysim/models/auto_ownership.parameters.yaml").read_text()
+    assert yaml.safe_load(text)["parameters"] == []
+    assert "name them under parameters: in estimation.yaml" in text
+    assert "has its numbers in ActivitySim's spec itself" in (out / "import_report.md").read_text()
+    free = (out / "packages/activitysim/models/free_parking.parameters.yaml").read_text()
+    assert "is empty" not in free
+
+
+def test_one_number_for_each_direction_is_no_tie(tmp_path):
+    """trip_departure_choice has a column of numbers for each direction: the import names the row, ActivitySim not."""
+    configs = make_configs(tmp_path / "configs")
+    (configs / "settings.yaml").write_text(SETTINGS.replace("  - free_parking\n", "  - trip_departure_choice\n"))
+    (configs / "trip_departure_choice.yaml").write_text("SPECIFICATION: trip_departure_choice.csv\n")
+    (configs / "trip_departure_choice.csv").write_text(
+        "Description,Expression,outbound,inbound\nstop time,stop_time_duration,1.3611,0.93302\n"
+    )
+    (configs / "tour_departure_and_duration_alternatives.csv").write_text("start,end\n5,5\n5,7\n")
+    out = tmp_path / "out"
+    import_project([configs], out, name="small")
+    block = yaml.safe_load((out / "packages/activitysim/models/trip_departure_choice.parameters.yaml").read_text())
+    assert block == {"parameters": [], "fixed": {"trip_departure_choice": ["coef_stop_time"]}}
+
+
+def test_models_that_activitysim_gives_one_spec_and_coefficients_are_named(tmp_path):
+    configs = make_configs(tmp_path / "configs")
+    report = import_project([configs], tmp_path / "apart", name="small")
+    assert "read the same files" not in report.markdown()
+    (configs / "free_parking.yaml").write_text("include_settings: auto_ownership.yaml\n")
+    report = import_project([configs], tmp_path / "out", name="small")
+    said = " ".join(report.markdown().split())
+    assert "auto_ownership and free_parking read the same files in ActivitySim (auto_ownership.csv, " in said
+    assert "`- rows: {auto_ownership: NAME, free_parking: NAME}`" in said
+
+
 def test_a_person_model_reads_its_household_by_link_name(tmp_path):
     out = tmp_path / "out"
     import_project([make_configs(tmp_path / "configs")], out, name="small")
