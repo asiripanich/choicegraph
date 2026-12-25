@@ -138,7 +138,7 @@ def test_wtp_space_equals_preference_space(ctx):
         (["p.a / (p.b * p.c) * x", "p.a / p.b * p.c * y"], 82, ["a/(b*c)", "a/b*c"]),
         (["-(p.a + p.b) * x", "(-p.a + p.b) * y"], -105, ["-(a+b)", "-a+b"]),
         (["(-p.b) ** p.c * x", "-p.b ** p.c * y"], -81, ["(-b)**c", "-b**c"]),
-        (["(p.a > p.b) * p.c * x", "(p.a > p.b * p.c) * y"], 12, ["(p.a > p.b)*c", "p.a > p.b * p.c"]),
+        (["(p.a > p.b) * p.c * x", "(p.a > p.b * p.c) * y"], 12, ["(a > b)*c", "a > b * c"]),
         (["p.a // (p.b * p.c) * x", "p.a % (p.b + p.c) * y"], 22, ["a//(b*c)", "a%(b+c)"]),
     ],
 )
@@ -147,6 +147,12 @@ def test_different_coefficient_expressions_have_different_keys(ctx, utilities, u
     m = make_spec(utilities, attributes={"x": 1, "y": 10})
     assert np.all(compile_model(m, {"a": 12, "b": 3, "c": 2}).bind(ctx).utilities() == utility)
     assert list(m.effective) == keys
+
+
+def test_a_quoted_value_that_would_read_as_something_else_keeps_its_quotes_in_a_key():
+    items = ["p.g['work', 'am @ peak']", "p.g['a,b']", "p.g['a', 'b']", "p.g['hh.cars']", "p.g[hh.cars]", "p.g['alt']"]
+    m = make_spec([f"{item} * hh.size" for item in items])
+    assert list(m.effective) == ["g[work,am @ peak]", "g['a,b']", "g[a,b]", "g['hh.cars']", "g[hh.cars]", "g['alt']"]
 
 
 def test_split_utilities_equal_the_expression_as_written(ctx, mode7):

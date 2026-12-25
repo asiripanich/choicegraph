@@ -56,7 +56,7 @@ CONSTANT = (
 CONSTANT_PREFIX = CONSTANT + "."
 SCALE = "mu"  # p.mu[<nest>] is a nest's scale
 ALT = "alt"  # in utilities, p.asc[alt]: the coefficients CSV has a column per alternative
-AT = " @ "  # explain lines, and an [alt] coefficient's key, end in " @ <alternative>"
+AT = " @ "  # an [alt] coefficient's key, and a term in explain, end in " @ <alternative>"
 FUNCTIONS = function_names()  # one table for every evaluator: expressions.py
 
 
@@ -160,7 +160,7 @@ class Term:
 
     coef: str | None  # key into ChoiceModel.effective; None = coefficient fixed at 1
     expr: Expr
-    source: str
+    source: str  # as messages and explain show it: b_cost * od.fare
 
 
 # ---------------------------------------------------------------- from text to a tree
@@ -424,21 +424,21 @@ def _is_literal(node: ast.AST) -> bool:
 
 
 # ---------------------------------------------------------------- from a tree to terms
-def terms_of(tree: ast.AST | None, effective: dict[str, Expr], alt: str | None) -> tuple[Term, ...]:
+def terms_of(tree: ast.AST | None, effective: dict[str, Expr]) -> tuple[Term, ...]:
     """The utility item in tree (None: it is 0) as terms, one per effective coefficient, which are added to
-    effective. alt: the alternative they are for; they read `p.b[alt] * x @ alt` in explain."""
+    effective."""
     if tree is None:
         return ()
-    grouped: dict[str | None, list[ast.expr]] = {}
+    grouped: dict[Expr | None, list[ast.expr]] = {}
     for p_node, d_node in _linearise(tree):
-        key = None if p_node is None else _add_coefficient(p_node, effective)
-        grouped.setdefault(key, []).append(d_node)
+        coefficient = None if p_node is None else _add_coefficient(p_node, effective)
+        grouped.setdefault(coefficient, []).append(d_node)
     terms = []
-    for key, parts in grouped.items():
+    for coefficient, parts in grouped.items():
         data = parts[0]
         for extra in parts[1:]:
             data = ast.BinOp(data, ast.Add(), extra)
-        terms.append(_term(key, Expr.of(data), alt))
+        terms.append(_term(coefficient, Expr.of(data)))
     return tuple(terms)
 
 
@@ -459,35 +459,37 @@ def terms_at(
         return None, ()
     out = []
     for t in terms:
-        key, data = t.coef, _with_params(t.expr.tree, own)  # the data has one in a Box-Cox lambda
-        if key is not None:
-            coefficient = _with_params(effective[key].tree, own)
-            if coefficient is not effective[key].tree:
-                key = _add_coefficient(coefficient, effective)
-        out.append(_term(key, t.expr if data is t.expr.tree else Expr.of(data), alt))
+        coefficient, data = None if t.coef is None else effective[t.coef], _with_params(t.expr.tree, own)
+        if coefficient is not None and (new := _with_params(coefficient.tree, own)) is not coefficient.tree:
+            coefficient = _add_coefficient(new, effective)
+        if data is not t.expr.tree:  # it has one in a Box-Cox lambda
+            t = _term(coefficient, Expr.of(data))
+        elif coefficient is not None:  # its text says alt, whichever the alternative
+            t = Term(coefficient.source, t.expr, t.source)
+        out.append(t)
     return _with_params(tree, own), tuple(out)
 
 
-def _add_coefficient(node: ast.AST, effective: dict[str, Expr]) -> str:
-    """The key of an effective coefficient, which is added to effective."""
+def _add_coefficient(node: ast.AST, effective: dict[str, Expr]) -> Expr:
+    """An effective coefficient, whose source is its key, added to effective unless one of that key is there."""
     key = _coef_key(node)
-    effective.setdefault(key, Expr(key, node))
-    return key
+    return effective.setdefault(key, Expr(key, node))
 
 
-def _term(key: str | None, data: Expr, alt: str | None) -> Term:
-    """The term of a coefficient and its data, with the text that explain shows."""
+def _term(coefficient: Expr | None, data: Expr) -> Term:
+    """The term of an effective coefficient (None: 1) and its data, with the text that shows it."""
     attribute = attribute_key(data.tree)
     text = attribute[0] if attribute else data.source
-    if key is not None:
-        shown = key if alt is None else key.removesuffix(f"{AT}{alt}")
-        if attribute is None and _is_one(data.tree):
-            text = shown
-        elif attribute is None and isinstance(data.tree, ast.BinOp) and isinstance(data.tree.op, ast.Add | ast.Sub):
-            text = f"{shown} * ({text})"  # b * (x + 1), not b * x + 1
-        else:
-            text = f"{shown} * {text}"
-    return Term(key, data, text if alt is None else f"{text}{AT}{alt}")
+    if coefficient is None:
+        return Term(None, data, text)
+    if attribute is None and _is_one(data.tree):
+        return Term(coefficient.source, data, _param_key(coefficient.tree))
+    first: Any = data.tree  # b * x / y needs no brackets, though it is (b * x) / y; b * x % y does
+    while _binds(first) == 2 and isinstance(first.op, ast.Mult | ast.Div):
+        first = first.left
+    if _binds(first) == 2 or _binds(data.tree) < 2:
+        text = f"({text})"  # b * (x + 1), b * (x > 1)
+    return Term(coefficient.source, data, f"{_operand(coefficient.tree, 1)} * {text}")
 
 
 def _linearise(node, memo: dict | None = None) -> list[tuple]:
@@ -592,14 +594,19 @@ _SIGNS: dict[type, tuple[str, int]] = {
 }
 
 
+def _binds(node) -> int:
+    """How tightly the operator of node binds its operands: 0 for a comparison, and, or, not, and 9 without one."""
+    if attribute_key(node) is not None:
+        return 9  # its name
+    if isinstance(node, ast.BinOp | ast.UnaryOp):
+        return _SIGNS.get(type(node.op), ("", 0))[1]
+    return 0 if isinstance(node, ast.Compare | ast.BoolOp) else 9
+
+
 def _operand(node, binds: int) -> str:
     """The key of an operand, in brackets when its own operator binds no tighter than `binds`: without them two
     different expressions would have the same key, and so the same value."""
-    if isinstance(node, ast.BinOp | ast.UnaryOp):
-        own = _SIGNS.get(type(node.op), ("", 0))[1]
-    else:
-        own = 9 if is_param_leaf(node) or isinstance(node, ast.Constant | ast.Call) else 0
-    return f"({_param_key(node)})" if own <= binds else _param_key(node)
+    return f"({_param_key(node)})" if _binds(node) <= binds else _param_key(node)
 
 
 def _param_key(node) -> str:
@@ -608,11 +615,7 @@ def _param_key(node) -> str:
         idx = index_nodes(node)
         if not idx:
             return _param_name(node)
-        parts = [
-            ALT if hasattr(i, "_alt") else str(i.value) if isinstance(i, ast.Constant) else f"{i.value.id}.{i.attr}"
-            for i in idx
-        ]
-        return f"{_param_name(node)}[{','.join(parts)}]"
+        return f"{_param_name(node)}[{','.join(map(_index_key, idx))}]"
     if isinstance(node, ast.Constant):
         return repr(node.value)
     if isinstance(node, ast.BinOp):
@@ -624,7 +627,22 @@ def _param_key(node) -> str:
     if isinstance(node, ast.Call):
         assert isinstance(node.func, ast.Name)
         return f"{node.func.id}({','.join(_param_key(a) for a in node.args)})"
-    return ast.unparse(node)
+    # a comparison, and, or, not: Python's own text, with each coefficient in it as a key writes it
+    return ast.unparse(_changed(node, lambda n: ast.Name(_param_key(n), ast.Load()) if is_param_leaf(n) else None))
+
+
+def _index_key(index) -> str:
+    """One key of p.name[...] in the key of a coefficient. A quoted value goes without its quotes (asc[work]), unless it
+    would then read as something else: alt, a data reference or several keys."""
+    if hasattr(index, "_alt"):
+        return ALT
+    if isinstance(index, ast.Constant):
+        text = str(index.value)
+        return repr(text) if _NEEDS_QUOTES.fullmatch(text) else text
+    return f"{index.value.id}.{index.attr}"
+
+
+_NEEDS_QUOTES = re.compile(rf"{ALT}|[A-Za-z_]\w*\.\w+|.*[],'\"].*", re.DOTALL)
 
 
 # ---------------------------------------------------------------- what is 0

@@ -60,7 +60,7 @@ def test_a_column_per_alternative_and_one_value_for_all(ctx):
 
 def test_a_blank_column_leaves_the_term_out():
     car = compile_model(spec(TERMS), CSV).spec.alternatives[0]
-    assert [t.source for t in car.terms] == ["b_cost * (hh.cars + 1) * 2 @ car"]
+    assert [t.source for t in car.terms] == ["b_cost * (hh.cars + 1) * 2"]
 
 
 def test_a_blank_cell_takes_the_next_most_specific_row():
@@ -89,6 +89,16 @@ def test_explain_shows_each_term_at_its_alternative(ctx):
         "= utility",
     ]
     assert "b_cars[alt] @ walk" in bound.compiled.coef_names  # the choice log's reasons, one per alternative
+
+
+@pytest.mark.parametrize(
+    "terms", [["p.a[alt] * hh.cars", "p.a['bus']"], ["p.a[alt] * (hh.cars - p.a['bus'] * hh.size)"]]
+)
+@pytest.mark.parametrize("alternatives", [["bus", "walk"], ["walk", "bus"]])
+def test_a_coefficient_read_with_alt_and_by_an_alternatives_name_is_refused(terms, alternatives):
+    m = spec(terms, alternatives=alternatives)
+    with pytest.raises(SpecError, match=r"p\.a is read both with \[alt\] and without; use two names"):
+        compile_model(m, coefs(("a", "", None, None, 5.0, 1.0)))
 
 
 def test_a_term_that_is_the_same_everywhere_is_worked_out_once(ctx, monkeypatch):

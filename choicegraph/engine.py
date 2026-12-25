@@ -60,6 +60,7 @@ from .shadow import ShadowPrices
 from .spec import ChoiceModel, prune
 from .spec_files import kept, reused
 from .spec_tree import (
+    AT,
     CONSTANT_PREFIX,
     SCALE,
     Ref,
@@ -1445,7 +1446,8 @@ class BoundModel(Evaluator):
                 continue
             for term, beta, values in terms[0 if template else j]:
                 x = float(values[j])
-                add(name, term.source, beta * x, coefficient=term.coef, beta=beta, x=x)
+                shown = term.source if template else f"{term.source}{AT}{name}"
+                add(name, shown, beta * x, coefficient=term.coef, beta=beta, x=x)
             if one._sp_term is not None:
                 price = float(one._sp_term[0, j])
                 add(name, "shadow_price", price, beta=1.0, x=price)

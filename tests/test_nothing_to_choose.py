@@ -74,6 +74,20 @@ def test_plus_infinity_stops_and_names_the_term(terms):
     assert "is plus infinity for 1" in str(e.value)
 
 
+def test_the_term_is_named_whole_when_a_quoted_value_holds_the_mark_of_an_alternative():
+    """explain ends a term in " @ <alternative>"."""
+    m = compile_model(
+        parse_spec(
+            {"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": ["p.g['x @ y'] / chooser.x"]}
+        ),
+        pl.DataFrame({"name": ["g"], "index": ["x @ y"], "value": [1.0]}),
+    )
+    with pytest.raises(InfiniteUtilities) as e:
+        m.bind(table(x=[0.0]))
+    assert "g[x @ y] * 1.0 / chooser.x (a) is plus infinity for 1" in str(e.value)
+    assert m.bind(table(x=[2.0])).explain(1)["term"][0] == "g[x @ y] * 1.0 / chooser.x @ a"
+
+
 def sampled(method):
     raw = {"model": "place_sample", "unit": "tours", "od": PLACE_OD, "alternatives_from": "zones"}
     sampler = compile_model(parse_spec({**raw, "alternatives": ["zone"], "utilities": [SIZE, DIST]}), COEFS)

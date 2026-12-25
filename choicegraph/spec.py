@@ -337,11 +337,7 @@ class ChoiceModel:
         exprs += [a.available for a in self.alternatives if a.available is not None]
         exprs += [] if self.filter is None else [self.filter]
         exprs += [] if self.shadow_pricing is None else [self.shadow_pricing.supply]
-        found: dict[str, ParamRead] = {}
-        for expr in exprs:
-            for read in expr.param_reads:
-                found.setdefault(read.text, read)
-        return tuple(found.values())
+        return tuple(dict.fromkeys(read for expr in exprs for read in expr.param_reads))
 
     def parameter_names(self) -> set[str]:
         """Names the coefficients file must provide."""
@@ -794,7 +790,7 @@ class _Item:
         loop = (ALT, alt) if self.by_name else None
         item = parse_expr(self.source, where, names, loop, terms=True, keys=self.keys)
         tree = None if is_zero(item) else item
-        terms = terms_of(tree, effective, alt if self.by_name else None)
+        terms = terms_of(tree, effective)
         self.reads = tuple(names.read)
         self.parsed[self._values(alt)] = tree, terms
         return tree, terms
@@ -1019,7 +1015,7 @@ def template_alternative(
     if available is not None:
         a_tree = parse_expr(available, available_where, names)
         avail = Expr.of(a_tree)
-    return _alternative(name, [(tree, terms_of(tree, effective, None))], avail), effective
+    return _alternative(name, [(tree, terms_of(tree, effective))], avail), effective
 
 
 def prune(model: "ChoiceModel", blank: set[tuple[str, str]]) -> "ChoiceModel":
@@ -1038,7 +1034,7 @@ def prune(model: "ChoiceModel", blank: set[tuple[str, str]]) -> "ChoiceModel":
                     if t.coef is not None:
                         effective.setdefault(t.coef, model.effective[t.coef])
             else:
-                terms = terms_of(pruned, effective, alt.name)
+                terms = terms_of(pruned, effective)
             items.append((pruned, terms))
         alternatives.append(_alternative(alt.name, items, alt.available))
     return replace(model, alternatives=tuple(alternatives), effective=effective)

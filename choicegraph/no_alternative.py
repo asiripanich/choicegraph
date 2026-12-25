@@ -19,7 +19,6 @@ import numpy as np
 import polars as pl
 
 from .errors import DataError
-from .spec_tree import AT
 
 if TYPE_CHECKING:
     from .engine import BoundModel
@@ -152,9 +151,7 @@ def diagnose(bound: "Evaluator", stranded: np.ndarray) -> NoAlternative:
                 mask = np.ones((n, J), dtype=bool)
                 mask[:, slice(None) if template else j] = ~closed
                 masks.append(mask)
-                labels.append(
-                    (f"{clause_text(term.source.split(AT)[0])} above minus infinity", "" if template else str(alt.name))
-                )
+                labels.append((f"{clause_text(term.source)} above minus infinity", "" if template else str(alt.name)))
     return _no_alternative(bound, rows, labels, masks)
 
 
@@ -333,7 +330,7 @@ def _blank_terms(
             who = "" if template else str(alt.name)
             for i in np.flatnonzero(hit):
                 reads = ", ".join(name for name, flag in flags if flag[i])
-                found.append((int(ids[i]), term.source.split(AT)[0], who, reads))
+                found.append((int(ids[i]), term.source, who, reads))
             todo &= ~hit
     for i in np.flatnonzero(todo):  # no term is blank on its own: the sum of the terms is (+inf with -inf)
         found.append((int(ids[i]), "the sum of the terms", "", ""))

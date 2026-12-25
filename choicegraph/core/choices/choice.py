@@ -20,7 +20,6 @@ from ...data import RowIndex
 from ...engine import BoundModel, CompiledModel
 from ...no_alternative import BlankUtilities
 from ...rng import RandomStreams, pick
-from ...spec_tree import AT, PARAM
 from ...zonesample import keeping_sample_rows
 from ..reporting.progress import counted
 from .capacity import CapacityResult
@@ -139,7 +138,7 @@ def _reasons(bound: BoundModel, P, rows, cols, extra: dict | None = None) -> pl.
     an alternative's)."""
     fixed, own = _apart(bound)
     fixed_name = _fixed_name(bound.compiled)
-    cols_out = {_strip(k): v for k, v in bound.contrasts(P, rows, cols).items()}
+    cols_out = bound.contrasts(P, rows, cols)
     if fixed is not None and np.any(fixed):
         need, inv = np.unique(rows, return_inverse=True)
         Pn = P[need]
@@ -157,7 +156,7 @@ def _reasons(bound: BoundModel, P, rows, cols, extra: dict | None = None) -> pl.
     for at_, _ in found:
         bare[at_] = False
     found.append((np.flatnonzero(bare), np.zeros(len(rows))))
-    names = _term_names(bound.compiled)  # the first term names a bare row, whichever terms the chunk has
+    names = bound.compiled.coef_names  # the first term names a bare row, whichever terms the chunk has
     terms = [*cols_out, names[0] if names else fixed_name]
     return pl.DataFrame(
         {
@@ -206,14 +205,10 @@ def reasons_of(bound, choices: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def _term_names(compiled: CompiledModel) -> list[str]:
-    return [k[len(PARAM) + 1 :] if k.startswith(PARAM + ".") else k for k in compiled.coef_names]
-
-
 def _fixed_name(compiled: CompiledModel) -> str:
     """What reasons call the terms without a coefficient: the term as the spec writes it,
     such as a zone size log(1 + p.size * dest.jobs), when the alternatives have the same one."""
-    found = {t.source.split(AT)[0] for a in compiled.spec.alternatives for t in a.terms if t.coef is None} - {"0"}
+    found = {t.source for a in compiled.spec.alternatives for t in a.terms if t.coef is None} - {"0"}
     return found.pop() if len(found) == 1 else "terms without a coefficient"
 
 
@@ -504,7 +499,3 @@ def _kept_rows(choosers: pl.DataFrame, key: str, keys: np.ndarray, keep: Sequenc
     if have.height == len(keys) and (have[key].to_numpy() == keys).all():  # nobody was skipped
         return have
     return pl.DataFrame({key: keys}).join(have, on=key, how="left", maintain_order="left")
-
-
-def _strip(k: str) -> str:
-    return k[len(PARAM) + 1 :] if k.startswith(PARAM + ".") else k
