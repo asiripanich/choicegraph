@@ -285,6 +285,7 @@ function OneRun({ v, open, beside }) {
   // beside: puts the run beside base, as a scenario of it
   const m = v.meta;
   const finished = m.status === "finished";
+  const going = m.status === "running";
   return html`<div>
     <h1 class="step-name">runs/${v.name}</h1>
     <div class="facts">
@@ -309,16 +310,18 @@ function OneRun({ v, open, beside }) {
     </section>` : null}
     <section class="card">
       <h2>Summaries</h2>
-      ${v.summaries.length ? v.summaries.map((t) => html`<details class="summary" open=${v.summaries.length <= 4}>
+      ${going ? html`<p class="mut">This run is still going: its summaries are written last. <button class="link" onClick=${() => { location.hash = "run"; }}>Follow it on the Run screen</button></p>` :
+        v.summaries.length ? v.summaries.map((t) => html`<details class="summary" open=${v.summaries.length <= 4}>
         <summary><span class="mono">${t.name}</span> <span class="mut sm">${t.package}, ${t.height} row${t.height === 1 ? "" : "s"}</span></summary>
         <${Table} t=${t} /></details>`) : html`<p class="mut">${finished ? "The run wrote no summaries. A package lists them in its summaries.yaml." : "The run ended before its summaries, which are written last."}</p>`}
     </section>
     <section class="card">
       <h2>Time per step</h2>
+      ${going && v.steps.length ? html`<p class="mut">So far, when this page read the run.</p>` : null}
       ${v.steps.length ? html`<table class="run-table"><thead><tr><th>step</th><th class="r">seconds</th><th class="r">rows</th>${PEAK}</tr></thead>
-        <tbody>${v.steps.map((s) => html`<tr><td class="mono">${s.name}${s.iteration ? html` <span class="mut">pass ${s.iteration}</span>` : null}${s.parts > 1 ? html` <span class="mut">(${s.parts} parts)</span>` : null}${s.status === "stopped" ? html` <span class="error">${m.status} here</span>` : null}</td>
+        <tbody>${v.steps.map((s) => html`<tr><td class="mono">${s.name}${s.iteration ? html` <span class="mut">pass ${s.iteration}</span>` : null}${s.parts > 1 ? html` <span class="mut">(${s.parts} parts)</span>` : null}${s.status !== "stopped" ? null : going ? html` <span class="mut">running now</span>` : html` <span class="error">${m.status} here</span>`}</td>
           <td class="r mono">${s.seconds.toFixed(1)}</td><td class="r mono">${s.rows ? s.rows.toLocaleString() : ""}</td><td class="r mono">${s.peak_gb != null ? `${s.peak_gb} GB` : ""}</td></tr>`)}</tbody></table>` :
-        html`<p class="mut">No step ran.</p>`}
+        html`<p class="mut">${going ? "No step has begun yet." : "No step ran."}</p>`}
     </section>
   </div>`;
 }

@@ -160,12 +160,20 @@ def _seconds(meta: dict, going: bool) -> float | None:
 
 
 def _reason(console: list[str]) -> str | None:
-    """Why the command refused to run, from what it printed: its last message, else its last line."""
-    said = "choicegraph run: "
-    at = max((k for k, line in enumerate(console) if line.startswith(said)), default=None)
-    if at is not None:
-        return "\n".join(console[at:]).removeprefix(said).strip()
-    return next((line.strip() for line in reversed(console) if line.strip()), None)
+    """Why the command did not run, from what it printed: its last message (`choicegraph run: `), else its last report
+    of a failure (core.failure.report), else its last line."""
+
+    def beside(line: str) -> bool:  # what may stand around the reason, and is none
+        return line.startswith(
+            ("no step ran, so ", "full traceback: ", "Traceback (most recent call last)", "kernels: ")
+        )
+
+    for starts in (("choicegraph run: ",), ("stopped: ", "FAILED: ", "FAILED in ")):
+        at = max((k for k, line in enumerate(console) if line.startswith(starts)), default=None)
+        if at is not None:
+            said = "\n".join(itertools.takewhile(lambda line: not beside(line), console[at:])).strip()
+            return said if said.startswith("FAILED") else said.removeprefix(starts[0])
+    return next((line.strip() for line in reversed(console) if line.strip() and not beside(line)), None)
 
 
 def _failed_steps(progress: dict, status: object) -> dict:
