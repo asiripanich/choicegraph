@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Demand and supply loops - choicegraph 0.1.0</title>
+        <title>Demand and supply loops - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -689,9 +689,11 @@ cell a step wrote), <code class="docutils literal notranslate"><span class="pre"
 loop, the demand the last assignment loaded, as rows of name, class, period,
 origin, destination and trips (cells with trips only), saved as
 <code class="docutils literal notranslate"><span class="pre">state/log/demand.parquet</span></code> in the run folder (<code class="docutils literal notranslate"><span class="pre">loop.parquet</span></code> holds <code class="docutils literal notranslate"><span class="pre">log.loops</span></code>).</p></li>
-<li><p><strong>Skim versions:</strong> the newest <code class="docutils literal notranslate"><span class="pre">keep_versions</span></code>. The loop starts from the catalog's skims.</p></li>
+<li><p><strong>Skim versions:</strong> the newest <code class="docutils literal notranslate"><span class="pre">keep_versions</span></code>. The loop starts from the catalog's skims. <code class="docutils literal notranslate"><span class="pre">run_until</span></code> a step of
+the loop keeps every version of that run, as the step read an earlier one than the last.</p></li>
 </ul>
-<p>Matrices summed outside a loop last the run and are not saved.</p>
+<p>Matrices summed outside a loop last the run: a finished run does not keep them, and a
+<a class="reference internal" href="call.html#carrying-on-from-a-checkpoint"><span class="std std-ref">checkpoint</span></a> does, for the steps still to run.</p>
 </section>
 </section>
 
@@ -767,7 +769,7 @@ origin, destination and trips (cells with trips only), saved as
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

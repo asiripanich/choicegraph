@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Vehicles - choicegraph 0.1.0</title>
+        <title>Vehicles - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -334,7 +334,9 @@ operating cost all match ActivitySim within 2 standard errors
 (<code class="docutils literal notranslate"><span class="pre">benchmarks/activitysim/scripts/mtc_vehicle_parity.py</span></code>).</p>
 <p><code class="docutils literal notranslate"><span class="pre">activitysim.scale_operating_cost</span></code> can follow it, as in SANDAG's ABM3. It multiplies every
 vehicle's <code class="docutils literal notranslate"><span class="pre">auto_operating_cost</span></code> by one number, so that their mean is the step's
-<code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{mean:</span> <span class="pre">32.5}</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{mean:</span> <span class="pre">32.5}</span></code>. The mean is that of every household's vehicles, so a run in
+<a class="reference internal" href="../../workers-memory-chunks.html"><span class="std std-doc">blocks</span></a> runs the step, and those before it, on all households together, with
+<code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> on N processes that add the costs up.</p>
 <p><code class="docutils literal notranslate"><span class="pre">activitysim.vehicle_allocation</span></code> (kind <code class="docutils literal notranslate"><span class="pre">allocation</span></code>) then picks, for each tour, which of
 its household's vehicles it uses, or <code class="docutils literal notranslate"><span class="pre">non_hh_veh</span></code> for one from outside the household. It
 runs once for each occupancy level in the step's <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{levels:</span> <span class="pre">[1,</span> <span class="pre">2,</span> <span class="pre">3.5]}</span></code>, and
@@ -399,7 +401,7 @@ extended tour mode choice reads these columns; our MTC tour mode spec doesn't ye
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

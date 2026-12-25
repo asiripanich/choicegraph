@@ -8,7 +8,7 @@
         <link rel="prefetch" href="../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>choicegraph.twozone - choicegraph 0.1.0</title>
+        <title>choicegraph.twozone - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -165,7 +165,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -191,7 +191,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -336,11 +336,11 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">PARALLEL_GATHER_MIN</span><span class="p">,</span> <span class="n">DataError</span><span class="p">,</span> <span class="n">Skims</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.skimstore</span><span class="w"> </span><span class="kn">import</span> <span class="n">ALL</span><span class="p">,</span> <span class="n">IndexedSkims</span><span class="p">,</span> <span class="n">SkimStack</span><span class="p">,</span> <span class="n">SkimStore</span><span class="p">,</span> <span class="n">_check_name</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">PARALLEL_GATHER_MIN</span><span class="p">,</span> <span class="n">Skims</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.skimstore</span><span class="w"> </span><span class="kn">import</span> <span class="n">ALL</span><span class="p">,</span> <span class="n">SkimStack</span><span class="p">,</span> <span class="n">SkimStore</span><span class="p">,</span> <span class="n">check_name</span>
 
 <span class="n">FORMAT</span> <span class="o">=</span> <span class="s2">"choicegraph-small-zones/1"</span>
-<span class="n">_overlay_kernel</span> <span class="o">=</span> <span class="kc">None</span>
 
 
 <span class="nd">@dataclass</span>
@@ -357,7 +357,9 @@
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dest</span><span class="p">):</span>
             <span class="k">return</span>
         <span class="k">if</span> <span class="n">o</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;=</span> <span class="n">PARALLEL_GATHER_MIN</span><span class="p">:</span>
-            <span class="n">_compiled_overlay</span><span class="p">()(</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">.kernels.gather</span><span class="w"> </span><span class="kn">import</span> <span class="n">overlay</span>
+
+            <span class="n">overlay</span><span class="p">(</span>
                 <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">start</span><span class="p">),</span>
                 <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dest</span><span class="p">),</span>
                 <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">),</span>
@@ -386,29 +388,6 @@
         <span class="n">v</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="n">at</span><span class="p">]</span>
         <span class="n">ok</span> <span class="o">=</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
         <span class="n">out</span><span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="n">ok</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">dest</span><span class="p">[</span><span class="n">at</span><span class="p">][</span><span class="n">ok</span><span class="p">]]</span> <span class="o">=</span> <span class="n">v</span><span class="p">[</span><span class="n">ok</span><span class="p">]</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_compiled_overlay</span><span class="p">():</span>
-    <span class="k">global</span> <span class="n">_overlay_kernel</span>
-    <span class="k">if</span> <span class="n">_overlay_kernel</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="kn">import</span><span class="w"> </span><span class="nn">numba</span>
-
-        <span class="nd">@numba</span><span class="o">.</span><span class="n">njit</span><span class="p">(</span><span class="n">parallel</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">nogil</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="k">def</span><span class="w"> </span><span class="nf">kernel</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">dest</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">o</span><span class="p">,</span> <span class="n">d</span><span class="p">,</span> <span class="n">out</span><span class="p">):</span>
-            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">numba</span><span class="o">.</span><span class="n">prange</span><span class="p">(</span><span class="n">o</span><span class="o">.</span><span class="n">size</span><span class="p">):</span>
-                <span class="n">lo</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">start</span><span class="p">[</span><span class="n">o</span><span class="p">[</span><span class="n">i</span><span class="p">]],</span> <span class="n">start</span><span class="p">[</span><span class="n">o</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
-                <span class="n">hi</span> <span class="o">=</span> <span class="n">end</span>
-                <span class="k">while</span> <span class="n">lo</span> <span class="o">&lt;</span> <span class="n">hi</span><span class="p">:</span>
-                    <span class="n">mid</span> <span class="o">=</span> <span class="p">(</span><span class="n">lo</span> <span class="o">+</span> <span class="n">hi</span><span class="p">)</span> <span class="o">&gt;&gt;</span> <span class="mi">1</span>
-                    <span class="k">if</span> <span class="n">dest</span><span class="p">[</span><span class="n">mid</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">d</span><span class="p">[</span><span class="n">i</span><span class="p">]:</span>
-                        <span class="n">lo</span> <span class="o">=</span> <span class="n">mid</span> <span class="o">+</span> <span class="mi">1</span>
-                    <span class="k">else</span><span class="p">:</span>
-                        <span class="n">hi</span> <span class="o">=</span> <span class="n">mid</span>
-                <span class="k">if</span> <span class="n">lo</span> <span class="o">&lt;</span> <span class="n">end</span> <span class="ow">and</span> <span class="n">dest</span><span class="p">[</span><span class="n">lo</span><span class="p">]</span> <span class="o">==</span> <span class="n">d</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="n">lo</span><span class="p">]):</span>
-                    <span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="n">lo</span><span class="p">]</span>
-
-        <span class="n">_overlay_kernel</span> <span class="o">=</span> <span class="n">kernel</span>
-    <span class="k">return</span> <span class="n">_overlay_kernel</span>
 
 
 <span class="nd">@dataclass</span>
@@ -462,11 +441,11 @@
             <span class="k">raise</span> <span class="n">DataError</span><span class="p">(</span><span class="s2">"small zone ids are not unique"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">folder</span> <span class="o">/</span> <span class="s2">"manifest.json"</span><span class="p">)</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_index</span> <span class="o">=</span> <span class="n">IndexedSkims</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">zone_ids</span><span class="p">,</span> <span class="p">{})</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_zones</span> <span class="o">=</span> <span class="n">Skims</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">zone_ids</span><span class="p">,</span> <span class="p">{})</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_entries</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_files</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_lists</span> <span class="o">=</span> <span class="mi">0</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># the files the skims are from (skimstore.file_records)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># the files the skims are from (omx.file_records)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_save</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">array</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">np</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">folder</span> <span class="o">/</span> <span class="n">name</span><span class="p">,</span> <span class="n">array</span><span class="p">)</span>
@@ -478,10 +457,10 @@
 <span class="w">        </span><span class="sd">"""Skims known for the same pairs of small zones, each pair listed once, in any</span>
 <span class="sd">        order. A NaN is a pair that skim lacks."""</span>
         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">skims</span><span class="p">:</span>
-            <span class="n">_check_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+            <span class="n">check_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
             <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">==</span> <span class="n">name</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entries</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">DataError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"pair skim </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> added twice"</span><span class="p">)</span>
-        <span class="n">o</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_index</span><span class="o">.</span><span class="n">positions</span><span class="p">(</span><span class="n">orig</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_index</span><span class="o">.</span><span class="n">positions</span><span class="p">(</span><span class="n">dest</span><span class="p">)</span>
+        <span class="n">o</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_zones</span><span class="o">.</span><span class="n">positions</span><span class="p">(</span><span class="n">orig</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_zones</span><span class="o">.</span><span class="n">positions</span><span class="p">(</span><span class="n">dest</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">o</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="o">!=</span> <span class="n">o</span><span class="o">.</span><span class="n">shape</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="o">*</span><span class="n">skims</span><span class="o">.</span><span class="n">values</span><span class="p">())):</span>
             <span class="k">raise</span> <span class="n">DataError</span><span class="p">(</span><span class="s2">"pairs: orig, dest and every skim need one value per pair"</span><span class="p">)</span>
         <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">lexsort</span><span class="p">((</span><span class="n">d</span><span class="p">,</span> <span class="n">o</span><span class="p">))</span>
@@ -531,7 +510,7 @@
 <span class="sd">    file or the zones changed (``overwrite`` writes them always).</span>
 
 <span class="sd">    folder/large is a store of the OMX files' skims between the large zones the model has</span>
-<span class="sd">    zones in (``skimstore.convert_omx``, so each matrix is checked for what float32</span>
+<span class="sd">    zones in (``omx.convert_omx``, so each matrix is checked for what float32</span>
 <span class="sd">    storage changed; ``ignore`` lists name patterns to leave out). folder/small holds each</span>
 <span class="sd">    small zone's large zone (``zones`` and ``large_zones``, one of each per small zone) and</span>
 <span class="sd">    the skims of each CSV in ``pairs`` ({file: its columns}), with a row per pair of small</span>
@@ -539,7 +518,8 @@
 <span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.skimstore</span><span class="w"> </span><span class="kn">import</span> <span class="n">convert_omx</span><span class="p">,</span> <span class="n">file_records</span><span class="p">,</span> <span class="n">files_changed</span><span class="p">,</span> <span class="n">writing</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.omx</span><span class="w"> </span><span class="kn">import</span> <span class="n">convert_omx</span><span class="p">,</span> <span class="n">file_records</span><span class="p">,</span> <span class="n">files_changed</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.skimstore</span><span class="w"> </span><span class="kn">import</span> <span class="n">writing</span>
 
     <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
     <span class="n">zones</span><span class="p">,</span> <span class="n">large_zones</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">zones</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">large_zones</span><span class="p">)</span>
@@ -579,7 +559,7 @@
 
 <div class="viewcode-block" id="TwoZoneSkims">
 <a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">TwoZoneSkims</span><span class="p">(</span><span class="n">IndexedSkims</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">TwoZoneSkims</span><span class="p">(</span><span class="n">Skims</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Skims between small zones, read from skims between large zones and from pairs of</span>
 <span class="sd">    small zones. A pair's own value comes first, then the value between the two large</span>
 <span class="sd">    zones, then 0 when there is no skim of that name between large zones."""</span>
@@ -705,7 +685,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

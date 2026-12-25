@@ -9,7 +9,7 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Command line - choicegraph 0.1.0</title>
+        <title>Command line - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -524,7 +524,8 @@ points at, so an editor or terminal can jump there, and names the nearest name f
 <p>The line is the deepest key the message names (<code class="docutils literal notranslate"><span class="pre">tour_mode.nests.auto</span></code> above); a
 problem that names no key gives the file alone. Errors raised while loading a
 project (<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code>, <code class="docutils literal notranslate"><span class="pre">load()</span></code>) carry the same prefix, and the error's
-<code class="docutils literal notranslate"><span class="pre">.file</span></code> and <code class="docutils literal notranslate"><span class="pre">.line</span></code> hold it for code. When a package or a spec does not load, lint says in a note what it could not
+<code class="docutils literal notranslate"><span class="pre">.file</span></code> and <code class="docutils literal notranslate"><span class="pre">.line</span></code> hold it for code. A value of the wrong type is told the same way by every command that loads the
+file: <code class="docutils literal notranslate"><span class="pre">project.yaml:3:</span> <span class="pre">seed:</span> <span class="pre">expected</span> <span class="pre">an</span> <span class="pre">integer,</span> <span class="pre">got</span> <span class="pre">a</span> <span class="pre">string</span></code>. When a package or a spec does not load, lint says in a note what it could not
 check because of that, rather than complaining of what that file would have declared.</p>
 <p>Lint loads no data. When every <a class="reference internal" href="skims.html"><span class="std std-doc">skim store</span></a> that <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> names is
 already there, it also reads their manifests and reports skims a step reads that no
@@ -687,8 +688,8 @@ one the run was made from; pass another folder after the run to compare against 
 </div>
 <p>Says where a column comes from and which steps use it: the steps that write it and the steps that
 read it, in run order, from what each step declares it reads and writes. No data is loaded. A step
-that adds rows to a table or reads all of it is marked &quot;(the whole table)&quot;, and a step in a loop says
-so. A model writes its choices to the chooser table's column of its name. A column that no table declares and no step
+that adds rows to a table or reads all of it, and does not name the column too, is marked &quot;(the whole
+table)&quot;, and a step in a loop says so. A model writes its choices to the chooser table's column of its name. A column that no table declares and no step
 names is refused with the nearest names. <code class="docutils literal notranslate"><span class="pre">--json</span></code> prints the lists.
 In the <a class="reference internal" href="#the-interactive-page">interactive page</a>, <code class="docutils literal notranslate"><span class="pre">graph.html#trace=tours.tour_mode</span></code> opens on the
 column's table.</p>
@@ -827,8 +828,8 @@ region, so a run on a cold cache pays that inside its first steps, and so would 
 started together.</p>
 <ul class="simple">
 <li><p><strong>What it builds.</strong> The kernel of every model whose logsum has a plan, and the four small helper kernels every
-run shares (skim lookups, draws of choices and of zone samples). Models whose specs give one source share a
-kernel.</p></li>
+run shares (skim lookups, draws of choices and of zone samples), with a fifth for the pairs of small zones where
+the skims have <a class="reference internal" href="two-zone.html"><span class="std std-doc">two zone levels</span></a>. Models whose specs give one source share a kernel.</p></li>
 <li><p><strong>How.</strong> In separate processes at once: <code class="docutils literal notranslate"><span class="pre">--processes</span> <span class="pre">N</span></code>, default 4 or the number of cores if fewer.
 <code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">N</span></code> caps the processes and their threads at N.</p></li>
 <li><p><strong>The skim store first.</strong> <code class="docutils literal notranslate"><span class="pre">compile</span></code> builds the skim store if it is not built yet, as a run does, because a
@@ -929,7 +930,7 @@ and with <code class="docutils literal notranslate"><span class="pre">--verbose<
 <td><p>with <code class="docutils literal notranslate"><span class="pre">--seeds</span></code> or several scenarios: how many run at the same time (default: as many as fit the memory and the cores)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--cold</span></code></p></td>
-<td><p>start a scenario's loop from the project's own skims, as the base run did</p></td>
+<td><p>start a scenario's loop from the project's own skims and its shadow prices afresh, as the base run did</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">micro</span></code> or <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">fractional</span></code></p></td>
 <td><p>individuals, or weighted segments (a project whose steps use <code class="docutils literal notranslate"><span class="pre">as:</span></code> to make a column needs micro)</p></td>
@@ -968,7 +969,7 @@ and with <code class="docutils literal notranslate"><span class="pre">--verbose<
 <td><p>with <code class="docutils literal notranslate"><span class="pre">--from</span></code> a run's folder: carry on from the checkpoint made after that step (default: the latest checkpoint before the first step <a class="reference internal" href="#status"><code class="docutils literal notranslate"><span class="pre">status</span></code></a> calls stale)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--from</span> <span class="pre">folder</span></code></p></td>
-<td><p>carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. <code class="docutils literal notranslate"><span class="pre">--name</span></code> (or <code class="docutils literal notranslate"><span class="pre">--out</span></code>) is required and names the new run, which is written beside the old one: the checkpoint's own run is left as it was, and giving its name is refused (<code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--from</span> <span class="pre">runs/base</span> <span class="pre">--name</span> <span class="pre">base2</span></code>). From a run's folder with no <code class="docutils literal notranslate"><span class="pre">--resume-after</span></code> it runs <code class="docutils literal notranslate"><span class="pre">status</span></code> first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with <code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">all</span></code>). Refused when a file or a setting changed that a step of the checkpoint ran with</p></td>
+<td><p>carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. <code class="docutils literal notranslate"><span class="pre">--name</span></code> (or <code class="docutils literal notranslate"><span class="pre">--out</span></code>) is required and names the new run, which is written beside the old one: the checkpoint's own run is left as it was, and giving its name is refused (<code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--from</span> <span class="pre">runs/base</span> <span class="pre">--name</span> <span class="pre">base2</span></code>). From a run's folder with no <code class="docutils literal notranslate"><span class="pre">--resume-after</span></code> it runs <code class="docutils literal notranslate"><span class="pre">status</span></code> first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with <code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">all</span></code>). Refused when a file, a setting or a constant changed that a step of the checkpoint ran with</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--heartbeat</span> <span class="pre">SECONDS</span></code></p></td>
 <td><p>in a run in blocks, how often (default <code class="docutils literal notranslate"><span class="pre">heartbeat:</span></code> in local.yaml, else 120; 0: never) the run says how far it is: the blocks done, and the step and the chunk each running block is in. <a class="reference internal" href="workers-memory-chunks.html#what-a-run-in-blocks-prints-verbose-heartbeat"><span class="std std-ref">What a run in blocks prints</span></a></p></td>
@@ -1029,7 +1030,8 @@ and with <code class="docutils literal notranslate"><span class="pre">--verbose<
 <p><code class="docutils literal notranslate"><span class="pre">config/</span></code> is a copy of what the run was made from: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> (the constants resolved over the projects it extends), the input adapter and the project's own <code class="docutils literal notranslate"><span class="pre">packages/</span></code> (not <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, whose options are in <code class="docutils literal notranslate"><span class="pre">run.json</span></code>, and not extensions that ship with choicegraph, whose version <code class="docutils literal notranslate"><span class="pre">run.json</span></code> records). <code class="docutils literal notranslate"><span class="pre">Project.load(run)</span></code>, <code class="docutils literal notranslate"><span class="pre">explain</span></code> and <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> read the specs and coefficients from it, so editing the project later never changes what an old run says, and a run folder that is zipped and moved still opens: outputs and config always, <code class="docutils literal notranslate"><span class="pre">explain</span></code> when <code class="docutils literal notranslate"><span class="pre">state/</span></code> is included, <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> when the skim store is reachable (<code class="docutils literal notranslate"><span class="pre">choicegraph.load(run,</span> <span class="pre">project=PATH)</span></code> names the project folder the inputs are read from when run.json's is not there). A checkpoint has no <code class="docutils literal notranslate"><span class="pre">config/</span></code>: it is read against the live project, which is how <code class="docutils literal notranslate"><span class="pre">--from</span></code> notices an edit.</p>
 <p><code class="docutils literal notranslate"><span class="pre">run.json</span></code> is written when the run starts (<code class="docutils literal notranslate"><span class="pre">status:</span> <span class="pre">running</span></code>, the process and the time) and again when it ends:
 <code class="docutils literal notranslate"><span class="pre">finished</span></code>, <code class="docutils literal notranslate"><span class="pre">failed</span></code> (with the message) or <code class="docutils literal notranslate"><span class="pre">stopped</span></code> (Ctrl-C), with the time it took, its peak memory, the seed,
-choicegraph's version and the project's git commit. The project and the skim versions the run wrote are recorded
+choicegraph's version and the project's git commit. <code class="docutils literal notranslate"><span class="pre">finished</span></code> is written last, when every file is there, so a run
+that was killed never says so. The project and the skim versions the run wrote are recorded
 relative to the run's folder, so a run folder can be moved and opened from anywhere.</p>
 <p>A run that fails says where on stderr, and exits with 1: the step, the block or phase it ran in, and the line of the project's own Python
 when there is one. <code class="docutils literal notranslate"><span class="pre">run.json</span></code> has the same message, and the whole traceback is at the end of <code class="docutils literal notranslate"><span class="pre">run.log</span></code> (printed instead with <code class="docutils literal notranslate"><span class="pre">--no-save</span></code>):</p>
@@ -1348,7 +1350,7 @@ that reads each first. Without <code class="docutils literal notranslate"><span 
 without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
 shapes as you type, completes key names, and shows each key's description on hover.
 Model specs are matched as any YAML under a <code class="docutils literal notranslate"><span class="pre">models/</span></code> folder.</p>
-<p>The schemas come from <code class="docutils literal notranslate"><span class="pre">choicegraph/schema.py</span></code>, which <code class="docutils literal notranslate"><span class="pre">lint</span></code> checks with too, so run
+<p>The schemas come from <code class="docutils literal notranslate"><span class="pre">choicegraph/schema.py</span></code>, which <code class="docutils literal notranslate"><span class="pre">lint</span></code> and the loaders check with too, so run
 the command again after upgrading choicegraph. A schema checks the shape of a file:
 which keys a block takes and whether a value is a name, a list or a mapping. The
 loaders still check the rest, such as expressions and alternative names.</p>
@@ -1477,7 +1479,7 @@ again after an upgrade. <code class="docutils literal notranslate"><span class="
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=01f34227"></script>
+</div><script src="_static/documentation_options.js?v=a58bc63e"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

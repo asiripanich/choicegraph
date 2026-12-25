@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Inputs and constants - choicegraph 0.1.0</title>
+        <title>Inputs and constants - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -507,9 +507,9 @@ in the spec. A table is read with an index, as a parameter is:</p>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.b_fare * c.fare_factor[alt] * od.FARE</span><span class="w">        </span><span class="c1"># a table, by the alternative</span>
 </pre></div>
 </div>
-<p>Where <code class="docutils literal notranslate"><span class="pre">c.name</span></code> can be read: spec utilities, attributes, availability, filters and <code class="docutils literal notranslate"><span class="pre">prepare:</span></code>
-formulas, and the derived columns and <code class="docutils literal notranslate"><span class="pre">checks:</span></code> of <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>. A table needs a value for each key the
-data or the alternatives take; one with no value is an error that names the key.</p>
+<p>Where <code class="docutils literal notranslate"><span class="pre">c.name</span></code> can be read: spec utilities, attributes, availability, filters, the <code class="docutils literal notranslate"><span class="pre">supply:</span></code> of
+<code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> and <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> formulas, and the derived columns and <code class="docutils literal notranslate"><span class="pre">checks:</span></code> of <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>. A table needs
+a value for each key the data or the alternatives take; one with no value is an error that names the key.</p>
 <p>A constant is not an estimate. Calibration changes coefficients, never a constant, and <code class="docutils literal notranslate"><span class="pre">p.</span></code> is the
 name of a number to calibrate. A constant is read at run time from the same array as the coefficients, so a
 model with a new value does not compile its kernels again.</p>
@@ -619,7 +619,7 @@ has the whole page.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

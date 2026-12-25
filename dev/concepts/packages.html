@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Projects and packages - choicegraph 0.1.0</title>
+        <title>Projects and packages - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -659,7 +659,7 @@ writes none, and one that replaces the file writes its own.</p>
 <p>A run's folder has two parts. <code class="docutils literal notranslate"><span class="pre">outputs/</span></code> is what you open in other tools and is always kept, a folder for each package that writes some (<code class="docutils literal notranslate"><span class="pre">outputs/activitysim/</span></code>: the tables above, trip matrices and summaries; <code class="docutils literal notranslate"><span class="pre">outputs/aequilibrae/</span></code>: the road assignment), with the record of each loop and the skipped households at its top. <code class="docutils literal notranslate"><span class="pre">state/</span></code> is what choicegraph reads back: the world and the choice log (<code class="docutils literal notranslate"><span class="pre">state/world</span></code>, <code class="docutils literal notranslate"><span class="pre">state/log</span></code>), the loop's last skim versions, shadow prices and checkpoints. Delete <code class="docutils literal notranslate"><span class="pre">state/</span></code> and every output stays.</p>
 <p>By default a run also keeps the world and the choice log, which <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code>
 reads and which take most of the disk. <code class="docutils literal notranslate"><span class="pre">state:</span> <span class="pre">false</span></code> leaves them out, and that run
-can't be explained or loaded again. To decide for one run, use
+can't be explained or loaded again (a checkpoint that <code class="docutils literal notranslate"><span class="pre">--until</span></code> saves has them all the same). To decide for one run, use
 <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.state=false</span></code>. A study can then keep its base run whole and only the
 tables of its scenarios. Everything in <code class="docutils literal notranslate"><span class="pre">outputs/</span></code> is always kept.</p>
 </section>
@@ -803,7 +803,7 @@ steps can read them.</p>
 <a class="reference internal" href="../models/write-your-own-step.html"><span class="std std-doc">Write your own step</span></a> has a worked kind.</p>
 <p>An extension lists its kinds in its module's <code class="docutils literal notranslate"><span class="pre">KINDS</span></code>, each a <code class="docutils literal notranslate"><span class="pre">choicegraph.extend.Kind</span></code>.
 <code class="docutils literal notranslate"><span class="pre">run(step,</span> <span class="pre">model,</span> <span class="pre">compiled)</span></code> runs the step. A kind that reads or writes more than its spec
-says tells <code class="docutils literal notranslate"><span class="pre">graph</span></code> and <code class="docutils literal notranslate"><span class="pre">lint</span></code> so, with functions of the step's parsed spec and <code class="docutils literal notranslate"><span class="pre">with:</span></code> options:</p>
+says tells <code class="docutils literal notranslate"><span class="pre">graph</span></code> and <code class="docutils literal notranslate"><span class="pre">lint</span></code> so, with functions of the step's parsed spec and its settings:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -815,20 +815,26 @@ says tells <code class="docutils literal notranslate"><span class="pre">graph</s
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">run</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(step,</span> <span class="pre">model,</span> <span class="pre">compiled)</span></code>: the ChoiceResult to log, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for a kind that only writes columns</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">writes</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">options</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(model,</span> <span class="pre">given,</span> <span class="pre">decl)</span></code> to the step's settings, checked and with the defaults filled in, from what it has under <code class="docutils literal notranslate"><span class="pre">with:</span></code> (<code class="docutils literal notranslate"><span class="pre">given</span></code>); a <code class="docutils literal notranslate"><span class="pre">SpecError</span></code> it raises is a problem in <code class="docutils literal notranslate"><span class="pre">lint</span></code> and stops the run. <code class="docutils literal notranslate"><span class="pre">run</span></code> gets the settings as <code class="docutils literal notranslate"><span class="pre">step.options</span></code>, the functions below as <code class="docutils literal notranslate"><span class="pre">options</span></code>. A kind without it takes no <code class="docutils literal notranslate"><span class="pre">with:</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">writes</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(model,</span> <span class="pre">options)</span></code> to the names a python step lists under <code class="docutils literal notranslate"><span class="pre">writes:</span></code>: <code class="docutils literal notranslate"><span class="pre">tours.stops</span></code> for a column or a link, <code class="docutils literal notranslate"><span class="pre">tours</span></code> for new rows</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">reads</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reads</span></code></p></td>
 <td><p>the same, for what the kind reads that the spec doesn't name</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">chooses</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">chooses</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code> for a kind that works out columns and chooses nothing (default <code class="docutils literal notranslate"><span class="pre">True</span></code>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">plain</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">plain</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> for a kind that makes one plain choice per chooser, so <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> can compute utilities for it alone</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">meets</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">meets</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(model,</span> <span class="pre">options)</span></code> to the reason households meet inside the step (&quot;shadow pricing&quot;), or <code class="docutils literal notranslate"><span class="pre">None</span></code>: a run in <a class="reference internal" href="../workers-memory-chunks.html"><span class="std std-doc">blocks</span></a> runs such a step on every household together, before the blocks start. A step that calls <code class="docutils literal notranslate"><span class="pre">team.sum</span></code> or <code class="docutils literal notranslate"><span class="pre">team.gather</span></code> must say so here. Every kind gives it: <code class="docutils literal notranslate"><span class="pre">meets=never</span></code> when they never do</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">summed</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> when <code class="docutils literal notranslate"><span class="pre">run</span></code> adds up what they meet over with <code class="docutils literal notranslate"><span class="pre">step.team</span></code>, so that several processes can run the step together (default <code class="docutils literal notranslate"><span class="pre">False</span></code>: one process runs it)</p></td>
 </tr>
 </tbody>
 </table>
@@ -846,7 +852,7 @@ says tells <code class="docutils literal notranslate"><span class="pre">graph</s
 <span class="n">KINDS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"my_kind"</span><span class="p">:</span> <span class="n">Kind</span><span class="p">(</span><span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">writes</span><span class="o">=</span><span class="n">writes</span><span class="p">,</span> <span class="n">meets</span><span class="o">=</span><span class="n">never</span><span class="p">)}</span>
 </pre></div>
 </div>
-<p>A <code class="docutils literal notranslate"><span class="pre">writes</span></code> or <code class="docutils literal notranslate"><span class="pre">reads</span></code> that raises, or returns anything but <code class="docutils literal notranslate"><span class="pre">{table:</span> <span class="pre">[names]}</span></code>, is an error, and so is a kind without <code class="docutils literal notranslate"><span class="pre">meets</span></code>:
+<p>A <code class="docutils literal notranslate"><span class="pre">writes</span></code> or <code class="docutils literal notranslate"><span class="pre">reads</span></code> that raises, or returns anything but a list of names, is an error, and so is a kind without <code class="docutils literal notranslate"><span class="pre">meets</span></code>:
 <code class="docutils literal notranslate"><span class="pre">lint</span></code> reports it against the step, and a run stops with it.</p>
 <p>An extension can also add a type of spec that the core does not run. The module lists
 the classes in <code class="docutils literal notranslate"><span class="pre">SPEC_TYPES</span></code>, and a spec names one with <code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&lt;extension&gt;.&lt;type&gt;</span></code>, as
@@ -938,7 +944,7 @@ a model kind, so <code class="docutils literal notranslate"><span class="pre">ki
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

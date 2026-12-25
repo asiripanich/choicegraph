@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Write your own step - choicegraph 0.1.0</title>
+        <title>Write your own step - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -550,9 +550,7 @@ it under the entry point group <code class="docutils literal notranslate"><span 
 </div>
 <div class="literal-block-wrapper docutils container" id="id8">
 <div class="code-block-caption"><span class="caption-text">cg_av/cg_av/<strong>init</strong>.py</span><a class="headerlink" href="#id8" title="Link to this code">¶</a></div>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">KINDS</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">"target_share"</span><span class="p">:</span> <span class="n">Kind</span><span class="p">(</span><span class="n">run</span><span class="o">=</span><span class="n">target_share</span><span class="p">,</span> <span class="n">reads</span><span class="o">=</span><span class="n">reads_and_writes</span><span class="p">,</span> <span class="n">writes</span><span class="o">=</span><span class="n">reads_and_writes</span><span class="p">,</span> <span class="n">plain</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">meets</span><span class="o">=</span><span class="n">meets</span><span class="p">)</span>
-<span class="p">}</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">KINDS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"target_share"</span><span class="p">:</span> <span class="n">Kind</span><span class="p">(</span><span class="n">run</span><span class="o">=</span><span class="n">target_share</span><span class="p">,</span> <span class="n">options</span><span class="o">=</span><span class="n">options</span><span class="p">,</span> <span class="n">plain</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">meets</span><span class="o">=</span><span class="n">meets</span><span class="p">)}</span>
 </pre></div>
 </div>
 </div>
@@ -624,7 +622,7 @@ describes both.</p>
 <td><p>the table named under <code class="docutils literal notranslate"><span class="pre">reads:</span></code> is the function's argument, or <code class="docutils literal notranslate"><span class="pre">step.table(&quot;households&quot;)</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">state.add_table(...)</span></code>, or assigning a column to the frame</p></td>
-<td><p>return the columns the step <code class="docutils literal notranslate"><span class="pre">writes:</span></code>, or <code class="docutils literal notranslate"><span class="pre">step.world.add</span></code> for new rows</p></td>
+<td><p>return the columns the step <code class="docutils literal notranslate"><span class="pre">writes:</span></code>, or <code class="docutils literal notranslate"><span class="pre">step.world.add_rows</span></code> for new rows</p></td>
 </tr>
 <tr class="row-odd"><td><p>a step that totals a column for a report</p></td>
 <td><p>a summary in <code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code></p></td>
@@ -725,7 +723,7 @@ describes both.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

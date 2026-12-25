@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Run and read a project - choicegraph 0.1.0</title>
+        <title>Run and read a project - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -398,7 +398,7 @@ what stopped the run, or NotRun when it was refused before it started.</p>
 <dd><p>The saved run, opened, as <cite>choicegraph.load(folder)</cite> opens it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference internal" href="#choicegraph.core.project.Project" title="choicegraph.core.project.Project">Project</a></p>
+<dd class="field-odd"><p><a class="reference internal" href="#choicegraph.core.project.Project" title="choicegraph.core.project.Project"><em>Project</em></a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -410,14 +410,16 @@ what stopped the run, or NotRun when it was refused before it started.</p>
 <span class="sig-prename descclassname"><span class="pre">choicegraph.</span></span><span class="sig-name descname"><span class="pre">open</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">packages</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scenario</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inputs_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skims_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/project.html#open"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.open" title="Link to this definition">¶</a></dt>
 <dd><p>Load a project folder: its packages, its data and an empty log.</p>
 <p>packages: the packages to load; every one by default.
-scenario: a file of scenarios/ to apply (core.scenarios), as <cite>run --scenario</cite> does.
+scenario: a file of scenarios/ to apply (core.settings.scenarios), as <cite>run --scenario</cite> does.
 flow: which flow of run: to take, as <cite>run --flow</cite> does.
 seed: the seed of the random draws, instead of project.yaml's.
 sample: the households to use, as <cite>run --sample</cite> takes them: a number, a share (&quot;10%&quot;), ids or a file of ids.
 inputs_dir, skims_dir: the folder of the input files and of the skim stores.
 options: the project's own options, as <cite>run --option</cite> gives them; one the project does not take is an error.
-run_dir: where the steps write their files as they run. Left out, that is a temporary folder: nothing is written to
-the project until <cite>save</cite>, and runs/base stays the run it was.</p>
+run_dir: the run's own folder: the steps write their files there as they run, and <cite>save</cite> saves to it. A run that is
+there is set aside as NAME.before until this one is saved, and a folder with other files is refused. Another project
+that was opened there before runs no further and cannot be saved: give each a folder of its own. Left out, the
+steps write to a temporary folder: nothing is written to the project until <cite>save</cite>, and runs/base stays the run it was.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -510,10 +512,11 @@ and what each reads and writes. Made once; the CLI hands over the one its lint m
 <dl class="py property">
 <dt class="sig sig-object py" id="choicegraph.core.project.Project.plan">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">plan</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">RunPlan</span></span><a class="headerlink" href="#choicegraph.core.project.Project.plan" title="Link to this definition">¶</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">run:</span></code> over the loaded packages.</p>
+<dd><p><code class="docutils literal notranslate"><span class="pre">run:</span></code> over the loaded
+packages.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>The steps a run runs, in order, with the loops over them (core.runplan)</p>
+<dd class="field-odd"><p>The steps a run runs, in order, with the loops over them (core.packages.runplan)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -528,7 +531,7 @@ and what each reads and writes. Made once; the CLI hands over the one its lint m
 <dt class="sig sig-object py" id="choicegraph.core.project.Project.model">
 <span class="sig-name descname"><span class="pre">model</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'run'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/project.html#Project.model"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.project.Project.model" title="Link to this definition">¶</a></dt>
 <dd><p>Compute the utilities of one model on the tables as they stand, with nothing drawn, logged or changed
-(core.call): <cite>cg.model(&quot;tour_mode&quot;).probabilities()</cite>. Stop a run before the model with
+(core.steps.call): <cite>cg.model(&quot;tour_mode&quot;).probabilities()</cite>. Stop a run before the model with
 run_until, so it sees what the model saw.</p>
 <p>name is the model step's name.
 sample is for a destination model: &quot;all&quot; (the default) every zone, computed in chunks,
@@ -545,7 +548,7 @@ choicegraph.shadow.ShadowPrices of your own.</p>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="model.html#choicegraph.core.call.ModelCall" title="choicegraph.core.call.ModelCall">ModelCall</a></p>
+<dd class="field-even"><p><a class="reference internal" href="model.html#choicegraph.core.steps.call.ModelCall" title="choicegraph.core.steps.call.ModelCall">ModelCall</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -555,7 +558,7 @@ choicegraph.shadow.ShadowPrices of your own.</p>
 <span class="sig-name descname"><span class="pre">explain</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">top</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">where</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/project.html#Project.explain"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.project.Project.explain" title="Link to this definition">¶</a></dt>
 <dd><p>Why the choosers of a model chose what they chose: <cite>project.explain(&quot;tour_mode_choice&quot;, option=&quot;BIKE&quot;)</cite>.
 where filters as <cite>project.log.where</cite> does. Reasons the run did not keep (<cite>save: reasons:</cite>) are worked out
-now, from its tables (core.why).</p>
+now, from its tables (core.saved.why).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -564,7 +567,7 @@ now, from its tables (core.why).</p>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#choicegraph.core.log.Explanation" title="choicegraph.core.log.Explanation">Explanation</a></p>
+<dd class="field-even"><p><a class="reference internal" href="#choicegraph.core.world.log.Explanation" title="choicegraph.core.world.log.Explanation">Explanation</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -598,7 +601,7 @@ the small part (ChoiceSummary) and the rows are in project.log.</p>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>list[<a class="reference internal" href="extend.html#choicegraph.extend.ChoiceResult" title="choicegraph.core.choice.ChoiceResult"><em>ChoiceResult</em></a>]</p>
+<dd class="field-even"><p>list[<a class="reference internal" href="extend.html#choicegraph.extend.ChoiceResult" title="choicegraph.core.choices.choice.ChoiceResult"><em>ChoiceResult</em></a>]</p>
 </dd>
 </dl>
 </dd></dl>
@@ -608,8 +611,9 @@ the small part (ChoiceSummary) and the rows are in project.log.</p>
 <span class="sig-name descname"><span class="pre">checkpoint_to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">steps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'all'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keep</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'all'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/project.html#Project.checkpoint_to"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.project.Project.checkpoint_to" title="Link to this definition">¶</a></dt>
 <dd><p>Save a checkpoint into folder after each step wanted as the run goes: &quot;all&quot;, or the
 names of some steps. Each is a folder choicegraph.resume reads, and a table the step did
-not replace is linked to the checkpoint before's file, not written again (core.checkpoints).
-keep=&quot;latest&quot; leaves only the newest folder. &quot;none&quot; stops checkpointing.</p>
+not replace is linked to the checkpoint before's file, not written again (core.saved.checkpoints).
+keep=&quot;latest&quot; leaves only the newest folder. &quot;none&quot; stops checkpointing. An earlier run's checkpoints that are in
+folder already go when the first of these is written; those this run made stay.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -686,7 +690,7 @@ households). 1 where nothing was sampled.</p>
 <dt class="sig sig-object py" id="choicegraph.core.project.Project.view">
 <span class="sig-name descname"><span class="pre">view</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">derived</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">columns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">wide</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/project.html#Project.view"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.project.Project.view" title="Link to this definition">¶</a></dt>
 <dd><p>The entity, with the columns that the run's choices made.
-derived: the derived columns to work out (None: all of them); others may be there.
+derived: the derived columns to work out (None: those <cite>columns</cite> names, or all); others may be there.
 columns: the only columns to give besides the key, the links and the weight (None: every column).
 wide: narrow integers as Int64 and labels as text, as a step is handed a table; False: as stored,
 for core's own reads, which widen the rows they compute with (a chunk) and not the whole table.</p>
@@ -743,12 +747,14 @@ summaries as outputs/&lt;package&gt;/summaries/&lt;name&gt;.csv, each step's tim
 and graph.html. With save: {state: false}, the world and
 the choices are left out. Shadow prices always go in
 state/shadow_prices/&lt;model&gt;.parquet, for a later run to start from.
-reuse: what core.checkpoints keeps of the checkpoint before, so tables a step did not
+reuse: what core.saved.checkpoints keeps of the checkpoint before, so tables a step did not
 change are linked to its files and not written again.
 final: False leaves out the summaries, which a run split across
-the blocks' saves put together (core.merge).
-folder: left out, runs/&lt;name&gt; of the project. A run that is there is replaced, once this one is written.
-A finished run has the layout of core.layout (outputs/ and state/); a checkpoint, and a part of a
+the blocks' saves put together (core.parallel.merge).
+folder: left out, the run's own folder (run_dir), or runs/&lt;name&gt; of the project when it has none. A run that is
+there is replaced, once this one is written: a save that fails leaves a finished one as it was. Where none was,
+what was written stays, and can be loaded when only the summaries are missing.
+A finished run has the layout of core.world.layout (outputs/ and state/); a checkpoint, and a part of a
 run in blocks, keep world/, log/ and state/ at the top of their folder.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -791,10 +797,10 @@ run.json names, or <cite>project</cite> when another is given. To carry on from 
 <dd><p>A project that carries on from a checkpoint (run_until(name, save=folder)): finish()
 runs the rest of it, and the result equals a run that never stopped.</p>
 <p>The checkpoint stays as it was, so it can be resumed again: the choice log is copied to
-into/log and the run writes there, with its skim versions (into: a new temporary folder when
-left out), and the skim versions the checkpoint holds are read from where they were written, never deleted.
+into/state/log and the run writes there, with its skim versions. into: the run's own folder, as run_dir of
+<cite>choicegraph.open</cite>; a new temporary folder when left out.
 A change to a file that a step the checkpoint holds read (a spec, a coefficient file, a
-Python module) is refused, naming the file and the step; core.resume says what is covered.</p>
+Python module) is refused, naming the file and the step; core.saved.resume says what is covered.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -848,8 +854,8 @@ Python module) is refused, naming the file and the step; core.resume says what i
 <code class="docutils literal notranslate"><span class="pre">Explanation</span></code> says why one chooser chose what it did. See
 <a class="reference internal" href="../concepts/choice-log.html"><span class="std std-doc">The choice log</span></a>.</p>
 <dl class="py class">
-<dt class="sig sig-object py" id="choicegraph.core.log.ChoiceLog">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.log.</span></span><span class="sig-name descname"><span class="pre">ChoiceLog</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">world</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">models</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keep_iterations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/log.html#ChoiceLog"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.log.ChoiceLog" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.world.log.</span></span><span class="sig-name descname"><span class="pre">ChoiceLog</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">world</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">models</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keep_iterations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#ChoiceLog"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog" title="Link to this definition">¶</a></dt>
 <dd><p>Every choice, held in memory or streamed to Parquet as the run goes.</p>
 <p>stream_to(folder) writes each model step's choices and reasons as soon as they are
 logged, partitioned by iteration and model, and keeps none of them in memory,
@@ -860,6 +866,7 @@ only the partitions they need. A saved run has the same layout:</p>
 log/reasons/iteration=0/model=tour_mode/part.parquet
 log/models.json, log/skims.parquet</p>
 </div></blockquote>
+<p>A run in blocks has a file from each block there, block-N.parquet (_merge).</p>
 <p>The loops' iterations (loop.parquet) go to <cite>record_to</cite>, a run's outputs folder, where that is not set beside
 the choices; their final matrices (demand.parquet) always go beside the choices. Each is written only when
 the run has a loop. The rounds of each model's shadow pricing (shadow_rounds.parquet) go beside the choices
@@ -871,15 +878,15 @@ earlier iterations are kept beside the final one.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>world</strong> (<a class="reference internal" href="step.html#choicegraph.core.store.World" title="choicegraph.core.store.World"><em>World</em></a><em> | </em><em>None</em>)</p></li>
+<li><p><strong>world</strong> (<a class="reference internal" href="step.html#choicegraph.core.world.store.World" title="choicegraph.core.world.store.World"><em>World</em></a><em> | </em><em>None</em>)</p></li>
 <li><p><strong>models</strong> (<em>dict</em><em>[</em><em>str</em><em>, </em><em>ModelInfo</em><em>]</em>)</p></li>
 <li><p><strong>keep_iterations</strong> (<em>bool</em>)</p></li>
 </ul>
 </dd>
 </dl>
 <dl class="py property">
-<dt class="sig sig-object py" id="choicegraph.core.log.ChoiceLog.loops">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">loops</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></span><a class="headerlink" href="#choicegraph.core.log.ChoiceLog.loops" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog.loops">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">loops</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></span><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.loops" title="Link to this definition">¶</a></dt>
 <dd><p>demand change, total trips, the largest skim change and any
 numbers its steps reported (step.report), so a modeller sees whether it settled.</p>
 <dl class="field-list simple">
@@ -890,8 +897,8 @@ numbers its steps reported (step.report), so a modeller sees whether it settled.
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="choicegraph.core.log.ChoiceLog.shadow_rounds">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">shadow_rounds</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></span><a class="headerlink" href="#choicegraph.core.log.ChoiceLog.shadow_rounds" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog.shadow_rounds">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">shadow_rounds</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></span><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.shadow_rounds" title="Link to this definition">¶</a></dt>
 <dd><p>run, model, method, the loop iteration, round, zones_off (segment
 and zone pairs off their target by more than the tolerance), worst_gap and whether the round converged.</p>
 <dl class="field-list simple">
@@ -902,8 +909,8 @@ and zone pairs off their target by more than the tolerance), worst_gap and wheth
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="choicegraph.core.log.ChoiceLog.demand">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">demand</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></span><a class="headerlink" href="#choicegraph.core.log.ChoiceLog.demand" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog.demand">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">demand</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></span><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.demand" title="Link to this definition">¶</a></dt>
 <dd><p>name, class, period,
 origin, destination, trips (cells with trips only).</p>
 <dl class="field-list simple">
@@ -914,8 +921,8 @@ origin, destination, trips (cells with trips only).</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.log.ChoiceLog.skims_read">
-<span class="sig-name descname"><span class="pre">skims_read</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">run</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/log.html#ChoiceLog.skims_read"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.log.ChoiceLog.skims_read" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog.skims_read">
+<span class="sig-name descname"><span class="pre">skims_read</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">run</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#ChoiceLog.skims_read"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.skims_read" title="Link to this definition">¶</a></dt>
 <dd><p>What a model read as skims in a run (the record of <cite>skims</cite>), or None.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -931,8 +938,8 @@ origin, destination, trips (cells with trips only).</p>
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="choicegraph.core.log.ChoiceLog.skims">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">skims</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></span><a class="headerlink" href="#choicegraph.core.log.ChoiceLog.skims" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog.skims">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">skims</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></span><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.skims" title="Link to this definition">¶</a></dt>
 <dd><p>the store
 and its digest, so any result traces back to the exact skims it used.</p>
 <dl class="field-list simple">
@@ -943,8 +950,8 @@ and its digest, so any result traces back to the exact skims it used.</p>
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="choicegraph.core.log.ChoiceLog.frame">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">frame</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></span><a class="headerlink" href="#choicegraph.core.log.ChoiceLog.frame" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog.frame">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">frame</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></span><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.frame" title="Link to this definition">¶</a></dt>
 <dd><p>prefer
 where(model=...) or view(), which read only their partitions.</p>
 <dl class="field-list simple">
@@ -955,12 +962,17 @@ where(model=...) or view(), which read only their partitions.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.log.ChoiceLog.choices">
-<span class="sig-name descname"><span class="pre">choices</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/log.html#ChoiceLog.choices"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.log.ChoiceLog.choices" title="Link to this definition">¶</a></dt>
-<dd><p>The choices of one model (default: all), read from only its partitions.</p>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog.choices">
+<span class="sig-name descname"><span class="pre">choices</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">columns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#ChoiceLog.choices"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.choices" title="Link to this definition">¶</a></dt>
+<dd><p>The choices of one model (default: all) in one run (default: every run logged), read from only its
+partitions. columns: the only ones to read; a log of millions of choices is large as a whole.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>model</strong> (<em>str</em><em> | </em><em>None</em>)</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>model</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>run</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>columns</strong> (<em>Sequence</em><em>[</em><em>str</em><em>] </em><em>| </em><em>None</em>)</p></li>
+</ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><em>DataFrame</em></p>
@@ -969,8 +981,8 @@ where(model=...) or view(), which read only their partitions.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.log.ChoiceLog.reasons_for">
-<span class="sig-name descname"><span class="pre">reasons_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/log.html#ChoiceLog.reasons_for"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.log.ChoiceLog.reasons_for" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog.reasons_for">
+<span class="sig-name descname"><span class="pre">reasons_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#ChoiceLog.reasons_for"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.reasons_for" title="Link to this definition">¶</a></dt>
 <dd><p>The reasons of one model (default: all), read from only its partitions.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -983,8 +995,8 @@ where(model=...) or view(), which read only their partitions.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.log.ChoiceLog.count">
-<span class="sig-name descname"><span class="pre">count</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/log.html#ChoiceLog.count"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.log.ChoiceLog.count" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog.count">
+<span class="sig-name descname"><span class="pre">count</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#ChoiceLog.count"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.count" title="Link to this definition">¶</a></dt>
 <dd><p>How many choice rows the log holds, without reading them.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -994,8 +1006,8 @@ where(model=...) or view(), which read only their partitions.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.log.ChoiceLog.labelled">
-<span class="sig-name descname"><span class="pre">labelled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/log.html#ChoiceLog.labelled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.log.ChoiceLog.labelled" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog.labelled">
+<span class="sig-name descname"><span class="pre">labelled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#ChoiceLog.labelled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.labelled" title="Link to this definition">¶</a></dt>
 <dd><p>Add <cite>label</cite>: the alternative's name, or its entity key as text.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1008,8 +1020,8 @@ where(model=...) or view(), which read only their partitions.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.log.ChoiceLog.view">
-<span class="sig-name descname"><span class="pre">view</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/log.html#ChoiceLog.view"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.log.ChoiceLog.view" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog.view">
+<span class="sig-name descname"><span class="pre">view</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#ChoiceLog.view"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.view" title="Link to this definition">¶</a></dt>
 <dd><p>A model's choices as a column: key, &lt;name&gt;, prob (and weight for fractional runs).</p>
 <p>Alternatives named by whole numbers (alternatives: [0, 1, 2, 3, 4]) give
 a whole-number column, so later specs can count and compare with it.
@@ -1030,20 +1042,20 @@ chooser and option, the weight being the chooser's weight x probability.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.log.ChoiceLog.where">
-<span class="sig-name descname"><span class="pre">where</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">filters</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/log.html#ChoiceLog.where"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.log.ChoiceLog.where" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog.where">
+<span class="sig-name descname"><span class="pre">where</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">filters</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#ChoiceLog.where"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.where" title="Link to this definition">¶</a></dt>
 <dd><p>Choices filtered by log columns or chosen attributes; model= reads
 only its partitions of a streamed log.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference internal" href="#choicegraph.core.log.LogQuery" title="choicegraph.core.log.LogQuery"><em>LogQuery</em></a></p>
+<dd class="field-odd"><p><a class="reference internal" href="#choicegraph.core.world.log.LogQuery" title="choicegraph.core.world.log.LogQuery"><em>LogQuery</em></a></p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.log.ChoiceLog.load">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">record</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/log.html#ChoiceLog.load"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.log.ChoiceLog.load" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog.load">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">record</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#ChoiceLog.load"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.load" title="Link to this definition">¶</a></dt>
 <dd><p>A saved log. It reads from folder as it is queried, so only the partitions a
 query needs are read. record: where loop.parquet is (default: folder); demand.parquet is beside the choices.</p>
 <dl class="field-list simple">
@@ -1054,7 +1066,7 @@ query needs are read. record: where loop.parquet is (default: folder); demand.pa
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#choicegraph.core.log.ChoiceLog" title="choicegraph.core.log.ChoiceLog"><em>ChoiceLog</em></a></p>
+<dd class="field-even"><p><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog" title="choicegraph.core.world.log.ChoiceLog"><em>ChoiceLog</em></a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1062,23 +1074,23 @@ query needs are read. record: where loop.parquet is (default: folder); demand.pa
 </dd></dl>
 
 <dl class="py class">
-<dt class="sig sig-object py" id="choicegraph.core.log.LogQuery">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.log.</span></span><span class="sig-name descname"><span class="pre">LogQuery</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">log</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">frame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filters</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/log.html#LogQuery"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.log.LogQuery" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.LogQuery">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.world.log.</span></span><span class="sig-name descname"><span class="pre">LogQuery</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">log</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">frame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filters</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#LogQuery"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.LogQuery" title="Link to this definition">¶</a></dt>
 <dd><p>A filtered piece of the log. Filters on log columns (model, run,
 key, option), on the option's label (option=&quot;bus&quot;), or on an attribute of
 the chosen alternative entity (chosen_zone=412).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>log</strong> (<a class="reference internal" href="#choicegraph.core.log.ChoiceLog" title="choicegraph.core.log.ChoiceLog"><em>ChoiceLog</em></a>)</p></li>
+<li><p><strong>log</strong> (<a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog" title="choicegraph.core.world.log.ChoiceLog"><em>ChoiceLog</em></a>)</p></li>
 <li><p><strong>frame</strong> (<em>pl.DataFrame</em>)</p></li>
 <li><p><strong>filters</strong> (<em>dict</em>)</p></li>
 </ul>
 </dd>
 </dl>
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.log.LogQuery.count">
-<span class="sig-name descname"><span class="pre">count</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/log.html#LogQuery.count"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.log.LogQuery.count" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.LogQuery.count">
+<span class="sig-name descname"><span class="pre">count</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#LogQuery.count"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.LogQuery.count" title="Link to this definition">¶</a></dt>
 <dd><p>Weighted number of choices (in a fractional run, expected choices).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -1088,8 +1100,8 @@ the chosen alternative entity (chosen_zone=412).</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.log.LogQuery.explain">
-<span class="sig-name descname"><span class="pre">explain</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">top</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reasons</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/log.html#LogQuery.explain"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.log.LogQuery.explain" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.LogQuery.explain">
+<span class="sig-name descname"><span class="pre">explain</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">top</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reasons</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#LogQuery.explain"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.LogQuery.explain" title="Link to this definition">¶</a></dt>
 <dd><p>Why these choices were made: each utility term's mean pull toward the
 chosen option (its value there minus its expected value over all
 options), weighted by the rows' weights. reasons: worked out afterwards (Project.explain),
@@ -1102,7 +1114,7 @@ instead of those the log kept.</p>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#choicegraph.core.log.Explanation" title="choicegraph.core.log.Explanation"><em>Explanation</em></a></p>
+<dd class="field-even"><p><a class="reference internal" href="#choicegraph.core.world.log.Explanation" title="choicegraph.core.world.log.Explanation"><em>Explanation</em></a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1110,8 +1122,8 @@ instead of those the log kept.</p>
 </dd></dl>
 
 <dl class="py class">
-<dt class="sig sig-object py" id="choicegraph.core.log.Explanation">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.log.</span></span><span class="sig-name descname"><span class="pre">Explanation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'str'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terms</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'pl.DataFrame'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">count</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'float'</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/log.html#Explanation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.log.Explanation" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.log.Explanation">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.world.log.</span></span><span class="sig-name descname"><span class="pre">Explanation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'str'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terms</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'pl.DataFrame'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">count</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'float'</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#Explanation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.Explanation" title="Link to this definition">¶</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1215,28 +1227,28 @@ instead of those the log kept.</p>
 <li><a class="reference internal" href="#choicegraph.DataError"><code class="docutils literal notranslate"><span class="pre">DataError</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.NotRun"><code class="docutils literal notranslate"><span class="pre">NotRun</span></code></a></li>
 <li><a class="reference internal" href="#the-choice-log">The choice log</a><ul>
-<li><a class="reference internal" href="#choicegraph.core.log.ChoiceLog"><code class="docutils literal notranslate"><span class="pre">ChoiceLog</span></code></a><ul>
-<li><a class="reference internal" href="#choicegraph.core.log.ChoiceLog.loops"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.loops</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.log.ChoiceLog.shadow_rounds"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.shadow_rounds</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.log.ChoiceLog.demand"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.demand</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.log.ChoiceLog.skims_read"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.skims_read()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.log.ChoiceLog.skims"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.skims</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.log.ChoiceLog.frame"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.frame</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.log.ChoiceLog.choices"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.choices()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.log.ChoiceLog.reasons_for"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.reasons_for()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.log.ChoiceLog.count"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.count()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.log.ChoiceLog.labelled"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.labelled()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.log.ChoiceLog.view"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.view()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.log.ChoiceLog.where"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.where()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.log.ChoiceLog.load"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.load()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog"><code class="docutils literal notranslate"><span class="pre">ChoiceLog</span></code></a><ul>
+<li><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog.loops"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.loops</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog.shadow_rounds"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.shadow_rounds</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog.demand"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.demand</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog.skims_read"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.skims_read()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog.skims"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.skims</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog.frame"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.frame</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog.choices"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.choices()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog.reasons_for"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.reasons_for()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog.count"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.count()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog.labelled"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.labelled()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog.view"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.view()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog.where"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.where()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.ChoiceLog.load"><code class="docutils literal notranslate"><span class="pre">ChoiceLog.load()</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#choicegraph.core.log.LogQuery"><code class="docutils literal notranslate"><span class="pre">LogQuery</span></code></a><ul>
-<li><a class="reference internal" href="#choicegraph.core.log.LogQuery.count"><code class="docutils literal notranslate"><span class="pre">LogQuery.count()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.log.LogQuery.explain"><code class="docutils literal notranslate"><span class="pre">LogQuery.explain()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.LogQuery"><code class="docutils literal notranslate"><span class="pre">LogQuery</span></code></a><ul>
+<li><a class="reference internal" href="#choicegraph.core.world.log.LogQuery.count"><code class="docutils literal notranslate"><span class="pre">LogQuery.count()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.LogQuery.explain"><code class="docutils literal notranslate"><span class="pre">LogQuery.explain()</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#choicegraph.core.log.Explanation"><code class="docutils literal notranslate"><span class="pre">Explanation</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.log.Explanation"><code class="docutils literal notranslate"><span class="pre">Explanation</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -1250,7 +1262,7 @@ instead of those the log kept.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

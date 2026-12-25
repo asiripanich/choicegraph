@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Writing an extension - choicegraph 0.1.0</title>
+        <title>Writing an extension - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -374,7 +374,7 @@ importable module, and the name before the <code class="docutils literal notrans
 <p><code class="docutils literal notranslate"><span class="pre">kind:</span> <span class="pre">av.target_share</span></code> finds the installed extension <code class="docutils literal notranslate"><span class="pre">av</span></code>, imports <code class="docutils literal notranslate"><span class="pre">cg_av</span></code>, and takes <code class="docutils literal notranslate"><span class="pre">target_share</span></code> from its
 <code class="docutils literal notranslate"><span class="pre">KINDS</span></code>. <code class="docutils literal notranslate"><span class="pre">use:</span> <span class="pre">aequilibrae.assign</span></code> takes <code class="docutils literal notranslate"><span class="pre">assign</span></code> from <code class="docutils literal notranslate"><span class="pre">STEPS</span></code> the same way. choicegraph's own extensions
 (<code class="docutils literal notranslate"><span class="pre">activitysim</span></code>, <code class="docutils literal notranslate"><span class="pre">aequilibrae</span></code>) need no entry point: they are found in choicegraph's <code class="docutils literal notranslate"><span class="pre">extensions</span></code> folder.
-The search is <code class="docutils literal notranslate"><span class="pre">core/extensions.find_kind</span></code> and <code class="docutils literal notranslate"><span class="pre">find_step</span></code>: entry points first, then the built-ins.
+The search is <code class="docutils literal notranslate"><span class="pre">core.packages.extensions.find_kind</span></code> and <code class="docutils literal notranslate"><span class="pre">find_step</span></code>: entry points first, then the built-ins.
 A name that nothing registers is an error that lists what is installed.</p>
 <p>A project does not name the extension in <code class="docutils literal notranslate"><span class="pre">run:</span></code> to use a kind or a step of it. A package that an
 extension ships, with its own <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code> and models, is named in <code class="docutils literal notranslate"><span class="pre">run:</span></code> like any other.</p>
@@ -392,22 +392,28 @@ extension ships, with its own <code class="docutils literal notranslate"><span c
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">run(step,</span> <span class="pre">model,</span> <span class="pre">compiled)</span></code></p></td>
-<td><p>runs the step and returns the <code class="docutils literal notranslate"><span class="pre">ChoiceResult</span></code> to log, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for a kind that only writes columns</p></td>
+<td><p>runs the step and returns the <code class="docutils literal notranslate"><span class="pre">ChoiceResult</span></code> to log, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for a kind that only writes columns; <code class="docutils literal notranslate"><span class="pre">step.options</span></code> is the settings <code class="docutils literal notranslate"><span class="pre">options</span></code> returned</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">writes(model,</span> <span class="pre">options)</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">options(model,</span> <span class="pre">given,</span> <span class="pre">decl)</span></code></p></td>
+<td><p>the step's settings, checked and with the defaults filled in, from <code class="docutils literal notranslate"><span class="pre">given</span></code>: what the step has under <code class="docutils literal notranslate"><span class="pre">with:</span></code> and, when the step finds shadow prices, <code class="docutils literal notranslate"><span class="pre">shadow_pricing</span></code>, the block's <code class="docutils literal notranslate"><span class="pre">method:</span></code> and its settings. <code class="docutils literal notranslate"><span class="pre">decl</span></code> is what the project declares (<code class="docutils literal notranslate"><span class="pre">decl.entities</span></code>, <code class="docutils literal notranslate"><span class="pre">decl.link(&quot;tours&quot;,</span> <span class="pre">&quot;person&quot;)</span></code>). It raises <code class="docutils literal notranslate"><span class="pre">SpecError</span></code> for a setting the kind cannot take. A kind without <code class="docutils literal notranslate"><span class="pre">options</span></code> takes no settings</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">writes(model,</span> <span class="pre">options)</span></code></p></td>
 <td><p>what the kind writes besides its choice, as a python step lists it under <code class="docutils literal notranslate"><span class="pre">writes:</span></code> (<code class="docutils literal notranslate"><span class="pre">[&quot;trips&quot;,</span> <span class="pre">&quot;tours.stops&quot;]</span></code>: new rows of trips, and one column of tours); lint checks the names, and the graph shows them</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">reads(model,</span> <span class="pre">options)</span></code></p></td>
-<td><p>the same, for what the kind reads that the spec does not name</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reads(model,</span> <span class="pre">options)</span></code></p></td>
+<td><p>the same, for what the kind reads that the spec does not name; lint reports a column here that a setting names and no table has</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">chooses</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">chooses</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code> for a kind that works out columns and chooses nothing (default <code class="docutils literal notranslate"><span class="pre">True</span></code>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">plain</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">plain</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> when the kind makes one plain choice for each chooser, so <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> can compute utilities for it alone</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">meets(model,</span> <span class="pre">options)</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">meets(model,</span> <span class="pre">options)</span></code></p></td>
 <td><p>required: the reason households meet inside the step (<code class="docutils literal notranslate"><span class="pre">&quot;a</span> <span class="pre">target</span> <span class="pre">share</span> <span class="pre">of</span> <span class="pre">all</span> <span class="pre">households&quot;</span></code>), or <code class="docutils literal notranslate"><span class="pre">None</span></code>; <code class="docutils literal notranslate"><span class="pre">meets=never</span></code> (from the same module) for a kind where they never do. A run in blocks runs such a step in the shared phase, on every household together, and everything before it</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">summed</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> when <code class="docutils literal notranslate"><span class="pre">run</span></code> adds up what the households meet over with <code class="docutils literal notranslate"><span class="pre">step.team</span></code> (a sum, a count for each zone), so that with <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> the shared phase runs on N processes, each with a share of the households. Without it that phase stays one process</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">call_inputs(call,</span> <span class="pre">shadow)</span></code></p></td>
 <td><p>extra arguments <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> binds the model with, for a kind that adds terms of its own, such as shadow prices</p></td>
@@ -415,14 +421,12 @@ extension ships, with its own <code class="docutils literal notranslate"><span c
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">writes</span></code>, <code class="docutils literal notranslate"><span class="pre">reads</span></code> and <code class="docutils literal notranslate"><span class="pre">meets</span></code> get the step's <code class="docutils literal notranslate"><span class="pre">with:</span></code> settings; <code class="docutils literal notranslate"><span class="pre">meets</span></code> also gets <code class="docutils literal notranslate"><span class="pre">shadow_pricing</span></code>, the block's <code class="docutils literal notranslate"><span class="pre">method:</span></code> and
-its settings, when the step finds shadow prices.
+<p><code class="docutils literal notranslate"><span class="pre">writes</span></code>, <code class="docutils literal notranslate"><span class="pre">reads</span></code> and <code class="docutils literal notranslate"><span class="pre">meets</span></code> get the settings that <code class="docutils literal notranslate"><span class="pre">options</span></code> returned, as <code class="docutils literal notranslate"><span class="pre">run</span></code> does: only <code class="docutils literal notranslate"><span class="pre">options</span></code> checks them or
+knows a default.
 A hook that raises, or returns the wrong shape, is an error naming the kind. The AV ownership kind:</p>
 <div class="literal-block-wrapper docutils container" id="id2">
 <div class="code-block-caption"><span class="caption-text">examples/own_code/cg_av/cg_av/<strong>init</strong>.py</span><a class="headerlink" href="#id2" title="Link to this code">¶</a></div>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">KINDS</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">"target_share"</span><span class="p">:</span> <span class="n">Kind</span><span class="p">(</span><span class="n">run</span><span class="o">=</span><span class="n">target_share</span><span class="p">,</span> <span class="n">reads</span><span class="o">=</span><span class="n">reads_and_writes</span><span class="p">,</span> <span class="n">writes</span><span class="o">=</span><span class="n">reads_and_writes</span><span class="p">,</span> <span class="n">plain</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">meets</span><span class="o">=</span><span class="n">meets</span><span class="p">)</span>
-<span class="p">}</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">KINDS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"target_share"</span><span class="p">:</span> <span class="n">Kind</span><span class="p">(</span><span class="n">run</span><span class="o">=</span><span class="n">target_share</span><span class="p">,</span> <span class="n">options</span><span class="o">=</span><span class="n">options</span><span class="p">,</span> <span class="n">plain</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">meets</span><span class="o">=</span><span class="n">meets</span><span class="p">)}</span>
 </pre></div>
 </div>
 </div>
@@ -436,9 +440,13 @@ utilities and keep a probability gap and a weight for every chooser, a bisection
 <code class="docutils literal notranslate"><span class="pre">prepared.run(compiled.with_coefficients(...))</span></code> to choose once.</p></li>
 <li><p><strong>Choose with the run's draws.</strong> <code class="docutils literal notranslate"><span class="pre">prepared.run</span></code> draws with the run's own seed and the chooser's key, so the
 same households choose the same way in one piece and in blocks.</p></li>
-<li><p><strong>Say what meets.</strong> A kind that adds up over all households (<code class="docutils literal notranslate"><span class="pre">team.sum</span></code>, a share, capacity) gives a <code class="docutils literal notranslate"><span class="pre">meets</span></code> that returns the reason. Leaving <code class="docutils literal notranslate"><span class="pre">meets</span></code> out is an error, because a run in blocks would choose wrongly.</p></li>
-<li><p><strong>Refuse a bad setting with <code class="docutils literal notranslate"><span class="pre">SpecError</span></code></strong>, naming the step. <code class="docutils literal notranslate"><span class="pre">target_share</span></code> checks <code class="docutils literal notranslate"><span class="pre">with:</span></code> and the spec in
-<code class="docutils literal notranslate"><span class="pre">_options</span></code>, and lint calls it through <code class="docutils literal notranslate"><span class="pre">reads</span></code> and <code class="docutils literal notranslate"><span class="pre">writes</span></code>, so a mistake shows before a run.</p></li>
+<li><p><strong>Keep derived columns true.</strong> A kind that sets a column of rows it holds and writes them only at the end passes the
+rows through <code class="docutils literal notranslate"><span class="pre">step.rederive(table,</span> <span class="pre">columns,</span> <span class="pre">changed,</span> <span class="pre">where)</span></code>, which works out again the derived columns that read it.</p></li>
+<li><p><strong>Store what comes with the choice</strong> (a logsum) with <code class="docutils literal notranslate"><span class="pre">step.keep_columns(model,</span> <span class="pre">keys,</span> <span class="pre">values)</span></code>, and put the rounds of
+shadow prices in the run log with <code class="docutils literal notranslate"><span class="pre">step.record_shadow(model,</span> <span class="pre">method,</span> <span class="pre">rounds)</span></code>. Inside a loop
+<code class="docutils literal notranslate"><span class="pre">step.iteration_before(model)</span></code> is what the model chose in the pass before, or <code class="docutils literal notranslate"><span class="pre">None</span></code>, for prices to start from.</p></li>
+<li><p><strong>Say what meets.</strong> A kind that adds up over all households (<code class="docutils literal notranslate"><span class="pre">step.team.sum</span></code>, a share, capacity) gives a <code class="docutils literal notranslate"><span class="pre">meets</span></code> that returns the reason, and <code class="docutils literal notranslate"><span class="pre">summed=True</span></code> when <code class="docutils literal notranslate"><span class="pre">step.team</span></code> does all the adding up. Leaving <code class="docutils literal notranslate"><span class="pre">meets</span></code> out is an error, because a run in blocks would choose wrongly.</p></li>
+<li><p><strong>Refuse a bad setting in <code class="docutils literal notranslate"><span class="pre">options</span></code></strong>, with a <code class="docutils literal notranslate"><span class="pre">SpecError</span></code> that starts at the setting (<code class="docutils literal notranslate"><span class="pre">target:</span> <span class="pre">is</span> <span class="pre">a</span> <span class="pre">share</span> <span class="pre">from</span> <span class="pre">0</span> <span class="pre">to</span> <span class="pre">1,</span> <span class="pre">not</span> <span class="pre">10</span></code>): lint reports it, and a run stops with it before the step does anything. choicegraph puts the model and the kind in front.</p></li>
 </ul>
 <p><a class="reference internal" href="index.html"><span class="std std-doc">Developer guide: kinds</span></a> has every call on <code class="docutils literal notranslate"><span class="pre">step</span></code> that binds a model.</p>
 </section>
@@ -470,10 +478,22 @@ road assignment. It runs as a Python step:</p>
 <td><p>one line for lint and the graph</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">join</span></code></p></td>
-<td><p>for a step that writes files for the households it runs on: a run in blocks runs the step in every block and calls <code class="docutils literal notranslate"><span class="pre">join(options,</span> <span class="pre">saves,</span> <span class="pre">folder,</span> <span class="pre">partitioned,</span> <span class="pre">package)</span></code> in the combine phase to make the blocks' files the run's</p></td>
+<td><p>for a step that writes files (to <code class="docutils literal notranslate"><span class="pre">step.outputs</span></code>) for the households it runs on: a run in blocks runs the step in every block and calls <code class="docutils literal notranslate"><span class="pre">join(options,</span> <span class="pre">saves,</span> <span class="pre">folder,</span> <span class="pre">partitioned,</span> <span class="pre">package)</span></code> in the combine phase to make the blocks' files the run's</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">check(options,</span> <span class="pre">decl,</span> <span class="pre">known,</span> <span class="pre">models)</span></code></p></td>
-<td><p>what lint reports about the names in the settings</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">check(options,</span> <span class="pre">decl,</span> <span class="pre">known)</span></code></p></td>
+<td><p>what lint reports about the names in the settings; <code class="docutils literal notranslate"><span class="pre">known(table)</span></code> is the columns the table has</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">skims(options)</span></code></p></td>
+<td><p>what it lists under <code class="docutils literal notranslate"><span class="pre">skims:</span></code>, the skims it reads through <code class="docutils literal notranslate"><span class="pre">step.skims</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">meets(options)</span></code></p></td>
+<td><p>the reason households meet inside the step (<code class="docutils literal notranslate"><span class="pre">&quot;a</span> <span class="pre">mean</span> <span class="pre">of</span> <span class="pre">all</span> <span class="pre">vehicles&quot;</span></code>), or <code class="docutils literal notranslate"><span class="pre">None</span></code>, as a kind's <code class="docutils literal notranslate"><span class="pre">meets</span></code> does. Give it when the step works out a mean, a share or a total over households, persons, tours or trips: a run in blocks runs a step without it once in every block, on that block's households alone, and nothing says that the answer is another one</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">summed</span></code></p></td>
+<td><p>as a kind's: <code class="docutils literal notranslate"><span class="pre">True</span></code> when <code class="docutils literal notranslate"><span class="pre">run</span></code> adds up its mean, share or total with <code class="docutils literal notranslate"><span class="pre">step.team.sum</span></code>, so that several processes can run it together</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">rest</span></code></p></td>
+<td><p>the name of the setting that the file's other keys make up, for a step whose settings are mostly one list: <code class="docutils literal notranslate"><span class="pre">write_tables.yaml</span></code> is its <code class="docutils literal notranslate"><span class="pre">tables</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -482,7 +502,7 @@ road assignment. It runs as a Python step:</p>
 <div class="code-block-caption"><span class="caption-text">choicegraph/extensions/aequilibrae/steps.py</span><a class="headerlink" href="#id3" title="Link to this code">¶</a></div>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">STEPS</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"assign"</span><span class="p">:</span> <span class="n">ExtensionStep</span><span class="p">(</span>
-        <span class="n">assign_roads</span><span class="p">,</span>
+        <span class="n">roads</span><span class="o">.</span><span class="n">assign_roads</span><span class="p">,</span>
         <span class="n">_settings</span><span class="p">(</span><span class="kc">True</span><span class="p">),</span>
         <span class="n">_reads</span><span class="p">,</span>
         <span class="n">_writes</span><span class="p">,</span>
@@ -490,14 +510,14 @@ road assignment. It runs as a Python step:</p>
         <span class="s2">"(and, with transit:, the transit skims on those roads)"</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="s2">"free_flow"</span><span class="p">:</span> <span class="n">ExtensionStep</span><span class="p">(</span>
-        <span class="n">assign_roads</span><span class="p">,</span>
+        <span class="n">roads</span><span class="o">.</span><span class="n">assign_roads</span><span class="p">,</span>
         <span class="n">_settings</span><span class="p">(</span><span class="kc">False</span><span class="p">),</span>
         <span class="n">_reads</span><span class="p">,</span>
         <span class="n">_writes</span><span class="p">,</span>
         <span class="s2">"skims of the empty roads, so that every model reads skims of one network"</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="s2">"transit_assign"</span><span class="p">:</span> <span class="n">ExtensionStep</span><span class="p">(</span>
-        <span class="n">assign_transit</span><span class="p">,</span>
+        <span class="n">transit</span><span class="o">.</span><span class="n">assign_transit</span><span class="p">,</span>
         <span class="n">_transit_settings</span><span class="p">,</span>
         <span class="n">_transit_reads</span><span class="p">,</span>
         <span class="k">lambda</span> <span class="n">opts</span><span class="p">:</span> <span class="p">[],</span>
@@ -508,9 +528,9 @@ road assignment. It runs as a Python step:</p>
 </div>
 </div>
 <p>A project lists it by name, <code class="docutils literal notranslate"><span class="pre">assign</span></code> in a package called <code class="docutils literal notranslate"><span class="pre">aequilibrae</span></code>, with its settings under <code class="docutils literal notranslate"><span class="pre">with:</span></code> in
-<code class="docutils literal notranslate"><span class="pre">models/assign.yaml</span></code>; in a package of another name the file says <code class="docutils literal notranslate"><span class="pre">use:</span> <span class="pre">aequilibrae.assign</span></code> too. A step whose settings are
-mostly one list can name it in <code class="docutils literal notranslate"><span class="pre">rest</span></code>: the file's other keys are then that setting, as <code class="docutils literal notranslate"><span class="pre">write_tables.yaml</span></code> is its
-<code class="docutils literal notranslate"><span class="pre">tables</span></code>. The step takes <code class="docutils literal notranslate"><span class="pre">with:</span></code> and <code class="docutils literal notranslate"><span class="pre">description:</span></code> and nothing else: what it reads and writes comes from <code class="docutils literal notranslate"><span class="pre">reads(options)</span></code> and <code class="docutils literal notranslate"><span class="pre">writes(options)</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">models/assign.yaml</span></code>; in a package of another name the file says <code class="docutils literal notranslate"><span class="pre">use:</span> <span class="pre">aequilibrae.assign</span></code> too. The step takes <code class="docutils literal notranslate"><span class="pre">with:</span></code> and
+<code class="docutils literal notranslate"><span class="pre">description:</span></code> and nothing else: what it reads and writes comes from <code class="docutils literal notranslate"><span class="pre">reads(options)</span></code>, <code class="docutils literal notranslate"><span class="pre">writes(options)</span></code> and
+<code class="docutils literal notranslate"><span class="pre">skims(options)</span></code>.</p>
 </section>
 <section id="a-spec-type-spec-types">
 <span id="a-spec-type-spec_types"></span><h2>A spec type: <code class="docutils literal notranslate"><span class="pre">SPEC_TYPES</span></code><a class="headerlink" href="#a-spec-type-spec-types" title="Link to this heading">¶</a></h2>
@@ -604,7 +624,7 @@ development dependency (a path source in <code class="docutils literal notransla
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

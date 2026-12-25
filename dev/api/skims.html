@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Skim store - choicegraph 0.1.0</title>
+        <title>Skim store - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -324,7 +324,7 @@
 <h1>Skim store<a class="headerlink" href="#skim-store" title="Link to this heading">¶</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="choicegraph.skimstore.SkimStore">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.skimstore.</span></span><span class="sig-name descname"><span class="pre">SkimStore</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">access</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'normal'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefetch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'declared'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.skimstore.</span></span><span class="sig-name descname"><span class="pre">SkimStore</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefetch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'declared'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore" title="Link to this definition">¶</a></dt>
 <dd><p>Lazy, read-only, shareable skims. Drop-in for <code class="docutils literal notranslate"><span class="pre">Skims</span></code> in a DataContext.</p>
 <p>Nothing is read when the store opens. <code class="docutils literal notranslate"><span class="pre">matrix()</span></code> maps the file the first
 time it is asked for; <code class="docutils literal notranslate"><span class="pre">lookup()</span></code> then touches only the pages holding the
@@ -334,7 +334,6 @@ in the operating system's page cache.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>folder</strong> (<em>str</em><em> | </em><em>Path</em>)</p></li>
-<li><p><strong>access</strong> (<em>str</em>)</p></li>
 <li><p><strong>prefetch</strong> (<em>str</em>)</p></li>
 </ul>
 </dd>
@@ -385,36 +384,6 @@ that cannot be written to gives a copy held by this object instead.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><em>ndarray</em> | <em>CodedMatrix</em></p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.skimstore.SkimStore.gather">
-<span class="sig-name descname"><span class="pre">gather</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">o</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">d</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">period</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore.gather"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore.gather" title="Link to this definition">¶</a></dt>
-<dd><p>lookup() for zones given as positions (arrays of one shape).</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>name</strong> (<em>str</em>)</p></li>
-<li><p><strong>o</strong> (<em>ndarray</em>)</p></li>
-<li><p><strong>d</strong> (<em>ndarray</em>)</p></li>
-</ul>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><em>ndarray</em></p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.skimstore.SkimStore.memory_plan">
-<span class="sig-name descname"><span class="pre">memory_plan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">periods</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore.memory_plan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore.memory_plan" title="Link to this definition">¶</a></dt>
-<dd><p>Bytes the run may touch. Shared by all processes on the machine,
-held in the page cache (not counted against each process).</p>
-<dl class="field-list simple">
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>dict</p>
 </dd>
 </dl>
 </dd></dl>
@@ -482,8 +451,8 @@ Returns seconds taken.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.skimstore.SkimStore.release">
 <span class="sig-name descname"><span class="pre">release</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore.release"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore.release" title="Link to this definition">¶</a></dt>
-<dd><p>Drop the matrices and close the map (pages stay in the shared cache for other processes).
-A view still held elsewhere keeps the map open until it is let go.</p>
+<dd><p>Drop the matrices and close the map, for a skim version whose files are about to be deleted: a matrix asked
+for afterwards is an error that says so. One still held elsewhere keeps the map open until it is let go.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>None</p>
@@ -493,7 +462,7 @@ A view still held elsewhere keeps the map open until it is let go.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.skimstore.SkimStore.open">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">open</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">local_copy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">access</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'normal'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefetch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'declared'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore.open"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore.open" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">open</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">local_copy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefetch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'declared'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore.open"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore.open" title="Link to this definition">¶</a></dt>
 <dd><p>Open a store. With <code class="docutils literal notranslate"><span class="pre">local_copy</span></code>, first sync it to that folder (a
 local disk) and open the copy: the right thing when the store sits on
 a network drive, since every process on the machine then shares one
@@ -503,7 +472,6 @@ local copy instead of pulling pages across the network.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>folder</strong> (<em>str</em><em> | </em><em>Path</em>)</p></li>
 <li><p><strong>local_copy</strong> (<em>str</em><em> | </em><em>Path</em><em> | </em><em>None</em>)</p></li>
-<li><p><strong>access</strong> (<em>str</em>)</p></li>
 <li><p><strong>prefetch</strong> (<em>str</em>)</p></li>
 </ul>
 </dd>
@@ -517,7 +485,7 @@ local copy instead of pulling pages across the network.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="choicegraph.skimstore.SkimStoreWriter">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.skimstore.</span></span><span class="sig-name descname"><span class="pre">SkimStoreWriter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zone_ids</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'float32'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overwrite</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStoreWriter"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStoreWriter" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.skimstore.</span></span><span class="sig-name descname"><span class="pre">SkimStoreWriter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zone_ids</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overwrite</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStoreWriter"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStoreWriter" title="Link to this definition">¶</a></dt>
 <dd><p>Write a store one matrix at a time (never holds more than one in memory).</p>
 <dl class="simple">
 <dt>with SkimStoreWriter(&quot;skims/2026_base&quot;, zone_ids) as w:</dt><dd><p>w.add(&quot;CAR_TIME&quot;, &quot;AM&quot;, array)</p>
@@ -527,6 +495,8 @@ local copy instead of pulling pages across the network.</p>
 recoded there by <code class="docutils literal notranslate"><span class="pre">encode</span></code>); <code class="docutils literal notranslate"><span class="pre">close()</span></code> packs them one by one into <code class="docutils literal notranslate"><span class="pre">skims.bin</span></code>, deleting
 each scratch file once it is in, then writes the manifest. The store is valid only when the
 manifest exists. Disk use peaks at the scratch matrices plus the pack, as the loose files did.</p>
+<p>A pickled copy of a writer adds matrices to the same store from another process: it gives back
+its <cite>entries</cite>, which the writer that closes the store adds to its own.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -576,25 +546,25 @@ Numba compiles for the types of its arrays, is the same for every pair of period
 </dd></dl>
 
 <dl class="py function">
-<dt class="sig sig-object py" id="choicegraph.skimstore.convert_omx">
-<span class="sig-prename descclassname"><span class="pre">choicegraph.skimstore.</span></span><span class="sig-name descname"><span class="pre">convert_omx</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">omx_paths</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'float32'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sep</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'__'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mapping</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">include</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zones</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overwrite</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">check_precision</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">codes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'exact'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#convert_omx"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.convert_omx" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.omx.convert_omx">
+<span class="sig-prename descclassname"><span class="pre">choicegraph.omx.</span></span><span class="sig-name descname"><span class="pre">convert_omx</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">omx_paths</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">mapping</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">include</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zones</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overwrite</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">codes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'exact'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/omx.html#convert_omx"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.omx.convert_omx" title="Link to this definition">¶</a></dt>
 <dd><p>One-off conversion of one or more OMX files to a skim store.</p>
 <ul class="simple">
-<li><p>Matrix names are split on <code class="docutils literal notranslate"><span class="pre">sep</span></code> into (name, period), ActivitySim style:
+<li><p>Matrix names are split on <code class="docutils literal notranslate"><span class="pre">__</span></code> into (name, period), ActivitySim style:
 <code class="docutils literal notranslate"><span class="pre">CAR_TIME__AM</span></code> -&gt; (&quot;CAR_TIME&quot;, &quot;AM&quot;); <code class="docutils literal notranslate"><span class="pre">DIST</span></code> -&gt; (&quot;DIST&quot;, &quot;ALL&quot;).
 <code class="docutils literal notranslate"><span class="pre">rename</span></code> maps original OMX names to new full names first.</p></li>
 <li><p>Zone ids come from the OMX mapping (<code class="docutils literal notranslate"><span class="pre">mapping</span></code> names it if there are
 several; with none, zones are numbered 1..Z and the manifest says so).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">exclude</span></code> is a pattern (<code class="docutils literal notranslate"><span class="pre">BIKE__*</span></code>) or a list of them: matrices whose names match one
-are left out, and <code class="docutils literal notranslate"><span class="pre">include</span></code> the names of the only ones to take. <code class="docutils literal notranslate"><span class="pre">zones</span></code> keeps only those zone ids, in that order (every one must
-be in the file); then a matrix is read whole, one at a time, to pick them from.</p></li>
+are left out, and <code class="docutils literal notranslate"><span class="pre">include</span></code> the names of the only ones to take. <code class="docutils literal notranslate"><span class="pre">zones</span></code> keeps only those
+zone ids, in that order (every one must be in the file); then a matrix is read whole, one at
+a time, to pick them from.</p></li>
 <li><p>Reads each matrix straight into its float32 file: memory use stays at a
 few MB whatever the file size (with <code class="docutils literal notranslate"><span class="pre">zones</span></code>: one matrix of the file).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">codes=&quot;exact&quot;</span></code> keeps the matrices of a skim (all its periods) as integer codes and a
 table of each one's values when none has more than 65,536 distinct values
 (<code class="docutils literal notranslate"><span class="pre">SkimStoreWriter.encode</span></code>); every cell reads back the same float32. This is done once
-every matrix is written (the store holds them all as float32 meanwhile). <code class="docutils literal notranslate"><span class="pre">codes=&quot;off&quot;</span></code>
-keeps every matrix float32.</p></li>
+a skim's matrices are all written as float32. <code class="docutils literal notranslate"><span class="pre">codes=&quot;off&quot;</span></code> keeps every matrix float32.</p></li>
 <li><p>Records, per matrix, the largest change float32 storage made, so a
 modeller can see that nothing important was lost.</p></li>
 <li><p>Converts a skim (all its periods) at a time, <code class="docutils literal notranslate"><span class="pre">workers</span></code> skims at once in separate
@@ -607,12 +577,9 @@ holds a few matrices at a time. <code class="docutils literal notranslate"><span
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>folder</strong> (<em>str</em><em> | </em><em>Path</em>)</p></li>
-<li><p><strong>dtype</strong> (<em>str</em>)</p></li>
-<li><p><strong>sep</strong> (<em>str</em>)</p></li>
 <li><p><strong>mapping</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>rename</strong> (<em>dict</em><em>[</em><em>str</em><em>, </em><em>str</em><em>] </em><em>| </em><em>None</em>)</p></li>
 <li><p><strong>overwrite</strong> (<em>bool</em>)</p></li>
-<li><p><strong>check_precision</strong> (<em>bool</em>)</p></li>
 <li><p><strong>codes</strong> (<em>str</em>)</p></li>
 <li><p><strong>workers</strong> (<em>int</em><em> | </em><em>None</em>)</p></li>
 </ul>
@@ -624,8 +591,8 @@ holds a few matrices at a time. <code class="docutils literal notranslate"><span
 </dd></dl>
 
 <dl class="py function">
-<dt class="sig sig-object py" id="choicegraph.skimstore.export_omx">
-<span class="sig-prename descclassname"><span class="pre">choicegraph.skimstore.</span></span><span class="sig-name descname"><span class="pre">export_omx</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sep</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'__'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mapping</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compression</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#export_omx"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.export_omx" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.omx.export_omx">
+<span class="sig-prename descclassname"><span class="pre">choicegraph.omx.</span></span><span class="sig-name descname"><span class="pre">export_omx</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">mapping</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/omx.html#export_omx"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.omx.export_omx" title="Link to this definition">¶</a></dt>
 <dd><p>Write a store back to a standard OMX file (chunked, gzip) for tools
 that still need OMX: Cube, Emme, TransCAD, ActivitySim, viewers.</p>
 <dl class="field-list simple">
@@ -633,10 +600,7 @@ that still need OMX: Cube, Emme, TransCAD, ActivitySim, viewers.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>store</strong> (<a class="reference internal" href="#choicegraph.skimstore.SkimStore" title="choicegraph.skimstore.SkimStore"><em>SkimStore</em></a><em> | </em><em>str</em><em> | </em><em>Path</em>)</p></li>
 <li><p><strong>path</strong> (<em>str</em><em> | </em><em>Path</em>)</p></li>
-<li><p><strong>sep</strong> (<em>str</em>)</p></li>
 <li><p><strong>mapping</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
-<li><p><strong>compression</strong> (<em>int</em><em> | </em><em>None</em>)</p></li>
-<li><p><strong>dtype</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -721,7 +685,7 @@ between large zones (twozone.TwoZoneSkims).</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.twozone.TwoZoneSkims.gather">
 <span class="sig-name descname"><span class="pre">gather</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">o</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">d</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">period</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/twozone.html#TwoZoneSkims.gather"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.twozone.TwoZoneSkims.gather" title="Link to this definition">¶</a></dt>
-<dd><p>lookup() for zones given as positions (arrays of one shape).</p>
+<dd><p>lookup() for zones given as positions.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -851,8 +815,6 @@ order. A NaN is a pair that skim lacks.</p>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.coding"><code class="docutils literal notranslate"><span class="pre">SkimStore.coding</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.matrix"><code class="docutils literal notranslate"><span class="pre">SkimStore.matrix()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.transposed"><code class="docutils literal notranslate"><span class="pre">SkimStore.transposed()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.gather"><code class="docutils literal notranslate"><span class="pre">SkimStore.gather()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.memory_plan"><code class="docutils literal notranslate"><span class="pre">SkimStore.memory_plan()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.prefetch"><code class="docutils literal notranslate"><span class="pre">SkimStore.prefetch()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.warm"><code class="docutils literal notranslate"><span class="pre">SkimStore.warm()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.serves"><code class="docutils literal notranslate"><span class="pre">SkimStore.serves()</span></code></a></li>
@@ -866,8 +828,8 @@ order. A NaN is a pair that skim lacks.</p>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStoreWriter.encode"><code class="docutils literal notranslate"><span class="pre">SkimStoreWriter.encode()</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#choicegraph.skimstore.convert_omx"><code class="docutils literal notranslate"><span class="pre">convert_omx()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.skimstore.export_omx"><code class="docutils literal notranslate"><span class="pre">export_omx()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.omx.convert_omx"><code class="docutils literal notranslate"><span class="pre">convert_omx()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.omx.export_omx"><code class="docutils literal notranslate"><span class="pre">export_omx()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.sync_store"><code class="docutils literal notranslate"><span class="pre">sync_store()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.store_digest"><code class="docutils literal notranslate"><span class="pre">store_digest()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims</span></code></a><ul>
@@ -892,7 +854,7 @@ order. A NaN is a pair that skim lacks.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

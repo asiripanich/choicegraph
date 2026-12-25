@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Python steps - choicegraph 0.1.0</title>
+        <title>Python steps - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -450,8 +450,7 @@ measures, the function takes a <code class="docutils literal notranslate"><span 
     <span class="n">persons</span> <span class="o">=</span> <span class="n">step</span><span class="o">.</span><span class="n">table</span><span class="p">(</span><span class="s2">"persons"</span><span class="p">)</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"worker"</span><span class="p">))</span>
     <span class="n">keys</span> <span class="o">=</span> <span class="n">step</span><span class="o">.</span><span class="n">new_keys</span><span class="p">(</span><span class="s2">"tours"</span><span class="p">,</span> <span class="n">persons</span><span class="p">[</span><span class="s2">"person_id"</span><span class="p">])</span>
     <span class="n">tours</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"tour_id"</span><span class="p">:</span> <span class="n">keys</span><span class="p">,</span> <span class="s2">"purpose"</span><span class="p">:</span> <span class="s2">"work"</span><span class="p">,</span> <span class="s2">"weight"</span><span class="p">:</span> <span class="n">persons</span><span class="p">[</span><span class="s2">"weight"</span><span class="p">]})</span>
-    <span class="n">step</span><span class="o">.</span><span class="n">world</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"tours"</span><span class="p">,</span> <span class="n">tours</span><span class="p">)</span>
-    <span class="n">step</span><span class="o">.</span><span class="n">world</span><span class="o">.</span><span class="n">link</span><span class="p">(</span><span class="s2">"tours.person"</span><span class="p">,</span> <span class="n">keys</span><span class="p">,</span> <span class="n">persons</span><span class="p">[</span><span class="s2">"person_id"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())</span>
+    <span class="n">step</span><span class="o">.</span><span class="n">world</span><span class="o">.</span><span class="n">add_rows</span><span class="p">(</span><span class="s2">"tours"</span><span class="p">,</span> <span class="n">tours</span><span class="p">,</span> <span class="p">{</span><span class="s2">"person"</span><span class="p">:</span> <span class="n">persons</span><span class="p">[</span><span class="s2">"person_id"</span><span class="p">]})</span>
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -465,8 +464,14 @@ measures, the function takes a <code class="docutils literal notranslate"><span 
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.table(name)</span></code></p></td>
 <td><p>the entity as it stands, with derived columns</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.world.add</span> <span class="pre">/</span> <span class="pre">update</span> <span class="pre">/</span> <span class="pre">remove</span></code></p></td>
-<td><p>add rows, set columns of rows (rows keep their places), or remove rows and the links to them</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.table(name,</span> <span class="pre">columns)</span></code></p></td>
+<td><p>the same with only these columns, the key, the links and the weight; no other derived column is worked out, which saves time and memory on a large table</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.world.add_rows(name,</span> <span class="pre">rows,</span> <span class="pre">links)</span></code></p></td>
+<td><p>add rows, and link each one: <code class="docutils literal notranslate"><span class="pre">links</span></code> has a key for each row (null for none), by the link's name. A declared column that <code class="docutils literal notranslate"><span class="pre">rows</span></code> lacks starts empty, for a later step to fill</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.world.update</span> <span class="pre">/</span> <span class="pre">remove</span></code></p></td>
+<td><p>set columns of rows (rows keep their places), or remove rows and the links to them</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.world.link</span> <span class="pre">/</span> <span class="pre">unlink</span></code></p></td>
 <td><p>set or clear links, named by entity and link: <code class="docutils literal notranslate"><span class="pre">tours.person</span></code></p></td>
@@ -480,11 +485,44 @@ measures, the function takes a <code class="docutils literal notranslate"><span 
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.draw(name,</span> <span class="pre">keys)</span></code></p></td>
 <td><p>keyed random numbers, one per key</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.publish(measure,</span> <span class="pre">table)</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.attach(name,</span> <span class="pre">table)</span></code></p></td>
+<td><p>add columns to the entity for the rest of the run, matched by its key; the world does not store them. Rows the table does not have keep what the column held, so the values must be of the same sort: text in some rows and numbers in others is an error</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.publish(measure,</span> <span class="pre">table)</span></code></p></td>
 <td><p>publish a measure for other packages</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.timetable(owner,</span> <span class="pre">alternatives)</span></code></p></td>
+<td><p>the time windows that scheduling models fill, such as those of <code class="docutils literal notranslate"><span class="pre">persons</span></code> over <code class="docutils literal notranslate"><span class="pre">tdd_alts</span></code>: a step that adds or moves scheduled tours marks them there</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.log</span></code></p></td>
 <td><p>the choice log</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.key(name)</span></code></p></td>
+<td><p>the name of a table's key column</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.declarations</span></code></p></td>
+<td><p>the tables, links and constants the project declares: <code class="docutils literal notranslate"><span class="pre">step.declarations.entities[&quot;tours&quot;].attrs</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.outputs</span></code></p></td>
+<td><p>the folder for files the step writes: <code class="docutils literal notranslate"><span class="pre">outputs/&lt;package&gt;/</span></code> in the run's folder</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.options</span></code></p></td>
+<td><p>the step's settings (see <a class="reference internal" href="#options">Options</a>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.file(name)</span></code></p></td>
+<td><p>the path of a file that a setting names, from the folder of the step's own file; <code class="docutils literal notranslate"><span class="pre">None</span></code> when the package has none</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.skims</span></code></p></td>
+<td><p>the skims named under <code class="docutils literal notranslate"><span class="pre">skims:</span></code>: <code class="docutils literal notranslate"><span class="pre">step.skims.lookup(&quot;DIST&quot;,</span> <span class="pre">origins,</span> <span class="pre">destinations,</span> <span class="pre">&quot;MD&quot;)</span></code> reads one between pairs of zones</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.write_skims()</span></code></p></td>
+<td><p>a new <a class="reference internal" href="../skims.html#skim-versions"><span class="std std-ref">skim version</span></a>, which the steps after this one read</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.matrices(name)</span></code></p></td>
+<td><p>the trip matrices an <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> step summed (see <a class="reference internal" href="loops.html"><span class="std std-doc">loops</span></a>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.loop</span></code>, <code class="docutils literal notranslate"><span class="pre">step.report(...)</span></code></p></td>
+<td><p>the name of the <a class="reference internal" href="loops.html"><span class="std std-doc">loop</span></a> the step runs in (<code class="docutils literal notranslate"><span class="pre">None</span></code> outside one), and numbers for the iteration's row of <code class="docutils literal notranslate"><span class="pre">log.loops</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -510,8 +548,7 @@ up to ten million (tours, their subtours, their trips).</p></li>
 came before, so use them only for rows with no parent, such as a new household.</p>
 <p>choicegraph tells the two forms apart by the first argument's name: a table under
 <code class="docutils literal notranslate"><span class="pre">reads:</span></code> makes a table step, anything else (<code class="docutils literal notranslate"><span class="pre">step</span></code>) a step-object step.</p>
-<p><code class="docutils literal notranslate"><span class="pre">step.project</span></code> (below) reaches past <code class="docutils literal notranslate"><span class="pre">reads:</span></code> and <code class="docutils literal notranslate"><span class="pre">writes:</span></code>; it is there for steps
-that compute utilities for made-up rows, not for reading or writing this world.</p>
+<p><code class="docutils literal notranslate"><span class="pre">step.project</span></code> reaches past <code class="docutils literal notranslate"><span class="pre">reads:</span></code> and <code class="docutils literal notranslate"><span class="pre">writes:</span></code>, so do not read or write this run's tables through it.</p>
 </section>
 </section>
 <section id="options">
@@ -529,27 +566,58 @@ not in the Python:</p>
 </pre></div>
 </div>
 <p>A step that many projects share belongs in an extension, as one of its <code class="docutils literal notranslate"><span class="pre">STEPS</span></code> (<code class="docutils literal notranslate"><span class="pre">ExtensionStep</span></code>,
-<code class="docutils literal notranslate"><span class="pre">core/extensions.py</span></code>): its settings are checked when the project is linted, it says what it reads and
+<code class="docutils literal notranslate"><span class="pre">core/packages/extensions.py</span></code>): its settings are checked when the project is linted, it says what it reads and
 writes from them, and a package lists it by name, with only its <code class="docutils literal notranslate"><span class="pre">with:</span></code>. The
 activitysim extension's steps between its models (<code class="docutils literal notranslate"><span class="pre">initialize_vehicles</span></code>, the school
 escorting steps, <code class="docutils literal notranslate"><span class="pre">write_trip_matrices</span></code> and the others) are such steps.</p>
-<p>Two more calls on the project serve steps that compute utilities for made-up rows:</p>
+</section>
+<section id="steps-that-use-other-models">
+<h2>Steps that use other models<a class="headerlink" href="#steps-that-use-other-models" title="Link to this heading">¶</a></h2>
+<p>A step can run a model again for the rows it failed on, or work out the logsums of a made-up population:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>on <code class="docutils literal notranslate"><span class="pre">step.project</span></code></p></th>
+<tr class="row-odd"><th class="head"><p>on <code class="docutils literal notranslate"><span class="pre">step</span></code></p></th>
 <th class="head"><p>what it does</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sandbox()</span></code></p></td>
-<td><p>a project with the same packages, seed and skims and an empty world, to add made-up rows to and run steps on, leaving this world and its log alone</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.other_step(name,</span> <span class="pre">stream=&quot;&quot;)</span></code></p></td>
+<td><p>another model step of the project, as <code class="docutils literal notranslate"><span class="pre">(other,</span> <span class="pre">model,</span> <span class="pre">compiled)</span></code>: <code class="docutils literal notranslate"><span class="pre">other</span></code> is its own <code class="docutils literal notranslate"><span class="pre">step</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">model(model_step,</span> <span class="pre">sample=None)</span></code></p></td>
-<td><p>a call on a model step (see <a class="reference internal" href="call.html"><span class="std std-doc">calling a model</span></a>): <code class="docutils literal notranslate"><span class="pre">.logsums()</span></code> gives each chooser's logsum over the step's alternatives (<code class="docutils literal notranslate"><span class="pre">key</span></code>, <code class="docutils literal notranslate"><span class="pre">logsum</span></code>), with nothing chosen or logged; <code class="docutils literal notranslate"><span class="pre">sample</span></code> sets a destination model's sample size for the call (&quot;all&quot; for every zone)</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">other.run(model,</span> <span class="pre">compiled,</span> <span class="pre">rows)</span></code></p></td>
+<td><p>choose for these rows of the model's choosers; nothing is logged or written</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.record(result,</span> <span class="pre">name)</span></code></p></td>
+<td><p>log what was chosen under this name (with <code class="docutils literal notranslate"><span class="pre">log</span></code> under <code class="docutils literal notranslate"><span class="pre">writes:</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.sandbox()</span></code></p></td>
+<td><p>a project with the same packages, seed and skims and an empty world: add made-up rows to <code class="docutils literal notranslate"><span class="pre">sandbox.world</span></code> and call its models, leaving this run's tables and log alone</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.team</span></code></p></td>
+<td><p>the processes that share the households of a <a class="reference internal" href="../workers-memory-chunks.html"><span class="std std-doc">large run</span></a>: <code class="docutils literal notranslate"><span class="pre">step.team.sum(&quot;demand&quot;,</span> <span class="pre">array)</span></code> adds an array up over all of them, and gives it back when there is one</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.streams</span></code></p></td>
+<td><p>the run's random numbers by name: <code class="docutils literal notranslate"><span class="pre">step.streams.step(&quot;my_model&quot;).uniform(keys)</span></code>, for a model kind that draws itself</p></td>
 </tr>
 </tbody>
 </table>
+</div>
+<p>A model draws the same number for a chooser each time it runs, so a second try for the same rows needs draws of its
+own. <code class="docutils literal notranslate"><span class="pre">stream</span></code> names them:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">try_again</span><span class="p">(</span><span class="n">step</span><span class="p">):</span>
+    <span class="n">other</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">compiled</span> <span class="o">=</span> <span class="n">step</span><span class="o">.</span><span class="n">other_step</span><span class="p">(</span><span class="s2">"trip_destination"</span><span class="p">,</span> <span class="n">stream</span><span class="o">=</span><span class="s2">"retry1"</span><span class="p">)</span>
+    <span class="n">failed</span> <span class="o">=</span> <span class="n">step</span><span class="o">.</span><span class="n">table</span><span class="p">(</span><span class="s2">"trips"</span><span class="p">)</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"failed"</span><span class="p">))</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">other</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">compiled</span><span class="p">,</span> <span class="n">failed</span><span class="p">)</span>
+    <span class="n">step</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="s2">"trip_destination.retry1"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>In a sandbox, <code class="docutils literal notranslate"><span class="pre">model</span></code> makes a <a class="reference internal" href="call.html"><span class="std std-doc">call on a model</span></a>: <code class="docutils literal notranslate"><span class="pre">.logsums()</span></code> gives each chooser's logsum over the
+alternatives (<code class="docutils literal notranslate"><span class="pre">key</span></code>, <code class="docutils literal notranslate"><span class="pre">logsum</span></code>), and <code class="docutils literal notranslate"><span class="pre">sample</span></code> sets a destination model's sample size (&quot;all&quot; for every zone).</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">sandbox</span> <span class="o">=</span> <span class="n">step</span><span class="o">.</span><span class="n">sandbox</span><span class="p">()</span>
+<span class="n">sandbox</span><span class="o">.</span><span class="n">world</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"persons"</span><span class="p">,</span> <span class="n">made_up</span><span class="p">)</span>
+<span class="n">logsums</span> <span class="o">=</span> <span class="n">sandbox</span><span class="o">.</span><span class="n">model</span><span class="p">(</span><span class="s2">"workplace_location"</span><span class="p">,</span> <span class="n">sample</span><span class="o">=</span><span class="s2">"all"</span><span class="p">)</span><span class="o">.</span><span class="n">logsums</span><span class="p">()</span>
+</pre></div>
 </div>
 </section>
 </section>
@@ -617,6 +685,7 @@ escorting steps, <code class="docutils literal notranslate"><span class="pre">wr
 </ul>
 </li>
 <li><a class="reference internal" href="#options">Options</a></li>
+<li><a class="reference internal" href="#steps-that-use-other-models">Steps that use other models</a></li>
 </ul>
 </li>
 </ul>
@@ -628,7 +697,7 @@ escorting steps, <code class="docutils literal notranslate"><span class="pre">wr
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

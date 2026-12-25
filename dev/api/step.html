@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Write your own step - choicegraph 0.1.0</title>
+        <title>Write your own step - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -325,8 +325,8 @@
 <p>A Python step or a <code class="docutils literal notranslate"><span class="pre">then:</span></code> hook receives a <code class="docutils literal notranslate"><span class="pre">StepContext</span></code>. See
 <a class="reference internal" href="../models/write-your-own-step.html"><span class="std std-doc">Write your own step</span></a>.</p>
 <dl class="py class">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.step_context.</span></span><span class="sig-name descname"><span class="pre">StepContext</span></span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.steps.step_context.</span></span><span class="sig-name descname"><span class="pre">StepContext</span></span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext" title="Link to this definition">¶</a></dt>
 <dd><p>What a python step or a <cite>then:</cite> hook gets.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -337,14 +337,16 @@
 <li><p><strong>mode</strong> (<em>str</em>)</p></li>
 <li><p><strong>contract</strong> (<em>Contract</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>whole</strong> (<em>bool</em>)</p></li>
+<li><p><strong>stream</strong> (<em>str</em>)</p></li>
 <li><p><strong>_tables</strong> (<em>dict</em>)</p></li>
 </ul>
 </dd>
 </dl>
 <dl class="py property">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.options">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">options</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#choicegraph.core.step_context.StepContext.options" title="Link to this definition">¶</a></dt>
-<dd><p>what package.yaml gives it under <code class="docutils literal notranslate"><span class="pre">with:</span></code>.</p>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.options">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">options</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.options" title="Link to this definition">¶</a></dt>
+<dd><p>what its file gives it under <code class="docutils literal notranslate"><span class="pre">with:</span></code>, checked and completed by the extension that
+ships its kind or step.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The step's own settings</p>
@@ -352,9 +354,48 @@
 </dl>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.declarations">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">declarations</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Declarations</span></span><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.declarations" title="Link to this definition">¶</a></dt>
+<dd><p><cite>step.declarations.entities[&quot;tours&quot;].attrs</cite>,
+<cite>step.declarations.link(&quot;tours&quot;, &quot;person&quot;)</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The tables, links, constants and packages the project declares</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.file">
-<span class="sig-name descname"><span class="pre">file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rel</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.file"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.file" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.key">
+<span class="sig-name descname"><span class="pre">key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.key"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.key" title="Link to this definition">¶</a></dt>
+<dd><p>The name of the table's key column.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>table</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>str</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.outputs">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">outputs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Path</span></span><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.outputs" title="Link to this definition">¶</a></dt>
+<dd><p>its package's, among the run's outputs. It is there when asked for.
+In a run in blocks, a step whose files the combine phase joins (<cite>ExtensionStep.join</cite>) writes to a folder of
+its block's own.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The folder the step writes its files in</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.file">
+<span class="sig-name descname"><span class="pre">file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rel</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.file"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.file" title="Link to this definition">¶</a></dt>
 <dd><p>A file the step's settings name, from the folder of the file they are in; None when the package has none.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -367,23 +408,80 @@
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.loop">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">loop</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#choicegraph.core.step_context.StepContext.loop" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.loop">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">loop</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.loop" title="Link to this definition">¶</a></dt>
 <dd><p>The name of the loop this step is running in; None outside one.</p>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.team">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">team</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Team</span></span><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.team" title="Link to this definition">¶</a></dt>
+<dd><p>The processes that run the project together, each with a share of the households. What every household
+counts in is added up over them: <cite>step.team.sum(&quot;demand by zone&quot;, demand)</cite>. The step gets the array back when it
+runs alone, so it need not ask how it runs.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.streams">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">streams</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="engine.html#choicegraph.rng.RandomStreams" title="choicegraph.rng.RandomStreams"><span class="pre">RandomStreams</span></a></span><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.streams" title="Link to this definition">¶</a></dt>
+<dd><p>step.streams.step(name).uniform(keys). A kind names its
+streams after its model; draw() is shorter for a python step.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The run's random numbers, one stream per name</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.table">
-<span class="sig-name descname"><span class="pre">table</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">small</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.table"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.table" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.other_step">
+<span class="sig-name descname"><span class="pre">other_step</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stream</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.other_step"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.other_step" title="Link to this definition">¶</a></dt>
+<dd><p>Another model step of the project, to run inside this one: its context, its model and the model compiled.
+<cite>other.run(model, compiled, rows)</cite> chooses for the rows given and logs nothing; <cite>record()</cite> logs a result, under
+a name of its own when the step itself has run. name: the step's name, or package.name.
+stream: a name for draws of their own. A step draws the same number for a chooser each time it runs, so one that
+chooses again for the same rows names them (stream=&quot;retry1&quot;), or it chooses the same.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<em>str</em>)</p></li>
+<li><p><strong>stream</strong> (<em>str</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>tuple[<a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext" title="choicegraph.core.steps.step_context.StepContext"><em>StepContext</em></a>, <em>Any</em>, <em>Any</em>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.sandbox">
+<span class="sig-name descname"><span class="pre">sandbox</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.sandbox"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.sandbox" title="Link to this definition">¶</a></dt>
+<dd><p>A project with the same packages, seed and skims and an empty world: add made-up rows to its <cite>world</cite>, then
+compute with its models (<cite>sandbox.model(name, sample=&quot;all&quot;).logsums()</cite>). This run's tables and log stay as
+they are.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="run.html#choicegraph.core.project.Project" title="choicegraph.core.project.Project">Project</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.table">
+<span class="sig-name descname"><span class="pre">table</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">columns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">small</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.table"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.table" title="Link to this definition">¶</a></dt>
 <dd><p>The entity's table. A python step or hook that reads the table gets every column; one that names
 columns (reads: [persons.age]) and a model step get the columns they read by name (describe lists
 them), with the key, the links and the weight, and no others. Integers are Int64 and labels text.
+columns: only these of them, with the key, the links and the weight. No other derived column is worked out, so
+a step that reads a large table whole and computes with a few of its columns names them here.
 small=True (core's own reads, which widen the rows they compute with): as stored, narrow integers
-and labels as Enum; a computation that reads it widens first (core.narrow).</p>
+and labels as Enum; a computation that reads it widens first (choicegraph.narrow).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>entity</strong> (<em>str</em>)</p></li>
+<li><p><strong>columns</strong> (<em>Collection</em><em>[</em><em>str</em><em>] </em><em>| </em><em>None</em>)</p></li>
 <li><p><strong>small</strong> (<em>bool</em>)</p></li>
 </ul>
 </dd>
@@ -394,11 +492,33 @@ and labels as Enum; a computation that reads it widens first (core.narrow).</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.new_keys">
-<span class="sig-name descname"><span class="pre">new_keys</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parents</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ordinals</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.new_keys"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.new_keys" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.rederive">
+<span class="sig-name descname"><span class="pre">rederive</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">columns</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">changed</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">where</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.rederive"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.rederive" title="Link to this definition">¶</a></dt>
+<dd><p>For a kind that sets columns of rows it holds and has not written them: what works out again the derived
+columns that read one of the <cite>changed</cite> columns, directly or through each other, on a frame of rows of
+<cite>entity</cite>. columns: those the frame has; <cite>where</cite> starts the message about a derived column that counts or sums
+other rows, which cannot be worked out from the frame.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>entity</strong> (<em>str</em>)</p></li>
+<li><p><strong>columns</strong> (<em>Collection</em><em>[</em><em>str</em><em>]</em>)</p></li>
+<li><p><strong>changed</strong> (<em>Collection</em><em>[</em><em>str</em><em>]</em>)</p></li>
+<li><p><strong>where</strong> (<em>str</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>Callable</em>[[<em>DataFrame</em>], <em>DataFrame</em>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.new_keys">
+<span class="sig-name descname"><span class="pre">new_keys</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parents</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ordinals</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.new_keys"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.new_keys" title="Link to this definition">¶</a></dt>
 <dd><p>Keys for new rows of <cite>entity</cite>, one per parent key (a tour's person, a trip's
 tour): the parent's key, this step's digit and the row's number under its parent
-(core.store.child_keys). A row keeps its key from run to run whatever other rows
+(core.world.store.child_keys). A row keeps its key from run to run whatever other rows
 are made, so a scenario's tours draw the random numbers the base run's did.
 ordinals: each row's number under its parent, 1 to 99; left out, rows are numbered
 in the order given.</p>
@@ -413,8 +533,8 @@ in the order given.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.prepare">
-<span class="sig-name descname"><span class="pre">prepare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rows</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.prepare"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.prepare" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.prepare">
+<span class="sig-name descname"><span class="pre">prepare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rows</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.prepare"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.prepare" title="Link to this definition">¶</a></dt>
 <dd><p>A model's chooser rows made ready to run on, for a kind that calls the model several times on the
 same rows (shadow prices, capacity rounds): the python prepare function, the related tables and the
 key indexes are made once here, and each run() or model_chunks() of the handle prepares only its
@@ -435,12 +555,13 @@ data context and the link paths read (default: the step's).</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.run">
-<span class="sig-name descname"><span class="pre">run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rows</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.run" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.run">
+<span class="sig-name descname"><span class="pre">run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rows</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.run" title="Link to this definition">¶</a></dt>
 <dd><p>Run the model on its choosers, one chunk at a time: <code class="docutils literal notranslate"><span class="pre">prepare(model,</span> <span class="pre">rows,</span> <span class="pre">table=table).run(</span>
 <span class="pre">compiled,</span> <span class="pre">**options)</span></code>. <cite>keep</cite> names chooser columns (prepare: columns too) to hand back in
 <cite>result.kept</cite> with the key, for the rows chosen for. <cite>together</cite> names a column of <cite>rows</cite> whose runs
-of equal values stay in one chunk. <cite>entity</cite>, <cite>redraw</cite>, <cite>shadow</cite> and <cite>stream</cite> are run_named's.</p>
+of equal values stay in one chunk. <cite>redraw</cite>, <cite>shadow</cite> and <cite>stream</cite> are run_prepared's. A choice among the
+rows of a table is given as their keys (<cite>result.alternatives</cite> names it), so a step can move each chooser.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -449,14 +570,14 @@ of equal values stay in one chunk. <cite>entity</cite>, <cite>redraw</cite>, <ci
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="extend.html#choicegraph.extend.ChoiceResult" title="choicegraph.core.choice.ChoiceResult"><em>ChoiceResult</em></a></p>
+<dd class="field-even"><p><a class="reference internal" href="extend.html#choicegraph.extend.ChoiceResult" title="choicegraph.core.choices.choice.ChoiceResult"><em>ChoiceResult</em></a></p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.model_chunks">
-<span class="sig-name descname"><span class="pre">model_chunks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rows</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">together</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">bind</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.model_chunks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.model_chunks" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.model_chunks">
+<span class="sig-name descname"><span class="pre">model_chunks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rows</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">together</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">bind</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.model_chunks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.model_chunks" title="Link to this definition">¶</a></dt>
 <dd><p>The model bound to the prepared choosers a chunk at a time, for a kind that binds it itself
 (rows, table and together as in run(); <cite>bound.choosers</cite> is the prepared chunk without the rows the
 spec's filter: leaves out, and <cite>keep</cite> names columns of the whole prepared chunk, filtered rows
@@ -479,10 +600,10 @@ choices are the same for any chunk size. Keep small arrays of each bound model, 
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.chunks">
-<span class="sig-name descname"><span class="pre">chunks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">together</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">bind</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.chunks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.chunks" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.chunks">
+<span class="sig-name descname"><span class="pre">chunks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">together</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">bind</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.chunks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.chunks" title="Link to this definition">¶</a></dt>
 <dd><p>The model bound to the choosers a chunk at a time, each chunk sized to fit the
-step's chunk_mb (core.choice.bound_chunks). Rows next to each other with the same
+step's chunk_mb (core.choices.chunks.bound_chunks). Rows next to each other with the same
 <cite>together</cite> value (a household's persons) stay in one chunk. Draws are keyed by
 chooser, so the choices are the same for any chunk size. Keep small arrays of each
 bound model, never the model.</p>
@@ -500,8 +621,8 @@ bound model, never the model.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.row_chunks">
-<span class="sig-name descname"><span class="pre">row_chunks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">frame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bytes_per_row</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">together</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.row_chunks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.row_chunks" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.row_chunks">
+<span class="sig-name descname"><span class="pre">row_chunks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">frame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bytes_per_row</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">together</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.row_chunks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.row_chunks" title="Link to this definition">¶</a></dt>
 <dd><p>The rows of <cite>frame</cite> in chunks that fit the step's chunk_mb, for a kind whose memory is
 not one plain bind: <cite>bytes_per_row</cite> is what one row costs while its chunk is worked on.</p>
 <dl class="field-list simple">
@@ -519,8 +640,8 @@ not one plain bind: <cite>bytes_per_row</cite> is what one row costs while its c
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.all_at_once">
-<span class="sig-name descname"><span class="pre">all_at_once</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reason</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.all_at_once"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.all_at_once" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.all_at_once">
+<span class="sig-name descname"><span class="pre">all_at_once</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reason</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.all_at_once"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.all_at_once" title="Link to this definition">¶</a></dt>
 <dd><p>A block that binds every row at once, past the step's chunk_mb, for a computation
 that needs them all together; <cite>reason</cite> (why) goes on the step's progress row.</p>
 <dl class="field-list simple">
@@ -531,8 +652,8 @@ that needs them all together; <cite>reason</cite> (why) goes on the step's progr
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.skims">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">skims</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DeclaredSkims</span></span><a class="headerlink" href="#choicegraph.core.step_context.StepContext.skims" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.skims">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">skims</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DeclaredSkims</span></span><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.skims" title="Link to this definition">¶</a></dt>
 <dd><p>, and no others.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
@@ -542,8 +663,8 @@ that needs them all together; <cite>reason</cite> (why) goes on the step's progr
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.write_skims">
-<span class="sig-name descname"><span class="pre">write_skims</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">zone_ids</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.write_skims"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.write_skims" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.write_skims">
+<span class="sig-name descname"><span class="pre">write_skims</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">zone_ids</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.write_skims"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.write_skims" title="Link to this definition">¶</a></dt>
 <dd><p>A new skim version, holding the skims this step names as
 skims.NAME under writes:. Models after the step read it laid over the
 catalog's skims:</p>
@@ -561,8 +682,8 @@ catalog's skims:</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.matrices">
-<span class="sig-name descname"><span class="pre">matrices</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.matrices"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.matrices" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.matrices">
+<span class="sig-name descname"><span class="pre">matrices</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.matrices"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.matrices" title="Link to this definition">¶</a></dt>
 <dd><p>The matrices an od_matrices step summed (inside a loop, their average
 over the iterations so far), named under reads: as od_matrices.NAME.</p>
 <dl class="field-list simple">
@@ -576,8 +697,8 @@ over the iterations so far), named under reads: as od_matrices.NAME.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.iteration_before">
-<span class="sig-name descname"><span class="pre">iteration_before</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.iteration_before"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.iteration_before" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.iteration_before">
+<span class="sig-name descname"><span class="pre">iteration_before</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.iteration_before"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.iteration_before" title="Link to this definition">¶</a></dt>
 <dd><p>The result a model had in the running loop's iteration before this one; None in
 the first iteration and outside a loop.</p>
 <dl class="field-list simple">
@@ -591,8 +712,25 @@ the first iteration and outside a loop.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.record_shadow">
-<span class="sig-name descname"><span class="pre">record_shadow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rounds</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.record_shadow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.record_shadow" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.record">
+<span class="sig-name descname"><span class="pre">record</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.record"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.record" title="Link to this definition">¶</a></dt>
+<dd><p>Put what <cite>result</cite> chose in the choice log, under the name <cite>model</cite> (left out: the result's own).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>result</strong> (<a class="reference internal" href="extend.html#choicegraph.extend.ChoiceResult" title="choicegraph.core.choices.choice.ChoiceResult"><em>ChoiceResult</em></a>)</p></li>
+<li><p><strong>model</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.record_shadow">
+<span class="sig-name descname"><span class="pre">record_shadow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rounds</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.record_shadow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.record_shadow" title="Link to this definition">¶</a></dt>
 <dd><p>A model's shadow pricing rounds for the run log (log.shadow_rounds, shadow_rounds.parquet): one dict per
 round with round, zones_off, worst_gap and converged.</p>
 <dl class="field-list simple">
@@ -610,8 +748,8 @@ round with round, zones_off, worst_gap and converged.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.report">
-<span class="sig-name descname"><span class="pre">report</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">numbers</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.report"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.report" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.report">
+<span class="sig-name descname"><span class="pre">report</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">numbers</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.report"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.report" title="Link to this definition">¶</a></dt>
 <dd><p>Numbers for this loop iteration's summary row in log.loops, such as the
 assignment's final gap and vehicle hours: step.report(gap=3e-5, vehicle_hours=1.2e5).</p>
 <dl class="field-list simple">
@@ -625,8 +763,8 @@ assignment's final gap and vehicle hours: step.report(gap=3e-5, vehicle_hours=1.
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.keep_columns">
-<span class="sig-name descname"><span class="pre">keep_columns</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.keep_columns"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.keep_columns" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.keep_columns">
+<span class="sig-name descname"><span class="pre">keep_columns</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.keep_columns"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.keep_columns" title="Link to this definition">¶</a></dt>
 <dd><p>Keep columns of the choosers of <cite>model</cite> that a kind computed with its choice (a logsum), for the rows
 <cite>keys</cite>: a column the table declares is stored in it, any other is kept for the run.</p>
 <dl class="field-list simple">
@@ -643,8 +781,8 @@ assignment's final gap and vehicle hours: step.report(gap=3e-5, vehicle_hours=1.
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.timetable">
-<span class="sig-name descname"><span class="pre">timetable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">owner</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alternatives</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.timetable"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.timetable" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.timetable">
+<span class="sig-name descname"><span class="pre">timetable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">owner</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alternatives</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.timetable"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.timetable" title="Link to this definition">¶</a></dt>
 <dd><p>The time windows of <cite>owner</cite> (e.g. persons) over the start-end table
 <cite>alternatives</cite> (e.g. tdd_alts): the windows scheduling models fill and read. A
 python step that adds or moves scheduled tours writes their footprints here
@@ -663,8 +801,8 @@ python step that adds or moves scheduled tours writes their footprints here
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.step_context.StepContext.draw">
-<span class="sig-name descname"><span class="pre">draw</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/step_context.html#StepContext.draw"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.step_context.StepContext.draw" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.draw">
+<span class="sig-name descname"><span class="pre">draw</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.draw"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.draw" title="Link to this definition">¶</a></dt>
 <dd><p>Keyed uniform draws for a python step (same rules as model draws).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -682,8 +820,8 @@ python step that adds or moves scheduled tours writes their footprints here
 <h2>The tables a step reads and writes<a class="headerlink" href="#the-tables-a-step-reads-and-writes" title="Link to this heading">¶</a></h2>
 <p>A run holds one state of every table. <code class="docutils literal notranslate"><span class="pre">World</span></code> is that state, and <code class="docutils literal notranslate"><span class="pre">Snapshot</span></code> is the view of it a step reads.</p>
 <dl class="py class">
-<dt class="sig sig-object py" id="choicegraph.core.store.World">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.store.</span></span><span class="sig-name descname"><span class="pre">World</span></span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.world.store.</span></span><span class="sig-name descname"><span class="pre">World</span></span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World" title="Link to this definition">¶</a></dt>
 <dd><p>The state of a run: the rows of every table, the links between them, the measures and the skims.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -696,8 +834,8 @@ python step that adds or moves scheduled tours writes their footprints here
 </dd>
 </dl>
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.use_skims">
-<span class="sig-name descname"><span class="pre">use_skims</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">skims</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zones</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'zones'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.use_skims"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.use_skims" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.use_skims">
+<span class="sig-name descname"><span class="pre">use_skims</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">skims</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zones</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'zones'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.use_skims"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.use_skims" title="Link to this definition">¶</a></dt>
 <dd><p>Give the run skims held in memory. An input adapter that builds its skims calls
 this; a store on disk goes under skims: in project.yaml instead, and when project.yaml
 names one, it is the run's and the adapter's are not used.</p>
@@ -715,8 +853,8 @@ names one, it is the run's and the adapter's are not used.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.current_skims">
-<span class="sig-name descname"><span class="pre">current_skims</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.current_skims"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.current_skims" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.current_skims">
+<span class="sig-name descname"><span class="pre">current_skims</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.current_skims"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.current_skims" title="Link to this definition">¶</a></dt>
 <dd><p>The skims a model reads: the catalog's store, with the newest version laid over it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -726,8 +864,8 @@ names one, it is the run's and the adapter's are not used.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.draw">
-<span class="sig-name descname"><span class="pre">draw</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.draw"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.draw" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.draw">
+<span class="sig-name descname"><span class="pre">draw</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.draw"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.draw" title="Link to this definition">¶</a></dt>
 <dd><p>Keyed uniform draws for an input adapter (a random input, like a value of
 time drawn per household). Each key's draw depends only on the project's seed,
 the name and the key, so dropping or adding rows changes no one else's draw.</p>
@@ -742,8 +880,8 @@ the name and the key, so dropping or adding rows changes no one else's draw.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.normal">
-<span class="sig-name descname"><span class="pre">normal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.normal"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.normal" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.normal">
+<span class="sig-name descname"><span class="pre">normal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.normal"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.normal" title="Link to this definition">¶</a></dt>
 <dd><p>Keyed standard normal draws, from two uniform ones (Box-Muller).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -756,8 +894,8 @@ the name and the key, so dropping or adding rows changes no one else's draw.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.sample">
-<span class="sig-name descname"><span class="pre">sample</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">which</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.sample"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.sample" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.sample">
+<span class="sig-name descname"><span class="pre">sample</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">which</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.sample"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.sample" title="Link to this definition">¶</a></dt>
 <dd><p>The rows of an input table that a run uses, for an input adapter, and in a run in blocks
 only this block's share of the households (<cite>sample</cite> of households first, so the
 households a run uses do not depend on the number of blocks):</p>
@@ -784,8 +922,8 @@ it. Rows picked by key stand for themselves: their rate is 1.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.add">
-<span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.add" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.add">
+<span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.add" title="Link to this definition">¶</a></dt>
 <dd><p>New entities. Rows added again replace the earlier ones, with their links (the
 links to them from other tables go too): a step that runs again (a loop's next
 iteration, a re-run) makes the same rows with the same keys. The new rows go last,
@@ -804,8 +942,28 @@ and their one-target links are null until <cite>link</cite> sets them.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.new_keys">
-<span class="sig-name descname"><span class="pre">new_keys</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">parents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ordinals</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maker</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.new_keys"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.new_keys" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.add_rows">
+<span class="sig-name descname"><span class="pre">add_rows</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">links</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.add_rows"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.add_rows" title="Link to this definition">¶</a></dt>
+<dd><p>New entities with their links, as <cite>add</cite> and <cite>link</cite> make them. A declared column that rows does not have
+starts empty, for a later step to fill. links: by the name of a link to one row, the key each row is linked
+to, in the order of rows; null: no link.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<em>str</em>)</p></li>
+<li><p><strong>rows</strong> (<em>DataFrame</em>)</p></li>
+<li><p><strong>links</strong> (<em>Mapping</em><em>[</em><em>str</em><em>, </em><em>Any</em><em>] </em><em>| </em><em>None</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.new_keys">
+<span class="sig-name descname"><span class="pre">new_keys</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">parents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ordinals</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maker</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.new_keys"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.new_keys" title="Link to this definition">¶</a></dt>
 <dd><p>Keys for new entities.</p>
 <p>new_keys(name, n): the next <cite>n</cite> unused keys (never reused, even after removal).
 They depend on how many rows came before, so they suit entities with no parent.</p>
@@ -829,8 +987,8 @@ its rows in two runs' logs line up. Steps call step.new_keys, which fills in
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.update">
-<span class="sig-name descname"><span class="pre">update</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.update"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.update" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.update">
+<span class="sig-name descname"><span class="pre">update</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.update"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.update" title="Link to this definition">¶</a></dt>
 <dd><p>Set columns of existing entities; columns not in df keep their values and rows keep
 their places. A key with no row is an error.</p>
 <dl class="field-list simple">
@@ -847,8 +1005,8 @@ their places. A key with no row is an error.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.remove">
-<span class="sig-name descname"><span class="pre">remove</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.remove"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.remove" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.remove">
+<span class="sig-name descname"><span class="pre">remove</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.remove"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.remove" title="Link to this definition">¶</a></dt>
 <dd><p>Remove entities (a death, a demolition) and every link that touches them: the links
 to them from other rows become null, and pairs of links to many rows go.</p>
 <dl class="field-list simple">
@@ -862,8 +1020,8 @@ to them from other rows become null, and pairs of links to many rows go.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.link">
-<span class="sig-name descname"><span class="pre">link</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">targets</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.link"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.link" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.link">
+<span class="sig-name descname"><span class="pre">link</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">targets</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.link"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.link" title="Link to this definition">¶</a></dt>
 <dd><p>Set links; <cite>name</cite> is the link's entity and name, persons.household. A one-target link
 overwrites the source's target (a move, a new job); a link to many rows adds pairs.
 A source with no row is an error.</p>
@@ -878,8 +1036,8 @@ A source with no row is an error.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.unlink">
-<span class="sig-name descname"><span class="pre">unlink</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.unlink"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.unlink" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.unlink">
+<span class="sig-name descname"><span class="pre">unlink</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.unlink"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.unlink" title="Link to this definition">¶</a></dt>
 <dd><p>Take away the links of these sources: a one-target link becomes null, and a link to
 many rows loses its pairs. A source with no row or no link is left as it is.</p>
 <dl class="field-list simple">
@@ -893,8 +1051,8 @@ many rows loses its pairs. A source with no row or no link is left as it is.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.publish">
-<span class="sig-name descname"><span class="pre">publish</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">measure</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.publish"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.publish" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.publish">
+<span class="sig-name descname"><span class="pre">publish</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">measure</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.publish"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.publish" title="Link to this definition">¶</a></dt>
 <dd><p>A measure other packages read, such as travel.logsum by zone and purpose.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -910,8 +1068,8 @@ many rows loses its pairs. A source with no row or no link is left as it is.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.measure">
-<span class="sig-name descname"><span class="pre">measure</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">measure</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.measure"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.measure" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.measure">
+<span class="sig-name descname"><span class="pre">measure</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">measure</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.measure"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.measure" title="Link to this definition">¶</a></dt>
 <dd><p>The values last published (None if there are none).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -924,10 +1082,21 @@ many rows loses its pairs. A source with no row or no link is left as it is.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.save">
-<span class="sig-name descname"><span class="pre">save</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reuse</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.save"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.save" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.snapshot">
+<span class="sig-name descname"><span class="pre">snapshot</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.snapshot"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.snapshot" title="Link to this definition">¶</a></dt>
+<dd><p>The tables as they stand: the same snapshot until a table is written or models read other skims.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot" title="choicegraph.core.world.snapshot.Snapshot"><em>Snapshot</em></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.save">
+<span class="sig-name descname"><span class="pre">save</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reuse</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.save"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.save" title="Link to this definition">¶</a></dt>
 <dd><p>Every entity (with its one-target links as columns), many-link and measure, one parquet file each.
-Skims are inputs and are not saved. reuse (core.checkpoints.Reuse): a table the checkpoint
+Skims are inputs and are not saved. reuse (core.saved.checkpoints.Reuse): a table the checkpoint
 before saved and a step did not replace is linked to its file, not written again.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -943,10 +1112,10 @@ before saved and a step did not replace is linked to its file, not written again
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.load">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">decl</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skims</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">slice</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">streams</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.load"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.load" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.load">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">decl</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skims</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">slice</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">streams</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.load"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.load" title="Link to this definition">¶</a></dt>
 <dd><p>A saved world. slice=(rank, blocks): only that block's households and what belongs to them
-(the world of a block that starts from a save: core.blocks); the other tables whole. only: the tables
+(the world of a block that starts from a save: core.parallel.blocks); the other tables whole. only: the tables
 to read, each with the columns wanted besides its key and links (None: every column); the other tables
 are left out, as are the other columns of a table (what a step that writes a file reads).</p>
 <dl class="field-list simple">
@@ -961,14 +1130,14 @@ are left out, as are the other columns of a table (what a step that writes a fil
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#choicegraph.core.store.World" title="choicegraph.core.store.World"><em>World</em></a></p>
+<dd class="field-even"><p><a class="reference internal" href="#choicegraph.core.world.store.World" title="choicegraph.core.world.store.World"><em>World</em></a></p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.World.memory">
-<span class="sig-name descname"><span class="pre">memory</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#World.memory"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.World.memory" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.store.World.memory">
+<span class="sig-name descname"><span class="pre">memory</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.memory"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.memory" title="Link to this definition">¶</a></dt>
 <dd><p>Bytes held per table.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -980,16 +1149,19 @@ are left out, as are the other columns of a table (what a step that writes a fil
 </dd></dl>
 
 <dl class="py class">
-<dt class="sig sig-object py" id="choicegraph.core.store.Snapshot">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.store.</span></span><span class="sig-name descname"><span class="pre">Snapshot</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">world</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'World'</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#Snapshot"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.Snapshot" title="Link to this definition">¶</a></dt>
-<dd><dl class="field-list simple">
+<dt class="sig sig-object py" id="choicegraph.core.world.snapshot.Snapshot">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.world.snapshot.</span></span><span class="sig-name descname"><span class="pre">Snapshot</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">world</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/snapshot.html#Snapshot"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.snapshot.Snapshot" title="Link to this definition">¶</a></dt>
+<dd><p>The tables as they stood when the snapshot was made. One held across a write goes on giving the rows, links and
+skims of before the write, also for what it is first asked for afterwards; <cite>World.snapshot()</cite> gives the new ones.
+Its skims are there for as long as the run keeps their version (<cite>keep_versions:</cite> of a loop).</p>
+<dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>world</strong> (<a class="reference internal" href="#choicegraph.core.store.World" title="choicegraph.core.store.World"><em>World</em></a>)</p>
+<dd class="field-odd"><p><strong>world</strong> (<a class="reference internal" href="#choicegraph.core.world.store.World" title="choicegraph.core.world.store.World"><em>World</em></a>)</p>
 </dd>
 </dl>
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.Snapshot.links">
-<span class="sig-name descname"><span class="pre">links</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#Snapshot.links"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.Snapshot.links" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.snapshot.Snapshot.links">
+<span class="sig-name descname"><span class="pre">links</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/snapshot.html#Snapshot.links"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.snapshot.Snapshot.links" title="Link to this definition">¶</a></dt>
 <dd><p>Source and target of a link: from the source's column for a one-target link (rows
 with no target left out), from the stored pairs for a link to many rows.</p>
 <dl class="field-list simple">
@@ -1003,8 +1175,8 @@ with no target left out), from the stored pairs for a link to many rows.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.Snapshot.raw">
-<span class="sig-name descname"><span class="pre">raw</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#Snapshot.raw"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.Snapshot.raw" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.snapshot.Snapshot.raw">
+<span class="sig-name descname"><span class="pre">raw</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/snapshot.html#Snapshot.raw"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.snapshot.Snapshot.raw" title="Link to this definition">¶</a></dt>
 <dd><p>The entity's rows: its key, attributes and weight, without the link columns. A weight of 1.0
 on every row is not stored; here it is made, for this call only.</p>
 <dl class="field-list simple">
@@ -1018,8 +1190,8 @@ on every row is not stored; here it is made, for this call only.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.Snapshot.table">
-<span class="sig-name descname"><span class="pre">table</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#Snapshot.table"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.Snapshot.table" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.snapshot.Snapshot.table">
+<span class="sig-name descname"><span class="pre">table</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/snapshot.html#Snapshot.table"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.snapshot.Snapshot.table" title="Link to this definition">¶</a></dt>
 <dd><p>Attributes, one-target links as columns (the target key) and derived attributes, as stored:
 narrow integers, and no weight column while every weight is 1.0 (Project.view gives both back).</p>
 <dl class="field-list simple">
@@ -1033,12 +1205,12 @@ narrow integers, and no weight column while every weight is 1.0 (Project.view gi
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.Snapshot.columns">
-<span class="sig-name descname"><span class="pre">columns</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">need</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#Snapshot.columns"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.Snapshot.columns" title="Link to this definition">¶</a></dt>
-<dd><p>Attributes and links of an entity plus the derived columns in <cite>need</cite> and those they read.</p>
-<p>Derived columns are worked out one at a time, so households can count
-persons by a person column while persons read other household columns;
-only a column that ends up reading itself is a loop.</p>
+<dt class="sig sig-object py" id="choicegraph.core.world.snapshot.Snapshot.columns">
+<span class="sig-name descname"><span class="pre">columns</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">need</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/snapshot.html#Snapshot.columns"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.snapshot.Snapshot.columns" title="Link to this definition">¶</a></dt>
+<dd><p>Attributes and links of an entity plus the derived columns in <cite>need</cite> and those they read, and its weight
+when that is in <cite>need</cite>.</p>
+<p>Derived columns are worked out one at a time, so households can count persons by a person column while persons
+read other household columns.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1053,8 +1225,8 @@ only a column that ends up reading itself is a loop.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.Snapshot.formula">
-<span class="sig-name descname"><span class="pre">formula</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#Snapshot.formula"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.Snapshot.formula" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.snapshot.Snapshot.formula">
+<span class="sig-name descname"><span class="pre">formula</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/snapshot.html#Snapshot.formula"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.snapshot.Snapshot.formula" title="Link to this definition">¶</a></dt>
 <dd><p>A formula's value for every row of raw(name), working out the derived columns it reads.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1070,34 +1242,30 @@ only a column that ends up reading itself is a loop.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.Snapshot.path_values">
-<span class="sig-name descname"><span class="pre">path_values</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">indexes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">own</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#Snapshot.path_values"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.Snapshot.path_values" title="Link to this definition">¶</a></dt>
-<dd><p>Values of a link path (parcel.zone_id) aligned to the rows of df.</p>
-<p><cite>table(entity)</cite>, when given, is the entity with the columns earlier steps
-attached (zone accessibility); the path may end at one of them. <cite>indexes</cite>: a dict the
-key indexes of the tables on the path are kept in, for a caller that asks for the values of
-many slices of rows (the chunks of a step), valid while the world does not change; left out, each hop
-joins the whole table. own: df holds all the rows of <cite>name</cite> as this snapshot does (a derived column's
-rows), so the keys a path's first links lead to are kept for the next path that starts the same.</p>
+<dt class="sig sig-object py" id="choicegraph.core.world.snapshot.Snapshot.path_values">
+<span class="sig-name descname"><span class="pre">path_values</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paths</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/snapshot.html#Snapshot.path_values"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.snapshot.Snapshot.path_values" title="Link to this definition">¶</a></dt>
+<dd><p>The values at the end of link paths (parcel.zone_id), path -&gt; its values, aligned to the rows of df, which are
+rows of <cite>name</cite>. Null where a link is null or the row it names is not there. Ask for all the paths a caller needs
+at once: those that share links find the rows they lead to once.</p>
+<p><cite>table(entity)</cite>, when given, is the entity with the columns earlier steps attached (zone accessibility); a path
+may end at one of them.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>name</strong> (<em>str</em>)</p></li>
 <li><p><strong>df</strong> (<em>DataFrame</em>)</p></li>
-<li><p><strong>path</strong> (<em>str</em>)</p></li>
-<li><p><strong>indexes</strong> (<em>dict</em><em> | </em><em>None</em>)</p></li>
-<li><p><strong>own</strong> (<em>bool</em>)</p></li>
+<li><p><strong>paths</strong> (<em>Collection</em><em>[</em><em>str</em><em>]</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><em>Series</em></p>
+<dd class="field-even"><p>dict[str, <em>Series</em>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.Snapshot.relations">
-<span class="sig-name descname"><span class="pre">relations</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chooser</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#Snapshot.relations"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.Snapshot.relations" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.snapshot.Snapshot.relations">
+<span class="sig-name descname"><span class="pre">relations</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chooser</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/snapshot.html#Snapshot.relations"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.snapshot.Snapshot.relations" title="Link to this definition">¶</a></dt>
 <dd><p>Spec namespaces reachable from a chooser through one-target links (see <cite>relations_of</cite>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1110,14 +1278,16 @@ rows), so the keys a path's first links lead to are kept for the next path that 
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.core.store.Snapshot.context">
-<span class="sig-name descname"><span class="pre">context</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chooser</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alternatives</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alt_table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">positions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/store.html#Snapshot.context"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.store.Snapshot.context" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="choicegraph.core.world.snapshot.Snapshot.context">
+<span class="sig-name descname"><span class="pre">context</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chooser</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alternatives</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alt_table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">positions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">also</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skims</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/snapshot.html#Snapshot.context"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.snapshot.Snapshot.context" title="Link to this definition">¶</a></dt>
 <dd><p>A DataContext for the engine, with namespaces from the declared links.</p>
 <p><cite>table(name)</cite> supplies every table (default: this snapshot's); a project
 passes its view, so columns a choice or step made are
 seen through links too (person.household.cars).</p>
 <p><cite>positions</cite>: a dict the context keeps the row positions of its tables' keys in; contexts that
 share one (the chunks of a step) work out the positions in a related table once.</p>
+<p><cite>also</cite>: a table that no link reaches, whose rows a model's alternatives are (vehicle_types).</p>
+<p><cite>skims</cite>: the skims the model reads, instead of the snapshot's own.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1126,6 +1296,8 @@ share one (the chunks of a step) work out the positions in a related table once.
 <li><p><strong>alternatives</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>alt_table</strong> (<em>DataFrame</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>positions</strong> (<em>dict</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>also</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>skims</strong> (<em>Skims</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -1195,58 +1367,69 @@ share one (the chunks of a step) work out the positions in a related table once.
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Write your own step</a><ul>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext"><code class="docutils literal notranslate"><span class="pre">StepContext</span></code></a><ul>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.options"><code class="docutils literal notranslate"><span class="pre">StepContext.options</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.file"><code class="docutils literal notranslate"><span class="pre">StepContext.file()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.loop"><code class="docutils literal notranslate"><span class="pre">StepContext.loop</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.table"><code class="docutils literal notranslate"><span class="pre">StepContext.table()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.new_keys"><code class="docutils literal notranslate"><span class="pre">StepContext.new_keys()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.prepare"><code class="docutils literal notranslate"><span class="pre">StepContext.prepare()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.run"><code class="docutils literal notranslate"><span class="pre">StepContext.run()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.model_chunks"><code class="docutils literal notranslate"><span class="pre">StepContext.model_chunks()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.chunks"><code class="docutils literal notranslate"><span class="pre">StepContext.chunks()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.row_chunks"><code class="docutils literal notranslate"><span class="pre">StepContext.row_chunks()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.all_at_once"><code class="docutils literal notranslate"><span class="pre">StepContext.all_at_once()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.skims"><code class="docutils literal notranslate"><span class="pre">StepContext.skims</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.write_skims"><code class="docutils literal notranslate"><span class="pre">StepContext.write_skims()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.matrices"><code class="docutils literal notranslate"><span class="pre">StepContext.matrices()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.iteration_before"><code class="docutils literal notranslate"><span class="pre">StepContext.iteration_before()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.record_shadow"><code class="docutils literal notranslate"><span class="pre">StepContext.record_shadow()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.report"><code class="docutils literal notranslate"><span class="pre">StepContext.report()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.keep_columns"><code class="docutils literal notranslate"><span class="pre">StepContext.keep_columns()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.timetable"><code class="docutils literal notranslate"><span class="pre">StepContext.timetable()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.step_context.StepContext.draw"><code class="docutils literal notranslate"><span class="pre">StepContext.draw()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext"><code class="docutils literal notranslate"><span class="pre">StepContext</span></code></a><ul>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.options"><code class="docutils literal notranslate"><span class="pre">StepContext.options</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.declarations"><code class="docutils literal notranslate"><span class="pre">StepContext.declarations</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.key"><code class="docutils literal notranslate"><span class="pre">StepContext.key()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.outputs"><code class="docutils literal notranslate"><span class="pre">StepContext.outputs</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.file"><code class="docutils literal notranslate"><span class="pre">StepContext.file()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.loop"><code class="docutils literal notranslate"><span class="pre">StepContext.loop</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.team"><code class="docutils literal notranslate"><span class="pre">StepContext.team</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.streams"><code class="docutils literal notranslate"><span class="pre">StepContext.streams</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.other_step"><code class="docutils literal notranslate"><span class="pre">StepContext.other_step()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.sandbox"><code class="docutils literal notranslate"><span class="pre">StepContext.sandbox()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.table"><code class="docutils literal notranslate"><span class="pre">StepContext.table()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.rederive"><code class="docutils literal notranslate"><span class="pre">StepContext.rederive()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.new_keys"><code class="docutils literal notranslate"><span class="pre">StepContext.new_keys()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.prepare"><code class="docutils literal notranslate"><span class="pre">StepContext.prepare()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.run"><code class="docutils literal notranslate"><span class="pre">StepContext.run()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.model_chunks"><code class="docutils literal notranslate"><span class="pre">StepContext.model_chunks()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.chunks"><code class="docutils literal notranslate"><span class="pre">StepContext.chunks()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.row_chunks"><code class="docutils literal notranslate"><span class="pre">StepContext.row_chunks()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.all_at_once"><code class="docutils literal notranslate"><span class="pre">StepContext.all_at_once()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.skims"><code class="docutils literal notranslate"><span class="pre">StepContext.skims</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.write_skims"><code class="docutils literal notranslate"><span class="pre">StepContext.write_skims()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.matrices"><code class="docutils literal notranslate"><span class="pre">StepContext.matrices()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.iteration_before"><code class="docutils literal notranslate"><span class="pre">StepContext.iteration_before()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.record"><code class="docutils literal notranslate"><span class="pre">StepContext.record()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.record_shadow"><code class="docutils literal notranslate"><span class="pre">StepContext.record_shadow()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.report"><code class="docutils literal notranslate"><span class="pre">StepContext.report()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.keep_columns"><code class="docutils literal notranslate"><span class="pre">StepContext.keep_columns()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.timetable"><code class="docutils literal notranslate"><span class="pre">StepContext.timetable()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.draw"><code class="docutils literal notranslate"><span class="pre">StepContext.draw()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#the-tables-a-step-reads-and-writes">The tables a step reads and writes</a><ul>
-<li><a class="reference internal" href="#choicegraph.core.store.World"><code class="docutils literal notranslate"><span class="pre">World</span></code></a><ul>
-<li><a class="reference internal" href="#choicegraph.core.store.World.use_skims"><code class="docutils literal notranslate"><span class="pre">World.use_skims()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.current_skims"><code class="docutils literal notranslate"><span class="pre">World.current_skims()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.draw"><code class="docutils literal notranslate"><span class="pre">World.draw()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.normal"><code class="docutils literal notranslate"><span class="pre">World.normal()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.sample"><code class="docutils literal notranslate"><span class="pre">World.sample()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.add"><code class="docutils literal notranslate"><span class="pre">World.add()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.new_keys"><code class="docutils literal notranslate"><span class="pre">World.new_keys()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.update"><code class="docutils literal notranslate"><span class="pre">World.update()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.remove"><code class="docutils literal notranslate"><span class="pre">World.remove()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.link"><code class="docutils literal notranslate"><span class="pre">World.link()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.unlink"><code class="docutils literal notranslate"><span class="pre">World.unlink()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.publish"><code class="docutils literal notranslate"><span class="pre">World.publish()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.measure"><code class="docutils literal notranslate"><span class="pre">World.measure()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.save"><code class="docutils literal notranslate"><span class="pre">World.save()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.load"><code class="docutils literal notranslate"><span class="pre">World.load()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.World.memory"><code class="docutils literal notranslate"><span class="pre">World.memory()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World"><code class="docutils literal notranslate"><span class="pre">World</span></code></a><ul>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.use_skims"><code class="docutils literal notranslate"><span class="pre">World.use_skims()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.current_skims"><code class="docutils literal notranslate"><span class="pre">World.current_skims()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.draw"><code class="docutils literal notranslate"><span class="pre">World.draw()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.normal"><code class="docutils literal notranslate"><span class="pre">World.normal()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.sample"><code class="docutils literal notranslate"><span class="pre">World.sample()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.add"><code class="docutils literal notranslate"><span class="pre">World.add()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.add_rows"><code class="docutils literal notranslate"><span class="pre">World.add_rows()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.new_keys"><code class="docutils literal notranslate"><span class="pre">World.new_keys()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.update"><code class="docutils literal notranslate"><span class="pre">World.update()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.remove"><code class="docutils literal notranslate"><span class="pre">World.remove()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.link"><code class="docutils literal notranslate"><span class="pre">World.link()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.unlink"><code class="docutils literal notranslate"><span class="pre">World.unlink()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.publish"><code class="docutils literal notranslate"><span class="pre">World.publish()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.measure"><code class="docutils literal notranslate"><span class="pre">World.measure()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.snapshot"><code class="docutils literal notranslate"><span class="pre">World.snapshot()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.save"><code class="docutils literal notranslate"><span class="pre">World.save()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.load"><code class="docutils literal notranslate"><span class="pre">World.load()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.store.World.memory"><code class="docutils literal notranslate"><span class="pre">World.memory()</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#choicegraph.core.store.Snapshot"><code class="docutils literal notranslate"><span class="pre">Snapshot</span></code></a><ul>
-<li><a class="reference internal" href="#choicegraph.core.store.Snapshot.links"><code class="docutils literal notranslate"><span class="pre">Snapshot.links()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.Snapshot.raw"><code class="docutils literal notranslate"><span class="pre">Snapshot.raw()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.Snapshot.table"><code class="docutils literal notranslate"><span class="pre">Snapshot.table()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.Snapshot.columns"><code class="docutils literal notranslate"><span class="pre">Snapshot.columns()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.Snapshot.formula"><code class="docutils literal notranslate"><span class="pre">Snapshot.formula()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.Snapshot.path_values"><code class="docutils literal notranslate"><span class="pre">Snapshot.path_values()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.Snapshot.relations"><code class="docutils literal notranslate"><span class="pre">Snapshot.relations()</span></code></a></li>
-<li><a class="reference internal" href="#choicegraph.core.store.Snapshot.context"><code class="docutils literal notranslate"><span class="pre">Snapshot.context()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot"><code class="docutils literal notranslate"><span class="pre">Snapshot</span></code></a><ul>
+<li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.links"><code class="docutils literal notranslate"><span class="pre">Snapshot.links()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.raw"><code class="docutils literal notranslate"><span class="pre">Snapshot.raw()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.table"><code class="docutils literal notranslate"><span class="pre">Snapshot.table()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.columns"><code class="docutils literal notranslate"><span class="pre">Snapshot.columns()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.formula"><code class="docutils literal notranslate"><span class="pre">Snapshot.formula()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.path_values"><code class="docutils literal notranslate"><span class="pre">Snapshot.path_values()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.relations"><code class="docutils literal notranslate"><span class="pre">Snapshot.relations()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.world.snapshot.Snapshot.context"><code class="docutils literal notranslate"><span class="pre">Snapshot.context()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -1262,7 +1445,7 @@ share one (the chunks of a step) work out the positions in a related table once.
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

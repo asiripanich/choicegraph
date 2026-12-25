@@ -8,7 +8,7 @@
         <link rel="prefetch" href="../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>choicegraph.rng - choicegraph 0.1.0</title>
+        <title>choicegraph.rng - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -165,7 +165,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -191,7 +191,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -358,13 +358,13 @@
 <div class="viewcode-block" id="RandomStreams">
 <a class="viewcode-back" href="../../api/engine.html#choicegraph.rng.RandomStreams">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">RandomStreams</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Entry point: one per model run."""</span>
+<span class="w">    </span><span class="sd">"""Entry point: one per model run. suffix: ends every name, for draws of the same steps that are others."""</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">suffix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">suffix</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">),</span> <span class="n">suffix</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">step</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"StepStream"</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">StepStream</span><span class="p">(</span><span class="n">_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span></div>
+        <span class="k">return</span> <span class="n">StepStream</span><span class="p">(</span><span class="n">_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span> <span class="n">name</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">suffix</span><span class="p">))</span></div>
 
 
 
@@ -430,7 +430,8 @@
             <span class="n">cum</span> <span class="o">/=</span> <span class="n">cum</span><span class="p">[:,</span> <span class="o">-</span><span class="mi">1</span><span class="p">:]</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">cum</span> <span class="o">&gt;</span> <span class="n">U</span><span class="p">[:,</span> <span class="n">d</span> <span class="p">:</span> <span class="n">d</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">U</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">numba</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">._pick</span><span class="w"> </span><span class="kn">import</span> <span class="n">inverse_cdf</span>  <span class="c1"># imported only for large problems</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.kernels.pick</span><span class="w"> </span><span class="kn">import</span> <span class="n">inverse_cdf</span>  <span class="c1"># imported only for large problems</span>
 
     <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">U</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
     <span class="n">inverse_cdf</span><span class="p">(</span>
@@ -467,7 +468,7 @@
         <span class="n">cum</span> <span class="o">/=</span> <span class="n">cum</span><span class="p">[:,</span> <span class="o">-</span><span class="mi">1</span><span class="p">:]</span>
     <span class="n">row</span><span class="p">,</span> <span class="n">k</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">n</span> <span class="o">*</span> <span class="n">Q</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">PARALLEL_PICK_MIN</span><span class="p">:</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">_pick</span>  <span class="c1"># imported only for large problems</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.kernels</span><span class="w"> </span><span class="kn">import</span> <span class="n">pick</span> <span class="k">as</span> <span class="n">_pick</span>  <span class="c1"># imported only for large problems</span>
 
         <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="n">size</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="n">size</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="n">size</span><span class="p">))</span>
         <span class="n">_pick</span><span class="o">.</span><span class="n">sample_rows</span><span class="p">(</span><span class="n">cum</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">Q</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">row</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">U</span><span class="p">),</span> <span class="n">k</span><span class="p">,</span> <span class="o">*</span><span class="n">out</span><span class="p">)</span>
@@ -504,7 +505,7 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_log_stable</span><span class="p">(</span><span class="n">alpha</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">a</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">b</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""_eet.log_stable for arrays."""</span>
+<span class="w">    </span><span class="sd">"""kernels.eet.log_stable for arrays."""</span>
     <span class="n">one</span> <span class="o">=</span> <span class="n">alpha</span> <span class="o">&gt;=</span> <span class="mf">1.0</span>
     <span class="n">al</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">one</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">alpha</span><span class="p">)</span>
     <span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">a</span>
@@ -548,7 +549,7 @@
 <span class="sd">    stream, ids[i] and keys[j] (alt_keys). A column at -inf is never chosen and costs no</span>
 <span class="sd">    draw. With nests, a column in a nest scales its draw by the nest's scale and adds a</span>
 <span class="sd">    term its nest shares for each nest above it, which gives the nested logit shares</span>
-<span class="sd">    exactly (_eet). Large problems run in a compiled loop on all cores that keeps nothing</span>
+<span class="sd">    exactly (kernels.eet). Large problems run in a compiled loop on all cores that keeps nothing</span>
 <span class="sd">    of size (n, J) besides U; it and the numpy branch below make the same draws, and could</span>
 <span class="sd">    differ only where two totals are equal to the last bit of a logarithm."""</span>
     <span class="n">n</span><span class="p">,</span> <span class="n">J</span> <span class="o">=</span> <span class="n">U</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># keys may be (n, J) too, when each row holds alternatives of its own</span>
@@ -566,14 +567,14 @@
         <span class="n">top</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="n">T</span><span class="p">,</span> <span class="n">J</span> <span class="o">-</span> <span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)[:,</span> <span class="n">J</span> <span class="o">-</span> <span class="mi">2</span> <span class="p">:]</span>
         <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>  <span class="c1"># a row with nothing available has no margin</span>
             <span class="k">return</span> <span class="n">idx</span><span class="p">,</span> <span class="n">top</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">top</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">_eet</span>  <span class="c1"># imported only for large problems</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.kernels</span><span class="w"> </span><span class="kn">import</span> <span class="n">eet</span>  <span class="c1"># imported only for large problems</span>
 
     <span class="n">out</span><span class="p">,</span> <span class="n">margin</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
     <span class="n">U</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">U</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">nests</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">_eet</span><span class="o">.</span><span class="n">argmax_with_errors</span><span class="p">(</span><span class="n">U</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">keys</span><span class="p">,</span> <span class="n">stream</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">margin</span><span class="p">)</span>
+        <span class="n">eet</span><span class="o">.</span><span class="n">argmax_with_errors</span><span class="p">(</span><span class="n">U</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">keys</span><span class="p">,</span> <span class="n">stream</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">margin</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="n">_eet</span><span class="o">.</span><span class="n">argmax_with_nested_errors</span><span class="p">(</span>
+        <span class="n">eet</span><span class="o">.</span><span class="n">argmax_with_nested_errors</span><span class="p">(</span>
             <span class="n">U</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">keys</span><span class="p">,</span> <span class="n">stream</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">nests</span><span class="o">.</span><span class="n">parent</span><span class="p">,</span> <span class="n">nests</span><span class="o">.</span><span class="n">mu</span><span class="p">,</span> <span class="n">nests</span><span class="o">.</span><span class="n">keys</span><span class="p">,</span> <span class="n">nests</span><span class="o">.</span><span class="n">leaf</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">margin</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">out</span><span class="p">,</span> <span class="n">margin</span>
@@ -609,7 +610,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

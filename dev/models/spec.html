@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Choice model specs - choicegraph 0.1.0</title>
+        <title>Choice model specs - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -661,7 +661,11 @@ stops the run and says why. <code class="docutils literal notranslate"><span cla
 <p><strong>No available alternative.</strong> Each clause of the availability (the conditions joined by
 <code class="docutils literal notranslate"><span class="pre">and</span></code>) is worked out on its own for the choosers that fail, and the error lists the
 clauses that matter most, for example <code class="docutils literal notranslate"><span class="pre">tt.fits</span> <span class="pre">leaves</span> <span class="pre">0</span> <span class="pre">of</span> <span class="pre">190;</span> <span class="pre">the</span> <span class="pre">other</span> <span class="pre">clauses</span> <span class="pre">together</span> <span class="pre">leave</span> <span class="pre">6</span></code>, with up to five chooser ids and their households. The file holds
-every stranded chooser and clause.</p>
+every stranded chooser and clause (for a logsum or a sample worked out by a compiled
+kernel or by large zones, those of the first 1,000 that fail).</p>
+<p>A model that reads a logsum also stops when the logsum's own model has no available
+alternative or a blank utility: <code class="docutils literal notranslate"><span class="pre">allow_zero_probs</span></code> and <code class="docutils literal notranslate"><span class="pre">skip_failed_households</span></code> do not
+reach into it.</p>
 <p><strong>Minus infinity.</strong> <code class="docutils literal notranslate"><span class="pre">log(dest.size)</span></code> of a size of 0 is minus infinity, which closes that
 zone to the chooser and leaves the others: it works like an availability clause. When it
 closes every zone, the run stops as above and the error names the term. A shadow price
@@ -1336,7 +1340,7 @@ names it with <code class="docutils literal notranslate"><span class="pre">alter
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

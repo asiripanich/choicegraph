@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Kinds - choicegraph 0.1.0</title>
+        <title>Kinds - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -612,7 +612,8 @@ column <code class="docutils literal notranslate"><span class="pre">origins</spa
 one of all the (origin, destination) pairs from a single logit. With <code class="docutils literal notranslate"><span class="pre">sample:</span></code> the
 sample spec is run from every origin, each tour draws sample.size pairs from all of
 them at once, and the spec computes utilities for the drawn pairs with the correction for sampling, as
-ActivitySim samples its od pairs. The choice sets the tours links <code class="docutils literal notranslate"><span class="pre">origin</span></code> and
+ActivitySim samples its od pairs. A tour that can go nowhere from one origin takes a pair of
+another; a tour with no pair at all stops the run. The choice sets the tours links <code class="docutils literal notranslate"><span class="pre">origin</span></code> and
 <code class="docutils literal notranslate"><span class="pre">destination</span></code> (with: can name others) and is logged as <code class="docutils literal notranslate"><span class="pre">&lt;origin&gt;_&lt;destination&gt;</span></code>; with
 <code class="docutils literal notranslate"><span class="pre">home</span></code>, each household moves to its first tour's origin. Micro mode only; the spec has
 no nests.</p>
@@ -743,7 +744,7 @@ mode only.</p>
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

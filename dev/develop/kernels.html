@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Kernels - choicegraph 0.1.0</title>
+        <title>Kernels - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -341,19 +341,20 @@ the same result.</p>
   <text class="cg-sub" x="38" y="252" text-anchor="start">imports only numpy and numba</text>
   <rect class="cg-cmd" x="24" y="304" width="300" height="64" rx="10"/>
   <text class="cg-name" x="38" y="329" text-anchor="start">Compiled kernel</text>
-  <text class="cg-sub" x="38" y="348" text-anchor="start">Numba machine code</text>
+  <text class="cg-sub" x="38" y="348" text-anchor="start">Numba machine code, compiled once and run on</text>
+  <text class="cg-sub" x="38" y="364" text-anchor="start">every core by runtime.py</text>
   <rect class="cg-box" x="24" y="400" width="300" height="64" rx="10"/>
   <text class="cg-mono" x="38" y="425" text-anchor="start">engine.BoundModel</text>
   <text class="cg-sub" x="38" y="444" text-anchor="start">asks the kernel first, falls back to NumPy,</text>
-  <text class="cg-sub" x="38" y="460" text-anchor="start">reports which one ran (kernel_report.py)</text>
+  <text class="cg-sub" x="38" y="460" text-anchor="start">reports which one ran (report.py)</text>
   <rect class="cg-box" x="460" y="304" width="276" height="64" rx="10"/>
   <text class="cg-name" x="474" y="329" text-anchor="start">Cache folder</text>
-  <text class="cg-sub" x="474" y="348" text-anchor="start">_cache.py: one file per kernel,</text>
+  <text class="cg-sub" x="474" y="348" text-anchor="start">cache.py: one file per kernel,</text>
   <text class="cg-sub" x="474" y="364" text-anchor="start">named by the hash of its source</text>
   <path class="cg-arrow" d="M174.0,82 L174.0,110" marker-end="url(#cg-knhead)"/>
   <text class="cg-code" x="186.0" y="100.0" text-anchor="start">utility_plan.py, logsum_plan.py</text>
   <path class="cg-arrow" d="M174.0,178 L174.0,206" marker-end="url(#cg-knhead)"/>
-  <text class="cg-code" x="186.0" y="196.0" text-anchor="start">kernel_source.py</text>
+  <text class="cg-code" x="186.0" y="196.0" text-anchor="start">source.py</text>
   <path class="cg-arrow" d="M174.0,274 L174.0,302" marker-end="url(#cg-knhead)"/>
   <text class="cg-code" x="186.0" y="292.0" text-anchor="start">utility_numba.py, logsum_numba.py</text>
   <path class="cg-arrow" d="M174.0,370 L174.0,398" marker-end="url(#cg-knhead)"/>
@@ -401,7 +402,7 @@ again only when that source changes:</p>
 </ul>
 <p>Outside the spec, a new Numba or NumPy version, another CPU type or an emptied cache
 also compile again. Kernels not loaded for 30 days are removed (<code class="docutils literal notranslate"><span class="pre">STALE_DAYS</span></code> in
-<code class="docutils literal notranslate"><span class="pre">_cache.py</span></code>).</p>
+<code class="docutils literal notranslate"><span class="pre">kernels/cache.py</span></code>).</p>
 <p>Changing a coefficient's value, the data, the skims or the number of households never
 compiles again. Compile time depends on the size of the spec, not on the input.</p>
 </details>
@@ -459,19 +460,20 @@ the spec knows each alternative's terms and the code can split by alternative.</
 <summary>Compiling ahead of a run</summary>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compile</span> <span class="pre">PROJECT</span></code> builds every kernel the project's models need without
 loading data (it builds the skim store first, for the types of its skims), so the first run starts warm.
-The MTC project has 29, and <code class="docutils literal notranslate"><span class="pre">compile_kernels.helpers</span></code> adds the small ones every run shares (<code class="docutils literal notranslate"><span class="pre">_gather</span></code>, <code class="docutils literal notranslate"><span class="pre">_pick</span></code>). The cache is
+The MTC project has 29, and <code class="docutils literal notranslate"><span class="pre">compile_kernels.helpers</span></code> adds the small ones every run shares (<code class="docutils literal notranslate"><span class="pre">gather.py</span></code>, <code class="docutils literal notranslate"><span class="pre">pick.py</span></code>). The cache is
 <code class="docutils literal notranslate"><span class="pre">CHOICEGRAPH_CACHE</span></code>, or <code class="docutils literal notranslate"><span class="pre">choicegraph</span></code> in the user's cache folder, readable by the user
 alone. A lock stops two processes compiling the same kernel at once. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code> does
 this too, unless <code class="docutils literal notranslate"><span class="pre">--no-compile</span></code>: <code class="docutils literal notranslate"><span class="pre">compile_kernels.start</span></code> plans the kernels, builds the skim stores
 (the kernels compile for their types), asks Numba's cache index which kernels are missing
-(<code class="docutils literal notranslate"><span class="pre">logsum_numba._in_cache</span></code>, nothing loaded) and compiles those in the background while the data loads.</p>
+(<code class="docutils literal notranslate"><span class="pre">compile_kernels.missing</span></code>, nothing loaded) and compiles those in the background while the data loads.</p>
 </details>
 <details>
 <summary>Adding a value or a model to a kernel</summary>
 <ol class="arabic simple">
-<li><p>Teach the plan the new value, in <code class="docutils literal notranslate"><span class="pre">utility_plan.py</span></code> or <code class="docutils literal notranslate"><span class="pre">logsum_plan.py</span></code>.</p></li>
-<li><p>Write its source in <code class="docutils literal notranslate"><span class="pre">kernel_source.py</span></code>, so both kernels share it.</p></li>
-<li><p>Report which engine ran through <code class="docutils literal notranslate"><span class="pre">kernel_report.computed</span></code> or <code class="docutils literal notranslate"><span class="pre">refused</span></code>.</p></li>
+<li><p>Teach the plan the new value: in <code class="docutils literal notranslate"><span class="pre">plan.py</span></code> for both kernels, in <code class="docutils literal notranslate"><span class="pre">utility_plan.py</span></code> or <code class="docutils literal notranslate"><span class="pre">logsum_plan.py</span></code> for one.</p></li>
+<li><p>Write its source in <code class="docutils literal notranslate"><span class="pre">source.py</span></code>, so both kernels share it. A source compiles and runs on every core
+through <code class="docutils literal notranslate"><span class="pre">runtime.CompiledKernel</span></code>.</p></li>
+<li><p>Report which engine ran through <code class="docutils literal notranslate"><span class="pre">report.computed</span></code> or <code class="docutils literal notranslate"><span class="pre">refused</span></code>.</p></li>
 <li><p>Show that no choice changed: run the MTC project with the kernel off and on, and
 compare with <code class="docutils literal notranslate"><span class="pre">benchmarks/kernels/compare_runs.py</span></code>.</p></li>
 </ol>
@@ -530,7 +532,7 @@ NumPy path for any chunk that holds a chooser whose reasons the run keeps.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

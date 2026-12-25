@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Calling one model - choicegraph 0.1.0</title>
+        <title>Calling one model - choicegraph 0.1.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.1.1</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.1.1</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -537,8 +537,8 @@ same table; see <a class="reference internal" href="../cli.html#explain"><span c
 <p><img alt="Three ways to reach the tables a model saw" src="../_images/call-sources.svg" /></p>
 <p>A <strong>checkpoint</strong> is a saved project stopped before a step. It holds the tables, the
 columns python steps attached, the time windows and chains that scheduling fills in, and
-the skim versions a loop wrote (as paths with digests, reopened on load), so a call on it
-is exact. Loading a project rebuilds its skims from <code class="docutils literal notranslate"><span class="pre">skims:</span></code> in project.yaml, or from its
+the skim versions the run wrote and still has (links to its files, checked by digest on
+load), so a call on it is exact. Loading a project rebuilds its skims from <code class="docutils literal notranslate"><span class="pre">skims:</span></code> in project.yaml, or from its
 data adapter when that builds them in memory.</p>
 <p>A <strong>finished run</strong> holds the tables as the run ended, so the call does three things to
 get the model's own view back:</p>
@@ -551,13 +551,17 @@ version before it), and says so if that version is no longer on disk;</p></li>
 model reads. A model whose <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> runs Python gets a softer warning, as what that
 function reads is not known. <code class="docutils literal notranslate"><span class="pre">m.warnings</span></code> keeps the same texts.</p></li>
 </ul>
-<p>Not saved: the averaged matrices of a loop, and random streams (a draw depends only on
-the seed, the step and the chooser).</p>
+<p>Not saved: random streams (a draw depends only on the seed, the step and the chooser), and,
+of a finished run, the matrices its <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> steps summed, for a step to read (a loop's
+last are in the choice log, <code class="docutils literal notranslate"><span class="pre">cg.log.demand</span></code>).</p>
 </section>
 <section id="carrying-on-from-a-checkpoint">
 <h2>Carrying on from a checkpoint<a class="headerlink" href="#carrying-on-from-a-checkpoint" title="Link to this heading">¶</a></h2>
 <p>A checkpoint can also be run on: the run that results equals one that never stopped, bit
-for bit (the tests compare every table, the choice log and the summaries).</p>
+for bit (the tests compare every file). It has the outputs the steps before the checkpoint
+wrote, their rows in <code class="docutils literal notranslate"><span class="pre">steps.csv</span></code> and the households they skipped. A scenario's loop
+starts where its first run's would have, from the <a class="reference internal" href="../scenarios.html"><span class="std std-doc">base run's road times</span></a>; a warning says
+when those are gone or of another run.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cg</span><span class="o">.</span><span class="n">run_until</span><span class="p">(</span><span class="s2">"accessibility"</span><span class="p">,</span> <span class="n">save</span><span class="o">=</span><span class="s2">"runs/ck"</span><span class="p">)</span>
 <span class="n">rest</span> <span class="o">=</span> <span class="n">choicegraph</span><span class="o">.</span><span class="n">resume</span><span class="p">(</span><span class="s2">"runs/ck"</span><span class="p">,</span> <span class="n">into</span><span class="o">=</span><span class="s2">"runs/rest"</span><span class="p">)</span><span class="o">.</span><span class="n">finish</span><span class="p">()</span>  <span class="c1"># the rest of the run</span>
 <span class="n">rest</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">"runs/rest"</span><span class="p">)</span>
@@ -569,20 +573,27 @@ for bit (the tests compare every table, the choice log and the summaries).</p>
 </div>
 <p><img alt="A checkpoint, and what a resume checks before it runs on" src="../_images/call-resume.svg" /></p>
 <ul class="simple">
-<li><p><strong>The checkpoint is not touched.</strong> The resume copies the choice log to <code class="docutils literal notranslate"><span class="pre">into/log</span></code>,
-writes its own skim versions under <code class="docutils literal notranslate"><span class="pre">into</span></code>, and only reads the skim versions the
-checkpoint holds, so one checkpoint can be resumed again and again, for example with
+<li><p><strong>The checkpoint is not touched.</strong> The resume copies the choice log to <code class="docutils literal notranslate"><span class="pre">into/state/log</span></code>,
+writes its own skim versions under <code class="docutils literal notranslate"><span class="pre">into</span></code>, and only reads those the checkpoint holds,
+so one checkpoint can be resumed again and again, for example with
 another coefficient file for the steps still to run. Without <code class="docutils literal notranslate"><span class="pre">into</span></code> the rest goes to a
 temporary folder.</p></li>
+<li><p><strong>Only <code class="docutils literal notranslate"><span class="pre">resume</span></code> runs on.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph.load</span></code> reads a checkpoint without the checks below, so what it
+gives can be looked at and called, not run.</p></li>
 <li><p><strong>What the saved steps read must be as it was.</strong> A checkpoint records a hash of each
 file a step it holds the result of read: the spec, the coefficient CSV of the model and
 of every model it reads (<code class="docutils literal notranslate"><span class="pre">logsums:</span></code>, <code class="docutils literal notranslate"><span class="pre">sample:</span></code>), and the Python modules it names
-(<code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">python</span></code>, <code class="docutils literal notranslate"><span class="pre">then:</span></code>, a python step). A resume refuses when one changed or is
+(<code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">python</span></code>, <code class="docutils literal notranslate"><span class="pre">then:</span></code>, a python step). It records the step's settings and the constants its
+models read as well. A resume refuses when one changed or is
 gone, and names the file and the step. Files only steps still to run read may change:
 that is what a checkpoint is for. A run order or step list that changed before the
-checkpoint is refused too.</p></li>
-<li><p><strong>Not covered:</strong> <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> and <code class="docutils literal notranslate"><span class="pre">constants</span></code>, and the input data. Changed skims
-are a warning (the skim versions that are gone or differ), not a refusal.</p></li>
+checkpoint is refused too, and so is a setting of the whole run in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, such as <code class="docutils literal notranslate"><span class="pre">seed:</span></code>,
+<code class="docutils literal notranslate"><span class="pre">method:</span></code>, <code class="docutils literal notranslate"><span class="pre">options:</span></code>, <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> or <code class="docutils literal notranslate"><span class="pre">skims:</span></code>, unless the command gave it.</p></li>
+<li><p><strong>Not covered:</strong> <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, and what is in the input data. A skim store that was changed or made again, and a
+skim version that the run wrote and that is gone or differs, are a warning, not a refusal.</p></li>
+<li><p><strong>What the run keeps</strong> is up to <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> as it is now (<a class="reference internal" href="../concepts/packages.html#what-a-run-keeps"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">save:</span></code></span></a>),
+where the command did not say. A checkpoint itself always has its tables and choices, also with
+<code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code>.</p></li>
 <li><p><strong>A checkpoint inside a loop cannot be resumed</strong>, because the loop's earlier iterations
 are not in the tables. Save the checkpoint before the loop instead: the loop then runs
 from its start.</p></li>
@@ -612,15 +623,20 @@ from later. They are off by default.</p>
 not replace is a hard link to the checkpoint before's file (a copy where the disk cannot
 link), so it costs no disk, and deleting an older checkpoint never harms a newer one.
 A table is one file, so a step that adds a column to <code class="docutils literal notranslate"><span class="pre">persons</span></code> writes <code class="docutils literal notranslate"><span class="pre">persons</span></code> again;
-small tables, the time windows and chains of scheduling models and the columns python
-steps attached are written each time. The run holds the tables of the last checkpoint
+small tables, the time windows and chains of scheduling models, the matrices of
+<code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> steps and the columns python steps attached are written each time. The run holds the tables of the last checkpoint
 in memory until the next one, which costs only the columns the step replaced.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--checkpoint-keep</span> <span class="pre">latest</span></code> deletes each checkpoint when the next is written, for tight
 disks. What the newest links stays, as those files are its own.</p></li>
+<li><p>From Python, <code class="docutils literal notranslate"><span class="pre">cg.checkpoint_to(folder,</span> <span class="pre">steps,</span> <span class="pre">keep)</span></code> does the same before the project runs, or for the steps still to
+run. The checkpoints that an earlier run left in <code class="docutils literal notranslate"><span class="pre">folder</span></code> go when the first new one is written, so a folder never mixes
+two runs. To keep them in the run's own folder, where <code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--from</span></code> finds them, give that folder when the project is opened:
+<code class="docutils literal notranslate"><span class="pre">cg</span> <span class="pre">=</span> <span class="pre">choicegraph.open(&quot;.&quot;,</span> <span class="pre">run_dir=&quot;runs/study&quot;)</span></code>, then <code class="docutils literal notranslate"><span class="pre">cg.checkpoint_to(&quot;runs/study/state/checkpoints&quot;)</span></code> and, after
+the run, <code class="docutils literal notranslate"><span class="pre">cg.save()</span></code>. A run that was in <code class="docutils literal notranslate"><span class="pre">runs/study</span></code> is set aside until the new one is saved. Give each project you use
+side by side a <code class="docutils literal notranslate"><span class="pre">run_dir</span></code> of its own: one opened in the folder of another takes it over, and the other stops with an error.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--resume-after</span> <span class="pre">STEP</span></code> picks the checkpoint made after that step; without it, <code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--from</span> <span class="pre">RUN</span></code> starts at the latest checkpoint before the first step <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code> calls stale (and does nothing if none is). A resume is checked as any other (see above).</p></li>
-<li><p>No checkpoint is made inside a loop, once a loop has averaged matrices (they
-are not saved), or after the run's last step, which is the finished run.</p></li>
-<li><p>Checkpoints need the world and the choice log, so not <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code>, and
+<li><p>No checkpoint is made inside a loop, or after the run's last step, which is the finished run.</p></li>
+<li><p>Checkpoints as the run goes do not go with <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code>, and need
 the run's folder to put them in (not <code class="docutils literal notranslate"><span class="pre">--no-save</span></code>). <code class="docutils literal notranslate"><span class="pre">--until</span></code> saves one checkpoint and cannot go with <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>.</p></li>
 </ul>
 </section>
@@ -714,7 +730,7 @@ the run's folder to put them in (not <code class="docutils literal notranslate">
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../_static/documentation_options.js?v=a58bc63e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
