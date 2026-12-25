@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a57fbe77" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=4952fdd9" />
     
     
 
@@ -232,6 +232,7 @@
 <li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Command line</a></li>
@@ -354,55 +355,59 @@ data), <code class="docutils literal notranslate"><span class="pre">run</span></
 <td><p>everything</p></td>
 <td><p>lints, then runs the project in its run order</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#new"><code class="docutils literal notranslate"><span class="pre">new</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#study"><code class="docutils literal notranslate"><span class="pre">study</span></code></a></p></td>
+<td><p>everything</p></td>
+<td><p>runs the project many times with uncertain numbers drawn, and says how far its results can move and why</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#new"><code class="docutils literal notranslate"><span class="pre">new</span></code></a></p></td>
 <td><p>a starter</p></td>
 <td><p>makes a project folder that extends a starter (or copies it)</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#import"><code class="docutils literal notranslate"><span class="pre">import</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#import"><code class="docutils literal notranslate"><span class="pre">import</span></code></a></p></td>
 <td><p>another tool's configs</p></td>
 <td><p>turns an ActivitySim configs folder into a project</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#list"><code class="docutils literal notranslate"><span class="pre">list</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#list"><code class="docutils literal notranslate"><span class="pre">list</span></code></a></p></td>
 <td><p>each run's run.json</p></td>
 <td><p>lists the project's saved runs</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#status"><code class="docutils literal notranslate"><span class="pre">status</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#status"><code class="docutils literal notranslate"><span class="pre">status</span></code></a></p></td>
 <td><p>a saved run and the YAML</p></td>
 <td><p>says which steps of a saved run an edit made stale</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#compare"><code class="docutils literal notranslate"><span class="pre">compare</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#compare"><code class="docutils literal notranslate"><span class="pre">compare</span></code></a></p></td>
 <td><p>two saved runs</p></td>
 <td><p>puts a scenario's results beside its base run's</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#trace"><code class="docutils literal notranslate"><span class="pre">trace</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#trace"><code class="docutils literal notranslate"><span class="pre">trace</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>says where a column comes from and which steps use it</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>builds the kernels the project's models need, so that runs start warm</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
 <td><p>a saved run</p></td>
 <td><p>says why choosers chose what they chose</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></a></p></td>
 <td><p>one spec and its CSV</p></td>
 <td><p>prints coefficients by key and alternative</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#spec-show"><code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#spec-show"><code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code></a></p></td>
 <td><p>one spec</p></td>
 <td><p>prints the joined terms and attributes</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#tables"><code class="docutils literal notranslate"><span class="pre">tables</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#tables"><code class="docutils literal notranslate"><span class="pre">tables</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>describes every table: its columns, units, ranges, codes and links</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#schema"><code class="docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#schema"><code class="docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
 <td><p>nothing</p></td>
 <td><p>writes JSON Schemas so editors check and complete the YAML</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#skills"><code class="docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#skills"><code class="docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
 <td><p>nothing</p></td>
 <td><p>puts the agent skills choicegraph ships into a folder an AI agent reads</p></td>
 </tr>
@@ -556,7 +561,7 @@ overrides.</p>
 row, each <a class="reference internal" href="models/inputs.html#constants"><span class="std std-ref">constant</span></a> as <code class="docutils literal notranslate"><span class="pre">constants.&lt;name&gt;</span></code>, and the file the value came from: the project's own project.yaml, a parent (named as
 <code class="docutils literal notranslate"><span class="pre">extends:</span></code> names it), <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span></code> (give them as for <code class="docutils literal notranslate"><span class="pre">run</span></code>), or <code class="docutils literal notranslate"><span class="pre">(default)</span></code>. It loads no
 data and runs nothing. <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">NAME</span></code> shows the project with <a class="reference internal" href="scenarios.html"><span class="std std-doc">a scenario</span></a> applied, each value
-it changes named as <code class="docutils literal notranslate"><span class="pre">scenarios/NAME.yaml</span></code>.</p>
+it changes named as <code class="docutils literal notranslate"><span class="pre">scenarios/NAME.yaml</span></code>; <code class="docutils literal notranslate"><span class="pre">NAME</span></code> may also be the path of a scenario file.</p>
 </section>
 <section id="new">
 <h2>new<a class="headerlink" href="#new" title="Link to this heading">¶</a></h2>
@@ -605,7 +610,8 @@ says what becomes what.</p>
 <span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>seed7<span class="w"> </span>--anyway
 </pre></div>
 </div>
-<p>The first compares <code class="docutils literal notranslate"><span class="pre">runs/dearer_driving</span></code> with <code class="docutils literal notranslate"><span class="pre">runs/base</span></code>, the second with <code class="docutils literal notranslate"><span class="pre">runs/b2</span></code>. <code class="docutils literal notranslate"><span class="pre">--anyway</span></code> compares two runs of
+<p>The first compares <code class="docutils literal notranslate"><span class="pre">runs/dearer_driving</span></code> with <code class="docutils literal notranslate"><span class="pre">runs/base</span></code>, or with the run
+that <code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--base</span></code> gave it, and the second with <code class="docutils literal notranslate"><span class="pre">runs/b2</span></code>. <code class="docutils literal notranslate"><span class="pre">--anyway</span></code> compares two runs of
 different households or seeds.</p>
 <p>Puts a <a class="reference internal" href="scenarios.html#compare-it-with-the-base"><span class="std std-ref">scenario</span></a>'s saved run beside its base run: every summary, the
 trip matrix totals, vehicle distance and hours on the roads, and each run's time, peak memory and loop passes.
@@ -623,7 +629,8 @@ between the two runs that the scenario does not change itself, or another versio
 <span class="go">dearer_driving  finished  2026-12-16 10:30  598.0    6.4      50000   dearer_driving  0     1.8 GB</span>
 </pre></div>
 </div>
-<p>One line per run folder of the project (<code class="docutils literal notranslate"><span class="pre">runs/*/run.json</span></code>; a study is one line with its count of runs).
+<p>One line per run folder of the project (<code class="docutils literal notranslate"><span class="pre">runs/*/run.json</span></code>). The runs of several seeds, or of a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>, are one
+line with their count.
 A run whose process is gone without writing its end shows as <code class="docutils literal notranslate"><span class="pre">stopped</span></code>. Deleting a run is <code class="docutils literal notranslate"><span class="pre">rm</span> <span class="pre">-r</span> <span class="pre">runs/NAME</span></code>.</p>
 <section id="finding-the-project-and-the-run">
 <h3>Finding the project and the run<a class="headerlink" href="#finding-the-project-and-the-run" title="Link to this heading">¶</a></h3>
@@ -632,7 +639,8 @@ uses the project this folder is in, the nearest folder at or above it that holds
 finds its root), when none is given. A command that takes a run (<code class="docutils literal notranslate"><span class="pre">explain</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code>, <code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--from</span></code>) takes a
 folder or a name: a path that exists wins, else <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code> of that project. So
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span> <span class="pre">base</span> <span class="pre">tour_mode_choice</span></code>, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code> (the run <code class="docutils literal notranslate"><span class="pre">base</span></code>) and
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--from</span> <span class="pre">base</span> <span class="pre">--name</span> <span class="pre">base2</span></code> work from inside the project.</p>
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--from</span> <span class="pre">base</span> <span class="pre">--name</span> <span class="pre">base2</span></code> work from inside the project. One run of several seeds is <code class="docutils literal notranslate"><span class="pre">base/seed_3</span></code>, and one of
+a study <code class="docutils literal notranslate"><span class="pre">fares_and_fuel/base_007</span></code>.</p>
 </section>
 </section>
 <section id="status">
@@ -917,8 +925,8 @@ and with <code class="docutils literal notranslate"><span class="pre">--verbose<
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--flow</span> <span class="pre">NAME</span></code></p></td>
 <td><p>run another flow of <code class="docutils literal notranslate"><span class="pre">run:</span></code> than the first; the run is then named after the flow unless <code class="docutils literal notranslate"><span class="pre">--name</span></code> is given</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">NAME</span></code> or <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">a,b</span></code></p></td>
-<td><p>run the project with <a class="reference internal" href="scenarios.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">scenarios/NAME.yaml</span></code></span></a> applied, saved to <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code>. Several names run each in a process of its own, as many <a class="reference internal" href="scenarios.html#memory-and-time"><span class="std std-ref">at once</span></a> as fit the memory; one that fails is reported and the others still run. A loop starts from the base run's final road times when <code class="docutils literal notranslate"><span class="pre">runs/base</span></code> finished with the same seed, flow, packages, mode and options</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">NAME</span></code>, <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">FILE.yaml</span></code> or <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">a,b</span></code></p></td>
+<td><p>run the project with <a class="reference internal" href="scenarios.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">scenarios/NAME.yaml</span></code></span></a> applied, saved to <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code>, or with <a class="reference internal" href="scenarios.html#a-file-that-is-not-in-scenarios"><span class="std std-ref">a scenario file elsewhere</span></a>. Several names run each in a process of its own, as many <a class="reference internal" href="scenarios.html#memory-and-time"><span class="std std-ref">at once</span></a> as fit the memory; one that fails is reported and the others still run. A loop starts from the base run's final road times when <code class="docutils literal notranslate"><span class="pre">runs/base</span></code> finished with the same seed, flow, packages, mode and options</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--seeds</span> <span class="pre">N</span></code></p></td>
 <td><p>run the project, or each scenario, with N seeds: the project's <code class="docutils literal notranslate"><span class="pre">seed:</span></code> and the ones after it, saved to <code class="docutils literal notranslate"><span class="pre">runs/NAME/seed_K/</span></code>. <code class="docutils literal notranslate"><span class="pre">compare</span></code> then gives <a class="reference internal" href="scenarios.html#is-the-change-real-or-chance"><span class="std std-ref">the range of each change</span></a></p></td>
@@ -929,73 +937,76 @@ and with <code class="docutils literal notranslate"><span class="pre">--verbose<
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--at-once</span> <span class="pre">N</span></code></p></td>
 <td><p>with <code class="docutils literal notranslate"><span class="pre">--seeds</span></code> or several scenarios: how many run at the same time (default: as many as fit the memory and the cores)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--cold</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--base</span> <span class="pre">RUN</span></code></p></td>
+<td><p>the base run whose final road times and shadow prices a scenario starts from, <a class="reference internal" href="scenarios.html#memory-and-time"><span class="std std-ref">instead of <code class="docutils literal notranslate"><span class="pre">runs/base</span></code></span></a>: a run's name or its folder. <code class="docutils literal notranslate"><span class="pre">compare</span></code> then puts the scenario beside that run</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--cold</span></code></p></td>
 <td><p>start a scenario's loop from the project's own skims and its shadow prices afresh, as the base run did</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">micro</span></code> or <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">fractional</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">micro</span></code> or <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">fractional</span></code></p></td>
 <td><p>individuals, or weighted segments (a project whose steps use <code class="docutils literal notranslate"><span class="pre">as:</span></code> to make a column needs micro)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">1000</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">1000</span></code></p></td>
 <td><p>the households the run uses: a number or a percent of them at random, ids (<code class="docutils literal notranslate"><span class="pre">&quot;[12,</span> <span class="pre">15]&quot;</span></code>), a CSV or Parquet file of ids, or <code class="docutils literal notranslate"><span class="pre">all</span></code>. Default: <a class="reference internal" href="models/inputs.html#run-on-a-sample"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">sample:</span></code></span></a> in project.yaml, else all</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--inputs-dir</span> <span class="pre">FOLDER</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--inputs-dir</span> <span class="pre">FOLDER</span></code></p></td>
 <td><p>the folder of the input files, instead of the project's <code class="docutils literal notranslate"><span class="pre">inputs/</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--skims-dir</span> <span class="pre">FOLDER</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--skims-dir</span> <span class="pre">FOLDER</span></code></p></td>
 <td><p>the folder of the skim stores, instead of the inputs folder</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">name=value</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">name=value</span></code></p></td>
 <td><p>an option of the project's own, repeatable: a name under <code class="docutils literal notranslate"><span class="pre">options:</span></code> in project.yaml, one in braces in its <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, or an argument of its <code class="docutils literal notranslate"><span class="pre">data:</span></code> function. Any other name is an error that names the closest one, and nothing is run. <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.reasons=1%</span></code> sets whose reasons are kept for this run (<code class="docutils literal notranslate"><span class="pre">all</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>, a percent, or <code class="docutils literal notranslate"><span class="pre">&quot;{households:</span> <span class="pre">[1001]}&quot;</span></code>; none by default)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--name</span> <span class="pre">NAME</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--name</span> <span class="pre">NAME</span></code></p></td>
 <td><p>the run's name: it is saved to <code class="docutils literal notranslate"><span class="pre">PROJECT/runs/NAME</span></code> (default <code class="docutils literal notranslate"><span class="pre">base</span></code>; letters, digits, <code class="docutils literal notranslate"><span class="pre">-</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code>, <code class="docutils literal notranslate"><span class="pre">.</span></code>). A rerun under the same name replaces that run once it finishes: until then the old one is <code class="docutils literal notranslate"><span class="pre">runs/NAME.before</span></code>, it goes back in place if the new run stops before its first step (a mistyped option), and it stays there if the new run fails later. Another name keeps both. Only a folder that holds a <code class="docutils literal notranslate"><span class="pre">run.json</span></code> is ever replaced, and a run still being written is refused</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--out</span> <span class="pre">folder</span></code></p></td>
-<td><p>save the run to exactly this folder instead of <code class="docutils literal notranslate"><span class="pre">PROJECT/runs/NAME</span></code> (the same replace rule applies). It saves the world and the choice log for <code class="docutils literal notranslate"><span class="pre">explain</span></code> and later queries, and the tables the run's <a class="reference internal" href="extensions/activitysim/final-tables.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">write_tables</span></code></span></a> step writes; skim versions a run writes go here too</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--out</span> <span class="pre">folder</span></code></p></td>
+<td><p>save the run to exactly this folder instead of <code class="docutils literal notranslate"><span class="pre">PROJECT/runs/NAME</span></code> (the same replace rule applies). It saves the world and the choice log for <code class="docutils literal notranslate"><span class="pre">explain</span></code> and later queries (unless <a class="reference internal" href="concepts/packages.html#what-a-run-keeps"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code></span></a>), and the tables the run's <a class="reference internal" href="extensions/activitysim/final-tables.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">write_tables</span></code></span></a> step writes; skim versions a run writes go here too</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--no-save</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--no-save</span></code></p></td>
 <td><p>keep nothing: the choice log, skim versions and matrices go to a temporary folder that is removed when the run ends, so nothing is left in <code class="docutils literal notranslate"><span class="pre">runs/</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--until</span> <span class="pre">STEP</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--until</span> <span class="pre">STEP</span></code></p></td>
 <td><p>stop before the step and save a checkpoint to the run's folder (<a class="reference internal" href="models/call.html#carrying-on-from-a-checkpoint"><span class="std std-ref">carrying on</span></a>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">all</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">a,b</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">all</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">a,b</span></code></p></td>
 <td><p>save a checkpoint to the run's <code class="docutils literal notranslate"><span class="pre">state/checkpoints/</span></code> folder after every step, or after the steps named (one that the run does not have is refused), as the run goes (<code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{checkpoints:</span> <span class="pre">all}</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> sets it for every run; default none)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--checkpoint-keep</span> <span class="pre">latest</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--checkpoint-keep</span> <span class="pre">latest</span></code></p></td>
 <td><p>keep only the newest checkpoint folder</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--resume-after</span> <span class="pre">STEP</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--resume-after</span> <span class="pre">STEP</span></code></p></td>
 <td><p>with <code class="docutils literal notranslate"><span class="pre">--from</span></code> a run's folder: carry on from the checkpoint made after that step (default: the latest checkpoint before the first step <a class="reference internal" href="#status"><code class="docutils literal notranslate"><span class="pre">status</span></code></a> calls stale)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--from</span> <span class="pre">folder</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--from</span> <span class="pre">folder</span></code></p></td>
 <td><p>carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. <code class="docutils literal notranslate"><span class="pre">--name</span></code> (or <code class="docutils literal notranslate"><span class="pre">--out</span></code>) is required and names the new run, which is written beside the old one: the checkpoint's own run is left as it was, and giving its name is refused (<code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--from</span> <span class="pre">runs/base</span> <span class="pre">--name</span> <span class="pre">base2</span></code>). From a run's folder with no <code class="docutils literal notranslate"><span class="pre">--resume-after</span></code> it runs <code class="docutils literal notranslate"><span class="pre">status</span></code> first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with <code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">all</span></code>). Refused when a file, a setting or a constant changed that a step of the checkpoint ran with</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--heartbeat</span> <span class="pre">SECONDS</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--heartbeat</span> <span class="pre">SECONDS</span></code></p></td>
 <td><p>in a run in blocks, how often (default <code class="docutils literal notranslate"><span class="pre">heartbeat:</span></code> in local.yaml, else 120; 0: never) the run says how far it is: the blocks done, and the step and the chunk each running block is in. <a class="reference internal" href="workers-memory-chunks.html#what-a-run-in-blocks-prints-verbose-heartbeat"><span class="std std-ref">What a run in blocks prints</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--verbose</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--verbose</span></code></p></td>
 <td><p>print what otherwise only goes to <code class="docutils literal notranslate"><span class="pre">run.log</span></code>: a line for every step of every block, what the project replaces of the extensions, and the plan of the phases. On a terminal, lines take the place of the screen</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">N</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">N</span></code></p></td>
 <td><p>the cores the whole run may use, threads and processes (default: <code class="docutils literal notranslate"><span class="pre">cores:</span></code> in local.yaml, else every core). Every thread pool (Numba, BLAS, OpenMP, Polars) and every count of processes (<code class="docutils literal notranslate"><span class="pre">--workers</span></code>, blocks at once, the shared phase, kernel compiling) is held to N, so <code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">1</span></code> is one process on one thread, on macOS too, which cannot pin cores. <code class="docutils literal notranslate"><span class="pre">--workers</span></code> above N is cut to N with a note, and each of W workers gets N//W threads. The command starts itself again once with the pools sized (about a second). <a class="reference internal" href="workers-memory-chunks.html#cores-cores"><span class="std std-ref">Which option when</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code></p></td>
 <td><p>run N blocks of households at the same time, in blocks even when one piece would fit (a number, or <code class="docutils literal notranslate"><span class="pre">auto</span></code>: what the memory budget picks). The choices are the same as in one piece. The steps where households meet (the shared phase) run on N processes too when shadow prices are the only place they meet; with <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> on a choice among entities, or <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>, they run on one. Not with <code class="docutils literal notranslate"><span class="pre">--from</span></code>, <code class="docutils literal notranslate"><span class="pre">--until</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>. <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">Which option when</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">B</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">B</span></code></p></td>
 <td><p>the number of blocks of households, instead of the one <code class="docutils literal notranslate"><span class="pre">--workers</span></code> or <code class="docutils literal notranslate"><span class="pre">--memory</span></code> picks. Each block loads its share, runs to the end, saves its own files and leaves, after the steps where households meet (shadow pricing, lot capacity) and the steps that touch no household table have run once on everyone. The peak memory is set by the size of a block, not of the region; the choices are the same as in one piece. Without <code class="docutils literal notranslate"><span class="pre">--workers</span></code> one block runs at a time (or as many as <code class="docutils literal notranslate"><span class="pre">--memory</span></code> allows). A <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> runs the shared and blocks phases again in every pass. <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">Which option when</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">kernels=require</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">kernels=require</span></code></p></td>
 <td><p>a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.state=false</span></code></p></td>
-<td><p>leave the world and the choice log out of the saved run, to save disk</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.state=false</span></code></p></td>
+<td><p>keep the results only, to save disk: once the run has finished, <code class="docutils literal notranslate"><span class="pre">state/</span></code> goes but for the shadow prices (<a class="reference internal" href="concepts/packages.html#what-a-run-keeps"><span class="std std-ref">what a run keeps</span></a>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-q</span></code>, <code class="docutils literal notranslate"><span class="pre">--quiet</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-q</span></code>, <code class="docutils literal notranslate"><span class="pre">--quiet</span></code></p></td>
 <td><p>no row per step, only the start and the result</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--no-compile</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--no-compile</span></code></p></td>
 <td><p>do not compile the kernels the cache lacks before the steps start; they compile when a step first needs them. For tests and quick runs on small data. Not with <code class="docutils literal notranslate"><span class="pre">--from</span></code>, which never compiles ahead</p></td>
 </tr>
 </tbody>
@@ -1082,6 +1093,48 @@ on Python's logging first (<code class="docutils literal notranslate"><span clas
 <p><code class="docutils literal notranslate"><span class="pre">run</span></code> lints first and runs nothing if lint finds a problem. It writes each step's
 choices to disk as it goes, so memory holds one step's choices at a time (see
 <a class="reference internal" href="concepts/choice-log.html#on-disk"><span class="std std-ref">the choice log</span></a>).</p>
+</section>
+<section id="study">
+<h2>study<a class="headerlink" href="#study" title="Link to this heading">¶</a></h2>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>study
+<span class="gp">$ </span>choicegraph<span class="w"> </span>study<span class="w"> </span>fares_and_fuel<span class="w"> </span>--plan
+<span class="gp">$ </span>choicegraph<span class="w"> </span>study<span class="w"> </span>fares_and_fuel
+</pre></div>
+</div>
+<p>Runs <code class="docutils literal notranslate"><span class="pre">studies/NAME.yaml</span></code>: the project as it is, then once with every draw of the numbers that the file says are uncertain,
+and the same for its scenarios. It prints the range of the main results and the input that moves each most, and writes every
+result to <code class="docutils literal notranslate"><span class="pre">runs/NAME/</span></code>. <a class="reference internal" href="studies.html"><span class="std std-doc">Studies</span></a> says how to write the file and read the results. Without a name it lists the
+project's studies.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>option</p></th>
+<th class="head"><p>meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--plan</span></code></p></td>
+<td><p>check the study and say what it would run; run nothing</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--runs</span> <span class="pre">N</span></code></p></td>
+<td><p>how many draws, instead of the file's <code class="docutils literal notranslate"><span class="pre">runs:</span></code>. A higher number adds runs to those that are there</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--again</span></code></p></td>
+<td><p>make every run again: needed once the project or a range has changed</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--at-once</span> <span class="pre">N</span></code></p></td>
+<td><p>how many runs go at the same time (default: as many as fit the memory and the cores)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">GB</span></code></p></td>
+<td><p>the memory all its runs may use together</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--flow</span> <span class="pre">NAME</span></code>, <code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">1000</span></code>, <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code>, <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">name=value</span></code>, <code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">N</span></code></p></td>
+<td><p>as for <a class="reference internal" href="#run"><code class="docutils literal notranslate"><span class="pre">run</span></code></a>, for every run</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>It exits with 1 when a run failed. The same command then tries that run again, and makes any run that is missing.</p>
 </section>
 <section id="local-yaml">
 <span id="localyaml"></span><h2>local.yaml<a class="headerlink" href="#local-yaml" title="Link to this heading">¶</a></h2>
@@ -1439,13 +1492,13 @@ that reads each first. Without <code class="docutils literal notranslate"><span 
 <section id="schema">
 <h2>schema<a class="headerlink" href="#schema" title="Link to this heading">¶</a></h2>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>schema<span class="w"> </span>examples/mtc_small<span class="w"> </span>--vscode
-<span class="go">wrote 7 schemas to examples/mtc_small/.choicegraph/schemas</span>
+<span class="go">wrote 8 schemas to examples/mtc_small/.choicegraph/schemas</span>
 <span class="go">set yaml.schemas in examples/mtc_small/.vscode/settings.json</span>
 </pre></div>
 </div>
 <p>Writes a JSON Schema for each kind of YAML file into <code class="docutils literal notranslate"><span class="pre">.choicegraph/schemas/</span></code> (or
 <code class="docutils literal notranslate"><span class="pre">--out</span> <span class="pre">FOLDER</span></code>): <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>,
-<code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, model specs, and an extension's <code class="docutils literal notranslate"><span class="pre">models.yaml</span></code>. With <code class="docutils literal notranslate"><span class="pre">--vscode</span></code> it also adds the files to VS Code's
+<code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">scenarios/*.yaml</span></code>, model specs, and an extension's <code class="docutils literal notranslate"><span class="pre">models.yaml</span></code>. With <code class="docutils literal notranslate"><span class="pre">--vscode</span></code> it also adds the files to VS Code's
 <code class="docutils literal notranslate"><span class="pre">yaml.schemas</span></code> setting (for the YAML extension), keeping the settings already there;
 without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
 shapes as you type, completes key names, and shows each key's description on hover.
@@ -1560,6 +1613,7 @@ again after an upgrade. <code class="docutils literal notranslate"><span class="
 </li>
 <li><a class="reference internal" href="#compile">compile</a></li>
 <li><a class="reference internal" href="#run">run</a></li>
+<li><a class="reference internal" href="#study">study</a></li>
 <li><a class="reference internal" href="#local-yaml">local.yaml</a></li>
 <li><a class="reference internal" href="#explain">explain</a></li>
 <li><a class="reference internal" href="#coefficients">coefficients</a></li>

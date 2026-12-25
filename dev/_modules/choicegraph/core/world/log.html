@@ -13,7 +13,7 @@
     <link rel="stylesheet" type="text/css" href="../../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../../../../_static/showcase.css?v=a57fbe77" />
+    <link rel="stylesheet" type="text/css" href="../../../../_static/showcase.css?v=4952fdd9" />
     
     
 
@@ -231,6 +231,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../../concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
@@ -608,17 +609,9 @@
 <span class="sd">        choices, loop.parquet in `record` (default: record_to, else beside the choices) and demand.parquet beside the</span>
 <span class="sd">        choices; the last two only when there is a loop."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">skims</span><span class="o">.</span><span class="n">write_parquet</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="s2">"skims.parquet"</span><span class="p">)</span>
-        <span class="n">record</span> <span class="o">=</span> <span class="n">record</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_record_to</span> <span class="ow">or</span> <span class="n">folder</span>
-        <span class="k">for</span> <span class="n">frame</span><span class="p">,</span> <span class="n">where</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span>
-            <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">loops</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="s2">"loop.parquet"</span><span class="p">),</span>
-            <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">demand</span><span class="p">,</span> <span class="n">folder</span><span class="p">,</span> <span class="s2">"demand.parquet"</span><span class="p">),</span>
-            <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shadow_rounds</span><span class="p">,</span> <span class="n">folder</span><span class="p">,</span> <span class="s2">"shadow_rounds.parquet"</span><span class="p">),</span>
-        <span class="p">):</span>
-            <span class="k">if</span> <span class="n">frame</span><span class="o">.</span><span class="n">height</span><span class="p">:</span>
-                <span class="n">where</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-                <span class="n">frame</span><span class="o">.</span><span class="n">write_parquet</span><span class="p">(</span><span class="n">where</span> <span class="o">/</span> <span class="n">name</span><span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="p">(</span><span class="n">where</span> <span class="o">/</span> <span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># an earlier run's, which this one replaces</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_save_record</span><span class="p">(</span><span class="n">record</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_record_to</span> <span class="ow">or</span> <span class="n">folder</span><span class="p">)</span>
+        <span class="n">_write_or_remove</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">demand</span><span class="p">,</span> <span class="n">folder</span> <span class="o">/</span> <span class="s2">"demand.parquet"</span><span class="p">)</span>
+        <span class="n">_write_or_remove</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shadow_rounds</span><span class="p">,</span> <span class="n">folder</span> <span class="o">/</span> <span class="s2">"shadow_rounds.parquet"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_write_all</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Write what is held in memory to folder, in the streamed layout."""</span>
@@ -839,13 +832,10 @@
         <span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="s2">"models.json"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">asdict</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">models</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span> <span class="n">indent</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_write_small</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_save_record</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Only the small tables: the skims read, the loops' iterations and their final</span>
-<span class="sd">        matrices, and the shadow pricing rounds. An earlier run's choices and reasons in folder are removed."""</span>
-        <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
-        <span class="n">drop_choices</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
-        <span class="n">folder</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_write_small</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">Path</span><span class="p">(</span><span class="n">record</span><span class="p">)</span> <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_save_record</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Only the loops' iterations, loop.parquet in the folder `record`: what a run that keeps its results only has</span>
+<span class="sd">        of its log."""</span>
+        <span class="n">_write_or_remove</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">loops</span><span class="p">,</span> <span class="n">record</span> <span class="o">/</span> <span class="s2">"loop.parquet"</span><span class="p">)</span>
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_begin_stream</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">whole</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ChoiceLog"</span><span class="p">:</span>
@@ -933,6 +923,15 @@
         <span class="k">if</span> <span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="n">kind</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
             <span class="n">shutil</span><span class="o">.</span><span class="n">rmtree</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="n">kind</span><span class="p">)</span>
     <span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="s2">"models.json"</span><span class="p">)</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_write_or_remove</span><span class="p">(</span><span class="n">frame</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Write a small table. One with no rows has no file, and that of an earlier run, which this one replaces, goes."""</span>
+    <span class="k">if</span> <span class="n">frame</span><span class="o">.</span><span class="n">height</span><span class="p">:</span>
+        <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">frame</span><span class="o">.</span><span class="n">write_parquet</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">path</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_whole</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>

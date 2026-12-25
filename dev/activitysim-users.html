@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a57fbe77" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=4952fdd9" />
     
     
 
@@ -232,6 +232,7 @@
 <li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
@@ -385,7 +386,11 @@ differently&quot;.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">scenarios/NAME.yaml</span></code> with only the changes, run with <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">NAME</span></code></p></td>
 <td><p><a class="reference internal" href="scenarios.html"><span class="std std-doc">Scenarios</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Python in <code class="docutils literal notranslate"><span class="pre">extensions/</span></code> with <code class="docutils literal notranslate"><span class="pre">&#64;workflow.step</span></code></p></td>
+<tr class="row-odd"><td><p>many runs by hand to see how sure a result is</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">studies/NAME.yaml</span></code> with the ranges of the uncertain numbers, run with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">study</span> <span class="pre">NAME</span></code></p></td>
+<td><p><a class="reference internal" href="studies.html"><span class="std std-doc">Studies</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>Python in <code class="docutils literal notranslate"><span class="pre">extensions/</span></code> with <code class="docutils literal notranslate"><span class="pre">&#64;workflow.step</span></code></p></td>
 <td><p>a Python step in a package, which says what it reads and writes</p></td>
 <td><p><a class="reference internal" href="models/write-your-own-step.html"><span class="std std-doc">Write your own step</span></a></p></td>
 </tr>

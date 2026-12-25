@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a57fbe77" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=4952fdd9" />
     
     
 
@@ -232,6 +232,7 @@
 <li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
@@ -350,8 +351,10 @@ once (<a class="reference internal" href="workers-memory-chunks.html"><span clas
 <li><p><strong>Scenarios.</strong> <a class="reference internal" href="scenarios.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--scenario</span> <span class="pre">NAME</span></code></span></a> runs <code class="docutils literal notranslate"><span class="pre">scenarios/NAME.yaml</span></code> (constants, coefficient rows,
 inputs, skims, options) with the base's seed. Several run at once when they fit in memory, and a loop starts
 from the base run's road times. <code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">NAME</span></code> puts its summaries, trips, VMT, VHT, time and memory beside
-the base's. <code class="docutils literal notranslate"><span class="pre">--seeds</span> <span class="pre">N</span></code> runs each with N seeds, and <code class="docutils literal notranslate"><span class="pre">compare</span></code> gives the range of each change. Draws of the
-coefficients themselves come later.</p></li>
+the base's. <code class="docutils literal notranslate"><span class="pre">--seeds</span> <span class="pre">N</span></code> runs each with N seeds, and <code class="docutils literal notranslate"><span class="pre">compare</span></code> gives the range of each change.</p></li>
+<li><p><strong>Studies of uncertainty.</strong> <a class="reference internal" href="studies.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">study</span></code></span></a> runs a project many times with uncertain constants, skims,
+coefficients and options drawn, and says how far each result can move and what moves it most. Each input is drawn by
+itself: draws from the covariance of estimated coefficients come later.</p></li>
 <li><p><strong>Changed coefficients.</strong> <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml or a scenario changes rows of a model's CSV without
 copying it (<a class="reference internal" href="concepts/packages.html#id2"><span class="std std-ref">how</span></a>).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">inputs:</span></code> in project.yaml.</strong> Which file fills which table, with Python only as a per-table adapter

@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a57fbe77" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=4952fdd9" />
     
     
 
@@ -232,6 +232,7 @@
 <li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
@@ -363,7 +364,8 @@ roads, go back to the models until under 1% of the car trips move. The project <
 assignment's settings), <code class="docutils literal notranslate"><span class="pre">packages/aequilibrae/models/classes.yaml</span></code> (the classes of traffic, and under <code class="docutils literal notranslate"><span class="pre">transit:</span></code> the
 transit riders: the skims each writes, and the lines each is assigned to after the loop). The folder's
 <code class="docutils literal notranslate"><span class="pre">README.md</span></code> lists every difference from the starter. <code class="docutils literal notranslate"><span class="pre">scenarios/dearer_driving.yaml</span></code> is a
-<a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a> of it: <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">dearer_driving</span></code> runs it with driving at 25 cents a mile. The traffic is
+<a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a> of it: <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">dearer_driving</span></code> runs it with driving at 25 cents a mile. <code class="docutils literal notranslate"><span class="pre">studies/fares_and_fuel.yaml</span></code> is a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a> of
+it. The traffic is
 scaled up by 120 to load the sample's roads, so the run shows that the parts fit and says nothing about San Francisco.</p>
 <p><strong>How to run it.</strong></p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>uv<span class="w"> </span>sync<span class="w"> </span>--extra<span class="w"> </span>aequilibrae
