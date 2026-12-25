@@ -104,10 +104,10 @@ def _hours(cfgs: Configs) -> dict[str | None, dict[str, tuple[str, str]]]:
     return out
 
 
-def tdd_columns(cfgs: Configs, parts: Sequence[Part]) -> dict[str, str]:
+def tdd_columns(cfgs: Configs, parts: Sequence[Part], reads_hours: bool) -> dict[str, str]:
     """The derived columns of the tdd_alts table that a logsum reads: the duration, the skim periods of the
     start and end hours and, for each part's tours, the duration the logsum is computed for (from each
-    period's representative start and end in tour_departure_and_duration_segments.csv)."""
+    period's representative start and end in tour_departure_and_duration_segments.csv), and these two if it reads them."""
     periods = Periods.read(cfgs)
     out = {
         "duration": "end - start",
@@ -115,10 +115,8 @@ def tdd_columns(cfgs: Configs, parts: Sequence[Part]) -> dict[str, str]:
         "in_period": periods.expression("end"),
     }
     hours = _hours(cfgs)
-    if not hours:  # ARC's: each alternative's own duration is read (logsum below), and no hours: a logsum that
-        # asks for a tour's hours where it has them (ARC's) knows the period alone, whose last hour stands for it
-        last = [(label, str(hour)) for hour, label in periods.ends]
-        return out | {"ls_start": by_value("out_period", last), "ls_end": by_value("in_period", last)}
+    if not hours:  # ARC's: each alternative's own duration is read (logsum below)
+        return out
     for part in parts:
         mine = hours.get(part.tours[0]) or hours.get(None)
         if not mine:
@@ -128,13 +126,19 @@ def tdd_columns(cfgs: Configs, parts: Sequence[Part]) -> dict[str, str]:
         except KeyError as exc:
             raise ImportError_(f"{SEGMENTS_FILE} has no {part.tours[0]} row for period {exc}") from None
         out[f"ls_duration_{part.name}"] = f"{by_value('in_period', end)}\n- {by_value('out_period', start)}"
+        if reads_hours:
+            out |= {
+                f"ls_{at}_{part.name}": by_value(f"{way}_period", of)
+                for at, way, of in (("start", "out", start), ("end", "in", end))
+            }
     return out
 
 
-def logsum(got: imp.Imported, yml: dict, part: Part, *, segments: bool = True) -> bool:
+def logsum(got: imp.Imported, yml: dict, part: Part, *, segments: bool = True, reads_hours: bool = False) -> bool:
     """Rewrite the spec's `mode_choice_logsum` as the engine's logsum of the tour mode choice, computed
     for each alternative's periods, and for the periods' representative duration where the configs give one (segments),
-    else the alternative's own, as ActivitySim does. False when the spec has no such row."""
+    else the alternative's own, as ActivitySim does. reads_hours: the mode choice asks for a tour's start and end too,
+    which it has with segments alone. False when the spec has no such row."""
     file = str(yml.get("LOGSUM_SETTINGS") or "tour_mode_choice.yaml")
     stem = Path(file).stem
     util = [u.replace("chooser.mode_choice_logsum", f"logsum.{stem}") for u in got.yaml["utilities"]]
@@ -142,11 +146,19 @@ def logsum(got: imp.Imported, yml: dict, part: Part, *, segments: bool = True) -
         return False
     got.yaml["utilities"] = util
     got.yaml["logsums"] = {stem: file}
-    duration = f"alt.ls_duration_{part.name}" if segments else "alt.duration"
-    got.yaml["logsum_inputs"] = {
-        stem: {"out_period": "alt.out_period", "in_period": "alt.in_period", "duration": duration}
-        | ({} if segments else {"start": "alt.ls_start", "end": "alt.ls_end"})
+    given: dict[str, str | bool] = {
+        "out_period": "alt.out_period",
+        "in_period": "alt.in_period",
+        "duration": "alt.duration",
     }
+    if segments:
+        given |= {
+            column: f"alt.ls_{column}_{part.name}"
+            for column in ("duration", *(("start", "end") if reads_hours else ()))
+        }
+    elif reads_hours:
+        given["has_hours"] = False
+    got.yaml["logsum_inputs"] = {stem: given}
     return True
 
 

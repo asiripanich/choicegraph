@@ -8,6 +8,7 @@ the project keeps those whose columns it has.
 
 from __future__ import annotations
 
+import itertools
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -247,7 +248,7 @@ def _without(name: str, period: str) -> str:
 def _fields(cfgs: Configs, config: dict, periods: dict, report: Report) -> dict[str, tuple[str, dict]]:
     """Each matrix column of the preprocessor: its period, and the class of trips it counts."""
     try:
-        _, rows = cfgs.preprocessor(
+        _, files = cfgs.preprocessor(
             config.get("preprocessor") or {"SPEC": "write_trip_matrices_annotate_trips_preprocessor"}
         )
     except ImportError_ as exc:
@@ -257,7 +258,7 @@ def _fields(cfgs: Configs, config: dict, periods: dict, report: Report) -> dict[
     labels = {p.lower(): p for p in periods}
     counted = False
     out: dict[str, tuple[str, dict]] = {}
-    for target, expr in rows:
+    for target, expr in itertools.chain(*files):
         if target == "tour_participants":
             counted = _PARTICIPANTS.fullmatch(expr) is not None
         if target not in wanted:

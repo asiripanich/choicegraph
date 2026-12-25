@@ -51,14 +51,16 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     models = [p for p in plan if p.shipped is None]
 
     tables.models_write(_written(models))
+    tables.links = _written(models, links=True)
     _add_vehicles(plan, run)
     assigns = {p.asim: _add_annotate_files(p, run, models[i + 1 :]) for i, p in enumerate(models)}
     tables.run_annotate_files(cfgs, settings, report)
 
     steps: list[dict] = []
-    for p in plan:
+    for i, p in enumerate(plan):
         steps += _steps_of(p, {m.model for m in models}, run)
         tables.assigned |= assigns.get(p.asim, set())  # a model's preprocessor runs before its own annotate files
+        tables.links = _written([m for m in plan[i + 1 :] if m.shipped is None], links=True)
     first = cfgs.dirs[0]
     name = name or re.sub(r"\W+", "_", (first.parent if first.name == "configs" else first).name)
     entities = _write_project(out, name, steps, run)
@@ -135,12 +137,15 @@ def _add_vehicles(plan: list[Planned], run: Import) -> None:
         run.tables.stored |= run.tables.fleet.columns
 
 
-def _written(models: list[Planned]) -> dict[str, list[str]]:
-    """Table -> the columns that these models write."""
+def _written(models: list[Planned], links: bool = False) -> dict[str, list[str]]:
+    """Table -> the columns that these models write, or the links (but a tour's destination, which ActivitySim's tours have
+    from the start)."""
     written: dict[str, list[str]] = {}
     for p in models:
         columns = written.setdefault(p.entry["choosers"], [])
-        columns += [c for c in p.writes if c not in columns]
+        link = [str(p.entry["link"])] if "link" in p.entry and p.entry["choosers"] != "tours" else []
+        given = link if links else p.writes
+        columns += [c for c in given if c not in columns]
     return written
 
 
@@ -148,7 +153,8 @@ def _add_annotate_files(planned: Planned, run: Import, later: list[Planned]) -> 
     """The annotate files that a model's own yaml names. Returns the (table, column) pairs that they assign. later: the
     models after it."""
     makers = [m.asim for m in later if (m.entry.get("with") or {}).get("makes") == "tours"]
-    after = After(_written(later), makers[0] if makers else "")
+    again = any(m.over.get("same_as") == planned.model for m in later)
+    after = After(_written(later), _written(later, links=True), makers[0] if makers else "", again)
     made: set[tuple[str, str]] = set()
     for key, table in (
         ("annotate_persons", "persons"),

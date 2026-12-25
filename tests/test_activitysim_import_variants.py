@@ -206,3 +206,35 @@ def test_a_sample_keeps_its_own_coefficients(tmp_path):
     assert [model(tmp_path, name)["coefficients"] for name in files] == [f"{name}.csv" for name in files]
     texts = [(tmp_path / f"out/packages/activitysim/models/{name}.csv").read_text(encoding="utf-8") for name in files]
     assert [",-9.0" in text for text in texts] == [False, True]
+
+
+def test_a_preprocessors_rows_read_the_table_as_it_is_before_their_file(tmp_path):
+    """df.age is the persons' while the file that gives age runs, and that file's in the next one of a list."""
+    head, again, reads = "Description,Target,Expression\n", ",age,df.age + 100\n", ",old,df.age > 60\n"
+    yml = "SPEC: spec.csv\nCOEFFICIENTS: coefs.csv\nFREE_PARKING_ALT: 0\npreprocessor: "
+    files = {
+        "spec.csv": "Label,Expression,free,pay\nutil_old,old,coef_old,\nutil_age,age,coef_old,\n",
+        "coefs.csv": "coefficient_name,value\ncoef_old,1\n",
+        "both.csv": head + again + reads,
+        "one.csv": head + again,
+        "two.csv": head + reads,
+    }
+    made = {}
+    for name, given in (("one_file", "{SPEC: both}"), ("two_files", "[{SPEC: one}, {SPEC: two}]")):
+        (tmp_path / name).mkdir()
+        assert not variant(tmp_path / name, MTC, ["free_parking"], {**files, "free_parking.yaml": yml + given}).rows
+        made[name] = model(tmp_path / name, "free_parking")["prepare"]["derived"]
+    assert made["one_file"] == {"age": "own_age + 100", "old": "own_age > 60"}
+    assert made["two_files"] == {"age": "own_age + 100", "old": "age > 60"}
+
+
+def test_a_column_that_a_later_model_makes_is_not_there_yet(tmp_path):
+    rows = [
+        f",{name},\"'{column}' in persons.columns\""
+        for name, column in (("works", "workplace_zone_id"), ("parks", "free_parking_at_work"), ("aged", "age"))
+    ]
+    files = {"annotate_persons.csv": "\n".join(["Description,Target,Expression", *rows]) + "\n"}
+    variant(tmp_path, MTC, ["initialize_households", "workplace_location", "free_parking"], files)
+    entities = yaml.safe_load((tmp_path / "out/packages/activitysim/entities.yaml").read_text(encoding="utf-8"))
+    derived = entities["entities"]["persons"]["derived"]
+    assert [derived[name] for name in ("works", "parks", "aged")] == ["False", "False", "True"]

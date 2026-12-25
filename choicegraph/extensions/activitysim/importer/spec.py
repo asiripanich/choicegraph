@@ -22,7 +22,10 @@ import polars as pl
 import yaml
 
 from .coefficients import Coefficients
-from .translator import ImportError_, Translator, guarded, inlined, note_kind
+from .translator import ImportError_, Translator, guarded, inlined, note_kind, says
+
+# The columns that say what a chooser of a tour mode choice is. A logsum has choosers that are no tours or have no hours
+OF_A_TOUR = ("is_tour", "has_hours")
 
 
 @dataclass
@@ -103,9 +106,10 @@ class Preprocessed:
 
 
 def import_preprocessor(
-    rows: list[tuple[str, str]], translator: Translator, skip: Collection[str] = ()
+    rows: list[tuple[str, str]], translator: Translator, skip: Mapping[str, list[str]] | None = None
 ) -> Preprocessed:
-    """The (target, expression) rows of an ActivitySim preprocessor CSV, but for the targets to skip.
+    """The (target, expression) rows of an ActivitySim preprocessor CSV, but for those to skip: a target and the
+    expressions of it that the project has already.
 
     Each target becomes a local name; later rows may use earlier ones. Targets that are
     assigned more than once get the last definition with earlier ones inlined.
@@ -113,18 +117,23 @@ def import_preprocessor(
     out = Preprocessed(reach=translator.reach, absent=translator.absent)
     trees: dict[str, ast.expr] = {}
     for target, expr in rows:
-        if not expr or target in skip or target in translator.flags:  # a flag is known (e.g. _DF_IS_TOUR)
+        if not expr or says(expr, (skip or {}).get(target, ())):
             continue
         if m := re.fullmatch(rf"df\.{re.escape(target)} if _DF_IS_TOUR else (-?[\d.]+)", expr):
-            out.not_tour[target] = float(m[1]) if "." in m[1] else int(m[1])  # a person's logsum: this
+            out.not_tour[target] = float(m[1]) if "." in m[1] else int(m[1])  # a person's logsum gives the column so
+            expr = f"df.{target}"
         try:
             tree = translator.translate(expr)
         except ImportError_ as exc:
             out.skipped.append((target, expr, str(exc)))
             continue
+        if "in df.columns" in expr and (
+            isinstance(tree, ast.Constant) or ast.unparse(tree) in translator.flags.values()
+        ):
+            translator.made[target] = tree  # _DF_IS_TOUR: known, or a condition that the rows after it hold
+            continue
         note_kind(translator.kinds, target, tree)
-        if translator.remark:
-            out.remarks.append((target, translator.remark))
+        out.remarks += [(target, remark) for remark in translator.remarks]
         if target in trees:  # x is given again: the rows so far, and f(x) in x = f(x), read the earlier definition
             old = trees[target]
             tree = inlined(tree, target, old)
@@ -229,11 +238,11 @@ def import_spec(
         except ImportError_ as exc:
             skipped.append((label, expr, str(exc)))
             continue
-        if translator.remark:
-            remarks.append((label, translator.remark))
-            if isinstance(tree, ast.Constant) and tree.value is False:
-                remarks[-1] = label, f"{translator.remark}: the term is 0 for everyone, so it is left out"
-                continue
+        if isinstance(tree, ast.Constant) and tree.value is False:
+            why = ". ".join(translator.remarks) or "it is never true"
+            remarks.append((label, f"{why}: the term is 0 for everyone, so it is left out"))
+            continue
+        remarks += [(label, remark) for remark in translator.remarks]
         if temporary:
             translator.made[temporary[1]] = tree
             continue

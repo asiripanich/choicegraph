@@ -93,11 +93,11 @@ class Configs:
             raise ImportError_(f"{name} {NOT_FOUND}")
         return found
 
-    def preprocessor(self, given: dict | list | None) -> tuple[str, list[tuple[str, str]]]:
-        """The csv that a preprocessor names and its rows; of a list, which runs in turn, the names and rows of all."""
+    def preprocessor(self, given: dict | list | None) -> tuple[str, list[list[tuple[str, str]]]]:
+        """The csv files that a preprocessor names, a list of them running in turn: their names, and the rows of each."""
         named = [self.file(one.get("SPEC")) for one in (given if isinstance(given, list) else [given or {}])]
         files = [path for path in named if path is not None]
-        return ", ".join(path.name for path in files), [row for path in files for row in expression_rows(path)]
+        return ", ".join(path.name for path in files), [expression_rows(path) for path in files]
 
     def merged(self, name: str, heirs: tuple[str, ...] = ()) -> dict:
         """What `name`.yaml sets, `{}` when no folder has it: the first folder's, and with inherit_settings the keys that

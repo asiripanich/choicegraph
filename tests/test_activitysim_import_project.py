@@ -324,10 +324,11 @@ def test_a_model_reads_a_later_models_column_as_annotate_starts_it(tmp_path):
 
 
 def test_an_annotate_row_reads_a_later_models_column_as_it_is_when_the_row_runs(tmp_path):
-    """The data file's cars, then the file's own, and neither the ones that auto ownership chooses later."""
+    """The table has the data file's cars while the file's rows run, a bare name the ones that the file gives, and neither
+    those that auto ownership chooses later."""
     configs = make_configs(tmp_path / "configs")
     cars = "households.auto_ownership"
-    rows = f',had_car,{cars} > 0\n,auto_ownership,"{cars}.clip(0, 4)"\n,no_car,{cars} == 0\n'
+    rows = f',had_car,{cars} > 0\n,auto_ownership,"{cars}.clip(0, 4)"\n,had_no_car,{cars} == 0\n,no_car,auto_ownership == 0\n'
     (configs / "annotate_households.csv").write_text(ANNOTATE + rows)
     import_project([configs], tmp_path / "out")
     inputs = yaml.safe_load((tmp_path / "out/project.yaml").read_text())["inputs"]
@@ -336,9 +337,11 @@ def test_an_annotate_row_reads_a_later_models_column_as_it_is_when_the_row_runs(
         "households"
     ]
     assert {
-        c: households["derived"].get(c) for c in ("had_car", "auto_ownership_input", "no_car", "auto_ownership")
+        c: households["derived"].get(c)
+        for c in ("had_car", "had_no_car", "auto_ownership_input", "no_car", "auto_ownership")
     } == {
         "had_car": "auto_ownership_data > 0",
+        "had_no_car": "auto_ownership_data == 0",
         "auto_ownership_input": "min(max(auto_ownership_data, 0), 4)",
         "no_car": "auto_ownership_input == 0",
         "auto_ownership": None,  # the model's

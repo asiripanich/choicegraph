@@ -115,7 +115,8 @@ class Translator(ast.NodeTransformer):
     constants:    name -> a number, a list or a table; one with a name of its own (constants.py) is written c.name
     names:        column -> 'ns.column', or the value it has in every row (e.g. {'start': 'alt.start'})
     default_ns:   the namespace of every other column
-    flags:        what the import knows of the chooser: 'has:column' -> whether it has it, 'reindex:table:key' -> the
+    flags:        what the import knows of the chooser: 'has:column' -> whether it has it, or a condition on the
+                  chooser that says so where a spec has choosers of several kinds, 'reindex:table:key' -> the
                   namespace of the table's row that the key names, 'count:column' -> the column that counts the ids that
                   the text of this one joins ...
     coefficients: a coefficient that an expression may read by name -> what it reads there
@@ -124,10 +125,13 @@ class Translator(ast.NodeTransformer):
     members:      a condition on persons -> the name of the households column that counts those who meet it
     missing:      a column that the project has in another form, as 'ns.column' -> when ActivitySim's is a blank, or -1
 
+    on_table:     the rows are of a file that makes columns of df. It gives them to df after its last row, so df.x is the
+                  column from before the file, and the plain x what a row of the file gave
+
     made:   what the rows before this one made, name -> what it reads as: the caller adds each row's
     reach:  the columns that reindex made of the chooser, read through a link: name -> 'link.column'
     absent: the columns that df.get(name, default) read: name -> the value for a chooser that has no such column
-    remark: what the report has to say of the row translated last, which does not do what it seems to
+    remarks: what the report has to say of the row translated last, which does not do what it seems to
     """
 
     BLANK: ast.expr = ast.BinOp(ast.Constant(0), ast.Div(), ast.Constant(0))  # a missing number, which stops a run
@@ -144,22 +148,33 @@ class Translator(ast.NodeTransformer):
         kinds: Mapping[str, str] | None = None,
         members: Callable[[ast.expr], str] | None = None,
         missing: Mapping[str, ast.expr] | None = None,
+        on_table: bool = False,
     ):
         self.constants, self.names, self.default_ns = constants, names or {}, default_ns
         self.flags, self.coefficients = flags or {}, coefficients or {}
         self.kinds, self.members, self.missing = dict(kinds or {}), members, missing or {}
-        self.remark = ""
+        self.on_table = on_table
+        self.remarks: list[str] = []
+        self.python = True  # whether the row is Python's, or pandas.eval's
         self.made: dict[str, ast.expr] = {}
         self.reach: dict[str, str] = {}
         self.absent: dict[str, Any] = {}
 
     def translate(self, text: str) -> ast.expr:
         """One row's expression in choicegraph's names. An ImportError_ says why it has none."""
-        text, self.remark = text.strip(), ""
-        try:  # an @ row is Python's; the others are pandas.eval's
-            return self.visit(parse(text.removeprefix("@"), python=text.startswith("@")))
+        text, self.remarks = text.strip(), []
+        # an @ row is Python's, as those are that make columns; the others are pandas.eval's
+        self.python = text.startswith("@") or self.on_table
+        try:
+            tree = self.visit(parse(text.removeprefix("@"), python=self.python))
         except UNREADABLE as exc:
             raise ImportError_(str(exc)) from exc
+        return tree
+
+    def say(self, remark: str) -> None:
+        """Something that the report has to say of the row."""
+        if remark not in self.remarks:
+            self.remarks.append(remark)
 
     def visit(self, node):
         """A node in choicegraph's names. A column remembers what is known of its values."""
@@ -178,7 +193,7 @@ class Translator(ast.NodeTransformer):
     def _data(self, name: str, *, column: bool = False, code: bool = False) -> ast.expr:
         """What a name reads as. column: it is written df.name, so it is no coefficient and no constant; code: it is
         only compared for being equal, so a constant is its plain number."""
-        if name in self.made:
+        if name in self.made and not (column and self.on_table):
             return self.made[name]
         if name in self.names:
             target = self.names[name]
@@ -213,7 +228,8 @@ class Translator(ast.NodeTransformer):
 
     def has_column(self, name: str) -> bool:
         """Does the chooser have a column of this name (df.get reads it only then)."""
-        return name in self.made or name in self.names or bool(self.flags.get(f"has:{name}"))
+        made = name in self.made and not self.on_table
+        return bool(self.flags.get(f"has:{name}", made or name in self.names))
 
     def _named_table(self, name: str) -> "NamedTable | None":
         """The named table a bare name stands for (a data name of the same spec takes its place)."""
@@ -276,7 +292,7 @@ class Translator(ast.NodeTransformer):
         if isinstance(node.op, (ast.BitAnd, ast.BitOr)) and (_is_number(left) or _is_number(right)):
             out = _of_bits(node.op, left, right)
             if isinstance(out, ast.Constant):
-                self.remark = (
+                self.say(
                     f"Python reads `{ast.unparse(node)}` before the comparison beside it, and it is {out.value!r} for "
                     "every row. The import keeps that; parentheses around the comparison would change it"
                 )
@@ -314,9 +330,7 @@ class Translator(ast.NodeTransformer):
             and node.comparators[0].attr == "columns"
         ):
             key = f"has:{node.left.value}"
-            if key not in self.flags:
-                raise ImportError_(f"no flag for {ast.unparse(node)}")
-            return ast.Constant(self.flags[key])
+            return self._flag(key, node)
         if (
             len(node.ops) == 1
             and isinstance(node.ops[0], ast.In)
@@ -324,10 +338,7 @@ class Translator(ast.NodeTransformer):
             and isinstance(node.left.value, str)
             and isinstance(node.comparators[0], ast.Name)
         ):
-            key = f"has:{node.comparators[0].id}.{node.left.value}"
-            if key not in self.flags:
-                raise ImportError_(f"no flag for {ast.unparse(node)}")
-            return ast.Constant(self.flags[key])
+            return self._flag(f"has:{node.comparators[0].id}.{node.left.value}", node)
         exact = [isinstance(op, (ast.Eq, ast.NotEq, ast.In, ast.NotIn)) for op in node.ops]
         left, *comps = (  # a constant that is compared like this is a code
             self.visit_Name(o, code=True)
@@ -349,6 +360,13 @@ class Translator(ast.NodeTransformer):
             left = c
         return out[0] if len(out) == 1 else ast.BoolOp(ast.And(), out)
 
+    def _flag(self, key: str, node: ast.expr) -> ast.expr:
+        """Whether a table has a column."""
+        if key not in self.flags:
+            raise ImportError_(f"the import does not know whether {ast.unparse(node)}")
+        flag = self.flags[key]
+        return with_kind(ast.parse(flag, mode="eval").body, FLAG) if isinstance(flag, str) else ast.Constant(flag)
+
     def _compared(self, left: ast.expr, op: ast.cmpop, right: ast.expr) -> ast.expr:
         """left op right. A number is equal to no text in pandas: `industry == '20'` of a column of numbers is never
         true, and choicegraph refuses to compare the two."""
@@ -362,7 +380,7 @@ class Translator(ast.NodeTransformer):
             if isinstance(op, (ast.Eq, ast.NotEq)) and isinstance(getattr(text, "value", None), str):
                 if kind_of(number) in (NUMBER, FRACTION):
                     column = ast.unparse(number).split(".")[-1]
-                    self.remark = f"`{column}` is a number, and it is compared with a text, which it is never equal to"
+                    self.say(f"`{column}` is a number, and it is compared with a text, which it is never equal to")
                     return ast.Constant(isinstance(op, ast.NotEq))
         return ast.Compare(left, [op], [right])
 
@@ -442,7 +460,7 @@ class Translator(ast.NodeTransformer):
                     return self.visit(default)
                 if isinstance(default, ast.Constant):
                     self.absent[name] = default.value
-                return self._data(name)
+                return self.visit(ast.Attribute(ast.Name("df"), name))
             case ast.Call(ast.Attribute(ast.Name("size_terms"), "get"), args):
                 if [ast.unparse(a) for a in args[1:]] != ["df.purpose"]:
                     raise ImportError_("a size term that is not by the trip's purpose")
@@ -496,7 +514,7 @@ class Translator(ast.NodeTransformer):
             ):  # ids joined by _: a column of the project counts them
                 if (count := self.flags.get(f"count:{ast.unparse(x).removeprefix('df.')}")) is None:
                     raise ImportError_(f"no column counts the parts of {ast.unparse(x)}")
-                self.remark = (
+                self.say(
                     "ActivitySim counts 1 also for a text without any id (Python splits '' into one part), so it does"
                 )
                 return call("max", self._data(count, column=True), ast.Constant(1))
@@ -932,6 +950,16 @@ def parse(text: str, *, python: bool = False) -> ast.expr:
                     f"{name}(...) with {', '.join(odd) or f'{given} arguments'}, which the import does not read"
                 )
     return tree
+
+
+def says(expr: str, known: Collection[str]) -> bool:
+    """Is a row's expression one of these."""
+    try:
+        return bool(known) and ast.dump(ast.parse(expr, mode="eval")) in [
+            ast.dump(ast.parse(k, mode="eval")) for k in known
+        ]
+    except SyntaxError:
+        return False
 
 
 class _Settled(ast.NodeTransformer):

@@ -69,11 +69,11 @@ def templates(
         made = _template(table, yml, cfgs)
         for entry in yml.get("annotate_proto_tables") or []:
             name = entry["annotate"]["SPEC"]
-            mains = {path for _, path in tables.annotate.get(table, [])}
+            mains = {path for of, _, path in tables.annotate if of == table}
             if entry["tablename"] != f"proto_{table}" or str(cfgs.path(name)) in mains:
                 continue
             rows = _annotate_rows(entry, cfgs)
-            got = tables.preprocess(rows, table, None, adds=made.columns)
+            got = tables.preprocess([rows], table, None, adds=made.columns)
             for column, text in got.columns.items():
                 have = {**(entity_of(table).get("derived") or {}), **(entities[table].get("derived") or {})}.get(column)
                 if have == text:
@@ -86,6 +86,7 @@ def templates(
                     got.skipped.append((column, dict(rows).get(column, text), " ".join(str(exc).split())))
             report.models.append(ModelLine(name, "", got.rows, len(got.skipped), f"annotate of the made-up {table}"))
             report.add_rows(name, name, got.skipped)
+            report.remark(name, got.remarks)
             if got.skipped:
                 entities[table].setdefault("not_imported", []).extend(reasons(got.skipped, name))
         attrs = {*entity_of(table)["attrs"], *(entities.get(table, {}).get("attrs") or ())}

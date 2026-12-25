@@ -264,6 +264,13 @@ def test_a_flag_and_a_count_of_free_hours_is_whether_the_count_is_odd():
     assert _t(ends) == "chooser.tour_type_num > 1 and tt.ends_at_start"
 
 
+def test_a_row_that_makes_a_column_is_read_as_python_reads_it():
+    """Only a spec's row without @ is pandas.eval's, where & joins whole expressions."""
+    row = "(df.a > 1) & (df.b > 1) if df.c > 0 else True"
+    ours = "where(chooser.c > 0, chooser.a > 1 and chooser.b > 1, True)"
+    assert ast.unparse(Translator({}, on_table=True).translate(row)) == ours
+
+
 def test_df_get_reads_the_column_or_gives_the_default():
     assert _t("@df.get('umich_worker', default=0)", **{"has:umich_worker": True}) == "chooser.umich_worker"
     assert _t("@df.get('umich_worker', default=0)") == "0"
@@ -368,9 +375,11 @@ def test_a_number_is_never_equal_to_a_text():
     """In pandas `industry == '20'` of a column of numbers is false for every row, and != is true."""
     translator = Translator({}, kinds={"industry": "number"})
     assert ast.unparse(translator.translate("@df.industry == '20'")) == "False"
-    assert translator.remark.startswith("`industry` is a number, and it is compared with a text")
+    assert translator.remarks[0].startswith("`industry` is a number, and it is compared with a text")
     assert ast.unparse(translator.translate("@df.industry != '20'")) == "True"
-    assert ast.unparse(translator.translate("@df.industry == 20")) == "chooser.industry == 20" and not translator.remark
+    assert (
+        ast.unparse(translator.translate("@df.industry == 20")) == "chooser.industry == 20" and not translator.remarks
+    )
 
 
 def test_another_person_of_the_household_is_a_count_less_the_person():
@@ -380,7 +389,7 @@ def test_another_person_of_the_household_is_a_count_less_the_person():
     assert ast.unparse(got) == "household.n_workers - (chooser.ptype == 1) > 0" and asked == ["df.ptype == WORKS"]
     # Python reads `2 & x` first: a flag has no second bit, so it is false for everyone
     got = translator.translate("@df.sex==2 & other_than(df.household_id, df.ptype == WORKS)")
-    assert ast.unparse(got) == "chooser.sex == False" and "before the comparison" in translator.remark
+    assert ast.unparse(got) == "chooser.sex == False" and "before the comparison" in translator.remarks[0]
     with pytest.raises(ImportError_, match="other_than over df.tour_id"):
         translator.translate("@other_than(df.tour_id, df.ptype == WORKS)")
 

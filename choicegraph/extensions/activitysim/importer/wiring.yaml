@@ -121,7 +121,7 @@ models:
     windows:   # the time windows' overlaps: a python hook gives them, in place of these texts in the preprocessor
       python: windows.household_overlaps
       gives: &household_overlaps {"_HH_OVERLAPS['aa']": time_window_overlap_adult, "_HH_OVERLAPS['cc']": time_window_overlap_child, "_HH_OVERLAPS['ac']": time_window_overlap_adult_child}
-      skip: [_HH_OVERLAPS]
+      skip: &hh_overlaps {_HH_OVERLAPS: ["hh_time_window_overlap(households, persons)"]}
     spec:
       filter: chooser.participates_in_jtf_model
       od: {orig: chooser.home_zone_id}
@@ -137,10 +137,10 @@ models:
         "reindex(_P_OVERLAPS.aa, participants.person_id)": time_window_overlap_adult
         "reindex(_P_OVERLAPS.cc, participants.person_id)": time_window_overlap_child
         "reindex(_P_OVERLAPS.ac, participants.person_id)": time_window_overlap_adult_child
-      skip: [_P_OVERLAPS]
+      skip: {_P_OVERLAPS: [person_time_window_overlap(persons)]}
   joint_tour_composition:
     merged: [households]   # ActivitySim merges the household onto the joint tour, and not its person
-    windows: {python: windows.tour_overlaps, gives: *household_overlaps, skip: [_HH_OVERLAPS]}
+    windows: {python: windows.tour_overlaps, gives: *household_overlaps, skip: *hh_overlaps}
     spec: {filter: "chooser.tour_category == 'joint'"}
   atwork_subtour_frequency:
     spec:
@@ -255,8 +255,20 @@ models:
     names: {age: chooser.age, value_of_time: chooser.value_of_time}   # a location choice's logsum reads this spec too
     mode:
       # the columns below are the chooser's own, which each caller gives (a tour from its tour and person,
-      # a location choice's logsum from its own prepare:), so the spec's rows for them are skipped
-      skip: [_parent_tour_mode, is_mandatory, is_joint, is_atwork_subtour, is_escort, _free_parking_available]
+      # a location choice's logsum from its own prepare:), so the preprocessor's rows that say the same are skipped.
+      # A row that says something else is converted
+      skip:
+        _parent_tour_mode: ["reindex(tours.tour_mode, df.parent_tour_id) if _HAVE_PARENT_TOURS else ''"]
+        is_mandatory:
+        - (df.tour_category == 'mandatory') if 'tour_category' in df.columns else False
+        - df.tour_type.isin(['work', 'school']) if _DF_IS_TOUR else False
+        is_joint:
+        - (df.tour_category == 'joint') if 'tour_category' in df.columns else False
+        - (df.tour_category == 'joint') if _DF_IS_TOUR else False
+        is_atwork_subtour: [(df.tour_category == 'atwork') if 'tour_category' in df.columns else False]
+        is_escort: [(df.tour_type == 'escort') if _DF_IS_TOUR else False]
+        _free_parking_available: [(df.tour_type == 'work') & df.free_parking_at_work if _DF_IS_TOUR else False]
+      again: tour_category == 'atwork'   # the tours that ActivitySim runs the model a second time for, with this spec
       flags: {"has:origin": true, "has:destination": true, "reindex:land_use:origin": orig, "reindex:land_use:destination": dest, "reindex:persons:df.person_id": "link:person"}
       names:
         _parent_tour_mode: chooser.parent_tour_mode
@@ -292,7 +304,9 @@ models:
     mode:
       od: {orig: chooser.origin, dest: chooser.destination, period: chooser.trip_period, back_period: chooser.trip_period}
       flags: {"reindex:land_use:df[ORIGIN]": orig, "reindex:land_use:df[DESTINATION]": dest, "has:origin": true, "has:destination": true, "reindex:land_use:origin": "link:origin", "reindex:land_use:destination": "link:destination", "reindex:persons:df.person_id": "link:person", "reindex:tours:df.tour_id": "link:tour", "count:escort_participants": num_escortees}
-      skip: [is_atwork_subtour, parent_tour_mode]
+      skip:
+        is_atwork_subtour: [~df.parent_tour_id.isnull()]
+        parent_tour_mode: ["reindex(tours.tour_mode, df.parent_tour_id).fillna('')"]
       prepare:
         is_atwork_subtour: tour.tour_category == 'atwork'
         parent_tour_mode: where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')
@@ -339,7 +353,7 @@ models:
   accessibility:
     accessibility: true   # accessibility.csv is the whole spec: a column per row of jobs times a decay
   trip_destination:
-    skip: [purpose_index_num]   # the size terms are the spec's own, not a column of the trip
+    skip: {purpose_index_num: [size_terms.get_cols(df.purpose)]}   # the size terms are the spec's own, not a column of the trip
     names: {od_logsum: logsum.trip_mode_out, dp_logsum: logsum.trip_mode_back}
     skim_ends: {orig: "where(tour.tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)", dest: destination}
     destination: {trips: true}

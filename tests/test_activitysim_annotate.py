@@ -430,6 +430,36 @@ def test_a_row_reads_a_column_as_it_was_when_the_row_ran(tmp_path):
     assert got.derived["others"].endswith("- (age * 2 > 9) > 0")
 
 
+def test_the_table_is_what_it_was_before_the_file_and_a_plain_name_what_the_file_gave(tmp_path):
+    """ActivitySim gives the table its new columns after the last row."""
+    rows = [
+        ",age,persons.age + 100",
+        ",of_the_table,persons.age * 2",
+        ",of_the_file,age * 2",
+        ",new,1",
+        ",none_yet,persons.new",
+        ",has_new,\"'new' in persons.columns\"",
+    ]
+    got = run(tmp_path, "persons", rows, renames={"persons": {"age": "age_input"}})
+    assert got.derived == {
+        "age": "age_input + 100",
+        "of_the_table": "age_input * 2",
+        "of_the_file": "age * 2",
+        "new": "1",
+        "has_new": "False",
+    }
+    [(target, _, why)] = got.skipped
+    assert target == "none_yet" and "a plain new reads what the file made" in why
+
+
+def test_a_table_whose_columns_are_not_listed_may_have_any(tmp_path):
+    csv = tmp_path / "a.csv"
+    csv.write_text("Description,Target,Expression\n,x,\"'x' in persons.columns\"\n")
+    state = annotate.State(constants={}, columns={"persons": set()}, open={"persons"})
+    [(_, _, why)] = annotate.translate_file(str(csv), "persons", state).skipped
+    assert "whether persons has a column x" in why
+
+
 def test_blanks_and_types_are_kept(tmp_path):
     """PUMS leaves the school grade of someone at no school blank: fillna(0) makes it 0, not blank."""
     rows = [

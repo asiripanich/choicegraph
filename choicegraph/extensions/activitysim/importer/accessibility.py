@@ -17,11 +17,13 @@ from .configs import expression_rows
 from .translator import ImportError_, Translator
 
 
-def import_accessibility(csv: Path, constants: dict, *, model: str) -> tuple[dict, list, int]:
-    """The accessibility spec, the rows not converted as (target, expression, reason), and the rows read."""
-    translator = Translator(constants, default_ns="dest")
+def import_accessibility(csv: Path, constants: dict, *, model: str) -> tuple[dict, list, int, list]:
+    """The accessibility spec, the rows not converted as (target, expression, reason), the rows read, and what the report
+    says of some."""
+    translator = Translator(constants, default_ns="dest", on_table=True)
     options: dict[str, str] = {}
     skipped: list = []
+    remarks: list = []
     rows = 0
     for target, expr in expression_rows(csv):
         if not expr:
@@ -34,9 +36,9 @@ def import_accessibility(csv: Path, constants: dict, *, model: str) -> tuple[dic
             skipped.append((target, expr, str(exc)))
             translator.made.pop(target, None)  # a row read by the next ones is no longer what they expect
             continue
-        if target.startswith("_"):
-            translator.made[target] = tree
-        else:
+        remarks += [(target, remark) for remark in translator.remarks]
+        translator.made[target] = tree
+        if not target.startswith("_"):
             options[target] = ast.unparse(tree)
     spec = {  # each option is a term of its own, an attribute that only that option has
         "model": model,
@@ -47,4 +49,4 @@ def import_accessibility(csv: Path, constants: dict, *, model: str) -> tuple[dic
         "alternatives": list(options),
         "utilities": [f"jobs_{name}" for name in options],
     }
-    return spec, skipped, rows
+    return spec, skipped, rows, remarks
