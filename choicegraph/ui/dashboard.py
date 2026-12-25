@@ -16,19 +16,16 @@ import math
 import re
 import threading
 from collections.abc import Collection, Mapping, Sequence
-from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..errors import SpecError
-from . import files
+from ..errors import DataError, SpecError
+from ..yaml_lines import key_lines
 from .edits import EditError
 from .words import Words, plain_name
 
 if TYPE_CHECKING:
     from ..core.dashboard.board import Board
-    from ..core.dashboard.index import Index
     from ..core.packages.decl import Declarations
-    from ..core.tables.summaries import Summary
     from .workspace import Workspace
 
 SUPERSEDED = {"superseded": True}
@@ -38,18 +35,22 @@ _NAME = re.compile(r"[A-Za-z0-9]*[a-z0-9_][A-Za-z0-9_]*|[A-Z0-9_]+")  # a name a
 class Dashboard:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
-        self.reading: dict | None = None  # the run being read, for the page to say so: {run, at, of}
-        self._lock = threading.Lock()  # held while the board works something out
+        self._made = threading.Lock()  # held while the board is made
+        self._asked = threading.Lock()  # held while a question about the panels is worked out
         self._board: Board | None = None
-        self._stamps: dict[Path, int] = {}  # a run that was read -> when it was written
         self._newest: dict[str, int] = {}  # page -> the number of its latest question
 
-    # ------------------------------------------------------------------ questions
-    def runs(self) -> dict:
-        """The finished runs a person can pick."""
-        with self._lock:
-            return {"runs": self._fresh().runs()}
+    @property
+    def board(self) -> Board:
+        """The one board of this server, made at the first question."""
+        with self._made:
+            if self._board is None:
+                from ..core.dashboard.board import Board
 
+                self._board = Board(self.workspace.root)
+            return self._board
+
+    # ------------------------------------------------------------------ questions
     def view(
         self,
         base: str,
@@ -62,50 +63,41 @@ class Dashboard:
         """These runs beside the base, as Board.view says it, with plain words for what it names. page, asked: the page
         that asks, and the number of its question."""
         self._newest[page] = max(asked, self._newest.get(page, 0))
-        with self._lock:
+        with self._asked:
             if asked < self._newest[page]:
                 return SUPERSEDED
-            board = self._fresh()
-            try:
-                self._read(board, [base, *runs])
-                out = board.view(base, runs, filters, anyway=anyway)
-                shown = board.index(board.folders(base)[0]).shown.shown
-            finally:
-                self.reading = None
-        return self._said(out, {name: _by(panel.summary) for name, panel in shown.items()})
+            return self._said(self.board.view(base, runs, filters, anyway=anyway))
+
+    def reading(self) -> dict:
+        """The run that is being read, as runs/ has it, for a page that waits; None when none is."""
+        run = self.board.reading
+        if run is None:
+            return {"reading": None}
+        from ..core.saved.seeds import is_seeds
+
+        return {"reading": f"{run.parent.name}/{run.name}" if is_seeds(run.parent) else run.name}
 
     def columns(self, run: str, table: str) -> dict:
         """What a filter on this table can be on."""
-        with self._lock:
-            index = self._index(run)
-            _known(index, table)
-            columns = index.columns(table)
-        words = self._words()
+        columns, words = self.board.columns(run, table), self._words()
         for c in columns:
             c["says"] = c["says"] or words.columns.get(f"{table}.{c['name']}", "")
         return {"table": table, "columns": columns}
 
     def values(self, run: str, table: str, column: str, filters: Mapping[str, str]) -> dict:
         """What a column holds in the rows of the run that these filters keep."""
-        with self._lock:
-            index = self._index(run)
-            _known(index, table)
-            out = index.values(table, column, index.masks(filters))
-        words = self._words()
+        out, words = self.board.values(run, table, column, filters), self._words()
         for v in out.get("values", ()):
             v["said"] = _plain(words, v["value"], v["label"], column)
         return out
 
     def rows(self, run: str, table: str, filters: Mapping[str, str]) -> dict:
-        """How many rows of a table these filters keep in the run, and how many it has; `error` where a filter can't be read,
-        which is an answer to a person who is typing it."""
-        with self._lock:
-            index = self._index(run)
-            _known(index, table)
-            try:
-                kept, rows = index.rows(index.masks(filters))[table]
-            except SpecError as exc:
-                return {"error": str(exc)}
+        """How many rows of a table these filters keep in the run, and how many it has; `error` where a filter can't be
+        read, which is an answer to a person who is still typing it."""
+        try:
+            kept, rows = self.board.rows(run, table, filters)
+        except (SpecError, DataError) as exc:
+            return {"error": str(exc)}
         return {"kept": kept, "rows": rows}
 
     def beside(self, base: str, run: str, anyway: bool = False) -> dict:
@@ -147,53 +139,33 @@ class Dashboard:
         wrong = segments.problems(segment, self._declarations())
         if wrong:
             raise EditError(wrong[0])
-        path = self.workspace.root / segments.FILE
+        root = self.workspace.root
         with self.workspace.writing():
-            was = files.read(path) if path.is_file() else ""
-            now = hashlib.sha1(was.encode()).hexdigest()
-            taken = segments.has(files.plain(was), name)
-            out = {"name": name, "file": segments.FILE, "lines": segment.lines(), "taken": taken, "seen": now}
+            path = root / segments.FILE
+            was = path.read_bytes() if path.is_file() else b""
+            taken = (name,) in key_lines(was.decode("utf-8", "replace"))
+            lines = segments.write(root, segment, replace=taken, dry=True)
+            now = hashlib.sha1(was).hexdigest()
+            out = {"name": name, "file": segments.FILE, "lines": lines, "taken": taken, "seen": now}
             if dry:
                 return out
             if seen != now:
                 raise EditError(f"{segments.FILE} changed since these lines were shown; look at them again")
-            files.write(path, files.as_was(was, segments.put(files.plain(was), segment, replace=replace)))
+            segments.write(root, segment, replace=replace)
         return out
 
     def save(self, base: str, runs: Sequence[str], segment: str | None, anyway: Collection[str] = ()) -> dict:
         """Write the tables of these runs beside the base where `choicegraph compare` writes them."""
-        with self._lock:
-            folder = self._fresh().save(base, runs, segment, anyway=anyway)
+        from ..core.compare import FOLDER, compare
+        from ..core.saved.runs import run_folder
+
+        if segment:
+            raise SpecError("the tables of a segment can't be saved yet")
         root = self.workspace.root
-        folder = folder.resolve()  # runs_dir: of local.yaml may be anywhere
-        return {"saved": str(folder.relative_to(root) if folder.is_relative_to(root) else folder)}
-
-    # ------------------------------------------------------------------ the board
-    def _fresh(self) -> Board:
-        """The board, a new one when a run it has read was replaced since. Called holding the lock."""
-        from ..core.dashboard.board import Board
-
-        if self._board is None or any(_stamp(folder) != at for folder, at in self._stamps.items()):
-            self._board, self._stamps = Board(self.workspace.root), {}
-        return self._board
-
-    def _read(self, board: Board, names: Sequence[str]) -> None:
-        """Have the board read the runs it has not read yet, one by one, so that the page can say which one."""
-        folders = [(name, folder) for name in dict.fromkeys(names) for folder in board.folders(name)]
-        for at, (name, folder) in enumerate(folders, 1):
-            if folder in self._stamps:
-                continue
-            self.reading = {"run": name, "at": at, "of": len(folders)}
-            stamp = _stamp(folder)
-            board.index(folder)
-            self._stamps[folder] = stamp
-
-    def _index(self, run: str) -> Index:
-        """The rows of a run; of several seeds, those of the first. Called holding the lock."""
-        board = self._fresh()
-        folder = board.folders(run)[0]
-        self._stamps.setdefault(folder, _stamp(folder))
-        return board.index(folder)
+        for run in runs:
+            folder = run_folder(root, run)
+            compare(folder, run_folder(root, base), anyway=run in anyway).write(folder / FOLDER)
+        return {"saved": f"runs/{runs[0]}/{FOLDER}"}
 
     # ------------------------------------------------------------------ words
     def _words(self) -> Words:
@@ -206,39 +178,18 @@ class Dashboard:
             raise EditError(state.error or "the project does not read")
         return state.loaded.declarations
 
-    def _said(self, view: dict, by: Mapping[str, list[str]]) -> dict:
-        """The view with plain words: `said` of a panel (what its model chooses) and of each of its rows, and `by`, the columns that
-        its rows are the values of."""
+    def _said(self, view: dict) -> dict:
+        """The view with plain words: `said` of a panel (what its model chooses) and of each of its rows."""
         words = self._words()
         for panel in [*view["heads"], *view["panels"]]:
-            step, columns = panel["step"] or "", by.get(panel["name"], [])
-            panel["by"] = columns
+            step = panel["step"] or ""
+            panel["by"] = [k for k in panel["by"] if panel["kind"] != "bins" or k not in ("lo", "hi")]
             panel["said"] = words.steps.get(step) or words.tables.get(panel["name"], "")
             for row in [*panel["alternatives"], *panel["groups"]]:
-                row["said"] = _row(words, row, columns, step)
+                row["said"] = _row(words, row, panel["by"], step)
         for head in view["heads"]:
             head["said"] = head["said"] or plain_name(head["name"])
         return view
-
-
-def _by(summary: Summary) -> list[str]:
-    """The columns a summary's rows are the values of; none for a histogram's bins and for Python's own."""
-    if summary.kind == "python":
-        return []
-    return [*summary.by, *([summary.share_of] if summary.share_of else [])]
-
-
-def _stamp(folder: Path) -> int:
-    """When a run was written; 0 for one that is gone."""
-    try:
-        return (folder / "run.json").stat().st_mtime_ns
-    except OSError:
-        return 0
-
-
-def _known(index: Index, table: str) -> None:
-    if table not in index.tree:
-        raise SpecError(f"no filter reaches {table!r}: it belongs to no household; try {', '.join(index.tree)}")
 
 
 def _row(words: Words, row: dict, by: Sequence[str], step: str) -> str:
@@ -290,9 +241,9 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
         )
     run, table = query.get("run", ""), query.get("table", "")
     if route == "runs":
-        return dashboard.runs()
-    if route == "reading":  # asked while the page waits for an answer
-        return {"reading": dashboard.reading}
+        return {"runs": dashboard.board.runs()}
+    if route == "reading":
+        return dashboard.reading()
     if route == "columns":
         return dashboard.columns(run, table)
     if route == "values":

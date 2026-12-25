@@ -227,21 +227,20 @@ function NoRuns({ error }) {
     <pre class="ccode">choicegraph run . --name base</pre></section>`;
 }
 
-// while an answer is worked out: which run is being read, for runs that were not read before
+// while an answer is worked out: the first time, which run is being read
 function Waiting({ first }) {
   const [now, setNow] = useState(null);
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const later = setTimeout(() => setSlow(true), 250);
-    const ask = () => api("dashboard/reading").then((d) => setNow(d.reading), () => {});
-    const timer = setInterval(ask, 400);
+    const timer = first && setInterval(() => api("dashboard/reading").then((d) => setNow(d.reading), () => {}), 400);
     return () => { clearTimeout(later); clearInterval(timer); };
   }, []);
   if (!slow) return null;
-  return html`<section class=${first || now ? "ccard cstate cwait" : "cwait quick"} role="status">
-    <p>${now ? html`Reading <span class="mono">${now.run}</span>${now.of > 1 ? `, ${now.at} of ${now.of}` : ""}…` : first ? "Working out the numbers…" : "Working out the new numbers…"}</p>
-    ${now ? html`<p class="mut sm">A run is read whole the first time, which can take some seconds. After that a filter is quick.</p>` : null}
-    <div class="ctrack" aria-hidden="true"><i class=${now ? "" : "going"} style=${now ? { width: `${Math.max(4, 100 * (now.at - 1) / now.of)}%` } : null}></i></div>
+  return html`<section class=${first ? "ccard cstate cwait" : "cwait quick"} role="status">
+    <p>${first ? now ? html`Reading <span class="mono">${now}</span>…` : "Working out the numbers…" : "Working out the new numbers…"}</p>
+    ${first ? html`<p class="mut sm">A run is read whole the first time, which can take some seconds. After that a filter is quick.</p>` : null}
+    <div class="ctrack" aria-hidden="true"><i class="going"></i></div>
   </section>`;
 }
 
@@ -267,7 +266,7 @@ function Beside({ base, columns, anyway, filtered }) {
   return html`<details class="ccard cbeside" open=${open} onToggle=${(e) => setOpen(e.currentTarget.open)}>
     <summary><h2>Roads, transit, time and memory</h2><span class="mut sm">For everyone. ${filtered ? "The filters above do not reach these." : "Filters do not reach these."}</span></summary>
     ${runs.length > 1 ? html`<div class="cviews" role="group" aria-label="Which run">${runs.map((r) => html`<button class="mono" aria-pressed=${r === run} onClick=${() => setPick(r)}>${r}</button>`)}</div>` : null}
-    ${!open ? null : !v ? html`<p class="mut">Reading ${run} and ${base}…</p>` : v.error || v.refused ? html`<p class="error">${sentence(v.error || v.refused, [run, base])}</p>` : html`
+    ${!open ? null : !v ? html`<p class="mut">Reading ${run} and ${base}. Adding up the trips in the matrices takes some seconds…</p>` : v.error || v.refused ? html`<p class="error">${sentence(v.error || v.refused, [run, base])}</p>` : html`
       ${v.told.length ? html`<div class="fit bad">${run} and ${base} were told different things, so not every change is the scenario's:<ul>${v.told.map((t) => html`<li>${t}</li>`)}</ul></div>` : null}
       ${out.length ? html`<div class="fit bad">Households that a run skipped are left out of both: ${out.map(([k, n]) => `${n} by ${k}`).join(", ")}.</div>` : null}
       ${Object.entries(v.tables).map(([k, t]) => html`<h3>${TABLES[k] || k}</h3><${Table} t=${t} changes=${true} />`)}`}
