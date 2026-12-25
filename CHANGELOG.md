@@ -5,9 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## 0.2.0 (unreleased)
 
-Calibration, estimation, uncertainty studies, `explain` in plain sentences, and a review of the whole code: bugs put right, faster
-start and lookups, and modules in folders. Models choose as they did in 0.1.0, except where a fix below says otherwise.
-The first run after the update compiles the kernels once more.
+Calibration, estimation, uncertainty studies, `explain` in plain sentences, a comparison with ActivitySim choice by choice,
+Windows, and a review of the whole code: bugs put right, faster start and lookups, and modules in folders. Models choose as they
+did in 0.1.0, except where a fix below says otherwise. The first run after the update compiles the kernels once more.
 
 ### Studies and scenarios
 
@@ -86,6 +86,142 @@ The first run after the update compiles the kernels once more.
 - For steps: `step.keep(value)` keeps something for the step's next pass of a loop, `step.kept()` gives it back, and `step.goes_on` says
   whether this is the first pass of a loop that may run more.
 
+### Checked against ActivitySim, choice by choice
+
+- `choicegraph compare activitysim ASIM_OUTPUT PROJECT` lists every choice a project makes that ActivitySim did not, model by
+  model. It runs each model from a finished ActivitySim 1.6 run's own tables with ActivitySim's random numbers, so no
+  difference is chance, and it names ActivitySim's own faults where they are the cause
+  ([how](docs/import-activitysim.md#6-check-that-it-chooses-the-same)).
+- It ends with 0 only when nothing is left to look into: all that was compared is the same, but for rounding and faults of ActivitySim's
+  own, and the first lines say how many models were not compared. So a script can check an import after each change.
+- It ends with 1 also for a model that the project lacks, a step of the project's own that changes ActivitySim's columns or what a compared
+  model reads, steps in another order, a chooser that only one side has, and a home, household or other link that differs. It refuses
+  persons or zones that only one side has.
+- It holds the number of choosers against the one in ActivitySim's log, and who chooses against the tables in models whose choices it cannot
+  compare, such as destinations among two-zone small zones. Without the log it says what is not known of the run.
+- It names a fault of ActivitySim's own only where the run shows it: the project makes ActivitySim's choice once it has the same fault, or
+  ActivitySim's value is the one that the fault gives and the project's is the right one. It names the models with too few choices to be
+  sure of.
+- The children that one car picks up at school are ordered by the evening's car times, as in ActivitySim, not by the morning's.
+  `activitysim.school_escort_tours` takes `with: {drop_off_order: ..., pick_up_order: ...}` instead of `with: {order: ...}`.
+
+### Shadow prices
+
+- `balance: ceiling` in a choice among entities (households choosing dwellings) gives back a price that is lower than the supply asks
+  for. In a loop such a choice starts from the prices of the iteration before, and it took them for settled wherever no alternative was
+  over its supply, so an earlier, larger demand left its prices behind.
+- With `balance: ceiling` a run finds its way back from saved prices that are far too low, such as those of a base run with fewer jobs than
+  workers. There every price went down round after round, and a scenario with enough jobs used all of its rounds to bring them back, and
+  warned. The highest price of each segment is now always 0, as the same added to every price moves nobody. A zone whose price
+  left it with no workers at all kept that price, and gets a new one.
+- `balance: match` settles when no chooser can take some of the supply, because it is unavailable or ruled out by a utility such as -999.
+  The expected method and a choice among entities aimed at the whole supply, so they never settled and ran every round; the others now
+  get all of the demand.
+- No shadow price of the expected method or of a choice among entities brings a chooser to an alternative that a utility such as -999
+  rules out for them. A price grew until it did, wherever a few choosers could take an alternative and its target was more than they are,
+  and the run called that settled.
+- No prices fit an alternative that should have more than all who can take it, nor a zone model with `balance: ceiling` and fewer places
+  than choosers. The rounds now stop at the nearest that prices come to, and the warning says why; they ran all of their rounds.
+- A choice among entities warns when its shadow prices have not settled after `max_iterations` rounds, as a zone model does. When its
+  demand is more than the supply that the choosers can take, the message says how much of the supply that is.
+
+### Import from ActivitySim
+
+- `choicegraph import activitysim` converts every row of ActivitySim 1.6's prototype_mtc_extended and production_semcog, and both
+  projects run every step on the data that ActivitySim ships. The import now writes the vehicle type and allocation models, school
+  escorting with its steps, and the disaggregate accessibilities with their templates. SEMCOG's four university models are left out on
+  purpose, and the report says what each of them does and which column stays blank without it.
+- `left(x, 2)` and `to_number(x)` in expressions: the first letters of a text code, and the number that it is.
+- `activitysim.school_escort_participants` takes the cut-off ages and the weights of ActivitySim's `school_escorting.yaml` under `with:`,
+  and the import writes them. The other settings of that file that differ from ActivitySim's own numbers are in the report.
+
+Import a folder again to get the changes below: a project that an earlier version imported keeps its old specs.
+
+- The import reads the tour scheduling spec that ActivitySim reads for each kind of tour (ARC's and MWCOG's university tours have one of
+  their own), whatever TOUR_SPEC_SEGMENTS calls it and however many tour types share it, and a mandatory tour's logsum reads the
+  coefficients of its own purpose.
+- Terms on hours that overlap a chooser's other tours are counted as ActivitySim counts them, also where a preprocessor divides them
+  (MWCOG) or takes `&` of a flag and a count of free hours (PSRC).
+- A count of a household's other persons covers only those that the preprocessor's table holds (ARC, MWCOG).
+- The logsum of a destination reads what ActivitySim's choosers hold at that point: a person's columns and not the tour's, and at a stop
+  the trip's own origin and the half tour's end for both legs.
+- The composition of a joint tour reads its household's columns, not those of the same name of its person (ARC).
+- A person who works from home has no workplace for the models after the one that decides it (MWCOG, SEMCOG).
+- `choicegraph lint` and a run fail for every row that was not converted. A row of an annotate file, of the made-up households, of CDAP's
+  spec or of a preprocessor of the hours was in the report only, and the project ran without it.
+- A row whose call holds a keyword or an argument that the import does not read is left out with that reason. The import dropped it
+  before, and the row ran with another meaning: `.str.contains('van', case=False)`, `.sum(min_count=1)`.
+- Rows that came out different from pandas now give its values: `.fillna(9)` of a household's count of tours, `pd.cut` of a value outside
+  its bins, a comparison with a blank, flags made numbers and added up, a person's row that counts the tours of the household, a whole
+  number divided by 0 (`df.cars // df.workers`), and `&` beside a comparison without brackets in a mode choice's preprocessor. `&`, `|`
+  and `~` on numbers are left out with a reason.
+- A row or a file that the import cannot read no longer stops it: the report says why, and lint fails for it. Such are a row of the
+  made-up households that reads land use, a file that a YAML names and no configs folder has, and a table without its columns.
+- `inherit_settings` works in every YAML of the configs, as in ActivitySim. It worked in `settings.yaml` alone, and the rest of another
+  YAML's settings were lost.
+- The CSV files are read as ActivitySim reads them: the byte order mark that Excel writes is no part of the first column's name, a `#`
+  outside quotes ends the row, and a row whose description is in quotes and starts with `#` counts.
+- ARC's and MWCOG's projects run as they are imported, without the edit that each needed. A column that annotate starts at a number and
+  a model writes later (ARC's `auto_ownership` of 0) is `auto_ownership_input` for the models before it, and a new name that
+  `rename_columns` has for a column that the data file beside the configs lacks is left out, as ActivitySim does.
+- A region's configs that say a thing in another way than the examples now convert, or the report says what is left out. The import
+  took the examples' values before, without a word. This holds for the older names of settings (`hours:`, `SPECIFICATION`,
+  `DESTINATION_SPEC`), a list of preprocessors, a `nontour_preprocessor` of its own, the columns that pick a row of a shares file, the
+  segments of a location model, a spec sheet with its columns in another order, and cells such as `NA` and `-coef_x`.
+- The report names every setting in the YAML of a model, and in `network_los.yaml`, that the import did not read, except for those that
+  it knows to change no choice and those with the value that the project has anyway. It had a list of the settings to name before, and
+  a setting that was not in the list was left out without a word (`ORIG_ZONE_ID`, `LOGSUM_PREPROCESSOR`, a nested key). `column_map`
+  of `annotate_tables`, which gives columns other names, now fails lint, and `SEGMENTS` that leave out some of the size terms are in the
+  notes. `NESTS` without `LOGIT_TYPE: NL`, and the other way round, are refused for that model, as ActivitySim stops at them.
+- The sample of a destination model has a spec and a coefficients file of its own (`school_location_sample.csv`). A coefficient that both
+  of ActivitySim's sheets name with different values had the value of the final choice in the sample.
+- In CDAP, an interaction's coefficient that has the name of a coefficient of another term keeps its own value.
+- `FORCE_ESCORTEE_CHAUFFEUR_MODE_MATCH` is read from `tour_mode_choice.yaml` and `trip_mode_choice.yaml`, where ActivitySim has it. The
+  import looked for it in `school_escorting.yaml`, so `False` did nothing.
+- Tours are made and numbered in the order of the columns of the alternatives file. A type of tour that the step does not make is in
+  the report, and lint fails for it.
+- An annotate row reads each column as ActivitySim does. `persons.age` and `df.age` are the column from before the file, also after a row
+  of the file gave `age` again; a plain `age` is what the file gave. `'x' in persons.columns` is false for a column that a later model
+  makes, and `'start' in df.columns` depends on whether the chooser is a tour or a person. Where the settings do not say which columns a
+  table has, the row is left out with a reason. A column that a later model writes has its earlier value under another name. A count of
+  all of a person's tours while later models make more is left out with a reason, and so is a column that a later file gives again when a
+  model reads it before that file.
+- A random draw in a mode choice (`rng.lognormal_for_df`) is its mean only where every deviation is 0. With another deviation the row is
+  left out with a reason; the import took the mean, without a word.
+- The notes of the report name the rows that convert but may not do what they seem to: the number of a zone in a row
+  (`home_zone_id < 10`) when ActivitySim numbers the zones itself (`recode_pipeline_columns: True`), numbers of 8 bits that overflow in
+  ActivitySim, and a row with a coefficient and an empty Expression, which ActivitySim leaves out too (the telecommute rows in six of
+  MWCOG's `stop_frequency` files). Such notes were lost for a sample, a shares file, CDAP and the accessibilities.
+- `df.tour_type.shift(-1)` in a tour scheduling spec is the tour's own type, as in ActivitySim, whose table there has a row for each start
+  and end of a tour (SEMCOG). The import read it as the type of the person's next tour, which it is in a preprocessor only (MWCOG).
+  Anywhere else it is refused, as are `max(df.x)`, one number for the whole table, and `df.index`.
+- A row that was not converted is reported under the file that it is in. For a model with a spec for each purpose it was reported under the
+  first of these files.
+- `.isin([])` is false, as in pandas; the row converted before and stopped the run.
+- Settings of `settings.yaml` that a project does another way (`hh_ids`, `disable_destination_sampling`) are in the report, and so is a
+  trip matrix whose name the file uses twice.
+
+### Windows
+
+- choicegraph runs on Windows. For each change the tests run on Linux, Windows and macOS, but on Windows without about 20 of some 4,500, which
+  test what only Unix has, such as the owner of a file or a bash script. With the same seed a run chooses the same as on Linux: compared on the MTC starter and
+  ActivitySim's 5,000 households, in one process and in four blocks. The install page says [what differs](docs/install.md#on-windows): a run
+  cannot replace one that another program has open, paths of over about 250 characters need long paths turned on, a run holds more memory,
+  and with Python 3.11 and 3.12 a larger `--workers` is cut to 60 blocks at once.
+- `list`, `status` and a new run no longer stop their own process, which was how Python on Windows answered whether an earlier run is alive.
+- The memory columns, the `memory:` line, `--memory` and `--workers auto` work on Windows.
+- Ctrl-C stops a run in blocks, several scenarios at once and a run with `--cores` on Windows, with every process they started. The browser
+  app stops a run there too, also one that another terminal started.
+- Every text file is read and written as UTF-8, whatever the machine's own encoding, and what a run prints is UTF-8 in each of its processes.
+- A project on another drive than its parent, or than the current folder, works. run.json and the messages about a file of a project (a spec,
+  a coefficients file) write its path with `/`; the folder of a run is printed as Windows writes it, `myregion\runs\base`.
+- `status`, a resume, `compare` and `study` take a file for unchanged when only its line ends differ, as git changes them on Windows.
+- Skims and runs that another program still reads no longer stop a run or a study that deletes them, on Windows: what can't be deleted
+  stays. So do the road times of a run in Python with `save: {state: false}`, until its project is gone.
+- Skims that a run still reads can't be made again on Windows: choicegraph stops with a message before it changes them, so the run can go
+  on. On every system, small zones made again leave the old ones to a run that reads them; before, its skims changed under it.
+- Two runs started together with kernels that were never compiled no longer stop each other on Windows.
+
 ### Added
 
 - Targets: `targets:` in a package's `models/summaries.yaml` gives a summary the values it should have (a CSV with
@@ -128,6 +264,8 @@ The first run after the update compiles the kernels once more.
   once); skims and trip matrices made in the shared phase count in the same pass; a scenario's loop starts from the base run's
   road times. The choices are now those of the run in one piece.
 - `activitysim.allocation` logs each tour's logsum over the vehicles; it logged 0.
+- A column that Polars works out (`derived:`, `where:`, a summary) is a missing number where it is 0 / 0, `x % 0` or the log or root of a
+  negative number. It was NaN, which Polars takes to be more than any number, so `a / b > 1` held for it.
 - A column declared with `draw:` holds its draws on rows a step makes (tours, trips, vehicles); it was empty.
 - The od kind no longer stops at a tour that can go nowhere from one origin: the tour chooses a pair with another origin.
 - The later tries of `trip_purpose_and_destination` read derived columns worked out from where the trips start in that try.
@@ -149,6 +287,7 @@ The first run after the update compiles the kernels once more.
 
 ### Fixed
 
+- Ctrl-C is no longer lost in a run after a step used AequilibraE: a library that comes with it answers Ctrl-C in its own way.
 - Where two models read one coefficients CSV, a scenario's changed rows could be overridden without a word by the project's
   rows under the other model, and a child's by its parent's. The nearest now wins.
 - Changed rows inherited from a parent also count when the child does not list their model, which was an error.
@@ -268,6 +407,7 @@ The first run after the update compiles the kernels once more.
   runs on.
 - `Snapshot.path_values` takes all the link paths at once and returns `{path: values}`.
 - `choicegraph.spec_files.forget()` drops the specs, compiled models and expressions that a session keeps for the files it read.
+- `ShadowPrices(..., expected=True)` says that the expected method found the prices; it was `in_sample=False`.
 - `log.choices(model, run=..., columns=[...])` reads only the run and the columns named.
 - Removed, as nothing used them: `access=` and `memory_plan` of `SkimStore`; `dtype=` of `SkimStoreWriter`; `dtype=`, `sep=` and
   `check_precision=` of `convert_omx`; `sep=`, `compression=` and `dtype=` of `export_omx`; `compression=` of `write_omx`; `IndexedSkims`;

@@ -9,6 +9,10 @@ run.
 :file: _generated/showcase/explain-questions.html
 ```
 
+```{raw} html
+:file: _generated/showcase/video-explain.html
+```
+
 The examples ask about one household of the [Bay Area run](mtc-loop.md). One of its tours took a local bus (`WALK_LOC`),
 though the model gave that only a 2.4% chance.
 

@@ -19,6 +19,7 @@ import secrets
 from pathlib import Path
 
 from ..errors import SpecError
+from ..machine.files import insist
 
 MARK = "\ufeff"  # what Excel writes in front of "CSV UTF-8"
 
@@ -49,7 +50,7 @@ def write(path: Path, text: str) -> None:
             os.fsync(f.fileno())
         if path.exists():
             new.chmod(path.stat().st_mode & 0o7777)
-        os.replace(new, path)
+        insist(lambda: os.replace(new, path), path.parent)
     except BaseException:
         new.unlink(missing_ok=True)
         raise
@@ -87,6 +88,16 @@ def as_was(original: str, edited: str) -> str:
         else:
             out += [s.replace("\n", "\r\n") if windows else s for s in now[j1:j2]]
     return mark + "".join(out)
+
+
+def ended_as(text: str, now: str) -> str:
+    """The text with its lines ended as those of `now` are, where they are all alike: Excel on Windows, and some editors, end
+    every line of a file anew as they save it, which changes none of them."""
+    windows = now.count("\r\n")
+    if windows not in (0, now.count("\n")):
+        return text
+    text = text.replace("\r\n", "\n")
+    return text.replace("\n", "\r\n") if windows else text
 
 
 def put_back(before: str, after: str, now: str, apart: bool) -> str | None:

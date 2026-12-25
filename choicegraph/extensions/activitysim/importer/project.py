@@ -4,9 +4,9 @@
 
 settings.yaml's `models:` is the run order. Each model with a step in ../models.yaml becomes
 `use: activitysim.<model>` with its spec and coefficients imported (model.py); the others
-are listed in the report. A step whose spec has rows the importer could not convert carries
-`not_imported:`, so `choicegraph lint` fails until those are written by hand: the report
-(import_report.md) lists each row with the reason.
+are listed in the report. Rows the importer could not convert are named under `not_imported:`, in
+a step's spec or on the table in entities.yaml whose annotate file has them, so `choicegraph lint`
+fails until they are written by hand: the report (import_report.md) lists each row with the reason.
 """
 
 from __future__ import annotations
@@ -21,21 +21,21 @@ from choicegraph._yaml import load_yaml
 from choicegraph.core.packages.extensions import find_step
 from choicegraph.errors import SpecError
 
-from . import unread
-from .configs import Configs, extension_yaml
+from . import disaggregate, escorting, scheduling, unread, vehicles
+from .configs import Configs, Settings, extension_yaml, header
 from .folder import ModelsFolder
-from .model import Import, Model, Planned, parts_of
+from .model import Import, Model, Planned
 from .outputs import STEPS as OUTPUTS, add_outputs, add_trip_columns
 from .periods import MTC, Periods
 from .report import ModelLine, Report
-from .tables import read_tables
+from .tables import After, read_tables
 from .translator import UNREADABLE
 
 
 def import_project(config_dirs: list, out: str | Path, name: str | None = None) -> Report:
     cfgs = Configs(config_dirs)
     out = Path(out)
-    settings = cfgs.settings()
+    settings = cfgs.yaml("settings")
     if not settings.get("models"):
         where = ", ".join(str(d) for d in cfgs.dirs)
         missing = "settings.yaml lists no models" if cfgs.path("settings.yaml") else "there is no settings.yaml"
@@ -50,22 +50,21 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     plan = _plan(settings, run)
     models = [p for p in plan if p.shipped is None]
 
-    written: dict[str, list[str]] = {}  # table -> the columns models write
-    for p in models:
-        columns = written.setdefault(p.entry["choosers"], [])
-        columns += [c for c in p.writes if c not in columns]
-    tables.models_write(written)
-    assigns = {p.asim: _add_annotate_files(p, run) for p in models}
+    tables.models_write(_written(models))
+    tables.links = _written(models, links=True)
+    _add_vehicles(plan, run)
+    assigns = {p.asim: _add_annotate_files(p, run, models[i + 1 :]) for i, p in enumerate(models)}
     tables.run_annotate_files(cfgs, settings, report)
 
     steps: list[dict] = []
-    for p in plan:
+    for i, p in enumerate(plan):
         steps += _steps_of(p, {m.model for m in models}, run)
         tables.assigned |= assigns.get(p.asim, set())  # a model's preprocessor runs before its own annotate files
+        tables.links = _written([m for m in plan[i + 1 :] if m.shipped is None], links=True)
     first = cfgs.dirs[0]
     name = name or re.sub(r"\W+", "_", (first.parent if first.name == "configs" else first).name)
     entities = _write_project(out, name, steps, run)
-    unread.notes(cfgs, {p.asim: p.yml for p in plan}, report)
+    unread.notes(cfgs, {p.asim: p.yml for p in plan}, report)  # of a model that is several steps, the last has it whole
     report.constants = cfgs.constants.finish(out)  # constants.yaml: the numbers the written files read as c.name
     add_outputs(out, entities, cfgs, settings, tables, report)
     report.write(out)
@@ -83,8 +82,20 @@ def _plan(settings: dict, run: Import) -> list[Planned]:
             continue
         if asim in wiring["covered"]:
             run.report.models.append(ModelLine(asim, "", 0, 0, f"covered: {wiring['covered'][asim]}"))
+        elif asim in wiring["left_out"]:
+            left = wiring["left_out"][asim]
+            run.report.models.append(ModelLine(asim, "", 0, 0, f"not imported, on purpose: {left['why']}"))
+            for column in filter(None, map(cfgs.yaml(asim).get, left.get("writes", []))):
+                run.tables.absent[column] = asim
+                run.report.notes.append(f"{asim} is not imported, so the column {column} that it writes reads as blank")
+        elif asim in wiring["split"]:
+            try:
+                plan += _split(asim, cfgs.yaml(asim), known, run)
+            except UNREADABLE as exc:
+                run.tables.leave_out("households", asim, exc, run.report)
         elif asim in shipped:
-            plan.append(Planned(asim, cfgs.yaml(asim), shipped[asim]))
+            step = dict(shipped[asim])
+            plan.append(Planned(asim, cfgs.yaml(step.pop("yaml", asim)), step))
         elif model not in known:
             run.report.models.append(ModelLine(asim, "", 0, 0, "no choicegraph step for this model yet"))
         else:
@@ -94,14 +105,62 @@ def _plan(settings: dict, run: Import) -> list[Planned]:
     return plan
 
 
-def _add_annotate_files(planned: Planned, run: Import) -> set[tuple[str, str]]:
-    """The annotate files that a model's own yaml names. Returns the (table, column) pairs that they assign."""
+def _split(asim: str, yml: Settings, known: dict, run: Import) -> list[Planned]:
+    """School escorting: the steps of the one model."""
+    wired = run.wiring["split"][asim]
+    choices = [
+        Planned(asim, given, model=model, entry=known[model], over=over)
+        for model, given, over in escorting.stages(yml, run.cfgs, wired.get("stages") or {})
+    ]
+    before, after = ([Planned(asim, yml, dict(step)) for step in wired[when]] for when in ("before", "after"))
+    if who := escorting.participants(yml):
+        before[0].shipped = {**wired["before"][0], "with": who}
+    for model, steps in (wired.get("then") or {}).items():
+        run.then.setdefault(model, []).append(steps)
+    for model, more in wired["models"].items():  # what the escort tours change in the wiring of a later model
+        over = run.wiring["models"][model]
+        spec = {**over["spec"], "sequence": {**over["spec"]["sequence"], **more["sequence"]}}
+        run.wiring["models"][model] = {**over, "spec": spec, "prepare": {**over.get("prepare", {}), **more["prepare"]}}
+    run.tables.done.setdefault("tours", set()).update(wired["writes"]["stored"])
+    run.tables.need("tours", wired["writes"]["derived"])
+    run.report.notes.append(f"{asim}: {wired['note']}")
+    return [*before, *choices, *after]
+
+
+def _add_vehicles(plan: list[Planned], run: Import) -> None:
+    """What the expressions say of the households' vehicles, in a project with the models that choose them."""
+    given = run.wiring["vehicles"]
+    ymls = {p.model: p.yml for p in plan if p.model in given["models"]}
+    if types := ymls.get("vehicle_type_choice"):
+        run.tables.fleet = vehicles.fleet(given, types, ymls.get("vehicle_allocation"))
+        run.tables.stored |= run.tables.fleet.columns
+
+
+def _written(models: list[Planned], links: bool = False) -> dict[str, list[str]]:
+    """Table -> the columns that these models write, or the links (but a tour's destination, which ActivitySim's tours have
+    from the start)."""
+    written: dict[str, list[str]] = {}
+    for p in models:
+        columns = written.setdefault(p.entry["choosers"], [])
+        link = [str(p.entry["link"])] if "link" in p.entry and p.entry["choosers"] != "tours" else []
+        given = link if links else p.writes
+        columns += [c for c in given if c not in columns]
+    return written
+
+
+def _add_annotate_files(planned: Planned, run: Import, later: list[Planned]) -> set[tuple[str, str]]:
+    """The annotate files that a model's own yaml names. Returns the (table, column) pairs that they assign. later: the
+    models after it."""
+    makers = [m.asim for m in later if (m.entry.get("with") or {}).get("makes") == "tours"]
+    again = any(m.over.get("same_as") == planned.model for m in later)
+    after = After(_written(later), _written(later, links=True), makers[0] if makers else "", again)
     made: set[tuple[str, str]] = set()
-    for key, table in (("annotate_persons", "persons"), ("annotate_households", "households")):
-        name = (planned.yml.get(key) or {}).get("SPEC")
-        csv = run.cfgs.path(name)
-        if csv is not None:
-            made |= run.tables.add_annotate(table, str(name), csv)
+    for key, table in (
+        ("annotate_persons", "persons"),
+        ("annotate_households", "households"),
+        ("annotate_tours", "tours"),
+    ):
+        made |= run.tables.add_annotate(table, (planned.yml.get(key) or {}).get("SPEC"), run.cfgs, run.report, after)
     return made
 
 
@@ -114,6 +173,12 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
         tries = planned.yml.get("MAX_ITERATIONS")
         if tries is not None and "max_iterations" in (step.get("with") or {}):
             step["with"] = {**step["with"], "max_iterations": int(tries)}
+        if step["use"] == disaggregate.STEP:
+            try:
+                step["with"] = disaggregate.settings(planned.yml, run.cfgs, run.tables, models)
+            except UNREADABLE as exc:
+                run.tables.leave_out("households", asim, exc, report)
+                return []
         found = find_step(step["use"])
         assert found is not None, step["use"]  # wiring.yaml names the extension's own steps
         report.models.append(ModelLine(asim, step["use"], 0, 0, "a step the extension ships: " + found.description))
@@ -122,28 +187,39 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
     if same in models:  # one spec for both, as ActivitySim runs one yaml twice
         report.models.append(ModelLine(asim, model, 0, 0, f"uses the spec of {same}"))
         return [{"use": f"activitysim.{model}", "spec": f"models/{same}.yaml"}]
-    steps = []
+    steps = [dict(step) for step in over.get("before", [])]
     unit = planned.entry["choosers"]
-    for part in parts_of(over, planned.yml) or [None]:  # a model ActivitySim segments into specs: one step each
-        label = f"{model}_{part}" if part else model
+    parts: list[scheduling.Part] = []  # a model ActivitySim segments into specs: one step each
+    failed: Exception | None = None
+    if over.get("tours"):
+        try:
+            parts, notes = scheduling.parts(over, planned.yml, run.cfgs)
+            report.notes += [f"{asim}: {note}" for note in notes]
+        except UNREADABLE as exc:
+            failed = exc
+    for part in (*parts,) or (None,):
+        label = f"{model}_{part.name}" if part else model
         line = ModelLine(asim, label, 0, 0)
         try:
-            Model(run, planned, line, part).convert()
+            if failed:
+                raise failed
+            Model(run, planned, line, part, parts).convert()
         except UNREADABLE as exc:
             run.folder.add(label, {"model": label, "unit": unit, "not_imported": [str(exc)]}, folded=True)
             line.note = f"not imported: {exc}"
         report.models.append(line)
         run.tables.done.setdefault(unit, set()).update(planned.writes)
-        step = {"use": f"activitysim.{model}", "spec": f"models/{label}.yaml"}
+        step = {"use": f"activitysim.{model}", "spec": f"models/{label}.yaml", **(over.get("step") or {})}
         if line.with_:
-            step["with"] = line.with_
-        steps.append({**step, **(over.get("step") or {})})
-    return steps
+            step["with"] = {**line.with_, **step.get("with", {})}
+        steps.append(step)
+    then = (more for more in run.then.get(model, []) if planned.yml.get(more.get("setting", ""), True))
+    return [*steps, *(dict(step) for more in then for step in more["steps"])]
 
 
 def _wiring_text(cfgs: Configs) -> str:
     """wiring.yaml, whose {period:column} is the skim period of the hour in that column."""
-    text = (resources.files(__package__) / "wiring.yaml").read_text()
+    text = (resources.files(__package__) / "wiring.yaml").read_text(encoding="utf-8")
     periods = Periods.read(cfgs)
     if not periods.ends:
         periods = MTC
@@ -152,9 +228,15 @@ def _wiring_text(cfgs: Configs) -> str:
 
 def _write_project(out: Path, name: str, steps: list[dict], run: Import) -> dict[str, dict]:
     """The project's files. Returns the tables of its entities.yaml."""
+    if run.tables.fleet is not None:
+        run.tables.stored |= run.tables.fleet.columns
     names = run.folder.complete(run.tables, steps)
-    entities = run.tables.entities(run.report)
+    entities = run.tables.entities()
     add_trip_columns(entities, run.cfgs)
+    if any(step["use"] == disaggregate.STEP for step in steps):
+        given = run.cfgs.yaml("disaggregate_accessibility")
+        for file, rows in disaggregate.templates(given, run.cfgs, run.tables, entities, run.report).items():
+            run.folder.add_file(file, rows)
     package = out / "packages" / "activitysim"
     run.folder.write(package / "models")
     _name_time_terms(package)
@@ -187,7 +269,7 @@ def _name_time_terms(package: Path) -> None:
     time alone. An alternative's own coefficient keeps its number: `coef_ivt_2` is Travel time 2, beside Cost 2."""
     terms: dict[str, str] = {}
     for path in sorted((package / "models").glob("*.yaml")):
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         model = re.search(r"^model: (\w+)$", text, re.MULTILINE)
         if model and re.search(r"\bp\.coef_cost\b", text):
             for coef, n in re.findall(r"\bp\.(coef_ivt(?:_(\d+))?)\b", text):
@@ -201,7 +283,7 @@ def _name_time_terms(package: Path) -> None:
 
 
 def _write(path: Path, comment: str, body: dict) -> None:
-    path.write_text(f"# {comment}\n" + yaml.dump(body, sort_keys=False, width=110))
+    path.write_text(f"# {comment}\n" + yaml.dump(body, sort_keys=False, width=110), encoding="utf-8")
 
 
 def _skims(out: Path, run: Import) -> str | dict | None:
@@ -220,8 +302,8 @@ def _skims(out: Path, run: Import) -> str | dict | None:
         skims = {"store": "skims", "omx": found} if found else None
     system = int(los.get("zone_system") or 1)
     if system == 2:
-        (out / "adapters.py").write_text(TWO_ZONE_ADAPTER)
-        return _two_zones(los.get("maz_to_maz") or {}, [omx] if isinstance(omx, str) else list(omx or []), data, run)
+        (out / "adapters.py").write_text(TWO_ZONE_ADAPTER, encoding="utf-8")
+        return _two_zones(los, [omx] if isinstance(omx, str) else list(omx or []), data, run)
     if system != 1:
         report.notes.append(
             f"network_los.yaml has `zone_system: {los['zone_system']}`, which choicegraph does not have: the project "
@@ -252,26 +334,26 @@ def write_skims(world, table, *, inputs_dir, skims_dir, zone_skims, ignore_skims
 '''
 
 
-def _two_zones(maz: dict, taz_files: list[str], data: Path, run: Import) -> dict:
+def _two_zones(los: Settings, taz_files: list[str], data: Path, run: Import) -> dict:
     """The skims: of a two zone system: the zones table writes both skim stores on the first run (adapters.py), and the
     skims are read by ActivitySim's rule for two zones (the pair's own value, else the large zones')."""
-    report = run.report
+    report, maz = run.report, los.get("maz_to_maz") or Settings({})
     pairs: dict[str, list[str]] = {}
     for name in maz.get("tables") or []:
-        header = (data / name).open().readline().strip().split(",") if (data / name).exists() else []
-        pairs[name] = [c for c in header if c not in ("OMAZ", "DMAZ")]
+        columns = header(data / name) if (data / name).is_file() else []
+        pairs[name] = [c for c in columns if c not in ("OMAZ", "DMAZ")]
         if not pairs[name]:
             report.notes.append(
                 f"maz_to_maz table {name}: name its skim columns under pair_skims in inputs.zones.args of project.yaml"
             )
     if maz.get("max_blend_distance"):
         report.notes.append("maz_to_maz max_blend_distance is not applied: choicegraph reads a pair's own value")
-    run.tables.inputs["zones"] |= {
-        "python": "adapters.py:write_skims",
-        "args": {"zone_skims": taz_files, "ignore_skims": [], "pair_skims": pairs},
-    }
+    run.tables.inputs.setdefault("zones", {}).update(
+        python="adapters.py:write_skims",
+        args={"zone_skims": taz_files, "ignore_skims": [], "pair_skims": pairs},
+    )
     report.notes.append(
-        "two zone system: the zones' TAZ column says each small zone's large zone; the first run writes both skim "
-        "stores from the skims files and the maz_to_maz tables (adapters.py)"
+        f"two zone system: the zones' TAZ column says each small zone's large zone, as {los.get('maz')} does for "
+        "ActivitySim; the first run writes both skim stores from the skims files and the maz_to_maz tables (adapters.py)"
     )
     return {"store": "skims/large", "small_zones": "skims/small"}

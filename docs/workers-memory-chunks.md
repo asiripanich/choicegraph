@@ -7,6 +7,10 @@ would set something else.
 **Coming from ActivitySim:** `--memory` replaces `chunk_size` and chunk training, and `--workers` replaces
 `multiprocess` and `num_processes`. Nothing is trained, and the choices are the same however the run is split.
 
+```{raw} html
+:file: _generated/showcase/video-whole-region.html
+```
+
 ## The picture
 
 ```{raw} html
@@ -73,7 +77,8 @@ The command starts itself again once, with the pools sized, because a library fi
 
 With `--workers W` the W processes share the N cores, N//W threads each, and a W above N is cut to N with a note.
 `--workers auto` and the memory budget never pick more blocks at once than N. `--cores 1` is one process on one thread:
-blocks run one at a time. Without `--cores`, `--workers` is taken as given.
+blocks run one at a time. Without `--cores`, `--workers` is taken as given (up to 60 on [Windows](install.md#on-windows) with a
+Python before 3.13).
 
 ## Blocks: `--blocks`
 

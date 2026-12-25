@@ -72,6 +72,12 @@ CASES: dict[str, tuple[str, str]] = {
     "or": ("{0} or {1}", "ff"),
 }
 LIST_CASES = {"in": "{0} in [1.0, 2.5, -1.0]", "not in": "{0} not in [1.0, 2.5, -1.0]"}
+# of text: what each gives for each of these codes, read as a number so that every evaluator can show it
+CODES = ["5617", "3MS", "-9", "", None]
+TEXT_CASES = {
+    "left": ("to_number(left({0}, 2))", [56.0, None, -9.0, None, None]),
+    "to_number": ("to_number({0})", [5617.0, None, -9.0, None, None]),
+}
 # more arguments than the template's: min, max, and, or take any number
 MANY = {
     "min": "min({0}, {1}, {2})",
@@ -135,8 +141,9 @@ def same(got, want, what: str, rtol=1e-12):
 
 # ---------------------------------------------------------------- the table itself
 def test_every_entry_has_a_case():
-    assert set(OPERATIONS) - {"in", "not in"} == set(CASES), "add a case for a new function or operator"
-    assert set(LIST_CASES) == {"in", "not in"}
+    others = {*LIST_CASES, *TEXT_CASES}
+    assert set(OPERATIONS) - others == set(CASES), "add a case for a new function or operator"
+    assert others <= set(OPERATIONS)
     assert all(op.takes(len(CASES[name][1])) for name, op in OPERATIONS.items() if name in CASES)
 
 
@@ -221,6 +228,18 @@ def test_a_missing_value_stays_missing_in_min_max_and_clip():
         assert df.select(expr.to_polars(expr.parse(text, "t")).alias("v"))["v"].to_list() == want, text
 
 
+def test_no_number_is_not_more_than_one_in_polars():
+    """Polars takes a NaN to be more than any number, and pandas to be more than none."""
+    df = pl.DataFrame({"a": [0, 4, 5], "b": [0, 0, 2], "c": [-1.0, 0.25, 4.0]})
+    for text, want in (
+        ("a / b > 1", [None, True, True]),
+        ("a // b", [None, None, 2]),
+        ("log(c) > 1", [None, False, True]),
+        ("sqrt(c) > 1", [None, False, True]),
+    ):
+        assert df.select(expr.to_polars(expr.parse(text, "t")).alias("v"))["v"].to_list() == want, text
+
+
 def test_a_product_of_whole_numbers_does_not_wrap_at_32_bits():
     df = pl.DataFrame({"a": [1.0]})
     for text in ("60 * 60 * 24 * 30000 * a", "c.feet * c.feet * 100 * a"):
@@ -293,6 +312,28 @@ def test_the_engine_reads_the_list_after_in(name):
         else np.isin(df["a"].to_numpy(), [1.0, 2.5, -1.0])
     )
     assert got.tolist() == (want if name == "in" else ~want).astype(float).tolist()
+
+
+@pytest.mark.parametrize("name", sorted(TEXT_CASES))
+def test_a_function_of_text_gives_the_same_in_polars_and_the_engine(name):
+    template, want = TEXT_CASES[name]
+    df = pl.DataFrame({"a": CODES})
+    assert df.select(expr.to_polars(expr.parse(template.format("a"), name)).alias("v"))["v"].to_list() == want
+    got = bind(template.format("chooser.a"), df).utilities()[:, 0]
+    same(got, [NAN if v is None else v for v in want], name)
+
+
+def test_the_first_letters_of_a_code_compare_with_text():
+    df = pl.DataFrame({"a": CODES})
+    text = "left({0}, 2) == '3M' or left({0}, 1) == '5'"
+    assert df.select(expr.to_polars(expr.parse(text.format("a"), "t")).fill_null(False).alias("v"))["v"].to_list() == [
+        True,
+        True,
+        False,
+        False,
+        False,
+    ]
+    assert bind(text.format("chooser.a"), df).utilities()[:, 0].tolist() == [1, 1, 0, 0, 0]
 
 
 # ---------------------------------------------------------------- the generated kernels

@@ -1,5 +1,6 @@
 """`choicegraph import activitysim`: a configs folder becomes a project and a report."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,7 @@ from choicegraph import SpecError
 from choicegraph.cli import main as cli
 from choicegraph.core.settings.parameters import cells, groups, parse
 from choicegraph.engine import load_coefficients
-from choicegraph.extensions.activitysim.importer.configs import Configs
+from choicegraph.extensions.activitysim.importer.configs import NOT_FOUND, Configs
 from choicegraph.extensions.activitysim.importer.project import import_project
 from choicegraph.spec import parse_spec
 
@@ -231,7 +232,7 @@ def test_the_first_configs_folder_wins_and_settings_inherit(tmp_path):
     (mp / "settings.yaml").write_text("inherit_settings: true\nhouseholds_sample_size: 50\nmodels: [free_parking]\n")
     (mp / "free_parking.csv").write_text(FREE_SPEC.splitlines()[0] + "\n" + FREE_SPEC.splitlines()[1] + "\n")
     cfgs = Configs([mp, base])
-    settings = cfgs.settings()
+    settings = cfgs.yaml("settings")
     assert settings["models"] == ["free_parking"] and settings["households_sample_size"] == 50
     assert "input_table_list" in settings  # inherited from the next folder
     assert cfgs.path("free_parking.csv").parent == mp.resolve()
@@ -241,6 +242,25 @@ def test_the_first_configs_folder_wins_and_settings_inherit(tmp_path):
     assert report.rows == []  # the first folder's spec has only the row that converts
     project = yaml.safe_load((out / "project.yaml").read_text())
     assert "sample" not in project and "options" not in project  # every household
+
+
+def test_a_models_yaml_inherits_as_activitysim_has_it(tmp_path):
+    """From the folder after it, and from there by another name: each key as the first that sets it has it."""
+    yamls = {
+        "a/tours.yaml": "inherit_settings: True\nSPEC: mine.csv\n",
+        "b/tours.yaml": "inherit_settings: usual.yaml\nSPEC: b.csv\nCONSTANTS: {speed: 3.5}\n",
+        "b/usual.yaml": "CONSTANTS: {speed: 9.0, more: 1.0}\nCOEFFICIENTS: usual.csv\n",
+        "c/tours.yaml": "LOGIT_TYPE: MNL\n",
+        "c/usual.yaml": "LOGIT_TYPE: MNL\n",
+        "c/own.yaml": "inherit_settings: own.yaml\n",
+    }
+    for name, text in yamls.items():
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text(text)
+    cfgs = Configs([tmp_path / folder for folder in "abc"])
+    assert cfgs.yaml("tours") == {"SPEC": "mine.csv", "CONSTANTS": {"speed": 3.5}, "COEFFICIENTS": "usual.csv"}
+    with pytest.raises(SpecError, match="own.yaml inherits its settings from itself"):
+        cfgs.yaml("own")
 
 
 def test_a_key_written_twice_in_a_config_keeps_its_last_value(tmp_path):
@@ -281,12 +301,12 @@ def test_a_file_the_configs_do_not_have_is_reported_not_raised(tmp_path):
                 "trip_scheduling_choice.yaml": "SPEC: trip_scheduling_choice.csv\n",
                 "trip_scheduling_choice.csv": "Description,Expression,stage_one\nlength,main_leg_duration,1\n",
             },
-            "tour_departure_and_duration_alternatives.csv is not in the configs folders",
+            f"tour_departure_and_duration_alternatives.csv {NOT_FOUND}",
         ),
         (
             "trip_purpose",
             {"trip_purpose.yaml": "PROBS_SPEC: shares.csv\n"},
-            "shares.csv is not in the configs folders",
+            f"shares.csv {NOT_FOUND}",
         ),
         (
             "stop_frequency",
@@ -304,9 +324,9 @@ def test_a_file_the_configs_do_not_have_is_reported_not_raised(tmp_path):
                 "- {primary_purpose: work, SPEC: stops_work.csv}\n- {primary_purpose: school, SPEC: stops_school.csv}\n",
                 "stops_work.csv": "Description,Expression,none,one\nout,df.outbound,0.5,0.5\n",
             },
-            "stops_school.csv not found in the configs folders (a folder that this one inherits from? --configs-dir)",
+            f"stops_school.csv {NOT_FOUND}",
         ),
-        ("compute_accessibility", {}, "accessibility.csv not found"),
+        ("compute_accessibility", {}, f"accessibility.csv {NOT_FOUND}"),
     ],
 )
 def test_a_model_that_cannot_be_converted_is_a_line_of_the_report(tmp_path, asim, files, why):
@@ -330,23 +350,70 @@ def test_a_keep_columns_entry_the_data_file_lacks_is_reported(tmp_path):
     (data / "households.csv").write_text(
         "HHID,TAZ,income\n1,1,10\n"
     )  # no VEHICL, which keep_columns names as auto_ownership
-    (data / "persons.csv").write_text("PERID,household_id,age\n1,1,30\n")
+    (data / "persons.csv").write_text("PERID,household_id,age,AGEP\n1,1,30,31\n")
+    settings = yaml.safe_load(SETTINGS)
+    settings["input_table_list"][0]["rename_columns"]["hinc"] = "income"  # the file has the new name already
+    settings["input_table_list"][1] |= {
+        "rename_columns": {"AGEP": "age", "PERID": "person_id"},
+        "drop_columns": ["age"],
+    }
+    (configs / "settings.yaml").write_text(yaml.safe_dump(settings))
     report = import_project([configs], tmp_path / "out", name="small")
+    assert "hinc" not in (tmp_path / "out/project.yaml").read_text()
+    assert any("households: households.csv has no " in n and "hinc" in n for n in report.notes)
     assert any("households.csv: settings keep_columns lists auto_ownership" in n for n in report.notes)
-    assert not any("persons.csv" in n for n in report.notes)
+    assert ["its age" in n for n in report.notes if "persons.csv" in n] == [True]
+    assert not any("keep_columns lists income" in n for n in report.notes)
 
 
-def test_a_column_annotate_starts_at_a_number_and_a_model_sets_is_reported(tmp_path):
+def test_a_model_reads_a_later_models_column_as_annotate_starts_it(tmp_path):
+    """ARC: a household has 0 cars until auto ownership has run, and the models before it read that."""
     configs = make_configs(tmp_path / "configs")
-    (configs / "settings.yaml").write_text(
-        SETTINGS.replace(", auto_ownership]", "]").replace("VEHICL: auto_ownership, ", "")
-    )
+    settings = SETTINGS.replace(", auto_ownership]", "]").replace("VEHICL: auto_ownership, ", "")
+    settings = yaml.safe_load(settings) | {"models": ["free_parking", "auto_ownership_simulate"]}
+    (configs / "settings.yaml").write_text(yaml.safe_dump(settings))
     (configs / "annotate_households.csv").write_text(ANNOTATE + ",auto_ownership,0\n")
+    (configs / "free_parking_pre.csv").write_text(
+        FREE_PRE + ',one_car,"reindex(households.auto_ownership, df.household_id) == 1"\n'
+    )
+    (configs / "free_parking.csv").write_text(
+        FREE_SPEC + "u,no cars,auto_ownership == 0,coef_age,0\nv,one car,one_car,coef_age,0\n"
+    )
     out = tmp_path / "out"
-    report = import_project([configs], out, name="small")
-    assert any("households.auto_ownership: ActivitySim's annotate starts it at 0" in n for n in report.notes)
+    import_project([configs], out, name="small")
     # the settings keep no auto_ownership column, so the input file's is never read: nothing is renamed
     assert "auto_ownership_input" not in (out / "project.yaml").read_text()
+    package = out / "packages/activitysim"
+    households = yaml.safe_load((package / "entities.yaml").read_text())["entities"]["households"]
+    assert households["derived"]["auto_ownership_input"] == "0" and "auto_ownership" not in households["derived"]
+    free = yaml.safe_load((package / "models/free_parking.yaml").read_text())
+    assert free["prepare"]["derived"]["one_car"] == "household.auto_ownership_input == 1"
+    assert "p.coef_age[alt] * (household.auto_ownership_input == 0)" in free["utilities"]
+
+
+def test_an_annotate_row_reads_a_later_models_column_as_it_is_when_the_row_runs(tmp_path):
+    """The table has the data file's cars while the file's rows run, a bare name the ones that the file gives, and neither
+    those that auto ownership chooses later."""
+    configs = make_configs(tmp_path / "configs")
+    cars = "households.auto_ownership"
+    rows = f',had_car,{cars} > 0\n,auto_ownership,"{cars}.clip(0, 4)"\n,had_no_car,{cars} == 0\n,no_car,auto_ownership == 0\n'
+    (configs / "annotate_households.csv").write_text(ANNOTATE + rows)
+    import_project([configs], tmp_path / "out")
+    inputs = yaml.safe_load((tmp_path / "out/project.yaml").read_text())["inputs"]
+    assert inputs["households"]["rename"]["VEHICL"] == "auto_ownership_data"
+    households = yaml.safe_load((tmp_path / "out/packages/activitysim/entities.yaml").read_text())["entities"][
+        "households"
+    ]
+    assert {
+        c: households["derived"].get(c)
+        for c in ("had_car", "had_no_car", "auto_ownership_input", "no_car", "auto_ownership")
+    } == {
+        "had_car": "auto_ownership_data > 0",
+        "had_no_car": "auto_ownership_data == 0",
+        "auto_ownership_input": "min(max(auto_ownership_data, 0), 4)",
+        "no_car": "auto_ownership_input == 0",
+        "auto_ownership": None,  # the model's
+    }
 
 
 def test_a_column_that_a_second_annotate_file_changes_is_the_input_files_under_another_name(tmp_path):
@@ -365,6 +432,18 @@ def test_a_column_that_a_second_annotate_file_changes_is_the_input_files_under_a
     households = yaml.safe_load((out / "packages/activitysim/entities.yaml").read_text())["entities"]["households"]
     assert "income_input" in households["attrs"]
     assert households["derived"]["income"] == "where(income_input < 0, 0, income_input)"
+
+
+def test_a_column_given_again_after_a_model_is_left_since_the_models_before_read_it(tmp_path):
+    """income_k is annotate_households.csv's, and the data file has income."""
+    configs = make_configs(tmp_path / "configs")
+    (configs / "auto_ownership.yaml").write_text(AUTO_YAML + "annotate_households: {SPEC: annotate_late}\n")
+    rows = ",income_k,households.income_k * 2\n,income,0\n,cars_k,households.auto_ownership * 1000\n"
+    (configs / "annotate_late.csv").write_text("Description,Target,Expression\n" + rows)
+    report = import_project([configs], tmp_path / "out")
+    left = {row.label: row.reason for row in report.rows if row.file == "annotate_late"}
+    assert set(left) == {"income_k", "income"}
+    assert "the models that run before it would read this one" in left["income"]
 
 
 def test_a_column_that_a_persons_and_a_households_model_read_is_the_households(tmp_path):
@@ -436,7 +515,7 @@ output_tables:
     - checkpoints
     - land_use
     - tablename: households
-      decode_columns: {home_zone_id: land_use.zone_id}
+      decode_columns: {home_zone_id: nonnegative | land_use.zone_id, income: land_use.county}
 """
 MATRICES_YAML = """
 CONSTANTS:
@@ -475,7 +554,7 @@ def _with_matrices(folder: Path) -> Path:
 
 def test_output_tables_become_the_write_tables_step(tmp_path):
     configs = make_configs(tmp_path / "configs")
-    (configs / "settings.yaml").write_text(SETTINGS + OUTPUT_TABLES)
+    (configs / "settings.yaml").write_text(SETTINGS + OUTPUT_TABLES + "recode_pipeline_columns: True\n")
     out = tmp_path / "out"
     report = import_project([configs], out)
     package = out / "packages/activitysim"
@@ -495,6 +574,7 @@ def test_output_tables_become_the_write_tables_step(tmp_path):
         "income_k",
     ]
     assert any("checkpoints is not written" in line for line in report.outputs)
+    assert any("`decode_columns` (income: land_use.county) is not read" in line for line in report.outputs)
     assert "## What a run writes" in (out / "import_report.md").read_text()
 
 
@@ -532,3 +612,19 @@ def test_a_matrix_the_import_cannot_read_is_in_the_report(tmp_path):
     assert any(line.startswith("write_trip_matrices: RIDE_AM was not converted") for line in report.outputs)
     line = next(m for m in report.models if m.model == "write_trip_matrices")
     assert line.note.startswith("not made: bus_{period}.omx does not hold the same matrices")
+
+
+def test_a_matrix_of_more_than_one_class_or_of_other_ends_is_in_the_report(tmp_path):
+    configs = _with_matrices(tmp_path / "configs")
+    matrices = configs / "write_trip_matrices.yaml"
+    text = re.sub(
+        r"name: BACK, data_field: BACK_(\w+)}",
+        r"name: BACK, data_field: BACK_\1, origin: lot}, {name: RIDE, data_field: BACK_\1}",
+        matrices.read_text(),
+    )
+    matrices.write_text(text + "HH_EXPANSION_WEIGHT_COL: weight\n")
+    report = import_project([configs], tmp_path / "out")
+    lines = "\n".join(report.outputs)
+    assert "leaves out BACK_AM, which ActivitySim adds up in BACK from lot to destination" in lines
+    assert "leaves out BACK_AM, which ActivitySim adds up in RIDE from origin to destination" in lines
+    assert "`HH_EXPANSION_WEIGHT_COL: weight` is not read" in lines

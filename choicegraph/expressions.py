@@ -74,6 +74,17 @@ def _boxcox(x: Any, lam: Any) -> Any:
         return np.where(np.abs(lam) < 1e-12, np.log(x), (np.power(x, lam) - 1.0) / safe)
 
 
+def _left(text: Any, n: Any) -> Any:
+    """The first n letters of a text. A missing one reads as '', as every text does in an array."""
+    letters = pl.Series(np.atleast_1d(np.asarray(text))).cast(pl.String).fill_null("").str.head(int(np.max(n)))
+    return letters.to_numpy().astype(str).reshape(np.shape(text))
+
+
+def _to_number(text: Any) -> Any:
+    numbers = pl.Series(np.atleast_1d(np.asarray(text))).cast(pl.Float64, strict=False)
+    return numbers.to_numpy().reshape(np.shape(text))
+
+
 def _of_any(op: np.ufunc) -> Callable[..., Any]:
     """min and max of any number of values. numpy's take two: a third would be the array
     they write their result to, so it would be left out of the result and overwritten."""
@@ -81,6 +92,12 @@ def _of_any(op: np.ufunc) -> Callable[..., Any]:
 
 
 # ---------------------------------------------------------------- polars forms
+
+
+def _pl_or_null(op: Callable[..., pl.Expr]) -> Callable[..., pl.Expr]:
+    """op with a null where it is no number (0 / 0, the log of -1): Polars takes a NaN to be more than any number, so
+    `a / b > 1` would hold for it."""
+    return lambda *values: op(*values).fill_nan(None)
 
 
 def _pl_boxcox(x: pl.Expr, lam: pl.Expr) -> pl.Expr:
@@ -170,13 +187,13 @@ class Op:
 FUNCTIONS: dict[str, Op] = {
     op.name: op
     for op in (
-        Op("log", (1, 1), np.log, lambda x: x.log(), _t("np.log({0})")),
+        Op("log", (1, 1), np.log, _pl_or_null(lambda x: x.log()), _t("np.log({0})")),
         Op("exp", (1, 1), np.exp, lambda x: x.exp(), _t("np.exp({0})")),
         Op("abs", (1, 1), np.abs, lambda x: x.abs(), _t("abs({0})")),
-        Op("sqrt", (1, 1), np.sqrt, lambda x: x.sqrt(), _t("np.sqrt({0})")),
+        Op("sqrt", (1, 1), np.sqrt, _pl_or_null(lambda x: x.sqrt()), _t("np.sqrt({0})")),
         Op("sin", (1, 1), np.sin, lambda x: x.sin(), _t("np.sin({0})")),
         Op("cos", (1, 1), np.cos, lambda x: x.cos(), _t("np.cos({0})")),
-        Op("log1p", (1, 1), np.log1p, lambda x: x.log1p(), _t("np.log1p({0})")),
+        Op("log1p", (1, 1), np.log1p, _pl_or_null(lambda x: x.log1p()), _t("np.log1p({0})")),
         # a missing number: a NaN in an array, a null in a column
         Op(
             "isnull",
@@ -185,6 +202,9 @@ FUNCTIONS: dict[str, Op] = {
             _pl_isnull,
             _t("np.float64({0} != {0})"),
         ),
+        # of text codes ('5617'): the first letters, and the number a text is (missing when it is none)
+        Op("left", (2, 2), _left, lambda x, n: x.cast(pl.String).str.head(n)),
+        Op("to_number", (1, 1), _to_number, lambda x: x.cast(pl.Float64, strict=False)),
         # numpy's minimum and maximum: a NaN on either side gives NaN
         Op(
             "min",
@@ -229,10 +249,10 @@ BINARY: dict[type, Op] = {
     ast.Add: Op("add", (2, 2), _arith(np.add), operator.add, _t("({0} + {1})")),
     ast.Sub: Op("sub", (2, 2), _arith(np.subtract), operator.sub, _t("({0} - {1})")),
     ast.Mult: Op("mul", (2, 2), _arith(np.multiply), operator.mul, _t("({0} * {1})")),
-    ast.Div: Op("div", (2, 2), _arith(np.divide), operator.truediv, _t("({0} / {1})")),
-    ast.Pow: Op("pow", (2, 2), _arith(np.power), operator.pow, _t("np.power({0}, {1})")),
-    ast.FloorDiv: Op("floordiv", (2, 2), _arith(np.floor_divide), operator.floordiv, _t("({0} // {1})")),
-    ast.Mod: Op("mod", (2, 2), _arith(np.mod), operator.mod, _t("({0} % {1})")),
+    ast.Div: Op("div", (2, 2), _arith(np.divide), _pl_or_null(operator.truediv), _t("({0} / {1})")),
+    ast.Pow: Op("pow", (2, 2), _arith(np.power), _pl_or_null(operator.pow), _t("np.power({0}, {1})")),
+    ast.FloorDiv: Op("floordiv", (2, 2), _arith(np.floor_divide), _pl_or_null(operator.floordiv), _t("({0} // {1})")),
+    ast.Mod: Op("mod", (2, 2), _arith(np.mod), _pl_or_null(operator.mod), _t("({0} % {1})")),
 }
 
 # comparisons: 1.0 or 0.0 as a number

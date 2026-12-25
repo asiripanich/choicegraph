@@ -26,6 +26,7 @@ import polars as pl
 
 from ...errors import DataError, SpecError
 from ...machine import cores as _cores, memory
+from ...machine.limits import most_processes
 from ..packages.decl import HOUSEHOLDS
 from ..world.inputs import SAMPLE_OPTION, read_input, sample_file, table_file
 from ..world.store import parse_sample
@@ -231,7 +232,7 @@ def pick(
     plan: the plan of a run in blocks (core.parallel.block_plan.make_plan); None, or a plan that cannot split, or one
     that refuses, means one piece. blocks / at_once: what the user fixed. A fixed `blocks` is used as it is and
     `at_once` is picked beside it (1 when no budget was asked for)."""
-    cores, budget_gb = cores or _cores.available(), budget.gb
+    cores, budget_gb = min(cores or _cores.available(), most_processes()), budget.gb
     whole = one_piece_gb(households, loop=plan is not None and plan.loop is not None)
     out = Pick(households, budget, None, 1, {}, whole)
     can_split = plan is not None and plan.split is not None and not plan.problems

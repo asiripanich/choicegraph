@@ -7,6 +7,7 @@ and run it. About five minutes, and about a minute and a half of that is the fir
 compiling the models' kernels.
 
 
+
 You need Python 3.11 or newer (see [Install](https://cg.amarin.dev/stable/install.html)).
 
 ## 1. Install and make a project
@@ -27,8 +28,7 @@ The MTC starter reads ActivitySim's prototype_mtc example: 25 zones of San Franc
 
 ```console
 $ cd inputs
-$ B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
-$ curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx
+$ curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
 $ cd ..
 ```
 

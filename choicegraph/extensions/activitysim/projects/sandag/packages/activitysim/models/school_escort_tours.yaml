@@ -1,1 +1,2 @@
-with: {order: time_home_to_school}   # drop-off order: nearest school first
+# nearest school first on the way out, farthest first on the way back
+with: {drop_off_order: time_home_to_school, pick_up_order: time_home_to_school_pm}

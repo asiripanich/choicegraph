@@ -116,7 +116,9 @@ def commands() -> str:
 
 
 def _required_folders() -> list[str]:
-    files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+    files = subprocess.run(
+        ["git", "ls-files"], cwd=ROOT, capture_output=True, encoding="utf-8", check=True
+    ).stdout.split()
     folders = {f.split("/")[0] + "/" for f in files if "/" in f and not f.startswith(".")}
     folders |= {f.rsplit("/", 1)[0] + "/" for f in files if f.startswith("choicegraph/") and f.endswith("/__init__.py")}
     folders |= {f.rsplit("/", 1)[0] + "/" for f in files if f.endswith("/project.yaml")}

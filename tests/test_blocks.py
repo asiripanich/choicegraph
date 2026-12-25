@@ -2,7 +2,10 @@
 the save and leave, the combine phase over the blocks' saves. The run is the run of one process, whatever the number of blocks."""
 
 import json
+import os
 import re
+import subprocess
+import sys
 from dataclasses import replace
 
 import numpy as np
@@ -32,6 +35,7 @@ from choicegraph.core.project import load
 from choicegraph.core.saved import state
 from choicegraph.core.saved.state import Held
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.machine.files import insist
 from choicegraph.timetable import Timetable
 from citydata import copy_city, copy_loop
 from shadow_project import solved
@@ -164,6 +168,10 @@ def check_same_run(one, many, tables):
 def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, blocks_at_once):
     n, k = blocks_at_once
     project = shadow_with_tours(tmp_path / "project", method)
+    if method == "expected":  # with a zone that few can take, which has jobs for more
+        spec = project / "packages" / "work" / "models" / "workplace_location.yaml"
+        few = "utilities:\n  - -999 * (dest.zone_id == 4) * (chooser.person_id > 10)\n"
+        spec.write_text(spec.read_text().replace("utilities:\n", few))
     one = whole_run(project, tmp_path / "one")
     plan = plan_of(project)
     outcome = blocks.run(RunRequest(project, quiet=True), plan, n, k, out=tmp_path / "many")
@@ -442,6 +450,23 @@ def test_a_run_with_a_loop_in_blocks_says_its_passes(tmp_path, capsys):
     said = capsys.readouterr().out
     assert "-> pass 1, blocks" in said and "pass 1 done in" in said and "the demand has settled" in said
     assert "pass 1, block 2 of 2 done" in said and "in 2 blocks, 2 at once" not in said
+
+
+@pytest.mark.slow
+def test_every_process_of_a_run_prints_utf_8_whatever_the_machine_writes(tmp_path):
+    project = city_project(tmp_path)
+    with (project / "packages" / "travel" / "steps.py").open("a", encoding="utf-8") as f:
+        f.write(
+            "\n\n_make = make_tours\n\n\ndef make_tours(step):\n    _make(step)\n    print('home \N{RIGHTWARDS ARROW} work')\n"
+        )
+    done = subprocess.run(
+        [sys.executable, "-m", "choicegraph", "run", str(project), "--blocks", "2", "--no-compile"],
+        capture_output=True,
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},  # as Windows does when the output goes to a file
+    )
+    said = (done.stdout + done.stderr).decode("utf-8")
+    assert done.returncode == 0, said
+    assert said.count("home \N{RIGHTWARDS ARROW} work") == 2  # one a block
 
 
 def test_lint_shows_the_stage_of_every_step(tmp_path, capsys):
@@ -820,7 +845,7 @@ def toll(step):
     with step.write_skims() as w:
         for period in ("AM", "IP"):
             w.add("car_time", period, np.full((n, n), 9.0))
-    (step.project.run_dir / "toll.txt").write_text("9.0")
+    (step.project.run_dir / "toll.txt").write_text("9.0", encoding="utf-8")
 '''
 TOLL_STEP = """python: steps.toll
     description: writes longer car times
@@ -840,7 +865,8 @@ def test_what_a_step_of_the_shared_phase_writes_is_in_the_run(tmp_path):
     assert not plan.problems and [str(s) for s in plan.in_phase(SHARED)] == ["travel.toll"]
     one = whole_run(project, tmp_path / "one")
     blocks.run(RunRequest(project, quiet=True), plan, 2, 2, out=tmp_path / "many")
-    (tmp_path / "many").rename(tmp_path / "moved")  # the skims are named from the run's folder
+    # the skims are named from the run's folder
+    insist(lambda: (tmp_path / "many").rename(tmp_path / "moved"), tmp_path / "many")
     many = load(tmp_path / "moved")
     check_loop_run(one, many, [("tours", "tour_id")])
     assert (tmp_path / "moved" / "toll.txt").read_text() == "9.0"

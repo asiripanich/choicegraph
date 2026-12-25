@@ -6,6 +6,7 @@ uses numpy's own exp and log, so they ask for the engine's numbers exactly. The 
 tests compile it with Numba."""
 
 import ast
+import os
 import stat
 
 import numpy as np
@@ -414,7 +415,8 @@ def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, tmp_path):
     np.testing.assert_allclose(got, want, rtol=1e-13)
     (kept,) = (tmp_path / "kernels").glob("choicegraph_kernel_*.py")
     assert kept.read_text() == logsum_numba.source(plan_logsums(mode.spec))
-    assert stat.S_IMODE(kept.stat().st_mode) == 0o600
+    if os.name == "posix":  # Windows has no modes
+        assert stat.S_IMODE(kept.stat().st_mode) == 0o600
 
 
 @pytest.mark.slow

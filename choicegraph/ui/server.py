@@ -49,6 +49,9 @@ MAX_BODY = 1_000_000  # bytes of a request: an edit is a few lines
 
 class App(ThreadingHTTPServer):
     daemon_threads = True
+    allow_reuse_address = (
+        sys.platform != "win32"
+    )  # where it would share the port with another program that listens there
 
     def __init__(self, workspace: Workspace, port: int = 0, token: str | None = None) -> None:
         super().__init__((HOST, port), Handler)

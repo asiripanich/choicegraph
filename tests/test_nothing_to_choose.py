@@ -156,7 +156,7 @@ def test_shadow_prices_that_close_every_zone_in_reach_stop_and_say_so(ctx, sampl
         own = {k: raw[k] for k in ("unit", "od", "alternatives_from", "alternatives", "utilities")}
         subs = {SAMPLE_KEY: compile_model(parse_spec({"model": "place_sample", **own}), COEFS)}
     closed = np.where(np.arange(len(zones)) < len(zones) // 2, -np.inf, 0.0)[None, :]
-    prices = ShadowPrices(zones, ("*",), closed, in_sample=False)
+    prices = ShadowPrices(zones, ("*",), closed, expected=True)
     model, draws = compile_model(parse_spec(raw), COEFS, subs), RandomStreams(1).step("s")
     with pytest.raises(NoAlternative, match="the shadow price .minus infinity where there is no supply. leaves"):
         model.bind(ctx, shadow=prices, draws=draws)
@@ -176,5 +176,7 @@ def test_households_whose_dwellings_have_no_room_stop_the_run():
     keys = {"households": "household_id", "dwellings": "dwelling_id"}
     data = DataContext({"households": homes, "dwellings": dwellings}, keys, zones="dwellings")
     bound = compile_model(model.spec, {"b": -1.0}).bind(data, homes)
+    with pytest.warns(UserWarning, match="home: the expected demand is still more than 0.5% off .* max_iterations: in"):
+        found = prices(model, bound, dwellings, Solve())
     with choosing("eet"), pytest.raises(NoAlternative, match=r"home: 4 choosers .* ids \[7, 8, 9, 10\]"):
-        _choices(model, bound, RandomStreams(1), "micro", prices(model, bound, dwellings, Solve()))
+        _choices(model, bound, RandomStreams(1), "micro", found)

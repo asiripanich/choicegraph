@@ -31,6 +31,8 @@ cut to the window, and no trip fails.
 
 from __future__ import annotations
 
+from contextvars import ContextVar
+
 import numpy as np
 import polars as pl
 
@@ -38,6 +40,7 @@ from choicegraph.extend import ChoiceResult, Kind, SpecError, never, positions
 
 from . import settings
 
+AS_ACTIVITYSIM: ContextVar[bool] = ContextVar("AS_ACTIVITYSIM", default=False)  # see _iteration
 _OPTS = {"first_hour": 5, "max_iterations": 1, "relative": False}
 
 
@@ -290,11 +293,13 @@ def _iteration(trips, P, rows, hours, u, last) -> tuple[np.ndarray, np.ndarray]:
     # the trips back leave no earlier than the last trip out (logic version 1). In a later iteration that trip out is
     # done and no longer here, so the window is empty and the trip fails to the last iteration, which gives it the
     # latest hour. ActivitySim does so only while some tour still has a trip out to place, so there another household
-    # decides it; here it always is, and a block of households gives the hours of the whole run
-    codes, inv = np.unique(t["tour"], return_inverse=True)
-    top = np.full(codes.size, np.nan)
-    np.fmax.at(top, inv[out], hour[out])
-    earliest[~out] = top[inv[~out]]
+    # decides it; here it always is, and a block of households gives the hours of the whole run (AS_ACTIVITYSIM: not in
+    # `choicegraph compare activitysim`, when it looks whether this makes a choice of ActivitySim's)
+    if out.any() or not AS_ACTIVITYSIM.get():
+        codes, inv = np.unique(t["tour"], return_inverse=True)
+        top = np.full(codes.size, np.nan)
+        np.fmax.at(top, inv[out], hour[out])
+        earliest[~out] = top[inv[~out]]
     # back: from the trip before the last, backwards, each up to the hour the one after left
     sched = np.flatnonzero(~out & ~fixed)
     if sched.size:

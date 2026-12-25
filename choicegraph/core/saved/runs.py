@@ -35,17 +35,19 @@ import shutil
 import socket
 import stat
 import subprocess
-import sys
 import time
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 import yaml
 
 from ..._yaml import read_yaml
 from ...errors import SpecError
+from ...machine.files import insist
+from ...machine.spawn import alive, began_at
 from ..packages import entity_files
 from ..packages.runplan import DEFAULT_FLOW
 from ..settings import extends, scenarios
@@ -172,7 +174,7 @@ def list_runs(root: str | Path) -> list[dict]:
         if marker is None:
             continue
         try:
-            meta = several[marker](folder) if marker in several else json.loads((folder / marker).read_text())
+            meta = several[marker](folder) if marker in several else said(folder / marker)
         except (OSError, ValueError, KeyError):
             meta = {"status": "unreadable"}
         meta["status"] = status(meta)
@@ -237,8 +239,9 @@ def project_of(folder: str | Path, meta: dict | None = None) -> Path:
 
 def relative_to(path: str | Path, folder: str | Path) -> str:
     """`path` as it is written in a run folder: relative to the folder when it lies under the folder's
-    run (the caller decides that), else absolute."""
-    return Path(os.path.relpath(Path(path).resolve(), Path(folder).resolve())).as_posix()
+    run (the caller decides that), else absolute. On another drive of Windows it is absolute."""
+    path, folder = Path(path).resolve(), Path(folder).resolve()
+    return Path(os.path.relpath(path, folder) if path.drive == folder.drive else path).as_posix()
 
 
 def absolute(path: str | Path, folder: str | Path) -> Path:
@@ -291,12 +294,17 @@ def _dump(folder: Path, meta: dict) -> None:
     put(folder / "run.json", said)
 
 
-def put(marker: Path, said: dict) -> None:
+def put(marker: Path, meta: dict) -> None:
     """Write a run.json or seeds.json in one step: when that fails the old one is still whole, and a copy of the run
     made with hard links keeps its own."""
     new = marker.with_name(marker.name + ".new") if marker.exists() else marker
-    new.write_text(json.dumps(said, indent=1, default=str))
-    new.replace(marker)
+    new.write_text(json.dumps(meta, indent=1, default=str), encoding="utf-8")
+    insist(lambda: new.replace(marker), marker.parent)
+
+
+def said(marker: Path) -> dict:
+    """What a run.json or seeds.json says. Windows refuses to read it in the instant in which its run replaces it."""
+    return json.loads(insist(marker.read_bytes, marker.parent))
 
 
 def process() -> dict:
@@ -306,7 +314,7 @@ def process() -> dict:
 
 def read(folder: str | Path) -> dict:
     try:
-        return json.loads((Path(folder) / "run.json").read_text())
+        return said(Path(folder) / "run.json")
     except OSError:
         from . import seeds, study_runs
 
@@ -345,11 +353,11 @@ def going(meta: dict) -> bool:
     there. The number of a process that is gone can be another program's by now, one that began after this was written.
     Of a run of another machine (runs/ on a shared drive) it cannot say, so a process of that number counts as the run's."""
     pid = meta.get("pid")
-    if meta.get("status") != "running" or not isinstance(pid, int) or not _alive(pid):
+    if meta.get("status") != "running" or not isinstance(pid, int) or not alive(pid):
         return False
     if meta.get("host") not in (None, _HOST):
         return True
-    ended, began = _process(pid)
+    ended, began = began_at(pid)
     if ended:
         return False
     try:
@@ -359,42 +367,11 @@ def going(meta: dict) -> bool:
     return began is None or began <= written + SLACK
 
 
-def _process(pid: int) -> tuple[bool, float | None]:
-    """Whether a process has ended (and only waits for its parent to look), and when it began, in seconds since 1970
-    (None where the system does not say)."""
-    try:
-        if sys.platform == "linux":
-            fields = Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()  # from the third field, its state
-            up = time.clock_gettime(time.CLOCK_BOOTTIME)
-            return fields[0] in "ZX", time.time() - up + int(fields[19]) / os.sysconf("SC_CLK_TCK")
-        if sys.platform != "win32":
-            out = subprocess.run(
-                ["ps", "-p", str(pid), "-o", "stat=", "-o", "lstart="],
-                capture_output=True, text=True, check=True, timeout=5, env={**os.environ, "LC_ALL": "C"},
-            ).stdout.split(maxsplit=1)  # fmt: skip
-            return out[0].startswith("Z"), time.mktime(time.strptime(out[1].strip(), "%a %b %d %H:%M:%S %Y"))
-    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
-        pass
-    return False, None
-
-
-def _alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-    return True
-
-
 def git_state(root: str | Path) -> dict | None:
     """The project's git commit and whether it has uncommitted changes; None outside a git checkout."""
     try:
         run = lambda *a: subprocess.run(  # one short call used twice
-            ["git", "-C", str(root), *a], capture_output=True, text=True, timeout=10, check=True
+            ["git", "-C", str(root), *a], capture_output=True, encoding="utf-8", timeout=10, check=True
         ).stdout.strip()
         return {"commit": run("rev-parse", "HEAD"), "dirty": bool(run("status", "--porcelain", "--", "."))}
     except (OSError, subprocess.SubprocessError):
@@ -509,9 +486,9 @@ def write_config(decl, folder: str | Path) -> Path:
         over = f"resolved over its parents ({chain}); extends: is gone" if chain else "without its coefficients:"
         rows = "; the rows of coefficients: are in the packages' CSVs" if decl.changed_rows else ""
         text = yaml.safe_dump(extends.resolve(decl.config).raw, sort_keys=False, width=120)
-        (dest / "project.yaml").write_text(f"# the project's project.yaml {over}{rows}\n{text}")
+        (dest / "project.yaml").write_text(f"# the project's project.yaml {over}{rows}\n{text}", encoding="utf-8")
     if decl.constants:  # one file: the constants of the project and its parents, resolved
-        (dest / constants_file.FILE).write_text(constants_file.dump(decl.constants))
+        (dest / constants_file.FILE).write_text(constants_file.dump(decl.constants), encoding="utf-8")
     for ref in dict.fromkeys(a for a in adapters if a):
         file = ref.partition(":")[0]
         adapter = decl.find_config(file)
@@ -559,7 +536,7 @@ def _unite_entities(decl, name: str, folder: Path) -> None:
     united = entity_files.merge_files([(read_yaml(f) or {}).get("entities") or {} for f in files], name)
     text = yaml.safe_dump({"entities": united}, sort_keys=False, width=120)
     (folder / "entities.yaml").write_text(
-        f"# the entities.yaml files of the project and the projects it extends, united\n{text}"
+        f"# the entities.yaml files of the project and the projects it extends, united\n{text}", encoding="utf-8"
     )
 
 
@@ -582,7 +559,8 @@ def _unite_summaries(decl, name: str, folder: Path) -> None:
     left = f"; left out, as this run cannot work them out: {', '.join(dropped)}" if dropped else ""
     text = yaml.safe_dump({k: v for k, v in united.items() if v}, sort_keys=False, width=120)
     (folder / "models" / "summaries.yaml").write_text(
-        f"# the summaries.yaml files of the project and the projects it extends, united{left}\n{text}"
+        f"# the summaries.yaml files of the project and the projects it extends, united{left}\n{text}",
+        encoding="utf-8",
     )
 
 
@@ -606,15 +584,16 @@ class Replaced:
         none, because `calibrate NAME --accept` reads it after the scenario has been run; the next calibration of
         the name replaces it."""
         own, theirs = self.folder / CALIBRATION, self.kept / CALIBRATION
-        if theirs.is_dir() and not own.exists() and self.folder.is_dir():
-            theirs.rename(own)
-            shutil.rmtree(own / SCENARIO_BEFORE, ignore_errors=True)
-        clear(self.kept)
+        with contextlib.suppress(PermissionError):  # open in another program, on Windows: the next run deletes the rest
+            if theirs.is_dir() and not own.exists() and self.folder.is_dir():
+                insist(lambda: theirs.rename(own), theirs)
+                shutil.rmtree(own / SCENARIO_BEFORE, ignore_errors=True)
+            clear(self.kept)
 
     def put_back(self) -> None:
         if self.kept.exists():  # else someone put it back already, and it is the run in the folder
             clear(self.folder)
-            self.kept.rename(self.folder)
+            insist(lambda: self.kept.rename(self.folder), self.kept)
 
     def after_a_failure(self) -> str:
         """Keep the run beside the one that failed, if it had finished, and say where it is."""
@@ -641,14 +620,20 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), study: bool =
     kept = beside(folder)
     before = replaceable(kept, protect, study)
     finished = _finished(meta)
-    if before is not None and _finished(before) > finished:
-        # the last run of this name failed or was stopped: the finished one before it stays the one kept
-        finished = _finished(before)
-        clear(folder)
-    else:
-        if before is not None:
+    try:
+        if before is not None and _finished(before) > finished:
+            # the last run of this name failed or was stopped: the finished one before it stays the one kept
+            finished = _finished(before)
+            clear(folder)
+        else:
             clear(kept)
-        folder.rename(kept)
+            insist(lambda: folder.rename(kept), folder)
+    except PermissionError as error:
+        raise SpecError(
+            f"{folder} cannot be set aside for the new run ({error.strerror}: {error.filename}). On Windows this is so "
+            "while another program has a file of it open, such as a notebook that loaded the run or a spreadsheet: "
+            "close it, or give the new run another --name"
+        ) from None
     when = (meta.get("started") or "")[:16].replace("T", " ")
     state = meta.get("status") or "unfinished"
     if "seeds" in meta:
@@ -680,8 +665,8 @@ def clear(folder: Path) -> None:
             put(marker, {"status": "deleted"})
     for path in list(folder.iterdir()):
         if path not in markers:
-            shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink()
-    shutil.rmtree(folder)
+            insist(partial(shutil.rmtree, path) if path.is_dir() and not path.is_symlink() else path.unlink, path)
+    insist(lambda: shutil.rmtree(folder), folder)
 
 
 def beside(folder: Path) -> Path:
@@ -716,7 +701,7 @@ def replaceable(folder: Path, protect: tuple[Path, ...] = (), study: bool = Fals
             what = f"the runs of the study {folder.name}: give this run another --name"
         raise SpecError(f"{folder} holds {what}")
     try:
-        meta = json.loads((folder / marker).read_text())
+        meta = said(folder / marker)
     except (OSError, ValueError):
         meta = {}
     # one of this process is over, or was given up; one of this id and machine was killed, as when a container restarts

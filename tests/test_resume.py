@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import socket
 import warnings
@@ -146,16 +147,16 @@ def toll(step):
     with step.write_skims() as w:
         for period in ("AM", "IP"):
             w.add("car_time", period, np.full((n, n), 9.0))
-    (step.outputs / "toll.txt").write_text("9.0")
+    (step.outputs / "toll.txt").write_text("9.0", encoding="utf-8")
 
 
 def count_tours(step):
-    with open(step.outputs / "toll.txt", "a") as f:
+    with open(step.outputs / "toll.txt", "a", encoding="utf-8") as f:
         f.write(f" for {step.table('tours').height} tours")
 
 
 def count_cars(step):
-    (step.outputs / "cars.txt").write_text(str(step.matrices("demand").total()))
+    (step.outputs / "cars.txt").write_text(str(step.matrices("demand").total()), encoding="utf-8")
 """
 BEFORE = """steps:
   - {stage: before, python: steps.toll, reads: [zones], writes: [skims.car_time]}
@@ -313,10 +314,11 @@ def test_a_run_that_was_set_aside_goes_on_when_it_is_renamed_back(loop, tmp_path
     two = choicegraph.open(loop, options={"households": 20}, run_dir=run)
     two.simulate()
     with pytest.raises(
-        SpecError, match=f"to go on with it, stop the new run, remove {run} and rename run.before to run"
+        SpecError,
+        match=f"to go on with it, stop the new run, remove {re.escape(str(run))} and rename run.before to run",
     ):
         one.save(tmp_path / "again")
-    shutil.rmtree(run)
+    runs.clear(run)
     (tmp_path / "run.before").rename(run)
     assert files_of(one.save(tmp_path / "again")) == files_of(one.save()) == want
     with pytest.raises(SpecError, match="no longer holds this run"):
@@ -456,6 +458,14 @@ def test_a_projects_own_copy_or_changed_rows_of_a_parents_file_are_refused(city,
         choicegraph.resume(ck, into=tmp_path / "rows")
 
 
+def test_files_with_the_line_ends_of_windows_are_unchanged(city, tmp_path):
+    """git writes them so in a copy of the project on Windows, where a checkpoint of another machine goes on."""
+    ck = checkpoint(city, tmp_path, "accessibility")
+    for file in [*(city / "packages").rglob("*.yaml"), *(city / "packages").rglob("*.csv")]:
+        file.write_bytes(file.read_bytes().replace(b"\n", b"\r\n"))
+    choicegraph.resume(ck, into=tmp_path / "rest")
+
+
 def test_a_changed_setting_is_refused_and_not_passed_over(city, tmp_path):
     """A resumed run keeps the checkpoint's seed and options, so an edit to one would do nothing."""
     ck = checkpoint(city, tmp_path, "accessibility")  # make_tours and tour_mode ran
@@ -562,7 +572,7 @@ def test_a_scenario_carried_on_says_when_the_base_run_it_started_from_is_gone(lo
     assert run_cli(loop, "--scenario", "dear", "--checkpoint", "make_tours,count_tours", *options) == 0
     before, after = sorted((loop / "runs" / "dear" / "state" / "checkpoints").iterdir())
     started = json.loads((after / "run.json").read_text())["warm_start"]
-    shutil.rmtree(loop / "runs" / "base")
+    runs.clear(loop / "runs" / "base")
     capsys.readouterr()
     with warnings.catch_warnings():
         warnings.simplefilter("error")

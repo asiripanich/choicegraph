@@ -191,7 +191,9 @@ def test_a_study_with_no_drawn_run_yet_says_so(tmp_path):
         }
         assert lines(found)[0] == "no drawn run has finished yet"
         write(found, tmp_path)
-        assert "No drawn run has finished yet." in report(found, {"a": np.array([])}, {}, tmp_path).read_text()
+        assert "No drawn run has finished yet." in report(found, {"a": np.array([])}, {}, tmp_path).read_text(
+            encoding="utf-8"
+        )
 
 
 def test_the_runs_it_takes_to_say_what_moves_a_result():
@@ -299,7 +301,7 @@ def test_the_printed_numbers_keep_a_small_bound_and_the_sign_of_most_runs():
 def test_the_files_have_the_group_columns_and_a_row_for_each_scenario(study, tmp_path):
     found, _ = study
     paths = write(found, tmp_path)
-    assert [str(p.relative_to(tmp_path)) for p in paths] == [
+    assert [p.relative_to(tmp_path).as_posix() for p in paths] == [
         "ranges/totals.csv", "ranges/trips_by_mode.csv", "ranges/by_zone.csv", "effects.csv",
     ]  # fmt: skip
     modes = pl.read_csv(paths[1])
@@ -334,7 +336,7 @@ class Words(HTMLParser):
 def test_the_page_stands_alone_and_says_the_main_results(study, tmp_path):
     found, x = study
     path = report(found, x, {"name": "fares", "description": "How far?", "varies": {"fares": "from -20%"}}, tmp_path)
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     words = Words(text)
     assert path == tmp_path / "report.html" and not words.open
     assert "<script" not in text and "http" not in text and "<b>bold" not in text  # a name is text, not HTML
@@ -356,14 +358,14 @@ def test_the_page_draws_what_a_scenario_changes_even_when_the_base_has_none_of_i
     base = Grid.of({k: run(trips=100, still=7, riders={"car": 50 + k, "bus": 50}) for k in range(n + 1)})
     free = {k: run(trips=90 - k, still=8, riders={"car": 50 + k, "bus": 50, "ferry": 20 + k}) for k in range(n + 1)}
     found = {"base": ranges(base, x), beside("free"): ranges(changes(Grid.of(free), base), x)}
-    words = Words(report(found, x, {}, tmp_path).read_text()).said
+    words = Words(report(found, x, {}, tmp_path).read_text(encoding="utf-8")).said
     page = words[words.index("free beside the base") : words.index("Every table")]
     assert "tripsas it is \u221210" in page and "stillas it is +1" in page  # the base's trips and still never move
     assert "ferryas it is +20" in page and "bus" not in page
     assert "A result without a bar is 0 in the project, so it has no percent." in page
     del free[0]  # the scenario's own first run failed
     found[beside("free")] = ranges(changes(Grid.of(free), base), x)
-    words = Words(report(found, x, {}, tmp_path).read_text()).said
+    words = Words(report(found, x, {}, tmp_path).read_text(encoding="utf-8")).said
     page = words[words.index("free beside the base") : words.index("Every table")]
     assert "tripsas it is -" in page and "all 12 runs lie between \u221222 to \u221211" in page
 
@@ -417,7 +419,7 @@ def test_the_page_of_results_that_differ_by_rounding_alone(tmp_path):
     x = draws(100, "a")
     minutes = {k: 0.31 if k in (3, 70) else 0.3 if k % 2 else 0.1 + 0.2 for k in range(101)}
     found = {"base": ranges({k: run(trips=100 + k, mean_trip={"car": m, "bus": m}) for k, m in minutes.items()}, x)}
-    page = report(found, x, {"name": "s"}, tmp_path).read_text()
+    page = report(found, x, {"name": "s"}, tmp_path).read_text(encoding="utf-8")
     assert "0.3000" in page and "0.30000" not in "\n".join([page, *lines(found)])
 
 
@@ -427,7 +429,9 @@ def test_totals_that_only_seem_to_move_alike_are_rows_of_their_own(tmp_path):
     base = {k: run(ferry=50, toll=20, moved=1000 + 5 * (k in (3, 50)), school=77 + (k == 9)) for k in range(101)}
     free = {k: run(ferry=0, toll=0, moved=1000, school=77) for k in range(101)}
     change = ranges(changes(Grid.of(free), Grid.of(base)), x)
-    page = report({"base": ranges(base, x), beside("free"): change}, x, {"name": "s"}, tmp_path).read_text()
+    page = report({"base": ranges(base, x), beside("free"): change}, x, {"name": "s"}, tmp_path).read_text(
+        encoding="utf-8"
+    )
     assert "ferry, toll" not in page and "moved, school" not in page and "−20" in page and "77" in page
 
 

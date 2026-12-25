@@ -168,7 +168,7 @@ def read(chain: list[Layer], name: str) -> Calibration:
     """The calibration called `name`, from the first project of the chain that has calibrations/<name>/calibration.yaml."""
     if not _NAME.fullmatch(name) or name.endswith((".yaml", ".yml")):
         raise SpecError(f"calibrate {name!r}: name a folder of {FOLDER}/ (letters, digits, '-', '_', '.')")
-    rel = Path(FOLDER) / name / FILE
+    rel = f"{FOLDER}/{name}/{FILE}"
     path = extends.find(chain, rel)
     if path is None:
         have = names(chain)
@@ -183,7 +183,7 @@ def read(chain: list[Layer], name: str) -> Calibration:
                 else "; write the file: targets: the summaries to meet, parameters: the coefficient rows that may move"
             )
         )
-    return parse(load_yaml(path.read_text()), name, path)
+    return parse(load_yaml(path.read_text(encoding="utf-8")), name, path)
 
 
 def parse(raw, name: str, path: Path) -> Calibration:
@@ -457,7 +457,7 @@ def scenario_file(root: Path, name: str) -> Path:
 
 def ours(path: Path) -> bool:
     """Whether a scenario file is one a calibration wrote."""
-    return path.is_file() and path.read_text().startswith(MARK)
+    return path.is_file() and path.read_text(encoding="utf-8").startswith(MARK)
 
 
 def free_scenario(root: Path, name: str) -> None:
@@ -478,7 +478,7 @@ def clear_scenario(root: Path, name: str) -> None:
     if not path.exists():
         return
     # the row files this scenario names, and no other file that starts like them (calibration modes_by_income's)
-    for file in ((yaml.safe_load(path.read_text()) or {}).get("coefficients") or {}).values():
+    for file in ((yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("coefficients") or {}).values():
         if Path(file).name == file and file.startswith(f"{name}_"):
             (path.parent / file).unlink(missing_ok=True)
     path.unlink()
@@ -486,7 +486,7 @@ def clear_scenario(root: Path, name: str) -> None:
 
 def run_of(path: Path) -> str | None:
     """The run (its name under runs/) whose shifts a scenario of a calibration holds."""
-    line = next((x for x in path.read_text().splitlines() if x.startswith(RUN)), None)
+    line = next((x for x in path.read_text(encoding="utf-8").splitlines() if x.startswith(RUN)), None)
     return None if line is None else line[len(RUN) :].strip()
 
 
@@ -511,5 +511,5 @@ def write_scenario(root: Path, cal: Calibration, changed: dict[str, pl.DataFrame
     lines.append(f"{RUN} {run}")
     lines.append(f"# the rows {cal.label} moved; `choicegraph calibrate {cal.name} --accept` writes them")
     lines.append("# into the project's coefficients and takes this scenario away")
-    path.write_text("\n".join(lines) + "\n" + text)
+    path.write_text("\n".join(lines) + "\n" + text, encoding="utf-8")
     return path

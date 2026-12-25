@@ -341,6 +341,17 @@ class World:
             self._reads[at] = stored(self.decl, {at})
         self._derived[at] = values
 
+    def _hold(self, name: str, df: pl.DataFrame) -> None:
+        """Take these values for derived columns of an entity, as if they had been worked out so: df has the key and the
+        columns. They stand until something a column is worked out from is written, as any kept column does. For looking
+        at a step apart from an error in a column before it."""
+        e, columns = self._entity(name), [c for c in df.columns if c in self._entity(name).derived]
+        aligned = self._rows[name].select(e.key).join(df, on=e.key, how="left", maintain_order="left")
+        self._changed({(name, c) for c in columns})
+        for c in columns:
+            self._reads.setdefault((name, c), stored(self.decl, {(name, c)}))
+            self._derived[name, c] = aligned[c]
+
     def _entity(self, name: str):
         try:
             return self.decl.entities[name]
@@ -642,7 +653,7 @@ class World:
                     df.write_parquet(folder / kind / f"{name}.parquet")
                 else:
                     reuse.table(kind, name, df, folder / kind / f"{name}.parquet", f"{kind}/{name}.parquet")
-        (folder / "keys.json").write_text(json.dumps(self._max_key))
+        (folder / "keys.json").write_text(json.dumps(self._max_key), encoding="utf-8")
 
     @classmethod
     def load(
@@ -686,7 +697,7 @@ class World:
                     wanted |= {link.name for link in decl.one_links(name)} if links else set()
                     lazy = lazy.select([c for c in have if c in wanted])
                 tables[name] = lazy.collect()
-        world._max_key = {k: int(v) for k, v in json.loads((folder / "keys.json").read_text()).items()}
+        world._max_key = {k: int(v) for k, v in json.loads((folder / "keys.json").read_bytes()).items()}
         return world
 
     def memory(self) -> dict[str, int]:

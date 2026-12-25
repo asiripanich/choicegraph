@@ -10,6 +10,7 @@ import pytest
 from choicegraph.core.saved import runs, seeds
 from choicegraph.core.saved.runs import process
 from choicegraph.errors import SpecError
+from choicegraph.machine import interrupt
 from choicegraph.ui.runner import Runner, _reason, command, free_name, summarise
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city, copy_loop
@@ -77,7 +78,6 @@ def saved(folder, **meta):
     )
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="processes")
 def test_a_process_with_a_dead_runs_number_is_not_taken_for_the_run(tmp_path):
     other = subprocess.Popen([sys.executable, "-c", "input()", "choicegraph", "run"], stdin=subprocess.PIPE)
     try:
@@ -102,11 +102,18 @@ def test_a_process_with_a_dead_runs_number_is_not_taken_for_the_run(tmp_path):
         other.wait()
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="signals")
 def test_a_run_of_several_seeds_is_followed_and_stopped(tmp_path):
     folder = tmp_path / "runs" / "often"
     (tmp_path / "project.yaml").write_text("name: x\n")
-    code = "import time\ntry: time.sleep(60)\nexcept KeyboardInterrupt: print('stopped')"
+    code = (
+        "import time\n"
+        "from choicegraph.machine import interrupt\n"
+        "try:\n"
+        "    with interrupt.noted():\n"
+        "        print('ready', flush=True)\n"
+        "        time.sleep(60)\n"
+        "except KeyboardInterrupt: print('stopped')\n"
+    )
     whole, one = (subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True) for _ in range(2))
     try:
         record = seeds.Record(folder, tmp_path, "often", None, [1, 2])
@@ -116,7 +123,7 @@ def test_a_run_of_several_seeds_is_followed_and_stopped(tmp_path):
         saved(folder / "seed_2", pid=one.pid)
         progress = {"event": "start", "where": None, "package": "p", "step": 1, "name": "s1"}
         (folder / "seed_2" / "progress.jsonl").write_text(json.dumps(progress))
-        time.sleep(0.3)  # until both can be interrupted
+        assert [p.stdout.readline() for p in (whole, one)] == ["ready\n"] * 2  # both can be interrupted
         runner = Runner(tmp_path)
         st = runner.status()
         assert st["running"] and (st["name"], st["shown"]) == ("often", "often/seed_2") and st["status"] == "running"
@@ -133,7 +140,7 @@ def test_a_run_of_several_seeds_is_followed_and_stopped(tmp_path):
 def test_a_run_in_blocks_goes_until_its_combine_phase_has_ended(tmp_path):
     root = copy_loop(tmp_path / "city")
     argv = ["run", str(root), "--name", "b", "--workers", "2", "--no-compile", "-q"]
-    proc = subprocess.Popen([sys.executable, "-P", "-m", "choicegraph", *argv], start_new_session=True)
+    proc = subprocess.Popen([sys.executable, "-P", "-m", "choicegraph", *argv], **interrupt.apart())
     seen, began, folder, whole = set(), set(), root / "runs" / "b", []
     try:
         while proc.poll() is None:
@@ -257,7 +264,6 @@ def test_the_steps_of_a_calibration_are_told_apart_by_its_passes(tmp_path):
     assert (second["part"], second["status"], second["rows"]) == ("pass 2", "running", 0)
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="signals")
 @pytest.mark.parametrize("followed", [False, True], ids=["its own", "one it follows"])
 def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypatch, followed):
     # as when an interrupt lands inside a Polars query that drops it: the run goes on
@@ -267,15 +273,17 @@ def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypat
     code = (
         "import json, pathlib, signal, sys, time\n"
         "from choicegraph.core.saved.runs import process\n"
+        "from choicegraph.machine import interrupt\n"
         "run, asked = pathlib.Path(sys.argv[1]), []\n"
         "signal.signal(signal.SIGINT, lambda *_: asked.append(1))\n"
         "now = time.strftime('%Y-%m-%dT%H:%M:%S')\n"
         "say = lambda s: run.write_text(json.dumps({'status': s, **process(), 'started': now}))\n"
-        "say('running')\n"
-        "while len(asked) < 2: time.sleep(0.01)\n"
+        "with interrupt.noted():\n"
+        "    say('running')\n"
+        "    while len(asked) < 2: time.sleep(0.01)\n"
         "say('stopped')\n"
     )
-    proc = subprocess.Popen([sys.executable, "-c", code, str(folder / "run.json")], start_new_session=True)
+    proc = subprocess.Popen([sys.executable, "-c", code, str(folder / "run.json")], **interrupt.apart())
     try:
         runner = Runner(tmp_path)
         if not followed:

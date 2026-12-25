@@ -11,6 +11,7 @@ import pytest
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.saved import runs, study_runs
+from choicegraph.machine.files import discard
 from citydata import dies_after
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
@@ -295,12 +296,11 @@ def test_a_run_keeps_what_you_open_in_outputs_and_what_choicegraph_reads_in_stat
 
 
 def test_every_result_stays_when_state_is_deleted(loop):
-    import shutil
 
     assert main(["run", str(loop), *OPT]) == 0
     folder = loop / "runs" / "base"
     before = tree(folder / "outputs", 2)
-    shutil.rmtree(folder / "state")
+    discard(folder / "state")
     assert tree(folder / "outputs", 2) == before and before
 
 
@@ -367,7 +367,7 @@ def test_the_config_copy_holds_every_adapter_file_the_project_names(tmp_path):
         inputs={"persons": InputDecl("persons", python="adapters.py:fix"), "zones": InputDecl("zones")},
     )
     dest = runs.write_config(decl, tmp_path / "run")
-    assert sorted(str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file()) == [
+    assert sorted(p.relative_to(dest).as_posix() for p in dest.rglob("*") if p.is_file()) == [
         "adapters.py",
         "inputs.py",
         "packages/a/package.yaml",

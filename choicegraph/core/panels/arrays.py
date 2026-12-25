@@ -27,6 +27,7 @@ import numpy as np
 import polars as pl
 
 from ...errors import SpecError
+from ...machine.files import insist
 from ...machine.locks import lock_file
 from ..saved.runs import MARKERS
 from ..world.layout import Layout
@@ -138,9 +139,10 @@ class InFolder:
             self._beside = {p.name: p for p in _beside(self.run)}
         same = self._beside.get(path.name)
         if same is not None and _holds(same, array):
-            with contextlib.suppress(OSError):  # a disk without links, or the run beside went away
-                with self._new(path) as new:
-                    os.link(same, new)
+            with contextlib.suppress(
+                OSError
+            ):  # a disk without links, or one of the two files is not whole or went away
+                os.link(same, path)
                 return name
         with self._new(path) as new, open(new, "wb") as f:
             np.save(f, array)
@@ -164,7 +166,7 @@ class InFolder:
         new = path.with_name(f"{path.name}.{secrets.token_hex(4)}.new")
         try:
             yield new
-            new.replace(path)
+            insist(lambda: new.replace(path), path.parent)
         except pl.exceptions.PolarsError as exc:  # what Polars makes of a full disk
             raise OSError(str(exc)) from exc
         finally:
@@ -190,7 +192,8 @@ class InFolder:
         names = {f"{a}.npy" for a in used} | {self._column(*at).name for at in kept}
         files = {name: (self.folder / name).stat().st_size for name in sorted({*names, TABLES})}
         with self._new(self.folder / INDEX) as new:
-            new.write_text(json.dumps({**said, "tables": {t: df.columns for t, df in tables.items()}, "files": files}))
+            whole = {**said, "tables": {t: df.columns for t, df in tables.items()}, "files": files}
+            new.write_text(json.dumps(whole), encoding="utf-8")
         for path in self.folder.iterdir():
             if path.name not in files and path.name not in (INDEX, LOCK):
                 with contextlib.suppress(OSError):  # another process still reads it, on Windows
@@ -199,7 +202,7 @@ class InFolder:
     def read(self, of: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, pl.DataFrame]] | None:
         """What `write` was given, when it was of the same run and panels (`of`) and every file is there; else None."""
         try:
-            said = json.loads((self.folder / INDEX).read_text())
+            said = json.loads((self.folder / INDEX).read_bytes())
             if said["of"] != of or any((self.folder / f).stat().st_size != size for f, size in said["files"].items()):
                 return None
             held = pl.read_parquet(self.folder / TABLES)

@@ -1,28 +1,49 @@
-"""Ctrl-C, also when a library loses it.
+"""Ctrl-C, also when a library loses it, and also in another process.
 
 Python turns Ctrl-C into a KeyboardInterrupt wherever the program is. When that is inside a call Polars makes back into
 Python, the KeyboardInterrupt can come out as another error (its PanicException), or not at all. So while a command runs,
 `noted` keeps that Ctrl-C was pressed: the run stops at the next step (`check`), and whatever error ends it is read as
-the interrupt it was (`asked`).
+the interrupt it was (`asked`). A library that AequilibraE brings along, cysignals, puts an answer to Ctrl-C of its own
+in place of Python's as it is imported: `check` puts ours back.
+
+The browser app stops a run that goes on in a process of its own (`apart`) or in another terminal (`stop`). Elsewhere than
+on Windows a signal does it. Windows has Ctrl-C for all the programs of one terminal only, so there a command that `noted`
+watches also listens for another process that asks it to stop (win32.heeding).
 """
 
 from __future__ import annotations
 
+import os
 import signal
+import subprocess
+import sys
 import threading
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager, suppress
+from functools import partial
 from types import FrameType
+from typing import Any
 
 _asked = False
+_note: Callable[[int, FrameType | None], None] | None = None  # what answers Ctrl-C in a block of `noted`
+
+
+def _of_a_library() -> bool:
+    return getattr(signal.getsignal(signal.SIGINT), "__module__", None) == "cysignals.signals"
+
+
+def answer() -> Any:
+    """What answers Ctrl-C now. Python's own where that of cysignals is in place, which does nothing once it was
+    replaced and put back."""
+    return signal.default_int_handler if _of_a_library() else signal.getsignal(signal.SIGINT)
 
 
 @contextmanager
 def noted() -> Iterator[None]:
     """Keep whether Ctrl-C is pressed in the block; what it did before, it still does."""
-    global _asked
+    global _asked, _note
     _asked = False
-    before = signal.getsignal(signal.SIGINT)
+    before, around = answer(), _note
     if not callable(before) or threading.current_thread() is not threading.main_thread():
         yield  # Ctrl-C is ignored here (a command started with nohup), or is another thread's
         return
@@ -32,12 +53,19 @@ def noted() -> Iterator[None]:
         _asked = True
         before(number, frame)
 
+    _note = note
     signal.signal(signal.SIGINT, note)
     try:
-        yield
+        if sys.platform == "win32":
+            from . import win32
+
+            with win32.heeding(partial(signal.raise_signal, signal.SIGINT)):
+                yield
+        else:
+            yield
     finally:
         signal.signal(signal.SIGINT, before)
-        _asked = False
+        _asked, _note = False, around
 
 
 class Ended(KeyboardInterrupt):
@@ -73,3 +101,35 @@ def check() -> None:
     """Stop here if Ctrl-C was pressed and nothing stopped."""
     if _asked:
         raise KeyboardInterrupt
+    if _note is not None and _of_a_library() and threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGINT, _note)
+
+
+# --------------------------------------------------------------------------- another process
+def apart() -> dict[str, Any]:
+    """What to give `subprocess.Popen` for a process that goes on when Ctrl-C is pressed in this one's terminal."""
+    if sys.platform == "win32":
+        return {"creationflags": subprocess.CREATE_NO_WINDOW}
+    return {"start_new_session": True}
+
+
+def stop(pid: int, others: Iterable[int] = (), at_once: bool = False) -> None:
+    """Stop a command that runs in another process, as Ctrl-C does; at_once: end it, whatever it is doing.
+    others: the commands it started and waits for, which hear Ctrl-C with it in a terminal and are told one by one here.
+    An OSError when it is over, or can't be told."""
+    if sys.platform == "win32":
+        from . import win32
+
+        for one in (*others, pid):
+            told = win32.end(one) if at_once else win32.ask_to_stop(one)
+        if not told:
+            raise OSError("it does not listen for this; press Ctrl-C where it was started")
+        return
+    sign = signal.SIGTERM if at_once else signal.SIGINT
+    if os.getpgid(pid) == pid:  # it runs `apart`, in a group of its own with all it started
+        os.killpg(pid, sign)
+        return
+    for one in others:
+        with suppress(ProcessLookupError):
+            os.kill(one, sign)
+    os.kill(pid, sign)

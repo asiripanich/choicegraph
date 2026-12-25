@@ -8,13 +8,14 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,ui,lint,estimate,config,list,compare,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
+                   {graph,ui,lint,estimate,config,list,compare,compare
+                   activitysim,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,ui,lint,estimate,config,list,compare,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     ui                  open the project in a local browser app: the run order, each model's
                         utilities and coefficients
@@ -26,6 +27,9 @@ positional arguments:
                         disk
     compare             scenarios' runs beside their base run: summaries, trips, roads, time and
                         memory
+    compare activitysim
+                        whether each model of a project chooses what ActivitySim chose, from its
+                        output folder
     calibrate           move coefficients until summaries meet their targets: calibrate NAME reads
                         calibrations/NAME/calibration.yaml
     new                 make a project folder that extends a starter and holds only your changes
@@ -209,6 +213,41 @@ options:
                   alternatives, or of its bins of distance and time
   --anyway        compare runs of different households or seeds too; much of the change is then
                   the sample or the random draws
+```
+
+### choicegraph compare activitysim
+
+```text
+usage: choicegraph compare activitysim [-h] [--model NAME] [--base-seed N] [-o FOLDER]
+                                       [--inputs-dir FOLDER] [--skims-dir FOLDER]
+                                       output [project]
+
+Run each model of the project from the tables of a finished ActivitySim 1.6 run, as they stood
+just before ActivitySim ran that model, with the random numbers ActivitySim drew, and list every
+choice and column that differs. The exit code: 0 nothing is left to look into, as all that was
+compared is the same but for rounding and known faults of ActivitySim's own (the report says what
+was not compared), 1 something is: a difference, a choice that others had to make, a model that
+the project lacks or that could not run, a step of its own that changes ActivitySim's columns or
+what a compared model reads, or steps in another order, 2 the two cannot be compared (the message
+says why).
+
+positional arguments:
+  output                the output folder of the ActivitySim run, which holds
+                        pipeline.parquetpipeline/
+  project               a project with the run's input files (default: the one this folder is in)
+
+options:
+  -h, --help            show this help message and exit
+  --model NAME          only this model, by either side's name (repeatable), with the utilities of
+                        its first differing choices
+  --base-seed N         rng_base_seed of the ActivitySim run, when its settings.yaml has one
+                        (default: 0, as ActivitySim's)
+  -o FOLDER, --out FOLDER
+                        where the files of differences go (default: compare-activitysim/ here)
+  --inputs-dir FOLDER   the folder of the input files (default: inputs/ in the project;
+                        inputs_dir: in local.yaml keeps another)
+  --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
+                        local.yaml keeps another)
 ```
 
 ### choicegraph calibrate

@@ -1,6 +1,6 @@
 """The open-file limit is raised at run start, and a store that needs more than the hard limit stops early."""
 
-import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -8,7 +8,7 @@ from choicegraph.cli import main
 from choicegraph.errors import DataError
 from choicegraph.machine import limits
 
-resource = pytest.importorskip("resource")
+resource = pytest.importorskip("resource", reason="Windows has no limit on open files")
 
 
 @pytest.fixture
@@ -36,7 +36,6 @@ def test_raise_never_lowers_the_limit(low_soft_limit):
 
 def test_store_that_needs_more_than_the_hard_limit_stops_early(monkeypatch):
     monkeypatch.setattr(limits, "raise_open_file_limit", lambda: 1024)
-    monkeypatch.setattr(limits, "_limits", lambda: (1024, 1024))
     with pytest.raises(DataError, match="needs about 2000 open files.*ulimit -n"):
         limits.ensure_open_files(2000 - limits._MARGIN, "the skim store x")
 
@@ -46,8 +45,8 @@ def test_store_within_the_limit_passes(monkeypatch):
     limits.ensure_open_files(1000, "the skim store x")
 
 
-def test_a_platform_without_the_resource_module_runs_commands(monkeypatch, capsys):
-    monkeypatch.setitem(sys.modules, "resource", None)  # as on Windows: the import fails
+def test_a_platform_without_the_limit_runs_commands(monkeypatch, capsys):
+    monkeypatch.setattr(limits, "sys", SimpleNamespace(platform="win32"))  # not for a thread that another test left
     assert limits.raise_open_file_limit() is None
     limits.ensure_open_files(10**9, "the skim store x")
     with pytest.raises(SystemExit) as stop:

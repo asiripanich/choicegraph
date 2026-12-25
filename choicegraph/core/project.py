@@ -34,6 +34,7 @@ import time
 import weakref
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -46,6 +47,7 @@ from ..engine import SAMPLE_KEY, CompiledModel
 from ..errors import DataError, SpecError
 from ..kernels.report import collecting
 from ..machine import limits
+from ..machine.files import discard, once_gone
 from ..machine.memory import memory
 from ..narrow import WEIGHT, weighted
 from ..no_alternative import NoAlternative
@@ -480,7 +482,7 @@ class Project:
     def _write_to_scratch(self, folder: Path) -> None:
         """What the steps write goes to `folder`, a temporary one that goes with the project; `save` takes it along."""
         self.run_dir, self._temporary = folder, True
-        self._clean_up = weakref.finalize(self, shutil.rmtree, folder, ignore_errors=True)
+        self._clean_up = once_gone(self, folder, partial(discard, folder))
 
     def _not_a_saved_run(self, or_resumed: bool = False) -> None:
         """Refuse to run what choicegraph.load gave: a resume alone checks that a checkpoint still fits the project.
@@ -1151,7 +1153,7 @@ class Project:
             summaries = self._write_results(folder)
             if not kept:  # the summaries read the last road times
                 panels_kept.write(self, self._segments or {}, folder, done=summaries)
-                saved_state.drop(folder)
+                saved_state.drop(folder, by=self)
         runs.write(folder, meta)  # last: until here run.json says the run is being written
         return folder
 
@@ -1303,7 +1305,7 @@ class Project:
             saved_resume.check(project, meta["state"], folder)
         except Exception:
             if temporary:
-                shutil.rmtree(into, ignore_errors=True)
+                discard(into)
             raise
         if temporary:
             project._write_to_scratch(into)

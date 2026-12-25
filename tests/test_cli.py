@@ -113,7 +113,7 @@ def test_cli(tmp_path, capsys):
     assert capsys.readouterr().out.startswith("flowchart LR")
     for ext in ("html", "svg", "dot", "json", "md"):
         assert cli(["graph", str(CITY), "-o", str(tmp_path / f"g.{ext}")]) == 0
-    assert (tmp_path / "g.md").read_text().startswith("```mermaid")
+    assert (tmp_path / "g.md").read_text(encoding="utf-8").startswith("```mermaid")
     out = tmp_path / "run"
     assert (
         cli(

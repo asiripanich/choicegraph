@@ -45,9 +45,9 @@ def copy_city(dest: Path, *packages: str) -> Path:
     others = [p for p in PACKAGES if p not in keep]
     shutil.copytree(CITY, dest, ignore=shutil.ignore_patterns("__pycache__", "runs", *others))
     project = dest / "project.yaml"
-    text, run = project.read_text(), f"run: [{', '.join(PACKAGES)}]"
+    text, run = project.read_text(encoding="utf-8"), f"run: [{', '.join(PACKAGES)}]"
     assert run in text
-    project.write_text(text.replace(run, f"run: [{', '.join(keep)}]"))
+    project.write_text(text.replace(run, f"run: [{', '.join(keep)}]"), encoding="utf-8")
     return dest
 
 
@@ -56,13 +56,13 @@ def add_step(city: Path, step: str, code: str = "", models: Mapping[str, str] = 
     what it adds to steps.py and `models` the files it adds to models/, by name."""
     travel = city / "packages" / "travel"
     package, at = travel / "package.yaml", "  - model: models/tour_mode.yaml\n"
-    text = package.read_text()
+    text = package.read_text(encoding="utf-8")
     assert at in text
-    package.write_text(text.replace(at, step + at))
+    package.write_text(text.replace(at, step + at), encoding="utf-8")
     if code:
-        (travel / "steps.py").write_text((travel / "steps.py").read_text() + code)
+        (travel / "steps.py").write_text((travel / "steps.py").read_text(encoding="utf-8") + code, encoding="utf-8")
     for name, content in models.items():
-        (travel / "models" / name).write_text(content)
+        (travel / "models" / name).write_text(content, encoding="utf-8")
     return city
 
 
@@ -133,12 +133,16 @@ def copy_loop(dest: Path) -> Path:
     """A copy of the city's travel package alone, with its steps in a demand and supply loop to edit."""
     copy_city(dest)
     travel = dest / "packages" / "travel"
-    (travel / "package.yaml").write_text(LOOP_PACKAGE)
+    (travel / "package.yaml").write_text(LOOP_PACKAGE, encoding="utf-8")
     project = dest / "project.yaml"
-    assert "run: [travel]" in project.read_text()
-    project.write_text(project.read_text().replace("run: [travel]", LOOP_RUN.rstrip("\n")))
-    (travel / "supply.yaml").write_text(LOOP_CLASSES)  # not in the city itself: tests/data's YAML are checked as specs
-    with (travel / "models" / "summaries.yaml").open("a") as f:  # tour_mode is a column of tours only inside the loop
+    assert "run: [travel]" in project.read_text(encoding="utf-8")
+    project.write_text(
+        project.read_text(encoding="utf-8").replace("run: [travel]", LOOP_RUN.rstrip("\n")), encoding="utf-8"
+    )
+    # not in the city itself: tests/data's YAML are checked as specs
+    (travel / "supply.yaml").write_text(LOOP_CLASSES, encoding="utf-8")
+    # tour_mode is a column of tours only inside the loop
+    with (travel / "models" / "summaries.yaml").open("a", encoding="utf-8") as f:
         f.write(LOOP_SUMMARIES)
     return dest
 
@@ -146,7 +150,9 @@ def copy_loop(dest: Path) -> Path:
 def child_of(parent: Path, folder: Path, **top) -> Path:
     """A project at `folder` that extends `parent` and sets only `top`."""
     folder.mkdir(parents=True)
-    (folder / "project.yaml").write_text(yaml.safe_dump({"extends": str(parent), **top}, sort_keys=False))
+    (folder / "project.yaml").write_text(
+        yaml.safe_dump({"extends": str(parent), **top}, sort_keys=False), encoding="utf-8"
+    )
     return folder
 
 

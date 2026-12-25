@@ -164,7 +164,7 @@ class Book:
     def finish(self, out: Path) -> "Summary":
         """constants.yaml for the names the written files read as `c.name`; what each name was and what was inlined."""
         text = "\n".join(
-            p.read_text()
+            p.read_text(encoding="utf-8")
             for pattern in ("*.yaml", "*.csv")
             for p in sorted(out.rglob(pattern))
             if p.name != "constants.yaml" and p.name != "import_report.md"
@@ -189,7 +189,7 @@ class Book:
                 shown = shown[:-4].strip()
             lines.append(f"{cname}: {shown}  # {', '.join(sorted(models))}")
         if made:
-            (out / "constants.yaml").write_text("\n".join(lines) + "\n")
+            (out / "constants.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
         for (stem, name), cname in self.names.items():
             if cname in made:
                 summary.made.append((cname, name, stem, self.declared[(stem, name)]))

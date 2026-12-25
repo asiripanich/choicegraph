@@ -10,6 +10,10 @@ rows of the coefficients CSV ([how the import converts them](../import-activitys
 An `availability:` rule replaces a -999 term.
 
 ```{raw} html
+:file: ../_generated/showcase/video-read-a-model.html
+```
+
+```{raw} html
 :file: ../_generated/showcase/spec-to-choice.html
 ```
 
@@ -291,7 +295,9 @@ A name the utilities do not read is an error.
 | `c.name`, `c.name[chooser.area]`, `c.name[alt]` | a named constant of `constants.yaml`: a number, or a table of numbers by code or by alternative (see [constants](inputs.md#constants)) |
 
 Functions: `log`, `exp`, `log1p`, `isnull` (a missing number), `sin`, `cos`, `abs`, `sqrt`, `min`, `max`,
-`clip`, `where` and `boxcox`; `min` and `max` take any number of values. The same functions work in entity
+`clip`, `where` and `boxcox`; `min` and `max` take any number of values. Of a text code, `left(x, 2)` is the
+first two letters and `to_number(x)` the number it is (missing when it is none); a compiled kernel reads neither,
+so make them columns in `prepare:` or `derived:`. The same functions work in entity
 expressions (`prepare:`, filters, derived attributes) and in the compiled kernels; they
 are one table, `choicegraph/expressions.py`, and a test runs each through every evaluator.
 Arithmetic is `+ - * / ** // %`. Use `and`, `or` and `not` for conditions; a comparison such as
