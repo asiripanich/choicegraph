@@ -27,6 +27,8 @@ benchmarks/activitysim/runs/
 *.h5
 *.zarr/
 *.parquet
+# the survey of the estimation test, 0.1 MB (tests/data/asim_estimation/README.md)
+!tests/data/asim_estimation/*.parquet
 pipeline/
 benchmarks/skims/data/
 
