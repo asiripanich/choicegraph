@@ -197,11 +197,7 @@ class Project:
                 load_inputs(self.world, decl.inputs, decl.root, self.options, whole=whole, folders=decl.folders)
             # the tables the models' specs name under files: (alternatives files)
             read_model_files(self.world, model_files(self._specs()), whole=whole)
-            if decl.data:
-                function = adapter(decl.folders, decl.data, "data")
-                takes = inspect.signature(function).parameters  # sample: and the folders, when it has a place for them
-                given = {k: v for k, v in self.options.items() if k not in FLAGS or k in takes}
-                function(self.world, packages=self.packages, **given)
+            self._fill(self.world)
             if self.options.get(SAMPLE_OPTION) is not None and HOUSEHOLDS not in decl.inputs and not decl.data:
                 raise SpecError("sample: picks households, and inputs: names no file for households")
             if not team.alone:
@@ -210,6 +206,15 @@ class Project:
                 check_inputs(self.world)
             if decl.inputs and not decl.data:  # a data: function may fill what inputs: does not
                 check_needed(self.world, self.graph)
+
+    def _fill(self, world: World) -> None:
+        """Fill `world` with what the project's data: function makes, if it names one."""
+        if not self.decl.data:
+            return
+        function = adapter(self.decl.folders, self.decl.data, "data")
+        takes = inspect.signature(function).parameters  # sample: and the folders, when it has a place for them
+        given = {k: v for k, v in self.options.items() if k not in FLAGS or k in takes}
+        function(world, packages=self.packages, **given)
 
     def _keep_share(self) -> None:
         """In the shared phase on several processes: keep this process's households and what belongs to them, for an input
@@ -1157,9 +1162,7 @@ class Project:
         if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
             scratch = World(project.declarations, streams=project.streams)
             scratch._slice = share
-            adapter(project.decl.folders, project.decl.data, "data")(
-                scratch, packages=project.packages, **project.options
-            )
+            project._fill(scratch)
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
         project.world.sample_rates = meta["sample_rates"]
         if (not team.alone or shared) and not keep_log:

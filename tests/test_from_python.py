@@ -100,6 +100,12 @@ def test_a_run_that_its_summaries_stop_is_read_back_and_saved(city, tmp_path, mo
         assert (saved / "outputs" / "travel" / "summaries").is_dir()
 
 
+def test_a_run_on_a_sample_is_read_back(city):
+    """The data: function of the city builds its skims, and has no place for sample:."""
+    done = choicegraph.run(city, sample=100, options={"households": 30})
+    assert done.load().model("tour_mode").probabilities().height > 0
+
+
 @pytest.mark.parametrize("blocks", [None, pytest.param(2, marks=pytest.mark.slow)])
 def test_a_run_says_it_is_finished_when_every_file_is_there(tmp_path, blocks):
     """Whatever kills it before then: the summaries are among the last files, and one of them reads run.json."""
