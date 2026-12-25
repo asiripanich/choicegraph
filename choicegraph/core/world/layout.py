@@ -12,7 +12,8 @@ made from, core.saved.runs) at the top, and two folders by who reads them:
                 timetables.npz, skims/iter_NN/ (the loop's last road times), shadow_prices/ (a later run
                 starts from them), checkpoints/NNN_package_step/
 
-Deleting `state/` keeps every output. A checkpoint, and each part of a run in blocks, is a small saved
+Deleting `state/` keeps every output, and a finished run with `save: {state: false}` has only the shadow prices in it
+(core.saved.state `drop`). A checkpoint, and each part of a run in blocks, is a small saved
 run with the inner layout it always had: world/, log/, state/ (extra, chains, matrices, skims), shadow_prices/ at its own
 top (`flat`), and outputs/ with what the steps before it wrote; a run holds its checkpoints in state/checkpoints.
 """

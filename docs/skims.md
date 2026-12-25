@@ -120,6 +120,7 @@ skims: skims.omx     # inputs/skims.omx, converted on first use to the store inp
 | `{store: base, omx: [am.omx, md.omx]}` | several OMX files made into one store |
 | `{store: large, small_zones: small}` | [two zone levels](two-zone.md) |
 | `[skims.omx, trucks.omx]` | several stores laid over one another: each matrix comes from the last one that has it |
+| `{store: base, times: {"*_FAR": 1.2}}` | the store, with [some skims times a number](scenarios.md#scale-skims); mostly for a scenario |
 
 - OMX files and stores are in the project's `inputs/` folder. `inputs_dir:` in [local.yaml](cli.md#local-yaml),
   or `--inputs-dir FOLDER`, names another. `skims_dir:` there, or `--skims-dir FOLDER`, puts the stores alone in another folder, such

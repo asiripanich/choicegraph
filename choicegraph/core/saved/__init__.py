@@ -1,1 +1,1 @@
-"""Runs on disk: run.json, seeds, the saved state and checkpoints, and carrying on from them."""
+"""Runs on disk: run.json, seeds, studies, the saved state and checkpoints, and carrying on from them."""

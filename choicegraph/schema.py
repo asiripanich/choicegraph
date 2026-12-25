@@ -1,7 +1,7 @@
 """JSON Schemas for choicegraph's YAML files, and the checks of a file that lint and the loaders run with them.
 
-Seven kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
-``summaries.yaml``, ``constants.yaml``,
+Nine kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
+``summaries.yaml``, ``constants.yaml``, a scenario (``scenarios/*.yaml``), a study (``studies/*.yaml``),
 a model spec (any YAML a step names with ``model:`` or ``spec:``) and an extension's
 ``models.yaml``. Editors that read JSON Schema check and complete these files as you
 type; ``choicegraph schema PROJECT`` writes the schemas and points VS Code at them.
@@ -33,7 +33,7 @@ from .yaml_lines import hold, located
 
 NO_FORM = "is not one of the forms this key takes"
 DRAFT = "http://json-schema.org/draft-07/schema#"
-KINDS = ("project", "package", "entities", "model", "extension_models", "summaries", "constants")
+KINDS = ("project", "package", "entities", "model", "extension_models", "summaries", "constants", "scenario", "study")
 
 # ---------------------------------------------------------------- building blocks
 STR = {"type": "string"}
@@ -86,18 +86,21 @@ REASONS = {
 }
 
 # ---------------------------------------------------------------- project.yaml
-_SKIM_ENTRY = {
-    "anyOf": [
-        described(STR, "the skim store folder"),
-        obj(
-            {
-                "store": described(STR, "the skim store folder"),
-                "omx": {"anyOf": [STR, {"type": "array", "items": STR}]},
-                "small_zones": described(STR, "two zone levels: the folder of small zones and their pair skims"),
-            },
-            ("store",),
-        ),
-    ]
+_SKIM_KEYS = {
+    "store": described(STR, "the skim store folder"),
+    "omx": {"anyOf": [STR, {"type": "array", "items": STR}]},
+    "small_zones": described(STR, "two zone levels: the folder of small zones and their pair skims"),
+    "times": {
+        "type": "object",
+        "additionalProperties": {"type": "number", "minimum": 0},
+        "description": 'skims to read times a number, by name without the period: * any text, a|b either ({"*_FAR": 1.2})',
+    },
+}
+_SKIM_ENTRY = {"anyOf": [described(STR, "the skim store folder"), obj(_SKIM_KEYS, ("store",))]}
+_SKIM_LIST = {
+    "type": "array",
+    "items": {"anyOf": [*_SKIM_ENTRY["anyOf"], obj({"times": _SKIM_KEYS["times"]}, ("times",))]},
+    "minItems": 1,
 }
 _DRAW = obj(
     {
@@ -209,8 +212,8 @@ PROJECT = obj(
             "how micro choices are drawn: eet, explicit error terms (the default), or monte_carlo, one draw against the probabilities",
         ),
         "skims": {
-            "anyOf": [*_SKIM_ENTRY["anyOf"], {"type": "array", "items": _SKIM_ENTRY, "minItems": 1}],
-            "description": "the run's skims, in the inputs folder: an OMX file, a store folder, or store: and omx: (and small_zones:); "
+            "anyOf": [*_SKIM_ENTRY["anyOf"], _SKIM_LIST],
+            "description": "the run's skims, in the inputs folder: an OMX file, a store folder, or store: and omx: (and small_zones:, times:); "
             "a list lays each over the ones before it",
         },
         "save": obj(
@@ -625,6 +628,70 @@ CONSTANTS = {
     "additionalProperties": {"anyOf": [NUM, {"type": "object", "additionalProperties": NUM}]},
 }
 
+# scenarios/<name>.yaml (core.settings.scenarios)
+SCENARIO = obj(
+    {
+        "description": described(STR, "one line saying what the scenario is"),
+        "constants": CONSTANTS,
+        "coefficients": described(
+            {"type": "object", "additionalProperties": STR},
+            "coefficient rows it changes, by model: a CSV (name, index, value) beside this file with only the changed rows",
+        ),
+        "inputs": described(
+            {"type": "object", "additionalProperties": _INPUT}, "entries of inputs:, each replacing the project's whole"
+        ),
+        "skims": {
+            "anyOf": [described(STR, "the skim store folder"), obj(_SKIM_KEYS), _SKIM_LIST],
+            "description": "the skims, replacing the project's whole; times: alone scales some of the project's own",
+        },
+        "options": described(ANY_MAP, "options of the project"),
+    }
+)
+
+# studies/<name>.yaml (core.settings.studies)
+_END = {"type": ["number", "string"]}
+_RANGE = {
+    "type": "object",
+    "minProperties": 1,
+    "additionalProperties": False,
+    "properties": {
+        "from": described(
+            _END, "the lowest: a percent with its sign (-20%), a change from the project's own value, or a value"
+        ),
+        "to": described(_END, "the highest, as from:"),
+        "likely": described(_END, "the likeliest, between from: and to:"),
+        "sd": described(
+            _END, "the standard deviation of a bell curve around the project's own value: 10%, or a plain number"
+        ),
+        "mean": described(_END, "the middle of the bell curve, when it is not the project's own value"),
+        "values": described({"type": "array", "minItems": 2}, "one of these, each as likely"),
+        "name": described(STR, "what the results call this input"),
+        "as": described(STR, "the input that this entry moves with, instead of a range: the same percent in every run"),
+    },
+}
+_RANGES = {"type": "object", "additionalProperties": _RANGE}
+STUDY = obj(
+    {
+        "description": described(STR, "the question the study answers"),
+        "runs": described({"type": "integer", "minimum": 1}, "how many draws to run, besides the project as it is"),
+        "scenarios": described({"type": "array", "items": STR}, "scenarios to run with the same draws too"),
+        "vary": obj(
+            {
+                "constants": described(_RANGES, "constants, by name; one number of a table as name[key]"),
+                "skims": described(_RANGES, "skims by name without the period (* any text, a|b either), by a percent"),
+                "coefficients": described(
+                    {"type": "object", "additionalProperties": _RANGES},
+                    "by model, its coefficients: a name for all its rows, or name[key/alternative]",
+                ),
+                "options": described(_RANGES, "options of the project, each with values:"),
+            },
+            description="what varies from run to run, under the headings of a scenario file",
+        ),
+        "keep": described({"enum": ["results", "runs"]}, "results (the default) keeps each run's results only"),
+    },
+    ("runs", "vary"),
+)
+
 _BODIES = {
     "project": PROJECT,
     "package": PACKAGE,
@@ -632,6 +699,8 @@ _BODIES = {
     "extension_models": EXTENSION_MODELS,
     "summaries": SUMMARIES,
     "constants": CONSTANTS,
+    "scenario": SCENARIO,
+    "study": STUDY,
 }
 TITLES = {
     "project": "choicegraph project.yaml",
@@ -641,6 +710,8 @@ TITLES = {
     "extension_models": "choicegraph extension models.yaml",
     "summaries": "choicegraph summaries.yaml",
     "constants": "choicegraph constants.yaml",
+    "scenario": "choicegraph scenario: scenarios/<name>.yaml",
+    "study": "choicegraph study: studies/<name>.yaml",
 }
 
 
@@ -829,6 +900,8 @@ GLOBS = {
     "extension_models": [],
     "summaries": ["**/models/summaries.yaml"],
     "constants": ["**/constants.yaml"],
+    "scenario": ["**/scenarios/*.yaml"],
+    "study": ["**/studies/*.yaml"],
 }
 
 

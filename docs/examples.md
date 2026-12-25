@@ -26,7 +26,8 @@ roads, go back to the models until under 1% of the car trips move. The project `
 assignment's settings), `packages/aequilibrae/models/classes.yaml` (the classes of traffic, and under `transit:` the
 transit riders: the skims each writes, and the lines each is assigned to after the loop). The folder's
 `README.md` lists every difference from the starter. `scenarios/dearer_driving.yaml` is a
-[scenario](scenarios.md) of it: `--scenario dearer_driving` runs it with driving at 25 cents a mile. The traffic is
+[scenario](scenarios.md) of it: `--scenario dearer_driving` runs it with driving at 25 cents a mile. `studies/fares_and_fuel.yaml` is a [study](studies.md) of
+it. The traffic is
 scaled up by 120 to load the sample's roads, so the run shows that the parts fit and says nothing about San Francisco.
 
 **How to run it.**

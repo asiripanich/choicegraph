@@ -21,7 +21,6 @@ right, inputs on the left), so drawing needs no Graphviz and no network. The HTM
 from __future__ import annotations
 
 import functools
-import json
 from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -58,7 +57,7 @@ from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code,
 from ..tables import expr as cexpr
 from ..tables.constants import Constants
 from ..tables.matrices import OD_MATRICES
-from ..world.catalog import store_folders
+from ..world.catalog import held_skims, store_folders
 from ..world.inputs import InputDecl, input_problems, need_notes, need_problems
 from ..world.model_files import model_files
 from .problems import Problem
@@ -210,12 +209,12 @@ def describe(
     options: dict | None = None,
     config: str | Path | None = None,
     flow: str | None = None,
-    scenario: str | None = None,
+    scenario: str | Path | None = None,
 ) -> SystemGraph:
     """Read project.yaml, the packages and their models into a graph. Problems
     that need no data are collected in .problems rather than raised, so a broken
     project still draws. flow: which of project.yaml's flows of run: to draw (None: the first).
-    scenario: a file of scenarios/ to apply (core.settings.scenarios); its coefficient changes are checked too."""
+    scenario: a scenario to apply, by name or path (core.settings.scenarios); its coefficient changes are checked too."""
     with reuse_loaded_specs(), no_garbage_collection():  # it keeps nearly all it makes: the specs' trees
         return _describe(root, packages, options, config, flow, scenario)
 
@@ -248,7 +247,7 @@ def _describe(
     options: dict | None,
     config: str | Path | None = None,
     flow: str | None = None,
-    scenario: str | None = None,
+    scenario: str | Path | None = None,
 ) -> SystemGraph:
     pdecl = ProjectDecl.load(root, config, flow, scenario)
     names = packages or pdecl.packages
@@ -317,6 +316,7 @@ def _load(g: SystemGraph, pdecl: ProjectDecl, names: list[str]) -> tuple[Declara
     if set(decl.packages) == set(pdecl.packages):
         g.report(*coefficient_rows.unknown(pdecl.coefficient_rows, decl.packages))
     wrong = _schema_problems(pdecl.folders, decl, names)
+    wrong += check(pdecl.scenario.file, "scenario") if pdecl.scenario is not None else []
     for name, why in failed.items():  # the schema and the loader find the same slip: keep the one that says more
         file = Problem(why).located().file
         same = [p for p in wrong if file and p.startswith(f"{file}:")]
@@ -460,13 +460,17 @@ def _once(problems: list[Problem]) -> list[Problem]:
 
 
 def _skim_problems(g: SystemGraph, options: dict, pdecl, checks: Collection[StepChecks]) -> list[Problem]:
-    """Skims that steps read and no store holds. Only the stores' manifests are read,
-    and only when every store project.yaml names is there."""
-    manifests = [store / "manifest.json" for store in store_folders(pdecl.skims, pdecl.root, options)]
-    if not manifests or not all(m.exists() for m in manifests):
-        return []
-    have = {e["name"] for m in manifests for e in json.loads(m.read_text())["matrices"]}
-    have |= {name for c in checks for where, name in c.touched.writes if where == "skims"}
+    """Skims that steps read, or that times: names, and no store holds, and skims of times: that a step of the run
+    writes. Only the stores' manifests are read, and only when every store project.yaml names is there."""
+    out: list[Problem] = []
+    written = {c.sid: {name for where, name in c.touched.writes if where == "skims"} for c in checks}
+    for sid in (node_id(*step) for step in g.plan.steps) if pdecl.scaling is not None else ():
+        out += [Problem(p, step=sid) for p in pdecl.scaling.written(written.get(sid, ()), g.nodes[sid].label)]
+    stores = store_folders(pdecl.skims, pdecl.root, options)
+    if not stores or not all((s / "manifest.json").exists() for s in stores):
+        return out
+    have = held_skims(stores).union(*written.values())
+    out += [Problem(p) for p in pdecl.scaling.problems(have)] if pdecl.scaling is not None else []
     readers: dict[str, list[StepChecks]] = {}  # skim -> the steps that read it
     for c in checks:
         for where, name in c.touched.reads:
@@ -484,7 +488,7 @@ def _skim_problems(g: SystemGraph, options: dict, pdecl, checks: Collection[Step
             places.setdefault(place, []).append(g.nodes[c.sid].label)
         for (at, step), labels in places.items():
             found.setdefault((at, step, tuple(labels)), []).append(name)
-    return [
+    return out + [
         Problem(
             f"{at}: reads skims that no store holds: {', '.join(names)}"
             f"{near(names[0], have) if len(names) == 1 else ''} (read by {these('step', labels)})",

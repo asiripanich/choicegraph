@@ -83,6 +83,9 @@ def test_a_scenario_starts_from_the_base_runs_prices(tmp_path, capsys, monkeypat
     apart = warm.with_columns(apart=pl.col("value") - cold["value"]).group_by("segment").agg("apart")
     assert all(np.ptp(d) < 0.01 for d in apart["apart"].to_list())
     assert np.allclose(warm["value"].to_numpy(), cold["value"].to_numpy(), atol=0.1)
+    assert main(["run", str(proj), "--scenario", "pull", "--base", "base", "--name", "given", *QUIET]) == 0
+    assert "shadow prices: start from those of runs/base;" in capsys.readouterr().out
+    assert saved(proj, "given").equals(warm)
     assert main(["run", str(proj), "--scenario", "pull", "--cold", "--name", "c", *QUIET]) == 0
     assert "shadow prices: start afresh (--cold)" in capsys.readouterr().out
     assert json.loads((proj / "runs" / "c" / "run.json").read_text())["warm_prices"] is None

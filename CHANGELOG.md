@@ -5,10 +5,31 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- `choicegraph study NAME` runs `studies/NAME.yaml`: which constants, skims, coefficients and options are uncertain, and by how much. It
+  runs the project as it is and once with every draw, for its scenarios too, as many at once as fit in memory, and says how far each result can
+  move and which input moves it most: printed, as a page (`report.html`) and as CSVs. The same command carries on after a stop, and
+  a higher `--runs` adds runs.
+- A scenario can read some of the project's skims times a number, `skims: {times: {"*_FAR": 1.2}}`, without another skim file: the store
+  stays shared, and skims kept as codes cost no memory. `choicegraph schema` writes a schema for scenario files too, and `lint` checks them with it.
+- `save: {state: false}` (or `--option save.state=false`) keeps a run's results only: a finished run has nothing in `state/` but the shadow
+  prices. It used to leave the skim versions of its loops, hundreds of MB with a road assignment, and other files that only a loaded run
+  reads. What such a run can't do says so, and why.
+- `--scenario` takes the path of a scenario file too, one that ends in `.yaml` and need not be in the project's `scenarios/`. So do
+  `choicegraph.run`, `open`, `lint`, `config` and `status`. `run.json` keeps the path under `scenario_file`.
+- `choicegraph run --scenario S --base RUN` (and `base=` in `choicegraph.run`) starts the scenario from the final road times and shadow
+  prices of that run, a name or a folder, instead of `runs/base`. `run.json` keeps it under `base_run`, and `compare` uses it.
+- A scenario's loop that starts from the base run's road times links to the base's files instead of copying them.
+- `choicegraph compare` matches a Python summary whose text repeats (a mode for each zone) on its whole numbers too; it paired
+  every row with every other of the same text.
+- `choicegraph compare` no longer lists a coefficients file as edited when the scenario changes that file and a later model reads its
+  logsum. A scenario file called `base.yaml` needs `--name`, as `runs/base` is the project's own run.
 - `choicegraph explain` answers in plain sentences. For one choice it says what was taken, how likely that was, and what spoke for and
   against it beside the likeliest other option, and whether the random draw decided it. For one option it says how many took it, how
   many the model expected, and what sets them apart from those that could have taken it and did not. For a whole model it lists every
   option beside what the model expected. `--detail` prints every part of the utility side by side. `Project.explain` returns the same.
+- `explain --what-if` says what would have changed a choice: the choices are made again with the same random draws and one part of the
+  utility that counts for more or less. `--what-if parking=2` makes one change and says who switches. In Python:
+  `project.explain(..., what_if={"parking": 2})`.
 - `labels:` in a spec gives the parts of a utility plain names for `explain`, such as parking or fare, also where one coefficient
   multiplies a sum of several things. The MTC starter's mode, destination and car ownership models have them.
 - `explain` works for nearly every workplace and school location choice, and for the school escorting models, without reasons kept in the run.

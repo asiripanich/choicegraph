@@ -13,6 +13,7 @@ choicegraph copy    tour_mode_choice                   # one step's files, into 
 choicegraph list                                       # the saved runs of the project this folder is in
 choicegraph trace   tours.tour_mode                    # the steps that write and read a column
 choicegraph explain base tour_mode_choice --where household=72220
+choicegraph explain runs/base tour_mode_choice --what-if parking=2   # who switches, with the same random draws
 choicegraph explain runs/base tour_mode_choice --shares
 choicegraph explain runs/base tour_mode_choice --shares --analytic   # against the model's probabilities
 choicegraph coefficients examples/mtc_small/packages/activitysim/models/auto_ownership.yaml coef_asc
@@ -155,7 +156,8 @@ def add_compare(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--base",
         metavar="RUN",
-        help="the run to compare it with (default: the run of its flow without a scenario, base)",
+        help="the run to compare it with (default: the one that run --base gave, else the run of its flow without a "
+        "scenario, base)",
     )
     p.add_argument(
         "--anyway",
@@ -179,7 +181,7 @@ def cmd_compare(args) -> int:
         run = seeds.folder_of(home, seeds.read(home)["seeds"][0]) if seeds.is_seeds(home) else scenario
         meta = runs.read(run)
         decl = ProjectDecl.load(runs.project_of(run, meta), flow=meta.get("flow"))
-        base = home.parent / base_name(decl)
+        base = decl.root / meta["base_run"] if meta.get("base_run") else home.parent / base_name(decl)
         if not any((base / marker).exists() for marker in runs.MARKERS):
             raise SpecError(f"there is no base run at {base} to compare {scenario.name} with: run it, or give --base")
     result = compare.compare(scenario, base, anyway=args.anyway)
@@ -374,7 +376,7 @@ def add_status(commands: argparse._SubParsersAction) -> None:
     )
     p.add_argument(
         "--scenario",
-        metavar="NAME",
+        metavar="NAME|FILE",
         help="the scenario to compare the run with (default: the scenario the run ran, if any)",
     )
     p.add_argument("--json", action="store_true", help="print the stale steps as JSON")
@@ -405,8 +407,9 @@ def add_lint(commands: argparse._SubParsersAction) -> None:
     p.add_argument("--flow", help="the flow of run: to check, by name (default: the first one in project.yaml)")
     p.add_argument(
         "--scenario",
-        metavar="NAME",
-        help="check the project with scenarios/NAME.yaml applied, and the coefficient rows it changes",
+        metavar="NAME|FILE",
+        help="check the project with scenarios/NAME.yaml, or the scenario file FILE (.yaml), applied, and the coefficient "
+        "rows it changes",
     )
     p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
     _data_flags(p)
@@ -513,7 +516,9 @@ def add_config(commands: argparse._SubParsersAction) -> None:
     p.add_argument("--option", action="append", help="option, name=value, as a run would be given it (repeatable)")
     _data_flags(p)
     p.add_argument(
-        "--scenario", metavar="NAME", help="show the project with scenarios/NAME.yaml applied, as its run would see it"
+        "--scenario",
+        metavar="NAME|FILE",
+        help="show the project with scenarios/NAME.yaml, or the scenario file FILE (.yaml), applied, as its run would see it",
     )
     p.set_defaults(fn=cmd_config)
 
@@ -634,9 +639,10 @@ def add_run(commands: argparse._SubParsersAction) -> None:
     )
     p.add_argument(
         "--scenario",
-        metavar="NAME",
-        help="run the project with scenarios/NAME.yaml applied: the constants, coefficient rows, inputs, skims and "
-        "options it changes. The run is saved to runs/NAME unless --name is given, and keeps the base's seed",
+        metavar="NAME|FILE",
+        help="run the project with scenarios/NAME.yaml applied, or with the scenario file FILE, a path that ends in .yaml: "
+        "the constants, coefficient rows, inputs, skims and options it changes. The run is saved to runs/NAME (the "
+        "file's name without .yaml) unless --name is given, and keeps the base's seed",
     )
     p.add_argument(
         "--seed", type=int, metavar="K", help="the seed of the random draws, instead of project.yaml's seed:"
@@ -654,6 +660,12 @@ def add_run(commands: argparse._SubParsersAction) -> None:
         action="store_true",
         help="start a scenario's loop from the project's skims and its shadow prices afresh, as the base run did, "
         "instead of from the base run's final road times and prices",
+    )
+    p.add_argument(
+        "--base",
+        metavar="RUN",
+        help="the base run whose final road times and shadow prices a scenario starts from: a run's name or its folder "
+        "(default: the run of its flow without a scenario, base). compare then puts the run beside that one",
     )
     p.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
     _data_flags(p)
@@ -766,11 +778,65 @@ def cmd_run(args) -> int:
         raise NotRun("--seeds cannot go with --from: a checkpoint carries on with the seed its run had")
     if args.project:
         _say_skills(args.project)
-    if args.seeds is not None or (args.scenario and "," in args.scenario):
+    several = args.scenario and "," in args.scenario and not Path(args.scenario).is_file()  # a path may hold a comma
+    if args.seeds is not None or several:
         return run_each(args)
     if args.at_once is not None:
         raise NotRun("--at-once goes with --seeds or several scenarios (--workers N runs one run on N processes)")
     return 0 if execute(request).error is None else 1
+
+
+def add_study(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "study",
+        help="run the project many times with uncertain numbers drawn, and say how far its results can move and why",
+        description="Run studies/NAME.yaml: the project as it is, then again with each draw of the numbers the file says "
+        "are uncertain, and the same for its scenarios. Prints the range of the main results and the input that moves "
+        "each most; every result is in runs/NAME/ (report.html, ranges/, effects.csv). Stopped, or given more --runs, "
+        "the same command carries on from the runs that are there.",
+    )
+    p.add_argument("study", nargs="?", metavar="NAME", help="the study: studies/NAME.yaml (left out: list them)")
+    p.add_argument("project", nargs="?", help="the project folder (default: the project this folder is in)")
+    p.add_argument("--runs", type=int, metavar="N", help="how many draws to make, instead of the file's runs:")
+    p.add_argument(
+        "--plan",
+        action="store_true",
+        help="check the study and say what varies, by how much and how many runs that takes; run nothing",
+    )
+    p.add_argument(
+        "--again",
+        action="store_true",
+        help="make every run again, also those that are there: needed once the project or the ranges have changed. Leave it "
+        "out to carry on a study that stopped",
+    )
+    p.add_argument("--flow", help="the flow of run: to run, by name (default: the first one in project.yaml)")
+    _data_flags(p)
+    p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    p.add_argument(
+        "--at-once",
+        type=int,
+        metavar="N",
+        help="how many runs go at the same time. Default: as many as the memory (--memory) and the cores allow",
+    )
+    p.add_argument(
+        "--memory",
+        metavar="GB|PERCENT",
+        help="the memory all the runs may use together, as for choicegraph run. Default: local.yaml's memory:, else the "
+        "memory available",
+    )
+    p.add_argument("--cores", metavar="N", help=CORES_HELP)
+    p.set_defaults(fn=cmd_study)
+
+
+def cmd_study(args) -> int:
+    from .core.study import format_studies, run_study
+
+    if args.study is None:
+        print("\n".join(format_studies(args.project, args.flow)))
+        return 0
+    if args.at_once is not None and args.at_once < 1:
+        raise NotRun("--at-once is at least 1")
+    return run_study(args)
 
 
 def add_explain(commands: argparse._SubParsersAction) -> None:
@@ -780,6 +846,15 @@ def add_explain(commands: argparse._SubParsersAction) -> None:
     p.add_argument("--where", action="append", help="filter, e.g. chosen_zone=412 or option=bus (repeatable)")
     p.add_argument("--top", type=int, default=3, help="how many reasons to name for and against (default 3)")
     p.add_argument("--detail", action="store_true", help="a table of every term, side by side with the best rivals")
+    p.add_argument(
+        "--what-if",
+        action="append",
+        nargs="?",
+        const="",
+        metavar="PART=TIMES",
+        help="what would have changed the choices, with the same random draws: every part of the utility by itself, or "
+        "one that counts so many times as much, e.g. --what-if parking=2 (repeatable)",
+    )
     p.add_argument("--shares", action="store_true", help="print shares by option instead")
     p.add_argument(
         "--analytic",
@@ -795,6 +870,9 @@ def cmd_explain(args) -> int:
     project = Project.load(run)
     if (args.analytic or args.by) and not args.shares:
         raise SpecError("--analytic and --by go with --shares")
+    if args.what_if and (args.shares or args.detail):
+        raise SpecError(f"--what-if is an answer of its own, without --{'shares' if args.shares else 'detail'}")
+    change = option_pairs([item for item in args.what_if or () if item], "--what-if")
     if args.analytic and args.where:
         raise SpecError(
             "--analytic computes utilities for every chooser the run logged; group them with --by instead of --where"
@@ -824,7 +902,8 @@ def cmd_explain(args) -> int:
         with pl.Config(tbl_rows=-1):  # every option, however many
             print(q.shares())
         return 0
-    print(why.explain(project, args.model, args.top, args.detail, **{k: v for k, v in filters.items() if k != "model"}))
+    where = {k: v for k, v in filters.items() if k != "model"}
+    print(why.explain(project, args.model, args.top, args.detail, change or bool(args.what_if), **where))
     return 0
 
 
@@ -998,6 +1077,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_status,
         add_compile,
         add_run,
+        add_study,
         add_explain,
         add_coefficients,
         add_spec,

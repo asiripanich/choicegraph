@@ -92,6 +92,9 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
         command("explain-detail", "explain", "WORK/run", "tour_mode_choice", "--where", f"key={tour}", "--detail")
         command("explain-model", "explain", "WORK/run", "tour_mode_choice")
         command("explain-option", "explain", "WORK/run", "tour_mode_choice", "--where", "option=WALK")
+        command("explain-what-if-tour", "explain", "WORK/run", "tour_mode_choice", "--where", f"key={tour}", "--what-if")  # fmt: skip
+        command("explain-what-if", "explain", "WORK/run", "tour_mode_choice", "--where", "option=WALK", "--what-if")
+        command("explain-parking", "explain", "WORK/run", "tour_mode_choice", "--what-if", "parking=2")
         command("explain-analytic", "explain", "WORK/run", "tour_mode_choice", "--shares", "--analytic", "--by", "tour_type")  # fmt: skip
         rows = (out / "explain-analytic.txt").read_text().splitlines()
         (out / "explain-analytic.txt").write_text(

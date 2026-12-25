@@ -43,7 +43,7 @@ def _repo_files():
             or "/." in rel
         ):
             continue
-        kind = NAMED.get(f.name)
+        kind = {"scenarios": "scenario", "studies": "study"}.get(f.parent.name) or NAMED.get(f.name)
         if kind is None and f.name in NOT_MODELS:
             continue
         if kind is None and ("/models/" in rel or rel.startswith(("benchmarks/skims/specs/", "tests/data/"))):
@@ -101,6 +101,12 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
             "type: 'probit' is not one of ['mnl', 'nested_logit']",
         ),
         ({"entities": {"persons": {"key": "person_id", "links": {"home": {}}}}}, "entities", "links.home: needs to:"),
+        ({"skims": {"times": {"FAR": -1}}}, "scenario", "skims.times.FAR: must be 0 or more"),
+        (
+            {"skims": {"times": {"FAR": 2}}},
+            "project",
+            "an OMX file, a store folder, or store: and omx: (and small_zones:, times:); a list lays each over the ones before it, got a mapping",
+        ),
     ],
 )
 def test_problems_name_the_key_and_what_is_wrong(data, kind, expected):

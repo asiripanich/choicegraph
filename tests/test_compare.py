@@ -10,7 +10,8 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
-from choicegraph.core.compare import compare, mean_of, road_totals, side_by_side, transit_totals
+from choicegraph.core.compare import compare, edited_between, mean_of, side_by_side
+from choicegraph.core.saved.results import Results, key_columns
 from choicegraph.errors import SpecError
 from choicegraph.omx import write_omx
 from citydata import Ended, copy_city
@@ -93,7 +94,7 @@ def test_trip_matrices_and_road_volumes_are_added_up(city):
                 "distance": [1.5, 4.0],
             }  # fmt: skip
         ).write_parquet(out / "links.parquet")
-    roads = road_totals(city / "runs" / "base")
+    roads = Results.of(city / "runs" / "base", "this test").roads
     assert roads.filter(pl.col("period") == "all").rows() == [
         ("all", "vehicle_distance", 23.0),
         ("all", "vehicle_hours", 2.0),
@@ -122,7 +123,7 @@ def test_transit_riders_are_added_up(city):
                 "load": [10.0 * scale, 10.0 * scale, 4.0],
             }  # fmt: skip
         ).write_parquet(out / "transit.parquet")
-    riders = transit_totals(city / "runs" / "base")
+    riders = Results.of(city / "runs" / "base", "this test").transit
     assert riders.filter((pl.col("period") == "all") & (pl.col("type") == "all")).rows() == [
         ("all", "all", "boardings", 14.0),
         ("all", "all", "passenger_hours", 1.9),  # (10 x 6 + 10 x 3 + 4 x 6) / 60
@@ -143,6 +144,14 @@ def test_rows_only_one_run_has_count_zero_and_rows_without_keys_match_in_order()
     assert side_by_side(base, scen, ["mode"], zero=False)["count_scenario"].to_list() == [2.0, 2.0, None]
     total = side_by_side(pl.DataFrame({"count": [4.0]}), pl.DataFrame({"count": [5.0]}), [])
     assert total.rows() == [(4.0, 5.0, 1.0)]
+
+
+def test_the_rows_of_a_python_summary_are_named_by_text_and_the_numbers_that_tell_them_apart():
+    zones = pl.DataFrame({"mode": ["car", "car"], "zone": [1, 2], "trips": [5, 6], "count": [1, 2]})
+    assert key_columns(None, zones) == ["mode", "zone"]
+    assert key_columns(None, zones.drop("mode")) == ["zone"]
+    assert key_columns(None, pl.DataFrame({"trips": [5], "miles": [2.5]})) == []  # one row of two values
+    assert key_columns(None, pl.DataFrame({"mode": ["car", "car"], "count": [1, 2]})) == []
 
 
 def test_a_run_given_as_a_folder_is_compared_from_anywhere(city, tmp_path, monkeypatch, capsys):
@@ -207,6 +216,43 @@ def test_compare_names_what_was_edited_between_the_two_runs(city, capsys):
     assert version.startswith("choicegraph: base ") and version.endswith(", short_walks 0.0.9")
 
 
+def test_coefficients_that_the_scenario_changes_are_no_edit_in_any_step_that_reads_them(city):
+    """A model that takes a logsum of tour_mode reads the rows that the scenario changes too."""
+    run = city / "runs" / "short_walks"
+    scenario = run / "config" / "scenarios" / "short_walks.yaml"
+    scenario.write_text(scenario.read_text() + "coefficients: {tour_mode: rows.csv}\n")
+    scenario.with_name("rows.csv").write_text("name,index,value\nb_cost,,-0.4\n")
+    for folder, digest in ((city / "runs" / "base", "as they are"), (run, "with the scenario's rows")):
+        meta = json.loads((folder / "run.json").read_text())
+        reads = meta["state"]["reads"]
+        for step in ("travel.tour_mode", next(s for s in reads if s != "travel.tour_mode")):
+            reads[step]["packages/travel/models/tour_mode.csv"] = digest
+        meta["state"]["changed"] = ["travel/models/tour_mode.csv"] if folder == run else []
+        (folder / "run.json").write_text(json.dumps(meta))
+    base, other = (Results.of(city / "runs" / name, "compare") for name in ("base", "short_walks"))
+    assert edited_between(base, other) == []
+    table = run / "config" / "packages" / "travel" / "models" / "tour_mode.csv"  # without the scenario's rows
+    table.write_text(table.read_text().replace("-0.35", "-0.3"))
+    assert edited_between(base, other) == ["tour_mode.csv"]
+
+
+def test_an_edit_to_a_key_of_a_table_that_the_scenario_does_not_change(city):
+    base, run = (city / "runs" / name for name in ("base", "short_walks"))
+    scenario = run / "config" / "scenarios" / "short_walks.yaml"
+    says = yaml.safe_load(scenario.read_text())
+    scenario.write_text(yaml.safe_dump({**says, "constants": {**says.get("constants", {}), "fare": {"bus": 2}}}))
+    for folder, fare in ((base, {"bus": 1, "rail": 3}), (run, {"bus": 2, "rail": 3})):
+        meta = json.loads((folder / "run.json").read_text())
+        meta["state"]["constants"]["declared"]["fare"] = str(fare)  # the run read it
+        (folder / "run.json").write_text(json.dumps(meta))
+        file = folder / "config" / "constants.yaml"
+        file.write_text(yaml.safe_dump({**(yaml.safe_load(file.read_text()) if file.exists() else {}), "fare": fare}))
+    two = [Results.of(folder, "compare") for folder in (base, run)]
+    assert edited_between(*two) == []
+    file.write_text(file.read_text().replace("rail: 3", "rail: 4"))
+    assert edited_between(*two) == ["c.fare"]
+
+
 def test_compare_does_not_name_an_option_the_scenario_sets(city):
     base, scen = city / "runs" / "base", city / "runs" / "short_walks"
     was = json.loads((scen / "run.json").read_text())
@@ -266,6 +312,12 @@ def test_seeds_run_the_base_and_a_scenario_and_compare_gives_the_range(tmp_path,
     assert capsys.readouterr().out.startswith("same/seed_43 beside base/seed_43")
     assert main(["status", "same", str(proj)]) == 2
     assert "holds a run for each of 3 seeds: name one of them" in capsys.readouterr().err
+    more = ["--scenario", "same", "--base", "base", "--name", "more", "--seeds", "1"]
+    assert main(["run", str(proj), *more, "--seed", "45", *OPT]) == 0
+    assert "compare needs it: run it with the same --seeds" in capsys.readouterr().out
+    assert main(["run", str(proj), *more, *OPT]) == 0
+    assert "was not run with these seeds" not in capsys.readouterr().out
+    assert json.loads((proj / "runs" / "more" / "seed_42" / "run.json").read_text())["base_run"] == "runs/base"
 
 
 def test_the_mean_over_seeds_and_the_range_of_its_change():
@@ -304,7 +356,7 @@ def test_a_seed_that_did_not_finish_is_left_out_and_one_run_does_not_pair_with_s
 
 
 def test_the_printed_table_leads_with_totals_and_modes_not_a_single_zone():
-    from choicegraph.core.compare import Comparison, Side
+    from choicegraph.core.compare import Comparison
 
     def frame(keys, base, scenario):
         n = len(base)
@@ -318,7 +370,7 @@ def test_the_printed_table_leads_with_totals_and_modes_not_a_single_zone():
         )
 
     zones = list(range(40))
-    c = Comparison(Side(Path("base"), {}), Side(Path("dearer"), {}))
+    c = Comparison(Results(Path("base"), {}), Results(Path("dearer"), {}))
     c.summaries = {
         "by_zone": frame({"zone": zones}, [1.0] * 40, [9.0] + [1.0] * 39),
         "trips_by_mode": frame({"mode": ["bus", "car"]}, [10.0, 90.0], [15.0, 85.0]),
