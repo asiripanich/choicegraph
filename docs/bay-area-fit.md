@@ -69,7 +69,8 @@ They came much closer, but two things are not right yet:
 - **Riders who go by car to a station are missing**, 340,000 trips a weekday. The model puts only those who walk to transit on its
   lines. Most of the others take BART, so its bar can't reach the count.
 - **Riders change lines too often.** They board 1.72 lines a trip, where the surveys have 1.17. At that rate there would be 600,000 boardings
-  fewer.
+  fewer. MTC's own transit times have 1.5 boardings for the same trips, so part of it is who takes transit and to where, and part is
+  the lines they take.
 
 ## What had to be right first
 
