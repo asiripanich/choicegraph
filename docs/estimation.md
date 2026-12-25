@@ -21,21 +21,31 @@ survey's own tables, with the choices as columns:
 extends: ../my_project
 skims: ../../my_project/inputs/skims.omx    # from the survey's inputs/ folder
 inputs:
-  zones: {file: land_use, rename: {TAZ: zone_id}}
+  zones: {file: land_use, rename: {TAZ: zone_id, COUNTY: county_id}}    # an entry replaces your project's whole
   households: {file: households}
   persons: {file: persons, links: {household: household_id}}
   tours: {file: tours, links: {person: person_id, parent_tour: parent_tour_id}}
   trips: {file: trips, links: {tour: tour_id, person: person_id}}
 ```
 
-When its files hold every column the models read, that is all. When they lack one, `lint` names the step that makes it.
-List that step in a package.yaml of the survey's own; the models need not be there:
+A column that your project does not declare, such as an observed choice under another name or a weight, goes in an
+entities.yaml of the survey's own:
+
+```yaml
+# survey/packages/activitysim/entities.yaml
+entities:
+  trips: {key: trip_id, attrs: [reported_mode, expansion_factor]}
+```
+
+When the survey's files hold every column the models read, that is all. When they lack one, `lint` names the step that
+makes it. If another model chooses it (a tour's start), the survey must hold it. If a step works it out (accessibility), list
+that step in a package.yaml of the survey's own; the models need not be there:
 
 ```yaml
 # survey/packages/activitysim/package.yaml
 package: activitysim
 steps:
-  accessibility: [accessibility_peak, accessibility_offpeak]
+  accessibility: [accessibility_peak, accessibility_offpeak]    # an import from ActivitySim has one: accessibility
 ```
 
 The survey does not take your project's `sample:`, nor the stages and loops of its `run:`, and it needs no input that the
@@ -147,7 +157,8 @@ logsum it reads.
 
 - **Plain and nested logit**, with each coefficient that multiplies something in the utilities. Two may multiply each other,
   as in cost times the value of time. The cost may start at 0 or with the wrong sign. When it has `keep_sign: true` and
-  the choices want it on the other side of 0, the fit does not settle and the report says why.
+  the choices want it on the other side of 0, it stops at 0 and the report says so. If a value of time that multiplies it is
+  fitted too, the fit does not settle, as the two would run away together.
 - **Models that share a coefficients file are fitted together**, as ActivitySim's tour mode and at-work subtour mode
   are. So are models that one entry of `parameters:` names together.
 - **An entry for a model in estimation.yaml replaces its `.parameters.yaml` whole.** `fixed:` always counts. The report says
@@ -255,6 +266,8 @@ In `log(1 + p.size_jobs * dest.jobs + p.size_homes * dest.homes)`, `size_jobs` a
   `hold_size_unit: false`. Segments whose sizes share a weight have one unit in all.
 - **A weight of 0 stays 0.** To see whether a column belongs in the size, start its weight above 0. One that falls to a
   thousandth of its start is reported as going to zero.
+- **A weight stops at a thousand times its start**, and the report says so. The unit then often adds next to nothing: hold
+  another weight in `fixed:`.
 - A weight has a standard error and no t, as it cannot be below 0.
 - The term is `log(...)` or `log1p(...)`, with or without a coefficient before it. A number before it (`0.5 * log(...)`)
   leaves the weights held.
@@ -293,7 +306,8 @@ A coefficient the survey cannot tell keeps its value. The report names each one 
 | the unit of its size, or 0 in its size | [the size of a zone](#the-size-of-a-zone) |
 
 What is held is judged where the fit starts, and again where it settles. If the choices tell a number by then, such as a
-value of time when the cost started at 0, the fit goes on with it.
+value of time when the cost started at 0, the fit goes on with it. If two run away together, such as a constant and a
+column that is the same for nearly everyone, one goes back to its value and is held.
 
 **Standard errors** are robust and take the choices of a household together, because one household's choices
 are not independent. They take what is held as known.
@@ -307,7 +321,7 @@ A chooser is left out, and counted, when the model could not have made its choic
 | no observed choice | the question was not answered |
 | no weight, or one that is not above 0 | |
 | the observed choice is not an alternative of the model | another code or spelling: recode the survey's column |
-| a utility is blank | a value the model reads is missing: in a term, in `availability:`, a link (a tour with no person), or the zone or period a skim is read by. The line names the column |
+| a utility is blank | a value the model reads is missing: in a term, in `availability:`, in the model whose logsum it reads, a link (a tour with no person), or the zone or period a skim is read by. The line names the column |
 | no alternative is available to them | with a sample, also when the sample model leaves them no zone |
 | the observed alternative is not available to them | the survey and the model disagree: a transit trip where the skims have no transit |
 | the observed alternative is switched off | the same, where the spec uses a -999 term. Or a coefficient is in the wrong unit now, such as dollars an hour for dollars a minute |
@@ -323,8 +337,6 @@ Have the survey check for it, and the estimation stops with the tours' ids:
 entities:
   tours: {key: tour_id, checks: [{that: isnull(start) == 0, says: a tour has a start hour}]}
 ```
-
-A blank value in a term of the model whose logsum is read (tour mode, for a destination) still stops the estimation.
 
 ## The files
 

@@ -30,6 +30,9 @@ can change between releases, and no compatibility shims are kept.
 - A changed row for several keys (`a|b`) no longer crashes, and one with a lone `*` is no longer refused.
 - A run with `skip_failed_households:` no longer crashes when the sample model leaves a chooser no zone, and a blank value in a
   sample model with two zone levels is named.
+- One empty cell in a linked table's column of whole numbers no longer hides the coefficients of the others (`b[3.0]`).
+- `choicegraph compare` no longer calls a scenario's changed coefficients an edit of the project when another step reads the
+  same file, as destination choice does for its logsum.
 
 ## 0.1.0 (2026-12-25)
 

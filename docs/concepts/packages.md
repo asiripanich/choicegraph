@@ -228,7 +228,8 @@ coef_age010_trn_multiplier,eatout,0.1
   of its own.
 - **Along `extends:`** the parent's rows apply first, the child's over them and a scenario's last, cell by cell,
   also when they name different models that read the same CSV. `tour_mode_choice: null` drops the parent's rows for that
-  name. A parent's rows count too when the child does not list their model.
+  name. A parent's rows count too when the child does not list their model. Rows for a package that the child does not run
+  are an error; drop them with `null`.
 - **A row for several keys** (`work|school`) is one row, and takes those keys out of the rows that had them.
 - A name the CSV does not have is an error, at the line of `project.yaml`, with the nearest name.
 - A saved run's `config/` holds the whole CSV with the changes in.
