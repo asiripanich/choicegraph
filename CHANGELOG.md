@@ -27,6 +27,15 @@ except where a fix below says otherwise. The first run after the update compiles
   a logsum or of a sample reads. After a loop in blocks they no longer call its steps stale.
 - Runs in blocks keep a column that a Python step attached in only some of the blocks, and the files and skims that a step of the
   shared phase wrote.
+- A run carried on from a checkpoint ends with the files of a run that never stopped: the households skipped before the checkpoint and
+  their count for `skip_failed_households`, the outputs already written, their rows in `steps.csv`, the summed trip matrices, and the
+  start of a scenario's loop and shadow prices. `--option save.reasons` and `kernels` hold after a resume, and in every block.
+- A checkpoint keeps the skims its steps read, and one saved over another replaces it. Checkpoints are also made after a loop.
+- `Project.save(folder)` refuses a folder with files that are no saved run, and a resumed run is not saved over the checkpoint it came from.
+- `run --scenario a,b` and `--seeds` leave every earlier run in place when the command is refused.
+- A derived column may end a link path at the key of the linked table (`z: origin.zone_id`), and may read `weight` when every weight is 1.
+  Both passed `lint` and then failed.
+- A Python step that kept a snapshot while it changed a table could leave old values of derived columns for the steps after it.
 - `cg.model` on a finished run: scheduling models with `inside:` and `carry:` start from the right times, and vehicle type models
   work when vehicles were added after the step ran.
 - `lint` checks codes in the attributes of every alternative, and accepts an `activitysim.allocation` step without `prefix:`.
@@ -40,11 +49,16 @@ except where a fix below says otherwise. The first run after the update compiles
 - A value of the wrong type in a project's YAML (`entities: [a]`, `reads: 3`) is named with its file, line and key, what was
   found and what is expected, by every command that loads the file.
 - `lint` checks the settings under `with:` and `shadow_pricing:` of every ActivitySim kind, and the columns they name.
+- Derived columns that read each other in a loop are refused by `lint`, with the way round; before, they failed during the run.
+- A mistake in an extension's models.yaml is named with its file, line and key.
+- When a step fails because a column is missing, the message no longer blames a column that is there.
 - `as:`, `link:` and `then:` on a python step, and `choosers:` on a model step, are errors; they did nothing. So is a whole number
   written as text or as 5.0 in the settings of an ActivitySim kind.
 
 ### Faster
 
+- `choicegraph lint` takes about half the time (the MTC starter: 4.8 s to 2.4 s), and so do `status` and the start of a run.
+- Derived columns that follow links: 0.1 s in place of 0.8 s for 1.4 million tours with five link paths.
 - Finding the rows of ids, coding text columns, storing a column of a large table, trip matrices, shadow price rounds, vehicle
   allocation, the transit assignment's graph, and `explain` on a model with many alternatives.
 - With `skip_failed_households:`, steps after the first skipped household no longer walk every table again.
@@ -61,6 +75,8 @@ except where a fix below says otherwise. The first run after the update compiles
   `Declarations`, `OdMatrices`, `ShadowTargets`, `positions` and `softmax`; `expr` and `same_targets` are gone.
 - `load_spec` is in `choicegraph.spec_files`, the parts of an expression in `choicegraph.spec_tree`, and what moves OMX files in
   `choicegraph.omx`. Modules that only choicegraph uses moved into `kernels/`, `machine/` and the folders of `core/`.
+- `Snapshot.path_values` takes all the link paths at once and returns `{path: values}`.
+- `choicegraph.spec_files.forget()` drops the specs, compiled models and expressions that a session keeps for the files it read.
 - `log.choices(model, run=..., columns=[...])` reads only the run and the columns named.
 - Removed, as nothing used them: `access=` of `SkimStore`; `dtype=`, `sep=` and `check_precision=` of `convert_omx`; `sep=`,
   `compression=` and `dtype=` of `export_omx`; `compression=` of `write_omx`; and `SkimStore.memory_plan`.
