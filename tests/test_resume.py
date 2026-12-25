@@ -210,6 +210,20 @@ def test_a_run_saved_to_a_folder_with_its_own_files_in_leaves_nothing_of_an_earl
     assert choicegraph.load(folder).log.count() == cg.log.count() > 0
 
 
+def test_a_run_read_back_and_saved_where_it_is_stays_as_it_was(loop, tmp_path):
+    cg = choicegraph.open(loop_between_steps(loop), options={"households": 40})
+    cg.simulate()
+    cg.save(tmp_path / "run")
+    was = files_of(tmp_path / "run")
+    back = choicegraph.load(tmp_path / "run")
+    back.save()
+    assert files_of(tmp_path / "run") == was and "config/project.yaml" in was
+    back.save(tmp_path / "copy")
+    back.save()
+    assert files_of(tmp_path / "run") == was
+    assert was.keys() - files_of(tmp_path / "copy").keys() == {"steps.csv"}  # the run's own, which was not run again
+
+
 @pytest.mark.parametrize("own", [False, True])
 def test_a_checkpoint_replaces_the_one_in_its_folder(city, tmp_path, own):
     for before in ("tour_mode", "make_tours"):

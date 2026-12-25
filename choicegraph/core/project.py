@@ -122,7 +122,8 @@ class Project:
         )
         self.decl = decl
         self._team = team  # the block this run is (core.steps.team); ALONE for a run of every household in one process
-        # where the run writes files while it runs (skim versions); runs/<run_id> by default (run_id: the run's name)
+        # where the run writes files while it runs (skim versions, what the steps write under outputs/); of a run read
+        # back, the folder it is in; runs/<run_id> by default (run_id: the run's name)
         self.run_dir = Path(run_dir) if run_dir is not None else runs.run_folder(decl.root, run_id)
         self._temporary = False  # run_dir is a temporary folder: what is in it goes where the project is saved
         self.warm = warm.COLD  # where a scenario's loop and its shadow prices start: what its base run ended on
@@ -356,11 +357,13 @@ class Project:
         self.run_dir, self._temporary = folder, True
         self._clean_up = weakref.finalize(self, shutil.rmtree, folder, ignore_errors=True)
 
-    def _not_a_saved_run(self) -> None:
-        if self._saved_run is not None:
+    def _not_a_saved_run(self, or_resumed: bool = False) -> None:
+        """Refuse to run what choicegraph.load gave: a resume alone checks that a checkpoint still fits the project.
+        or_resumed: what choicegraph.resume gave may go on."""
+        if self._saved_run is not None and not (or_resumed and self._carried is not None):
             raise SpecError(
-                f"this project is {self._saved_run} read back, which running it again would write over: open the "
-                "project again to run it, or finish() a checkpoint that choicegraph.resume gave"
+                f"this project is {self._saved_run} read back, which running it would write over: open the project "
+                "again to run it, or carry on from a checkpoint with choicegraph.resume(folder).finish()"
             )
 
     def simulate(self, mode: str = "micro") -> None:
@@ -480,6 +483,7 @@ class Project:
         self, pkg: PackageDecl, at: int, mode: str = "micro", save: str | Path | None = None
     ) -> "Project":
         """run_until for the step at index `at` of `pkg` (a step with no name of its own to give)."""
+        self._not_a_saved_run(or_resumed=True)
         name = pkg.steps[at].label
         self._mode = mode
         plan = self.plan
@@ -527,6 +531,7 @@ class Project:
 
         A project stopped inside a loop cannot go on, as the loop's earlier iterations are not
         in the tables; resume from a step before the loop."""
+        self._not_a_saved_run(or_resumed=True)
         state = self._upto
         if state is None:
             raise SpecError("finish: the project is not stopped before a step (run_until, or choicegraph.resume)")
@@ -852,8 +857,8 @@ class Project:
         change are linked to its files and not written again.
         final: False leaves out the summaries, which a run split across
         the blocks' saves put together (core.parallel.merge).
-        folder: left out, runs/<name> of the project. A run that is there is replaced, once this one is written; in a
-        folder that this run's own files are in (run_dir), it is written over.
+        folder: left out, runs/<name> of the project, or where a run read back is. A run that is there is replaced, once
+        this one is written; in a folder that this run's own files are in (run_dir), it is written over.
         A finished run has the layout of core.world.layout (outputs/ and state/); a checkpoint, and a part of a
         run in blocks, keep world/, log/ and state/ at the top of their folder."""
         if folder is None:
@@ -861,16 +866,14 @@ class Project:
         folder = Path(folder)
         if not final:
             return self._save(folder, reuse, final)
-        written, replaced = self.run_dir, None  # where the files are that the steps wrote as they ran
-        if self._saved_run is not None and self._carried is None:  # a run read back
-            written = self._saved_run
-        own = [p.resolve() for p in (written, self.log.folder) if p is not None]
+        own = [p.resolve() for p in (self.run_dir, self.log.folder) if p is not None]
+        replaced = None
         if not any(folder.resolve() in (p, *p.parents) for p in own):  # else this run's files are in it: written over
             replaced = runs.prepare(folder, protect=() if self._saved_run is None else (self._saved_run,))
             if self.config_kept is not None and self.config_kept.resolve() == folder.resolve():
                 self.config_kept = None  # what an earlier save wrote there is set aside
         try:
-            checkpoints.copy_outputs(written, folder, reuse)
+            checkpoints.copy_outputs(self.run_dir, folder, reuse)
             self._save(folder, reuse, final)
         except BaseException:
             if replaced is not None:
@@ -986,11 +989,9 @@ class Project:
 
         only: the tables to read and the columns of each besides its key and links (None: every column); the
         other tables are left out (what the summaries and tables of a run in blocks read, core.parallel.combine).
-        run_dir: where the project writes files; the project's runs/<run id> by default.
+        run_dir: where the project writes files; the saved run's own folder by default.
         carried: what the phases before this one leave besides their saves (core.steps.team)."""
-        return cls._open(
-            Path(folder), None if run_dir is None else Path(run_dir), None, project, only=only, carried=carried
-        )[0]
+        return cls._open(Path(folder), Path(run_dir or folder), None, project, only=only, carried=carried)[0]
 
     @classmethod
     def resume(cls, folder: str | Path, into: str | Path | None = None) -> "Project":
@@ -1063,7 +1064,7 @@ class Project:
     def _open(
         cls,
         folder: Path,
-        run_dir: Path | None,
+        run_dir: Path,
         log_to: Path | None,
         inputs: str | Path | None = None,
         team: Team = ALONE,
@@ -1122,7 +1123,6 @@ class Project:
             assert log_to is not None, "a phase's log has a folder to stream to"
             project.log = ChoiceLog._begin_stream(here.log, log_to, here.record)
         elif log_to is not None:
-            assert run_dir is not None, "a run that carries on writes to a folder"
             project.log = ChoiceLog._carry_on(here.log, log_to, here.record, Layout(run_dir).outputs, link=keep_log)
         else:
             project.log = ChoiceLog.load(here.log, here.record)

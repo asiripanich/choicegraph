@@ -335,6 +335,8 @@ def write_config(decl, folder: str | Path) -> Path:
     Installed extensions are not copied; run.json names choicegraph's version."""
     adapters = [decl.data, *(d.python for d in decl.inputs.values())]
     dest = Path(folder) / CONFIG
+    if dest.resolve() == decl.config.resolve():  # a run read back and saved where it is: its copy is what it reads
+        return dest
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)

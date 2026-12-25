@@ -75,6 +75,27 @@ def test_a_run_read_back_is_not_run_again(city, tmp_path):
     assert everything(city / "runs" / "base") == was
 
 
+def test_a_checkpoint_read_back_is_not_run_on(city, tmp_path):
+    """Nothing has checked it against the project as it is now, as a resume does."""
+    choicegraph.open(city, options={"households": 30}).run_until("tour_mode", save=tmp_path / "ck")
+    was = everything(tmp_path)
+    project = choicegraph.load(tmp_path / "ck")
+    for on in (project.finish, lambda: project.run_until("accessibility")):
+        with pytest.raises(SpecError, match=r"ck read back.*choicegraph.resume\(folder\).finish\(\)"):
+            on()
+    assert everything(tmp_path) == was
+    on = choicegraph.resume(tmp_path / "ck")
+    assert on.run_until("accessibility").finish()._upto is None
+
+
+def test_a_run_read_back_is_saved_where_it_is(city, tmp_path):
+    choicegraph.run(city, options={"households": 30})
+    choicegraph.run(city, options={"households": 20}, out=tmp_path / "small")
+    was = everything(city / "runs")
+    assert choicegraph.load(tmp_path / "small").save() == tmp_path / "small"  # and not over the project's runs/base
+    assert everything(city / "runs") == was
+
+
 # ------------------------------------------------------------------------------------------- whose code it runs
 def test_an_edited_step_runs_in_the_same_process_and_a_mended_one_too(city):
     steps = city / "packages" / "travel" / "steps.py"

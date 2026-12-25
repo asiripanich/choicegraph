@@ -260,6 +260,8 @@ def test_a_run_in_blocks_saves_to_the_run_folder_and_does_the_sums_and_the_step_
     assert "combine: travel.note" in (project / "runs" / "base" / "run.log").read_text()  # the plan is a detail
     note = project / "runs" / "base" / "note.txt"
     assert note.exists() and len(note.read_text().split()) == 1
+    assert main(["run", str(project), "--blocks", "2", "--no-save", "-q", "--no-compile"]) == 0
+    assert len(note.read_text().split()) == 1  # what is not saved is not written into the run that is there
 
 
 LATE_STEP = """  - python: steps.late
