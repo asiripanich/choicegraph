@@ -18,118 +18,9 @@ from choicegraph.extensions.activitysim.compare.comparison import compare
 from choicegraph.extensions.activitysim.compare.draws import Draws, normals, uniforms
 from choicegraph.extensions.activitysim.compare.known import COLUMNS
 from choicegraph.extensions.activitysim.compare.run import AsimRun
+from compared_project import COEFFICIENTS, PARKING, N, drawn, make, save, write_run
 from mtcdata import ASIM_RUN, asim_configs, copy_slice
 from projects import write_project
-
-ENTITIES = """
-entities:
-  zones: {key: zone_id, attrs: [area]}
-  households:
-    key: household_id
-    attrs: [size]
-    links: {home_zone_id: {to: zones}}
-    derived: {urban: home_zone_id.area < 3}
-  persons:
-    key: person_id
-    attrs: [age]
-    links: {household: {to: households}, workplace_zone_id: {to: zones}}
-    derived: {works_in_town: workplace_zone_id.area < 3}
-"""
-STEPS = """
-  - {model: models/auto_ownership.yaml, as: cars}
-  - {model: models/free_parking.yaml, as: {pass: free}}
-"""
-CARS = """
-model: auto_ownership
-unit: households
-alternatives: [0, 1, 2]
-utilities:
-  - p.b_size[alt] * chooser.size
-  - p.b_urban[alt] * chooser.urban
-coefficients: coef.csv
-"""
-PARKING = """
-model: free_parking
-unit: persons
-alternatives: [free, pay]
-utilities:
-  - p.b_free[alt]
-  - p.b_town[alt] * chooser.works_in_town
-coefficients: coef.csv
-"""
-COEFFICIENTS = """name,0,1,2,free,pay
-b_size,0,0.3,0.5,,
-b_urban,0,-0.4,-0.9,,
-b_free,,,,0.2,0
-b_town,,,,-1.0,0
-"""
-N = 120  # households, each of two persons
-
-
-DATA = f"""
-import polars as pl
-
-def build(world, **_):
-    zones = [11, 12, 13, 14]
-    world.add("zones", pl.DataFrame({{"zone_id": zones, "area": [1, 2, 3, 4]}}))
-    ids = list(range(1, {N} + 1))
-    world.add("households", pl.DataFrame({{"household_id": ids, "size": [i % 4 + 1 for i in ids]}}))
-    world.link("households.home_zone_id", ids, [zones[i % 4] for i in ids])
-    people = list(range(1, 2 * {N} + 1))
-    world.add("persons", pl.DataFrame({{"person_id": people, "age": [20 + i % 50 for i in people]}}))
-    world.link("persons.household", people, [(i + 1) // 2 for i in people])
-    world.link("persons.workplace_zone_id", people, [zones[i % 3] for i in people])
-"""
-
-
-def _project(folder, coefficients=COEFFICIENTS):
-    models = {"auto_ownership.yaml": CARS, "free_parking.yaml": PARKING, "coef.csv": coefficients}
-    return write_project(folder, DATA, ENTITIES, STEPS, models, project="seed: 1\n")
-
-
-def _write_run(folder, log="", steps=None):
-    """The run ActivitySim would have made of the project: its zones counted from 0, a file per table and step."""
-    ids = np.arange(1, N + 1)
-    urban = ids % 4 < 2
-    size = ids % 4 + 1
-    U = np.stack([0 * size, 0.3 * size - 0.4 * urban, 0.5 * size - 0.9 * urban], axis=1)
-    cars = _drawn(U, uniforms(0, "households", "auto_ownership_simulate", ids, 1)[:, 0])
-    people = np.arange(1, 2 * N + 1)
-    town = people % 3 < 2
-    V = np.stack([0.2 - 1.0 * town, 0 * town], axis=1)
-    free = _drawn(V, uniforms(0, "persons", "free_parking", people, 1)[:, 0]) == 0
-    land = pl.DataFrame({"zone_id": range(4), "_original_zone_id": [11, 12, 13, 14], "area": [1, 2, 3, 4]})
-    households = pl.DataFrame({"household_id": ids, "size": size, "home_zone_id": ids % 4, "urban": urban})
-    persons = {"person_id": people, "age": 20 + people % 50, "household_id": (people + 1) // 2}
-    persons = pl.DataFrame({**persons, "workplace_zone_id": people % 3, "works_in_town": town})
-    made = {
-        "initialize_landuse": {"land_use": land},
-        "initialize_households": {"households": households, "persons": persons},
-        "auto_ownership_simulate": {"households": households.with_columns(cars=cars)},
-        "free_parking": {"persons": persons.with_columns(pl.Series("pass", free))},
-    }
-    return _save(folder, made if steps is None else {**made, **steps}, log)
-
-
-def _drawn(U, u):
-    P = np.exp(U) / np.exp(U).sum(axis=1, keepdims=True)
-    return (P.cumsum(axis=1) < u[:, None]).sum(axis=1)
-
-
-def _save(folder, made: dict[str, dict[str, pl.DataFrame]], log: str):
-    held: dict[str, str] = {}
-    checkpoints = []
-    for step, tables in made.items():
-        for name, df in tables.items():
-            (folder / "pipeline.parquetpipeline" / name).mkdir(parents=True, exist_ok=True)
-            df.write_parquet(folder / "pipeline.parquetpipeline" / name / f"{step}.parquet")
-            held[name] = step
-        checkpoints.append({"checkpoint_name": step, "timestamp": "", **held})
-    names = {t for row in checkpoints for t in row}
-    rows = [{**dict.fromkeys(sorted(names), ""), **row} for row in checkpoints]
-    pl.DataFrame(rows).write_parquet(folder / "pipeline.parquetpipeline" / "checkpoints.parquet")
-    (folder / "activitysim.log").write_text(log)
-    return folder
 
 
 def test_the_draws_are_the_numbers_activitysim_gives():
@@ -144,7 +35,7 @@ def test_the_draws_are_the_numbers_activitysim_gives():
 
 
 def test_a_project_that_chooses_the_same_ends_with_0(tmp_path, capsys):
-    project, run = _project(tmp_path / "p"), _write_run(tmp_path / "run")
+    project, run = make(tmp_path / "p"), write_run(tmp_path / "run")
     assert main(["compare", "activitysim", str(run), str(project), "-o", str(tmp_path / "out")]) == 0
     said = capsys.readouterr().out
     assert said.startswith(
@@ -161,8 +52,8 @@ def test_a_project_that_chooses_the_same_ends_with_0(tmp_path, capsys):
 
 
 def test_each_difference_is_a_line_with_both_choices_and_the_draw(tmp_path, capsys):
-    project = _project(tmp_path / "p", COEFFICIENTS.replace("0.3,0.5", "0.3,0.7"))
-    run, out = _write_run(tmp_path / "run"), tmp_path / "out"
+    project = make(tmp_path / "p", COEFFICIENTS.replace("0.3,0.5", "0.3,0.7"))
+    run, out = write_run(tmp_path / "run"), tmp_path / "out"
     assert main(["compare", "activitysim", str(run), str(project), "-o", str(out)]) == 1
     said = capsys.readouterr().out
     assert said.startswith(f"1 of 2 models choose what ActivitySim chose, for {N} households.")
@@ -176,8 +67,8 @@ def test_each_difference_is_a_line_with_both_choices_and_the_draw(tmp_path, caps
 
 
 def test_a_models_own_report_has_the_utilities_of_its_first_differing_choices(tmp_path, capsys):
-    project = _project(tmp_path / "p", COEFFICIENTS.replace("0.3,0.5", "0.3,0.7"))
-    run, out = _write_run(tmp_path / "run"), tmp_path / "out"
+    project = make(tmp_path / "p", COEFFICIENTS.replace("0.3,0.5", "0.3,0.7"))
+    run, out = write_run(tmp_path / "run"), tmp_path / "out"
     assert main(["compare", "activitysim", str(run), str(project), "--model", "auto_ownership", "-o", str(out)]) == 1
     said = capsys.readouterr().out
     assert said.startswith("auto_ownership_simulate does not choose what ActivitySim chose")
@@ -189,10 +80,10 @@ def test_a_models_own_report_has_the_utilities_of_its_first_differing_choices(tm
 
 
 def test_a_wrong_column_is_named_and_the_models_after_it_read_activitysims(tmp_path):
-    project = _project(tmp_path / "p")
+    project = make(tmp_path / "p")
     entities = project / "packages/travel/entities.yaml"
     entities.write_text(entities.read_text().replace("urban: home_zone_id.area < 3", "urban: home_zone_id.area < 2"))
-    found = compare(_write_run(tmp_path / "run"), project)
+    found = compare(write_run(tmp_path / "run"), project)
     assert [(c.table, c.column, c.differ.height) for c in found.columns] == [("households", "urban", N // 4)]
     assert not found.failed and not [m.step for m in found.models if m.differs]
 
@@ -200,11 +91,11 @@ def test_a_wrong_column_is_named_and_the_models_after_it_read_activitysims(tmp_p
 def test_a_column_activitysim_keeps_from_before_its_zone_changed_is_a_known_difference(tmp_path):
     """ActivitySim works a person's columns of the workplace out once; a later step that clears the workplace of those
     who work from home leaves them, and choicegraph works them out from the tables as they stand."""
-    run = _write_run(tmp_path / "run")
+    run = write_run(tmp_path / "run")
     before = pl.read_parquet(run / "pipeline.parquetpipeline/persons/free_parking.parquet")
     home = before.with_columns(pl.when(pl.col("person_id") > 20).then("workplace_zone_id").otherwise(-1))
-    _write_run(run, steps={"work_from_home": {"persons": home}})
-    found = compare(run, _project(tmp_path / "p"))
+    write_run(run, steps={"work_from_home": {"persons": home}})
+    found = compare(run, make(tmp_path / "p"))
     [column] = found.columns
     assert not found.failed and not [m.step for m in found.models if m.differs]
     assert (column.step, column.column) == ("work_from_home", "works_in_town")
@@ -225,7 +116,7 @@ def test_rows_that_a_step_adds_without_a_columns_values_are_not_compared_in_it()
 
 
 def test_numbers_of_another_base_seed_are_recognised(tmp_path, capsys):
-    project, run = _project(tmp_path / "p"), _write_run(tmp_path / "run")
+    project, run = make(tmp_path / "p"), write_run(tmp_path / "run")
     main(["compare", "activitysim", str(run), str(project), "--base-seed", "3", "-o", str(tmp_path / "out")])
     assert "look for rng_base_seed in the settings.yaml of its run and give it with --base-seed" in (
         capsys.readouterr().out
@@ -242,22 +133,22 @@ def test_numbers_of_another_base_seed_are_recognised(tmp_path, capsys):
 )
 def test_a_run_that_cannot_be_compared_is_refused_with_the_setting_to_change(tmp_path, log, why):
     with pytest.raises(DataError, match=why):
-        AsimRun(_write_run(tmp_path, log=log))
+        AsimRun(write_run(tmp_path, log=log))
 
 
 def test_a_folder_that_is_no_run_is_refused_with_the_settings_that_keep_the_tables(tmp_path, capsys):
-    assert main(["compare", "activitysim", str(tmp_path), str(_project(tmp_path / "p"))]) == 2
+    assert main(["compare", "activitysim", str(tmp_path), str(make(tmp_path / "p"))]) == 2
     said = capsys.readouterr().err
     assert "checkpoints: True, checkpoint_format: parquet, multiprocess: False" in said
 
 
 def test_a_run_of_other_households_is_refused(tmp_path):
-    run = _write_run(tmp_path / "run")
+    run = write_run(tmp_path / "run")
     for file in (run / "pipeline.parquetpipeline/households").glob("*.parquet"):
         df = pl.read_parquet(file)
         df.with_columns(pl.col("household_id") + 1000).write_parquet(file)
     with pytest.raises(DataError, match="inputs"):
-        compare(run, _project(tmp_path / "p"))
+        compare(run, make(tmp_path / "p"))
 
 
 def test_what_one_side_lacks_and_shadow_prices_are_said(tmp_path):
@@ -267,8 +158,8 @@ def test_what_one_side_lacks_and_shadow_prices_are_said(tmp_path):
         "telecommute_frequency": {"persons": persons},
         "workplace_location": {"persons": persons},
     }
-    run = _write_run(tmp_path / "run", log="shadow_pricing - check_fit\n", steps=steps)
-    project = _project(tmp_path / "p")
+    run = write_run(tmp_path / "run", log="shadow_pricing - check_fit\n", steps=steps)
+    project = make(tmp_path / "p")
     package = project / "packages/travel/package.yaml"
     for name in ("parking_two", "workplace_location"):
         package.write_text(package.read_text() + f"  - {{model: models/{name}.yaml, as: {{pass: free}}}}\n")
@@ -344,9 +235,9 @@ def test_old_hours_and_products_in_8_bits_are_known_faults(tmp_path):
     before = pl.DataFrame({"tour_id": ids, "person_id": ids, "start": 9, "end": 15})
     after = before.with_columns(start=pl.when(pl.col("tour_id") % 4 < 2).then(12).otherwise(9))
     busy = np.stack([0.0 * ids, -0.3 * 6 * np.ones(N)], axis=1)
-    frequency = _drawn(busy, uniforms(0, "persons", "non_mandatory_tour_frequency", ids, 1)[:, 0])
+    frequency = drawn(busy, uniforms(0, "persons", "non_mandatory_tour_frequency", ids, 1)[:, 0])
     product = (escorts[:, None] * hours.astype(np.int8)).astype(float)
-    chosen = hours[_drawn(0.01 * product, uniforms(0, "tours", "non_mandatory_tour_scheduling", ids, 1)[:, 0])]
+    chosen = hours[drawn(0.01 * product, uniforms(0, "tours", "non_mandatory_tour_scheduling", ids, 1)[:, 0])]
     made = {
         "initialize_landuse": {"land_use": pl.DataFrame({"zone_id": [1]})},
         "initialize_households": {"households": persons.select("household_id"), "persons": persons, "tours": before},
@@ -355,7 +246,7 @@ def test_old_hours_and_products_in_8_bits_are_known_faults(tmp_path):
         "non_mandatory_tour_scheduling": {"tours": after.with_columns(chosen=chosen)},
     }
     project = write_project(tmp_path / "p", DAYS, DAY_ENTITIES, DAY_STEPS, DAY_MODELS, project="seed: 1\n")
-    found = compare(_save(tmp_path / "run", made, ""), project)
+    found = compare(save(tmp_path / "run", made, ""), project)
     assert not found.failed
     faults = {m.step: m.differ["known_fault"].to_list() for m in found.models}
     assert all(len(f) > 3 and None not in f for f in faults.values())
