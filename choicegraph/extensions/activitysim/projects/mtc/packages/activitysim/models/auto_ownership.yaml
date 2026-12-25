@@ -42,3 +42,15 @@ utilities:
 - p.coef_retail_non_motor[alt] * ((chooser.num_workers > 0) * orig.nmRetail)
 - p.coef_density_10_up_no_workers[alt] * ((chooser.num_workers == 0) * max(orig.density_index - 10, 0))
 - p.coef_density_10_up_no_workers[alt] * ((chooser.num_workers > 0) * max(orig.density_index - 10, 0))
+labels:
+  income: [income_in_thousands]
+  drivers: [num_drivers]
+  workers: [coef_num_workers_clip_3]
+  young people: [num_children_16_to_17, num_college_age, num_young_adults, num_young_children, num_children_5_to_15]
+  county: [county_id]
+  shops by car: [auPkRetail]
+  shops by transit: [trPkRetail]
+  shops on foot: [nmRetail]
+  time a car saves to work: [hh_work_auto_savings_ratio]
+  density: [density_index]
+  constant: [coef_asc]

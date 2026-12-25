@@ -39,7 +39,8 @@ def test_explain_names_reasons(city):
     q = city.log.where(model="firm_location")
     e = q.explain()
     assert e.count == q.frame.height
-    assert e.text.startswith(f"{e.count:,.0f} firms made the firm_location choice; top reasons:")
+    assert e.text.startswith(f"{e.count:,.0f} firms chose.")
+    assert "Compared with the average option:" in e.text
     assert {"access", "rent"} <= set(e.terms["term"].to_list())
     zone = city.world.snapshot().table("buildings").select("bldg_id", "zone")
     picked = q.frame.join(zone, left_on="option", right_on="bldg_id")

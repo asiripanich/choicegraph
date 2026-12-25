@@ -507,6 +507,10 @@ CHOICE_SPEC = obj(
             {"table": STR, "match": NAMES, "between": {"type": "object", "additionalProperties": {"type": "array"}}},
             ("table", "match"),
         ),
+        "labels": described(
+            {"type": "object", "additionalProperties": NAMES},
+            "what explain calls the terms, {label: the names it takes}: coefficients, attributes, columns, constants, or a skim by the end of its name",
+        ),
         "reasons": REASONS,
     },
     ("model", "unit"),
