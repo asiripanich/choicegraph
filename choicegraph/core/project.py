@@ -56,6 +56,7 @@ from .choices.entity_choice import EntityChoice
 from .choices.models import Models
 from .choices.reasons import Reasons, Scope, parse_reasons
 from .choices.skip import OPTION as SKIP_OPTION, Skipper, parse_skip_limit
+from .dashboard import kept as dashboard
 from .packages.contract import Contract
 from .packages.decl import HOUSEHOLDS, PackageDecl, StepDecl
 from .packages.depends import StepReads
@@ -183,6 +184,8 @@ class Project:
             self, decl.skip_failed_households if skip is None else parse_skip_limit(skip, f"--option {SKIP_OPTION}")
         )
         self._save_state = decl.save.keeps_state(self._given.get(STATE_OPTION))  # --option save.state=false
+        # the segments whose tables the run works out as it ends, as segments.yaml has them now; None: none are needed
+        self._segments = dashboard.to_keep(decl, self.declarations, self._given) if build and team.alone else None
         self.options = {**decl.options, **data_options}
         self._data_options = frozenset(data_options)  # the options this run was given, over the files'
         self._option_sources = {
@@ -1010,24 +1013,30 @@ class Project:
                 runs.write_config(self.decl, folder)
             # everything but the summaries is there: when one of them stops the run, it can be read back
             runs.write(folder, {**meta, "status": "running"})
-            self._write_results(folder)
+            summaries = self._write_results(folder)
             if not kept:  # the summaries read the last road times
+                dashboard.write(self, self._segments or {}, folder, done=summaries)
                 saved_state.drop(folder)
         runs.write(folder, meta)  # last: until here run.json says the run is being written
         return folder
 
-    def _write_results(self, folder: Path, merged: dict[str, dict[str, pl.DataFrame]] | None = None) -> None:
+    def _write_results(
+        self, folder: Path, merged: dict[str, dict[str, pl.DataFrame]] | None = None
+    ) -> dict[str, dict[str, pl.DataFrame]]:
         """The summaries (in outputs/<package>/summaries/) and graph.html (the run's step graph, at the top, to open beside what
         `choicegraph status` says), from the run as it stands. The tables are a step's (core.steps.outputs).
-        merged: the summaries a run in blocks added up from its blocks (core.parallel.combine)."""
+        merged: the summaries a run in blocks added up from its blocks (core.parallel.combine). Returns the summaries of
+        each package."""
         from .lint.render import to_html  # here to avoid an import cycle
 
         (Path(folder) / "graph.html").write_text(to_html(self.graph), encoding="utf-8")
-        for package, tables in self._summaries_by_package(merged).items():
+        written = self._summaries_by_package(merged)
+        for package, tables in written.items():
             summaries = Layout(folder).summaries(package)
             summaries.mkdir(parents=True, exist_ok=True)
             for name, df in tables.items():
                 df.write_csv(summaries / f"{name}.csv")
+        return written
 
     @classmethod
     def load(cls, folder: str | Path, project: str | Path | None = None) -> "Project":
@@ -1134,6 +1143,7 @@ class Project:
             project._write_to_scratch(into)
         project._carried = Layout.of(folder)
         if carried is None:  # a run of its own from here on: what the steps before the checkpoint left is its own too
+            project._segments = dashboard.to_keep(project.decl, project.declarations, project._given)
             checkpoints.copy_outputs(folder, into)
             project.warm = warm.find(project, project._mode, cold=cold, into=into, ran=meta)
         return project
