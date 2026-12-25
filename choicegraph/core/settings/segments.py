@@ -281,52 +281,64 @@ def _is_flag(decl: Declarations, table: str, tree: ast.AST) -> bool | None:
 
 # --------------------------------------------------------------------------- writing one
 def write(root: Path, segment: Segment, replace: bool = False, dry: bool = False) -> list[str]:
-    """Put the segment into the project's own segments.yaml, at its end or, with `replace`, in the place of the one of its name
-    there. Everything else in the file stays as it is, and so do the comments in the segment and the filters that do not
-    change. Returns the lines of the segment. dry: check that it can be written, and write nothing."""
-    segment = parse(segment.name, segment._said())
+    """Put the segment into the project's own segments.yaml (`put`). Returns the lines of the segment. dry: check that it can
+    be written, and write nothing."""
     path = Path(root) / FILE
     try:
         text = path.read_bytes().decode("utf-8") if path.is_file() else ""
     except UnicodeDecodeError:
         raise SpecError(f"{shown(path)}: is not UTF-8 text, so nothing can be written into it") from None
-    before = (read_yaml(path, text) if text.strip() else None) or {}
+    written = put(text, segment, replace, shown(path))
+    if not dry:
+        path.write_bytes(written.encode("utf-8"))
+    return parse(segment.name, segment._said()).lines()
+
+
+def has(text: str, name: str) -> bool:
+    """Whether the text of a segments.yaml has a segment of this name."""
+    return bool(text.strip()) and (name,) in key_lines(text)
+
+
+def put(text: str, segment: Segment, replace: bool = False, file: str = FILE) -> str:
+    """The text of a segments.yaml with the segment at its end or, with `replace`, in the place of the one of its name there.
+    Everything else in the file stays as it is, and so do the comments in the segment and the filters that do not change.
+    file: what messages call it."""
+    segment = parse(segment.name, segment._said())
+    before = (read_yaml(Path(file), text) if text.strip() else None) or {}
     if not isinstance(before, dict):
-        raise SpecError(
-            f"{shown(path)}: maps the name of each segment to its filters, so nothing can be written into it"
-        )
+        raise SpecError(f"{file}: maps the name of each segment to its filters, so nothing can be written into it")
     before = {str(name): body for name, body in before.items()}
-    end = "\r\n" if "\r\n" in text else "\n"
-    rows = text.replace("\r\n", "\n").removesuffix("\n").split("\n") if text else []
+    rows = text.removesuffix("\n").split("\n") if text else []  # each with its own \r
     lines = key_lines(text)
     at = lines.get((segment.name,))
     if at is not None and not replace:
         raise SpecError(
-            f"{shown(path)}:{at}: the project has a segment {segment.name!r} already; give this one another name, or replace it"
+            f"{file}:{at}: the project has a segment {segment.name!r} already; give this one another name, or replace it"
         )
     if at is None:
-        new = segment.lines()
-        rows = [*rows, *([""] if rows and rows[-1].strip() else []), *new]
+        at = len(rows) + 1
+        new = [*([""] if rows and rows[-1].strip() else []), *segment.lines()]
     else:
         stop = next((i for i in range(at, len(rows)) if rows[i][:1].strip() and rows[i][0] != "#"), len(rows))
         while stop > at and (not rows[stop - 1].strip() or rows[stop - 1][0] == "#"):
             stop -= 1  # blank lines and comments before the next segment are the next one's
         new = _changed(rows[at - 1 : stop], segment, before.get(segment.name), lines, at)
-        rows[at - 1 : stop] = new
-    written = end.join(rows) + end
+        del rows[at - 1 : stop]
+    windows = "\r\n" in text
+    rows[at - 1 : at - 1] = [row + "\r" if windows and not row.endswith("\r") else row for row in new]
+    if windows and not rows[-1].endswith("\r"):
+        rows[-1] += "\r"
+    written = "\n".join(rows) + "\n"
     try:
         after = load_yaml(written)
     except yaml.YAMLError:
         after = None
-    if not isinstance(after, dict) or _says(after, segment.name) != _says(
-        {**before, segment.name: segment._said()}, segment.name
-    ):
+    said = {**before, segment.name: segment._said()}
+    if not isinstance(after, dict) or _says(after, segment.name) != _says(said, segment.name):
         raise SpecError(
-            f"{shown(path)}: the segment {segment.name!r} can't be written into this file as it is; add it by hand"
+            f"{file}: the segment {segment.name!r} can't be written into this file as it is; add it by hand"
         )
-    if not dry:
-        path.write_bytes(written.encode("utf-8"))
-    return new
+    return written
 
 
 def _says(raw: dict, name: str) -> dict[str, object]:
