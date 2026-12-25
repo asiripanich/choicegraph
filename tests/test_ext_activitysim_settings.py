@@ -5,6 +5,7 @@ import re
 import pytest
 
 import allocation_project as allocation
+import choicegraph
 import departures_project as departures
 import generation_project as generation
 import leg_departures_project as leg_departures
@@ -14,6 +15,7 @@ import pnr_capacity_project as pnr
 import shadow_project as location
 import stops_project as stops
 from choicegraph.core.lint.graph import describe
+from choicegraph.errors import SpecError
 
 GEN = generation.WITH[:-1]  # the closing brace left off, for one setting more
 SLOTS = "slots: {tour_type: {columns: %s, values: {1: work}}}"
@@ -106,6 +108,18 @@ def test_lint_reports_settings_of_a_kind_that_takes_none(tmp_path):
     package = root / "packages" / "travel" / "package.yaml"
     package.write_text(package.read_text().replace("    as: depart\n", "    as: depart\n    with: {hours: 1}\n"))
     _reports(root, "takes no with:; unknown: hours")
+
+
+def test_a_wrong_setting_under_steps_is_placed_there(tmp_path):
+    root = generation.make(tmp_path)
+    with (root / "project.yaml").open("a") as f:
+        f.write("steps:\n  mtf: {with: {add: -1}}\n")
+    line = (root / "project.yaml").read_text().count("\n")
+    (problem,) = describe(root).problems
+    assert "add: is a whole number" in problem
+    assert (problem.file, problem.line) == (str(root / "project.yaml"), line)
+    with pytest.raises(SpecError, match=f"project.yaml:{line}: mandatory_tour_frequency .*: add: is a whole number"):
+        choicegraph.open(root).simulate()
 
 
 def _reports(root, says: str) -> None:

@@ -498,7 +498,7 @@ def _check_settings(checks: dict[str, StepChecks]) -> None:
     """What the extension steps of the run say about the names in their settings."""
     for sid, c in checks.items():
         with c.g.about(sid):
-            c.report(*(f"{c.pkg.name}.{c.step.label}: {p}" for p in c.step.check_settings(c)))
+            c.report(*(c.step.mistake(f"{c.pkg.name}.{c.step.label}: {p}") for p in c.step.check_settings(c)))
 
 
 def _at_step(problem: Problem, checks: dict[str, StepChecks]) -> Problem:

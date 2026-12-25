@@ -87,6 +87,8 @@ def test_lint_names_the_step_a_retry_or_a_matrix_file_points_at(tmp_path):
     }
     (project / "project.yaml").write_text("extends: activitysim/mtc\n" + yaml.safe_dump({"steps": changes}))
     problems = [p for p in describe(project).problems if "trip_purpos" in p or "trip_matrix" in p]
+    at = {(p.file, p.line) for p in problems if "with:" in p}
+    assert at == {(str(project / "project.yaml"), line) for line in (3, 6)}
     assert any("with: purpose: 'trip_purpos' is not a model step of the project" in p for p in problems), problems
     assert any("with: matrices: no od_matrices step sums 'trip_matrix'" in p for p in problems), problems
 

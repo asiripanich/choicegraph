@@ -135,7 +135,7 @@ class ModelStep(StepDecl):
         try:
             return find_kind(name).settings(model, {**super().own_options(decl), **prices}, decl)
         except SpecError as exc:
-            raise SpecError(f"{model.name} (kind {name}): {exc}") from exc
+            raise SpecError(self.mistake(f"{model.name} (kind {name}): {exc}")) from exc
 
     def of_kind(self, decl: Declarations, where: str = "") -> tuple[Contract, list[str]]:
         """What its kind says the step touches besides its spec and its choice, and the problems with the names."""
