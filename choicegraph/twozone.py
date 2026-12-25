@@ -19,14 +19,16 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 
 import numpy as np
 
 from .data import PARALLEL_GATHER_MIN, Skims
 from .errors import DataError
-from .skimstore import ALL, SkimStack, SkimStore, check_name
+from .skimstore import ALL, SkimStack, SkimStore, check_name, scaled
 
 FORMAT = "choicegraph-small-zones/1"
 
@@ -39,6 +41,12 @@ class PairSkim:
     start: np.ndarray  # int64, zones + 1
     dest: np.ndarray  # int32 positions
     values: np.ndarray  # float32; NaN where this skim lacks the pair
+    times: float | None = None  # the number the skim is read times (skims: times:)
+
+    @cached_property
+    def read(self) -> np.ndarray:
+        """The values as a model reads them. Times a number they are a copy, made at the first read."""
+        return self.values if self.times is None else scaled(self.values, self.times)
 
     def overlay(self, o: np.ndarray, d: np.ndarray, out: np.ndarray) -> None:
         """out[i] = the value of pair (o[i], d[i]), for the pairs that have one."""
@@ -50,7 +58,7 @@ class PairSkim:
             overlay(
                 np.asarray(self.start),
                 np.asarray(self.dest),
-                np.asarray(self.values),
+                np.asarray(self.read),
                 np.ascontiguousarray(o, dtype=np.int64),
                 np.ascontiguousarray(d, dtype=np.int64),
                 out,
@@ -64,7 +72,7 @@ class PairSkim:
             before = self.dest[np.minimum(mid, last)] < d
             lo, hi = np.where(looking & before, mid + 1, lo), np.where(looking & ~before, mid, hi)
         at = np.minimum(lo, last)
-        v = self.values[at]
+        v = self.read[at]
         found = (lo < end) & (self.dest[at] == d) & ~np.isnan(v)
         out[found] = v[found]
 
@@ -73,7 +81,7 @@ class PairSkim:
         first, count = self.start[origins], self.start[origins + 1] - self.start[origins]
         row = np.repeat(np.arange(len(origins)), count)
         at = np.arange(len(row)) + np.repeat(first - np.r_[0, np.cumsum(count)[:-1]], count)
-        v = self.values[at]
+        v = self.read[at]
         ok = ~np.isnan(v)
         out[row[ok], self.dest[at][ok]] = v[ok]
 
@@ -87,8 +95,9 @@ class SmallZones:
     pairs: dict[str, PairSkim] = field(default_factory=dict)
 
     @classmethod
-    def open(cls, folder: str | Path) -> "SmallZones":
-        """The folder's arrays, memory mapped: read where touched, shared by processes."""
+    def open(cls, folder: str | Path, times: Mapping[str, float] = {}) -> "SmallZones":
+        """The folder's arrays, memory mapped: read where touched, shared by processes. times: {skim: the number it is
+        read times}."""
         folder = Path(folder)
         mf = folder / "manifest.json"
         if not mf.exists():
@@ -105,7 +114,7 @@ class SmallZones:
                     np.load(folder / f"pairs{k}_start.npy"),
                     np.load(folder / f"pairs{k}_dest.npy", mmap_mode="r"),
                 )
-            pairs[e["name"]] = PairSkim(*lists[k], np.load(folder / e["file"], mmap_mode="r"))
+            pairs[e["name"]] = PairSkim(*lists[k], np.load(folder / e["file"], mmap_mode="r"), times.get(e["name"]))
         return cls(np.load(folder / "zones.npy"), np.load(folder / "large_zones.npy"), pairs)
 
 
@@ -275,6 +284,9 @@ class TwoZoneSkims(Skims):
 
     def periods(self) -> list[str]:
         return self.large.periods()
+
+    def has(self, name: str, period: str) -> bool:
+        return name in self.small.pairs or self.large.has(name, period)
 
     def matrix(self, name: str, period: str) -> np.ndarray:
         raise DataError(

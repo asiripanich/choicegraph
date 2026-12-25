@@ -65,6 +65,18 @@ def test_input_files_and_a_skim_store_that_are_not_there_are_notes(tmp_path):
     assert any(f"{tmp_path}/households.csv (households)" in n for n in elsewhere.notes)
 
 
+def test_each_store_of_a_list_that_is_not_there_is_named_with_its_own_files(tmp_path):
+    city = copy_city(tmp_path / "city")
+    skims = "skims: [skims.omx, {store: tolls, omx: [am.omx, pm.omx]}, counted]\n"
+    _edit(city / "project.yaml", "data: data.py:build\n", f"data: data.py:build\n{skims}")
+    (city / "inputs").mkdir(exist_ok=True)
+    (city / "inputs" / "am.omx").touch()
+    first, second, third = [n for n in describe(city).notes if n.startswith("skims:")]
+    assert "neither the store inputs/skims nor inputs/skims.omx is there" in first
+    assert "neither the store inputs/tolls nor inputs/pm.omx is there" in second
+    assert "there is no skim store at inputs/counted yet" in third
+
+
 @pytest.mark.parametrize("skims", ["skims.omx", "../elsewhere/skims.omx"])
 def test_a_skim_file_that_is_not_there_is_named_with_where_it_was_looked_for(tmp_path, skims):
     city = copy_city(tmp_path / "city")

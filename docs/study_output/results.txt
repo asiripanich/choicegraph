@@ -1,0 +1,49 @@
+                               project   90 in 100 runs lie between   moved most by
+person_tours                    19,286   19,260 and 19,294            coef_ivt 84%, fares 6%
+person_trips                    48,411   48,170 and 48,490            coef_ivt 78%, costPerMile 16%
+total_vmt                      237,899   217,000 and 246,000          costPerMile 86%, coef_ivt 13%
+tours_count                     18,847   18,821 and 18,853            coef_ivt 81%, fares 7%
+tours_per_household_count       3.8572   3.8520 and 3.8588            coef_ivt 84%, fares 6%
+trips_count                     47,328   47,090 and 47,400            coef_ivt 75%, costPerMile 18%
+trips_per_household_count        9.682   9.634 and 9.699              coef_ivt 78%, costPerMile 16%
+vmt_per_capita                    18.2   16.6 and 18.8                costPerMile 86%, coef_ivt 13%
+trips_by_mode_count (sum)
+  DRIVEALONEFREE                18,528   17,600 and 18,900            coef_ivt 63%, costPerMile 33%
+  SHARED2FREE                    9,267   8,880 and 9,460              coef_ivt 67%, costPerMile 30%
+  SHARED3FREE                    7,598   7,170 and 7,800              coef_ivt 64%, costPerMile 33%
+  WALK                           5,393   5,240 and 5,810              costPerMile 59%, coef_ivt 38%
+  WALK_LOC                       1,957   1,740 and 2,230              coef_ivt 62%, fares 22%
+  TNC_SINGLE                     1,874   1,830 and 2,030              coef_ivt 54%, costPerMile 42%
+  and 14 more
+trips_by_purpose_count (sum)
+  work                          14,909   14,810 and 14,960            coef_ivt 69%, costPerMile 22%
+  escort                         7,382   7,356 and 7,386              coef_ivt 69%, costPerMile 5%
+  shopping                       5,567   5,550 and 5,577              coef_ivt 91%
+  school                         4,975   4,959 and 4,981              coef_ivt 78%, costPerMile 10%
+  othdiscr                       4,698   4,666 and 4,730              coef_ivt 95%
+  atwork                         3,246   3,211 and 3,255              costPerMile 49%, coef_ivt 15%
+  and 4 more
+more tables: 17 by zone, by hour or by two columns; every table is in ranges/
+7,115 of 12,858 results are the same in every run, and are left out
+
+free_transit beside the base, same draws
+                            project   90 in 100 runs lie between                             moved most by
+person_tours                    -46   -49 and -31                  down in 100 of 100 runs   coef_ivt 28%, fares 24%
+person_trips                   -307   -347 and -252                down in 100 of 100 runs   fares 52%, coef_ivt 18%
+total_vmt                   -10,028   -12,000 and -8,900           down in 100 of 100 runs   fares 71%, coef_ivt 13%
+tours_count                     -46   -49 and -31                  down in 100 of 100 runs   coef_ivt 36%, fares 22%
+tours_per_household_count   -0.0092   -0.0098 and -0.0062          down in 100 of 100 runs   coef_ivt 28%, fares 24%
+trips_count                    -307   -349 and -253                down in 100 of 100 runs   fares 50%, coef_ivt 21%
+trips_per_household_count    -0.061   -0.069 and -0.050            down in 100 of 100 runs   fares 52%, coef_ivt 18%
+vmt_per_capita                -0.77   -0.91 and -0.68              down in 100 of 100 runs   fares 71%, coef_ivt 13%
+trips_by_mode_count (sum)
+  DRIVEALONEFREE             -1,128   -1,290 and -990              down in 100 of 100 runs   fares 70%, costPerMile 24%
+  WALK_LOC                     +833   +730 and +1,010              up in 100 of 100 runs     fares 75%, costPerMile 20%
+  WALK_HVY                     +343   +320 and +440                up in 100 of 100 runs     fares 59%, costPerMile 29%
+  WALK                         -346   -420 and -290                down in 100 of 100 runs   fares 40%, costPerMile 31%
+  SHARED2FREE                  -322   -390 and -290                down in 100 of 100 runs   fares 48%, coef_ivt 14%
+  SHARED3FREE                  -236   -340 and -220                down in 100 of 100 runs   fares 54%, coef_ivt 13%
+  and 14 more
+7,480 of 12,893 results do not change in any run, and are left out
+
+the results as a page: runs/fares_and_fuel/report.html

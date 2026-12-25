@@ -1,10 +1,10 @@
-"""`parameters:`: which coefficients may change (core.estimation.parameters), read the same for calibration and estimation."""
+"""`parameters:`: which coefficients may change (core.settings.parameters), read the same for calibration and estimation."""
 
 import polars as pl
 import pytest
 
 from choicegraph import SpecError
-from choicegraph.core.estimation import parameters
+from choicegraph.core.settings import parameters
 
 TABLE = pl.DataFrame(
     {
@@ -157,7 +157,7 @@ def test_a_pattern_that_picks_nothing_or_a_cell_in_two_groups_is_an_error():
                 {"rows": {"tour_mode": "b_cost"}, "name": "b"},
                 {"rows": {"tour_mode": "wtp_ivt"}, "name": "b"},
             ],
-            "groups of the same name",
+            "two entries of parameters: make a group called",
         ),
     ]:
         with pytest.raises(SpecError, match=problem):

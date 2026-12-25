@@ -54,9 +54,8 @@ def _inputs_note(root: Path) -> str:
         file = entry.get("file") if isinstance(entry, dict) else None
         if file:
             lines.append(f"- `{file}` fills the table `{table}` (.parquet or .csv)")
-    store, omx, _ = parse_catalog(raw.get("skims"), "project.yaml") or (None, [], None)
-    lines += [f"- `{file}`: the skims, as an OMX file" for file in omx]
-    if store is not None:
+    for store, omx, _ in parse_catalog(raw.get("skims"), "project.yaml"):
+        lines += [f"- `{file}`: the skims, as an OMX file" for file in omx]
         lines.append(f"- `{store}/`: the skim store" + (", made from the OMX file on the first run" if omx else ""))
     lines += [
         "",

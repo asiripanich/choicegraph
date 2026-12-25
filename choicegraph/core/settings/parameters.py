@@ -392,8 +392,13 @@ def groups(
             if hi - lo < 10.0**-DECIMALS:
                 notes.append(f"{entry.where}: {name!r} cannot move: bounds: and keep_sign: leave its cells no room")
             out.append(Group(name, lo, hi, tuple(picked), entry))
-    if len({g.name for g in out}) < len(out):
-        raise SpecError("two parameters: entries make groups of the same name; give each a name:")
+    named: set[str] = set()
+    for group in out:
+        if group.name in named and group.entry is not None:
+            raise SpecError(
+                f"{group.entry.where}: two entries of parameters: make a group called {group.name!r}; give each a name:"
+            )
+        named.add(group.name)
     return out, notes
 
 

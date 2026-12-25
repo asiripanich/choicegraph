@@ -790,11 +790,14 @@ class SkimVersionWriter:
     def add(self, name: str, period: str | None, array) -> None:
         if self._ctx.contract is not None:
             self._ctx.contract.write_skim(name)
+        scaling = self._ctx.project.decl.scaling
+        if scaling is not None and (problems := scaling.written([name], self._ctx.step.label)):
+            raise SpecError(problems[0])  # lint says so before a run; a project opened in Python is not linted
         state = self._ctx.project._loop
         if state is not None and period is not None:  # how far this skim moved, for the loop's summary
             skims = self._ctx.project.world.current_skims()
             now = None if skims is None else skims.whole
-            if now is not None and name in now.names() and period in now.periods():
+            if now is not None and now.has(name, period):
                 moved = np.abs(np.asarray(array, np.float64) - now.matrix(name, period))
                 if moved.size:
                     state.skim_change = max(state.skim_change or 0.0, float(np.nanmax(moved)))
@@ -851,6 +854,10 @@ class DeclaredSkims:
     def block(self, name: str, period: str, orig, dest=None) -> np.ndarray:
         self._check(name)
         return self._s.block(name, period, orig, dest)
+
+    def has(self, name: str, period: str) -> bool:
+        self._check(name)
+        return self._s.has(name, period)
 
     def matrix(self, name: str, period: str) -> np.ndarray:
         self._check(name)

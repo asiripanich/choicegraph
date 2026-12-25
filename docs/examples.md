@@ -8,6 +8,7 @@ then `uv sync`), because the example folders are not in the pip package.
 |---|---|---|
 | [`mtc_region`](#mtc_region) | the MTC models with a road assignment loop on the whole Bay Area, 50,000 households | [Run the MTC loop example](mtc-loop.md) |
 | [`mtc_small`](#mtc_small) | the same loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
+| [`mtc_estimation`](#mtc_estimation) | the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example | [Estimation](estimation.md) |
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
 
 To start a project of your own, not run an example, use a starter:
@@ -26,7 +27,8 @@ roads, go back to the models until under 1% of the car trips move. The project `
 assignment's settings), `packages/aequilibrae/models/classes.yaml` (the classes of traffic, and under `transit:` the
 transit riders: the skims each writes, and the lines each is assigned to after the loop). The folder's
 `README.md` lists every difference from the starter. `scenarios/dearer_driving.yaml` is a
-[scenario](scenarios.md) of it: `--scenario dearer_driving` runs it with driving at 25 cents a mile. The traffic is
+[scenario](scenarios.md) of it: `--scenario dearer_driving` runs it with driving at 25 cents a mile. `studies/fares_and_fuel.yaml` is a [study](studies.md) of
+it. The traffic is
 scaled up by 120 to load the sample's roads, so the run shows that the parts fit and says nothing about San Francisco.
 
 **How to run it.**
@@ -76,6 +78,37 @@ $ uv run choicegraph run WORK/project --out WORK/run
 four passes (4.48%, 1.11% and 0.67% of car trips moved after passes 2, 3 and 4) in 254 seconds, with a 3.5 GB
 peak by the run's own count. The first run also compiles the kernels and converts the skims into a 3.0 GB store, which
 later runs share: 316 seconds. Nothing larger than 50,000 households has been run with the loop.
+
+## mtc_estimation
+
+**What it shows.** [Estimation](estimation.md) from a survey's own files: 2,000 households of San Francisco (190 zones) with
+5,778 tours and 14,352 trips. It is the survey of ActivitySim's estimation example, so the answers can be set beside
+the ones ActivitySim publishes. ActivitySim made it with a model run.
+
+**What to look at.** `survey/` is what a survey of your own would need: `project.yaml` (its files and links), `adapters.py`
+(the columns that a run works out as it goes) and `packages/activitysim/package.yaml` (the one step the models need first).
+`estimations/` has three: `modes`, `destinations` and `frequencies`. The folder's `README.md` compares the results with ActivitySim's.
+
+**How to run it.**
+
+```console
+$ uv run python examples/mtc_estimation/build.py WORK
+$ uv run choicegraph estimate modes WORK/project
+$ uv run choicegraph estimate destinations WORK/project
+$ uv run choicegraph estimate frequencies WORK/project
+```
+
+`WORK` is a folder of your choosing. `build.py` downloads 97 MB into it, imports ActivitySim's configs as `WORK/project`
+and puts the survey beside it.
+
+**Expected output.** The three take 18, 10 and 4 seconds on 4 cores. The first one's last model:
+
+```text
+trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers
+  log-likelihood -10,420.8 now, -8,144.9 fitted; 8 steps, 3.3 s
+```
+
+`WORK/project/runs/modes/estimation/report.md` has each coefficient and the share of each mode before and after.
 
 ## own_code
 

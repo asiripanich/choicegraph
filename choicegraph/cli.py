@@ -14,6 +14,7 @@ choicegraph list                                       # the saved runs of the p
 choicegraph estimate mode_2023                         # fit coefficients to what a survey's people chose
 choicegraph trace   tours.tour_mode                    # the steps that write and read a column
 choicegraph explain base tour_mode_choice --where household=72220
+choicegraph explain runs/base tour_mode_choice --what-if parking=2   # who switches, with the same random draws
 choicegraph explain runs/base tour_mode_choice --shares
 choicegraph explain runs/base tour_mode_choice --shares --analytic   # against the model's probabilities
 choicegraph coefficients examples/mtc_small/packages/activitysim/models/auto_ownership.yaml coef_asc
@@ -29,6 +30,7 @@ import gc
 import json
 import os
 import shlex
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -39,9 +41,11 @@ import polars as pl
 from . import __version__, schema
 from ._near import near
 from .core import agent_skills, compare, new, own_files, status
+from .core.calibration import calibrate
+from .core.calibration.solve import reason_text
 from .core.choices.models import overlay_constants
 from .core.estimation import estimate, estimation
-from .core.launch import NotRun, RunRequest, execute, option_pairs, package_list, say_extends, say_local
+from .core.launch import NotRun, RunRequest, Saved, execute, option_pairs, package_list, say_extends, say_local
 from .core.lint import render, trace
 from .core.lint.graph import describe
 from .core.lint.problems import Problem
@@ -51,17 +55,20 @@ from .core.packages.phases import PHASES
 from .core.parallel import budget
 from .core.parallel.block_plan import make_plan
 from .core.project import Project
-from .core.saved import runs, seeds, why
+from .core.reporting import colour
+from .core.saved import runs, seeds, why, why_words
 from .core.saved.warm import base_name
-from .core.settings import extends
+from .core.settings import calibration, extends
 from .core.settings.options import check as check_options
 from .core.settings.project_decl import ProjectDecl
 from .core.side_by_side import run_each
+from .core.tables import targets
 from .core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
 from .engine import compile_model
 from .errors import ChoicegraphError, DataError, SpecError
 from .kernels import cache
 from .machine import cores, interrupt, limits
+from .machine.memory import memory
 from .spec_files import load_spec
 
 CORES_HELP = (
@@ -160,7 +167,8 @@ def add_compare(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--base",
         metavar="RUN",
-        help="the run to compare it with (default: the run of its flow without a scenario, base)",
+        help="the run to compare it with (default: the one that run --base gave, else the run of its flow without a "
+        "scenario, base)",
     )
     p.add_argument(
         "--anyway",
@@ -184,7 +192,7 @@ def cmd_compare(args) -> int:
         run = seeds.folder_of(home, seeds.read(home)["seeds"][0]) if seeds.is_seeds(home) else scenario
         meta = runs.read(run)
         decl = ProjectDecl.load(runs.project_of(run, meta), flow=meta.get("flow"))
-        base = home.parent / base_name(decl)
+        base = decl.root / meta["base_run"] if meta.get("base_run") else home.parent / base_name(decl)
         if not any((base / marker).exists() for marker in runs.MARKERS):
             raise SpecError(f"there is no base run at {base} to compare {scenario.name} with: run it, or give --base")
     result = compare.compare(scenario, base, anyway=args.anyway)
@@ -218,6 +226,112 @@ def cmd_list(args) -> int:
         print(f"{root}: no runs yet (choicegraph run {root} saves one to {runs.run_folder(root, None)})")
         return 0
     print(runs.format_runs(rows))
+    return 0
+
+
+def add_calibrate(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "calibrate",
+        help="move coefficients until summaries meet their targets: calibrate NAME reads "
+        "calibrations/NAME/calibration.yaml",
+    )
+    p.add_argument("calibration", metavar="NAME", help="a folder of calibrations/, which holds calibration.yaml")
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _data_flags(p)
+    p.add_argument("--passes", type=int, metavar="N", help="runs from the checkpoint at most (default: the file's)")
+    p.add_argument("--name", help="the run's name: saved to runs/NAME (default: the calibration's name)")
+    p.add_argument(
+        "--accept",
+        action="store_true",
+        help="run nothing: make the coefficients the calibration found the project's own, cell by cell, and "
+        "take its scenario away",
+    )
+    p.add_argument("--cores", metavar="N", help=CORES_HELP)
+    p.set_defaults(fn=cmd_calibrate, flow=None)
+
+
+def cmd_calibrate(args) -> int:
+    """`choicegraph calibrate NAME`: move the coefficient rows a calibration file names until its targets are
+    met, and keep the result as the scenario of its name (core.calibration.calibrate)."""
+    # a mistake in what is asked is refused (exit code 2, said on stderr, as every command's: main)
+    cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
+    decl = ProjectDecl.load(args.project, flow=cal.flow)
+    name = args.name or cal.name
+    if args.accept:
+        for line in calibrate.accept(decl, cal, runs.run_folder(decl.root, name)):
+            print(line)
+        return 0
+    options = option_pairs(args.option, "--option")
+    # everything the files say is checked first: a mistake in one leaves the earlier calibration's result as it is
+    calibration.free_scenario(decl.root, cal.name)
+    graph = describe(args.project, None, options, flow=cal.flow)
+    problems: list = graph.problems
+    if not problems:
+        light = Project(decl, None, options, build=False)
+        light.graph = graph
+        problems = calibrate.problems(light, cal)[1]
+    if problems:
+        raise NotRun("lint found problems, so nothing was run:", problems)
+    saved = Saved(RunRequest(project=args.project, name=name, flow=cal.flow, options=options), decl)
+    try:  # the run this one replaces is set aside; a run of the name that is still going is refused
+        saved.begin()
+    except BaseException:
+        saved.end("failed")  # puts the run it was to replace back
+        raise
+    # the last result stays until this one is done: put back if this run is stopped or fails
+    previous = calibrate.Previous.keep(decl.root, cal.name, saved)
+    if previous.recovered:
+        print(f"the scenario of calibration {cal.name}, left aside by a run that was killed, was put back first")
+    assert saved.folder is not None
+    shutil.rmtree(saved.folder / calibrate.FOLDER, ignore_errors=True)  # an earlier calibration's, now replaced
+    work = saved.folder / calibrate.FOLDER / "work"
+    t = time.perf_counter()
+    try:
+        result = calibrate.run(decl, cal, work, passes=args.passes, run_id=name, into=saved.folder, **options)
+        project = result.project
+        project.name = saved.name
+        shutil.rmtree(saved.folder / runs.CONFIG, ignore_errors=True)  # save writes the calibrated project's own
+        project._save_over(saved.folder)
+        out = calibrate.write(result, saved.folder)
+        if not project.plan.loops:  # a loop's road times are files of the pass that made them: kept with it
+            shutil.rmtree(work, ignore_errors=True)
+        inside = int((abs(result.after - result.target) <= result.tolerance).sum())
+        print(
+            f"done in {time.perf_counter() - t:.1f} s after {len(result.passes)} passes: {inside} of "
+            f"{result.target.size} target rows inside ({reason_text(result.reason)})"
+        )
+        for shift, value in zip(result.plan.shifts, result.x):
+            at_limit = " (at its limit)" if value <= shift.lo + 1e-9 or value >= shift.hi - 1e-9 else ""
+            print(f"  {shift.name}: {value:+.4f}{at_limit}")
+        print(f"saved the calibrated run to {saved.folder}; what the calibration did is in {out / 'report.html'}")
+        drawn = targets.lines_of(saved.folder)
+        if drawn:
+            print("as the saved run drew them (a drawn value differs from its expected one by drawing noise):")
+        for text in drawn:
+            print(f"  targets: {text}")
+        if result.scenario is not None:
+            where = result.scenario.relative_to(decl.root)
+            print(
+                f"the shifts are the scenario {cal.name} ({where}): `choicegraph run --scenario {cal.name}` runs "
+                f"them, `choicegraph calibrate {cal.name} --accept` makes them the project's own"
+            )
+        else:
+            print("no coefficient moved, so no scenario was written")
+        saved.end("finished", peak=memory().peak)
+        previous.drop()
+    except BaseException as exc:
+        try:
+            saved.over(exc)
+        finally:
+            saved.close()
+            kept = previous.kept
+            previous.restore()
+            if kept:
+                print(f"the last result of calibration {cal.name} is put back as it was", flush=True)
+        return 1
+    finally:
+        saved.close()
     return 0
 
 
@@ -379,7 +493,7 @@ def add_status(commands: argparse._SubParsersAction) -> None:
     )
     p.add_argument(
         "--scenario",
-        metavar="NAME",
+        metavar="NAME|FILE",
         help="the scenario to compare the run with (default: the scenario the run ran, if any)",
     )
     p.add_argument("--json", action="store_true", help="print the stale steps as JSON")
@@ -410,8 +524,16 @@ def add_lint(commands: argparse._SubParsersAction) -> None:
     p.add_argument("--flow", help="the flow of run: to check, by name (default: the first one in project.yaml)")
     p.add_argument(
         "--scenario",
+        metavar="NAME|FILE",
+        help="check the project with scenarios/NAME.yaml, or the scenario file FILE (.yaml), applied, and the coefficient "
+        "rows it changes",
+    )
+    p.add_argument(
+        "--calibration",
         metavar="NAME",
-        help="check the project with scenarios/NAME.yaml applied, and the coefficient rows it changes",
+        help="also check calibrations/NAME/calibration.yaml and say what it would do: its shifts, where a pass starts "
+        "and stops, and the models each target is worked out from. Writes calibrations/NAME/parameters.csv, every "
+        "cell that may move with its file, value, bounds, group and the targets it is linked to",
     )
     p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
     _data_flags(p)
@@ -482,6 +604,8 @@ def cmd_lint(args) -> int:
             if f != decl.flow
         }
     )
+    if not g.problems and not any(others.values()) and args.calibration:
+        g.problems += [Problem(p) for p in _lint_calibration(args, g)]
     if not g.problems and not any(others.values()):
         print(
             f"{g.name}: no problems in {len(g.packages)} package{'s' if len(g.packages) != 1 else ''} and "
@@ -526,6 +650,31 @@ def _say_problems(found) -> int:
     for p in found.problems:
         print(f"  - {p}")
     return 1
+
+
+def _lint_calibration(args, g) -> list[str]:
+    """`lint --calibration NAME`: what the calibration would do, said, and the problems that would stop it."""
+    try:
+        cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
+        decl = ProjectDecl.load(args.project, flow=cal.flow or args.flow)
+        light = Project(decl, package_list(args.packages), option_pairs(args.option, "--option"), build=False)
+    except SpecError as exc:
+        return [str(exc)]
+    if cal.flow == args.flow or cal.flow is None:
+        light.graph = g
+    found, problems = calibrate.problems(light, cal)
+    if found is None:
+        return problems
+    for line in calibrate.describe(light, found):
+        print(f"{cal.label}: {line}")
+    table = calibration.table(found.shifts, calibrate.file_of(light, found), found.linked, found.link_shown)
+    for line in calibration.table_lines(found.shifts, found.linked, found.link_shown):
+        print(f"  {line}")
+    out = decl.root / calibration.FOLDER / cal.name / "parameters.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    table.write_csv(out)
+    print(f"{cal.label}: the {table.height} cells that may move are listed in {out.relative_to(decl.root)}")
+    return []
 
 
 def _lint_blocks(args, g) -> int:
@@ -612,7 +761,9 @@ def add_config(commands: argparse._SubParsersAction) -> None:
     p.add_argument("--option", action="append", help="option, name=value, as a run would be given it (repeatable)")
     _data_flags(p)
     p.add_argument(
-        "--scenario", metavar="NAME", help="show the project with scenarios/NAME.yaml applied, as its run would see it"
+        "--scenario",
+        metavar="NAME|FILE",
+        help="show the project with scenarios/NAME.yaml, or the scenario file FILE (.yaml), applied, as its run would see it",
     )
     p.set_defaults(fn=cmd_config)
 
@@ -733,9 +884,10 @@ def add_run(commands: argparse._SubParsersAction) -> None:
     )
     p.add_argument(
         "--scenario",
-        metavar="NAME",
-        help="run the project with scenarios/NAME.yaml applied: the constants, coefficient rows, inputs, skims and "
-        "options it changes. The run is saved to runs/NAME unless --name is given, and keeps the base's seed",
+        metavar="NAME|FILE",
+        help="run the project with scenarios/NAME.yaml applied, or with the scenario file FILE, a path that ends in .yaml: "
+        "the constants, coefficient rows, inputs, skims and options it changes. The run is saved to runs/NAME (the "
+        "file's name without .yaml) unless --name is given, and keeps the base's seed",
     )
     p.add_argument(
         "--seed", type=int, metavar="K", help="the seed of the random draws, instead of project.yaml's seed:"
@@ -753,6 +905,12 @@ def add_run(commands: argparse._SubParsersAction) -> None:
         action="store_true",
         help="start a scenario's loop from the project's skims and its shadow prices afresh, as the base run did, "
         "instead of from the base run's final road times and prices",
+    )
+    p.add_argument(
+        "--base",
+        metavar="RUN",
+        help="the base run whose final road times and shadow prices a scenario starts from: a run's name or its folder "
+        "(default: the run of its flow without a scenario, base). compare then puts the run beside that one",
     )
     p.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
     _data_flags(p)
@@ -865,11 +1023,65 @@ def cmd_run(args) -> int:
         raise NotRun("--seeds cannot go with --from: a checkpoint carries on with the seed its run had")
     if args.project:
         _say_skills(args.project)
-    if args.seeds is not None or (args.scenario and "," in args.scenario):
+    several = args.scenario and "," in args.scenario and not Path(args.scenario).is_file()  # a path may hold a comma
+    if args.seeds is not None or several:
         return run_each(args)
     if args.at_once is not None:
         raise NotRun("--at-once goes with --seeds or several scenarios (--workers N runs one run on N processes)")
     return 0 if execute(request).error is None else 1
+
+
+def add_study(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "study",
+        help="run the project many times with uncertain numbers drawn, and say how far its results can move and why",
+        description="Run studies/NAME.yaml: the project as it is, then again with each draw of the numbers the file says "
+        "are uncertain, and the same for its scenarios. Prints the range of the main results and the input that moves "
+        "each most; every result is in runs/NAME/ (report.html, ranges/, effects.csv). Stopped, or given more --runs, "
+        "the same command carries on from the runs that are there.",
+    )
+    p.add_argument("study", nargs="?", metavar="NAME", help="the study: studies/NAME.yaml (left out: list them)")
+    p.add_argument("project", nargs="?", help="the project folder (default: the project this folder is in)")
+    p.add_argument("--runs", type=int, metavar="N", help="how many draws to make, instead of the file's runs:")
+    p.add_argument(
+        "--plan",
+        action="store_true",
+        help="check the study and say what varies, by how much and how many runs that takes; run nothing",
+    )
+    p.add_argument(
+        "--again",
+        action="store_true",
+        help="make every run again, also those that are there: needed once the project or the ranges have changed. Leave it "
+        "out to carry on a study that stopped",
+    )
+    p.add_argument("--flow", help="the flow of run: to run, by name (default: the first one in project.yaml)")
+    _data_flags(p)
+    p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    p.add_argument(
+        "--at-once",
+        type=int,
+        metavar="N",
+        help="how many runs go at the same time. Default: as many as the memory (--memory) and the cores allow",
+    )
+    p.add_argument(
+        "--memory",
+        metavar="GB|PERCENT",
+        help="the memory all the runs may use together, as for choicegraph run. Default: local.yaml's memory:, else the "
+        "memory available",
+    )
+    p.add_argument("--cores", metavar="N", help=CORES_HELP)
+    p.set_defaults(fn=cmd_study)
+
+
+def cmd_study(args) -> int:
+    from .core.study import format_studies, run_study
+
+    if args.study is None:
+        print("\n".join(format_studies(args.project, args.flow)))
+        return 0
+    if args.at_once is not None and args.at_once < 1:
+        raise NotRun("--at-once is at least 1")
+    return run_study(args)
 
 
 def add_explain(commands: argparse._SubParsersAction) -> None:
@@ -879,6 +1091,15 @@ def add_explain(commands: argparse._SubParsersAction) -> None:
     p.add_argument("--where", action="append", help="filter, e.g. chosen_zone=412 or option=bus (repeatable)")
     p.add_argument("--top", type=int, default=3, help="how many reasons to name for and against (default 3)")
     p.add_argument("--detail", action="store_true", help="a table of every term, side by side with the best rivals")
+    p.add_argument(
+        "--what-if",
+        action="append",
+        nargs="?",
+        const="",
+        metavar="PART=TIMES",
+        help="what would have changed the choices, with the same random draws: every part of the utility by itself, or "
+        "one that counts so many times as much, e.g. --what-if parking=2 (repeatable)",
+    )
     p.add_argument("--shares", action="store_true", help="print shares by option instead")
     p.add_argument(
         "--analytic",
@@ -894,6 +1115,9 @@ def cmd_explain(args) -> int:
     project = Project.load(run)
     if (args.analytic or args.by) and not args.shares:
         raise SpecError("--analytic and --by go with --shares")
+    if args.what_if and (args.shares or args.detail):
+        raise SpecError(f"--what-if is an answer of its own, without --{'shares' if args.shares else 'detail'}")
+    change = option_pairs([item for item in args.what_if or () if item], "--what-if")
     if args.analytic and args.where:
         raise SpecError(
             "--analytic computes utilities for every chooser the run logged; group them with --by instead of --where"
@@ -916,14 +1140,13 @@ def cmd_explain(args) -> int:
             raise SpecError(f"cannot compare: {str(exc.args[0] if exc.args else exc).splitlines()[0]}") from exc
         for note in call.warnings:
             print(f"note: {note}", file=sys.stderr)
-        with pl.Config(tbl_rows=-1):
-            print(table)
+        colour.show(why_words.against_the_model(table))
         return 0
     if args.shares:
-        with pl.Config(tbl_rows=-1):  # every option, however many
-            print(q.shares())
+        colour.show(why_words.shares(project.log._names(args.model), q.shares()))
         return 0
-    print(why.explain(project, args.model, args.top, args.detail, **{k: v for k, v in filters.items() if k != "model"}))
+    where = {k: v for k, v in filters.items() if k != "model"}
+    colour.show(why.explain(project, args.model, args.top, args.detail, change or bool(args.what_if), **where).marked)
     return 0
 
 
@@ -1091,6 +1314,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_config,
         add_list,
         add_compare,
+        add_calibrate,
         add_new,
         add_copy,
         add_import,
@@ -1098,6 +1322,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_status,
         add_compile,
         add_run,
+        add_study,
         add_explain,
         add_coefficients,
         add_spec,

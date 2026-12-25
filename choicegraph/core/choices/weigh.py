@@ -40,6 +40,22 @@ class Weighed:
         return cls(choosers, places, parts, shares)
 
 
+def draw_again(
+    b: BoundModel, logged: pl.DataFrame, took: np.ndarray, stream: StepStream
+) -> tuple[np.ndarray, np.ndarray]:
+    """The random draws of a run with explicit error terms, one for each chooser and alternative, and whether they are the
+    run's: whether the logged choice wins by the logged margin. logged: a row for each chooser of `b`; took: its choice."""
+    keys = alt_keys(b.alt_ids if b.spec.alternatives_from else b.alt_names)
+    draws = error_terms(b.ids.astype(np.int64), keys, stream, b._nest_keys())
+    U = b.utilities()
+    total = np.where(np.isfinite(U), U + draws, -np.inf)
+    rows, best = np.arange(b.n), total.argmax(axis=1)
+    won_by = total[rows, best] - np.where(np.arange(b.J) == best[:, None], -np.inf, total).max(axis=1, initial=-np.inf)
+    margin = logged["margin"].fill_null(np.nan).to_numpy()
+    with np.errstate(invalid="ignore"):  # inf - inf: the only option it had
+        return draws, took[rows, best] & ((won_by == margin) | (np.abs(won_by - margin) < SAME_MARGIN))
+
+
 def weigh(
     b: BoundModel,
     asked: pl.DataFrame,
@@ -76,15 +92,7 @@ def weigh(
     at = np.stack(cols, axis=1)
     draws, same = None, np.zeros(b.n, dtype=bool)
     if stream is not None:
-        draws = error_terms(
-            ids, alt_keys(b.alt_ids if b.spec.alternatives_from else b.alt_names), stream, b._nest_keys()
-        )
-        total = np.where(has, U + draws, -np.inf)
-        best = total.argmax(axis=1)
-        second = np.where(np.arange(b.J) == best[:, None], -np.inf, total).max(axis=1, initial=-np.inf)
-        margin = logged["margin"].fill_null(np.nan).to_numpy()
-        won_by = total[rows, best] - second
-        same = took[rows, best] & ((won_by == margin) | (np.abs(won_by - margin) < SAME_MARGIN))
+        draws, same = draw_again(b, logged, took, stream)
     ask = logged["option"].is_not_null()
     choosers = pl.DataFrame(
         {

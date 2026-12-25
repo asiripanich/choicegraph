@@ -1,0 +1,17 @@
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --shares --analytic --by tour_type</span>
+  <span class="cg-t-quiet">tour_type  option</span>            <span class="cg-t-quiet">expected</span>     <span class="cg-t-quiet">took it</span>      <span class="cg-t-quiet">z</span>
+
+  eatout     BIKE                  1.2%        <span class="cg-t-taken">1.2%</span>   <span class="cg-t-quiet">-0.3</span>
+  eatout     DRIVEALONEFREE         31%         <span class="cg-t-taken">31%</span>   <span class="cg-t-quiet">+0.6</span>
+  eatout     DRIVEALONEPAY       0.022%      <span class="cg-t-taken">0.025%</span>   <span class="cg-t-quiet">+0.3</span>
+  eatout     DRIVE_COM           0.026%      <span class="cg-t-taken">0.051%</span>   <span class="cg-t-quiet">+1.4</span>
+  eatout     DRIVE_EXP             0.1%       <span class="cg-t-taken">0.13%</span>   <span class="cg-t-quiet">+0.9</span>
+  eatout     DRIVE_HVY            0.54%       <span class="cg-t-taken">0.42%</span>   <span class="cg-t-quiet">-1.8</span>
+  eatout     DRIVE_LOC            0.07%      <span class="cg-t-taken">0.076%</span>   <span class="cg-t-quiet">+0.2</span>
+  eatout     DRIVE_LRF             0.1%       <span class="cg-t-taken">0.13%</span>   <span class="cg-t-quiet">+0.9</span>
+  eatout     SHARED2FREE            25%         <span class="cg-t-taken">26%</span>   <span class="cg-t-quiet">+0.9</span>
+  eatout     SHARED2PAY          0.019%      <span class="cg-t-taken">0.013%</span>   <span class="cg-t-quiet">-0.5</span>
+  ...
+
+<span class="cg-t-quiet">z is how far the run&#x27;s draws are from the model&#x27;s chances. Beyond 3 either way: 0 of 158.</span>
+</pre></div></div>

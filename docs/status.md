@@ -3,8 +3,8 @@
 In v0.1.0 every ActivitySim 1.6 model of prototype_mtc runs, matches ActivitySim
 statistically, and runs about 7 times faster than ActivitySim with sharrow (6.7 times on 1 core and 6.9 on 4 cores, on 100,000 households). The models alone have run on the whole MTC
 region (2.9 million households) in 6 minutes on 8 cores, and inside 12 GB when run in blocks. Several scenarios
-run side by side on one machine when they fit in memory. What is left before the platform meets its goal is the whole
-region with the road assignment loop.
+run side by side on one machine when they fit in memory. The whole region with the road assignment loop takes 76 minutes and 6.5 GB on
+4 cores, and [a page](bay-area-counts.md) sets its roads beside the traffic counts of 2015.
 
 ## Works
 
@@ -22,14 +22,20 @@ region with the road assignment loop.
   the lines each pass (buses on the congested roads), and transit riders are assigned to the lines after the
   loop. Fares and drive to transit skims stay the input ones.
 - **Full region, models only.** 2.9 million households, measured on a Mac (below).
+- **Full region with the loop.** 2.9 million households until the car trips settle, in three passes, on a cloud machine with 4 cores
+  and 16 GB ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region)).
+- **Beside real traffic.** Trucks, traffic from outside the region and ride hail join the roads, and
+  [the Bay Area page](bay-area-counts.md) puts the run beside 953 counted road links. The models are not fitted to the region yet.
 - **A run in a fixed amount of memory.** `--memory 16` runs households in blocks, and `--workers N` runs N at
   once ([workers, memory and chunks](workers-memory-chunks.md)).
 - **Skims shared across runs.** The [skim store](skims.md) keeps one copy in RAM for every run on a machine.
 - **Scenarios.** [`run --scenario NAME`](scenarios.md) runs `scenarios/NAME.yaml` (constants, coefficient rows,
   inputs, skims, options) with the base's seed. Several run at once when they fit in memory, and a loop starts
   from the base run's road times. `compare NAME` puts its summaries, trips, VMT, VHT, time and memory beside
-  the base's. `--seeds N` runs each with N seeds, and `compare` gives the range of each change. Draws of the
-  coefficients themselves come later.
+  the base's. `--seeds N` runs each with N seeds, and `compare` gives the range of each change.
+- **Studies of uncertainty.** [`choicegraph study`](studies.md) runs a project many times with uncertain constants, skims,
+  coefficients and options drawn, and says how far each result can move and what moves it most. Each input is drawn by
+  itself: draws from the covariance of estimated coefficients come later.
 - **Changed coefficients.** `coefficients:` in project.yaml or a scenario changes rows of a model's CSV without
   copying it ([how](concepts/packages.md#changing-a-few-coefficients)).
 - **`inputs:` in project.yaml.** Which file fills which table, with Python only as a per-table adapter
@@ -37,9 +43,10 @@ region with the road assignment loop.
 - **Named constants** (`constants.yaml`, `c.name`). Numbers and tables of numbers, read in specs and formulas,
   never in a kernel ([constants](models/inputs.md#constants)). The importer keeps an ActivitySim model yaml's
   numbers named, and the starters read theirs as `c.name`.
-- **Ask why.** [`explain`](concepts/choice-log.md#explain) says in plain sentences why a choice of any saved run was made, beside its
-  best rival, or in a table with `--detail`. Joint tour participation and trip destination need reasons kept
-  during the run, and CDAP [keeps none](concepts/choice-log.md#what-explain-cannot-say).
+- **Ask why.** [`explain`](explain.md) says in plain sentences why a choice of any saved run was made, beside its
+  best rival, or in a table with `--detail`, and [`--what-if`](explain.md#what-would-have-changed-it) what would
+  have changed it. Joint tour participation and trip destination need reasons kept
+  during the run, and CDAP [keeps none](explain.md#what-explain-cannot-say).
 - **Start a run from Python.** [`choicegraph.run(folder)`](mtc-loop.md#the-same-in-python) does what
   `choicegraph run` does.
 - **Call one model.** [`cg.model(name)`](models/call.md) computes one model's utilities on a saved run, and
@@ -51,6 +58,11 @@ region with the road assignment loop.
   preprocessor row of ActivitySim 1.6's prototype_mtc, prototype_arc, prototype_mwcog and placeholder_psrc (two
   zones). MTC and PSRC run every step as imported, ARC and MWCOG after two edits each that the report names
   ([which examples import](import-activitysim.md#which-activitysim-examples-import)).
+- **Targets.** The values a [summary](models/summaries.md#targets) should have. Every run says how many are
+  inside their tolerance.
+- **Calibration.** [`choicegraph calibrate NAME`](calibration.md) moves coefficients of several models together
+  until the targets are met, and keeps the result as a scenario. No calibration to counts or vehicle distance
+  yet.
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
 
@@ -58,13 +70,11 @@ region with the road assignment loop.
 
 - **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
   to a survey, with their nest scales and size terms, and destinations over every zone or a sample. Models in
-  rounds are not fitted yet, and no real survey has been fitted.
+  rounds are not fitted yet. It is checked on ActivitySim's [example survey](examples.md#mtc_estimation), which a model
+  run made; no real survey has been fitted.
 
 ## Not yet
 
-- **Full region with the loop.** The road assignment loop has run on 50,000 households, not on the whole
-  region.
-- **Targets.** Designed, not built.
 - **The rest of the ActivitySim import.**
   - prototype_mtc_extended: school escorting and disaggregate accessibility run here, but the import does not add
     them, and 59 rows of vehicle type, vehicle allocation, mode choice and scheduling are not converted.

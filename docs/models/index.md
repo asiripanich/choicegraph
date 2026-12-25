@@ -28,8 +28,8 @@ there. A package of your own, such as
 `packages/travel/` above, holds only the models you add or change.
 
 :::{note}
-**Planned:** targets (observed values with their source) are designed, not built. `scenarios/` holds
-[scenarios](../scenarios.md): only what differs from the base.
+Two more folders of a project: `scenarios/` holds [scenarios](../scenarios.md), only what differs from the base, and
+`calibrations/` holds [calibrations](../calibration.md), the targets and the coefficients that may move to meet them.
 :::
 
 ## Where Python is allowed

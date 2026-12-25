@@ -47,7 +47,7 @@ import os
 import shutil
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -68,6 +68,19 @@ ALL = "ALL"
 
 
 # ------------------------------------------------------------------ reading
+def scaled(values: np.ndarray, factor: float) -> np.ndarray:
+    """values times factor in float32, read-only as a store's own arrays are. Each product is worked out in double
+    precision and rounded once, a few cells at a time: 1.0 gives the same bits, and no float64 copy is held. inf, which
+    is no way at all, stays inf also times 0."""
+    out = np.empty(values.shape, np.float32)
+    with np.errstate(invalid="ignore"):  # inf times 0
+        np.multiply(values, factor, out=out, dtype=np.float64, casting="same_kind")
+    if not factor:
+        out[np.isinf(values)] = np.inf
+    out.flags.writeable = False
+    return out
+
+
 class SkimStore(Skims):
     """Lazy, read-only, shareable skims. Drop-in for ``Skims`` in a DataContext.
 
@@ -75,13 +88,18 @@ class SkimStore(Skims):
     time it is asked for; ``lookup()`` then touches only the pages holding the
     requested OD pairs. Every process that opens the same store shares one copy
     in the operating system's page cache.
+
+    ``times`` ({skim: number}) reads every period of a skim times a number. The store's files stay as
+    they are. A coded matrix keeps the shared codes and gets a table of values of its own; a float32
+    matrix becomes a copy in this process's own memory, made when it is first asked for.
     """
 
-    def __init__(self, folder: str | Path, *, prefetch: str = "declared"):
+    def __init__(self, folder: str | Path, *, prefetch: str = "declared", times: Mapping[str, float] | None = None):
         if prefetch not in ("declared", "off"):
             raise DataError(f"prefetch must be 'declared' or 'off', not {prefetch!r}")
         self.folder = Path(folder)
         self.prefetch_mode = prefetch
+        self._times = times or {}
         self._warm: set[tuple[str, str]] = set()
         mf = self.folder / "manifest.json"
         if not mf.exists():
@@ -127,17 +145,29 @@ class SkimStore(Skims):
         key = (name, period) if (name, period) in self._entries else (name, ALL)
         m = self._open.get(key)
         if m is None:
-            e = self._entries.get(key)
-            if e is None:
-                have = sorted(p for n, p in self._entries if n == name)
-                raise DataError(
-                    f"skim {name!r} has no period {period!r}" + (f" (has {have})" if have else " (no such skim)")
-                )
-            m = self._view(e["offset"], np.dtype(e["dtype"]), self.shape)
+            cells = self._cells(name, period)
+            e = self._entries[key]
             if "codes" in e:
-                m = CodedMatrix(m, self._view(e["values_offset"], np.dtype(np.float32), (e["distinct"],)))
+                values = self._view(e["values_offset"], np.dtype(np.float32), (e["distinct"],))
+                m = CodedMatrix(cells, self._as_read(name, values))
+            else:
+                m = self._as_read(name, cells)
             self._open[key] = m
         return m
+
+    def _cells(self, name: str, period: str) -> np.ndarray:
+        """What the data file holds for each cell of a matrix: its float32 value, or its code."""
+        e = self._entries.get((name, period)) or self._entries.get((name, ALL))
+        if e is None:
+            have = sorted(p for n, p in self._entries if n == name)
+            raise DataError(
+                f"skim {name!r} has no period {period!r}" + (f" (has {have})" if have else " (no such skim)")
+            )
+        return self._view(e["offset"], np.dtype(e["dtype"]), self.shape)
+
+    def _as_read(self, name: str, values: np.ndarray) -> np.ndarray:
+        """Values of a skim as the store holds them, times the number the skim is read with."""
+        return scaled(values, self._times[name]) if name in self._times else values
 
     def _view(self, offset: int, dtype: np.dtype, shape: tuple[int, ...]) -> np.ndarray:
         """A read-only array over the data file's map: no read, no copy, no new file handle."""
@@ -162,8 +192,7 @@ class SkimStore(Skims):
         key = (name, period) if (name, period) in self._entries else (name, ALL)
         held = self._transposed
         if key not in held:
-            matrix = self.matrix(*key)  # the error of a skim the store lacks
-            source = matrix.codes if isinstance(matrix, CodedMatrix) else matrix
+            source = self._cells(name, period)  # not times its number: every run on the store shares the file
             path = self.folder / "transposed" / f"{key[0]}__{key[1]}.npy"
             try:
                 if not _newer(path, self._data_path):
@@ -175,7 +204,10 @@ class SkimStore(Skims):
             except OSError:
                 found = np.ascontiguousarray(source.T)
                 found.flags.writeable = False
-            held[key] = CodedMatrix(found, matrix.values) if isinstance(matrix, CodedMatrix) else found
+            whole = self.matrix(*key) if "codes" in self._entries[key] else None  # for its table of values
+            held[key] = (
+                CodedMatrix(found, whole.values) if isinstance(whole, CodedMatrix) else self._as_read(name, found)
+            )
         return held[key]
 
     # -- run planning -----------------------------------------------------
@@ -212,6 +244,9 @@ class SkimStore(Skims):
                 return key
         return None
 
+    def has(self, name: str, period: str) -> bool:
+        return self.serves(name, period) is not None
+
     def warm_keys(self, keys) -> float:
         """warm() for stored (name, period) keys, as a stack hands each layer its own."""
         if self.prefetch_mode == "off":
@@ -230,6 +265,8 @@ class SkimStore(Skims):
         ranges = []
         if keys:
             self._data()  # a released store's file is gone
+        if not self._data_path.exists():
+            return 0.0  # deleted since it was opened, by the save of a run that keeps its results only: the map has it still
         for key in keys:
             e = self._entries[key]
             ranges.append((e["offset"], e["offset"] + int(np.prod(self.shape)) * np.dtype(e["dtype"]).itemsize))
@@ -288,25 +325,37 @@ class SkimStore(Skims):
 
 
 class SkimStack(Skims):
-    """A skim version laid over a base store: each (name, period) reads the version
-    when it holds that matrix, else the base. A loop's assignment writes a version
-    holding only the matrices it changed (CAR_TIME and CAR_DIST, say); walk and
-    transit skims keep coming from the base. Both share one zone system.
+    """A store laid over other skims: each (name, period) reads the store when it holds
+    that matrix, else what lies below. A loop's assignment writes a skim version holding
+    only the matrices it changed (CAR_TIME and CAR_DIST, say) and `skims:` may list
+    several stores; walk and transit skims keep coming from the lowest. All of them
+    share one zone system.
 
     Prefetching goes to the layer that serves each matrix, and each store keeps its
     own record of what it has read, so a new version is read afresh."""
 
-    def __init__(self, base: Skims | None, version: SkimStore):
-        if base is not None and not np.array_equal(np.asarray(base.zone_ids), version.zone_ids):
-            raise DataError(f"skim version {version.folder} has other zone ids than the store it lies over")
-        self.base, self.version = base, version
-        self.layers: list[Skims] = [version] if base is None else [version, base]  # newest first
-        super().__init__(version.zone_ids, {})
+    def __init__(self, below: Skims | None, store: SkimStore):
+        if below is not None and not np.array_equal(np.asarray(below.zone_ids), store.zone_ids):
+            raise DataError(f"the skims in {store.folder} have other zone ids than the skims they lie over")
+        self.upper: list[SkimStore] = [store]  # newest first
+        self.lowest: Skims | None = below
+        if isinstance(below, SkimStack):
+            self.upper, self.lowest = [store, *below.upper], below.lowest
+        super().__init__(store.zone_ids, {})
+
+    @property
+    def layers(self) -> list[Skims]:
+        """Every layer, the newest first."""
+        return [*self.upper, *([] if self.lowest is None else [self.lowest])]
 
     def _layer(self, name: str, period: str) -> Skims:
-        if self.version.serves(name, period) is not None or self.base is None:
-            return self.version
-        return self.base
+        """The layer that answers, or else one whose error says what is missing: a layer with the skim, or the lowest."""
+        layers = self.layers
+        answers = (layer for layer in layers if layer.has(name, period))
+        return next(answers, next((layer for layer in layers if name in layer.names()), layers[-1]))
+
+    def has(self, name: str, period: str) -> bool:
+        return any(layer.has(name, period) for layer in self.layers)
 
     def names(self) -> set[str]:
         return set().union(*(layer.names() for layer in self.layers))
@@ -337,7 +386,7 @@ class SkimStack(Skims):
         return t
 
     def __repr__(self) -> str:
-        return f"SkimStack(version {str(self.version.folder)!r} over {self.base!r})"
+        return f"SkimStack({' over '.join(repr(layer) for layer in self.layers)})"
 
 
 def _map_file(path: Path) -> mmap.mmap:

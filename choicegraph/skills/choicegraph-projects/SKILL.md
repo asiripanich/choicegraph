@@ -15,8 +15,10 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/packages.md`: every key of `project.yaml`, `extends:`, changing one step or a few coefficients, what a run keeps, `package.yaml` and step files.
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
 - `reference/scenarios.md`: write a scenario, run it with several seeds, compare it with the base, warm starts.
+- `reference/studies.md`: how sure a result is: run the project many times with uncertain numbers drawn.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
+- `reference/calibration.md`: targets, `calibrations/NAME/calibration.yaml`, `choicegraph calibrate`, examples and limits.
 - `reference/commands.md`: every `choicegraph` command with its options.
 
 ## Steps
@@ -46,7 +48,8 @@ Read a reference page when you need its rules, not all of them first:
    name replaces it). `choicegraph list PROJECT` shows the saved runs. The files to open are in
    `runs/NAME/outputs/PACKAGE/` (Parquet and CSV; the starter README names them). `choicegraph explain RUN MODEL
    --shares` says how a model's choices split; without `--shares`, and with `--where option=WALK` or `--where
-   key=ID`, it says why, from the saved run (no rerun needed); `--detail` adds a table of every term. Two models need a rerun with
+   key=ID`, it says why, from the saved run (no rerun needed); `--detail` adds a table of every term, and `--what-if` says
+   what would have changed the choices. Two models need a rerun with
    `--option save.reasons=all` first, joint tour participation and trip destination; `cdap`, trip scheduling and vehicle allocation record none.
 7. **After an edit,** `choicegraph status RUN PROJECT` says which steps of a saved run are stale. It loads no
    data. To rerun only the stale steps, the run needs checkpoints from before them: save them in the first run
@@ -106,7 +109,8 @@ says to delete it.
 - **A demand and supply loop** is an entry of `run:` (`- loop: {name, max_iterations, until, steps}`);
   `reference/loops.md` has every key.
 - **What a run keeps** is `save:`, such as `save: {reasons: 1%, checkpoints: all}` (default: neither). `state: false`
-  there saves most of the disk, but that run can't be explained, resumed or loaded again.
+  there keeps the results only (`outputs/`, and shadow prices), which saves most of the disk, but that run can't be explained,
+  resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole.
 - **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a
   project that extends another overrides one value by listing it alone. A
   coefficient is an estimated value; a constant is not. `choicegraph estimate NAME` fits coefficients to a survey
@@ -125,7 +129,8 @@ coefficients: {tour_mode_choice: dearer.csv}   # only the changed rows: name,ind
 ```
 
 It may also hold `inputs:`, `skims:` and `options:`. It cannot change the seed, method, steps, specs or household
-sample: that is another project, which `extends:` the base.
+sample: that is another project, which `extends:` the base. `--scenario`
+also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
 
 1. `choicegraph lint . --scenario NAME`.
 2. Run the base and the scenario with the same sample and the same seeds: `choicegraph run . --seeds 5`, then
@@ -137,7 +142,51 @@ sample: that is another project, which `extends:` the base.
    `runs/NAME/compare/`. It stops when the two runs are of different households or seeds.
 
 A scenario's loop and shadow prices start from those of `runs/base` when that run matches, and the run says so;
-`--cold` starts afresh.
+`--base RUN` names another base run, which `compare` then uses too, and `--cold` starts afresh.
+
+## How sure a result is: a study
+
+When the question is how far a result could be off, or which assumption matters most, don't write many scenarios: write one
+`studies/NAME.yaml` (`reference/studies.md`):
+
+```yaml
+description: how far could transit demand be from our forecast?
+runs: 100
+scenarios: [free_transit]   # optional: run with the same draws, for the range of what it changes
+vary:
+  constants: {costPerMile: {from: -20%, to: +50%}}
+  skims: {"*_FAR": {from: -20%, to: +20%, name: fares}}
+  coefficients: {tour_mode_choice: {coef_ivt: {sd: 10%}}}
+```
+
+1. `choicegraph study NAME --plan` checks it and says how many runs it takes; `choicegraph study NAME --runs 5` tries it.
+2. `choicegraph study NAME` makes the runs. It is a long command: run it in the background, and don't edit the project
+   meanwhile. Stopped, it carries on when it is given again without `--again`; a higher `--runs` adds runs.
+3. Report the range beside the project's own value, and what moves it most. **Never report `moved most by` for a line with a
+   `?`**, and say which numbers were varied: what the study does not vary is not in the range.
+
+Ask the user for the ranges, or say that they are your own guess: they decide the answer.
+
+## A calibration
+
+A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and its target CSVs.
+`targets:` holds each target: a `summary:` written there with `file:` (a CSV beside it with the
+summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
+`models/summaries.yaml` (every run then prints `targets: NAME: N of M target rows inside`).
+`parameters:` names the coefficient cells to move (`rows: {model: "name[index/alt]"}` patterns with
+`*` and `a|b`, or `{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:` (and `link:`, the target
+rows a parameter follows, for `method: log_ratio`; `newton` is the default and needs none). `run: {through: MODEL}`
+says where a pass stops; left out, it stops after the last model a target needs. Check it with
+`choicegraph lint . --calibration NAME` (it writes `calibrations/NAME/parameters.csv`, every parameter
+with its file, value, limits and linked targets), run `choicegraph calibrate NAME`, read
+`runs/NAME/calibration/report.html`. The result is the scenario `NAME`; nothing in the project changes
+until `choicegraph calibrate NAME --accept`, which writes the project's own coefficients CSV, or, for a
+parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under `coefficients:` in
+project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's
+are held to its share. Lint names a target value no model can choose; fix it, as the row is left out of the fit.
+Day pattern (`cdap`) is fitted from each member's own probabilities, the scheduling models round by round, and tours per person or by purpose from their frequency model. A target of two models' choices on the same rows (hours by mode) is worked out from the last, the earlier ones counted as drawn and weighted by their chance; trips per tour cannot be fitted yet. `--accept` takes the scenario's values as they are. A fitted summary must be of the model's own chooser table,
+and a model inside a loop needs `run: {flow: NAME}` naming a flow without the loop
+(`reference/calibration.md`).
 
 ## A big run
 

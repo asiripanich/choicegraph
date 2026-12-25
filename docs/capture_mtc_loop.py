@@ -13,6 +13,7 @@ overwrites its outputs/aequilibrae/links.parquet every pass, so the run is watch
 appears. It also writes run-facts.txt: the run's time, passes and peak memory as the run counted them.
 """
 
+import os
 import re
 import shutil
 import subprocess
@@ -26,6 +27,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 import yaml
+from _coloured import coloured  # beside this file
 
 import choicegraph as cg
 
@@ -73,6 +75,18 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
             real = [str(project) if a == "WORK/project" else "run" if a == "WORK/run" else a for a in args]
             shell(name, "$ choicegraph " + " ".join(args), [sys.executable, "-m", "choicegraph", *real], watch)
 
+        def explain(name: str, *args: str) -> None:
+            """An answer of `explain` in its colours, as the page shows it."""
+            real = [sys.executable, "-m", "choicegraph", "explain", "run", "tour_mode_choice", *args]
+            env = {**os.environ, "FORCE_COLOR": "1", "TERM": "xterm-256color"}
+            lines = subprocess.run(
+                real, cwd=tmp, env=env, stdout=subprocess.PIPE, text=True, check=True
+            ).stdout.splitlines()
+            if name == "explain-analytic":  # one tour type's modes are enough
+                lines = [*lines[:12], "  ...", *lines[-2:]]
+            shown = " ".join(["$ choicegraph explain WORK/run tour_mode_choice", *args])
+            (out / f"{name}.html").write_text(coloured("\n".join([shown, *lines])))
+
         command("lint", "lint", "WORK/project")
         command("run", "run", "WORK/project", "--out", "run", watch=True)
         shown = (out / "run.txt").read_text().splitlines()
@@ -84,19 +98,19 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
         (out / "run-short.txt").write_text("\n".join([*lines[:first], "  ...", *lines[last:]]) + "\n")
         (out / "run.txt").unlink()
         shell("loops", f">>> import choicegraph as cg\n>>> {LOOPS}", [sys.executable, "-c", f"import choicegraph as cg; print({LOOPS.replace('WORK/run', 'run')})"])  # fmt: skip
-        command("explain-shares", "explain", "WORK/run", "tour_mode_choice", "--shares")
-        command("explain-household", "explain", "WORK/run", "tour_mode_choice", "--where", f"household={household}")  # fmt: skip
+        explain("explain-shares", "--shares")
+        explain("explain-household", "--where", f"household={household}")
         saved = cg.load(Path(tmp) / "run")
-        tour = min(saved.log.where(model="tour_mode_choice").where(household=household).frame["key"].to_list())
-        command("explain-tour", "explain", "WORK/run", "tour_mode_choice", "--where", f"key={tour}")
-        command("explain-detail", "explain", "WORK/run", "tour_mode_choice", "--where", f"key={tour}", "--detail")
-        command("explain-model", "explain", "WORK/run", "tour_mode_choice")
-        command("explain-option", "explain", "WORK/run", "tour_mode_choice", "--where", "option=WALK")
-        command("explain-analytic", "explain", "WORK/run", "tour_mode_choice", "--shares", "--analytic", "--by", "tour_type")  # fmt: skip
-        rows = (out / "explain-analytic.txt").read_text().splitlines()
-        (out / "explain-analytic.txt").write_text(
-            "\n".join([*rows[:14], "...", ""])
-        )  # one tour type's modes are enough
+        tours = saved.log.where(model="tour_mode_choice").where(household=household).frame
+        tour = tours.sort("prob")["key"][0]  # the least likely choice has the most to explain
+        explain("explain-tour", "--where", f"key={tour}")
+        explain("explain-detail", "--where", f"key={tour}", "--detail")
+        explain("explain-model")
+        explain("explain-option", "--where", "option=WALK")
+        explain("explain-what-if-tour", "--where", f"key={tour}", "--what-if")
+        explain("explain-what-if", "--where", "option=WALK", "--what-if")
+        explain("explain-parking", "--what-if", "parking=2")
+        explain("explain-analytic", "--shares", "--analytic", "--by", "tour_type")
         (out / "run-folder.txt").write_text(_tree(Path(tmp) / "run", "WORK/run"))
         steps = (Path(tmp) / "run" / "steps.csv").read_text().splitlines()
         (out / "steps.txt").write_text("\n".join(["$ head -5 WORK/run/steps.csv", *steps[:5]]) + "\n")

@@ -9,7 +9,7 @@ The import writes each cell of a coefficients CSV by itself, so this module reco
     held               ActivitySim does not estimate it: constrain T, a number, a segment the term leaves out
 
 and writes `<model>.parameters.yaml`: a `parameters:` entry for each free coefficient that ties its cells (one
-number), and a `fixed:` list of the cells that stay at their value. The block is `core.estimation.parameters`' format, ready for an
+number), and a `fixed:` list of the cells that stay at their value. The block is `core.settings.parameters`' format, ready for an
 estimation to read, and the importer checks that every pattern picks exactly its cells before it writes the file.
 """
 
@@ -21,7 +21,7 @@ from dataclasses import dataclass
 import polars as pl
 import yaml
 
-from ....core.estimation.parameters import groups as pick_groups, parse as parse_parameters
+from ....core.settings.parameters import groups as pick_groups, parse as parse_parameters
 from ....engine import _normalise_coefs
 
 SCHEMA = {"name": pl.String, "index": pl.String, "alt": pl.String, "source": pl.String, "held": pl.Boolean}
@@ -152,7 +152,7 @@ def block(model: str, frame: pl.DataFrame, sources: pl.DataFrame) -> Block:
 
 
 def check(model: str, frame: pl.DataFrame, found: Block) -> list[str]:
-    """What is wrong with a block, read back with core.estimation.parameters against the model's coefficients: a pattern that
+    """What is wrong with a block, read back with core.settings.parameters against the model's coefficients: a pattern that
     picks a cell it should not, or misses one. An empty list when every pattern picks exactly its cells. A model
     whose cells are all plain text (no `*`, `|` or brackets in a name, key or alternative) is not read back: each
     pattern is then its cell written out, and picks no other."""

@@ -41,6 +41,8 @@ import numpy as np
 import polars as pl
 
 from .._near import near
+from ..coef_edit import override, reads_of
+from ..engine import SAMPLE_KEY, CompiledModel
 from ..errors import DataError, SpecError
 from ..kernels.report import collecting
 from ..machine import limits
@@ -75,11 +77,13 @@ from .settings.options import (
 from .settings.project_decl import ProjectDecl, parse_kernels
 from .settings.save import parse_checkpoints
 from .steps.loop import LoopState
+from .steps.step_checks import known
 from .steps.step_context import StepContext, handed
 from .steps.steps import ModelStep, PythonStep
 from .steps.team import ALONE, Carried, Team
 from .tables.matrices import OdMatrices
 from .tables.summaries import Summary, compute_all
+from .tables.targets import against, sample_scale
 from .world.catalog import build_catalog
 from .world.checks import check_inputs, check_needed
 from .world.inputs import SAMPLE_OPTION, adapter, load_inputs
@@ -95,6 +99,38 @@ if TYPE_CHECKING:
     from .world.log import Explanation
 
 KINDS = ("micro", "fractional")
+
+
+def with_rows(project: Project, compiled, rows: dict[Path, tuple[str, pl.DataFrame]]):
+    """A compiled model, and the models it reads the logsum of, with rows changed in memory: what a calibration
+    computes a model call with at other values of its shifts (core.calibration.calibrate). rows: by the package's own
+    coefficients file (`Project._own_file`). The model a destination model draws its sample with keeps its
+    coefficients: the call's sample of zones stays the one it has, with the correction for how it was drawn, so that
+    the same zones are compared at every value."""
+    if not rows:
+        return compiled
+    if not isinstance(compiled, CompiledModel):  # a kind's own model that says how (Kind.marginals)
+        change = getattr(compiled, "with_rows", None)
+        if change is None:
+            return compiled
+
+        def file_rows(path):
+            hit = rows.get(project._own_file(path))
+            return None if hit is None else hit[1]
+
+        return change(lambda part: with_rows(project, part, rows), file_rows)
+    subs = {
+        name: sub if name == SAMPLE_KEY else with_rows(project, sub, rows) for name, sub in compiled.submodels.items()
+    }
+    moved = any(subs[name] is not sub for name, sub in compiled.submodels.items())
+    hit = rows.get(project._own_file(compiled.spec.coefficients)) if compiled.spec.coefficients else None
+    if hit is not None:  # the rows of coefficients it reads: a file read by several models has some it does not
+        mine = hit[1].filter(pl.col("name").is_in(list(reads_of(compiled.declared or compiled.spec))))
+        hit = (hit[0], mine) if mine.height else None
+    if hit is None and not moved:
+        return compiled
+    table = compiled.coefficients if hit is None else override(compiled, hit[1])
+    return compiled.with_coefficients(table, subs if moved else None)
 
 
 class Project:
@@ -151,6 +187,7 @@ class Project:
         self._held = saved_state.Held(self.declarations)  # the columns, windows and chains the steps so far made
         self._saved_from: Path | None = None  # the shadow_prices folder of the run a loaded project was read from
         self._saved_run: Path | None = None  # the folder of the saved run a project was loaded from
+        self._earlier_saves: list[Path] = []  # a block after a loop: the saves before that one, whose choices it lacks
         self._read_back: dict | None = None  # its run.json, when it was loaded to be read, not carried on from
         self._ran: list[str] = []  # the packages run so far, for the summaries
         self._made: dict[str, saved_resume.Made] = {}  # step -> what it was made of when it ran (core.saved.resume)
@@ -166,6 +203,7 @@ class Project:
         self._upto: tuple[int, bool] | None = (
             None  # where run_until stopped: (position in the run plan of the next step, in a loop)
         )
+        self._own_files: dict[Path, Path] | None = None  # own_file, made when first needed
         self._plan_made: RunPlan | None = None  # plan, made when first needed
         self._walking: RunPlan | None = None  # the plan being walked now
         self._heading: str | None = None  # the package the last step run belongs to
@@ -189,7 +227,9 @@ class Project:
         self._option_sources = {
             k: "--option" if k in data_options else decl.option_sources.get(k, "--option") for k in self.options
         }
-        self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
+        if graph is not None:
+            self._leave_out(graph)
+        self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options, decl.scaling)
         if build:
             if team.alone:  # a run of its own, starting: its skims are those of the OMX files as they are now
                 self.world.skim_catalog.refresh()
@@ -243,13 +283,40 @@ class Project:
                 {k: v for k, v in self.options.items() if k in self._data_options},
                 config=self.decl.config,
                 flow=self.decl.flow,
-                scenario=self.decl.scenario.name if self.decl.scenario else None,
+                scenario=self.decl.scenario.ref if self.decl.scenario else None,
             )
+            self._leave_out(self._graph)
         return self._graph
 
     @graph.setter
     def graph(self, graph: "SystemGraph") -> None:
         self._graph, self._step_reads_made = graph, None
+        self._leave_out(graph)
+
+    def _leave_out(self, graph: "SystemGraph") -> None:
+        """Leave out of the packages the summaries of the projects this one extends that the run cannot work out,
+        as lint found (core.lint.graph): a project that runs fewer steps than its parent does not stop for them."""
+        dropped = {p: names for p, names in graph.dropped.items() if p in self.declarations.packages}
+        if not dropped or self.decl.dropped == dropped:
+            return
+        self.decl = replace(self.decl, dropped=dropped)
+        for p, names in dropped.items():
+            self.declarations.packages[p] = self.declarations.packages[p].without(names)
+
+    def _parents_summaries_checked(self) -> None:
+        """Before the summaries are worked out: when a summary of a parent project reads a column that no table
+        declares, describe the project (once) to find whether a step makes it, else leave the summary out."""
+        if self._graph is not None or self.decl.dropped:
+            return
+        decl = self.declarations
+        for name in self._ran or self.packages:
+            pkg = decl.packages.get(name)
+            for s in (pkg.summaries[n] for n in pkg.inherited if n in pkg.summaries) if pkg is not None else ():
+                for t in s.tables() if s.kind == "python" else [str(s.table)]:
+                    wanted = (s.wanted(t) if s.kind == "python" else set(s.columns())) or set()
+                    if t not in decl.entities or not wanted <= known(decl, {}, t):
+                        self.graph  # noqa: B018 - describes, and leaves out what the run cannot work out
+                        return
 
     @property
     def plan(self) -> RunPlan:
@@ -313,6 +380,35 @@ class Project:
                 with at_file(step.target):
                     yield Path(step.target).name, step.load()
 
+    def _own_file(self, path: str | Path) -> Path:
+        """The package's own coefficients file, for one a model reads: itself, or the file it reads another in place
+        of, with the rows changed that `coefficients:` of project.yaml or a scenario gives
+        (core.settings.coefficient_rows)."""
+        if self._own_files is None:
+            self._own_files = {
+                read.resolve(): found.resolve()
+                for pkg in self.declarations.packages.values()
+                for rel, read in pkg.changed.items()
+                if (found := pkg.find(rel)) is not None
+            }
+        path = Path(path).resolve()
+        return self._own_files.get(path, path)
+
+    def _coefficient_files(self, compiled) -> list[Path]:
+        """The coefficients files (`_own_file`) a compiled model reads: its own and those of the models it reads the
+        logsum of or draws its sample with, and theirs."""
+        out: dict[Path, None] = {}
+        todo = [compiled]
+        while todo:
+            c = todo.pop()
+            if isinstance(c, CompiledModel):
+                if c.spec.coefficients:
+                    out[self._own_file(c.spec.coefficients)] = None
+                todo += list(c.submodels.values())
+            elif hasattr(c, "models"):  # a kind's own model that says which it reads (Kind.marginals)
+                todo += list(c.models())
+        return list(out)
+
     def models(self):
         """(package, step, model) for every model step, in run order."""
         for name in self.packages:
@@ -367,11 +463,15 @@ class Project:
         self._still_there()
         return open_call(self, name, sample, shadow)
 
-    def explain(self, model: str, top: int = 3, detail: bool = False, **where) -> "Explanation":
+    def explain(
+        self, model: str, top: int = 3, detail: bool = False, what_if: bool | dict[str, float] = False, **where
+    ) -> "Explanation":
         """Why the choosers of a model chose what they chose: `project.explain("tour_mode_choice", option="BIKE")`,
         or `key=584` for one of them. where filters as `project.log.where` does; top: how many reasons to name for
-        and against; detail: a table of every term instead (core.saved.why)."""
-        return explain(self, model, top, detail, **where)
+        and against; detail: a table of every term instead (core.saved.why). what_if: what would have changed the choices,
+        with the same random draws: True for every amount in the utility by itself, or how many times as much some count,
+        `what_if={"parking": 2}` (core.saved.what_if)."""
+        return explain(self, model, top, detail, what_if, **where)
 
     # ---------------------------------------------------------------- running
     def _write_to_scratch(self, folder: Path) -> None:
@@ -542,6 +642,19 @@ class Project:
         self._walk(self.plan, first, stop, self._mode, loops=loops)
         if stop < len(self.plan):
             self._upto = (stop, False)
+
+    def _run_on_to(self, stop: int) -> None:
+        """Run on to the place `stop` of the run plan and stop before the step there: the loops before it whole, and
+        a loop that starts there not begun. finish() carries on from there. For a calibration pass that stops after a
+        model (core.calibration.calibrate)."""
+        state = self._upto
+        if (state is not None and state[1]) or (state is None and self._ran):
+            raise SpecError("run_to: the project is inside a loop or has run to its end; open it again")
+        start = 0 if state is None else state[0]
+        loop = self.plan.loop_of(stop) if stop < len(self.plan) else None
+        if stop < start or (loop is not None and loop.first != stop):
+            raise SpecError(f"run_to: place {stop} of the run is behind the run or inside a loop")
+        self._run_to(stop)
 
     def _label_at(self, position: int) -> str:
         name, i = self.plan.steps[position]
@@ -720,6 +833,10 @@ class Project:
             raw = self._loop.add(raw)  # what later steps read: the average over the iterations
         self._matrices[name] = raw
 
+    def _target_scale(self, summary: Any, target: Any) -> float:
+        """What a target is multiplied by in this run: the sample's share, for a count or a sum (targets.sample_scale)."""
+        return sample_scale(summary, target, self.sample_rate(summary.table) if summary.table else 1.0)
+
     def sample_rate(self, entity: str) -> float:
         """The share of all its rows that this run has of an entity: the rate at which the
         input adapter sampled it, or the table it links to (trips -> tours -> persons ->
@@ -826,6 +943,7 @@ class Project:
         package -> name -> table (a package with none is left out).
         merged: package -> name -> the summaries a run in blocks added up from its blocks' sums
         (core.parallel.combine)."""
+        self._parents_summaries_checked()
         out: dict[str, dict[str, pl.DataFrame]] = {}
         for name in self._ran:
             pkg = self.declarations.packages[name]
@@ -875,8 +993,8 @@ class Project:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
         summaries as outputs/<package>/summaries/<name>.csv, each step's time and memory as steps.csv,
-        and graph.html. With save: {state: false}, the world and
-        the choices are left out. Shadow prices always go in
+        and graph.html. With save: {state: false}, a finished run has
+        nothing in state/ but the shadow prices, which always go in
         state/shadow_prices/<model>.parquet, for a later run to start from.
         reuse: what core.saved.checkpoints keeps of the checkpoint before, so tables a step did not
         change are linked to its files and not written again.
@@ -910,6 +1028,14 @@ class Project:
         if replaced is not None:
             replaced.delete()
         return folder
+
+    def _save_over(self, folder: Path) -> Path:
+        """Save into a run folder that the command running this project holds already, though the project ran in
+        another below it: a calibration's runs/NAME, set aside and claimed as it began, and its pass in
+        runs/NAME/calibration/work (core.calibration.calibrate). What the steps wrote is copied over first."""
+        self._still_there()
+        checkpoints.copy_outputs(self.run_dir, folder)
+        return self._save(folder, None, final=True)
 
     @staticmethod
     def _save_failed(folder: Path, replaced: runs.Replaced | None) -> None:
@@ -971,7 +1097,7 @@ class Project:
             self.world.save(where.world, reuse)
             self.log._save(where.log, link=reuse is not None, record=where.record)
         else:
-            self.log._save_record(where.log, record=where.record)
+            self.log._save_record(where.record)
         self._skip.flush(where)  # skipped_households.parquet
         if (steps := self.progress.frame()).height:  # none when no step ran
             steps.write_csv(where.steps)
@@ -991,7 +1117,7 @@ class Project:
             "peak_gb": None if (peak := memory().peak) is None else round(peak / 1e9, 3),
             "packages": self.packages,
             "flow": self.decl.flow,  # the flow of run: the run ran (resume and status read it back)
-            "scenario": self.decl.scenario.name if self.decl.scenario else None,  # --scenario
+            **runs.scenario_record(self.decl),
             **self.warm.record(),
             "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
             "saved_run": kept,
@@ -1004,7 +1130,7 @@ class Project:
             # a run read back is the run it was, but for how it ended and where its files are
             **{k: v for k, v in (self._read_back or {}).items() if k not in ("status", "message")},
             "project": runs.project_ref(self.decl.root, folder),
-            "state": saved_state.write(self, folder, part=not final),
+            "state": saved_state.write(self, folder, part=not final, kept=kept),
         }
         if whole:  # a checkpoint has no summaries, which need a finished run
             if not (folder / runs.CONFIG).exists():  # the command writes it as the run starts
@@ -1012,6 +1138,8 @@ class Project:
             # everything but the summaries is there: when one of them stops the run, it can be read back
             runs.write(folder, {**meta, "status": "running"})
             self._write_results(folder)
+            if not kept:  # the summaries read the last road times
+                saved_state.drop(folder)
         runs.write(folder, meta)  # last: until here run.json says the run is being written
         return folder
 
@@ -1027,6 +1155,23 @@ class Project:
             summaries.mkdir(parents=True, exist_ok=True)
             for name, df in tables.items():
                 df.write_csv(summaries / f"{name}.csv")
+            pkg = self.declarations.packages[package]
+            for name, target in pkg.targets.items():  # each summary that has a target, beside it (core.tables.targets)
+                s = pkg.summaries[name]  # a count or a sum of a sample is held to its share of the target
+                beside = against(s, target, tables[name], scale=self._target_scale(s, target))
+                Layout(folder).targets(package).mkdir(parents=True, exist_ok=True)
+                beside.write_csv(Layout(folder).targets(package) / f"{name}.csv")
+
+    def _targets(self) -> dict[str, pl.DataFrame]:
+        """Each summary that has a target beside it, over the packages that ran: name -> its group columns, model,
+        target, gap, tolerance, inside and noise (core.tables.targets)."""
+        out = {}
+        for package, tables in self._summaries_by_package().items():
+            pkg = self.declarations.packages[package]
+            for name, target in pkg.targets.items():
+                s = pkg.summaries[name]
+                out[name] = against(s, target, tables[name], scale=self._target_scale(s, target))
+        return out
 
     @classmethod
     def load(cls, folder: str | Path, project: str | Path | None = None) -> "Project":
@@ -1093,6 +1238,7 @@ class Project:
         keep_log: bool = False,
         carried: Carried | None = None,
         cold: bool = False,
+        scenario: str | None = None,
     ) -> "Project":
         """resume, for a run in blocks and for `choicegraph run --from`.
 
@@ -1104,13 +1250,23 @@ class Project:
         shared: the same for a project that holds every household (the shared phase of a pass, core.parallel.passes):
         its log starts empty. keep_log: a block whose log carries on from the checkpoint's (hard links to its files),
         for a step that reads the choices of a step the block ran before the checkpoint (the steps after a loop in
-        blocks). carried: what the phases before this one leave besides their saves (core.steps.team)."""
+        blocks). carried: what the phases before this one leave besides their saves (core.steps.team).
+
+        scenario: carry on under this scenario of the project and not the checkpoint's own (none): a pass of a
+        calibration, whose rows change only files that steps after the checkpoint read (core.calibration.calibrate)."""
         folder = Path(folder)
         temporary = into is None
         into = Path(tempfile.mkdtemp(prefix="choicegraph-resume-")) if into is None else Path(into)
         try:
             project, meta = cls._open(
-                folder, into, Layout(into).log, team=team, shared=shared, keep_log=keep_log, carried=carried
+                folder,
+                into,
+                Layout(into).log,
+                team=team,
+                shared=shared,
+                keep_log=keep_log,
+                carried=carried,
+                scenario=scenario,
             )
             if project._upto is None:
                 raise SpecError(
@@ -1149,6 +1305,7 @@ class Project:
         shared: bool = False,
         keep_log: bool = False,
         carried: Carried | None = None,
+        scenario: str | None = None,
     ) -> "tuple[Project, dict]":
         meta = runs.read(folder)
         if "saved_run" not in meta:  # written when the run is saved, at its end
@@ -1156,18 +1313,20 @@ class Project:
             raise DataError(f"the run in {folder} {state}, so it cannot be read back (see {folder / 'run.log'})")
         if not meta["saved_run"]:
             raise DataError(
-                f"{folder} was run with save: {{state: false}}, so it has no world or choices to read; "
-                f"its tables, summaries and matrices are in the folder"
+                f"{folder} was run with save: {{state: false}}, so it kept its results only: its tables, summaries and "
+                f"matrices are in {Layout(folder).outputs}, and the choices and the state that load, explain and --from "
+                "read are gone. Run it again with --option save.state=true to keep them"
             )
         kept = folder / runs.CONFIG  # a checkpoint is read against the live project, whose edits resume checks
         use = kept if kept.is_dir() and not Layout.of(folder).flat else None
         saved = meta.get("state")  # None: a run saved before state was kept, which can be read but not resumed
+        root = Path(inputs) if inputs else runs.project_of(folder, meta)
         project = cls(
             ProjectDecl.load(
-                Path(inputs) if inputs else runs.project_of(folder, meta),
+                root,
                 use,
                 flow=meta.get("flow"),
-                scenario=meta.get("scenario"),
+                scenario=scenario or (meta.get("scenario") if use else runs.scenario_of(folder, meta, root)),
                 seed=meta.get("seed"),  # the run may have been given --seed
             ),
             meta["packages"],
@@ -1225,7 +1384,7 @@ def open(
     project: str | Path,
     *,
     packages: str | list[str] | None = None,
-    scenario: str | None = None,
+    scenario: str | Path | None = None,
     flow: str | None = None,
     seed: int | None = None,
     sample: int | str | Path | list[int] | None = None,
@@ -1237,7 +1396,7 @@ def open(
     """Load a project folder: its packages, its data and an empty log.
 
     packages: the packages to load; every one by default.
-    scenario: a file of scenarios/ to apply (core.settings.scenarios), as `run --scenario` does.
+    scenario: the name of a file of scenarios/, or the path of a scenario file (.yaml), as `run --scenario` takes it.
     flow: which flow of run: to take, as `run --flow` does.
     seed: the seed of the random draws, instead of project.yaml's.
     sample: the households to use, as `run --sample` takes them: a number, a share ("10%"), ids or a file of ids.

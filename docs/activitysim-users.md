@@ -25,6 +25,7 @@ The left column is what you write today. The right column is where the same thin
 | `shadow_pricing.yaml` | a `shadow_pricing:` block in the location model's spec | [Shadow pricing](models/shadow-pricing.md) |
 | several `-c` configs folders laid over each other | `extends:` one parent project; your project holds only the files you change | [Extending another project](concepts/packages.md#extending-another-project) |
 | a copy of the configs for each scenario | `scenarios/NAME.yaml` with only the changes, run with `--scenario NAME` | [Scenarios](scenarios.md) |
+| many runs by hand to see how sure a result is | `studies/NAME.yaml` with the ranges of the uncertain numbers, run with `choicegraph study NAME` | [Studies](studies.md) |
 | Python in `extensions/` with `@workflow.step` | a Python step in a package, which says what it reads and writes | [Write your own step](models/write-your-own-step.md) |
 
 ### Running
@@ -43,7 +44,7 @@ The left column is what you write today. The right column is where the same thin
 
 | In ActivitySim | In choicegraph | More |
 | --- | --- | --- |
-| `trace_hh_id` | `choicegraph explain RUN MODEL --where household=ID --detail`, after any run | [The choice log](concepts/choice-log.md) |
+| `trace_hh_id` | `choicegraph explain RUN MODEL --where household=ID --detail`, after any run | [Explain a choice](explain.md) |
 | `output_tables` (the `final_*` tables) | the `write_tables` step, with the same table names | [Final tables](extensions/activitysim/final-tables.md) |
 | `summarize.csv` | `models/summaries.yaml` | [Summaries](models/summaries.md) |
 | `write_trip_matrices` | the same step, with the same OMX matrix names | [Coverage](extensions/activitysim/coverage.md) |
@@ -80,7 +81,7 @@ Each point is one choice made to fix something ActivitySim users run into.
    does, and the starters set it so that their runs compare with ActivitySim's.
 5. **Every choice goes into one log.** `choicegraph explain` tells you why a chooser chose what they chose,
    term by term, from a saved run, for most models without tracing set up in advance
-   ([which need it](concepts/choice-log.md#what-explain-cannot-say)).
+   ([which need it](explain.md#what-explain-cannot-say)).
 6. **Your project holds only what you change.** It `extends:` a starter, and changes one step or a few
    coefficient rows in `project.yaml`. You don't copy a whole configs folder to change one number.
 7. **The demand and supply loop is part of a run.** `run:` can repeat the models and a road assignment until

@@ -5,7 +5,7 @@ ones, written as YAML specs with CSV coefficients. A run is usually a demand and
 and a road assignment repeat until trips settle. These docs are written for people who know ActivitySim.
 
 :::{note}
-choicegraph v0.1.1 is an **early release**: names and file formats may still change, with no backward
+choicegraph v0.2.0 is an **early release**: names and file formats may still change, with no backward
 compatibility. Much of the code and these docs were written with Claude, an AI model, and not all of it has
 been reviewed by a person. Check results against a model you trust before relying on them
 ([more](status.md#about-this-project)). [Status](status.md) says what works today.
@@ -20,7 +20,10 @@ been reviewed by a person. Check results against a model you trust before relyin
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
 | see a demand and supply loop on the whole Bay Area | [Run the MTC loop example](mtc-loop.md) |
 | change a model | [Writing a model](models/index.md) |
+| fit coefficients to observed targets | [Calibration](calibration.md) |
 | run a big region, or many scenarios | [Workers, memory and chunks](workers-memory-chunks.md), [Scenarios](scenarios.md) |
+| know why someone chose what they chose | [Explain a choice](explain.md) |
+| know how sure a forecast is | [Studies](studies.md) |
 | know what works today | [Status](status.md) |
 | see why it is faster | [Why choicegraph is faster](why-faster.md) |
 | change choicegraph's own code | [Developer guide](develop/index.md) |
@@ -88,13 +91,13 @@ measured](performance.md#v0-1-0-benchmark) are on the Performance page.
   assignment step turns their trips into new skims, and the two repeat until demand
   stops moving.
 - **A choice log:** every model writes every choice to one log. Outputs are views of
-  it, and `explain` tells you why choosers chose what they chose.
+  it, and [`explain`](explain.md) tells you why choosers chose what they chose.
 - **Micro or fractional runs:** a model runs on individual households, or on
   weighted population segments that receive choice shares. The ActivitySim starters run on
   individuals only.
 - **A fast skim store:** float32 matrices, memory-mapped and shared by every process
   on a machine, with only the matrices a model uses read from disk.
-- **A command line:** `new`, `lint`, `graph`, `compile`, `run`, `status` and `explain`.
+- **A command line:** `new`, `lint`, `graph`, `compile`, `run`, `calibrate`, `status` and `explain`.
 - **A run in a fixed amount of memory:** `--memory 16` runs the households in blocks,
   and `--workers N` runs N blocks at once, with the same choices as one piece.
 - **Choices among any entities:** a model can choose among the rows of any table, with
@@ -146,6 +149,7 @@ status
 :caption: Examples
 
 mtc-loop
+bay-area-counts
 examples
 ```
 
@@ -164,7 +168,10 @@ estimation
 
 concepts/packages
 models/inputs
+explain
 scenarios
+calibration
+studies
 models/loops
 workers-memory-chunks
 cli

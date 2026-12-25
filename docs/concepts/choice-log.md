@@ -33,7 +33,7 @@ fractional run:
 A second table, the **reasons**, holds for each chosen option and utility term the
 term's value at the chosen option minus its probability-weighted mean over all
 options. A term that adds nothing to a choice has no row for it. `explain` needs them only for the few models it
-[can't compute again](#what-explain-cannot-say).
+[can't compute again](../explain.md#what-explain-cannot-say).
 
 ## Whose reasons are kept
 
@@ -73,77 +73,11 @@ its choice a column of the chooser for the rest of the run; that column is a vie
 of the log, not a stored copy. The column holds the alternative's name, or a whole
 number when the spec names its alternatives by whole numbers (`alternatives: [0, 1, 2]`).
 
-## Explain
+## Ask why
 
-`explain` answers "why did they choose this" for any saved run, with nothing set up before the run. What it says depends
-on what you ask about:
+`choicegraph explain` reads the log and says why choosers chose what they chose: [Explain a choice](../explain.md).
 
-| you ask about | it says |
-|---|---|
-| one choice: `--where key=1001` | what was taken, how likely that was, and what spoke for and against it beside its likeliest rival |
-| one option: `--where option=WALK` | how many took it, how many the model expected, and what sets them apart from those that could have taken it and did not |
-| a household or person: `--where household=332073` | its choices, a line each (one choice gets the full answer) |
-| the whole model | every option, with how many took it and how many the model expected |
-
-```{literalinclude} ../mtc_loop_output/explain-tour.txt
-:language: console
-```
-
-`--detail` gives the numbers behind the sentences, side by side:
-
-```{literalinclude} ../mtc_loop_output/explain-detail.txt
-:language: console
-```
-
-- **The rows** are the parts of the utility. A model's [`labels:`](../models/spec.md#labels) names them; the MTC starter's
-  mode, destination and car ownership models have labels. A part without one goes by its coefficient.
-- **For and against** compare the option taken with its likeliest rival, not with an average: a part that is the same for
-  both says nothing about the choice, so it is not named.
-- **Chance** is the random draw every choice has. The model gives probabilities, so some choosers take
-  an option it finds less likely. `explain` says when the draw decided. With `method: eet` it makes the run's own draws again and shows them.
-
-In Python the same is `project.explain("tour_mode_choice", key=1001)`, whose `terms` is the table behind the words:
-
-```python
-why = project.explain("tour_mode_choice", option="BIKE", detail=True)
-print(why)
-why.terms  # label, took, others, difference
-```
-
-A filter named after an entity the choosers link to, such as `household=1` (the
-link's name) or `households=[1, 2]` (the entity's), keeps the choices of that
-household, its persons and their tours, through the links. A filter on an attribute of the chosen option, such as
-`chosen_zone_id=13`, is read from the world as it stands.
-
-Above 200,000 choices, the utilities are computed for an even sample of them, and the answer says so.
-
-### When the chance is not the run's
-
-`explain` reads the tables as the run ended. It checks the probabilities it computes against those the run logged, and
-adds a note when some differ, or when a choice can't be made again:
-
-- **A later step changed a column the model reads.** The note counts the choices this touches. For
-  the others the answer is exact. `--detail` names the columns and the steps that wrote them.
-- **Shadow prices of the `simulation` method**, which closes zones as they fill up. A run keeps only the prices it ended
-  with, so such a model is explained without them.
-
-### What explain cannot say
-
-A few steps choose inside a step of their own and can't be [called on their own](../models/call.md). For them `explain`
-gives what was taken, and says why the reasons are missing:
-
-| model | what to do |
-|---|---|
-| joint tour participation, trip destination, a choice among entities (firms among buildings) | run with `--option save.reasons=all`, or a [household's](#whose-reasons-are-kept) |
-| `cdap`, trip scheduling, vehicle allocation, origin-destination choices | these keep no reasons |
-
-It needs the run's tables too, so a run saved with `save: {state: false}` can't be explained. For a model explained from
-the reasons a run kept, the terms compare the option taken with the average option.
-
-The engine can show one chooser's terms for every alternative. On a model bound to its choosers
-(`compile_model(...).bind(...)`), `bound.explain(584, errors=stream)` adds each alternative's error term and its utility
-plus error, which is highest for the alternative chosen. `stream` is the one the choice
-drew from: for a project step, `project.streams.step("tour_mode")`, the model's name.
+## What else the log holds
 
 `shares()` gives weighted shares by option, so micro and fractional runs give the
 same table.

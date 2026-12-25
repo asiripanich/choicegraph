@@ -1,6 +1,6 @@
 """`choicegraph estimate NAME`: the coefficients that make what a survey's people chose most likely.
 
-Which numbers are fitted is `parameters:` (core.estimation.parameters) of the estimation's file, or, for a model that has no entry
+Which numbers are fitted is `parameters:` (core.settings.parameters) of the estimation's file, or, for a model that has no entry
 there, `<spec>.parameters.yaml` beside its spec, as `choicegraph import activitysim` writes it:
 
     parameters:
@@ -51,19 +51,17 @@ import numpy as np
 import polars as pl
 import yaml
 
-from ..._yaml import load_yaml, read_spec_yaml, read_yaml
+from ..._yaml import read_spec_yaml, read_yaml
 from ...engine import ALT_COLUMN, SAMPLE_KEY, CompiledModel
 from ...errors import SpecError
 from ...spec_tree import is_constant_name
-from ...yaml_lines import key_lines
 from ..choices.entity_choice import EntityChoice
 from ..packages.extensions import package_roots
 from ..project import Project
-from ..settings import coefficient_rows, scenarios
+from ..settings import coefficient_rows, parameters, scenarios
 from ..settings.project_decl import ProjectDecl
 from ..steps.package_files import step_names
 from ..steps.steps import ModelStep, StepDecl
-from . import parameters
 from .bundle import Bundle
 from .fit import Choosers, Data, Fitted, ScaleOrder, Support, dependent, evaluate, fit
 from .fit_zones import open_data
@@ -1152,7 +1150,7 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
                 target = _unused(top.parent / coefficient_rows.KEY, model)
                 texts[target] = "name,index,value\n"
                 csv_name = target.relative_to(top.parent).as_posix()
-                texts[top] = named(texts.get(top) or top.read_text(encoding="utf-8"), model, csv_name)
+                texts[top] = coefficient_rows.named(texts.get(top) or top.read_text(encoding="utf-8"), model, csv_name)
                 lines.append(f"project.yaml: {coefficient_rows.KEY}: names {csv_name} for {model}")
             values.setdefault(target, {})
         for csv, new in values.items():
@@ -1266,34 +1264,4 @@ def _unused(folder: Path, model: str) -> Path:
     out, k = folder / f"{model}.csv", 2
     while out.exists():
         out, k = folder / f"{model}_{k}.csv", k + 1
-    return out
-
-
-def named(text: str, model: str, file: str) -> str:
-    """project.yaml's text with `coefficients:` naming a CSV of changed rows for a model it names none for, and every
-    other line as it is."""
-    key = coefficient_rows.KEY
-    have = load_yaml(text) or {}
-    want = {**(have.get(key) or {}), model: file}
-    lines, at = text.splitlines(), key_lines(text)
-    if not have.get(key):
-        if key in have:  # coefficients: with nothing under it
-            lines[at[(key,)] - 1] = f"{key}:"
-            lines.insert(at[(key,)], f"  {model}: {file}")
-        else:
-            lines += ["", f"{key}:", f"  {model}: {file}"]
-    else:
-        first = at[(key, str(next(iter(have[key]))))] - 1
-        if first == at[(key,)] - 1:  # {model: file} on one line
-            lines[first] = lines[first].replace("{", f"{{{model}: {file}, ", 1)
-        else:
-            margin = lines[first][: len(lines[first]) - len(lines[first].lstrip())]
-            lines.insert(first, f"{margin}{model}: {file}")
-    out = "\n".join(lines) + "\n"
-    try:
-        read = load_yaml(out)
-    except yaml.YAMLError:
-        read = None
-    if read != {**have, key: want}:
-        raise SpecError(f"project.yaml: name the changed rows yourself, under {key}:, as `{model}: {file}`")
     return out

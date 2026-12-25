@@ -96,17 +96,18 @@ def missing_files(entries: Mapping[str, InputDecl], skims, root: Path, options: 
             gone.append(f"{_shown(path, root)} ({table})")
     out = [f"inputs: not there, so their columns were not checked: {', '.join(gone)}"] if gone else []
     inputs = inputs_folder(root, options)
-    for i, path in enumerate(store_folders(skims, root, options)):
-        if (path / "manifest.json").exists():
-            continue
-        # the files the store itself is made from, not the small zones laid over it
-        lost = [_shown(inputs / f, root) for f in skims[1] if not (inputs / f).exists()] if i == 0 else []
-        out.append(
-            f"skims: neither the store {_shown(path, root)} nor {', '.join(lost)} is there, so skim names were not "
-            f"checked; a path in skims: counts from {_shown(inputs, root)}/"
-            if lost
-            else f"skims: there is no skim store at {_shown(path, root)} yet, so skim names were not checked"
-        )
+    for entry in skims:
+        for i, path in enumerate(store_folders([entry], root, options)):
+            if (path / "manifest.json").exists():
+                continue
+            # the files the store itself is made from, not the small zones laid over it
+            lost = [_shown(inputs / f, root) for f in entry[1] if not (inputs / f).exists()] if i == 0 else []
+            out.append(
+                f"skims: neither the store {_shown(path, root)} nor {', '.join(lost)} is there, so skim names were not "
+                f"checked; a path in skims: counts from {_shown(inputs, root)}/"
+                if lost
+                else f"skims: there is no skim store at {_shown(path, root)} yet, so skim names were not checked"
+            )
     return out
 
 

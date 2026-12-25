@@ -6,10 +6,47 @@
 
 `choicegraph estimate` finds the coefficients that make what a survey's people chose most likely:
 
-![A survey project and your project give a bundle per model, the fit gives a report and a scenario, and accepting it changes your project](_static/estimation-bundle.svg)
+```{raw} html
+:file: _generated/showcase/estimation-flow.html
+```
 
 The model is the one you run. Its spec, its skims and its engine compute what each coefficient multiplies (the
 *bundle*), so an estimated coefficient means the same in the fit as in a run.
+
+Here is a fit of tour modes to 5,000 households of the Bay Area example. The survey is made up, so the answer is known: its
+people mind time in the vehicle 1.4 times as much as the project says. The fit starts from the project's values:
+
+```{raw} html
+:file: estimation_output/fit.html
+```
+
+Before the fit the project has too many people walking and too few sharing a car. After it, each share is within half a
+percentage point of the survey's, and every purpose's 95% range has the 1.4 in it.
+
+And here is the survey of ActivitySim's own estimation example, fitted by both tools. Each dot is a coefficient, and on the
+dashed line the two agree:
+
+```{raw} html
+:file: estimation_output/activitysim.html
+```
+
+You can run it: [`examples/mtc_estimation`](examples.md#mtc_estimation) fetches the survey and fits 12 models in about half
+a minute.
+
+<details>
+<summary>What was compared, and what is left out of the chart</summary>
+
+- **The utilities are ActivitySim's**: for every tour and trip by every mode, and every zone its destination models sample,
+  the largest difference is 0.000004.
+- **Cars and free parking**: 49 of 55 coefficients are within a tenth of a standard error. The other six are not shown.
+  They are the constants and two terms of four cars, where the published answer runs off (one is 568, ours is 10) as
+  nobody's choice says how far to go. We hold the coefficients that [too few choices tell](#what-is-held).
+- **Where people go**: all 39 are within 1.1 standard errors. They need not be equal, as ActivitySim fits to a sample of zones.
+- **Tour and trip modes** are not in the chart. ActivitySim's tool fits them a little differently from how ActivitySim runs them.
+  With the same model and the same coefficients the two agree within 0.005 standard errors. The example's `README.md` says what differs.
+- ActivitySim made this survey with a model run. It checks the tool, not how San Francisco travels.
+
+</details>
 
 ## Estimate a model
 
@@ -106,6 +143,12 @@ fixed:
 | `each` | a number for every cell |
 | `name`, `index`, `alt` or a list of them | a number for each value of these |
 
+For a constant with a cell per income and mode:
+
+```{raw} html
+:file: _generated/showcase/estimation-groups.html
+```
+
 A row of the CSV for several keys (`work|school`) is one cell. `choicegraph schema my_project --vscode` makes VS Code check
 these files as you type.
 
@@ -176,6 +219,10 @@ logsum it reads.
 A destination model reads the logsum of tour mode choice: how easy each zone is to reach by all the modes together. So
 fit the modes first. Models are fitted in the order of `models:`, and each one reads the new values of those before it:
 
+```{raw} html
+:file: _generated/showcase/estimation-order.html
+```
+
 ```yaml
 models:
   tour_mode_choice:                 # fitted first
@@ -206,6 +253,10 @@ With 10 weights of the size among 29 coefficients, the fit of 7,312 tours takes 
 
 With tens of thousands of zones, every zone for every chooser is too much to write and read. Fit to a sample:
 
+```{raw} html
+:file: _generated/showcase/estimation-sample.html
+```
+
 ```yaml
 models:
   workplace_location:
@@ -215,6 +266,9 @@ models:
 Each chooser draws that many zones from the model's own [`sample:` model](models/spec.md#sampling-alternatives), and the
 zone they chose is put in. The utilities are corrected for the draws, so the coefficients are those of the choice among
 all the zones, not among the sample.
+
+<details>
+<summary>How much a sample saves, and what it costs in standard errors</summary>
 
 Two simulated surveys, fitted on 4 cores (of a slower machine than the table above). The errors are the coefficients' standard errors, as a multiple of those with
 every zone (the median, and the largest):
@@ -232,6 +286,8 @@ every zone (the median, and the largest):
 
 All of them gave back the values the choices were simulated with, within about two standard errors. None took more than 1.2 GB of its
 own memory. In San Diego most of the time is the tour mode logsum, which is computed for the sampled zones only.
+
+</details>
 
 - **The number is yours to pick**, and need not be the `size:` a run draws. More draws give smaller standard errors, up to
   those of every zone; the standard errors in the report count what the sample leaves out. A number at or above the number of
@@ -384,3 +440,6 @@ of `logsums_with_fitted`, which were fitted before.
   bundle: they cannot be [called on their own](models/call.md) as a plain choice.
 - **Free hours.** Joint tour frequency and composition and non-mandatory tour frequency read the hours left free by the tours
   scheduled so far. The survey has every tour of the day, so these hours can come out shorter than in a run. Lint says so.
+- **Escorted schoolchildren.** In a project with ActivitySim's school escorting, a step after tour mode choice gives a child who is
+  driven to school the driver's mode. So give those tours an empty weight: otherwise the fit takes the ride for the child's
+  own choice, and the school coefficients come out wrong.

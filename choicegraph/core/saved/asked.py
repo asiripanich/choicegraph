@@ -1,0 +1,108 @@
+"""A question about the choices of one model of a saved run, and what computes the utilities behind them again: shared by the
+two answers of `choicegraph explain`, why they were taken (why) and what would change them (what_if)."""
+
+from __future__ import annotations
+
+import warnings
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, TypeVar
+
+import numpy as np
+import polars as pl
+
+from ...no_alternative import NoAlternative
+from ..choices.expected import by_simulation, saved_prices
+from ..choices.switch import Switches
+from ..choices.weigh import Weighed
+from ..reporting.colour import mark
+from ..reporting.words import percent
+from ..world.log import Explanation, Names
+
+if TYPE_CHECKING:
+    from ..project import Project
+    from ..steps.call import ModelCall
+
+T = TypeVar("T")
+MOST = 200_000  # choices whose utilities are computed, in a few seconds: more are sampled evenly
+SAME = 0.0005  # a probability further than this from the logged one is another
+
+
+@dataclass(frozen=True)
+class Asked:
+    """The choices of one model that a question is about."""
+
+    project: Project
+    model: str
+    names: Names
+    choices: pl.DataFrame  # key, option, prob, weight, margin of the choosers asked about, whatever they took
+    inside: np.ndarray | None  # the options asked about (None: each chooser's own)
+    detail: bool  # a table of every term, rather than sentences
+
+    def weigh(self, choices: pl.DataFrame, rivals: int = 1, draws: bool = False) -> tuple[Weighed, list[str]]:
+        """The choices weighed, and what is not as the run had it."""
+        found, call, priced = self._compute(choices, lambda call, some: call.weigh(some, self.inside, rivals, draws))
+        return found, self._differs(found, choices, priced, call.warnings if self.detail else [])
+
+    def switches(self, choices: pl.DataFrame, change: dict[str, float] | None, turns: bool) -> Switches:
+        """The choices made again, with parts of the utility that count for more or less."""
+        return self._compute(choices, lambda call, some: call.switches(some, change, turns))[0]
+
+    def _compute(self, choices: pl.DataFrame, how: Callable[[ModelCall, pl.DataFrame], T]) -> tuple[T, ModelCall, bool]:
+        """What `how` makes of the model called on the choosers of these choices, the call, and whether it has the shadow
+        prices of the run."""
+        priced = not by_simulation(saved_prices(self.project, self.model))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # the answer says what differs, and only when something does
+            left = choices
+            while True:
+                call = self.project.model(self.model, sample="run", shadow="run" if priced else None)
+                call.only = left["key"]
+                try:
+                    return how(call, left), call, priced
+                except NoAlternative as exc:  # what they chose from has gone blank since: the others may be fine
+                    others = left.filter(~pl.col("key").is_in(pl.Series(exc.ids, dtype=pl.Int64).implode()))
+                    if others.height in (0, left.height):
+                        raise
+                    left = others
+
+    def _differs(self, found: Weighed, choices: pl.DataFrame, priced: bool, why: list[str]) -> list[str]:
+        """What to say when the saved tables do not give the choices and the probabilities the run logged. why: what a
+        table of every term adds."""
+        both = found.choosers.drop_nulls("taken").join(choices.select("key", "prob"), on="key")
+        other, n = both.filter((pl.col("taken") - pl.col("prob")).abs() > SAME), choices.height
+        gone = n - both.height
+        out = []
+        if other.height or (gone and not priced):
+            because = "steps after the model changed what it reads; take the reasons as a guide"
+            if not priced:
+                because = "the run keeps only its last shadow prices, which close zones that were open earlier; the chances here are without them"
+            logged = f"the run gave this choice {percent(choices['prob'][0])}, not the chance here"
+            many = f"{other.height:,} of these {n:,} chances are not what the run had"
+            out.append(f"{logged if n == 1 else many}, because {because}")
+        if gone:
+            which = "this choice" if n == 1 else f"{gone:,} of these {n:,} choices"
+            out.append(f"{which} cannot be made again from what the run saved")
+        return out + (why if out else [])
+
+
+def weight(choices: pl.DataFrame) -> float:
+    return float(choices["weight"].sum())
+
+
+def even(frame: pl.DataFrame, most: int) -> pl.DataFrame:
+    """At most this many rows, evenly spaced."""
+    return frame if frame.height <= most else frame[np.linspace(0, frame.height - 1, most).round().astype(int)]
+
+
+def sampled(some: pl.DataFrame, every: pl.DataFrame) -> str:
+    return f"worked out from an even sample of {some.height:,} of the {every.height:,} choices"
+
+
+def labels(names: Names, options: pl.Series) -> dict[int, str]:
+    return {o: names.option(o) for o in options.unique()}
+
+
+def explanation(said: list[str], between: str, notes: list[str], terms: pl.DataFrame, of: pl.DataFrame) -> Explanation:
+    text = between.join(said) + "".join(f"\n\n{mark('strong', 'Note:')} {note}." for note in notes)
+    return Explanation(text, terms, weight(of))
