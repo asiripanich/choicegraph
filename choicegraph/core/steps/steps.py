@@ -735,6 +735,10 @@ class ShippedStep(PythonStep):
     def function(self, ctx: StepContext) -> Callable:
         return self.shipped.run
 
+    def meets(self, decl: Declarations, partitioned: frozenset[str]) -> str:
+        meets = self.shipped.meets
+        return "" if meets is None else meets(self.options["with"]) or ""
+
     def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
         if self.joins():
             return InBlocks(why="each block writes its own households' files and the combine phase puts them together")

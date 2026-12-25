@@ -89,6 +89,7 @@ road assignment. It runs as a Python step:
 | `join` | for a step that writes files (to `step.outputs`) for the households it runs on: a run in blocks runs the step in every block and calls `join(options, saves, folder, partitioned, package)` in the combine phase to make the blocks' files the run's |
 | `check(options, decl, known)` | what lint reports about the names in the settings; `known(table)` is the columns the table has |
 | `skims(options)` | what it lists under `skims:`, the skims it reads through `step.skims` |
+| `meets(options)` | the reason households meet inside the step (`"a mean of all vehicles"`), or `None`, as a kind's `meets` does. Give it when the step works out a mean, a share or a total over households, persons, tours or trips: a run in blocks runs a step without it once in every block, on that block's households alone, and nothing says that the answer is another one |
 | `rest` | the name of the setting that the file's other keys make up, for a step whose settings are mostly one list: `write_tables.yaml` is its `tables` |
 
 ```{literalinclude} ../../choicegraph/extensions/aequilibrae/steps.py

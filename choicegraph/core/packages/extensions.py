@@ -254,6 +254,8 @@ class ExtensionStep:
     folder, the tables that blocks divide and the name of the package the step is in, so the blocks' files become the run's. `check(options, decl,
     known)` returns what lint reports about the names in the settings (known(table): the columns the table has).
     `skims(options)` names the skims the step reads through `step.skims`, as a python step's skims: does.
+    `meets(options)` says why households meet inside the step ("a mean of all vehicles"), or None, as a Kind's does: a
+    run in blocks runs any other step once in each block, on that block's households alone.
     `rest` names the setting that models/<step>.yaml holds below the step's other settings (write_tables' tables)."""
 
     run: Callable[[Any], None]
@@ -265,6 +267,7 @@ class ExtensionStep:
     check: Callable[..., list[str]] | None = None
     skims: Callable[[dict[str, Any]], list[str]] | None = None
     rest: str = ""
+    meets: Callable[[dict[str, Any]], str | None] | None = None
 
 
 def _entry_points() -> tuple[importlib.metadata.EntryPoint, ...]:
