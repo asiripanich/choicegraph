@@ -29,6 +29,13 @@ twice as much as is expected of them, or half, and such steps go to and fro for 
 not about half of what its slope promised, the next ones solve the second derivatives. The standard errors come from those
 at the solution. Both are exact.
 
+Utilities linear in a cost c and in c v, its product with a value of time v, are not linear in v: a step that takes c past
+0 would leave v at the wrong end. So the product takes the step (`fit`'s `go`), and until the end the second derivatives
+leave out how the product bends (`straight`), which is Newton's step in c and c v. That needs a v read only times one c;
+one that several costs share, as by income, takes plain steps. And a c with a limit of 0 only nears it, as v has no slope
+there: when it is all but there and the likelihood would fall at 0 itself, the choices want it on the other side
+(`Fitted.beyond`).
+
 The scores are added up by household before their products are, so the tours of one household do not count as
 independent, and weights are allowed for ("robust", "sandwich" or clustered errors).
 
@@ -39,7 +46,7 @@ gives is the weight itself, and its error that of the log times the weight.
 from __future__ import annotations
 
 import ast
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field, fields
 
 import numpy as np
@@ -57,6 +64,7 @@ DONE = 1e-8  # the log-likelihood a step still promises, in choosers of average 
 # the least unit, one over the error expected of a parameter, a step is damped in: where the choices tell next to nothing
 # of one (a constant of -70 no one is expected to take) its own unit would be too small for any damping to hold the step
 LEAST_UNIT = 1e-3
+SHORT = 3  # steps to a tenth of itself after which a cost is taken to be on its way past its limit of 0
 LOG_STEP = 2.0  # the furthest the log of a weight goes in one step
 NEAR = 1.0  # the same promise, below which the fit is near the top
 LEAST_SCALE = 0.01  # a nest's scale stops here: below it only the best of the nest counts
@@ -101,9 +109,9 @@ class Choosers:
         self.weight = bundle.choosers["weight"].to_numpy()[self.order].astype(float)
         self.households = _codes(bundle.choosers["household"])[self.order]
 
-    def evaluate(self, x: np.ndarray, second: bool = False) -> Point:
+    def evaluate(self, x: np.ndarray, second: bool = False, straight: np.ndarray | None = None) -> Point:
         """The log-likelihood at x, its gradient, the expected information, and the scores by household; with second,
-        minus the second derivatives as well."""
+        minus the second derivatives as well, straight marking the parameters whose products they leave out."""
         raise NotImplementedError
 
     def equal_shares(self) -> float:
@@ -188,12 +196,29 @@ class Choosers:
                 curves.append((i, j, curve))
         return beta, slopes, curves
 
-    def _bend(self, curvature: np.ndarray, residual: np.ndarray, x: np.ndarray) -> None:
-        """Add to minus the second derivatives what bends the coefficients themselves: products of values. residual: the
-        derivative of the log-likelihood by each coefficient, a pattern at a time."""
+    def multiplied(self) -> Iterator[tuple[int, tuple[int, ...]]]:
+        """(parameter, the fitted ones its coefficient multiplies it by) wherever one is read: none where it stands alone
+        or in what is no plain product."""
+        for k, text, which in self.reads:
+            others = _factors(self._trees[k], self._text)
+            if text in others:
+                others.remove(text)
+            by = [self.takes[self.patterns[:, self._column[t]]] for t in others]
+            for j, *those in set(zip(which.tolist(), *(b.tolist() for b in by))):
+                if j >= 0:
+                    yield j, tuple(b for b in those if b >= 0)
+
+    def _bend(
+        self, curvature: np.ndarray, residual: np.ndarray, x: np.ndarray, straight: np.ndarray | None = None
+    ) -> None:
+        """Add to minus the second derivatives what bends the coefficients themselves: products of values, but for those
+        of the parameters `straight` marks. residual: the derivative of the log-likelihood by each coefficient, a
+        pattern at a time."""
         for i, j, curve in self._coefficients(x, second=True)[2]:
             (k, _, a), (_, _, b) = self.reads[i], self.reads[j]
             ok = (a >= 0) & (b >= 0)
+            if straight is not None:
+                ok &= ~(straight[a] | straight[b])
             amount = (residual[k] * curve)[ok]
             np.add.at(curvature, (a[ok], b[ok]), -amount)
             if i != j:
@@ -269,6 +294,7 @@ class Data(Choosers):
 
         top = [m for m in named if m not in inside]
         self.root = add(None, [a for a in self.alternatives if str(a) not in inside] + top)
+        self.observed = np.bincount(self.chosen, self.weight, self.J)  # as Point.shares, of what they chose
         self.nest_of = np.empty(self.J, np.int64)  # the nest an alternative is in, and its place among the members
         self.at_in_nest = np.empty(self.J, np.int64)
         for q, nest in enumerate(self.nests):
@@ -345,9 +371,9 @@ class Data(Choosers):
             yield first, last, here, V.reshape(m, self.J), dV.reshape(m, self.J, K), scales
             first = last
 
-    def evaluate(self, x: np.ndarray, second: bool = False) -> Point:
+    def evaluate(self, x: np.ndarray, second: bool = False, straight: np.ndarray | None = None) -> Point:
         N = self.n_parameters
-        out = Point(0.0, np.zeros(N), np.zeros((N, N)), np.zeros((N, N)) if second else None, [])
+        out = Point(0.0, np.zeros(N), np.zeros((N, N)), np.zeros((N, N)) if second else None, [], [np.zeros(self.J)])
         residual = np.zeros((len(self.names), len(self.patterns)))  # d log-likelihood / d coefficient
         moving = [self._scale(q)[0] for q in range(len(self.nests))] if self.n else []
         for first, last, here, V, dV, scales in self._chunks(x):
@@ -398,6 +424,7 @@ class Data(Choosers):
             P[self.root] = 1.0
             for q in reversed(range(len(self.nests))):  # from the root down
                 nest = self.nests[q]
+                out.shares[0][nest.members] += (w * P[q]) @ p[q][:, : len(nest.members)]
                 into[q] += step[q][:, None] * p[q]
                 for i, c in enumerate(nest.nests):
                     P[c] = P[q] * p[q][:, len(nest.members) + i]
@@ -422,7 +449,7 @@ class Data(Choosers):
                 r = cell // self.J
                 np.add.at(residual, (k, self.pattern[first:last][r]), self.x[a:b] * R.ravel()[cell] * w[r])
         if out.curvature is not None:
-            self._bend(out.curvature, residual, x)
+            self._bend(out.curvature, residual, x, straight)
         return out
 
     def equal_shares(self) -> float:
@@ -455,6 +482,24 @@ class Data(Choosers):
         return out
 
 
+def _factors(tree: ast.AST, texts: dict[int, str]) -> list[str]:
+    """The parameters that a formula multiplies with each other and with numbers, none when it does anything else."""
+    out, todo = [], [tree]
+    while todo:
+        node = todo.pop()
+        if id(node) in texts:
+            out.append(texts[id(node)])
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
+            todo += [node.left, node.right]
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div) and isinstance(node.right, ast.Constant):
+            todo.append(node.left)
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            todo.append(node.operand)
+        elif not isinstance(node, ast.Constant):
+            return []
+    return out
+
+
 def _codes(households: pl.Series) -> np.ndarray:
     """A number per household; a chooser with none is one of its own."""
     ids = households.to_numpy().astype(float) if households.null_count() else households.to_numpy()
@@ -473,6 +518,8 @@ class Point:
     information: np.ndarray  # expected
     curvature: np.ndarray | None  # minus the second derivatives
     scores: list[tuple[np.ndarray, np.ndarray, np.ndarray]]  # (household, parameters, score) of each chunk
+    # by bundle, the sum over its choosers of weight x the chance of each of Data.alternatives; none for Zones
+    shares: list[np.ndarray] = field(default_factory=list)
 
     def grouped(self) -> tuple[np.ndarray, int]:
         """(the sum over households of s s', how many households): s is the sum of a household's scores."""
@@ -509,11 +556,13 @@ class Support:
         return Support(*(getattr(self, f.name) + getattr(other, f.name) for f in fields(self)))
 
 
-def evaluate(data: Sequence[Choosers], x: np.ndarray, second: bool = False) -> Point:
+def evaluate(
+    data: Sequence[Choosers], x: np.ndarray, second: bool = False, straight: np.ndarray | None = None
+) -> Point:
     """The likelihood of several bundles together."""
-    out = data[0].evaluate(x, second)
+    out = data[0].evaluate(x, second, straight)
     for d in data[1:]:
-        p = d.evaluate(x, second)
+        p = d.evaluate(x, second, straight)
         out.value += p.value
         out.gradient += p.gradient
         out.information += p.information
@@ -522,6 +571,7 @@ def evaluate(data: Sequence[Choosers], x: np.ndarray, second: bool = False) -> P
         # a chooser of no household has a number below 0: another in each bundle
         below = min((int(h.min()) for h, _, _ in out.scores), default=0)
         out.scores += [(np.where(h < 0, h + min(below, 0), h), here, score) for h, here, score in p.scores]
+        out.shares += p.shares
     return out
 
 
@@ -561,6 +611,8 @@ class Fitted:
     flat: dict[int, list[int]] = field(default_factory=dict)  # at the solution: which -> those it moves with
     weak: list[int] = field(default_factory=list)  # parameters that nearly only move together
     loose: list[int] = field(default_factory=list)  # parameters the solution says next to nothing of: they run away
+    beyond: list[int] = field(default_factory=list)  # those the choices want past their limit of 0: it did not settle
+    shares: list[np.ndarray] = field(default_factory=list)  # Point.shares at the solution
 
 
 class ScaleOrder(ValueError):
@@ -598,6 +650,18 @@ def _in_order(data: Sequence[Choosers], x: np.ndarray, lo: np.ndarray, hi: np.nd
                 if x[p] < c_value:
                     raise ScaleOrder(p)
     return lo, hi, list(pairs)
+
+
+def _products(data: Sequence[Choosers]) -> tuple[dict[int, int], set[int]]:
+    """(v -> c of each parameter v that is read only times one other: a value of time times the cost; the parameters that
+    some other is read only times of, which has no slope where they are 0)."""
+    by: dict[int, set[tuple[int, ...]]] = {}
+    for d in data:
+        for j, others in d.multiplied():
+            by.setdefault(j, set()).add(others)
+    one = {j: min(those)[0] for j, those in by.items() if len(those) == 1 and len(min(those)) == 1}
+    needed = {b for those in by.values() if all(those) for others in those for b in others}
+    return {v: c for v, c in one.items() if c not in one}, needed
 
 
 def _step(
@@ -699,42 +763,79 @@ def fit(
     def value(z: np.ndarray) -> np.ndarray:
         return np.where(logs, np.exp(np.where(logs, np.minimum(z, 100.0), 0.0)), z)
 
-    def look(z: np.ndarray, second: bool = False) -> Point:
+    products, needed = _products(data)
+    products = {v: c for v, c in products.items() if not logs[v] and not logs[c]}
+    V, C = np.array(list(products), np.int64), np.array(list(products.values()), np.int64)
+    straight = np.isin(np.arange(len(x)), V)
+    keeps = np.array([b for b in needed if not logs[b] and 0 in (low[b], high[b])], np.int64)
+
+    def look(z: np.ndarray, second: bool = False, straight: np.ndarray | None = None) -> Point:
         v = value(z)
-        return _by_logs(evaluate(data, v, second), v, logs) if logs.any() else evaluate(data, v, second)
+        at = evaluate(data, v, second, straight)
+        return _by_logs(at, v, logs) if logs.any() else at
+
+    def go(x: np.ndarray, move: np.ndarray) -> np.ndarray:
+        """Where a step ends. The utilities are linear in a cost and in its product with a value of time, so the product
+        takes the step and the value of time follows: the cost can cross 0."""
+        to = x + move
+        ok = (x[C] != 0) & (to[C] != 0)
+        v, c = V[ok], C[ok]
+        to[v] = x[v] + move[v] * x[c] / to[c]
+        return _within(to, low, high, pairs)
+
+    def held_up(x: np.ndarray, to: np.ndarray) -> np.ndarray:
+        """Those of `keeps` that a step takes as near their limit of 0 as it may."""
+        return keeps[(x[keeps] != 0) & (np.abs(to[keeps]) < 0.1001 * np.abs(x[keeps]))]
 
     x, low, high = log(x), log(low), log(high)
     now = look(x)
     start, damp, converged, steps = now.value, 0.0, False, 0
     average = sum(float(d.weight.sum()) for d in data) / sum(d.n for d in data)
     H, newton = now.information, False
+    short = np.zeros(len(x), np.int64)  # how often each stopped short of its limit of 0 since it last left it
+    beyond: list[int] = []
     while steps < max_steps:
         # a weight far from its best says little of where that is: one step further it may no longer count at all
         near_low = np.where(logs, np.maximum(low, x - LOG_STEP), low)
         near_high = np.where(logs, np.minimum(high, x + LOG_STEP), high)
+        # at 0 whatever is read only times this one has no slope, which looks like the top: stop short of it
+        near_low[keeps] = np.where(x > 0, np.maximum(low, x / 10), low)[keeps]
+        near_high[keeps] = np.where(x < 0, np.minimum(high, x / 10), high)[keeps]
         move = _step(H, now.gradient, x, near_low, near_high, 0.0, pairs)
         promised = float(now.gradient @ move) / average
+        if abs(promised) < DONE:
+            short[held_up(x, x + move)] = SHORT
+        if (ends := np.flatnonzero(short >= SHORT)).size:
+            there = np.where(np.isin(np.arange(len(x)), ends), 0.0, x)
+            then = look(there, newton, straight)
+            if then.value < now.value - 1e-6 * average:  # its products hold the likelihood up, with others that grow
+                beyond = ends.tolist()
+                break
+            x, now, H, short[ends] = there, then, then.information, 0
+            continue
         if abs(promised) < DONE:  # a promise well below 0 is a step lost in rounding, which damping mends
             converged = True
             break
         while True:
             move = move if damp == 0 else _step(H, now.gradient, x, near_low, near_high, damp, pairs)
-            then = look(_within(x + move, low, high, pairs), newton)
-            if then.value > now.value:
+            there = go(x, move)
+            then = look(there, newton, straight)
+            tiny = not (np.abs(move) > 1e-9 * np.maximum(1.0, np.abs(x))).any()
+            if then.value > now.value or tiny:
                 break
             damp = max(10 * damp, 1e-3)
-            if damp > 1e8:
-                break
-        if damp > 1e8:  # no step is better: the top, to rounding, or a fit that failed
+        if not then.value > now.value:  # no step is better: the top, to rounding, or a fit that failed
             converged = abs(promised) < 1e-5
             break
         steps += 1
         say(f"step {steps}: log-likelihood {then.value:,.2f}, up {then.value - now.value:.3g}")
         gave = (then.value - now.value) / average
-        x, now = _within(x + move, low, high, pairs), then
+        short[held_up(x, there)] += 1
+        short[np.abs(there) > np.abs(x)] = 0
+        x, now = there, then
         damp = damp / 10 if damp > 1e-6 else 0.0
         if not newton and promised < NEAR and not 0.4 < gave / promised < 0.6:
-            newton, now = True, look(x, second=True)
+            newton, now = True, look(x, True, straight)
         bends = now.curvature if newton else None
         H = now.information if bends is None or not _bends_down(bends, low < high) else bends
     end = look(x, second=True)
@@ -747,7 +848,8 @@ def fit(
         if x[inner] == x[outer]:
             stands[stands == inner] = stands[outer]
     stuck = np.isin(stands, stands[limit])
-    out = Fitted(value(x), end.value, start, converged, steps, np.full(N, np.nan), stuck)
+    out = Fitted(value(x), end.value, start, converged, steps, np.full(N, np.nan), stuck, beyond=beyond)
+    out.shares = end.shares
     out.cov = np.zeros((N, N))
     out.at_limit = stuck | (stands != np.arange(N))
     alone = np.unique(stands[free & ~stuck])
@@ -774,7 +876,13 @@ def fit(
         out.se[known] = np.sqrt(np.maximum(np.diag(out.cov)[known], 0.0))
         support = sum((s.support(out.x) for s in data[1:]), data[0].support(out.x))
         mean = support.spread * stretch**2 / np.maximum(support.reached, 1)
-        out.loose = [int(j) for j, h in zip(alone[told], np.diag(H)) if 4 * h < mean[j]]
+
+        def peak(j: int, h: float) -> bool:
+            """Whether the likelihood falls on both sides of j, two of its errors away: by about 2 when all is well."""
+            step = np.eye(1, N, j)[0] * 2 / np.sqrt(h / average)
+            return all((end.value - look(x + way).value) / average >= 0.5 for way in (step, -step))
+
+        out.loose = [int(j) for j, h in zip(alone[told], np.diag(H)) if 4 * h < mean[j] and not peak(int(j), h)]
     return out
 
 

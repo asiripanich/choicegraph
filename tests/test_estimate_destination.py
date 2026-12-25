@@ -136,6 +136,20 @@ def test_the_curvature_is_the_second_derivative(tmp_path):
     assert not np.allclose(curvature, data.evaluate(AT).information)
 
 
+def test_a_few_far_zones_do_not_make_a_coefficient_unknown(tmp_path):
+    b = write(tmp_path / "b", n=1500)
+    file = b.files()[0]
+    rows = pl.read_parquet(file)
+    far = pl.int_range(pl.len()).is_in(rows.with_row_index().filter(~pl.col("chosen"))["index"][:3].implode())
+    rows.with_columns(far=pl.when(far).then(1e4).otherwise(pl.col("far[g]"))).rename(
+        {"far[g]": "old", "far": "far[g]"}
+    ).drop("old").select(rows.columns).write_parquet(file)
+    takes = np.array([0, 1, 2, 3, -1, -1, -1])
+    free, wide = np.ones(4, bool), np.full(4, np.inf)
+    found = fit.fit([fit_zones.Zones(b, takes, 4)], VALUES[:4], -wide, wide, free)
+    assert found.converged and found.loose == []
+
+
 def test_the_number_of_threads_changes_nothing(tmp_path, monkeypatch):
     b = write(tmp_path / "b")
     monkeypatch.setattr(fit_zones._cores, "available", lambda: 3)

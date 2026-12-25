@@ -197,7 +197,7 @@ class Zones(Choosers):
         return out
 
     # ------------------------------------------------------------ the likelihood
-    def evaluate(self, x: np.ndarray, second: bool = False) -> Point:
+    def evaluate(self, x: np.ndarray, second: bool = False, straight: np.ndarray | None = None) -> Point:
         N = self.n_parameters
         beta, slopes, _ = self._coefficients(x)
         fitted = list(dict.fromkeys(k for k, _, _ in self.reads))  # the coefficients that move
@@ -216,7 +216,7 @@ class Zones(Choosers):
                     bends[me] = bent
             return self._by_parameter(file.first, logp, g, H, bends, reads)
 
-        out = Point(0.0, np.zeros(N), np.zeros((N, N)), np.zeros((N, N)) if second else None, [])
+        out = Point(0.0, np.zeros(N), np.zeros((N, N)), np.zeros((N, N)) if second else None, [], [np.empty(0)])
         residual = np.zeros((len(self.names), len(self.patterns)))
         for value, gradient, information, bends, by_pattern, scores in self._over(one):
             out.value += value
@@ -229,7 +229,7 @@ class Zones(Choosers):
             residual[fitted] += by_pattern
             out.scores.append(scores)
         if out.curvature is not None:
-            self._bend(out.curvature, residual, x)
+            self._bend(out.curvature, residual, x, straight)
         return out
 
     def _by_parameter(
