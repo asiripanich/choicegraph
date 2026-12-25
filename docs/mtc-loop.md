@@ -28,8 +28,7 @@ folders are not in the pip package. To run the MTC models alone, from `pip insta
 <summary>How it was measured</summary>
 
 Measured on 2026-12-25 on a cloud machine with 4 cores and 16 GB (Linux, Python 3.11), with warm kernels and a warm skim
-store. The first run on a machine also compiles the kernels and turns the 734 MB skims file into the 3.0 GB store, which
-FIRSTRUN. This run keeps the reasons of one household for `explain`, which takes about a third of its time: the same run
+store. The first run on a machine also compiles the kernels and turns the 734 MB skims file into the 3.0 GB store. This run keeps the reasons of one household for `explain`, which takes about a third of its time: the same run
 without them (`save: reasons: none`) took 199 s.
 
 </details>
