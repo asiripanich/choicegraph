@@ -20,6 +20,11 @@ except where a fix below says otherwise. The first run after the update compiles
 - A derived column that reads a skim (`skim('SOV_TIME', 'AM', ...)`) has the times that a road assignment wrote for every step after it;
   it could keep the old times until a table was written.
 - When two `sequence:` steps for one table name different columns in `keep:`, the second no longer empties those of the first.
+- When several models with the same `as:` column choose for different rows, or Python steps attach a column for some rows each, the
+  column keeps what each of them made. Unless the table declared the column, the last one emptied the others' rows (a flag read False there).
+- A coefficient, constant or shadow price segment indexed by a column of whole-number codes finds its row when another cell of the column
+  is empty. The code 1 was looked up as `1.0`, so choosers took the value of the `*` row, or the run stopped when there was none.
+- `activitysim.scale_operating_cost` in a run in blocks scales to the mean of all vehicles, as in one piece; each block scaled to its own mean.
 
 ### Fixed
 
@@ -41,6 +46,12 @@ except where a fix below says otherwise. The first run after the update compiles
 - A resume warns when the skim store is not the one that the steps before the checkpoint read. `run --from` keeps to `cores:` of the
   run's project.
 - `run_until` a step of a loop gives the skims that step read, whatever `keep_versions:` says; their files could be gone.
+- A save writes `finished` into run.json as its last file, in a run in blocks too. After a save that failed or was killed, the next run in
+  that folder took the half run for a finished one and could delete the good run kept beside it.
+- A run that `choicegraph.load` gave says so, by an error, when its folder has since been written again or removed. Its log gave the choices
+  of the new run beside the old run's tables, or none.
+- `choicegraph.open`, `load` and `resume` keep to the folders they were given when the working folder changes later (`os.chdir`). The run was
+  written to a folder of that name in the new place, and a loaded run had no choices.
 - `choicegraph.load(run).save()` saves the run where it is, with the name, times, memory and git commit it had; it deleted the run's
   `config/`, after which the run could not be opened.
 - `Project.save(folder)` refuses a folder with files that are no saved run, and a resumed run is not saved over the checkpoint it came from.
@@ -69,7 +80,8 @@ except where a fix below says otherwise. The first run after the update compiles
 
 - A value of the wrong type in a project's YAML (`entities: [a]`, `reads: 3`) is named with its file, line and key, what was
   found and what is expected, by every command that loads the file.
-- `lint` checks the settings under `with:` and `shadow_pricing:` of every ActivitySim kind, and the columns they name.
+- `lint` checks the settings under `with:` and `shadow_pricing:` of every ActivitySim kind, and the columns they name. A mistake in what
+  project.yaml's `steps:` changes in a step is placed at its line of project.yaml.
 - Derived columns that read each other in a loop are refused by `lint`, with the way round; before, they failed during the run.
 - A mistake in an extension's models.yaml is named with its file, line and key.
 - When a step fails because a column is missing, the message no longer blames a column that is there, and names every table that has the
@@ -86,7 +98,7 @@ except where a fix below says otherwise. The first run after the update compiles
 
 ### Faster
 
-- `choicegraph lint` takes about half the time (the MTC starter: 4.8 s to 2.4 s), and so do `status` and the start of a run.
+- `choicegraph lint` takes about a third of the time (the MTC starter: 5.6 s to 1.8 s); `status` and the start of a run are faster too.
 - Derived columns that follow links: 0.1 s in place of 0.8 s for 1.4 million tours with five link paths.
 - Finding the rows of ids, coding text columns, storing a column of a large table, trip matrices, shadow price rounds, vehicle
   allocation, the transit assignment's graph, and `explain` on a model with many alternatives.
@@ -97,19 +109,21 @@ except where a fix below says otherwise. The first run after the update compiles
 
 ### Python
 
-- For steps and kinds: `step.record(result, name)` logs choices (`step.log.record` is gone), and `step.team`, `step.streams`,
+- For steps and kinds: `step.record(result, name)` logs choices (`step.log.record` is gone, and in a step `lint` and the run say so), and `step.team`, `step.streams`,
   `step.declarations`, `step.key(table)`, `step.outputs`, `step.rederive(...)`, `step.other_step(name)`, `step.sandbox()`,
   `step.table(name, columns)` and `step.world.add_rows(name, rows, links)` are new. `step.run` has no `entity=`: the
   model's `alternatives_from:` says it.
 - For extensions: a `Kind` checks its settings in `options(model, given, decl)`, and one without `options` takes no `with:`. The
-  `check` of an `ExtensionStep` takes `(options, decl, known)`. `choicegraph.extend` has `Evaluator` in place of `BoundModel`, and also
+  `check` of an `ExtensionStep` takes `(options, decl, known)`, and its new `meets(options)` says why households meet in the step, so that a
+  run in blocks runs it on all of them together. `choicegraph.extend` has `Evaluator` in place of `BoundModel`, and also
   `Declarations`, `OdMatrices`, `ShadowTargets`, `positions` and `softmax`; `expr` and `same_targets` are gone. `as_coef_table` takes the
   model's name second.
 - `load_spec` is in `choicegraph.spec_files`, the parts of an expression in `choicegraph.spec_tree`, and what moves OMX files in
   `choicegraph.omx`. Modules that only choicegraph uses moved into `kernels/`, `machine/` and the folders of `core/`.
 - `run_dir=` of `choicegraph.open`, and `into=` of `choicegraph.resume`, is the run's own folder, as `--out` is of the command's: a run that
   is there is set aside as NAME.before until the new one is saved, a folder with other files is refused, and so is saving the run to a
-  folder that holds it. An earlier run's files stayed among the new ones.
+  folder that holds it. An earlier run's files stayed among the new ones. Of two projects opened with one `run_dir`, the first stops
+  with an error at its next step, model call or save; they wrote over each other.
 - `finish()` and `run_until()` refuse a checkpoint opened with `choicegraph.load`; `choicegraph.resume` checks it against the project and
   runs on.
 - `Snapshot.path_values` takes all the link paths at once and returns `{path: values}`.

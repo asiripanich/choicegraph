@@ -238,7 +238,9 @@ These were decided by the project owner. Don't change them without being asked.
   (`tests/test_resume.py` compares every file). A checkpoint, and a part of a run in blocks, always keeps its tables and choices;
   `save: {state: ...}` is about a finished run.
 - A run has its folder (`run_dir`) to itself from when it starts: `runs.prepare` (`core/saved/runs.py`) sets aside what an earlier run left
-  there, and nothing else removes it. The code that writes a run only writes.
+  there, and nothing else removes it. The code that writes a run only writes. `run.json` says `running` before the first file is written and
+  `finished` after the last, and holds a new `key` at each start and save: what goes on using a run's files later asks `runs.claim(folder)`
+  first, which raises once the key is another's.
 - A command is in one place in `cli.py`: `add_NAME` declares its flags right above `cmd_NAME`, which does the work and returns the exit code;
   `build_parser` only lists them, in the order of the help.
 - `core/launch.py` starts one run; several at once (`--seeds`, `--scenario a,b`) are in `core/side_by_side.py`.
@@ -247,6 +249,8 @@ These were decided by the project owner. Don't change them without being asked.
   `dict.fromkeys`.
 - To find the rows of ids use `data.RowIndex` (extensions: `extend.positions`), not another argsort and searchsorted. For sparse keys in random
   order a Polars join can be faster, so measure.
+- A value becomes the text of a key (a coefficient's index, a segment, a period) through `data.factorise` or `data.key_text`, never with a cast
+  to text: a column of codes with an empty cell can be held as floats, and 1.0 is the code 1.
 - A step that makes rows uses `world.add_rows(name, rows, links)`; filling missing columns with null by hand loses the draws of a `draw:` column.
 - A step's id in the graph is made by `depends.node_id`, a saved run's by `runplan.step_id`; neither is ever taken apart.
 - An extension works through `StepContext` (`step.declarations`, `step.key(table)`, `step.streams`, `step.outputs`, `step.rederive(...)`), with no
@@ -264,8 +268,8 @@ work. What the phases already over leave to the next is `Carried` (`core/steps/t
 - A household goes to a block by a keyed draw, `World._in_slice`: the households `inputs:` fills take their share in `load_inputs`, an adapter
   by calling `world.sample("households", ...)`. A household and everything linked to it (`links.partitioned_entities`) is in one block; other
   tables are whole in every block.
-- **shared** (`phase_work.shared`) runs every household together, up to the last step where households meet inside the step (`Kind.meets`, or
-  `shadow_pricing:` on a choice among entities), and the steps at the start that touch no household table. With `--workers N` it is a team of N
+- **shared** (`phase_work.shared`) runs every household together, up to the last step where households meet inside the step (`Kind.meets`,
+  `ExtensionStep.meets`, or `shadow_pricing:` on a choice among entities), and the steps at the start that touch no household table. With `--workers N` it is a team of N
   processes (`processes.run_team`): each holds a keyed share, the hub adds up `team.sum`/`gather`/`once` and the zone counts of shadow prices, and
   each saves to `shared/<rank>/`, of which a block loads the one that holds its households, so N divides the blocks (`Plan.shared_processes`;
   `Plan.shared_alone` says when it stays one process).
@@ -280,7 +284,8 @@ Every process adds its steps to `run.log` (`core/reporting/runlog.py`) and sends
 
 `make_plan` works from the declarations and refuses, before anything runs, what a block cannot do (a step that reads what the combine phase
 adds up or what the shared phase chose, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after the shared
-phase). Every kind says whether households meet in it (`Kind.meets`, `never` when they do not; leaving it out is an error).
+phase). Every kind says whether households meet in it (`Kind.meets`, `never` when they do not; leaving it out is an error). An
+extension's step may say it with `meets(options)`; without it the step runs once per block, on that block's households.
 
 A loop that reaches past the shared phase runs in passes (`passes.run_passes`): the steps before the loop in one child (`phase_work.shared`); each
 pass is a shared phase (`phase_work.SharedPass`, loop steps up to the last meeting step, saved to `passes/k/shared`), the blocks up to the first
