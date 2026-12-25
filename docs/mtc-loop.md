@@ -3,7 +3,7 @@
 **This walkthrough runs the MTC models on the whole Bay Area, with demand and supply repeated until they
 agree.** The models make the day's trips, the car trips are assigned to MTC's own 2015 road network, and
 the congested times go back to the models, until under 1% of the car trips move. The run below simulates 50,000
-households and settled in four passes: **4 minutes 56 seconds, with a peak of 1.4 GB** for the run itself, on 4 cores.
+households and settled in four passes: **3 minutes 50 seconds, with a peak of 1.5 GB** for the run itself, on 4 cores.
 
 `examples/mtc_region` is ActivitySim's prototype_mtc_full example (1,454 zones) on choicegraph's models. Where
 people work and study and how many cars they own are chosen again in every pass, on the latest skims. The
@@ -19,8 +19,8 @@ folders are not in the pip package. To run the MTC models alone, from `pip insta
 
 | | |
 | --- | --- |
-| run time | 296 s: 6 s of set-up, four passes of about 71 s (61 s of models, 10 s of road assignment), 5 s of outputs |
-| memory | peak 1.4 GB by the run's own count; the 3.0 GB skim store is mapped from disk and shared with every other run on the machine |
+| run time | 230 s: 5 s of set-up, four passes of about 55 s (47 s of models, 8 s of road assignment), 3 s of outputs |
+| memory | peak 1.5 GB by the run's own count; the 3.0 GB skim store is mapped from disk and shared with every other run on the machine |
 | passes | 4: 4.45%, 1.13% and 0.65% of the car trips moved after passes 2, 3 and 4, under the 1% that stops the loop |
 | every assignment | settled (gap under 1e-3 in the first pass and 1e-4 after it), in 18, 40, 7 and 2 iterations |
 
@@ -29,8 +29,9 @@ folders are not in the pip package. To run the MTC models alone, from `pip insta
 
 Measured on 2026-12-25 on a cloud machine with 4 cores and 16 GB (Linux, Python 3.13), with warm kernels and a warm skim
 store. The first run on a machine also compiles the kernels and turns the 734 MB skims file into the 3.0 GB store, which
-adds a bit over two minutes. This run keeps the reasons of one household for `explain`, about 13 s of each pass. Without them
-(`save: reasons: none`) the same run took 199 and 209 s.
+adds a bit over two minutes. This run keeps the reasons of one household for `explain`; without them
+(`save: reasons: none`) it took 199 and 209 s in two tries. Other work on the same cloud host slows a run down: an earlier try
+of the run on this page took 296 s.
 
 </details>
 
@@ -180,8 +181,7 @@ is the same graph).
 
 ## 4. One pass of the loop
 
-Each pass goes round four stops. A pass takes a little over a minute for 50,000 households, 8 to 15 seconds of it the
-assignment.
+Each pass goes round four stops. A pass takes about a minute for 50,000 households, 6 to 12 seconds of it the assignment.
 
 ```{raw} html
 :file: _generated/showcase/mtc-cycle.html

@@ -74,7 +74,7 @@ $ uv run choicegraph run WORK/project --out WORK/run
 `WORK` is a folder of your choosing. The first `build.py` downloads 1.0 GB into it.
 
 **Expected output.** On a 4-core cloud machine with warm kernels and skim store, the loop settles in
-four passes (4.45%, 1.13% and 0.65% of car trips moved after passes 2, 3 and 4) in 296 seconds, with a 1.4 GB
+four passes (4.45%, 1.13% and 0.65% of car trips moved after passes 2, 3 and 4) in 230 seconds, with a 1.5 GB
 peak by the run's own count. The first run also compiles the kernels and converts the skims into a 3.0 GB store, which
 later runs share: a bit over two minutes more. Nothing larger than 50,000 households has been run with the loop.
 
