@@ -194,9 +194,27 @@ def test_a_run_carried_on_from_any_checkpoint_has_the_files_of_one_that_never_st
     assert (tmp_path / "ck" / made[1] / "outputs/travel/toll.txt").read_text() == "9.0"  # the checkpoint's own copy
 
 
-def test_a_checkpoint_replaces_the_one_in_its_folder(city, tmp_path):
+@pytest.mark.parametrize("work", ["", "work"])
+def test_a_run_saved_to_a_folder_with_its_own_files_in_leaves_nothing_of_an_earlier_save(loop, tmp_path, work):
+    """run_dir is the folder itself, or one inside it: the folder is written over, not set aside with this run's files."""
+    folder = tmp_path / "run"
+    choicegraph.open(loop_between_steps(loop), options={"households": 40}).run_until("count_tours", save=folder)
+    (folder / "outputs" / "skipped_households.parquet").write_bytes(b"of an earlier run that skipped some")
+    cg = choicegraph.open(loop, options={"households": 40}, run_dir=folder / work)
+    cg.simulate()
+    cg.save(folder)
+    cg.save(tmp_path / "elsewhere")
+    want, got = files_of(tmp_path / "elsewhere"), files_of(folder)
+    assert "outputs/travel/toll.txt" in want and "state/skims/iter_03/skims.bin" in want
+    assert {name: said for name, said in got.items() if not name.startswith("work/")} == want
+    assert choicegraph.load(folder).log.count() == cg.log.count() > 0
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_a_checkpoint_replaces_the_one_in_its_folder(city, tmp_path, own):
     for before in ("tour_mode", "make_tours"):
-        choicegraph.open(city, options={"households": 30}).run_until(before, save=tmp_path / "ck")
+        run_dir = tmp_path / "ck" if own else None
+        choicegraph.open(city, options={"households": 30}, run_dir=run_dir).run_until(before, save=tmp_path / "ck")
     assert "tours" not in choicegraph.load(tmp_path / "ck").world._rows  # those of the first are gone
     with pytest.raises(SpecError, match="which this run carries on from, so it cannot replace it"):
         choicegraph.resume(tmp_path / "ck").run_until("tour_mode", save=tmp_path / "ck")

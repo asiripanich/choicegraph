@@ -852,7 +852,8 @@ class Project:
         change are linked to its files and not written again.
         final: False leaves out the summaries, which a run split across
         the blocks' saves put together (core.parallel.merge).
-        folder: left out, runs/<name> of the project. A run that is there is replaced, once this one is written.
+        folder: left out, runs/<name> of the project. A run that is there is replaced, once this one is written; in a
+        folder that this run's own files are in (run_dir), it is written over.
         A finished run has the layout of core.world.layout (outputs/ and state/); a checkpoint, and a part of a
         run in blocks, keep world/, log/ and state/ at the top of their folder."""
         if folder is None:
@@ -863,8 +864,8 @@ class Project:
         written, replaced = self.run_dir, None  # where the files are that the steps wrote as they ran
         if self._saved_run is not None and self._carried is None:  # a run read back
             written = self._saved_run
-        streamed = self.log.folder is not None and folder.resolve() in self.log.folder.resolve().parents
-        if folder.resolve() != written.resolve() and not streamed:  # else what is there is this run's already
+        own = [p.resolve() for p in (written, self.log.folder) if p is not None]
+        if not any(folder.resolve() in (p, *p.parents) for p in own):  # else this run's files are in it: written over
             replaced = runs.prepare(folder, protect=() if self._saved_run is None else (self._saved_run,))
             if self.config_kept is not None and self.config_kept.resolve() == folder.resolve():
                 self.config_kept = None  # what an earlier save wrote there is set aside
@@ -898,6 +899,9 @@ class Project:
             if where.world.exists():  # an earlier run's, which this one replaces
                 shutil.rmtree(where.world)
             self.log._save_record(where.log, record=where.record)
+        if not where.flat:  # a checkpoint saved here before, which the folder would be read as (Layout.of)
+            for old in (Layout(folder, flat=True).world, Layout(folder, flat=True).log):
+                shutil.rmtree(old, ignore_errors=True)
         self._skip.flush(where)  # skipped_households.parquet
         runs.write(
             folder,

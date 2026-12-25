@@ -225,6 +225,7 @@ def write(project: Project, folder: Path, part: bool) -> dict:
     blocks, whose skim versions stay in the run's folder (core.steps.team.Carried lists them)."""
     versions = project.world.skim_catalog.version_records()
     matrices = {} if part or project._upto is None else project._matrices
+    shutil.rmtree(folder / "state" / "matrices", ignore_errors=True)  # an earlier save's
     for name, summed in matrices.items():
         (folder / "state" / "matrices").mkdir(parents=True, exist_ok=True)
         summed.save(folder / "state" / "matrices" / f"{name}.npz")
