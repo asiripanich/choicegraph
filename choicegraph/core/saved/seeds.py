@@ -19,6 +19,7 @@ from pathlib import Path
 import polars as pl
 
 from ...errors import SpecError
+from ...machine.spawn import alive
 from . import runs
 
 FILE = "seeds.json"
@@ -88,7 +89,7 @@ def summary(folder: str | Path) -> dict:
     first = next(iter(metas.values()), {})
     count = f"{len(meta['seeds'])} seeds"
     status = f"{count} finished" if len(done) == len(meta["seeds"]) else f"{len(done)} of {count} finished"
-    if meta["status"] == "running" and runs.alive(meta["pid"]):
+    if meta["status"] == "running" and alive(meta["pid"]):
         status = f"running, {status}"
     return {
         **meta,

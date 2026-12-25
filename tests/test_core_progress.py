@@ -106,13 +106,11 @@ def test_nothing_is_printed_until_asked(capsys):
     assert not logger.handlers and logger.propagate
 
 
-@pytest.mark.skipif(sys.platform not in ("darwin", "linux"), reason="memory is read on macOS and Linux")
 def test_memory_is_in_bytes():
     m = memory()
     assert all(10e6 < n < 1e12 for n in m)
 
 
-@pytest.mark.skipif(sys.platform not in ("darwin", "linux"), reason="memory is read on macOS and Linux")
 def test_mapped_files_are_not_own_memory(tmp_path):
     size = 200_000_000
     with open(tmp_path / "skim", "wb") as f:

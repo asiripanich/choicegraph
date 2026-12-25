@@ -1,4 +1,4 @@
-"""New Python processes: how a run starts them, wherever it was started from.
+"""New Python processes: how a run starts them, wherever it was started from; and whether a process is still going.
 
 A process that `multiprocessing` spawns runs the caller's script again before it does its work. A script that starts a run
 and has no `if __name__ == "__main__":` around it would start the run over in every one of them, over the first run's
@@ -11,6 +11,7 @@ module of Python's own (random.py) would be imported for it. `python` leaves it 
 
 from __future__ import annotations
 
+import os
 import sys
 import threading
 from collections.abc import Iterator
@@ -53,3 +54,18 @@ def python(*args: str) -> list[str]:
     """The command of a new Python process: `python("-m", "choicegraph", "run")`."""
     here = getattr(sys.modules["__main__"], "__spec__", None) is not None and not sys.flags.safe_path  # python -m
     return [sys.executable, *([] if here else ["-P"]), *args]
+
+
+def alive(pid: int) -> bool:
+    """Whether a process of this id is going on this machine."""
+    if sys.platform == "win32":  # where os.kill(pid, 0) presses Ctrl-C
+        from . import win32
+
+        return win32.alive(pid)
+    try:
+        os.kill(pid, 0)
+    except PermissionError:  # another user's
+        return True
+    except OSError:
+        return False
+    return True

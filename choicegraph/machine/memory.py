@@ -1,9 +1,9 @@
 """What the system says of memory: what a process holds now and has held at most, and what the machine has and has free.
-Every platform's own way to ask is in here; an answer is None where the system does not say (Windows).
+Every platform's own way to ask is in here (Windows' calls in win32.py); an answer is None where the system does not say.
 
 A process's own memory is without the parts of files that are in memory, mostly memory-mapped
 skims that other runs on the machine share. Its peak is the most of that own memory the process has
-held (a sampler thread on Linux, the system's lifetime maximum on macOS). On macOS, own memory can be far too
+held (a sampler thread on Linux, the system's lifetime maximum on macOS and Windows). On macOS, own memory can be far too
 high: it counts memory the program has freed and the system keeps for it, unless the run
 starts with MallocLargeCache=0. On Linux, and probably on macOS, it also counts memory Polars'
 allocator has freed and not yet returned (about a third between steps at 50,000 households);
@@ -27,6 +27,9 @@ from pathlib import Path
 from typing import NamedTuple
 
 from ..errors import SpecError
+
+if sys.platform == "win32":
+    from . import win32
 
 
 # ----------------------------------------------------------------------------------------- a process
@@ -62,9 +65,10 @@ def _mac_usage(pid: int) -> _MacUsage | None:
 
 def own_bytes(pid: int) -> int | None:
     """Own memory of a process now: macOS's footprint; on Linux its anonymous resident memory (resident minus the
-    parts of files and shared memory, which is what the skims are)."""
+    parts of files and shared memory, which is what the skims are); on Windows its private memory."""
     if sys.platform == "win32":
-        return None
+        found = win32.process_memory(pid)
+        return None if found is None else found[0]
     if sys.platform == "darwin":
         usage = _mac_usage(pid)
         return None if usage is None else int(usage.footprint)
@@ -84,7 +88,7 @@ _mine: dict = {"peak": 0, "thread": None}
 
 def _watch_self() -> None:
     """Start, once in this process, the thread that keeps the most own memory it has held (Linux has no such
-    counter without the mapped files; macOS has, and `memory` reads it)."""
+    counter without the mapped files; macOS and Windows have, and `memory` reads it)."""
     if sys.platform in ("win32", "darwin") or _mine["thread"] is not None:
         return
 
@@ -131,7 +135,7 @@ class PeakWatch:
 
 def memory() -> Memory:
     if sys.platform == "win32":
-        return Memory()
+        return Memory(*(win32.process_memory(os.getpid()) or ()))
     _watch_self()
     own = total = peak = None
     if sys.platform == "darwin":
@@ -153,6 +157,8 @@ def memory() -> Memory:
 # ----------------------------------------------------------------------------------------- the machine
 def machine_gb() -> float | None:
     """The memory this process may use, GB: the machine's, or the container's limit when that is lower."""
+    if sys.platform == "win32":
+        return win32.machine_memory()[0] / 1e9
     try:
         total = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 1e9
     except (ValueError, OSError, AttributeError):
@@ -170,6 +176,8 @@ def machine_gb() -> float | None:
 def available_gb() -> float | None:
     """The memory free for new work right now, GB, as the OS reports it as available (page cache that can be
     dropped counts), and within the container's limit when there is one. None when it cannot be read."""
+    if sys.platform == "win32":
+        return win32.machine_memory()[1] / 1e9
     try:  # Linux
         for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
             if line.startswith("MemAvailable:"):

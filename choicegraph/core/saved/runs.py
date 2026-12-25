@@ -43,6 +43,7 @@ import yaml
 
 from ..._yaml import read_yaml
 from ...errors import SpecError
+from ...machine.spawn import alive
 from ..packages import entity_files
 from ..packages.runplan import DEFAULT_FLOW
 from ..settings import extends, scenarios
@@ -268,18 +269,6 @@ def status(meta: dict) -> str | None:
     if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and not alive(meta["pid"]):
         return "stopped"
     return meta.get("status")
-
-
-def alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-    return True
 
 
 def git_state(root: str | Path) -> dict | None:
