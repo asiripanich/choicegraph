@@ -11,6 +11,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 import yaml
@@ -54,6 +55,8 @@ class ModelsFolder:
         self._specs: dict[str, _Yaml] = {}  # by the file's name without .yaml
         self._others: dict[str, pl.DataFrame | bytes] = {}
         self.not_tour: dict[str, float] = {}  # a mode choice's column -> its number for a chooser that is no tour
+        self.absent: dict[str, Any] = {}  # a column that a mode choice reads if there is one -> what it reads without
+        self.later: dict[str, set[str]] = {}  # model -> the columns of its choosers that are made after it runs
         self.logsum_names: dict[str, str] = {}  # location model -> the column a later model may read its logsum by
 
     # ---- what the models put in it
@@ -142,8 +145,9 @@ class ModelsFolder:
             logsums = {key: Path(str(file)).stem for key, file in (body.get("logsums") or {}).items()}
             inputs = {key: dict(given) for key, given in (body.get("logsum_inputs") or {}).items()}
             for key, logsum in logsums.items() if unit == "persons" else ():
-                # a person's logsum has what the preprocessor sets for a chooser that is no tour
-                if fixed := {c: number for c, number in self.not_tour.items() if c in reads.get(logsum, ())}:
+                # a person's logsum has what the preprocessor sets for a chooser that is no tour, or has no such column
+                given = self.not_tour | {c: v for c, v in self.absent.items() if c in self.later.get(name, ())}
+                if fixed := {c: value for c, value in given.items() if c in reads.get(logsum, ())}:
                     inputs.setdefault(key, {}).update(fixed)
                     body = with_keys(body, {"logsum_inputs": inputs}, after="logsums")
             derived = (body.get("prepare") or {}).get("derived") or {}

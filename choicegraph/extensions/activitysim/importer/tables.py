@@ -3,13 +3,14 @@ columns each table has, so a spec's plain column names find their table."""
 
 from __future__ import annotations
 
+import ast
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .annotate import LINKS, Annotated, State, translate_file
+from .annotate import LINKS, Annotated, Annotator, State, translate_file
 from .configs import Configs, expression_rows, extension_yaml
 from .report import ModelLine, Report
 
@@ -39,6 +40,7 @@ class Tables:
     written: dict[str, list[str]] = field(default_factory=dict)  # table -> the columns the project's models write
     done: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns the models imported so far write
     needed: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> the derived columns models read of it
+    absent: dict[str, str] = field(default_factory=dict)  # a column no step makes -> the left out model that would
     # what the expressions of every file share (annotate.State)
     constants: dict = field(default_factory=dict)  # constants.yaml and settings as setting:name
     known: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns an expression can name
@@ -81,6 +83,10 @@ class Tables:
         """The column's name for a model that runs now: <column>_input, the file's, until a model has written it."""
         given = f"{column}_input"
         return given if given in self.columns.get(table, ()) and column not in self.done.get(table, ()) else column
+
+    def later(self, table: str) -> set[str]:
+        """The columns that only an annotate file of a model after this one makes: ActivitySim's table has none yet."""
+        return {column for column in self._annotated(table) if (table, column) not in self.assigned}
 
     # ---- what adds to them
     def add_annotate(self, table: str, name: str, csv: Path) -> set[tuple[str, str]]:
@@ -166,22 +172,44 @@ class Tables:
         """The columns a model's preprocessor CSV makes of its choosers (`unit`), from every table as the annotate files
         run so far leave it. What it counts for a tour's person or household becomes a column of that table.
         constants: the model's own CONSTANTS; adds: the columns its python hook makes; more: other fields of State."""
-        columns = {t: set(c) for t, c in self.known.items()}
-        columns.setdefault(unit, set()).update(adds)
-        state = State(
+        state = self._state(constants, **more)
+        state.columns.setdefault(unit, set()).update(adds)
+        made = translate_file(str(csv), unit, state)
+        for parent, aggs in made.aggregates.items():
+            self.need(parent, aggs)
+        return made
+
+    def _state(self, constants: dict | None, **more: Any) -> State:
+        """What an expression of a model can name, as the models and the annotate files before it leave the tables."""
+        return State(
             constants={**self.constants, **(constants or {})},
-            columns=columns,
+            columns={t: set(c) for t, c in self.known.items()},
             renames=self.renames,
             assigned=set(self.assigned),
             open=self.open,
             discovered=self.discovered,
             aliases=self.aliases,
+            temps={column: Annotator.BLANK for column in self.absent},
             **more,
         )
-        made = translate_file(str(csv), unit, state)
-        for parent, aggs in made.aggregates.items():
-            self.need(parent, aggs)
-        return made
+
+    def count_members(self, cond: ast.expr, constants: dict | None) -> str:
+        """The households column that counts the persons for whom a condition of a persons' spec holds."""
+        state = self._state(constants)
+        column = state.aggregate("households", "n", Annotator("persons", state).visit(cond))
+        self.need("households", state.aggregates["households"])
+        return column
+
+    def numbers(self, unit: str) -> set[str]:
+        """The columns that a chooser of `unit` reads and an annotate file made with arithmetic, as chooser.x and
+        household.x."""
+        reach = {unit: "chooser", **LINKS.get(unit, {})}
+        return {
+            f"{link}.{column}"
+            for table, link in reach.items()
+            for column, text in self.derived.get(table, {}).items()
+            if isinstance(ast.parse(str(text), mode="eval").body, ast.BinOp)
+        }
 
     def discover(self, table: str, column: str) -> None:
         """A spec reads this column. One that a table with no list of columns in the settings is not known to have is

@@ -272,6 +272,7 @@ TABLE = {  # chooser columns, blanks as None
     "workers": [0, 1, 1, 2],
     "dist": [None, 2.7, 10.0, 0.4],
     "county": [1, 2, 7, 3],
+    "naics": ["5617", "3MS", "-9", "722Z"],
 }
 
 
@@ -298,11 +299,41 @@ TABLE = {  # chooser columns, blanks as None
         ("df.county.map(FARE).fillna(-1)", [1.5, 2.5, -1, 3.5]),
         ("df.county.map({k: v for k, v in setting('fare').items()}).fillna(-1)", [1.5, 2.5, -1, 3.5]),
         ("np.fmin(df.dist, 5)", [5, 2.7, 5, 0.4]),
+        ("df.county.map({1: 1.5, 2: 2.5, 3: 3.5}).fillna(-1)", [1.5, 2.5, -1, 3.5]),
+        ("df.naics.replace('-9', '0000').str[0].astype(int) * 10", [50, 30, 0, 70]),
+        ("df.naics.replace('-9', '0000').str[0:2].isin(['56', '3M', '00'])", [1, 1, 1, 0]),
+        ("df.income.values / df.age.values", [3249.75, 55500 / 17, -4500 / 34, 99999 / 65]),
+        ("pd.Series(df.cars, df.index) + 1", [1, 2, 3, 4]),
+        ("np.where(np.isnan(df.dist), 0, df.dist)", [0, 2.7, 10, 0.4]),
+        ("np.where(pd.notna(df.dist), df.dist, -1)", [-1, 2.7, 10, 0.4]),
+        ("np.where(np.isnan(df.get('escortees', 0)), 0, df.get('escortees', 0)) + 1", [1, 1, 1, 1]),
+        ("np.where(df.cars > 1, np.nan, df.cars).fillna(9)", [0, 1, 9, 9]),
         ("df.cars * 2", [0, 2, 4, 6]),  # the column, not the constant of the same name
     ],
 )
 def test_an_expression_is_worth_what_it_is_in_pandas(asim, pandas):
     assert _values(asim) == pytest.approx(pandas)
+
+
+def test_a_number_is_never_equal_to_a_text():
+    """In pandas `industry == '20'` of a column of numbers is false for every row, and != is true."""
+    translator = Translator({}, numbers={"chooser.industry"})
+    assert ast.unparse(translator.translate("@df.industry == '20'")) == "False"
+    assert translator.remark.startswith("`industry` is a number, and it is compared with a text")
+    assert ast.unparse(translator.translate("@df.industry != '20'")) == "True"
+    assert ast.unparse(translator.translate("@df.industry == 20")) == "chooser.industry == 20" and not translator.remark
+
+
+def test_another_person_of_the_household_is_a_count_less_the_person():
+    asked = []
+    translator = Translator({"WORKS": 1}, members=lambda cond: asked.append(ast.unparse(cond)) or "n_workers")
+    got = translator.translate("@other_than(df.household_id, df.ptype == WORKS)")
+    assert ast.unparse(got) == "household.n_workers - (chooser.ptype == 1) > 0" and asked == ["df.ptype == WORKS"]
+    # Python reads `2 & x` first: a flag has no second bit, so it is false for everyone
+    got = translator.translate("@df.sex==2 & other_than(df.household_id, df.ptype == WORKS)")
+    assert ast.unparse(got) == "chooser.sex == False" and "before the comparison" in translator.remark
+    with pytest.raises(ImportError_, match="other_than over df.tour_id"):
+        translator.translate("@other_than(df.tour_id, df.ptype == WORKS)")
 
 
 def test_a_key_that_a_map_does_not_have_stops_the_run():

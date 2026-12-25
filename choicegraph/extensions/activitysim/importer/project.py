@@ -83,6 +83,12 @@ def _plan(settings: dict, run: Import) -> list[Planned]:
             continue
         if asim in wiring["covered"]:
             run.report.models.append(ModelLine(asim, "", 0, 0, f"covered: {wiring['covered'][asim]}"))
+        elif asim in wiring["left_out"]:
+            left = wiring["left_out"][asim]
+            run.report.models.append(ModelLine(asim, "", 0, 0, f"not imported, on purpose: {left['why']}"))
+            for column in filter(None, map(cfgs.yaml(asim).get, left.get("writes", []))):
+                run.tables.absent[column] = asim
+                run.report.notes.append(f"{asim} is not imported, so the column {column} that it writes reads as blank")
         elif asim in shipped:
             plan.append(Planned(asim, cfgs.yaml(asim), shipped[asim]))
         elif model not in known:

@@ -99,6 +99,7 @@ class Model:
             mine = parts_of(over, yml)[part] or {}
             over = {**over, "spec": {**(over.get("spec") or {}), **(mine.get("spec") or {})}}
             yml = {**yml, **(yml.get("SPEC_SEGMENTS") or {}).get(part, {})}  # this part's SPEC and COEFFICIENTS
+        self.folder.later[self.label] = self.tables.later(self.unit)
         self.over: dict = over  # what wiring.yaml says of it
         self.yml: dict = yml
         self.constants: dict = {**self.cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
@@ -128,6 +129,11 @@ class Model:
         if self.over.get("logsum") is not None and self.part:
             self._tdd_logsum(got)
         self._count(self.csv.name, got.rows, got.skipped, got.unavailable)
+        remarks: dict[str, list[str]] = {}
+        for label, remark in got.remarks:
+            remarks.setdefault(remark, []).append(label)
+        for remark, labels in remarks.items():
+            self.report.notes.append(f"{self.csv.name}, {', '.join(labels)}: {remark}")
         self._share_columns()
         self._add_prepare(got)
         self._wire(got)
@@ -180,6 +186,8 @@ class Model:
             skipped = result.skipped
             self._count(pre_csv.name, result.rows, skipped)
         self.folder.add_file(src.name, src.read_bytes())
+        if "pairs" in spec:
+            self._note_missing_pairs(src, *spec["pairs"])
         out: dict = {"model": self.label, "unit": self.unit}
         if derived:
             out["prepare"] = {"derived": derived}
@@ -189,6 +197,20 @@ class Model:
         self.folder.add(self.label, out, f"from ActivitySim's {src.name}", folded=True)
         self.line.note = f"{src.name} copied as the table of shares"
         self.line.with_ = {k: yml[v] for k, v in (spec.get("with") or {}).items() if v in yml}
+
+    def _note_missing_pairs(self, table: Path, first: str, second: str) -> None:
+        """The pairs of two columns' values that a table of shares has no rows for: a trip of one stops the run."""
+        rows = pl.read_csv(table, comment_prefix="#", infer_schema=False)
+        have = set(rows.select(first, second).iter_rows())
+        seconds = sorted({b for _, b in have})
+        missing = {a: [b for b in seconds if (a, b) not in have] for a in sorted({a for a, _ in have})}
+        if any(missing.values()):
+            pairs = "; ".join(f"{a} with {', '.join(those)}" for a, those in missing.items() if those)
+            self.report.notes.append(
+                f"{table.name} has no rows for some pairs of {first} and {second}: {pairs}. A run that meets such a trip "
+                f"stops, and so does ActivitySim. If yours does, copy the rows of a pair that is near it in {table.name}, "
+                f"with the pair's own values in {first} and {second}"
+            )
 
     # ---- a spec: what it reads
     def _find_files(self) -> None:
@@ -306,6 +328,7 @@ class Model:
             made = imp.import_preprocessor(csv, translator, mode.get("skip", []))  # skip: the prepare: block gives them
             if tours:
                 self.folder.not_tour.update(made.not_tour)
+                self.folder.absent.update(made.absent)
             self._count(csv.name, len(made.attributes) + len(made.skipped), made.skipped)
             self.skipped += made.skipped
             self.attributes, reach = made.attributes, made.reach
@@ -332,6 +355,8 @@ class Model:
             derived=self.attributes,
             flags=self.flags,
             od=(self.over.get("mode") or {}).get("od"),
+            numbers=self.tables.numbers(self.unit),
+            members=lambda cond: self.tables.count_members(cond, self.constants),
         )
 
     def _merged_segments(self) -> imp.Imported:

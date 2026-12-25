@@ -62,7 +62,7 @@ class Annotated:
         return {**self.implied, **self.derived}
 
 
-class _Annot(Translator):
+class Annotator(Translator):
     """Translates the expressions of one table's file."""
 
     BLANK = ast.Constant(None)
@@ -152,8 +152,8 @@ class _Annot(Translator):
                 return _link(link, self.state.rename(parent, name))
         return None
 
-    def _in(self, table: str) -> "_Annot":
-        return _Annot(table, self.state)
+    def _in(self, table: str) -> "Annotator":
+        return Annotator(table, self.state)
 
     def visit_Compare(self, node):
         """'tour_type' in df.columns, and 'x' in land_use: whether the table has the column, settled here."""
@@ -180,8 +180,6 @@ class _Annot(Translator):
         match node:
             case ast.Call(ast.Attribute(key, "isin"), [zones]) if (cond := _zones_where(zones)) is not None:
                 return self.in_zones(key, cond)
-            case ast.Call(ast.Name("other_than"), [key, cond]):
-                return self.other_than(key, cond)
             case ast.Call(ast.Name("reindex" | "reindex_i"), [source, key]):
                 return self.reindex(source, key)
             case ast.Call(ast.Name(name)) if name in self.state.lambdas:
@@ -208,7 +206,7 @@ class _Annot(Translator):
 
     def in_zones(self, key, cond):
         """zone_column.isin(land_use[cond].index.values): whether the zone the column links to holds cond, read as
-        a column of the zones the condition makes (made once)."""
+        a column of the zones the condition makes (made once). No zone (-1, or a blank) is not one of them."""
         test = ast.unparse(self._in("zones").visit(cond))
         name = f"is_{_slug(test)}".lower()
         self.state.aggregates.setdefault("zones", {})[name] = test
@@ -216,10 +214,9 @@ class _Annot(Translator):
         link = self.visit(key)
         if not isinstance(link, ast.Name):
             raise ImportError_(f"isin of zones read by {ast.unparse(key)}")
-        return ast.Attribute(link, name, ast.Load())
+        return call("where", ast.Attribute(link, name, ast.Load()), ast.Constant(True), ast.Constant(False))
 
     def other_than(self, key, cond):
-        """other_than(persons.household_id, cond): is there another person in the household for whom cond holds."""
         if ast.unparse(key) not in ("persons.household_id", "df.household_id") or self.table != "persons":
             raise ImportError_(f"other_than over {ast.unparse(key)}")
         test = self.visit(cond)
@@ -612,7 +609,7 @@ def translate_file(csv: str, table: str, state: State, into: Annotated | None = 
     """What the rows of one annotate CSV make of `table`, in order; the columns are added to state too. into: what the
     table's files before this one gave, which this one's rows read, change and add to."""
     result = into if into is not None else Annotated()
-    translator = _Annot(table, state)
+    translator = Annotator(table, state)
     for target, expr in expression_rows(csv):
         if not expr or target in state.skip:  # skip: the python hook of the step makes it
             continue

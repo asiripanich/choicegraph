@@ -12,10 +12,24 @@ aliases:
 
 # Models with no step of their own, and what covers them
 covered:
+  input_checker: "a run checks the input tables before its first step: that the files, the columns and the ids that link them are there. What input_checks.py asks beyond that, such as a range of values, can be written on the column in entities.yaml or under its checks:"
   initialize_landuse: "the input tables (inputs: in project.yaml, annotate_landuse in the package's entities.yaml)"
   initialize_households: "the input tables (inputs: in project.yaml, annotate_households and annotate_persons in the package's entities.yaml)"
   write_data_dictionary: "nothing to run (choicegraph tables describes every table)"
   track_skim_usage: "nothing to run"
+
+# Models of one region that choicegraph has no step for, on purpose: what they do, and which of their settings name a
+# column that they write (a later model that reads it finds it blank)
+left_out:
+  university_location_zone_override:
+    why: it moves the school of some of a university's students to another of its zones
+    writes: [ORIGINAL_ZONE_COL_NAME]
+  trip_destination_univ_zone_override:
+    why: it moves the university trips of some students to another of the university's zones
+  parking_location_choice_at_university:
+    why: it picks a parking lot for the tours that drive to a university
+  stop_frequency_university_parking:
+    why: it adds a stop at the parking lot to the tours that drive to a university
 
 # Models that are a step the extension ships whole (steps.py), not a spec: the step as the package lists it
 extension_steps:
@@ -260,6 +274,7 @@ models:
       default: trip_purpose_probs.csv
       match: [primary_purpose, outbound, person_type]
       between: {start: [depart_range_start, depart_range_end]}
+      pairs: [primary_purpose, person_type]   # the report names the pairs that the table has no rows for
   accessibility:
     accessibility: true   # accessibility.csv is the whole spec: a column per row of jobs times a decay
   trip_destination:

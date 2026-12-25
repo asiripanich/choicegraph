@@ -43,6 +43,11 @@ class Report:
         return [m.model for m in self.models if m.note.startswith(("not imported", "no choicegraph step"))]
 
     @property
+    def unfinished(self) -> bool:
+        """Has a step of the project rows that the user must write, so that its spec carries not_imported:."""
+        return bool(self.rows) or any(m.step and m.note.startswith("not imported") for m in self.models)
+
+    @property
     def clean(self) -> bool:
         return not self.rows and not self.not_imported
 
