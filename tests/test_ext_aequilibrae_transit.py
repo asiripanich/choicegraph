@@ -279,6 +279,20 @@ def test_time_on_a_line_type_counts_where_enough_riders_take_it():
     assert got["in_vehicle on heavy_rail"][0, 1] == pytest.approx(3.75)
 
 
+@pytest.mark.parametrize("headway", [9.0, 11.0])
+def test_just_enough_riders_are_enough(headway):
+    """Two of five buses alike are heavy rail, which 40% of the riders take; as numbers their shares may add up to a hair less."""
+    five = pl.concat([segments()[:1]] * 5).with_columns(
+        segment_id=pl.Series([1, 2, 3, 4, 5]),
+        line=pl.Series(["A", "B", "C", "D", "E"]),
+        type=pl.Series(["local", "heavy_rail", "local", "heavy_rail", "local"]),
+        headway_AM=pl.lit(headway),
+    )
+    c = {"lines": ["local", "heavy_rail"], "key": ["heavy_rail"]}
+    got = skims({"rail": c}, five, ride_share=0.4, key_within=100)["rail"]
+    assert got["in_vehicle on heavy_rail"][0, 1] == pytest.approx(0.4 * 15)  # not 0, and not the heavy rail alone
+
+
 def test_a_class_skims_only_its_lines():
     got = skims({"bus": ["local"]})["bus"]
     assert got["first_wait"][0, 1] == pytest.approx(5)  # A alone: half of 10 minutes

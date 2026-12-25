@@ -49,6 +49,7 @@ from choicegraph.extend import DataError, SpecError, StepContext, positions
 
 _SETTINGS = {"matrices", "periods", "classes", "walk"}
 _DEFAULTS = {"wait": 0.5, "ride_share": 0.0, "key_within": 0.0}  # the settings that may be left out
+ROUNDING = 1e-9  # boardings or minutes this close are the same: sums of shares miss a round number by a little
 _OPTIONAL = {*_DEFAULTS, "scale", "buses", "perceived"}
 _WALK = {"speed", "access", "transfer"}
 BATCH = 256  # walks worked out at a time: 256 x the walk network's nodes of distances
@@ -216,6 +217,10 @@ class Riding:
     ride_share: float = 0.0
     key_within: float = 0.0
 
+    def too_few(self, boardings: np.ndarray) -> np.ndarray:
+        """Where these boardings a rider are fewer than `ride_share`, by more than rounding makes them."""
+        return boardings < self.ride_share - ROUNDING
+
 
 def riding(settings: dict, name: str) -> Riding:
     """How the settings say class `name` rides: its own perceived: is laid over the step's, ride factors by line type."""
@@ -322,8 +327,8 @@ def transit_skims(graph: Graph, how: Riding, measures: list[str]) -> tuple[dict[
     if not how.key:
         return best.measures, np.zeros(best.felt.shape, bool)
     alone = _best_strategy(graph, how, usable & graph.usable(how.key), measures)
-    near = np.isfinite(alone.felt) & (alone.felt <= best.felt + how.key_within)
-    use = near & (best.key_boards < max(how.ride_share, 1e-9))
+    near = np.isfinite(alone.felt) & (alone.felt <= best.felt + how.key_within + ROUNDING)
+    use = near & (how.too_few(best.key_boards) | (best.key_boards < ROUNDING))
     for m in measures:
         best.measures[m][use] = alone.measures[m][use]
     return best.measures, use
@@ -382,7 +387,7 @@ def _best_strategy(graph: Graph, how: Riding, usable: np.ndarray, measures: list
             value[measure] = made_of["ride"] + made_of["access"] + made_of["egress"] + made_of["transfer"] + waited
         elif on_types(measure) is not None:  # only where enough riders board those lines (ride_share)
             value[measure] = made_of[measure]
-            value[measure][made_of[f"boardings {measure}"] < how.ride_share] = 0.0
+            value[measure][how.too_few(made_of[f"boardings {measure}"])] = 0.0
     return _Strategy({m: value[m] for m in measures}, felt, made_of["on key"])
 
 
