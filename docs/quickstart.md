@@ -9,13 +9,7 @@ compiling the models' kernels.
 ```
 
 ```{raw} html
-<figure class="cg-video">
-  <video controls playsinline preload="metadata" width="1280" height="720"
-    poster="_static/video/getting-started.jpg" aria-label="Getting started with choicegraph, a video of three minutes"
-    src="https://github.com/user-attachments/assets/ADD-THE-VIDEO"></video>
-  <figcaption>Getting started, 3 minutes: install, run, read the results, try a scenario. Recorded with
-  choicegraph 0.1.0; the voice is computer-generated, and every sentence is also on screen.</figcaption>
-</figure>
+:file: _generated/showcase/video-getting-started.html
 ```
 
 You need Python 3.11 or newer (see [Install](install.md)).

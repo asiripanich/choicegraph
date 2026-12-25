@@ -30,8 +30,6 @@ households) in 31 min on one core and 6.3 min on eight. On the whole region with
 
 ## Try it in five minutes
 
-[![Watch the video: getting started with choicegraph, 3 minutes](https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-jxklsc/docs/_static/video/getting-started.jpg)](https://cg.amarin.dev/dev/quickstart.html)
-
 You need Python 3.11 or newer. This runs ActivitySim's prototype_mtc example (25 zones of
 San Francisco, 1,000 of its 5,000 households) on choicegraph's models.
 
