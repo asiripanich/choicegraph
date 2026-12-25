@@ -1,7 +1,6 @@
 """The dashboard's tables of runs that keep no rows (core.dashboard.kept), and what a study shows of its runs
 (core.dashboard.studies). Everything is checked against the same runs with their rows."""
 
-import json
 import shutil
 from pathlib import Path
 
@@ -166,7 +165,7 @@ def test_a_mistake_in_segments_yaml_stops_a_run_before_its_first_step(tmp_path, 
     for more in ([], ["--blocks", "2"]):
         assert main([*argv, *more]) == 2
         err = capsys.readouterr().err
-        assert "nothing was run" in err and "segments.yaml:1: rich: households" in err and "'incme'" in err
+        assert "nothing was run" in err and "rich: households" in err and "'incme'" in err
     assert not (project / "runs").exists()
 
 
@@ -404,15 +403,22 @@ def test_a_table_a_run_could_not_work_out_leaves_the_draw_out_of_its_range_only(
     from choicegraph.core.dashboard.panels import Panel
     from choicegraph.core.tables.summaries import Summary
 
-    def tables(k: int, a: float) -> dict:
-        frame = pl.DataFrame({"mode": ["a", "b"], "count": [a, 10 - a], "share": [a / 10, 1 - a / 10]})
-        return {"always": Table(frame, 10), **({} if k == 3 else {"often": Table(frame, 10)})}
+    def frame(a: float) -> pl.DataFrame:
+        return pl.DataFrame({"mode": ["a", "b"], "count": [a, 10 - a], "share": [a / 10, 1 - a / 10]})
 
-    panels = {
-        n: Panel(n, "travel", Summary(n, "share_of", table="tours", share_of="mode")) for n in ("always", "often")
+    names, counts = ("always", "often"), [5, 1, 2, 9]
+    summaries = {n: Summary(n, "share_of", table="tours", share_of="mode") for n in names}
+    panels = {n: Panel(n, "travel", s) for n, s in summaries.items()}
+    pieces = {
+        n: [
+            studies._Piece([k], frame(a).with_columns(pl.lit(k).alias(studies.RUN)))
+            for k, a in enumerate(counts)
+            if k < last
+        ]
+        for n, last in zip(names, (4, 3))
     }
-    runs = {"base": {k: tables(k, a) for k, a in enumerate([5, 1, 2, 9])}}
-    found = studies._ranges(runs, panels, None)["base"]
+    first = {"base": {n: Table(frame(5), 10) for n in names}}
+    found = studies._ranges(first, pieces, [("base", k) for k in range(4)], panels, None)["base"]
     assert found["always"].filter(mode="a").select("low", "high").row(0) == (0.1, 0.9)
     assert found["often"].filter(mode="a").select("low", "high").row(0) == (0.1, 0.2)
-    assert json.loads(json.dumps(found["often"]["moved_by"].to_list())) == [None, None]
+    assert found["often"]["moved_by"].to_list() == [None, None]

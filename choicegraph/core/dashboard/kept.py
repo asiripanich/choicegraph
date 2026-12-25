@@ -38,7 +38,7 @@ from ..tables import expr as cexpr
 from ..tables.summaries import Summary, compute, merged, whole_region
 from ..world.layout import Layout
 from ..world.links import partitioned_entities
-from .index import Index, Masks, Table
+from .index import Index, Table
 from .levels import levels
 from .panels import Panel, Panels, panels
 
@@ -48,6 +48,7 @@ if TYPE_CHECKING:
 FILE = "panels.parquet"
 EVERYONE = ""  # the name of the set of tables without filters, as no segment can be called
 Filters = Mapping[str, str]  # table -> the rows it keeps, as an expression
+Masks = Mapping[str, "np.ndarray | None"]  # table -> which of its rows the filters keep (None: all of them)
 Parts = Mapping[str, Mapping[str, list[Table]]]  # segment -> panel -> what each block adds to it
 
 
@@ -281,13 +282,19 @@ def left(folder: str | Path) -> bool:
 def under(folder: str | Path, filters: Filters) -> dict[str, Table] | None:
     """The tables of one set of filters ({}: everyone), whatever the segment is called; None when the run left none
     for them."""
+    of = found(folder, filters)
+    return None if of is None else of.tables()
+
+
+def found(folder: str | Path, filters: Filters) -> Found | None:
+    """`under`, of which no table is made yet."""
     path = Layout(folder).outputs / FILE
     head = read_head(path)
     at = next((i for i, s in enumerate(head["sets"]) if same(s["filters"], filters)), None)
     if at is None:
         return None
     sets = read_sets(path, head)
-    return sets[at].tables(sets[0].tables() if at else None)
+    return Found(sets[at], sets[0])
 
 
 def filters_of(folder: str | Path) -> dict[str, dict[str, str]]:
@@ -322,24 +329,26 @@ Sets = Sequence[tuple[str, Filters, Mapping[str, Table | None]]]  # name, filter
 
 
 def write_sets(path: Path, sets: Sets, about: Mapping[str, Any] | None = None) -> None:
-    """Every table's rows one after another in one frame. Tables share the columns that have one name and type, and a
-    column is empty in the rows of a table without it. It is called by its number and its name: 3:trip_mode."""
+    """Every table's rows one after another in one frame of few columns, as a file is read a column at a time: the first
+    text column of each table is one of them, its second another, and so on for each type. The head says which of them
+    each column of a table is."""
     head: list[dict] = []
     frames: list[pl.DataFrame] = []
-    columns: dict[tuple[str, pl.DataType], int] = {}
+    places: dict[tuple[pl.DataType, int], int] = {}  # (type, which one of that type in its table) -> column of the file
     for name, filters, tables in sets:
         listed: list[list] = []
         for panel, table in tables.items():
             if table is None:
                 listed.append([panel, None, None, None])
                 continue
-            at = [columns.setdefault(c, len(columns)) for c in table.frame.schema.items()]
-            listed.append([panel, table.rows, table.frame.height, at])
-            frames.append(table.frame.rename({c: f"{k}:{c}" for k, c in zip(at, table.frame.columns, strict=True)}))
+            types = table.frame.dtypes
+            at = [places.setdefault((d, types[:i].count(d)), len(places)) for i, d in enumerate(types)]
+            listed.append([panel, table.rows, table.frame.height, dict(zip(table.frame.columns, at, strict=True))])
+            frames.append(pl.DataFrame([c.alias(str(k)) for c, k in zip(table.frame.get_columns(), at, strict=True)]))
         head.append({"name": name, "filters": dict(filters), "tables": listed})
     body = pl.DataFrame()
     if frames:
-        body = pl.concat(frames, how="diagonal").select(f"{k}:{c}" for (c, _), k in columns.items())
+        body = pl.concat(frames, how="diagonal").select(str(k) for k in places.values())
     text = json.dumps({"sets": head, **(about or {})}, ensure_ascii=False, separators=(",", ":"))
     path.parent.mkdir(parents=True, exist_ok=True)
     body.write_parquet(path, compression="zstd", compression_level=10, statistics=False, metadata={"tables": text})
@@ -348,6 +357,15 @@ def write_sets(path: Path, sets: Sets, about: Mapping[str, Any] | None = None) -
 def read_head(path: Path) -> dict:
     """What the file says of its tables, and `about`."""
     return json.loads(pl.read_parquet_metadata(path)["tables"])
+
+
+@dataclass(frozen=True)
+class Place:
+    """Where a file has a table."""
+
+    at: int  # its first row
+    height: int
+    columns: dict[str, int]  # its columns, and which one of the file each is
 
 
 @dataclass(frozen=True)
@@ -360,18 +378,48 @@ class Set:
     at: int  # the first of its rows
     columns: list[pl.Series]  # of the whole file
 
+    def places(self) -> dict[str, Place | None]:
+        """panel -> where the file has it; None for one that is everyone's."""
+        out: dict[str, Place | None] = {}
+        at = self.at
+        for panel, _, height, columns in self.listed:
+            out[panel] = None if height is None else Place(at, height, columns)
+            at += height or 0
+        return out
+
     def tables(self, everyone: Mapping[str, Table] | None = None) -> dict[str, Table]:
         """panel -> its table. everyone: whose table a panel has that the filters do not reach."""
-        out, at = {}, self.at
-        for panel, rows, height, columns in self.listed:
-            if height is None:
-                if everyone is not None and panel in everyone:
-                    out[panel] = replace(everyone[panel], narrowed=False)
-                continue
-            mine = (self.columns[c] for c in columns)
-            out[panel] = Table(pl.DataFrame([s.slice(at, height).alias(s.name.partition(":")[2]) for s in mine]), rows)
-            at += height
+        out = {}
+        for (panel, place), (_, rows, _, _) in zip(self.places().items(), self.listed, strict=True):
+            if place is not None:
+                mine = [self.columns[k].slice(place.at, place.height).alias(c) for c, k in place.columns.items()]
+                out[panel] = Table(pl.DataFrame(mine), rows)
+            elif everyone is not None and panel in everyone:
+                out[panel] = replace(everyone[panel], narrowed=False)
         return out
+
+
+@dataclass(frozen=True)
+class Found:
+    """The tables of one set of filters, and those of everyone, which the filters may not reach."""
+
+    of: Set
+    everyone: Set
+
+    def tables(self) -> dict[str, Table]:
+        return self.of.tables(None if self.of is self.everyone else self.everyone.tables())
+
+    @property
+    def columns(self) -> list[pl.Series]:
+        """Those of the whole file."""
+        return self.of.columns
+
+    @property
+    def places(self) -> dict[str, Place]:
+        """panel -> where the file has it."""
+        wide = {} if self.of is self.everyone else self.everyone.places()
+        each = {name: at or wide.get(name) for name, at in self.of.places().items()}
+        return {name: at for name, at in each.items() if at is not None}
 
 
 def read_sets(path: Path, head: dict | None = None) -> list[Set]:
