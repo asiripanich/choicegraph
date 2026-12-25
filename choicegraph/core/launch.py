@@ -5,9 +5,7 @@ everything around the steps (the run's folder, run.json, run.log, the kernels, t
 from __future__ import annotations
 
 import contextlib
-import shutil
 import sys
-import tempfile
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, fields, replace
@@ -17,6 +15,7 @@ from typing import Any, TextIO
 
 from ..errors import DataError, SpecError
 from ..machine import cores as _cores, interrupt
+from ..machine.files import discard, scratch
 from ..machine.memory import memory, parse_memory
 from .lint.graph import SystemGraph, describe
 from .packages.runplan import LoopEntry
@@ -266,20 +265,20 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
     """Every household in this process. Choices and reasons go to disk as each step logs them, so memory holds one
     step; when the run doesn't keep them, they go to a folder that is deleted when it ends."""
     mode = request.mode or "micro"
-    with tempfile.TemporaryDirectory(prefix="choicegraph-run-", ignore_cleanup_errors=True) as scratch:
+    with scratch("choicegraph-run-") as folder:
         project = Project(
             decl,
             request.packages,
             request.options,
             run_id=request.name or runs.default_name(decl),
-            run_dir=saved.folder if saved.folder is not None else Path(scratch) / "run",  # skim versions and matrices
+            run_dir=saved.folder if saved.folder is not None else folder / "run",  # skim versions and matrices
             graph=graph,  # the one lint made: the run's cache keeps the columns it says later steps read
         )
         if saved.folder is not None and project._save_state:
             saving = Layout(saved.folder, flat=bool(request.until))  # --until saves a checkpoint
             project.log._stream_to(saving.log, None if saving.flat else saving.record)
         else:
-            project.log._stream_to(Path(scratch) / "log")
+            project.log._stream_to(folder / "log")
         kernels_ready()
         print(f"running {decl.name} ({mode})", flush=True)
         flows = f"flow {decl.flow} of {', '.join(decl.flows)}: " if len(decl.flows) > 1 else ""
@@ -300,7 +299,7 @@ def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready
         return _walk(request, project, saved, project.finish)
     finally:
         if saved.folder is None:  # it made a temporary folder: gone when this ends
-            shutil.rmtree(project.run_dir, ignore_errors=True)
+            discard(project.run_dir)
 
 
 def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], object]) -> _Done:

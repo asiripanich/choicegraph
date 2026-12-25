@@ -29,6 +29,7 @@ from __future__ import annotations
 import shutil
 import warnings
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import cast
 
@@ -36,6 +37,7 @@ import numpy as np
 
 from ...data import Skims
 from ...errors import DataError, SpecError
+from ...machine.files import insist
 
 # settings of local.yaml that a run takes as options, each with a flag of its own (--skims-dir)
 INPUTS_OPTION = "inputs_dir"  # the folder of the input files
@@ -188,7 +190,7 @@ class SkimCatalog:
                     release = getattr(v.store, "release", None)
                     if release is not None:
                         release()  # unmap its data file, so that deleting it frees the disk space
-                    shutil.rmtree(v.folder)  # a version this catalog wrote, under the run folder
+                    insist(partial(shutil.rmtree, v.folder), v.folder)  # this catalog wrote it, under the run folder
         return version
 
     def version_records(self) -> list[dict]:

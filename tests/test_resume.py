@@ -314,7 +314,7 @@ def test_a_run_that_was_set_aside_goes_on_when_it_is_renamed_back(loop, tmp_path
         SpecError, match=f"to go on with it, stop the new run, remove {run} and rename run.before to run"
     ):
         one.save(tmp_path / "again")
-    shutil.rmtree(run)
+    runs.clear(run)
     (tmp_path / "run.before").rename(run)
     assert files_of(one.save(tmp_path / "again")) == files_of(one.save()) == want
     with pytest.raises(SpecError, match="no longer holds this run"):
@@ -560,7 +560,7 @@ def test_a_scenario_carried_on_says_when_the_base_run_it_started_from_is_gone(lo
     assert run_cli(loop, "--scenario", "dear", "--checkpoint", "make_tours,count_tours", *options) == 0
     before, after = sorted((loop / "runs" / "dear" / "state" / "checkpoints").iterdir())
     started = json.loads((after / "run.json").read_text())["warm_start"]
-    shutil.rmtree(loop / "runs" / "base")
+    runs.clear(loop / "runs" / "base")
     capsys.readouterr()
     with warnings.catch_warnings():
         warnings.simplefilter("error")

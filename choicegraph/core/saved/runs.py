@@ -37,12 +37,14 @@ import time
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 import yaml
 
 from ..._yaml import read_yaml
 from ...errors import SpecError
+from ...machine.files import insist
 from ...machine.spawn import alive
 from ..packages import entity_files
 from ..packages.runplan import DEFAULT_FLOW
@@ -233,7 +235,7 @@ def put(marker: Path, said: dict) -> None:
     made with hard links keeps its own."""
     new = marker.with_name(marker.name + ".new") if marker.exists() else marker
     new.write_text(json.dumps(said, indent=1, default=str), encoding="utf-8")
-    new.replace(marker)
+    insist(lambda: new.replace(marker), marker.parent)
 
 
 def process() -> dict:
@@ -449,12 +451,13 @@ class Replaced:
         self.folder, self.kept, self.note, self.finished = folder, kept, note, finished
 
     def delete(self) -> None:
-        clear(self.kept)
+        with contextlib.suppress(PermissionError):  # open in another program, on Windows: the next run deletes the rest
+            clear(self.kept)
 
     def put_back(self) -> None:
         if self.kept.exists():  # else someone put it back already, and it is the run in the folder
             clear(self.folder)
-            self.kept.rename(self.folder)
+            insist(lambda: self.kept.rename(self.folder), self.kept)
 
     def after_a_failure(self) -> str:
         """Keep the run beside the one that failed, if it had finished, and say where it is."""
@@ -477,14 +480,20 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> Replaced |
     kept = _beside(folder)
     before = _replaceable(kept, protect)
     finished = _finished(meta)
-    if before is not None and _finished(before) and not finished:
-        # the last run of this name failed or was stopped: the finished one before it stays the one kept
-        finished = True
-        clear(folder)
-    else:
-        if before is not None:
+    try:
+        if before is not None and _finished(before) and not finished:
+            # the last run of this name failed or was stopped: the finished one before it stays the one kept
+            finished = True
+            clear(folder)
+        else:
             clear(kept)
-        folder.rename(kept)
+            insist(lambda: folder.rename(kept), folder)
+    except PermissionError as error:
+        raise SpecError(
+            f"{folder} cannot be set aside for the new run ({error.strerror}: {error.filename}). On Windows this is so "
+            "while another program has a file of it open, such as a notebook that loaded the run or a spreadsheet: "
+            "close it, or give the new run another --name"
+        ) from None
     when = (meta.get("started") or "")[:16].replace("T", " ")
     state = meta.get("status") or "unfinished"
     if "seeds" in meta:
@@ -514,8 +523,8 @@ def clear(folder: Path) -> None:
             put(marker, {"status": "deleted"})
     for path in list(folder.iterdir()):
         if path not in markers:
-            shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink()
-    shutil.rmtree(folder)
+            insist(partial(shutil.rmtree, path) if path.is_dir() and not path.is_symlink() else path.unlink, path)
+    insist(lambda: shutil.rmtree(folder), folder)
 
 
 def _beside(folder: Path) -> Path:

@@ -11,6 +11,7 @@ import pytest
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.saved import runs
+from choicegraph.machine.files import discard
 from citydata import dies_after
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
@@ -238,7 +239,7 @@ def test_every_result_stays_when_state_is_deleted(loop):
     assert main(["run", str(loop), *OPT]) == 0
     folder = loop / "runs" / "base"
     before = tree(folder / "outputs", 2)
-    shutil.rmtree(folder / "state")
+    discard(folder / "state")
     assert tree(folder / "outputs", 2) == before and before
 
 

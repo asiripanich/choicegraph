@@ -1,6 +1,7 @@
 """Skim store: conversion from OMX, lazy float32 access, engine wiring."""
 
 import os
+import shutil
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -206,12 +207,13 @@ def test_a_store_made_again_with_other_values_is_copied_again(omx, tmp_path):
     share, local = tmp_path / "share", tmp_path / "local"
     convert_omx(path, share, codes="off")
     before = SkimStore.open(share, local_copy=local)
+    was = np.array(before.matrix("DIST", "AM"))
     size = (local / "skims.bin").stat().st_size
     _write_omx(path, {k: m * 2 for k, m in mats.items()}, zones)
     convert_omx(path, share, codes="off", overwrite=True)
     assert (share / "skims.bin").stat().st_size == size  # so the size says nothing
     after = SkimStore.open(share, local_copy=local)
-    assert np.allclose(after.matrix("DIST", "AM"), 2 * np.asarray(before.matrix("DIST", "AM")))
+    assert np.allclose(after.matrix("DIST", "AM"), 2 * was)
 
 
 def _touch(path, seconds):
@@ -525,6 +527,10 @@ def test_release_unmaps_so_that_a_deleted_version_frees_its_space(tmp_path, in_u
     store.release()
     assert store._map is None and store._open == {}
     assert np.array_equal(held, mats["S1", "AM"])  # an array in use stays good
+    assert np.array_equal(store.matrix("S1", "AM"), held)  # mapped again, as the file is still there
+    del held
+    store.release()
+    shutil.rmtree(store.folder)
     for read in (store.matrix, store.transposed, lambda name, period: store.warm({name}, [period])):
         with pytest.raises(DataError, match="this skim version was deleted .*keep_versions"):
             read("S1", "AM")  # for a snapshot from before the version that replaced it

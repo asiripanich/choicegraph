@@ -47,10 +47,11 @@ import os
 import shutil
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +59,7 @@ import numpy as np
 
 from .data import CodedMatrix, Skims
 from .errors import DataError
+from .machine.files import insist, note_mapped
 from .machine.limits import ensure_open_files
 from .machine.locks import lock_file
 
@@ -105,6 +107,7 @@ class SkimStore(Skims):
         if size != data["bytes"]:
             raise DataError(f"{self._data_path} is {size} bytes, its manifest says {data['bytes']}")
         self._map = _map_file(self._data_path) if data["bytes"] else None
+        note_mapped(self)
 
     # -- Skims interface --------------------------------------------------
     def names(self) -> set[str]:
@@ -144,12 +147,17 @@ class SkimStore(Skims):
         return np.frombuffer(self._data(), dtype=dtype, count=int(np.prod(shape)), offset=offset).reshape(shape)
 
     def _data(self) -> mmap.mmap:
-        """The data file's map, which a released store has no more."""
+        """The data file's map. A released store maps the file again, if it is still there."""
         if self._map is None:
-            raise DataError(
-                f"{self.folder}: this skim version was deleted when a newer one was written: a run keeps the newest "
-                "few (keep_versions: of its loop, 2 when left out)"
-            )
+            manifest = self.folder / "manifest.json"
+            if not manifest.exists():
+                raise DataError(
+                    f"{self.folder}: this skim version was deleted when a newer one was written: a run keeps the newest "
+                    "few (keep_versions: of its loop, 2 when left out)"
+                )
+            if json.loads(manifest.read_bytes()) != self.manifest:
+                raise DataError(f"{self.folder}: the skim store was made again since it was opened; open it again")
+            self._map = _map_file(self._data_path)
         return self._map
 
     def transposed(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
@@ -255,8 +263,9 @@ class SkimStore(Skims):
         return time.perf_counter() - t
 
     def release(self) -> None:
-        """Drop the matrices and close the map, for a skim version whose files are about to be deleted: a matrix asked
-        for afterwards is an error that says so. One still held elsewhere keeps the map open until it is let go."""
+        """Drop the matrices and close the map, for a store whose files are about to be moved or deleted: a matrix asked
+        for afterwards is an error that says so, unless they are still there. One still held elsewhere keeps the map open
+        until it is let go."""
         self._open.clear()
         self._transposed.clear()
         data, self._map = self._map, None
@@ -407,9 +416,20 @@ def sync_store(src: str | Path, dst: str | Path) -> Path:
         for f in m.get("files") or ["zones.npy", m["data"]["file"]]:  # a small zones folder lists its files
             tmp = dst / f"{f}.partial"
             shutil.copyfile(src / f, tmp)
-            os.replace(tmp, dst / f)  # a copy cut short is never taken for the file
+            _unlocked(dst, partial(os.replace, tmp, dst / f))  # a copy cut short is never taken for the file
         (dst / "manifest.json").write_bytes(want)
     return dst
+
+
+def _unlocked(folder: Path, act: Callable[[], None]) -> None:
+    """`act()`, which takes the place of a file of the store in `folder`."""
+    try:
+        insist(act, folder)
+    except PermissionError as error:
+        raise DataError(
+            f"{folder}: the skim store cannot be written again ({error.strerror}: {error.filename}). On Windows this is "
+            "so while another program reads it: end the runs and close the notebooks that do, then try again"
+        ) from None
 
 
 def store_digest(folder: str | Path) -> str:
@@ -457,7 +477,7 @@ class SkimStoreWriter:
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / "manifest.json").unlink(missing_ok=True)
         for stale in ("skims.bin", "skims.bin.partial"):
-            (self.folder / stale).unlink(missing_ok=True)
+            _unlocked(self.folder, partial((self.folder / stale).unlink, missing_ok=True))
         shutil.rmtree(self.folder / ".scratch", ignore_errors=True)
         shutil.rmtree(self.folder / "transposed", ignore_errors=True)
         self.scratch = self.folder / ".scratch"
@@ -640,25 +660,28 @@ def _codes_of(band: np.ndarray, found: np.ndarray, kind: type) -> np.ndarray:
 
 def _write_codes(path: Path, values_path: Path, found: np.ndarray, kind: type) -> None:
     """Replace the float32 matrix at `path` by its codes among `found` (its distinct bit patterns,
-    sorted), and write the values to `values_path`. Reads and writes one band at a time and
-    checks each band's codes against its cells."""
-    bits = np.load(path, mmap_mode="r").view(np.uint32)
-    step = _band_rows(bits.shape, 4)
+    sorted), and write the values to `values_path`."""
     handle, scratch = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
     os.close(handle)
     try:
-        out = np.lib.format.open_memmap(scratch, mode="w+", dtype=kind, shape=bits.shape)
-        for first in range(0, bits.shape[0], step):
-            band = bits[first : first + step]
-            codes = _codes_of(band, found, kind)
-            if not (np.take(found, codes) == band).all():
-                raise DataError(f"{path.name}: its codes do not give back its cells")
-            out[first : first + step] = codes
-        out.flush()
-        del out
+        _fill_codes(path, scratch, found, kind)  # both files are closed again: Windows replaces no open one
         np.save(values_path, found.view(np.float32))
         os.chmod(scratch, 0o644)
         os.replace(scratch, path)
     except BaseException:
         Path(scratch).unlink(missing_ok=True)
         raise
+
+
+def _fill_codes(path: Path, scratch: str, found: np.ndarray, kind: type) -> None:
+    """Write the codes of the matrix at `path` to `scratch`, one band at a time, each checked against its cells."""
+    bits = np.load(path, mmap_mode="r").view(np.uint32)
+    step = _band_rows(bits.shape, 4)
+    out = np.lib.format.open_memmap(scratch, mode="w+", dtype=kind, shape=bits.shape)
+    for first in range(0, bits.shape[0], step):
+        band = bits[first : first + step]
+        codes = _codes_of(band, found, kind)
+        if not (np.take(found, codes) == band).all():
+            raise DataError(f"{path.name}: its codes do not give back its cells")
+        out[first : first + step] = codes
+    out.flush()
