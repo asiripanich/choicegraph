@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .annotate import LINKS, Annotated, Annotator, State, translate_file, translate_rows
+from .annotate import LINKS, MAY_BE_BLANK, Annotated, Annotator, State, translate_file, translate_rows
 from .configs import Configs, expression_rows, extension_yaml
 from .report import ModelLine, Report
 from .translator import ImportError_
@@ -50,6 +50,10 @@ class Tables:
     fleet: Fleet | None = None  # the households' vehicles, when the project has the models that make them
     # what the expressions of every file share (annotate.State)
     constants: dict = field(default_factory=dict)  # constants.yaml and settings as setting:name
+    kinds: dict[str, str] = field(
+        default_factory=dict
+    )  # a column's name -> what is known of its values (translator.kind_of)
+    blanks: set[str] = field(default_factory=set)  # columns that may be a blank for some rows
     known: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns an expression can name
     renames: dict[str, dict[str, str]] = field(default_factory=dict)  # input columns read as <name>_input
     aliases: dict[tuple[str, str], str] = field(default_factory=dict)  # (table, column) -> the column it copies
@@ -133,6 +137,7 @@ class Tables:
 
         An input column that an annotate file assigns (ActivitySim's pstudent) is read as `<column>_input`."""
         self.constants = {**cfgs.yaml("constants"), **{f"setting:{k}": v for k, v in settings.items()}}
+        self.kinds, self.blanks = dict(cfgs.kinds), {*MAY_BE_BLANK, *cfgs.blanks}
         self.known = {t: {*columns, *self.written.get(t, ())} for t, columns in self.columns.items()}
         for table, entity in extension_yaml("entities.yaml")["entities"].items():  # tours, trips ...: the extension's
             self.known.setdefault(table, set()).update(entity.get("attrs") or (), entity.get("links") or ())
@@ -152,6 +157,8 @@ class Tables:
                 self.known[table].add(f"{column}_input")
         state = State(
             constants=self.constants,
+            kinds=self.kinds,
+            blanks=self.blanks,
             columns=self.known,
             renames=self.renames,
             open=self.open,
@@ -168,6 +175,8 @@ class Tables:
                 report.models.append(ModelLine(csv_name, "", result.rows - rows, len(bad), f"annotate of {table}"))
                 report.add_rows(csv_name, csv_name, bad)
                 self.unconverted.setdefault(table, []).extend(reasons(bad, csv_name))
+                report.remark(csv_name, result.remarks)
+                result.remarks = []
             if self.fleet is not None and table == "tours":
                 self.fleet.learn(state.defs)
             self.derived[table] = result.columns
@@ -211,6 +220,8 @@ class Tables:
         """What an expression of a model can name, as the models and the annotate files before it leave the tables."""
         return State(
             constants={**self.constants, **(constants or {})},
+            kinds=dict(self.kinds),
+            blanks=set(self.blanks),
             columns={t: set(c) for t, c in self.known.items()},
             renames=self.renames,
             assigned=set(self.assigned),
@@ -230,17 +241,6 @@ class Tables:
         column = state.count_choosers(Annotator("persons", state).visit(cond))
         self.need("households", state.aggregates["households"])
         return column
-
-    def numbers(self, unit: str) -> set[str]:
-        """The columns that a chooser of `unit` reads and an annotate file made with arithmetic, as chooser.x and
-        household.x."""
-        reach = {unit: "chooser", **LINKS.get(unit, {})}
-        return {
-            f"{link}.{column}"
-            for table, link in reach.items()
-            for column, text in self.derived.get(table, {}).items()
-            if isinstance(ast.parse(str(text), mode="eval").body, ast.BinOp)
-        }
 
     def missing(self, unit: str) -> dict[str, ast.expr]:
         """The columns of a chooser of `unit` that ActivitySim has as a blank or -1 where the project does not, and when."""

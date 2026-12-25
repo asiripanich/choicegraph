@@ -60,6 +60,11 @@ Import a folder again to get the changes below: a project that an earlier versio
 - A person who works from home has no workplace for the models after the one that decides it (MWCOG, SEMCOG).
 - `choicegraph lint` and a run fail for every row that was not converted. A row of an annotate file, of the made-up households, of CDAP's
   spec or of a preprocessor of the hours was in the report only, and the project ran without it.
+- A row whose call holds a keyword or an argument that the import does not read is left out with that reason. The import dropped it
+  before, and the row ran with another meaning: `.str.contains('van', case=False)`, `.sum(min_count=1)`.
+- Rows that came out different from pandas now give its values: `.fillna(9)` of a household's count of tours, `pd.cut` of a value outside
+  its bins, a comparison with a blank, flags made numbers and added up, and a person's row that counts the tours of the household. `&`,
+  `|` and `~` on numbers are left out with a reason.
 
 ### Windows
 

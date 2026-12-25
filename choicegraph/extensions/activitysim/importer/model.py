@@ -96,6 +96,7 @@ class Model:
         self.prepare: dict = {}  # the columns that the spec's prepare: makes
         self.attributes: dict[str, str] = {}  # a mode choice's preprocessor
         self.flags: dict = {}  # what a mode choice's expressions ask of ActivitySim's tables
+        self.kinds = dict(self.tables.kinds)  # what is known of the columns (translator.kind_of)
         self.skipped: list = []  # the rows of the preprocessor that were not converted
 
     def convert(self) -> None:
@@ -126,7 +127,7 @@ class Model:
         if self.over.get("logsum") is not None and self.part:
             self._tdd_logsum(got)
         self._count(self.csv.name, got.rows, got.skipped, got.unavailable)
-        self._remark(self.csv.name, got.remarks)
+        self.report.remark(self.csv.name, got.remarks)
         self._share_columns()
         self._add_prepare(got)
         self._wire(got)
@@ -135,13 +136,6 @@ class Model:
         self.folder.add_spec(got)
         for column, test in (self.over.get("empties") or {}).items():
             self.tables.emptied[column] = ast.parse(test, mode="eval").body
-
-    def _remark(self, file: str, remarks: list[tuple[str, str]]) -> None:
-        """What the report says of rows of one file, once for all the rows that it is said of."""
-        rows: dict[str, list[str]] = {}
-        for label, remark in remarks:
-            rows.setdefault(remark, []).append(label)
-        self.report.notes += [f"{file}, {', '.join(labels)}: {remark}" for remark, labels in rows.items()]
 
     def _count(self, file: str, rows: int, skipped: list, unavailable: Iterable[imp.Unavailable] = ()) -> None:
         """The rows of one file, in the report."""
@@ -154,7 +148,7 @@ class Model:
     def _cdap(self) -> None:
         names = self.tables.names_for(self.unit)
         indiv, n_inter, self.line.with_ = cdap.import_cdap(
-            self.yml, self.cfgs, constants=self.constants, names=names, folder=self.folder
+            self.yml, self.cfgs, constants=self.constants, names=names, kinds=self.kinds, folder=self.folder
         )
         self._count(str(self.yml["INDIV_AND_HHSIZE1_SPEC"]), indiv.rows, indiv.skipped)
         self.line.note = f"{n_inter} interaction rows; cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv"
@@ -314,7 +308,8 @@ class Model:
             accessibility=set(targets(zones)) if zones else set(),
             choosers=self._choosers(),
         )
-        self.prepare = result.columns
+        self.prepare, self.kinds = result.columns, result.kinds
+        self.report.remark(csv.name, result.remarks)
         if earlier is not None:
             result.rows = len([expr for _, expr in rows if expr])
             self._escorting(earlier)
@@ -391,6 +386,7 @@ class Model:
                 {**self.names, **mode.get("names", {}), **{c: f"chooser.{c}" for c in of_vehicles}},
                 flags=self.flags,
                 coefficients=self.coefs.expressions(),  # ARC's reads some
+                kinds=self.kinds,
             )
             made = imp.import_preprocessor(
                 rows, translator, mode.get("skip", [])
@@ -399,7 +395,7 @@ class Model:
                 self.folder.not_tour.update(made.not_tour)
                 self.folder.absent.update(made.absent)
             self._count(csv.name, len(made.attributes) + len(made.skipped), made.skipped)
-            self._remark(csv.name, made.remarks)
+            self.report.remark(csv.name, made.remarks)
             self.skipped += made.skipped
             self.attributes, reach = made.attributes, made.reach
         if not tours:
@@ -453,7 +449,7 @@ class Model:
             derived=self.attributes,
             flags={**{f"has:{column}": True for column in self.tables.all_columns(self.unit)}, **self.flags},
             od=(self.over.get("mode") or {}).get("od"),
-            numbers=self.tables.numbers(self.unit),
+            kinds=self.kinds,
             members=lambda cond: self.tables.count_members(cond, self.constants, self._choosers()),
             missing=self.tables.missing(self.unit),
             blanks=blank_with(self.prepare, self.tables.lookups()),

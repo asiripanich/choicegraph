@@ -41,11 +41,11 @@ def interactions(csv: Path) -> list[dict]:
     return out
 
 
-def fixed_proportions(csv: Path, constants: dict, names: dict) -> dict:
+def fixed_proportions(csv: Path, constants: dict, names: dict, kinds: dict[str, str] | None = None) -> dict:
     """FIXED_RELATIVE_PROPORTIONS_SPEC as a spec of log shares: a person's alternative is
     chosen in proportion to the row that its expression selects."""
     df = imp.read_spec(csv)
-    translator = Translator(constants, names)
+    translator = Translator(constants, names, kinds=kinds)
     alts = [c for c in df.columns if c not in ("Description", "Expression")]
     attributes, availability = {}, {}
     for alt in alts:
@@ -89,7 +89,7 @@ def _flag_reads(spec: dict) -> dict:
 
 
 def import_cdap(
-    yml: dict, cfgs: Configs, *, constants: dict, names: dict, folder: ModelsFolder
+    yml: dict, cfgs: Configs, *, constants: dict, names: dict, kinds: dict[str, str], folder: ModelsFolder
 ) -> tuple[imp.Imported, int, dict]:
     """Put cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv into `folder`.
 
@@ -110,6 +110,7 @@ def import_cdap(
         unit="persons",
         constants=constants,
         names=names,
+        kinds=kinds,
         header="from ActivitySim's cdap_indiv_and_hhsize1.csv",
     )
     indiv.yaml["coefficients"] = "cdap.csv"
@@ -153,5 +154,5 @@ def import_cdap(
     folder.add("cdap", members)
     prop_csv = cfgs.path(yml.get("FIXED_RELATIVE_PROPORTIONS_SPEC"))
     if prop_csv is not None:
-        folder.add("cdap_extra", _flag_reads(fixed_proportions(prop_csv, constants, names)))
+        folder.add("cdap_extra", _flag_reads(fixed_proportions(prop_csv, constants, names, kinds)))
     return indiv, len(rows), {"workers": persons.get("WORKER") or [], "children": persons.get("CHILD") or []}

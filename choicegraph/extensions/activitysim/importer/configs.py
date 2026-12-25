@@ -8,7 +8,8 @@ not set come from the next one.
 
 from __future__ import annotations
 
-from functools import cache
+import re
+from functools import cache, cached_property
 from importlib import resources
 from pathlib import Path
 
@@ -18,8 +19,13 @@ import yaml
 from choicegraph._yaml import load_foreign_yaml, load_yaml
 
 from .constants import Book
+from .translator import CODE
 
 NOT_MODELS = {"settings", "constants", "network_los", "logging"}  # their values are never named constants
+
+
+_FILLED = re.compile(r"\b([A-Za-z_]\w*)\.(?:isna|isnull|notna|notnull|fillna)\(")
+_COMPARED = re.compile(r"\b([A-Za-z_]\w*)\s*(?:[=!]=|[<>]=?)\s*(-?[\w.]+)")  # persons.age >= 18
 
 
 class Configs:
@@ -42,6 +48,27 @@ class Configs:
                 except yaml.YAMLError:
                     constants = None
                 found[file.stem] = constants if isinstance(constants, dict) else {}
+        return found
+
+    @cached_property
+    def blanks(self) -> set[str]:
+        """The columns that an expression of the configs fills or tests for a blank, so they may be one."""
+        return set(_FILLED.findall(self._expressions))
+
+    @cached_property
+    def _expressions(self) -> str:
+        files = (file for d in self.dirs for file in d.glob("*.csv"))
+        return "\n".join(file.read_text(encoding="utf-8", errors="replace") for file in files)
+
+    @cached_property
+    def kinds(self) -> dict[str, str]:
+        """The columns that an expression of the configs compares with a number other than 0 and 1: they are no flags."""
+        numbers = {k: v for k, v in self.yaml("constants").items() if isinstance(v, (int, float))}
+        found = {}
+        for column, to in _COMPARED.findall(self._expressions):
+            value = numbers.get(to, to)
+            if re.fullmatch(r"-?\d+\.?\d*", str(value)) and float(value) not in (0, 1):
+                found[column] = CODE
         return found
 
     def path(self, name: str | None, suffixes: tuple[str, ...] = ("", ".csv")) -> Path | None:

@@ -23,7 +23,7 @@ import polars as pl
 import yaml
 
 from .coefficients import Coefficients
-from .translator import ImportError_, Translator, guarded, inlined
+from .translator import ImportError_, Translator, guarded, inlined, note_kind
 
 
 @dataclass
@@ -123,6 +123,7 @@ def import_preprocessor(
         except ImportError_ as exc:
             out.skipped.append((target, expr, str(exc)))
             continue
+        note_kind(translator.kinds, target, tree)
         if translator.remark:
             out.remarks.append((target, translator.remark))
         if target in trees:  # x is given again: the rows so far, and f(x) in x = f(x), read the earlier definition
@@ -183,7 +184,7 @@ def import_spec(
     header: str = "",
     derived: dict | None = None,
     flags: dict | None = None,
-    numbers: Collection[str] = (),
+    kinds: Mapping[str, str] | None = None,
     members: Callable[[ast.expr], str] | None = None,
     missing: Mapping[str, ast.expr] | None = None,
     blanks: Collection[str] = (),
@@ -193,7 +194,7 @@ def import_spec(
     sheet:     the spec's rows (read_spec)
     names:     column name -> 'ns.column' (e.g. {'start': 'alt.start', 'size_term': 'dest.size_work'})
     nests:     ActivitySim NESTS block (nested logit)
-    numbers, members, missing: what the translator asks of the tables (Translator)
+    kinds, members, missing: what the translator asks of the tables (Translator)
     blanks:    chooser columns that are a blank for some: a rule that compares one does not hold for them, as in pandas
 
     Each row is one term of `utilities:`. Its cells are one row of the coefficients CSV:
@@ -212,7 +213,7 @@ def import_spec(
         names,
         flags=flags,
         coefficients=coefs.expressions(),
-        numbers=numbers,
+        kinds=kinds,
         members=members,
         missing=missing,
     )

@@ -42,6 +42,13 @@ class Report:
         """Models whose step has no spec yet, or no step at all."""
         return [m.model for m in self.models if m.note.startswith(("not imported", "no choicegraph step"))]
 
+    def remark(self, file: str, remarks: list[tuple[str, str]]) -> None:
+        """What there is to say of the rows of one file, once for all the rows (their labels) that it is said of."""
+        rows: dict[str, list[str]] = {}
+        for label, remark in remarks:
+            rows.setdefault(remark, []).append(label)
+        self.notes += [f"{file}, {', '.join(labels)}: {remark}" for remark, labels in rows.items()]
+
     @property
     def unfinished(self) -> bool:
         """Has the project rows that the user must write, which its files name under not_imported:."""

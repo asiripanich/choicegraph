@@ -19,7 +19,7 @@ import ast
 import copy
 import re
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import polars as pl
 
@@ -39,7 +39,15 @@ class OneVehicle:
     number: int
     column: str | None = None  # the vehicles column it reads; None: the whole text
     codes: dict | None = None  # the number that stands for each value of the column
-    missing: ast.expr = field(default_factory=lambda: NOTHING)  # the value for a household with fewer vehicles
+    missing: ast.expr | None = None  # the value for a household with fewer vehicles; None: a blank
+
+    def told(self, **more: Any) -> OneVehicle:
+        """What an expression says of it that does one thing more to the text: takes its column, then the column's code,
+        then fills the blanks. In another order they do not mean the same."""
+        order = ["column", "codes", "missing"]
+        if any(getattr(self, name) is not None for name in order[min(map(order.index, more)) :]):
+            raise ImportError_(f"{', '.join(more)} of a vehicle's text that has it already, or has a later one")
+        return replace(self, **more)
 
 
 @dataclass
@@ -100,10 +108,10 @@ class Fleet:
                 ast.Call(ast.Attribute(ast.Attribute(text, "str"), "len")), [ast.Gt()], [ast.Constant(0)]
             ) if self._joined(text):
                 return ast.Compare(ast.Name(next(iter(self.parts))), [ast.NotEq()], [ast.Constant("")])
-            case ast.Call(ast.Attribute(ast.Attribute(text, "str"), "contains"), [ast.Constant(str(word)), *_]) if (
+            case ast.Call(ast.Attribute(ast.Attribute(text, "str"), "contains"), [ast.Constant(str(word))], more) if (
                 self._joined(text)
             ):
-                if not word.isalnum():
+                if not word.isalnum() or any(ast.unparse(k.value) != "False" for k in more):  # na=False
                     raise ImportError_(f"a vehicle type that contains {word!r}")
                 tests: list[ast.expr] = [
                     ast.Compare(ast.Name(column), [ast.Eq()], [ast.Constant(value)])
@@ -134,18 +142,18 @@ class Fleet:
                 ast.Constant(int(place)),
             ):
                 one = self.one(x, temps)
-                return one and replace(one, column=list(self.parts)[place])
+                return one and one.told(column=list(self.parts)[place])
             case ast.Call(ast.Attribute(x, "astype")):
                 return self.one(x, temps)  # to text, or a whole number that is one already
             case ast.Call(ast.Attribute(x, "map"), [ast.Dict() as codes]):
                 one = self.one(x, temps)
-                return one and replace(one, codes=ast.literal_eval(codes))
+                return one and one.told(codes=ast.literal_eval(codes))
             case ast.Call(ast.Attribute(x, "fillna"), [value]):
                 one = self.one(x, temps)
-                return one and replace(one, missing=value)
+                return one and one.told(missing=value)
             case ast.Call(ast.Name("reindex"), [means, key]) if column := self._mean(means):
                 one = self.one(key, temps)
-                return one and replace(one, column=column)
+                return one and one.told(column=column)
         return None
 
     def _mean(self, node: ast.expr) -> str | None:
@@ -169,9 +177,10 @@ class Fleet:
         """One vehicle's value as a column of the household. vehicles: the columns that the vehicles need for it."""
         if one.column is None:
             raise ImportError_("a vehicle's type as one text")
-        column, missing = one.column, ast.unparse(one.missing)
+        gone = one.missing or NOTHING
+        column, missing = one.column, ast.unparse(gone)
         if one.codes is not None:
-            value: ast.expr = one.missing
+            value: ast.expr = gone
             for text, code in reversed(one.codes.items()):
                 value = call(
                     "where", ast.Compare(ast.Name(column), [ast.Eq()], [ast.Constant(text)]), ast.Constant(code), value

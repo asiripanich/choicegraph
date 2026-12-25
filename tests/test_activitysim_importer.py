@@ -14,7 +14,7 @@ from choicegraph.extensions.activitysim.importer import cdap, escorting, segment
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
 from choicegraph.extensions.activitysim.importer.configs import Configs, expression_rows
 from choicegraph.extensions.activitysim.importer.periods import Periods
-from choicegraph.extensions.activitysim.importer.translator import ImportError_, Translator
+from choicegraph.extensions.activitysim.importer.translator import CALLS, ImportError_, Translator
 from choicegraph.extensions.activitysim.importer.vehicles import Fleet
 from choicegraph.no_alternative import BlankUtilities
 from choicegraph.spec import parse_spec
@@ -320,6 +320,13 @@ TABLE = {  # chooser columns, blanks as None
         ("np.where(np.isnan(df.get('escortees', 0)), 0, df.get('escortees', 0)) + 1", [1, 1, 1, 1]),
         ("np.where(df.cars > 1, np.nan, df.cars).fillna(9)", [0, 1, 9, 9]),
         ("df.cars * 2", [0, 2, 4, 6]),  # the column, not the constant of the same name
+        ("pd.cut(df.age, bins=[4, 17, 34], labels=[1, 2]).isna()", [1, 0, 0, 1]),  # outside the bins: a blank
+        ("pd.cut(df.age, bins=[4, 17, 34], labels=[1, 2], include_lowest=True).isna()", [0, 0, 0, 1]),
+        ("(df.cars > 0).astype(int) + (df.age > 5)", [0, 2, 2, 2]),  # a flag made a number adds up
+        ("(df.dist > 1) * 2", [0, 2, 2, 0]),  # a comparison with a blank is false
+        ("(df.dist != 10) * 1", [1, 1, 0, 1]),  # and != true
+        ("~(df.dist > 1) * 1", [1, 0, 0, 1]),
+        ("df.dist.clip(1, None).fillna(0)", [0, 2.7, 10, 1]),
     ],
 )
 def test_an_expression_is_worth_what_it_is_in_pandas(asim, pandas):
@@ -328,7 +335,7 @@ def test_an_expression_is_worth_what_it_is_in_pandas(asim, pandas):
 
 def test_a_number_is_never_equal_to_a_text():
     """In pandas `industry == '20'` of a column of numbers is false for every row, and != is true."""
-    translator = Translator({}, numbers={"chooser.industry"})
+    translator = Translator({}, kinds={"industry": "number"})
     assert ast.unparse(translator.translate("@df.industry == '20'")) == "False"
     assert translator.remark.startswith("`industry` is a number, and it is compared with a text")
     assert ast.unparse(translator.translate("@df.industry != '20'")) == "True"
@@ -372,11 +379,25 @@ def _values(asim: str) -> list[float]:
         "df.age.between(17, right=34, inclusive='some')",
         "pd.cut(df.age, bins=[0, 9], labels=[1], precision=2)",
         "df.cars ^ 1",
+        "(df.age // 10) & (df.cars + df.workers)",  # numbers: bit by bit
+        "~(df.age + 1)",
+        "df.naics == ['56', '3M']",  # a list as long as the table
+        "pd.Series(np.where(df.cars > 1, 1, 0)) + 1",  # numbered from 0, not by df's index
+        "df.county.map(lambda x: x + 1)",
+        "df.county.map({k: v + 1 for k, v in FARE.items()})",
     ],
 )
 def test_an_expression_that_would_change_its_meaning_is_refused(asim):
     with pytest.raises(ImportError_):
         _t("@" + asim)
+
+
+@pytest.mark.parametrize("name", CALLS)
+def test_a_keyword_that_the_import_does_not_read_is_refused(name):
+    """What a call holds is read or the row is left: never dropped."""
+    least = ", ".join(["df.age"] * CALLS[name][0])
+    with pytest.raises(ImportError_, match=rf"{name}\(.*other=, which the import does not read"):
+        _t(f"@df.dist.{name}({least}{', ' if least else ''}other=1)")
 
 
 def test_a_row_reads_a_column_as_it_was_when_the_row_ran(tmp_path):

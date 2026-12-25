@@ -90,15 +90,23 @@ Then check the project:
 $ choicegraph lint OUT_DIR
 ```
 
-Three of ActivitySim's ways to write a row need care:
+Some of ActivitySim's ways to write a row need care:
 
 - **The size of a destination** (`size_term`, or `size_terms.get(...)` in trip destination) becomes the sum of land
   use columns that `destination_choice_size_terms.csv` gives, with the row's own coefficient. A zone with no size
   is not available.
 - **Blanks** are made and filled where pandas does it: `fillna(0)`, a `map` with no value for a key, `pd.cut`
-  outside its bins.
-- **`&` and `|` between two numbers**, which pandas takes bit by bit, are refused and reported. Between flags
-  they are `and` and `or`.
+  outside its bins, a person whose household has no row in a `groupby`. A comparison with a blank is false, as
+  in pandas.
+- **`&`, `|` and `~` on numbers**, which pandas takes bit by bit, are refused and reported. Between flags they
+  are `and`, `or` and `not`.
+- **A column of your data** can be numbers or flags, and the configs do not say which. The import takes it for
+  a flag beside `&`, `|` and `~` and for a number beside `+`, and `.astype(int)` leaves it as it is, for a
+  column of whole numbers. A column that some row compares with a number other than 0 or 1 is a number
+  everywhere. Look at such a row if your column is another kind: two columns of true and false that a row adds
+  up are `or` in pandas.
+- **A keyword or an argument that the import does not read**, such as `case=False`, leaves the row out: the
+  report's reason names it.
 
 The import reads ActivitySim 1.6 only ([which examples import](#which-activitysim-examples-import)).
 [Coverage](extensions/activitysim/coverage.md) lists every ActivitySim step and how it runs here.

@@ -21,6 +21,12 @@ CONSTANTS = {
 }
 
 
+PERSON_COUNT = (  # as the examples have it: a household that no person counts for has 0
+    ",_PERSON_COUNT,\"lambda query, persons, households: persons.query(query).groupby('household_id').size()"
+    '.reindex(households.index).fillna(0).astype(np.int8)"'
+)
+
+
 def run(tmp_path, table, rows, renames=None, columns=None, choosers=""):
     csv = tmp_path / "a.csv"
     csv.write_text("Description,Target,Expression\n" + "\n".join(rows) + "\n")
@@ -38,7 +44,7 @@ def test_households_count_their_persons(tmp_path):
         tmp_path,
         "households",
         [
-            ",_PERSON_COUNT,\"lambda query, persons, households: persons.query(query).groupby('household_id').size()\"",
+            PERSON_COUNT,
             ",num_drivers,\"_PERSON_COUNT('16 <= age', persons, households)\"",
             ",num_kids,\"_PERSON_COUNT('~adult', persons, households)\"",
             ",n_workers,persons.is_worker.astype(int).groupby(persons.household_id).sum().reindex(households.index).fillna(0)",
@@ -132,6 +138,29 @@ def test_tours_are_counted_for_their_person(tmp_path):
         "num_mand": "count(tours, tour_category == 'mandatory')",
         "num_work": "count(tours, tour_type == 'work')",
     }
+
+
+@pytest.mark.parametrize(
+    "asim, ours",
+    [  # what a person whose household has no such tour gets: a blank, or what the row fills it with
+        ("{size}.reindex(persons.household_id)", "where({n} > 0, {n}, None)"),
+        ("{size}.reindex(persons.household_id).fillna(9)", "where({n} > 0, {n}, 9)"),
+        ("{size}.reindex(persons.household_id).fillna(0)", "{n}"),
+        ("reindex({size}, persons.household_id).fillna(-1)", "where({n} > 0, {n}, -1)"),
+        ("reindex_i({size}, persons.household_id)", "{n}"),
+        ("reindex_i({size}, persons.index)", None),  # by a person's id among households: another household's tours
+        ("{size}.reindex(persons.household_id, fill_value=0)", None),
+    ],
+)
+def test_a_group_with_no_rows_is_what_the_row_fills_it_with(tmp_path, asim, ours):
+    size = "tours[tours.tour_type == 'shop'].groupby('household_id').size()"
+    got = run(tmp_path, "persons", [f',n,"{asim.format(size=size)}"'])
+    if ours is None:
+        assert [target for target, *_ in got.skipped] == ["n"]
+        return
+    assert got.skipped == []
+    [(name, count)] = got.aggregates["households"].items()
+    assert count == "sum(members, n_tour_type_shop)" and got.derived["n"] == ours.format(n=f"household.{name}")
 
 
 def test_what_cannot_be_converted_is_returned_with_a_reason(tmp_path):
@@ -378,7 +407,7 @@ def test_a_query_reads_and_as_pandas_does(tmp_path):
         tmp_path,
         "households",
         [
-            ",_PERSON_COUNT,\"lambda query, persons, households: persons.query(query).groupby('household_id').size()\"",
+            PERSON_COUNT,
             ",kids,\"_PERSON_COUNT('agep>=6 & agep<=15', persons, households)\"",
         ],
         columns=columns,
