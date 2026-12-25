@@ -43,6 +43,16 @@ body[data-theme="dark"] {
 .cg-figure svg { display: block; width: 100%; min-width: 480px; height: auto; }
 .cg-figure text { font-family: var(--font-stack); fill: var(--color-foreground-primary); }
 
+.cg-video { margin: 1.25rem 0; max-width: 40rem; }
+.cg-video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--color-background-border); border-radius: 8px; }
+.cg-video figcaption { margin-top: 0.5rem; font-size: 0.85rem; color: var(--color-foreground-secondary); text-align: left; }
+.cg-video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1.5rem; margin: 1.5rem 0; }
+.cg-video-card, .cg-video-card:hover { color: var(--color-foreground-primary); text-decoration: none; }
+.cg-video-card img { display: block; width: 100%; height: auto; margin-bottom: 0.5rem; border: 1px solid var(--color-background-border); border-radius: 8px; }
+.cg-video-card:hover img, .cg-video-card:focus-visible img { border-color: var(--color-link); }
+.cg-video-card span { color: var(--color-foreground-secondary); font-variant-numeric: tabular-nums; }
+.cg-video-card p { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--color-foreground-secondary); }
+
 .cg-chart .cg-title { font-size: 14px; font-weight: 600; }
 .cg-chart .cg-label { font-size: 12.5px; }
 .cg-chart .cg-value, .cg-chart .cg-tick { font-size: 12px; fill: var(--color-foreground-secondary); font-variant-numeric: tabular-nums; }

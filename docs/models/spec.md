@@ -10,6 +10,10 @@ rows of the coefficients CSV ([how the import converts them](../import-activitys
 An `availability:` rule replaces a -999 term.
 
 ```{raw} html
+:file: ../_generated/showcase/video-read-a-model.html
+```
+
+```{raw} html
 :file: ../_generated/showcase/spec-to-choice.html
 ```
 
