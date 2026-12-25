@@ -59,7 +59,7 @@ class Resolved:
     origins: dict[str, str] = field(
         default_factory=dict
     )  # "seed", "options.links", "inputs.zones" -> label of the layer
-    rows: coefficient_rows.Rows = field(default_factory=dict)  # coefficients: of the whole chain (not in raw)
+    rows: coefficient_rows.Rows = field(default_factory=list)  # coefficients: of the whole chain (not in raw)
 
 
 def parent_folder(ref: object, folder: Path) -> Path:
@@ -123,7 +123,7 @@ def resolve(folder: str | Path) -> Resolved:
     merged: dict = {}
     origins: dict[str, str] = {}
     changes: list[tuple[Layer, dict]] = []  # steps: of each project, the root parent's first
-    rows: coefficient_rows.Rows = {}
+    rows: coefficient_rows.Rows = []
     for layer, raw in zip(reversed(layers), reversed(raws)):
         for key, value in raw.items():
             if key == KEY or (key == "name" and layer is not layers[0]):
@@ -267,9 +267,9 @@ def _value(value: object, width: int = 60) -> str:
     return text if len(text) <= width else text[: width - 1] + "…"
 
 
-def _rows_from(files: list[tuple[Path, str]]) -> str:
+def _rows_from(files: list[Path]) -> str:
     n = coefficient_rows.count(files)
-    return f"{n} row{'s' if n != 1 else ''} from {', '.join(path.name for path, _ in files)}"
+    return f"{n} row{'s' if n != 1 else ''} from {', '.join(path.name for path in files)}"
 
 
 def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str]]:
@@ -301,7 +301,7 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
             _rows_from(files),
             resolved.origins.get(f"{coefficient_rows.KEY}.{model}", OWN),
         )
-        for model, files in resolved.rows.items()
+        for model, files in coefficient_rows.by_model(resolved.rows).items()
     ]
     for name, value in decl.constants.values.items():  # of the chain's constants.yaml: c.name
         origin = decl.constants.origins.get(name, OWN)

@@ -80,8 +80,8 @@ class ProjectDecl:
     scenario: Scenario | None = None  # --scenario: scenarios/<name>.yaml, already applied to the fields above
     # steps: of project.yaml, {package: {step label: change}} (None takes the step out), applied to the packages (core.step_changes)
     step_changes: dict[str, dict[str, dict | None]] = field(default_factory=dict)
-    # coefficients: of project.yaml and the projects it extends, model -> its CSVs of changed rows (core.coefficient_rows)
-    changed_rows: coefficient_rows.Rows = field(default_factory=dict)
+    # coefficients: of project.yaml and the projects it extends, in the order they apply (core.coefficient_rows)
+    changed_rows: coefficient_rows.Rows = field(default_factory=list)
     # a survey project read for an estimation (core.estimation): package -> the steps whose models it reads, which are
     # there whether its package.yaml lists them or not, and choose nothing. None: a project as any other
     estimated: dict[str, tuple[str, ...]] | None = None
@@ -215,10 +215,7 @@ class ProjectDecl:
     @property
     def coefficient_rows(self) -> coefficient_rows.Rows:
         """The coefficient rows changed over the packages' CSVs: project.yaml's, and the scenario's over them."""
-        out = dict(self.changed_rows)
-        for model, file in (self.scenario.rows if self.scenario is not None else {}).items():
-            out[model] = [*out.get(model, []), file]
-        return out
+        return [*self.changed_rows, *(self.scenario.rows if self.scenario is not None else [])]
 
     def _added(self, package: str, changes: dict) -> dict[str, tuple[str, int | None]]:
         """{label: (file, line)} of each step that project.yaml's steps: adds to `package`, for the graph and lint."""

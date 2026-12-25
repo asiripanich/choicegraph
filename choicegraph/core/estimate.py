@@ -900,7 +900,7 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
     lines = []
     for model, file in (read_yaml(path)["coefficients"]).items():
         new = scenarios.read_coefficients(path.parent / file, f"{path.name}: {file}")
-        own = [f for f, at in decl.changed_rows.get(model, []) if Path(at.rpartition(":")[0]).resolve() == top]
+        own = [n.file for n in decl.changed_rows if n.model == model and Path(n.by).resolve() == top]
         if own:
             target, head = own[-1], [x for x in own[-1].read_text(encoding="utf-8").splitlines() if x.startswith("#")]
             new = pl.concat(

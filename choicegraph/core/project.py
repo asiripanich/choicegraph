@@ -452,9 +452,8 @@ class Project:
     def _change_coefficients(self, rows: dict[str, Path], why: str) -> None:
         """From here on the project's models read these rows too (model -> a CSV of changed rows), over those it has, as
         with `coefficients:` in project.yaml. Nothing a step has made is made again."""
-        mine = self.decl.changed_rows
-        more = {m: [*mine.get(m, []), (path, f"{why}:1")] for m, path in rows.items()}
-        self.decl = replace(self.decl, changed_rows={**mine, **more})
+        more = [coefficient_rows.Named(m, path, why, 1) for m, path in rows.items()]
+        self.decl = replace(self.decl, changed_rows=[*self.decl.changed_rows, *more])
         for package in self.declarations.packages.values():
             package.changed = coefficient_rows.apply(self.decl.coefficient_rows, package)
         self._models.clear()

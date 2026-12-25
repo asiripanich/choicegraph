@@ -42,6 +42,7 @@ from . import extends
 from .options import refuse_settings
 
 if TYPE_CHECKING:
+    from .coefficient_rows import Rows
     from .constants import Constants
     from .extends import Layer
 
@@ -82,10 +83,12 @@ class Scenario:
         return f"{FOLDER}/{self.name}.yaml"
 
     @property
-    def rows(self) -> dict[str, tuple[Path, str]]:
-        """model -> the CSV of its changed rows, and the line that names it (core.coefficient_rows)."""
+    def rows(self) -> Rows:
+        """The CSVs of changed rows it names (core.coefficient_rows)."""
+        from .coefficient_rows import Named  # here to avoid an import cycle
+
         lines = key_lines(self.file.read_text())
-        return {m: (f, f"{self.label}:{lines.get(('coefficients', m), 1)}") for m, f in self.coefficients.items()}
+        return [Named(m, f, self.label, lines.get(("coefficients", m), 1)) for m, f in self.coefficients.items()]
 
     def coefficient_changes(self, model: str) -> pl.DataFrame:
         """The changed coefficient rows of one model: columns name, index and value."""

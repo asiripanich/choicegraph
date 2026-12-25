@@ -7,8 +7,9 @@
 The file has the columns of a scenario's coefficient CSV (core.scenarios): the index in full, the alternative last when
 the coefficient differs by alternative. A name may start with `sample.` or `logsum.<name>.`, for the model that draws the
 sample or gives the logsum. The rows change the model's coefficients file itself, so every step, logsum and sample that
-reads the file gets them. Along `extends:` a parent's rows apply first and the child's over them;
-`tour_mode_choice: null` drops the parent's. The rows of a scenario's `coefficients:` go over all of them.
+reads the file gets them. Along `extends:` a parent's rows apply first and the child's over them, whichever of the
+models that read the file each of them names; `tour_mode_choice: null` drops the parent's rows of that name. The rows
+of a scenario's `coefficients:` go over all of them.
 
 The changed file is written whole to choicegraph's cache folder, named by its contents, and a package reads it in place
 of its own (`PackageDecl.changed`). A saved run's config/ holds it as a package file, and no `coefficients:`.
@@ -21,7 +22,7 @@ import hashlib
 import os
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import polars as pl
 
@@ -35,7 +36,22 @@ if TYPE_CHECKING:
 
 KEY = "coefficients"
 KEPT = 30 * 86400  # seconds a changed file nothing has read since stays in the cache folder
-Rows = dict[str, list[tuple[Path, str]]]  # model -> (a CSV of changed rows, file:line that names it), a parent's first
+
+
+class Named(NamedTuple):
+    """A CSV of changed rows that one `coefficients:` names."""
+
+    model: str
+    file: Path
+    by: str  # the project.yaml or the scenario that names it
+    line: int
+
+    @property
+    def at(self) -> str:
+        return f"{self.by}:{self.line}"
+
+
+Rows = list[Named]  # in the order they apply: the root parent's first, a scenario's last
 
 
 # --------------------------------------------------------------------------- project.yaml
@@ -46,48 +62,55 @@ def combine(below: Rows, raw: object, layer: Layer) -> Rows:
     where = f"{file_}:{lines.get((KEY,), 1)}: {KEY}:"
     if not isinstance(raw, dict):
         raise SpecError(f"{where} maps a model to a CSV of the rows to change, {{tour_mode_choice: my_rows.csv}}")
-    out = dict(below)
+    out = list(below)
     for model, file in raw.items():
-        at = f"{file_}:{lines.get((KEY, str(model)), 1)}"
-        where = f"{at}: {KEY}."
+        line = lines.get((KEY, str(model)), 1)
+        where = f"{file_}:{line}: {KEY}."
         if file is None:
-            out.pop(str(model), None)
+            out = [named for named in out if named.model != str(model)]
             continue
         if not isinstance(file, str):
             raise SpecError(f"{where}{model}: names a CSV of the rows to change, not {file!r}")
         path = layer.folder / file
         if not path.is_file():
             raise SpecError(f"{where}{model}: there is no file {file} in the project folder")
-        out[str(model)] = [*out.get(str(model), []), (path.resolve(), at)]
+        out.append(Named(str(model), path.resolve(), str(file_), line))
+    return out
+
+
+def by_model(rows: Rows) -> dict[str, list[Path]]:
+    """The CSVs of each model that `coefficients:` names, in the order they apply."""
+    out: dict[str, list[Path]] = {}
+    for named in rows:
+        out.setdefault(named.model, []).append(named.file)
     return out
 
 
 # --------------------------------------------------------------------------- the changed files
 def apply(rows: Rows, pkg: PackageDecl) -> dict[Path, Path]:
     """{a coefficients file of the package, by its path in it: the file with the rows changed}."""
-    from ..engine import load_coefficients
+    from ..engine import index_patterns, load_coefficients
 
-    mine = [(s.label, s) for s in pkg.models if s.label in rows]
     tables: dict[Path, pl.DataFrame] = {}
-    given: dict[tuple, str] = {}  # (file, the project.yaml that gives it, name, index) -> the model that gave the row
-    for label, step in mine:
+    given: dict[tuple, str] = {}  # (file, the project.yaml that changes it, name, key) -> the model that gave the row
+    for named, step in ((n, s) for n in rows for s in pkg.models if s.label == n.model):
+        label, where = named.model, f"{named.at}: {KEY}.{named.model}"
         model = step.load()
-        for source, at in rows[label]:
-            where = f"{at}: {KEY}.{label}"
-            for prefix, changes in _by_prefix(_read(source, where)).items():
-                for spec, path, part in _parts(model, step.target, prefix, changes, pkg, tables, where):
-                    for name, index in part.select("name", "index").iter_rows():
-                        me = f"{label}: {prefix}.{name}" if prefix else f"{label}: {name}"
-                        first = given.setdefault((path, at.rpartition(":")[0], name, index), me)
+        for prefix, changes in _by_prefix(_read(named.file, where)).items():
+            for spec, path, part in _parts(model, step.target, prefix, changes, pkg, tables, where):
+                for name, index in part.select("name", "index").iter_rows():
+                    me = f"{label}: {prefix}.{name}" if prefix else f"{label}: {name}"
+                    for keys in index_patterns(index, where):
+                        first = given.setdefault((path, named.by, name, keys), me)
                         if first != me:
                             raise SpecError(
                                 f"{where}: a row of {path.name} is given twice, by {first} and by {me}: "
                                 "every model that reads the file gets the row, so give it once"
                             )
-                    base = tables.get(path)
-                    if base is None:
-                        base = load_coefficients(_found(pkg, path))
-                    tables[path] = _changed(spec, base, part, where)
+                base = tables.get(path)
+                if base is None:
+                    base = load_coefficients(_found(pkg, path))
+                tables[path] = _changed(spec, base, part, where)
     return {path: _write(table, path, pkg.name) for path, table in tables.items()}
 
 
@@ -95,27 +118,27 @@ def unknown(rows: Rows, packages: dict[str, PackageDecl]) -> list[str]:
     """A problem for each model of `coefficients:` that no package has."""
     labels = [s.label for p in packages.values() for s in p.models]
     out = []
-    for model in rows:
+    for model, named in {n.model: n for n in rows}.items():
         if model not in labels:
             near = difflib.get_close_matches(model, labels, n=3)
             out.append(
-                f"{rows[model][-1][1]}: {KEY}.{model}: the project has no model {model}"
+                f"{named.at}: {KEY}.{model}: the project has no model {model}"
                 + (f"; closest: {', '.join(near)}" if near else "")
             )
     return out
 
 
-def count(files: list[tuple[Path, str]]) -> int:
+def count(files: list[Path]) -> int:
     """How many rows the files of one model change, a row that two of them give counted once."""
-    return pl.concat([_read(path, KEY) for path, _ in files]).select("name", "index").n_unique()
+    return pl.concat([_read(path, KEY) for path in files]).select("name", "index").n_unique()
 
 
 def said(rows: Rows) -> list[str]:
     """One line for the changes, for a run's first lines."""
     parts = []
-    for model, files in rows.items():
+    for model, files in by_model(rows).items():
         n = count(files)
-        parts.append(f"{n} row{'s' if n != 1 else ''} of {model} ({', '.join(path.name for path, _ in files)})")
+        parts.append(f"{n} row{'s' if n != 1 else ''} of {model} ({', '.join(path.name for path in files)})")
     return [f"{KEY}: changes {', '.join(parts)}"] if parts else []
 
 
