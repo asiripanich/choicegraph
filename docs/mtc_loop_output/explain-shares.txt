@@ -5,24 +5,24 @@ shape: (20, 4)
 │ ---              ┆ ---            ┆ ---     ┆ ---      │
 │ str              ┆ str            ┆ f64     ┆ f64      │
 ╞══════════════════╪════════════════╪═════════╪══════════╡
-│ tour_mode_choice ┆ DRIVEALONEFREE ┆ 56701.0 ┆ 0.321881 │
-│ tour_mode_choice ┆ SHARED3FREE    ┆ 41325.0 ┆ 0.234595 │
-│ tour_mode_choice ┆ SHARED2FREE    ┆ 40226.0 ┆ 0.228356 │
-│ tour_mode_choice ┆ WALK           ┆ 12062.0 ┆ 0.068474 │
-│ tour_mode_choice ┆ WALK_LOC       ┆ 5884.0  ┆ 0.033402 │
-│ tour_mode_choice ┆ TNC_SINGLE     ┆ 4985.0  ┆ 0.028299 │
-│ tour_mode_choice ┆ WALK_LRF       ┆ 3048.0  ┆ 0.017303 │
-│ tour_mode_choice ┆ BIKE           ┆ 2647.0  ┆ 0.015027 │
+│ tour_mode_choice ┆ DRIVEALONEFREE ┆ 56704.0 ┆ 0.321886 │
+│ tour_mode_choice ┆ SHARED3FREE    ┆ 41325.0 ┆ 0.234585 │
+│ tour_mode_choice ┆ SHARED2FREE    ┆ 40234.0 ┆ 0.228392 │
+│ tour_mode_choice ┆ WALK           ┆ 12059.0 ┆ 0.068454 │
+│ tour_mode_choice ┆ WALK_LOC       ┆ 5882.0  ┆ 0.03339  │
+│ tour_mode_choice ┆ TNC_SINGLE     ┆ 4985.0  ┆ 0.028298 │
+│ tour_mode_choice ┆ WALK_LRF       ┆ 3049.0  ┆ 0.017308 │
+│ tour_mode_choice ┆ BIKE           ┆ 2645.0  ┆ 0.015015 │
 │ tour_mode_choice ┆ DRIVE_HVY      ┆ 2641.0  ┆ 0.014992 │
-│ tour_mode_choice ┆ WALK_HVY       ┆ 2409.0  ┆ 0.013675 │
-│ tour_mode_choice ┆ TNC_SHARED     ┆ 1259.0  ┆ 0.007147 │
+│ tour_mode_choice ┆ WALK_HVY       ┆ 2411.0  ┆ 0.013686 │
+│ tour_mode_choice ┆ TNC_SHARED     ┆ 1260.0  ┆ 0.007153 │
 │ tour_mode_choice ┆ TAXI           ┆ 661.0   ┆ 0.003752 │
-│ tour_mode_choice ┆ DRIVE_LRF      ┆ 649.0   ┆ 0.003684 │
-│ tour_mode_choice ┆ WALK_EXP       ┆ 583.0   ┆ 0.00331  │
+│ tour_mode_choice ┆ DRIVE_LRF      ┆ 650.0   ┆ 0.00369  │
+│ tour_mode_choice ┆ WALK_EXP       ┆ 584.0   ┆ 0.003315 │
 │ tour_mode_choice ┆ DRIVEALONEPAY  ┆ 250.0   ┆ 0.001419 │
 │ tour_mode_choice ┆ DRIVE_LOC      ┆ 214.0   ┆ 0.001215 │
 │ tour_mode_choice ┆ DRIVE_COM      ┆ 174.0   ┆ 0.000988 │
-│ tour_mode_choice ┆ SHARED2PAY     ┆ 174.0   ┆ 0.000988 │
+│ tour_mode_choice ┆ SHARED2PAY     ┆ 171.0   ┆ 0.000971 │
 │ tour_mode_choice ┆ DRIVE_EXP      ┆ 136.0   ┆ 0.000772 │
 │ tour_mode_choice ┆ WALK_COM       ┆ 127.0   ┆ 0.000721 │
 └──────────────────┴────────────────┴─────────┴──────────┘

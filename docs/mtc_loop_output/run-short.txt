@@ -1,125 +1,116 @@
 $ choicegraph run WORK/project --out WORK/run
-memory: 14.6 GB (16.3 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 50,000 households fit in one piece (about 2.0 GB)
+memory: 14.2 GB (15.8 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 50,000 households fit in one piece (about 2.0 GB)
 local.yaml sets inputs_dir=WORK/data, skims_dir=WORK
 running mtc_region (micro)
 run order: aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs
 aequilibrae, 3 steps
     time      step                         seconds       rows    memory      peak  engine  chunks
-    08:56:00    1  free_flow               running
-    08:56:23    1  free_flow                  33.2              0.44 GB   0.44 GB                
+    11:52:01    1  free_flow                   5.2              0.33 GB   0.33 GB                
   demand_supply, pass 1 of at most 10
 activitysim, 45 steps
     time      step                                   seconds       rows    memory      peak  engine  chunks
-    08:56:24    1  accessibility_peak                    1.2              0.42 GB   0.60 GB  numpy        4
-    08:56:26    2  accessibility_offpeak                 2.0              0.45 GB   0.60 GB  numpy        4
-    08:56:29    3  school_location                       2.6     37,187   0.55 GB   0.60 GB  kernel       2
-    08:56:32    4  workplace_location                    3.4     69,795   0.55 GB   0.77 GB  kernel       2
-    08:56:33    5  auto_ownership                        1.1     50,000   0.61 GB   0.77 GB                
-    08:56:34    6  free_parking                          0.1     69,795   0.61 GB   0.77 GB                
-    08:56:34    7  initialize_vehicles                   0.1              0.61 GB   0.77 GB                
-    08:56:44    8  vehicle_type_choice               running, chunk 1 of 2
-    08:56:46    8  vehicle_type_choice                  12.3     87,014   0.61 GB   0.77 GB  kernel      17
-    08:56:48    9  cdap                                  1.7    131,787   0.64 GB   0.77 GB               3
-    08:56:48   10  mandatory_tour_frequency              0.6     78,718   0.64 GB   0.77 GB                
-    08:56:56   11  mandatory_tour_scheduling_work        7.6     55,966   0.60 GB   0.77 GB  kernel       6
-    08:57:02   12  mandatory_tour_scheduling_school      6.1     25,817   0.58 GB   0.77 GB  kernel       9
-    08:57:02   13  school_escort_participants            0.1              0.59 GB   0.77 GB                
-    08:57:04   14  school_escorting_outbound             1.8     11,431   0.62 GB   0.77 GB  kernel       3
-    08:57:06   15  school_escorting_inbound              2.3     11,431   0.63 GB   0.77 GB  kernel       3
-    08:57:08   16  school_escorting_outbound_cond        2.0     11,431   0.59 GB   0.77 GB  kernel       3
-    08:57:09   17  school_escort_tours                   0.5              0.65 GB   0.77 GB                
-    08:57:09   18  joint_tour_frequency                  0.6     32,583   0.68 GB   0.77 GB                
-    08:57:10   19  joint_tour_composition                0.6      3,070   0.67 GB   0.77 GB                
-    08:57:10   20  joint_tour_participation              0.6     11,002   0.71 GB   0.77 GB  numpy         
-    08:57:11   21  joint_tour_destination                0.4      3,070   0.67 GB   0.77 GB  kernel       2
-    08:57:12   22  joint_tour_scheduling                 0.9      3,070   0.66 GB   0.77 GB  kernel       7
-    08:57:19   23  non_mandatory_tour_frequency          7.2    116,853   0.70 GB   0.77 GB  kernel       7
-    08:57:20   24  renumber_tours                        0.7              0.72 GB   0.77 GB                
-    08:57:24   25  non_mandatory_tour_destination        4.8     75,421   0.62 GB   1.16 GB  kernel       2
-    08:57:34   26  non_mandatory_tour_scheduling     running
-    08:57:36   26  non_mandatory_tour_scheduling        11.3     91,429   0.66 GB   1.16 GB  kernel      11
-    08:57:38   27  vehicle_allocation                    2.3              0.70 GB   1.16 GB  numpy        2
-    08:57:43   28  tour_mode_choice                      4.8    176,282   0.68 GB   1.16 GB  kernel       7
-    08:57:43   29  school_escort_tour_modes              0.1              0.68 GB   1.16 GB                
-    08:57:44   30  atwork_subtour_frequency              1.0     55,966   0.75 GB   1.16 GB                
-    08:57:45   31  atwork_subtour_destination            1.0     14,551   0.71 GB   1.16 GB  kernel       3
-    08:57:46   32  atwork_subtour_scheduling             1.6     14,551   0.73 GB   1.16 GB  kernel      12
-    08:57:47   33  atwork_subtour_mode_choice            0.6     14,551   0.78 GB   1.16 GB  kernel       2
-    08:57:52   34  stop_frequency                        4.7    190,833   0.81 GB   1.16 GB  kernel      13
-    08:57:53   35  school_escort_trips                   0.9              0.79 GB   1.16 GB                
-    08:57:53   36  trip_purpose                          0.7     84,466   0.79 GB   1.16 GB  numpy        2
-    08:58:03   37  trip_destination                  running
-    08:58:06   37  trip_destination                     12.7     84,463   0.92 GB   1.16 GB  kernel       5
-    08:58:07   38  trip_purpose_and_destination          1.0              0.87 GB   1.16 GB  numpy         
-    08:58:11   39  trip_scheduling                       4.4    418,962   0.92 GB   1.16 GB               4
-    08:58:21   40  trip_mode_choice                  running, chunk 15 of 20
-    08:58:24   40  trip_mode_choice                     12.2    478,681   0.89 GB   1.16 GB  kernel      20
-    08:58:24   41  school_escort_trip_modes              0.1              0.90 GB   1.16 GB                
+    11:52:01    1  accessibility_peak                    0.7              0.33 GB   0.50 GB  numpy        4
+    11:52:02    2  accessibility_offpeak                 0.9              0.32 GB   0.55 GB  numpy        4
+    11:52:03    3  school_location                       1.2     37,187   0.49 GB   0.55 GB  kernel       2
+    11:52:06    4  workplace_location                    2.1     69,795   0.47 GB   0.71 GB  kernel       2
+    11:52:06    5  auto_ownership                        0.3     50,000   0.52 GB   0.71 GB                
+    11:52:06    6  free_parking                          0.1     69,795   0.53 GB   0.71 GB                
+    11:52:06    7  initialize_vehicles                   0.0              0.53 GB   0.71 GB                
+    11:52:12    8  vehicle_type_choice                   6.6     87,014   0.54 GB   0.71 GB  kernel      17
+    11:52:13    9  cdap                                  0.6    131,787   0.57 GB   0.71 GB               3
+    11:52:13   10  mandatory_tour_frequency              0.3     78,718   0.57 GB   0.71 GB                
+    11:52:18   11  mandatory_tour_scheduling_work        4.7     55,966   0.52 GB   0.71 GB  kernel       6
+    11:52:21   12  mandatory_tour_scheduling_school      2.8     25,817   0.52 GB   0.71 GB  kernel       9
+    11:52:21   13  school_escort_participants            0.0              0.52 GB   0.71 GB                
+    11:52:22   14  school_escorting_outbound             1.0     11,431   0.55 GB   0.71 GB  kernel       3
+    11:52:23   15  school_escorting_inbound              1.4     11,431   0.55 GB   0.71 GB  kernel       3
+    11:52:25   16  school_escorting_outbound_cond        1.1     11,431   0.52 GB   0.71 GB  kernel       3
+    11:52:25   17  school_escort_tours                   0.2              0.57 GB   0.71 GB                
+    11:52:25   18  joint_tour_frequency                  0.3     32,583   0.58 GB   0.71 GB                
+    11:52:25   19  joint_tour_composition                0.3      3,070   0.59 GB   0.71 GB                
+    11:52:26   20  joint_tour_participation              0.4     11,002   0.63 GB   0.71 GB  numpy         
+    11:52:26   21  joint_tour_destination                0.3      3,070   0.59 GB   0.71 GB  kernel       2
+    11:52:26   22  joint_tour_scheduling                 0.4      3,070   0.59 GB   0.71 GB  kernel       7
+    11:52:29   23  non_mandatory_tour_frequency          2.5    116,853   0.61 GB   0.71 GB  kernel       7
+    11:52:29   24  renumber_tours                        0.2              0.62 GB   0.71 GB                
+    11:52:31   25  non_mandatory_tour_destination        2.2     75,421   0.55 GB   1.09 GB  kernel       2
+    11:52:37   26  non_mandatory_tour_scheduling         5.7     91,429   0.57 GB   1.09 GB  kernel      11
+    11:52:38   27  vehicle_allocation                    1.0              0.63 GB   1.09 GB  numpy        2
+    11:52:40   28  tour_mode_choice                      2.2    176,282   0.60 GB   1.09 GB  kernel       7
+    11:52:40   29  school_escort_tour_modes              0.0              0.60 GB   1.09 GB                
+    11:52:41   30  atwork_subtour_frequency              0.3     55,966   0.69 GB   1.09 GB                
+    11:52:41   31  atwork_subtour_destination            0.4     14,551   0.67 GB   1.09 GB  kernel       3
+    11:52:42   32  atwork_subtour_scheduling             0.6     14,551   0.64 GB   1.09 GB  kernel      12
+    11:52:42   33  atwork_subtour_mode_choice            0.3     14,551   0.65 GB   1.09 GB  kernel       2
+    11:52:44   34  stop_frequency                        1.6    190,833   0.69 GB   1.09 GB  kernel      13
+    11:52:44   35  school_escort_trips                   0.3              0.73 GB   1.09 GB                
+    11:52:44   36  trip_purpose                          0.3     84,466   0.73 GB   1.09 GB  numpy        2
+    11:52:51   37  trip_destination                      6.9     84,463   0.79 GB   1.09 GB  kernel       5
+    11:52:52   38  trip_purpose_and_destination          0.5              0.78 GB   1.09 GB  numpy         
+    11:52:54   39  trip_scheduling                       2.1    418,962   0.75 GB   1.09 GB               4
+    11:52:59   40  trip_mode_choice                      5.0    478,681   0.75 GB   1.09 GB  kernel      20
+    11:52:59   41  school_escort_trip_modes              0.0              0.77 GB   1.09 GB                
 aequilibrae, 3 steps
     time      step                         seconds       rows    memory      peak  engine  chunks
-    08:58:24    2  od_matrices.road_trips      0.3              0.94 GB   1.16 GB                
-    08:58:34    3  assign                  running
-    09:00:26    3  assign                    122.0              1.79 GB   1.89 GB                
-  pass 1 done in 242.9 s
+    11:52:59    2  od_matrices.road_trips      0.2              0.81 GB   1.09 GB                
+    11:53:08    3  assign                      9.0              0.88 GB   1.09 GB                
+  pass 1 done in 67.3 s
   ...
   demand_supply, pass 4 of at most 10
 activitysim, 45 steps
     time      step                                   seconds       rows    memory      peak  engine  chunks
-    09:07:52    1  accessibility_peak                    1.1              1.38 GB   1.90 GB  numpy        4
-    09:07:54    2  accessibility_offpeak                 1.3              1.33 GB   1.90 GB  numpy        4
-    09:07:55    3  school_location                       1.4     37,187   1.36 GB   1.90 GB  kernel       2
-    09:07:58    4  workplace_location                    2.9     69,795   1.40 GB   1.90 GB  kernel       2
-    09:07:59    5  auto_ownership                        1.5     50,000   1.43 GB   1.90 GB                
-    09:08:00    6  free_parking                          0.1     69,795   1.44 GB   1.90 GB                
-    09:08:00    7  initialize_vehicles                   0.1              1.43 GB   1.90 GB                
-    09:08:10    8  vehicle_type_choice               running, chunk 1 of 2
-    09:08:12    8  vehicle_type_choice                  12.2     86,983   1.42 GB   1.90 GB  kernel      17
-    09:08:13    9  cdap                                  1.6    131,787   1.44 GB   1.90 GB               3
-    09:08:14   10  mandatory_tour_frequency              0.7     78,412   1.45 GB   1.90 GB                
-    09:08:22   11  mandatory_tour_scheduling_work        7.4     55,708   1.41 GB   1.90 GB  kernel       6
-    09:08:27   12  mandatory_tour_scheduling_school      5.5     25,761   1.40 GB   1.90 GB  kernel       9
-    09:08:27   13  school_escort_participants            0.1              1.40 GB   1.90 GB                
-    09:08:30   14  school_escorting_outbound             2.6     11,405   1.43 GB   1.90 GB  kernel       3
-    09:08:33   15  school_escorting_inbound              2.8     11,405   1.44 GB   1.90 GB  kernel       3
-    09:08:35   16  school_escorting_outbound_cond        2.6     11,405   1.40 GB   1.90 GB  kernel       3
-    09:08:36   17  school_escort_tours                   0.4              1.46 GB   1.90 GB                
-    09:08:36   18  joint_tour_frequency                  0.7     32,539   1.48 GB   1.90 GB                
-    09:08:37   19  joint_tour_composition                0.6      3,073   1.47 GB   1.90 GB                
-    09:08:38   20  joint_tour_participation              0.9     11,002   1.51 GB   1.90 GB  numpy         
-    09:08:38   21  joint_tour_destination                0.4      3,073   1.49 GB   1.90 GB  kernel       2
-    09:08:39   22  joint_tour_scheduling                 0.9      3,073   1.50 GB   1.90 GB  kernel       7
-    09:08:46   23  non_mandatory_tour_frequency          6.4    116,708   1.51 GB   1.90 GB  kernel       7
-    09:08:46   24  renumber_tours                        0.5              1.51 GB   1.90 GB                
-    09:08:50   25  non_mandatory_tour_destination        3.5     75,547   1.42 GB   1.90 GB  kernel       2
-    09:08:59   26  non_mandatory_tour_scheduling         9.2     91,613   1.44 GB   1.90 GB  kernel      11
-    09:09:01   27  vehicle_allocation                    1.9              1.49 GB   1.90 GB  numpy        2
-    09:09:06   28  tour_mode_choice                      4.9    176,155   1.44 GB   1.90 GB  kernel       7
-    09:09:06   29  school_escort_tour_modes              0.0              1.44 GB   1.90 GB                
-    09:09:06   30  atwork_subtour_frequency              0.8     55,708   1.52 GB   1.90 GB                
-    09:09:07   31  atwork_subtour_destination            0.7     14,512   1.45 GB   1.90 GB  kernel       3
-    09:09:08   32  atwork_subtour_scheduling             1.0     14,512   1.46 GB   1.90 GB  kernel      12
-    09:09:09   33  atwork_subtour_mode_choice            0.5     14,512   1.46 GB   1.90 GB  kernel       2
-    09:09:12   34  stop_frequency                        2.8    190,667   1.59 GB   1.90 GB  kernel      13
-    09:09:12   35  school_escort_trips                   0.5              1.57 GB   1.90 GB                
-    09:09:12   36  trip_purpose                          0.4     84,494   1.56 GB   1.90 GB  numpy        2
-    09:09:22   37  trip_destination                  running
-    09:09:24   37  trip_destination                     11.7     84,491   1.57 GB   1.90 GB  kernel       5
-    09:09:25   38  trip_purpose_and_destination          1.0              1.51 GB   1.90 GB  numpy         
-    09:09:29   39  trip_scheduling                       4.0    418,883   1.57 GB   1.90 GB               4
-    09:09:39   40  trip_mode_choice                      9.8    478,209   1.54 GB   1.90 GB  kernel      20
-    09:09:39   41  school_escort_trip_modes              0.1              1.55 GB   1.90 GB                
+    11:55:35    1  accessibility_peak                    0.8              0.87 GB   1.41 GB  numpy        4
+    11:55:36    2  accessibility_offpeak                 1.2              0.80 GB   1.41 GB  numpy        4
+    11:55:37    3  school_location                       1.0     37,187   0.88 GB   1.41 GB  kernel       2
+    11:55:39    4  workplace_location                    2.2     69,795   0.88 GB   1.41 GB  kernel       2
+    11:55:39    5  auto_ownership                        0.3     50,000   0.91 GB   1.41 GB                
+    11:55:39    6  free_parking                          0.1     69,795   0.91 GB   1.41 GB                
+    11:55:39    7  initialize_vehicles                   0.0              0.91 GB   1.41 GB                
+    11:55:48    8  vehicle_type_choice                   8.7     86,984   0.89 GB   1.41 GB  kernel      17
+    11:55:49    9  cdap                                  0.8    131,787   0.91 GB   1.41 GB               3
+    11:55:49   10  mandatory_tour_frequency              0.3     78,411   0.91 GB   1.41 GB                
+    11:55:54   11  mandatory_tour_scheduling_work        4.6     55,707   0.88 GB   1.41 GB  kernel       6
+    11:55:56   12  mandatory_tour_scheduling_school      2.5     25,761   0.89 GB   1.41 GB  kernel       9
+    11:55:56   13  school_escort_participants            0.1              0.90 GB   1.41 GB                
+    11:55:58   14  school_escorting_outbound             1.3     11,405   0.91 GB   1.41 GB  kernel       3
+    11:55:59   15  school_escorting_inbound              1.4     11,405   0.91 GB   1.41 GB  kernel       3
+    11:56:00   16  school_escorting_outbound_cond        1.0     11,405   0.89 GB   1.41 GB  kernel       3
+    11:56:00   17  school_escort_tours                   0.2              0.94 GB   1.41 GB                
+    11:56:01   18  joint_tour_frequency                  0.4     32,539   0.95 GB   1.41 GB                
+    11:56:01   19  joint_tour_composition                0.3      3,073   0.95 GB   1.41 GB                
+    11:56:01   20  joint_tour_participation              0.5     10,996   0.99 GB   1.41 GB  numpy         
+    11:56:02   21  joint_tour_destination                0.2      3,073   0.96 GB   1.41 GB  kernel       2
+    11:56:02   22  joint_tour_scheduling                 0.4      3,073   0.96 GB   1.41 GB  kernel       7
+    11:56:06   23  non_mandatory_tour_frequency          3.8    116,708   0.98 GB   1.41 GB  kernel       7
+    11:56:06   24  renumber_tours                        0.2              0.99 GB   1.41 GB                
+    11:56:09   25  non_mandatory_tour_destination        2.5     75,543   0.88 GB   1.42 GB  kernel       2
+    11:56:15   26  non_mandatory_tour_scheduling         6.5     91,621   0.90 GB   1.42 GB  kernel      11
+    11:56:16   27  vehicle_allocation                    1.2              0.99 GB   1.42 GB  numpy        2
+    11:56:19   28  tour_mode_choice                      2.7    176,162   0.92 GB   1.42 GB  kernel       7
+    11:56:19   29  school_escort_tour_modes              0.0              0.93 GB   1.42 GB                
+    11:56:19   30  atwork_subtour_frequency              0.4     55,707   1.01 GB   1.42 GB                
+    11:56:20   31  atwork_subtour_destination            0.4     14,512   0.98 GB   1.42 GB  kernel       3
+    11:56:20   32  atwork_subtour_scheduling             0.6     14,512   0.96 GB   1.42 GB  kernel      12
+    11:56:21   33  atwork_subtour_mode_choice            0.3     14,512   0.96 GB   1.42 GB  kernel       2
+    11:56:22   34  stop_frequency                        1.6    190,674   1.00 GB   1.42 GB  kernel      13
+    11:56:23   35  school_escort_trips                   0.3              1.07 GB   1.42 GB                
+    11:56:23   36  trip_purpose                          0.3     84,496   1.05 GB   1.42 GB  numpy        2
+    11:56:29   37  trip_destination                      6.5     84,493   0.99 GB   1.42 GB  kernel       5
+    11:56:30   38  trip_purpose_and_destination          0.5              0.97 GB   1.42 GB  numpy         
+    11:56:32   39  trip_scheduling                       2.3    418,885   0.95 GB   1.42 GB               4
+    11:56:38   40  trip_mode_choice                      5.3    478,217   0.97 GB   1.42 GB  kernel      20
+    11:56:38   41  school_escort_trip_modes              0.0              0.98 GB   1.42 GB                
 aequilibrae, 3 steps
     time      step                         seconds       rows    memory      peak  engine  chunks
-    09:09:39    2  od_matrices.road_trips      0.4              1.53 GB   1.90 GB                
-    09:09:50    3  assign                  running
-    09:11:14    3  assign                     95.0              1.60 GB   1.90 GB                
-  pass 4 done in 203.1 s, demand changed 0.66%
+    11:56:38    2  od_matrices.road_trips      0.3              1.02 GB   1.42 GB                
+    11:56:45    3  assign                      7.4              0.95 GB   1.42 GB                
+  pass 4 done in 71.5 s, demand changed 0.65%
 activitysim, 45 steps
     time      step                                   seconds       rows    memory      peak  engine  chunks
-    09:11:15   42  od_matrices.trip_matrices             0.5              1.63 GB   1.90 GB                
-    09:11:24   43  write_trip_matrices                   8.9              1.54 GB   1.90 GB                
-    09:11:25   44  trip_distances                        1.2              1.58 GB   1.90 GB                
-    09:11:30   45  write_tables                          4.3              1.82 GB   1.98 GB               2
-done in 944.3 s: 3,036,894 choice rows, 1.98 GB peak
-slowest: assign 418.7 s, trip_destination 51.4 s, vehicle_type_choice 50.5 s
+    11:56:46   42  od_matrices.trip_matrices             0.3              1.02 GB   1.42 GB                
+    11:56:47   43  write_trip_matrices                   1.4              0.90 GB   1.42 GB                
+    11:56:47   44  trip_distances                        0.4              0.93 GB   1.42 GB                
+    11:56:50   45  write_tables                          2.6              1.17 GB   1.42 GB               2
+done in 295.5 s: 3,036,939 choice rows, 1.42 GB peak
+slowest: assign 39.0 s, vehicle_type_choice 31.0 s, trip_destination 26.9 s
 saved the world and the choice log and 10 tables, with steps.csv, to run

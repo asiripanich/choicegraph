@@ -28,21 +28,20 @@ the same machine, reads from disk without copying it into memory.
 
 ## What was measured
 
-2026-12-18, Docker on a Mac laptop (arm64 Linux, 8 cores and 30 GB), 50,000 households (131,787 people), the loop's
-limit of 10 passes, which it did not reach:
+2026-12-25, a cloud machine with 4 cores and 16 GB, 50,000 households (131,787 people), the loop's limit of 10 passes, which
+it did not reach:
 
 | | |
 | --- | --- |
-| run time | 254 s with warm kernels and skim store: 12 s of set-up, four passes of about 60 s (29 s of models, 30 s of road assignment) and 4 s of outputs. The first run on a machine, which also compiles the kernels and converts the skims, took 316 s |
-| memory | peak 3.5 GB by the run's own count (2.9 to 3.5 GB in three runs), of which the 3.0 GB skim store is mapped from disk; the container as a whole peaked at 8 to 9 GB with the file cache |
-| passes | four: 4.48%, 1.11% and 0.67% of the car trips moved after passes 2, 3 and 4, so the loop stopped on its own at the 1% rule |
-| every assignment | settled (gap under 1e-4, 45 to 54 AequilibraE iterations in the busiest period) |
+| run time | 296 s with warm kernels and skim store: 6 s of set-up, four passes of about 71 s (61 s of models, 10 s of road assignment) and 5 s of outputs. Without the reasons of one household for `choicegraph explain` (`save: reasons: none`) 199 s, where 0.1.1 took 384 s. FIRSTRUN |
+| memory | peak 1.4 GB by the run's own count; the 3.0 GB skim store is mapped from disk |
+| passes | four: 4.45%, 1.13% and 0.65% of the car trips moved after passes 2, 3 and 4, so the loop stopped on its own at the 1% rule |
+| every assignment | settled (gap under 1e-3 in the first pass and 1e-4 after it), in 18, 40, 7 and 2 iterations |
 
 That run did not skim transit. With `--transit`, the road assignment also skims the five walk to transit modes in
-each period: about 14 s a pass on a 4-core cloud machine (2026-12-25, the skims alone, not a whole run). The last whole
-run with transit was measured when AequilibraE still found the riders' ways, in close to 4 minutes a pass (4 cores,
-2026-12-19, 50,000 households, two passes): `free_flow` took 247 s and each pass's `assign` 262 to 286 s, the run
-peaked at 2.14 GB, and the transit assignment after the loop took 62 s for about 2.75 million boardings a day.
+each period, about 20 s a pass. A whole run (same machine and day, without reasons) then took 258 s: three passes of about
+72 s, 22 s to skim the empty roads' lines before them and 16 s to put the riders on the lines after them, with a peak of
+1.8 GB. In 0.1.1 a pass of that run took about 7 minutes.
 
 Nothing bigger than 50,000 households was run with the loop: with `--households all` (2.8 million) the memory grows
 with the population, so that run belongs on a machine with much more than 16 GB. [docs/mtc-loop.md](../../docs/mtc-loop.md)

@@ -123,8 +123,18 @@ In a loop, the assignment does not start afresh in each pass:
 | later ones | the last pass's volumes: the trips that are new are put on the roads, and those that are gone are taken off the paths they were on | `gap:` |
 
 The less the trips change, the less there is left to do: on the Bay Area's roads with 50,000 households, the third pass looks
-for cheaper paths 7 times and the fourth twice, where an assignment from empty roads needs about 50. When more trips are gone between two zones than those paths can
-give back, part of the volumes stays and the other trips are loaded afresh.
+for cheaper paths 7 times and the fourth twice, where an assignment from empty roads needs about 50. When more trips are gone
+between two zones than those paths can give back, part of the volumes stays and the other trips are loaded afresh.
+
+That, and path finding of its own, is why a pass is about six times as fast as in 0.1.1, which ran AequilibraE afresh in every
+pass:
+
+```{raw} html
+:file: ../_generated/showcase/loop-pass-time.html
+```
+
+The choices stay the same but for what the loop leaves open: 0.26% of the car trips differ between the two versions, where the
+loop stops as soon as under 1% of them move.
 
 Put an `aequilibrae.free_flow` step before the first model when the project's own
 skims come from another network or another program. Otherwise the first iteration reads
@@ -197,8 +207,8 @@ ride those lines alone.
 A piece of a line whose `road_link` names a link of the road network takes that link's time in the period plus its
 `delay` (the minutes a bus adds to a car's), so buses on streets slow down with the traffic; other pieces keep
 their `minutes`. Each class in each period is a run of optimal strategies to every zone. On MTC's 1,454 zones and 1,369
-lines that takes 0.3 to 0.5 s on 4 cores, so five classes (four of them with `key:` lines) in five periods add about 14 s
-to each pass of the region, before the skims are written; on 25 zones a period of them takes 0.4 s. The first run on a
+lines that takes 0.3 to 0.5 s on 4 cores, so five classes (four of them with `key:` lines) in five periods add about 20 s
+to each pass of the region, with the skims written; on 25 zones a period of them takes 0.4 s. The first run on a
 machine compiles the kernel that finds the strategies, in about 5 s. Each class and period is written as soon as it is
 found, so the skims never sit in memory together.
 

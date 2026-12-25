@@ -3,8 +3,7 @@
 **This walkthrough runs the MTC models on the whole Bay Area, with demand and supply repeated until they
 agree.** The models make the day's trips, the car trips are assigned to MTC's own 2015 road network, and
 the congested times go back to the models, until under 1% of the car trips move. The run below simulates 50,000
-households and settled in four passes: **4 minutes 14 seconds, with a peak of 3.5 GB** for the run itself, on a
-laptop in Docker.
+households and settled in four passes: **4 minutes 56 seconds, with a peak of 1.4 GB** for the run itself, on 4 cores.
 
 `examples/mtc_region` is ActivitySim's prototype_mtc_full example (1,454 zones) on choicegraph's models. Where
 people work and study and how many cars they own are chosen again in every pass, on the latest skims. The
@@ -20,19 +19,18 @@ folders are not in the pip package. To run the MTC models alone, from `pip insta
 
 | | |
 | --- | --- |
-| run time | 254 s: 12 s of set-up, four passes of about 60 s (29 s of models, 30 s of road assignment), 4 s of outputs |
-| memory | peak 3.5 GB by the run's own count; the 3.0 GB skim store is mapped from disk and shared with every other run on the machine |
-| passes | 4: 4.48%, 1.11% and 0.67% of the car trips moved after passes 2, 3 and 4, under the 1% that stops the loop |
-| every assignment | settled (gap under 1e-4, 45 to 54 AequilibraE iterations of the busiest period) |
+| run time | 296 s: 6 s of set-up, four passes of about 71 s (61 s of models, 10 s of road assignment), 5 s of outputs |
+| memory | peak 1.4 GB by the run's own count; the 3.0 GB skim store is mapped from disk and shared with every other run on the machine |
+| passes | 4: 4.45%, 1.13% and 0.65% of the car trips moved after passes 2, 3 and 4, under the 1% that stops the loop |
+| every assignment | settled (gap under 1e-3 in the first pass and 1e-4 after it), in 18, 40, 7 and 2 iterations |
 
 <details>
 <summary>How it was measured</summary>
 
-Measured on 2026-12-18 in a Docker container limited to 8 cores and 30 GB on a Mac laptop (arm64, Linux, Python 3.11),
-with warm kernels and a warm skim store. The first run on a machine also compiles the kernels and turns the 734 MB
-skims file into the 3.0 GB store: it took 316 s, with a 2.9 GB peak. The run's own count was 2.9 to 3.5 GB across three
-runs; the container as a whole peaked at 8 to 9 GB, which includes the operating system's file cache for the skims and
-the tables.
+Measured on 2026-12-25 on a cloud machine with 4 cores and 16 GB (Linux, Python 3.11), with warm kernels and a warm skim
+store. The first run on a machine also compiles the kernels and turns the 734 MB skims file into the 3.0 GB store, which
+FIRSTRUN. This run keeps the reasons of one household for `explain`, which takes about a third of its time: the same run
+without them (`save: reasons: none`) took 199 s.
 
 </details>
 
@@ -182,7 +180,8 @@ is the same graph).
 
 ## 4. One pass of the loop
 
-Each pass goes round four stops. A pass takes about a minute for 50,000 households, half of it the assignment.
+Each pass goes round four stops. A pass takes a little over a minute for 50,000 households, 8 to 15 seconds of it the
+assignment.
 
 ```{raw} html
 :file: _generated/showcase/mtc-cycle.html
@@ -218,13 +217,14 @@ $ uv run choicegraph run WORK/project --out WORK/run
 ```
 
 This is what a file or a pipe gets: each step's time and memory as it ends (the middle passes are left out
-here). It is from a later run than the figures at the top, on 22 December 2026 on a 4-core cloud machine with 16 GB, which is much
-slower than the laptop. On a terminal you see [one screen](cli.md#run) instead, and these rows go to `run.log`. `run` lints first and stops if lint finds a problem. `--out` saves the run
-to that folder (`--name` saves it to `runs/NAME` in the project instead, `--no-save` keeps nothing): the world, the
-choice log and the project's [summaries](models/summaries.md), so you can query them later.
+here). On a terminal you see [one screen](cli.md#run) instead, and these rows go to `run.log`. `run` lints first and stops
+if lint finds a problem. `--out` saves the run to that folder (`--name` saves it to `runs/NAME` in the project instead,
+`--no-save` keeps nothing): the world, the choice log and the project's [summaries](models/summaries.md), so you can query
+them later.
 
-The time chart above is made from the run's `steps.csv`. The assignment is a little over half of every pass, and the
-models for 50,000 households do not change much between passes, which is why every pass costs the same.
+The time chart above is made from the run's `steps.csv`. The models take about the same time in every pass. The assignment
+takes the longest in the second, the first that must settle all the way, and is quicker after it, because it starts from
+the volumes of the pass before.
 
 ## 6. See the loop settle
 
@@ -236,7 +236,7 @@ The choice log keeps one row for each pass:
 
 `demand_change` is the share of car trips that moved since the average of the passes
 before. The loop stops when it falls under the `until:` in `project.yaml`'s `run:`: here it takes
-four passes: 4.5% of the car trips move after the second, 1.1% after the third and 0.67% after the fourth.
+four passes: 4.5% of the car trips move after the second, 1.1% after the third and 0.65% after the fourth.
 `skim_change` is the most minutes any skim cell moved (one of the 1,454 by 1,454 origin and destination pairs in one
 of the five periods, so a single route that flips counts), and `gap` is the assignment's own gap in
 its worst period (the target is 1e-4, and 1e-3 in the first pass). `trips` counts the sample's car trips a day, before the scaling: about 259,000, so a
@@ -247,12 +247,12 @@ single trip is 0.0004% of them.
 ```
 
 The roads show the same thing. The maps are the PM peak, on the region's whole network
-(33,815 links, 26,902 of which carry cars in some pass). The first three show how much each link's time moved: from
+(33,815 links, 26,943 of which carry cars in some pass). The first three show how much each link's time moved: from
 empty roads to the first pass, from the first pass to the second, and from the third to the fourth. Each map has its
 own colour scale, given under it, and a link that moved by less than a sixth of the scale keeps its grey: the biggest
-move is 8.1 minutes on one link in the first, 3.6 in the second and 0.19 in the last, with a mean of 0.001 minutes. The
+move is 7.7 minutes on one link in the first, 3.2 in the second and 0.21 in the last, with a mean under 0.001 minutes. The
 last map shows where the roads end up, in the last pass: each link's width is its flow and its colour how full it is
-(volume over capacity). The busiest link carries 41,683 vehicles in the PM period (four hours), and 85 are over
+(volume over capacity). The busiest link carries 41,963 vehicles in the PM period (four hours), and 83 are over
 capacity.
 
 ```{image} mtc_loop_output/network.svg

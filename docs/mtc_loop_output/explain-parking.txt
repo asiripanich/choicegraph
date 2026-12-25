@@ -1,18 +1,18 @@
 $ choicegraph explain WORK/run tour_mode_choice --what-if parking=2
-If parking counted double, 1,610 of the 176,155 tours would have taken another option,
+If parking counted double, 1,611 of the 176,162 tours would have taken another option,
 with the same random draws.
 
                    took it   would have   difference
 
-  DRIVEALONEFREE    56,701       55,895         -806
-  SHARED2FREE       40,226       39,914         -312
-  WALK_LOC           5,884        6,169         +285
+  DRIVEALONEFREE    56,704       55,896         -808
+  SHARED2FREE       40,234       39,923         -311
+  WALK_LOC           5,882        6,166         +284
   DRIVE_HVY          2,641        2,884         +243
-  WALK_HVY           2,409        2,555         +146
-  WALK_LRF           3,048        3,185         +137
+  WALK_HVY           2,411        2,557         +146
+  WALK_LRF           3,049        3,186         +137
   SHARED3FREE       41,325       41,193         -132
-  WALK              12,062       12,182         +120
-  BIKE               2,647        2,751         +104
+  WALK              12,059       12,180         +121
+  BIKE               2,645        2,750         +105
   TNC_SINGLE         4,985        5,029          +44
 
 Only this model is made again, not the steps after it.

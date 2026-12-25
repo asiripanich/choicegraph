@@ -60,6 +60,7 @@ def build(docs: Path, root: Path) -> None:
         "tour-trips",
         "asim-stages",
         "pass-start",
+        "loop-pass-time",
         "step-keep",
     ):
         svg = (docs / "_static" / f"{diagram}.svg").read_text()
