@@ -41,6 +41,7 @@ from .step_edits import (
     in_order,
     indented,
     joined,
+    label_of,
     listed,
     read_steps,
     set_step_change,
@@ -378,6 +379,17 @@ def _yaml_changes(base: str, now: str, through: str | None) -> list[Difference]:
     held_a, held_b = _entries(base), _entries(now)
     a, b = _leaves(held_a, held_b), _leaves(held_b, held_a)
     out = []
+    stages: list[Any] = [side.raw.get("steps") for side in (held_a, held_b)]
+    if all(isinstance(v, dict) and all(isinstance(x, list) for x in v.values()) for v in stages):
+        if not in_same_stages(*(list(listed(v)) for v in stages)):  # one change: no stage goes back without the others
+            said = _stages_said(stages[0], stages[1])
+            out.append(Difference("place", "order of the steps", said[0], said[1], ("steps",), where=("steps",)))
+            a, b = ({p: e for p, e in side.items() if p[0] != "steps"} for side in (a, b))
+        for p in [p for p in {**a, **b} if p[0] == "steps" and (p not in a or p not in b)]:
+            runs = f"runs {', '.join(map(label_of, (a.get(p) or b[p]).value))}"
+            said = (runs, "taken out") if p in a else ("not there", runs)
+            out.append(Difference("place", f"stage {p[1]}", said[0], said[1], p, where=p))
+            a, b = ({q: e for q, e in side.items() if q != p} for side in (a, b))
     for path, e in b.items():
         old = a.get(path)
         if path[0] == "steps" and old is not None and isinstance(old.value, list) and isinstance(e.value, list):
@@ -394,6 +406,18 @@ def _yaml_changes(base: str, now: str, through: str | None) -> list[Difference]:
             was_, now_ = was.value if was else None, new.value if new else None
             out.append(Difference("term", f"term {n}", was_, now_, where=slot))
     return out
+
+
+def _stages_said(base: dict[str, list], now: dict[str, list]) -> tuple[str, str]:
+    """The steps of each stage, in two lists by stage; of a step that says something else in the other, what it says."""
+    then, since = ({label_of(x): x for its in side.values() for x in its} for side in (base, now))
+    other = {x for x in then if x in since and then[x] != since[x]}
+
+    def said(stages: dict[str, list]) -> str:
+        words = {s: [flow(x) if label_of(x) in other else label_of(x) for x in its] for s, its in stages.items()}
+        return "; ".join(f"{s}: {', '.join(its)}" for s, its in words.items())
+
+    return said(base), said(now)
 
 
 def _step_changes(path: Path_, base: list, now: list) -> list[Difference]:
@@ -546,7 +570,7 @@ def _yaml_without(base: str, now: str, back: list[Difference], through: str | No
         at = {s: s.base if s in of_terms else s.now for s in slots}
         held = {s: theirs.terms if s in of_terms else mine.terms for s in slots}
         terms = [held[s][k].value for s, k in at.items() if k is not None]
-    of_steps = [c for c in back if c.kind in ("setting", "place")]
+    of_steps = [c for c in back if _of_list(c)]
     if of_steps:
         orders = [c.where[:-1] for c in of_steps if c.where[-1] == ORDER]
         things = [
@@ -555,7 +579,8 @@ def _yaml_without(base: str, now: str, back: list[Difference], through: str | No
             for x in listed(theirs.raw["steps"] if len(path) == 1 else {path[1]: theirs.raw["steps"][path[1]]})
         ]
         one_by_one = {c.where[-1] for c in of_steps} - {ORDER}
-        if orders and not in_same_stages(things, there := list(listed(mine.raw["steps"]))):
+        there = list(listed(mine.raw["steps"])) if orders and isinstance(mine.raw["steps"], list) else things
+        if not in_same_stages(things, there):
             one_by_one |= {x for x in (*things, *there) if x.endswith(":")}
         text = steps_without(base, text, one_by_one, things)
         if _of_steps(base, text) != [s for s in _of_steps(base, now) if s[0] not in {c.where for c in of_steps}]:
@@ -577,7 +602,12 @@ def _yaml_without(base: str, now: str, back: list[Difference], through: str | No
 def _of_steps(base: str, now: str) -> list[tuple]:
     """The changes of the steps a package.yaml lists: which each is of, and what a step says now."""
     found = _yaml_changes(base, now, None)
-    return [(c.where, c.kind == "setting" and c.now) for c in found if c.kind in ("setting", "place")]
+    return [(c.where, c.kind == "setting" and c.now) for c in found if _of_list(c)]
+
+
+def _of_list(c: Difference) -> bool:
+    """Whether it is a change of one list of steps (`_step_changes`), and not of which stages there are."""
+    return c.kind in ("setting", "place") and not c.at
 
 
 def _terms_without(base: str, now: str, slots: list[_Slot], back: set[_Slot]) -> str:
@@ -618,6 +648,8 @@ def _entry_without(
     theirs, lines = base.splitlines(keepends=True), now.splitlines(keepends=True)
     was, new = a.get(path), b.get(path)
     block = written or (theirs[was.first : was.last] if was is not None else [])
+    if new is not None and was is not None and path == ("steps",):  # with the comments of the last one
+        return _applied(lines, [(*_whole(now, new), theirs[slice(*_whole(base, was))])])
     if new is not None and was is not None:
         return _applied(lines, [(new.first, new.last, indented(block, lines[new.first]))])
     if new is not None:
@@ -740,9 +772,10 @@ def steps_carried(
         return carried(other, after, now, apart=True)
     had, was, new = (list(side.things) for side in lists)
     if moves is None and not in_same_stages(was, new):
-        return carried(other, after, now, apart=True)
+        out, clear = carried(other, after, now, apart=True)
+        return (out, clear) if _once_each(out, had, new) and _once_each(clear, was, new) else (other, after)
     if moves is not None:  # what the app takes out goes, whatever a person wrote in it
-        late, aside = set(), {x for x in (*had, *was) if x not in new}
+        late, aside = set(), {x for x in was if x not in new}
     else:
         late = (shifted if lists[2].in_place else moved)(had, was)
         first = next((k for k, x in enumerate(new) if x in late), len(new)) if had else 0
@@ -768,6 +801,21 @@ def steps_carried(
 def _label(thing: str) -> str:
     """A step's label in the name that `listed` gives it."""
     return re.split(r": |\.", thing)[-1]
+
+
+def _once_each(text: str, had: list[str], new: list[str]) -> bool:
+    """Whether a package.yaml that listed `had`, with what a person made `new` carried in, has no step twice, and each
+    that both have."""
+
+    def labels(order: Iterable[str]) -> list[str]:
+        return [_label(x).rstrip("'") for x in order if not x.endswith(":")]
+
+    try:
+        there = labels(read_steps(apart(text)).things)
+    except (EditError, yaml.YAMLError):
+        return False
+    before, now = labels(had), labels(new)
+    return all(there.count(x) <= max(before.count(x), now.count(x)) for x in there) and {*before} & {*now} <= {*there}
 
 
 def in_same_stages(was: list[str], new: list[str]) -> bool:

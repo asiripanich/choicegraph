@@ -349,7 +349,8 @@ def in_order(text: str, order: list[str], out: Collection[str] = ()) -> str:
     left = [x for x in order if x not in out]
     done = "".join([*said, *lines[at:]]) if order != list(held.things) or out else text
     for stage, steps in held.one_line.items():
-        done = _on_one_line(done, stage, [x for x in left if x in steps])
+        if stage in left:
+            done = _on_one_line(done, stage, [x for x in left if x in steps])
     return _as_meant(done, text, {x: held.things[x] for x in left})
 
 
@@ -357,6 +358,8 @@ def _on_one_line(text: str, stage: str, order: list[str], new: str = "") -> str:
     """The text with the steps of a stage written `day: [a, b]` in this order; what is between them stays. new: how the
     one that is not there is written."""
     at = read_steps(text).one_line[stage]
+    if not order:
+        raise EditError(f"stage {stage[:-1]} would have no step left; take the stage out in package.yaml by hand")
     words, ends = {x: text[a:b] for x, (a, b) in at.items()}, list(at.values())
     between = [text[a[1] : b[0]] for a, b in zip(ends, ends[1:])]
     for k in reversed([k for k, x in enumerate(at) if x not in order]):
@@ -390,10 +393,9 @@ def put_in(text: str, name: str, value: object, before: list[str], source: str |
         at = under(block, was[name][0], start, gone, lines, at)
         block = block[slice(*was[name])]
     else:
-        like = next(
-            (lines[n] for x, n in held.line.items() if not x.endswith(":") and there.index(x) >= order.index(name)),
-            lines[-1],
-        )
+        its = {x: n for x, n in held.line.items() if not x.endswith(":")}
+        below = [n for x, n in its.items() if there.index(x) >= order.index(name)]
+        like = lines[[*below, *reversed(its.values()), -1][0]]  # the step below, or else the last one
         block = [f"{_indent(like)}- {flow(value)}\n"]
     return _as_meant("".join([*lines[:at], *block, *lines[at:]]), text, want)
 
@@ -739,17 +741,20 @@ def add_from(text: str, source: str, index: int) -> str:
 
 
 def _above(name: str, theirs: list[str], there: list[str]) -> list[str]:
-    """What stood above a step in the order `theirs`, its stage as `there` names it now: one that is gone was renamed when
+    """What stood above a step in its stage in the order `theirs`, the stage as `there` names it now: one that is gone was renamed when
     the steps it had are in one other."""
     before = theirs[: theirs.index(name)]
     stage = next((x for x in reversed(before) if x.endswith(":")), None)
-    if stage is None or stage in there:
+    if stage is None:
         return before
+    if stage in there:
+        return before[before.index(stage) :]
     was, now = stages_of(theirs), stages_of(there)
     other = {now[x] for x in now if was.get(x) == stage}
-    if len(other) != 1 or not (renamed := other.pop()):
+    if len(other) != 1:
         raise EditError("its stage is gone from package.yaml; put the step back by hand")
-    return [renamed if x == stage else x for x in before]
+    renamed = other.pop()  # "": they are in no stage now
+    return [renamed if x == stage else x for x in before if renamed or x != stage]
 
 
 def stages_of(order: list[str]) -> dict[str, str]:
@@ -767,11 +772,18 @@ def steps_without(base: str, now: str, back: Collection[str], order: list[str]) 
     """package.yaml's text `now` with these things of steps: (`listed`) as base has them, or out when it has them not, and
     these others in the order that base has them in. A step whose place alone goes back is written as it is now."""
     theirs, text = apart(base), apart(now)
-    had = read_steps(theirs)
-    there = [x for x in read_steps(text).things if x in had.things or x not in back]
-    text = in_order(
-        text, placed(there, [x for x in had.things if x in order and x in there]), set(back) - set(had.things)
-    )
+    had, held, lines = read_steps(theirs), read_steps(text), _ended(text)
+    # the comments above a stage that goes back are of the step below it, but for those that come back with the stage
+    stages = [x for x in back if x.endswith(":")]
+    its = {s.strip() for x in stages if x in had.at for s in _ended(theirs)[slice(*had.at[x])]}
+    firsts = [step for x, step in zip(had.things, [*had.things][1:]) if x in stages]
+    for x in reversed([x for x in held.at if x in stages or x in firsts]):
+        first, last = held.at[x]
+        above = [s for s in lines[first : held.line[x]] if s.strip() not in its]
+        lines[first:last] = above if x in stages else [*above, *lines[held.line[x] : last]]
+    text = "".join(lines)
+    there = list(read_steps(text).things)
+    text = in_order(text, placed(there, [x for x in had.things if x in order and x in there]))
     for k, x in enumerate(had.things):
         here = read_steps(text)
         if x in back and x in here.at:
@@ -781,7 +793,8 @@ def steps_without(base: str, now: str, back: Collection[str], order: list[str]) 
         elif x in back:
             above = list(had.things)[:k] if x.endswith(":") else _above(x, list(had.things), list(here.things))
             text = put_in(text, x, had.things[x], above, theirs)
-    return together(text)
+    new = set(back) - set(had.things)  # out last, as a stage is never without a step
+    return together(in_order(text, list(read_steps(text).things), new) if new else text)
 
 
 def label_of(item: object) -> str:
