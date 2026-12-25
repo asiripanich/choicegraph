@@ -1,17 +1,38 @@
 // The table of a choice model: a row for each term, a column for each option, and in each cell a number that can be
 // edited. The server lays it out (ui/sheet.py) and says which cell of the CSV each number is; this draws it.
 import { html, useEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
-import { draft, first, fmt, hourName, labelOf, leave, plural, tint } from "./common.js";
+import { bands, draft, first, fmt, hourName, labelOf, leave, plural, shade, tint } from "./common.js";
 import { Tokens, useAsked } from "./names.js";
 import { TermEditor, newRows } from "./terms.js";
 
 const NO_CELL = -1;
 const ROWS_SHOWN = 40;
 const PARTS = {
-  start: { title: "Leaves at", each: "for each hour later" },
-  end: { title: "Gets back at", each: "for each hour later" },
-  duration: { title: "Hours away", each: "for each hour longer" },
+  start: { title: "Leaves at", more: "later", less: "earlier", before: "before", after: "after" },
+  end: { title: "Gets back at", more: "later", less: "earlier", before: "before", after: "after" },
+  duration: { title: "Hours away", more: "longer", less: "shorter", before: "under", after: "over" },
 };
+
+// the number that gets the full colour: most of the model's are smaller, and a larger one looks the same
+function scaleOf(model) {
+  const sizes = model.rows.flatMap((r) => model.columns.map((c) => Math.abs(Number(r.values[c] || 0)))).filter((x) => x && x < 90).sort((a, b) => a - b);
+  return Math.min(5, Math.max(0.3, sizes[Math.floor(sizes.length * 0.85)] || 1));
+}
+
+// What the colours mean; nothing for a table where no number makes an option more or less likely
+export function Legend({ model }) {
+  const refs = (model.sheet.refs || []).flat();
+  if (model.sheet.refs && !refs.some((r) => r.sign)) return null;
+  const scale = scaleOf(model);
+  const steps = [-1, -0.6, -0.3, -0.1, -0.02, 0, 0.02, 0.1, 0.3, 0.6, 1].map((k) => tint(k * scale, scale));
+  const cap = fmt(scale, 1);
+  return html`<span class="legend"><span class="lgd" title=${`The colour stops growing at ${cap}: a number further from 0 looks the same`}>less likely, -${cap} or less<i class="ramp" style=${`background: linear-gradient(90deg, ${steps.join(", ")})`}></i>${cap} or more, more likely</span>
+    ${refs.some((r) => r.sign && r.amounts.length) ? html`<span class="lgd" title="This number multiplies an amount, such as minutes, dollars or people. The colour says which way more of it works, not how much it matters"><i class="less"></i><i class="moreso"></i>pale: times an amount</span>` : null}</span>`;
+}
+
+// what a term is multiplied by, in words: chooser.income_in_thousands as "income in thousands"
+const amountName = (a) => /^[\w.]+$/.test(a) ? a.slice(a.lastIndexOf(".") + 1).replace(/_/g, " ") : a;
+const timesAmounts = (amounts) => amounts.map((a) => `, times ${amountName(a)}`).join("");
 
 // The numbers of the open model: what each cell holds, and what it held before the project changed it.
 export function useNumbers(model, changes) {
@@ -32,9 +53,7 @@ export function useNumbers(model, changes) {
       const text = row.values[column];
       return { cell: n, row, column, text, value: text.trim() === "" ? null : Number(text), was: added.has(`${row.name}|${row.index || ""}`) ? "" : before.get(`${row.name}|${row.index}|${column}`) };
     };
-    const sizes = model.rows.flatMap((r) => model.columns.map((c) => Math.abs(Number(r.values[c] || 0)))).filter((x) => x && x < 90).sort((a, b) => a - b);
-    const scale = Math.min(5, Math.max(0.3, sizes[Math.floor(sizes.length * 0.85)] || 1));
-    return { at, scale };
+    return { at, scale: scaleOf(model) };
   }, [model, changes]);
 }
 
@@ -117,27 +136,47 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   // ---- cells
   const cellsOf = (ref) => ref.cells[ref.picks.map((i) => picked[i] || 0).join(",")] || [];
   const number = (ids, label, more) => html`<${Num} key=${ids.join()} cells=${ids.map(numbers.at)} label=${label} edit=${edit} locked=${locked} ...${more || {}} />`;
-  const td = (ids, label, flip) => {
+  // whether the term does anything for one of a head's options: what it is multiplied by may be 0 there
+  const touches = (ref, h) => sheet.columns.slice(h.from, h.from + h.count).some((c) => !ref.off.includes(c.id));
+  const td = (ids, h, ref, name) => {
     const real = ids.filter((c) => c >= 0);
+    const on = touches(ref, h);
+    const some = real.length && real.length < ids.length;  // a nest where only some options have a number
+    const label = `${name}, ${some ? sheet.columns.slice(h.from, h.from + h.count).filter((_, i) => ids[i] >= 0).map((c) => c.name).join(", ") : h.name}${on ? "" : " (0 whatever the number: the term does not hold for this option)"}`;
+    const colour = (v) => on ? shade(v, ref, numbers.scale) : "transparent";
+    const of = some ? html`<span class="of">${real.length} of ${ids.length}</span>` : null;
     const blank = ids.filter((c) => c < NO_CELL);
     if (!real.length) return blank.length ? html`<span class="td">${number(blank, label, { narrow })}</span>` : html`<${Empty} />`;
     const values = real.map((c) => numbers.at(c).value);
     const lo = Math.min(...values);
     const hi = Math.max(...values);
-    if (lo === hi || real.length === 1) return html`<span class="td" style=${`background: ${tint(values[0], numbers.scale)}`}>${number(real, label, { narrow })}</span>`;
-    return html`<span class="td" style=${`background: ${tint((lo + hi) / 2, numbers.scale)}`}><button class="many" title="They differ inside this group: click to see each" onClick=${flip}>${fmt(lo, 1)} to ${fmt(hi, 1)}</button></span>`;
+    if (lo === hi || real.length === 1) return html`<span class=${`td${of ? " part" : ""}`} style=${`background: ${colour(values[0])}`}>${number(real, label, { narrow })}${of}</span>`;
+    return html`<span class=${`td${of ? " part" : ""}`} style=${`background: ${lo * hi < 0 ? "transparent" : colour((lo + hi) / 2)}`}><button class="many" title="They differ inside this group: click to see each" onClick=${h.flip}>${fmt(lo, 1)} to ${fmt(hi, 1)}</button>${of}</span>`;
+  };
+  // the options that a row of one number holds for, in a few words, and all of their names
+  const whichOptions = (ref) => {
+    if (sheet.shape === "keys") return [`one number, not by ${amountName(sheet.key)}`, ""];
+    if (!ref.off.length) return ["one number for the whole row", ""];
+    const on = sheet.columns.filter((c) => !ref.off.includes(c.id)).map((c) => c.name);
+    const off = sheet.columns.filter((c) => ref.off.includes(c.id)).map((c) => c.name);
+    const named = on.length <= off.length ? on.join(" and ") : `every option but ${off.join(" and ")}`;
+    const said = Math.min(on.length, off.length) < 3 && named.length * 7 < n * wide - 220 ? named : `${on.length} of the ${sheet.columns.length} options`;
+    return [on.length ? `one number, for ${said}` : "one number, but the term is 0 for every option", `It holds for ${on.join(", ") || "none"}. The term is 0 for ${off.join(", ")}`];
   };
   const lineOf = (ref, label, id) => {
     const cells = cellsOf(ref);
     if (!cells.length || cells.every((c) => c === NO_CELL)) return html`<${Empty} span=${n} />`;
     if (ref.span === "wide") {
       const v = numbers.at(cells[0]).value;
-      if (one) return html`<span class="td" style=${`background: ${tint(v, numbers.scale)}`}>${number(cells, label)}</span>`;
-      return html`<span class="td" style=${`grid-column: span ${n}; background: ${tint(v, numbers.scale)}`}>${number(cells, label, { kind: "ea" })}<span class="ct">one number for the whole row</span></span>`;
+      if (one) return html`<span class="td" style=${`background: ${shade(v, ref, numbers.scale)}`}>${number(cells, label)}</span>`;
+      // columns that are a key's values: the term may hold for some of them only, so only the number is coloured
+      const colours = heads.map((h, i) => (sheet.shape === "keys" ? i === 0 : touches(ref, h)) ? shade(v, ref, numbers.scale) : "transparent");
+      const [says, all] = whichOptions(ref);
+      return html`<span class="td" style=${`grid-column: span ${n}; background: ${bands(colours)}`}>${number(cells, label, { kind: "ea" })}<span class="ct" title=${all}>${says}</span></span>`;
     }
-    if (ref.span === "first") return html`${td([cells[0]], `${label}, ${heads[0].name}`)}${n > 1 ? html`<${Empty} span=${n - 1} />` : null}`;
+    if (ref.span === "first") return html`${td([cells[0]], heads[0], ref, label)}${n > 1 ? html`<${Empty} span=${n - 1} />` : null}`;
     const each = heads.map((h) => ({ h, cells: cells.slice(h.from, h.from + h.count) }));
-    const cell = ({ h, cells: some }) => td(some, `${label}, ${h.name}`, h.flip);
+    const cell = ({ h, cells: some }) => td(some, h, ref, label);
     // a run of columns that hold one value is one number, unless the row was split
     const real = cells.filter((c) => c >= 0);
     const full = each.map((e) => e.cells.every((c) => c >= 0));
@@ -146,7 +185,8 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     const run = full.slice(from, to).every(Boolean) && !each.some((e, i) => !full[i] && e.cells.some((c) => c >= 0));
     const room = (to - from) * wide;  // the words get shorter with it
     if (real.length > 3 && room > 150 && !split[id] && run && new Set(real).size === real.length && new Set(real.map((c) => numbers.at(c).value)).size === 1) {
-      return html`${each.slice(0, from).map(cell)}<span class="td" style=${`grid-column: span ${to - from}; background: ${tint(numbers.at(real[0]).value, numbers.scale)}`}>${number(real, label, { kind: "ea" })}
+      const colours = each.slice(from, to).map(({ h }) => touches(ref, h) ? shade(numbers.at(real[0]).value, ref, numbers.scale) : "transparent");
+      return html`${each.slice(0, from).map(cell)}<span class="td" style=${`grid-column: span ${to - from}; background: ${bands(colours)}`}>${number(real, label, { kind: "ea" })}
         ${room > 220 ? html`<span class="ct">${room > 330 ? `the same in ${real.length === cells.length ? "all" : "these"} ${real.length} columns` : `same in ${real.length}`}</span>` : null}<button class="link sm" onClick=${() => setSplit({ ...split, [id]: true })}>Split</button></span>${each.slice(to).map(cell)}`;
     }
     return each.map(cell);
@@ -239,7 +279,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const unused = sheet.unused || [];
   const longest = sheet.shape === "hours" ? Math.max(0, ...sheet.hours.parts.map((p) => p.hours.length)) : 0;
   const least = longest ? Math.max(1090, longest > 20 ? 274 + longest * 48 : 0) : minWidth;
-  return html`<div class=${`sheet${least > 1100 || !longest && least > 900 ? " wide" : ""}`} tabindex="-1"><div style=${`min-width: ${least}px`}>
+  return html`<div class="sheet" tabindex="-1"><div style=${`min-width: ${least}px`}>
     ${locked ? html`<p class="note">These numbers include the rows that coefficients: in project.yaml changes, so they are read only here. Edit them in the CSV that project.yaml names.</p>` : null}
     ${model.shared_with.length ? html`<p class="note">${model.shared_with.map(labelOf).join(" and ")} ${model.shared_with.length === 1 ? "uses" : "use"} the same numbers, so an edit here changes ${model.shared_with.length === 1 ? "both" : "them all"}.</p>` : null}
     ${tables}
@@ -277,16 +317,30 @@ function Detail({ model, some, asked, edit, editing, start, stop, close, notes }
   </div>`;
 }
 
+// What a coefficient is multiplied by, hour by hour, in words (shape_of in ui/hours.py), or as the spec writes it
+function eachHour({ shape, text }, word, unit, name) {
+  const { is, at, times, most } = shape;
+  const by = (x) => `${most ? `, ${most} at most` : ""}${x === 1 ? "" : `, times ${fmt(x)}`}`;
+  if (is === "later") return `for each ${unit} ${times > 0 ? word.more : word.less}${by(Math.abs(times))}`;
+  if (is === "before" || is === "after") return `for each ${unit} ${word[is]} ${name(at)}${by(times)}`;
+  if (is === "sqrt_before" || is === "sqrt_after") return `times the square root of the ${unit}s ${word[is.slice(5)]} ${name(at)}${by(times)}`;
+  if (is === "from") return `for each ${unit} away from ${name(at)}${by(times)}`;
+  if (is === "same") return `in the coloured ${unit}s${by(times)}`;
+  return `times ${text}`;
+}
+
 // A schedule: the hour of leaving, the hour of getting back and the hours away, each with a column for every hour
 function Hours({ sheet, picked, cellsOf, numbers, number, rowOf, matches, words }) {
   const { clock, parts, pairs, rest } = sheet.hours;
   const cellOf = (t) => sheet.refs[t][0] ? cellsOf(sheet.refs[t][0]).filter((c) => c !== NO_CELL) : [];
   const valueOf = (t) => { const c = cellOf(t)[0]; return c >= 0 ? numbers.at(c).value || 0 : 0; };
-  // the chances that everyone's own rows give on their own, added up over the pairs of hours on offer
+  // the chances that the terms that hold for everyone give on their own, added up over the pairs of hours on offer
   const chance = useMemo(() => {
     const u = { start: {}, end: {}, duration: {} };
-    for (const p of parts) for (const r of p.rows) if (r.common) for (const run of r.runs) {
-      for (let i = run.from; i < run.from + run.count; i++) u[p.by][p.hours[i]] = (u[p.by][p.hours[i]] || 0) + valueOf(run.term);
+    for (const p of parts) for (const r of p.rows) if (r.common) {
+      const add = (i, x) => { u[p.by][p.hours[i]] = (u[p.by][p.hours[i]] || 0) + x; };
+      if (r.each) r.each.factors.forEach((f, i) => add(i, valueOf(r.terms[0]) * f));
+      for (const run of r.runs) for (let i = run.from; i < run.from + run.count; i++) add(i, valueOf(run.term));
     }
     if (!Object.values(u).some((x) => Object.keys(x).length)) return null;
     const out = { start: {}, end: {}, duration: {} };
@@ -314,7 +368,7 @@ function Hours({ sheet, picked, cellsOf, numbers, number, rowOf, matches, words 
     return html`<section key=${p.by}>
       <div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">${clock ? word.title : word.title.replace(" at", ", period").replace("Hours away", "Periods away")}</span>
         ${p.hours.map((h) => html`<span class="hc mid">${name(h)}</span>`)}</div>
-      ${chance && !words ? html`<div class="tr cbars" style=${`grid-template-columns: ${cols}`}><span></span><span class="sm mut barsay">Chance, from the first row of each part</span>
+      ${chance && !words ? html`<div class="tr cbars" style=${`grid-template-columns: ${cols}`}><span></span><span class="sm mut barsay">Chance, from the terms that hold for ${sheet.hours.common}</span>
         ${p.hours.map((h) => { const c = chance[p.by][h] || 0; return html`<span class="bar" title=${`${name(h)}: ${(c * 100).toFixed(1)}%`}><span style=${`height: ${Math.max(1, 30 * c / top).toFixed(1)}px`}></span></span>`; })}</div>` : null}
       ${rows.map((r) => {
         const label = r.label || sheet.labels[r.terms[0]];
@@ -322,12 +376,13 @@ function Hours({ sheet, picked, cellsOf, numbers, number, rowOf, matches, words 
         if (r.each) {
           const v = valueOf(r.terms[0]);
           const cell = cellOf(r.terms[0]);
-          const e = r.each.even;
-          const last = r.each.factors[r.each.factors.length - 1];
-          const says = e === null ? "times a number that differs by hour" : `${e < 0 ? word.each.replace("later", "earlier").replace("longer", "shorter") : word.each}${Math.abs(e) === 1 ? "" : `, times ${fmt(Math.abs(e))}`}`;
-          const falls = Math.abs(r.each.factors[0]) > Math.abs(last);
-          body = html`<span class="td" style=${`grid-column: span ${m}; background: linear-gradient(${falls ? 270 : 90}deg, transparent 12%, ${v ? v * (last || r.each.factors[0]) > 0 ? "rgba(30,99,214,.26)" : "rgba(226,98,20,.26)" : "transparent"})`}>
-            ${cell.length ? number(cell, `${label}, ${says}`, { kind: "ea" }) : null}<span class="ct">${clock ? says : says.replace("hour", "period")}</span></span>`;
+          const { factors, amounts } = r.each;
+          const says = `${eachHour(r.each, word, clock ? "hour" : "period", name)}${timesAmounts(amounts)}`;
+          const how = { sign: 1, amounts };
+          const sum = (f, i) => `${name(p.hours[i])}: ${fmt(v)} × ${fmt(f)} = ${fmt(v * f)}${timesAmounts(amounts)}`;
+          body = html`<span class="td hourly" style=${`grid-column: span ${m}`}>
+            <span class="hrs">${factors.map((f, i) => html`<i title=${sum(f, i)} style=${`background: ${shade(v * f, how, numbers.scale)}`}></i>`)}</span>
+            <span class="stay">${cell.length ? number(cell, `${label}, ${says}. ${factors.slice(0, 2).map(sum).join("; ")}`, { kind: "ea" }) : null}<span class="ct">${says}</span></span></span>`;
         } else {
           let at = 0;
           body = r.runs.map((run) => {
@@ -335,9 +390,11 @@ function Hours({ sheet, picked, cellsOf, numbers, number, rowOf, matches, words 
             at = run.from + run.count;
             const v = valueOf(run.term);
             const cell = cellOf(run.term);
-            const when = run.count > 1 ? `${name(p.hours[run.from])} to ${name(p.hours[at - 1])}` : name(p.hours[run.from]);
-            return html`${gap ? html`<${Empty} span=${gap} />` : null}<span class="td" style=${`grid-column: span ${run.count}; background: ${tint(v, numbers.scale)}`}>
-              ${cell.length ? number(cell, `${label}, ${when}`, { narrow: run.count === 1, kind: "mid" }) : null}</span>`;
+            const when = `${run.count > 1 ? `${name(p.hours[run.from])} to ${name(p.hours[at - 1])}` : name(p.hours[run.from])}${timesAmounts(run.amounts)}`;
+            const long = m > 20 && run.count > 8;  // its middle may be off the screen: the number stays at the left
+            const num = cell.length ? number(cell, `${label}, ${when}`, { narrow: run.count === 1, kind: long ? "ea" : "mid" }) : null;
+            return html`${gap ? html`<${Empty} span=${gap} />` : null}<span class="td" style=${`grid-column: span ${run.count}; background: ${shade(v, { sign: 1, amounts: run.amounts }, numbers.scale)}`}>
+              ${long ? html`<span class="stay">${num}</span>` : num}</span>`;
           });
           if (at < m) body.push(html`<${Empty} span=${m - at} />`);
         }
@@ -346,11 +403,12 @@ function Hours({ sheet, picked, cellsOf, numbers, number, rowOf, matches, words 
   });
   const others = rest.filter((t) => matches([t]));
   const cols = "34px minmax(280px, 1fr) 120px";
-  return html`${tables}
+  return html`${chance && !words ? html`<p class="note"><span>The bars show how likely each ${clock ? "hour" : "period"} would be if only the terms that hold for ${sheet.hours.common} counted. They leave out the terms of some travellers only${rest.length ? `, and ${rest.length === 1 ? "the one" : `the ${rest.length}`} at the end that no single ${clock ? "hour" : "period"} decides, such as travel time` : ""}.</span></p>` : null}
+    ${tables}
     ${others.length ? html`<section><div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">Not tied to ${clock ? "an hour" : "a period"}</span><span class="hc">Value</span></div>
       ${others.map((t) => {
         const refs = sheet.refs[t];
-        const cellFor = (r) => { const c = cellsOf(r).filter((x) => x !== NO_CELL).slice(0, 1); return c.length ? html`<span class="td" style=${`background: ${tint(numbers.at(c[0]).value, numbers.scale)}`}>${number(c, `${sheet.labels[t]}, ${r.label}`)}</span>` : html`<${Empty} />`; };
+        const cellFor = (r) => { const c = cellsOf(r).filter((x) => x !== NO_CELL).slice(0, 1); return c.length ? html`<span class="td" style=${`background: ${shade(numbers.at(c[0]).value, r, numbers.scale)}`}>${number(c, `${sheet.labels[t]}, ${r.label}`)}</span>` : html`<${Empty} />`; };
         return html`<div key=${t}>${refs.length < 2 ? rowOf([t], { cols, body: refs.length ? cellFor(refs[0]) : html`<${Empty} />` }) :
           rowOf([t], { cols, body: html`<${Empty} />` }, null, refs.map((r) => html`<div class="tr sub" style=${`grid-template-columns: ${cols}`}><span></span><span class="subname" title=${r.name}>${r.label}</span>${cellFor(r)}</div>`))}</div>`;
       })}</section>` : null}
@@ -422,6 +480,6 @@ export function Fixed({ step }) {
     <div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">Fixed shares</span>${alternatives.map((a) => html`<span class="hc">${a.name}</span>`)}</div>
     <p class="note">The spec gives these shares as they are: nothing is weighed up.</p>
     ${rows.map((r) => html`<div class="tr plain" style=${`grid-template-columns: ${cols}`}><span></span><span class="tl pad">${r.name}</span>
-      ${r.shares.map((v) => html`<span class="td" style=${`background: rgba(30,99,214,${((v || 0) * 0.45).toFixed(2)})`}><span class="ct">${v ? `${(v * 100).toFixed(1)}%` : ""}</span></span>`)}</div>`)}
+      ${r.shares.map((v) => html`<span class="td" style=${`background: rgba(30,99,214,${((v || 0) * 0.45).toFixed(2)})`}><span class="ct share">${v ? `${(v * 100).toFixed(1)}%` : ""}</span></span>`)}</div>`)}
     </section><${Files} model=${step.model} /></div></div>`;
 }

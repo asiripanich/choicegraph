@@ -203,7 +203,6 @@ class Workspace:
                 self._answering = False
 
     def _read(self, sig: str) -> _State:
-        from ..core.extensions import installed
         from ..core.graph import describe
         from ..core.project_decl import ProjectDecl
         from ..core.runplan import step_id
@@ -218,10 +217,13 @@ class Workspace:
             return _State(sig, error=shorter(str(exc), self.root))
         if any(NOT_YAML in p for p in graph.problems):  # lint goes on without the file; the page keeps what it shows
             return _State(sig, error=self._unreadable() or graph.problems[0])
-        shipped = installed()
-        folders = [shipped[name] for name in declarations.packages if name in shipped]
+        folders = [Path(root) for p in declarations.packages.values() for root in p.roots]
+        try:
+            words = words_for(folders)
+        except yaml.YAMLError as exc:
+            return _State(sig, error=self._unreadable() or str(exc))
         ids = {step_id(declarations.packages[p].steps[i]): (p, i) for p, i in graph.plan.steps}
-        return _State(sig, loaded=_Loaded(decl, declarations, graph, ids, words_for(folders)))
+        return _State(sig, loaded=_Loaded(decl, declarations, graph, ids, words))
 
     def _unreadable(self) -> str:
         """The first YAML file of the project, or of one it extends, that does not read, with the line and why."""
@@ -412,7 +414,7 @@ class Workspace:
             found = named_file(wanted, name, folders)
             return found if found.exists() else None
 
-        sheet = lay_out(view, words, step.label, beside, self._shown)
+        sheet = lay_out(view, words, step.label, beside, self._shown, names_in)
         for key in sheet["keys"] if sheet is not None and sheet["shape"] == "shares" else ():
             key["standard"] = names_in.standard(key["key"])
             if not key["written"]:

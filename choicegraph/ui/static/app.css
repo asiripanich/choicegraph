@@ -125,8 +125,11 @@ button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
 .find { width: 190px; border: 1px solid var(--edge); border-radius: 7px; padding: 6px 10px; font-size: 13px; }
 select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; font-size: 13px; background: #fff; }
 .legend { margin-left: auto; display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12.5px; color: var(--mut); }
-.legend i { width: 12px; height: 12px; background: rgba(226, 98, 20, .42); }
-.legend .moreso { background: rgba(30, 99, 214, .42); }
+.lgd { display: flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; }
+.legend .ramp { width: 84px; border: 1px solid var(--line); }
+.legend .less { background: rgba(226, 98, 20, .13); box-shadow: inset 0 0 0 1px rgba(226, 98, 20, .4); }
+.legend .moreso { margin-left: -4px; background: rgba(30, 99, 214, .12); box-shadow: inset 0 0 0 1px rgba(30, 99, 214, .4); }
 
 /* the table */
 .sheet { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--line); }
@@ -137,6 +140,8 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .tr > *:first-child, .tr > *:last-child { border-right-color: transparent; }
 .th { position: sticky; top: 0; z-index: 3; background: #fff; font-size: 12.5px; color: var(--mut); border-bottom-color: var(--edge); align-items: end; }
 .th > * { padding: 7px 8px; }
+.th > :first-child { align-self: stretch; }
+.th > .bt { align-self: stretch; display: flex; align-items: flex-end; }
 .bt { padding-left: 4px; font-size: 14.5px; font-weight: 600; color: var(--ink); }
 .hc { text-align: right; line-height: 1.25; overflow-wrap: anywhere; }
 .hc.mid { text-align: center; padding-left: 0; padding-right: 0; }
@@ -148,8 +153,18 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .tl.pad { padding: 7px 10px 6px 8px; }
 .tx { display: block; font: 11.5px/1.35 var(--mono); color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .td { display: flex; align-items: center; padding: 2px 3px; }
-.many { width: 100%; border: 0; background: transparent; text-align: right; font-size: 12px; color: var(--mut); padding: 4px 5px; }
-.ct { font-size: 12.5px; color: var(--mut); padding: 4px 7px; margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.many { width: 100%; border: 0; background: transparent; text-align: right; font-size: 12px; color: #3b3c46; padding: 4px 5px; }
+.ct { min-width: 0; font-size: 12.5px; color: #3b3c46; padding: 4px 7px; margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct.share { color: var(--ink); }
+.part { flex-direction: column; align-items: stretch; justify-content: center; }
+.part .num, .part .many { padding-bottom: 0; }
+.of { padding: 0 8px 1px; font-size: 11px; line-height: 1.2; text-align: right; color: #3b3c46; white-space: nowrap; }
+/* a row with a number for every hour: a colour and a sum for each, and the number and its words over them */
+.hourly { position: relative; }
+.hrs { position: absolute; inset: 0; display: flex; }
+.hrs i { flex: 1; }
+.stay { position: sticky; left: 278px; min-width: 0; display: flex; align-items: center; pointer-events: none; }
+.stay .num { pointer-events: auto; }
 .num.ea ~ .ct { margin-left: 0; }
 .td .link { white-space: nowrap; margin-left: 6px; }
 .td .warn { margin: 0 4px 0 8px; }
@@ -164,10 +179,11 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .num.ea { width: 86px; flex: none; }
 .num[readonly] { cursor: default; }
 .row.sel { background: var(--acc-bg); }
-/* the names stay in sight when a wide table is scrolled sideways */
-.wide .row > .rn, .wide .sub > :first-child, .wide .th > :first-child { position: sticky; left: 0; z-index: 1; background: #fff; }
-.wide .row > .tb, .wide .sub > .subname, .wide .th > .bt { position: sticky; left: 34px; z-index: 1; background: #fff; }
-.wide .row.sel > .rn, .wide .row.sel > .tb { background: var(--acc-bg); }
+/* the names stay in sight when a table is scrolled sideways */
+.row > .rn, .sub > :first-child, .th > :first-child, .plain > :first-child, .cbars > :first-child { position: sticky; left: 0; z-index: 1; background: #fff; }
+.row > .tb, .sub > .subname, .th > .bt, .plain > .tl, .cbars > .barsay { position: sticky; left: 34px; z-index: 1; background: #fff; }
+.tr > .stick { position: sticky; z-index: 1; background: #fff; }
+.row.sel > .rn, .row.sel > .tb { background: var(--acc-bg); }
 .det { background: var(--acc-bg); padding: 4px 20px 12px 42px; border-bottom: 1px solid #ded0f7; }
 .det.new { padding-top: 12px; }
 .dl { display: flex; align-items: baseline; gap: 16px; }
@@ -184,6 +200,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .where { padding: 14px 42px 24px; font-size: 12px; color: var(--mut); }
 .where p { overflow-wrap: anywhere; }
 .note { font-size: 12.5px; color: var(--mut); padding: 7px 20px 7px 42px; border-bottom: 1px solid var(--thin); }
+.note > span { display: inline-block; position: sticky; left: 42px; max-width: min(1100px, calc(100vw - 320px)); }
 .none { padding: 20px 42px; }
 .unused { padding: 6px 42px 4px; }
 .un { display: flex; align-items: baseline; gap: 14px; padding: 5px 0; border-bottom: 1px solid var(--thin); font-size: 12.5px; }
@@ -261,7 +278,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .kh { border: 0; background: transparent; padding: 0; text-align: left; font: 11.5px/1.25 var(--mono); color: var(--acc); }
 .kh:hover { text-decoration: underline; }
 .kh.on { font-weight: 600; }
-.tr > .onk { background: var(--acc-bg); }
+.tr > .onk, .tr > .stick.onk { background: var(--acc-bg); }
 .tr > .lastk { border-right: 1px solid var(--edge-strong); }
 .kc { font: 12px var(--mono); padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr > .kc:not(.lastk) { border-right-color: transparent; }

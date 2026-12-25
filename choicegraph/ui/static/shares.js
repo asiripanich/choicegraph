@@ -42,6 +42,7 @@ export function Shares({ step, edit, undo, open, find, finder, changes }) {
   const wide = sheet.clock ? 43 : 82;
   const widths = keys.map((k) => Math.min(170, Math.max(62, 18 + 7.4 * Math.max(...k.values.map((v) => String(v).length), ...k.name.split("_").map((p) => p.length + 1)))));
   const cols = `20px ${widths.map((w) => `${w}px`).join(" ")} repeat(${sheet.columns.length}, ${wide}px)`;
+  const from = widths.map((_, j) => 20 + widths.slice(0, j).reduce((a, b) => a + b, 0));  // the keys stay in sight, each at its place
   const mark = (j) => `${j === on ? "onk " : ""}${j === n - 1 ? "lastk" : ""}`;
   const flip = (name) => setChosen(chosen === name ? null : name);
   const mine = changes.groups.flatMap((g) => g.items).filter((c) => c.kind === "entry" && c.steps.includes(step.id));
@@ -53,13 +54,13 @@ export function Shares({ step, edit, undo, open, find, finder, changes }) {
         <span class="mn">${soft(k.name)}</span><span class="mf" title=${k.source}>from <span class="mono">${brief(k.source)}</span></span></button>`)}</div>
     ${key ? html`<${MatchPanel} key=${key.name} item=${key} file=${step.model.file} change=${changeOf(key)} edit=${edit} undo=${undo} open=${open} />` : null}
     <div class=${`sheet${sheet.clock ? " clock" : ""}`}><div style=${`min-width: ${20 + widths.reduce((a, b) => a + b, 0) + sheet.columns.length * wide}px`}>
-      <div class="tr th sgh" style=${`grid-template-columns: ${cols}`}><span></span><span class="lastk" style=${`grid-column: span ${n}`}><b>Match by</b>, the keys of this table</span>
+      <div class="tr th sgh" style=${`grid-template-columns: ${cols}`}><span></span><span class="lastk stick" style=${`grid-column: span ${n}; left: 20px`}><b>Match by</b>, the keys of this table</span>
         <span style=${`grid-column: span ${sheet.columns.length}`}>${sheet.clock ? "Chance of each hour" : "Chance of each option"}</span></div>
       <div class="tr th shh" style=${`grid-template-columns: ${cols}`}><span></span>
-        ${keys.map((k, j) => html`<span class=${mark(j)}><button class=${`kh${j === on ? " on" : ""}`} onClick=${() => flip(k.name)}>${soft(k.name)}</button></span>`)}
+        ${keys.map((k, j) => html`<span class=${`stick ${mark(j)}`} style=${`left: ${from[j]}px`}><button class=${`kh${j === on ? " on" : ""}`} onClick=${() => flip(k.name)}>${soft(k.name)}</button></span>`)}
         ${sheet.columns.map((c) => html`<span class="hc" title=${c.id}>${sheet.clock ? hourName(c.hour) : c.name}</span>`)}</div>
       ${rows.map((r, i) => html`<div class="tr" key=${i} style=${`grid-template-columns: ${cols}`}><span></span>
-        ${r.slice(0, n).map((v, j) => html`<span class=${`kc ${mark(j)}`} title=${keys[j].names[v] || ""}>${v === "" ? "any" : v}</span>`)}
+        ${r.slice(0, n).map((v, j) => html`<span class=${`kc stick ${mark(j)}`} style=${`left: ${from[j]}px`} title=${keys[j].names[v] || ""}>${v === "" ? "any" : v}</span>`)}
         ${r.slice(n).map((v) => html`<span class="sc" style=${`background: rgba(30,99,214,${(Math.sqrt(Math.max(v || 0, 0)) * 0.45).toFixed(3)})`}>${percent(v)}</span>`)}</div>`)}
       ${rows.length ? null : html`<p class="mut none">Nothing matches.</p>`}
       ${left ? html`<div class="below"><button class="link" onClick=${() => setEverything(true)}>Show the other ${plural(left, "row")}</button></div>` : null}
