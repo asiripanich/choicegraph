@@ -365,7 +365,7 @@ def cmd_calibrate(args) -> int:
         for text in drawn:
             print(f"  targets: {text}")
         if result.scenario is not None:
-            where = result.scenario.relative_to(decl.root)
+            where = result.scenario.relative_to(decl.root).as_posix()
             print(
                 f"the shifts are the scenario {cal.name} ({where}): `choicegraph run --scenario {cal.name}` runs "
                 f"them, `choicegraph calibrate {cal.name} --accept` makes them the project's own"
@@ -689,7 +689,7 @@ def _lint_calibration(args, g) -> list[str]:
     out = decl.root / calibration.FOLDER / cal.name / "parameters.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     table.write_csv(out)
-    print(f"{cal.label}: the {table.height} cells that may move are listed in {out.relative_to(decl.root)}")
+    print(f"{cal.label}: the {table.height} cells that may move are listed in {out.relative_to(decl.root).as_posix()}")
     return []
 
 

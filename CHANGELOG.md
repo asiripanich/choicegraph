@@ -138,7 +138,7 @@ Import a folder again to get the changes below: a project that an earlier versio
 
 ### Windows
 
-- choicegraph runs on Windows, and the tests run there for each change, but for about 20 of some 3,000: they test what only Unix has, such as
+- choicegraph runs on Windows, and the tests run there for each change, but for about 20 of some 3,500: they test what only Unix has, such as
   the owner of a file or a bash script. With the same seed a run chooses the same as on Linux: compared on the MTC starter and
   ActivitySim's 5,000 households, in one process and in four blocks. The install page says [what differs](docs/install.md#on-windows): a run
   cannot replace one that another program has open, paths of over about 250 characters need long paths turned on, a run holds more memory,
@@ -149,7 +149,7 @@ Import a folder again to get the changes below: a project that an earlier versio
 - Every text file is read and written as UTF-8, whatever the machine's own encoding, and what a run prints is UTF-8 in each of its processes.
 - A project on another drive than its parent, or than the current folder, works. run.json and the messages about a file of a project (a spec,
   a coefficients file) write its path with `/`; the folder of a run is printed as Windows writes it, `myregion\runs\base`.
-- `status` and a resume take a file for unchanged when only its line ends differ, as git changes them on Windows.
+- `status`, a resume, `compare` and `study` take a file for unchanged when only its line ends differ, as git changes them on Windows.
 - Skims and runs that another program still reads no longer stop a run or a study that deletes them, on Windows: what can't be deleted
   stays. So do the road times of a run in Python with `save: {state: false}`, until its project is gone.
 - Skims that a run still reads can't be made again on Windows: choicegraph stops with a message before it changes them, so the run can go

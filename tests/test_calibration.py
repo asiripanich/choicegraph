@@ -568,7 +568,7 @@ def test_a_shift_stops_at_its_limit_and_the_report_says_so(city, capsys):
     assert "(at its limit)" in out and "7 of 7 target rows inside" not in out
     shifts = pl.read_csv(city / "runs" / "modes" / "calibration" / "shifts.csv")
     assert shifts["at_limit"].all() and np.abs(shifts["value"]).max() <= 0.2 + 1e-12
-    assert Path(city / "runs" / "modes" / "calibration" / "report.html").read_text().count("<svg") == 1
+    assert Path(city / "runs" / "modes" / "calibration" / "report.html").read_text(encoding="utf-8").count("<svg") == 1
 
 
 def test_a_pass_stops_after_the_last_model_a_target_needs_and_one_full_run_is_saved(city, capsys):
@@ -624,7 +624,7 @@ parameters:
     outputs = run / "outputs" / "travel"
     drawn = pl.read_csv(outputs / "targets" / "by_income.csv")
     assert drawn["model"][0] == pytest.approx(only["after"][0]) and (outputs / "summaries" / "my_shares.csv").is_file()
-    assert "Reported, not fitted" in (run / "calibration" / "report.html").read_text()
+    assert "Reported, not fitted" in (run / "calibration" / "report.html").read_text(encoding="utf-8")
     assert json.loads((run / "run.json").read_text())["scenario"] == "modes"
     again = "again"
     assert main(["run", str(city), "--scenario", "modes", "--name", again, *OPT, "-q", "--no-compile"]) == 0

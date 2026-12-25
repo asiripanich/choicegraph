@@ -260,7 +260,7 @@ def read(chain: list[Layer], name: str) -> Calibration:
     """The calibration called `name`, from the first project of the chain that has calibrations/<name>/calibration.yaml."""
     if not _NAME.fullmatch(name) or name.endswith((".yaml", ".yml")):
         raise SpecError(f"calibrate {name!r}: name a folder of {FOLDER}/ (letters, digits, '-', '_', '.')")
-    rel = Path(FOLDER) / name / FILE
+    rel = f"{FOLDER}/{name}/{FILE}"
     path = extends.find(chain, rel)
     if path is None:
         have = names(chain)

@@ -45,6 +45,7 @@ import polars as pl
 from ..errors import SpecError
 from .saved import runs, seeds
 from .saved.results import MANY, SKIPPED, ZERO_WHEN_MISSING, Results, key_columns, value_shown
+from .saved.resume import sha256_of
 from .settings import scenarios
 from .settings.extends import Layer
 from .tables import constants as constants_file
@@ -301,11 +302,11 @@ def _steps(state: dict) -> tuple:
     return state["plan"]["steps"], state["plan"]["stages"], loops
 
 
-def _copy(side: Results, file: str) -> bytes | None:
-    """A package's file as the run's own config/ has it, which is without the rows that a scenario changes; None for a
-    package that comes with choicegraph, and for a run that keeps no config/."""
+def _copy(side: Results, file: str) -> str | None:
+    """The hash of a package's file as the run's own config/ has it, which is without the rows that a scenario changes;
+    None for a package that comes with choicegraph, and for a run that keeps no config/."""
     path = side.folder / runs.CONFIG / "packages" / file
-    return path.read_bytes() if path.is_file() else None
+    return sha256_of(path) if path.is_file() else None
 
 
 def _own_keys(side: Results, name: str, by: list[Scenario]) -> dict | None:

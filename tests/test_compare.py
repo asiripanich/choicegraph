@@ -232,7 +232,10 @@ def test_coefficients_that_the_scenario_changes_are_no_edit_in_any_step_that_rea
     base, other = (Results.of(city / "runs" / name, "compare") for name in ("base", "short_walks"))
     assert edited_between(base, other) == []
     table = run / "config" / "packages" / "travel" / "models" / "tour_mode.csv"  # without the scenario's rows
-    table.write_text(table.read_text().replace("-0.35", "-0.3"))
+    lines = table.read_bytes().splitlines()
+    table.write_bytes(b"\r\n".join([*lines, b""]))  # as git or an editor on Windows ends them
+    assert edited_between(base, other) == []
+    table.write_bytes(b"\n".join([*lines, b""]).replace(b"-0.35", b"-0.3"))
     assert edited_between(base, other) == ["tour_mode.csv"]
 
 

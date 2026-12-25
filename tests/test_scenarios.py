@@ -252,7 +252,8 @@ def test_the_seeds_of_a_scenario_file_are_named_after_it(city, tmp_path, monkeyp
     given, ran = study_file(tmp_path), []
     monkeypatch.setattr(side_by_side, "start", lambda argv, console: ran.append(argv) or Ended(0))
     assert main(["run", str(city), "--scenario", given, "--seeds", "1", "--at-once", "1", "-q"]) == 0
-    assert ran[0][ran[0].index("--scenario") + 1] == given and ran[0][-1].endswith("runs/dear_007/seed_42")
+    assert ran[0][ran[0].index("--scenario") + 1] == given
+    assert Path(ran[0][-1]).parts[-3:] == ("runs", "dear_007", "seed_42")
     assert json.loads((city / "runs" / "dear_007" / "seeds.json").read_text())["scenario"] == "dear_007"
 
 
