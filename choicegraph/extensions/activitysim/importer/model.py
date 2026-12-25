@@ -21,7 +21,7 @@ from .configs import Configs, expression_rows
 from .folder import ModelsFolder
 from .periods import Periods
 from .report import ModelLine, Report
-from .tables import Tables, targets
+from .tables import PERSONS_MERGED, Tables, targets
 from .translator import ImportError_, Translator, blank_with
 
 
@@ -101,7 +101,7 @@ class Model:
             mine = parts_of(over, yml)[part] or {}
             over = {**over, "spec": {**(over.get("spec") or {}), **(mine.get("spec") or {})}}
             yml = {**yml, **(yml.get("SPEC_SEGMENTS") or {}).get(part, {})}  # this part's SPEC and COEFFICIENTS
-        self.folder.later[self.label] = self.tables.later(self.unit)
+        self.folder.later[self.label] = {column for table in PERSONS_MERGED for column in self.tables.later(table)}
         self.over: dict = over  # what wiring.yaml says of it
         self.yml: dict = yml
         self.constants: dict = {**self.cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
@@ -372,8 +372,9 @@ class Model:
         self.flags = {
             "_DF_IS_TOUR": tours,
             "_HAVE_PARENT_TOURS": tours,
-            "reindex:land_use:df[dest_col_name]": "dest",
-            "reindex:land_use:df[orig_col_name]": "orig",
+            # a trip's own columns: a stop's two logsums read them there too, and not the ends of the logsum's leg
+            "reindex:land_use:df[orig_col_name]": "orig" if tours else "link:origin",
+            "reindex:land_use:df[dest_col_name]": "dest" if tours else "link:destination",
             "has:tour_category": tours,
             "has:start": tours,
             "has:end": tours,
@@ -386,6 +387,12 @@ class Model:
         of_vehicles: dict[str, str] = {}
         if csv is not None:
             rows = expression_rows(csv)
+            if self.label == "tour_mode_choice" and "home_zone_id" in dict(rows).get("origin", ""):
+                self.report.notes.append(
+                    f"atwork_subtour_destination: the rows of {csv.name} that read the zone `origin` read where the "
+                    "subtour starts, the workplace. ActivitySim reads the person's home there while it chooses the "
+                    "subtour's destination, though not in the subtour's mode choice"
+                )
             rows, of_vehicles = self._vehicle_columns(rows)
             translator = Translator(
                 self.constants,
@@ -403,6 +410,12 @@ class Model:
             self._remark(csv.name, made.remarks)
             self.skipped += made.skipped
             self.attributes, reach = made.attributes, made.reach
+        if not tours:
+            self.folder.logsum_columns[self.label] = {
+                name: mode["stop_destination"].replace("*", path.partition(".")[2])
+                for name, path in reach.items()
+                if path.startswith("destination.")
+            }
         self.prepare = {**reach, **(mode.get("prepare") or {}), **of_vehicles}
         if "value_of_time" not in self.tables.all_columns("persons"):  # ARC has none
             if "person.value_of_time" in self.prepare.get("value_of_time", ""):

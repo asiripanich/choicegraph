@@ -281,12 +281,14 @@ models:
     segment: chooser.primary_purpose
     mode:
       od: {orig: chooser.origin, dest: chooser.destination, period: chooser.trip_period, back_period: chooser.trip_period}
-      flags: {"reindex:land_use:df[ORIGIN]": orig, "reindex:land_use:df[DESTINATION]": dest, "has:origin": true, "has:destination": true, "reindex:land_use:origin": orig, "reindex:land_use:destination": dest, "reindex:persons:df.person_id": "link:person", "reindex:tours:df.tour_id": "link:tour", "count:escort_participants": num_escortees}
+      flags: {"reindex:land_use:df[ORIGIN]": orig, "reindex:land_use:df[DESTINATION]": dest, "has:origin": true, "has:destination": true, "reindex:land_use:origin": "link:origin", "reindex:land_use:destination": "link:destination", "reindex:persons:df.person_id": "link:person", "reindex:tours:df.tour_id": "link:tour", "count:escort_participants": num_escortees}
       skip: [is_atwork_subtour, parent_tour_mode]
       prepare:
         is_atwork_subtour: tour.tour_category == 'atwork'
         parent_tour_mode: where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')
         trip_period: "{period:depart}"
+      # a column of the zone that ActivitySim's trip has as its destination while its stops are chosen: the half tour's end
+      stop_destination: where(outbound, tour.destination.*, where(tour.tour_category == 'atwork', person.workplace_zone_id.*, person.household.home_zone_id.*))
   stop_frequency:
     skim_ends:   # ActivitySim's od_skims of a tour: from where the tour starts to its destination
       orig: where(tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)

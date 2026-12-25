@@ -405,6 +405,16 @@ def test_a_logsum_of_a_zone_is_of_a_chooser_that_is_no_tour(tmp_path):
     assert (a_tour["start"], a_tour["end"]) == ("alt.ls_start", "alt.ls_end") and "tour_type" not in a_tour
 
 
+def test_a_stops_two_logsums_read_the_density_at_the_trips_own_origin(imported):
+    """The preprocessor's `df[orig_col_name]` is the trip's origin column, also in the logsum from a stop to the end of the
+    half tour, whose skims start at the stop. The import read it at the start of the logsum's leg."""
+    models = imported / "packages/activitysim/models"
+    mode, stop = (yaml.safe_load((models / f"trip_{m}.yaml").read_text()) for m in ("mode_choice", "destination"))
+    density = "(chooser.origin_TOTPOP + chooser.origin_TOTEMP) / (chooser.origin_TOTACRE / 640)"
+    assert mode["attributes"]["origin_density_measure"] == density
+    assert stop["prepare"]["derived"]["origin_TOTPOP"] == "origin.TOTPOP"
+
+
 def test_arc_imports_whole_and_lints_clean(tmp_path):
     """ARC's stop frequency specs do not all list the same alternatives (a segment lacks 1out_2in): the merged
     spec has 0 for the segments that lack it. Its configs have no representative hours for the tour scheduling

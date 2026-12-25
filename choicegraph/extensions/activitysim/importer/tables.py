@@ -17,6 +17,7 @@ from .vehicles import Fleet
 
 TABLES = {"land_use": "zones"}  # ActivitySim's table name -> choicegraph's
 KEYS = {"zones": "zone_id", "households": "household_id", "persons": "person_id"}
+PERSONS_MERGED = ("persons", "households")  # the tables of ActivitySim's persons_merged that models add columns to
 CHOOSER_PARENTS = {  # a chooser's table -> the tables it reads through links: LINKS, and the home zone's columns
     "households": {"zones": "home_zone_id"},
     **{table: {**links, "zones": f"{links['households']}.home_zone_id"} for table, links in LINKS.items()},
@@ -93,8 +94,9 @@ class Tables:
         return given if given in self.columns.get(table, ()) and column not in self.done.get(table, ()) else column
 
     def later(self, table: str) -> set[str]:
-        """The columns that only an annotate file of a model after this one makes: ActivitySim's table has none yet."""
-        return {column for column in self._annotated(table) if (table, column) not in self.assigned}
+        """The columns that only a model after this one makes, or its annotate file: ActivitySim's table has none yet."""
+        written = set(self.written.get(table, ())) - set(self.done.get(table, ()))
+        return written | {column for column in self._annotated(table) if (table, column) not in self.assigned}
 
     # ---- what adds to them
     def add_annotate(self, table: str, name: str, csv: Path) -> set[tuple[str, str]]:
