@@ -43,6 +43,8 @@ from .extensions import find_kind
 from .steps import ModelStep
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from .project import Project
 
 MAX_CELLS = 20_000_000  # chooser x zone cells utilities() or probabilities() will return in one table
@@ -270,11 +272,6 @@ class ModelCall:
             bound._U0 = U0 + result.constants[None, :]
         return bound
 
-    @functools.cached_property
-    def _probe(self) -> BoundModel:
-        """One chooser bound, for the alternatives a streamed model has."""
-        return self._bind(self._prepared[1].head(1))
-
     def _pieces(self, rows: pl.DataFrame) -> list[pl.DataFrame]:
         """The rows in chunks that fit the step's chunk_mb (a chooser's own cells and a few more)."""
         mb = self.project._step_chunk_mb(self.step) or DEFAULT_CHUNK_MB
@@ -283,6 +280,34 @@ class ModelCall:
             with self._skims_as_read(), opened():
                 n = chunk_rows(self.compiled, self._prepared[0], rows, mb, **self._bind_kw)
         return cut(rows, n, None) or [rows]
+
+    def design(self, rows: pl.DataFrame, observed: np.ndarray) -> Iterator[BoundModel]:
+        """The model on these of its chooser rows, bound with every term, a chunk at a time, for core.estimation: a
+        chunk fits the step's chunk_mb with its design array (`BoundModel.X`) and the table made of it. A chooser with
+        no available alternative or a blank utility does not stop it (`BoundModel.stranded_error` says why).
+
+        observed: the place in `alternatives` of what each of them chose. A call with a sample of zones has it in each
+        chooser's sample (`BoundModel._with_observed`). The sample is not the one a run draws: choices made
+        in a run would be told by the same draws as the sample they are fitted to."""
+        data, kw = self._prepared[0], {**self._bind_kw, "skip_stranded": True}
+        sampled = self.spec.sample is not None
+        if sampled:
+            kw["draws"] = self.project.streams.step(f"{self.spec.name}.estimation_sample")
+        mb = self.project._step_chunk_mb(self.step) or DEFAULT_CHUNK_MB
+        n = rows.height
+        if n > 1:
+            with self._skims_as_read(), opened():
+                two = {"observed": observed[:2]} if sampled else {}  # chunk_rows binds the first two
+                n = chunk_rows(self.compiled, data, rows, mb, copies=3 * len(self.compiled.coef_names), **kw, **two)
+        done = 0
+        for part in cut(rows, n, None):
+            if sampled:
+                kw["observed"] = observed[done : done + part.height]
+            done += part.height
+            with self._skims_as_read(), opened():
+                bound = self.compiled.bind(data, part, **kw)
+                bound.utilities()
+            yield bound
 
     def _parts(self, keys=None):
         """The BoundModels that hold the choosers whose utilities are computed (those with these keys): one for a model
@@ -321,10 +346,10 @@ class ModelCall:
     def _guard(self, keys) -> None:
         """utilities() and probabilities() of a streamed model for every chooser may not fit in memory."""
         if self._streamed and not self._replayed and keys is None:
-            cells = self._prepared[1].height * len(self._probe.alt_names)
+            cells = self._prepared[1].height * len(self.alternatives)
             if cells > MAX_CELLS:
                 raise DataError(
-                    f"{self.spec.name}: {self._prepared[1].height:,} choosers over {len(self._probe.alt_names):,} "
+                    f"{self.spec.name}: {self._prepared[1].height:,} choosers over {len(self.alternatives):,} "
                     f"zones are {cells:,} rows, more than the {MAX_CELLS:,} one table holds here; "
                     f"ask for some choosers with keys=[...], or use logsums() or shares(), which stream"
                 )
@@ -332,19 +357,20 @@ class ModelCall:
     @property
     def choosers(self) -> pl.DataFrame:
         """The chooser rows the model computes utilities for: the table with its prepare: columns, after its filter."""
-        return self._prepared[1] if self._streamed or self._replayed else self._bound.choosers
+        return self._prepared[1]
 
     @property
     def alternatives(self) -> list:
         """The alternatives' names (a destination model's zone ids)."""
-        if self._replayed:
+        table, name = self.spec.alternatives_table, self.spec.alternatives_from
+        if name is None:
+            return list(self.spec.alternative_names)
+        if self.entity is None:
             data, _, _ = self._prepared
-            table, name = self.spec.alternatives_table, self.spec.alternatives_from
-            assert name is not None
             if table is not None:
                 return list(table[name])
             return list(data.table(name)[data.id_column(name)])
-        return list((self._probe if self._streamed else self._bound).alt_names)
+        return list(self._bound.alt_names)
 
     # ---------------------------------------------------------------- results
     @staticmethod

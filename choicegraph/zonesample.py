@@ -85,9 +85,10 @@ def split(spec: ChoiceModel, skims: TwoZoneSkims) -> Split | str:
     return "it reads a logsum" if other else out
 
 
-def draw(parts: Split, sampler: CompiledModel, main: BoundModel, uniform, shadow=None) -> Drawn:
+def draw(parts: Split, sampler: CompiledModel, main: BoundModel, uniform, cap: bool, shadow=None) -> Drawn:
     """Draws for the choosers of `main`, the model the sample is for. uniform(ids, k):
-    the stream's draws. shadow: the model's shadow prices, which the sample draws with."""
+    the stream's draws. cap: no more draws than zones they can choose. shadow: the model's shadow prices, which the
+    sample draws with."""
     from .engine import DataError
 
     skims = main.ctx.skims
@@ -112,7 +113,7 @@ def draw(parts: Split, sampler: CompiledModel, main: BoundModel, uniform, shadow
                 f"{sampler.spec.name}: {int((count == 0).sum())} choosers have no available "
                 f"alternative, e.g. ids {main.ids[rows][count == 0][:5].tolist()}"
             )
-        drawn = np.where(count > 0, count if main.spec.sample.cap_at_available else main.J, 1).clip(max=size)
+        drawn = np.where(count > 0, count if cap else main.J, 1).clip(max=size)
         found = _pick(A, B, group, starts, uniform(main.ids[rows], size))
         for a, b in zip(out, tally(order[found[0]], found[1], drawn, main.J), strict=True):
             a[rows] = b

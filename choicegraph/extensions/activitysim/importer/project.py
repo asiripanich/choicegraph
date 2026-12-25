@@ -25,7 +25,7 @@ import yaml
 from choicegraph.core.extensions import find_step
 from choicegraph.spec import SpecError
 
-from . import accessibility, annotate, cdap, location, scheduling, segments, unread
+from . import accessibility, annotate, cdap, location, scheduling, segments, ties, unread
 from . import spec as imp
 from .configs import Configs
 from .outputs import STEPS as OUTPUTS
@@ -219,6 +219,7 @@ def import_model(
         report.add_rows(asim, str(yml["INDIV_AND_HHSIZE1_SPEC"]), indiv.skipped)
         step.note = f"{n_inter} interaction rows; cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv"
         step.with_ = withs[0]
+        _parameters(indiv, folder, "cdap", Path(str(yml["COEFFICIENTS"])).name, report)
         return step
     if over.get("accessibility"):
         constants = {**cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
@@ -413,9 +414,18 @@ def import_model(
                 one.coefficients = one.coefficients.rename(
                     {column: "alt"} if column in one.coefficients.columns else {}
                 )
+                one.sources = ties.rename_alts(one.sources, {column: "alt"})
+            if len({e2.get("COEFFICIENTS") for e2 in seg_list}) > 1 and e.get("COEFFICIENTS"):
+                # each segment has a coefficients file of its own: a name in two files is two coefficients
+                stem = Path(str(e["COEFFICIENTS"])).stem
+                one.sources = one.sources.with_columns(
+                    pl.when(pl.col("source") != "").then(pl.col("source") + f" ({stem})").otherwise(pl.col("source"))
+                )
             specs[value], frames[value] = one.yaml, one.coefficients
             parts.append(one)
-        merged, table = segments.combine(specs, frames, f"chooser.{seg_col}")
+        merged, table, from_ = segments.combine(
+            specs, frames, f"chooser.{seg_col}", {v: o.sources for v, o in zip(specs, parts)}
+        )
         values = [int(v) if re.fullmatch(r"-?\d+", v) else v for v in specs]
         merged["keys"] = {seg_col: {"from": f"chooser.{seg_col}", "values": values}}
         skipped_rows: list = []
@@ -428,6 +438,7 @@ def import_model(
             rows=sum(o.rows for o in parts),
             unavailable=[u for o in parts for u in o.unavailable],
             header=parts[0].header,
+            sources=from_,
         )
 
     def run(csv: Path | None, coefficients: dict | None = None, alts: list | None = None) -> imp.Imported:
@@ -516,6 +527,7 @@ def import_model(
                 if not sample_only.is_empty():
                     # a sample spec with rows of its own (ARC's, named by their labels): their numbers go in the file too
                     got.coefficients = pl.concat([got.coefficients, sample_only], how="diagonal_relaxed")
+                    got.sources = pl.concat([got.sources, ties.held_cells(sample_only)])
         if over.get("destination") is not None:
             if "sample" in got.yaml and not corrected:
                 got.yaml["sample"]["correction"] = False
@@ -588,6 +600,7 @@ def import_model(
     if got.skipped or skipped:
         got.yaml["not_imported"] = [f"{label}: {why}" for label, _expr, why in [*skipped, *got.skipped]]
     got.write(folder, label)
+    _parameters(got, folder, label, spec_csv.name, report)
     return step
 
 
@@ -753,6 +766,7 @@ def _finish(got: imp.Imported, entry: dict, tables: Tables, wiring: dict, over: 
             got.coefficients = got.coefficients.rename(
                 {a: str(i) for a, i in rename.items() if a in got.coefficients.columns}
             )
+            got.sources = ties.rename_alts(got.sources, rename)
             if "availability" in got.yaml:
                 got.yaml["availability"] = {rename.get(k, k): v for k, v in got.yaml["availability"].items()}
             if "nests" in got.yaml:  # NL: the members of a nest are alternatives too
@@ -768,6 +782,7 @@ def _wire(
     if rename:
         got.yaml["alternatives"] = [rename.get(a, a) for a in got.yaml["alternatives"]]
         got.coefficients = got.coefficients.rename({a: b for a, b in rename.items() if a in got.coefficients.columns})
+        got.sources = ties.rename_alts(got.sources, rename)
         if "availability" in got.yaml:
             got.yaml["availability"] = {rename.get(k, k): v for k, v in got.yaml["availability"].items()}
     for name in over.get("copy") or []:  # files a step reads that no spec names
@@ -827,6 +842,14 @@ def _insert_after(d: dict, key: str, new: dict) -> dict:
         if k == key:
             out.update(new)
     return out
+
+
+def _parameters(got: imp.Imported, folder: Path, name: str, source: str, report: Report) -> None:
+    """`<name>.parameters.yaml`: which coefficients ActivitySim shares between cells and which it holds fixed."""
+    found, notes = ties.write(folder, name, source, got.coefficients, got.sources)
+    report.notes += notes
+    if found is not None:
+        report.ties.append((name, found.names, found.free, found.held))
 
 
 def _stub(path: Path, model: str, unit: str, why: str) -> None:

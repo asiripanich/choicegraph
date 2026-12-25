@@ -38,6 +38,7 @@ import yaml
 
 from choicegraph.expressions import BINARY
 
+from . import ties
 from .constants import Named, NamedTable, plain
 
 UNAVAILABLE = -999.0
@@ -90,6 +91,7 @@ class Imported:
     header: str = ""  # a comment above the spec: the file it comes from
     labels: list = field(default_factory=list)  # the label of the row each utility term comes from
     conditions: list = field(default_factory=list)  # what makes each of `unavailable` unavailable, as an expression
+    sources: pl.DataFrame = field(default_factory=ties.empty)  # where each cell of `coefficients` came from (ties.py)
 
     def text(self) -> str:
         """The spec as its YAML file has it."""
@@ -839,9 +841,9 @@ def _read_spec(path) -> pl.DataFrame:
     return df.filter(pl.col(lab).is_null() | ~pl.col(lab).str.strip_chars().str.starts_with("#"))
 
 
-def read_coefficients(path) -> dict:
-    df = pl.read_csv(path, infer_schema=False, comment_prefix="#")
-    return {r["coefficient_name"].strip(): float(r["value"]) for r in df.iter_rows(named=True) if r["coefficient_name"]}
+def read_coefficients(path) -> ties.Coefficients:
+    """name -> value; `.held` are the names its `constrain` column holds fixed."""
+    return ties.read(path, pl.read_csv(path, infer_schema=False, comment_prefix="#"))
 
 
 def name_cells(spec_csv, columns: list[str], folder) -> tuple[Path, dict[str, dict]]:
@@ -1001,7 +1003,7 @@ def import_spec(
     key = segment.split(".")[1] if segment else None  # the name the coefficients index by
     if key in (derived or {}):
         key = segment
-    utilities, labels, rows_out = _terms_and_rows(cells, listed, coefs, template, key)
+    utilities, labels, rows_out, sources = _terms_and_rows(cells, listed, coefs, template, key)
 
     def fmt(terms) -> list:
         """The utility as written: one term per item."""
@@ -1037,6 +1039,7 @@ def import_spec(
     if avail:
         out["availability"] = avail
 
+    nest_sources: list[tuple] = []
     if nests:
         # ActivitySim nest coefficients are relative to the parent nest; choicegraph scales are
         # absolute (Daly form). The absolute scale of a nest is the product down its path.
@@ -1077,6 +1080,7 @@ def import_spec(
                     raise NotImplementedError(f"nest {name}: its scale differs by segment, and a nest has one p.mu row")
                 flat[name] = members
                 rows_out.append({"name": "mu", "index": name, "value": by_segment.pop()})
+                nest_sources.append(("mu", name, "", *_nest_source(here, template, segs[0], templated, coefs)))
             return name
 
         walk(nests, [])
@@ -1096,6 +1100,7 @@ def import_spec(
         header=header,
         labels=labels,
         conditions=conditions,
+        sources=ties.records(sources + nest_sources),
     )
 
 
@@ -1104,7 +1109,7 @@ def _seg_value(coef: str, seg, coefs: dict, template: dict) -> float:
     return coefs[target] if isinstance(target, str) else float(target)
 
 
-def _terms_and_rows(cells, listed, coefs, template, key) -> tuple[list[ast.AST], list[str], list[dict]]:
+def _terms_and_rows(cells, listed, coefs, template, key) -> tuple[list[ast.AST], list[str], list[dict], list[tuple]]:
     """One term, its label and the coefficient rows for each spec row. `listed` are the
     alternatives that can have a column of their own (none for a table of alternatives
     or an interaction spec, which has one Coefficient column)."""
@@ -1149,7 +1154,17 @@ def _terms_and_rows(cells, listed, coefs, template, key) -> tuple[list[ast.AST],
             return coefs[target] if isinstance(target, str) else float(target)
         return coefs[coef]
 
-    terms, rows_out, written = [], [], set()
+    held: frozenset[str] = getattr(coefs, "held", frozenset())
+
+    def source(coef, seg) -> tuple[str, bool]:
+        """ActivitySim's coefficient that gives a cell its value, and whether ActivitySim holds it: a number the
+        spec writes is held."""
+        if not isinstance(coef, str):
+            return "", True
+        target = template[coef][seg] if coef in template else coef
+        return (target, target in held) if isinstance(target, str) else ("", True)
+
+    terms, rows_out, written, sources = [], [], set(), []
 
     def term(par, data, factor):
         if factor != 1:
@@ -1180,13 +1195,25 @@ def _terms_and_rows(cells, listed, coefs, template, key) -> tuple[list[ast.AST],
             continue
         written.add(name)
         for seg in segs if keyed else [None]:
-            row = {"name": name, "index": "" if seg is None else str(seg), "value": None}
+            seg_index = "" if seg is None else str(seg)
+            row = {"name": name, "index": seg_index, "value": None}
             if columns is None:
                 row["value"] = value(first, seg)
+                sources.append((name, seg_index, "", *source(first, seg)))
             else:
                 row |= {a: value(c, seg) for a, c in columns.items()}
+                sources += [(name, seg_index, a, *source(c, seg)) for a, c in columns.items()]
             rows_out.append(row)
-    return terms, [label for label, *_ in groups], rows_out
+    return terms, [label for label, *_ in groups], rows_out, sources
+
+
+def _nest_source(path: list, template, seg, templated: bool, coefs) -> tuple[str, bool]:
+    """A nest's scale is the product of the coefficients down its path: one number for every nest with the same path
+    of ActivitySim coefficients. Held when ActivitySim holds all of them."""
+    held: frozenset[str] = getattr(coefs, "held", frozenset())
+    names = [(template[c][seg] if templated and template and c in template else c) for c in path]
+    names = [n for n in names if isinstance(n, str)]
+    return (ties.NEST + " x ".join(names), all(n in held for n in names)) if names else ("", True)
 
 
 def _nest_nodes(node):

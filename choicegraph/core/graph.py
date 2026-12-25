@@ -23,9 +23,9 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..spec import (
     SKIM_NS,
@@ -49,6 +49,9 @@ from .inputs import InputDecl, input_problems, need_notes, need_problems
 from .model_files import model_files
 from .problems import Problem
 from .unread import missing_files, packages_never_run, unread_rows
+
+if TYPE_CHECKING:
+    from .project_decl import ProjectDecl
 
 ZONE_NS = {"orig", "dest"}
 _WRITES = {"attach": "attach", "update": "update", "add": "add", "remove": "remove", "new_keys": "add"}
@@ -186,13 +189,15 @@ def describe(
     config: str | Path | None = None,
     flow: str | None = None,
     scenario: str | None = None,
+    decl: ProjectDecl | None = None,
 ) -> SystemGraph:
     """Read project.yaml, the packages and their models into a graph. Problems
     that need no data are collected in .problems rather than raised, so a broken
     project still draws. flow: which of project.yaml's flows of run: to draw (None: the first).
-    scenario: a file of scenarios/ to apply (core.scenarios); its coefficient changes are checked too."""
+    scenario: a file of scenarios/ to apply (core.scenarios); its coefficient changes are checked too.
+    decl: the project as already read, in place of config, flow and scenario."""
     with reuse_loaded_specs():
-        return _describe(root, packages, options, config, flow, scenario)
+        return _describe(root, packages, options, config, flow, scenario, decl)
 
 
 def _models(decl: Declarations, names) -> list[tuple[Path, Any]]:
@@ -224,12 +229,14 @@ def _describe(
     config: str | Path | None = None,
     flow: str | None = None,
     scenario: str | None = None,
+    given: ProjectDecl | None = None,
 ) -> SystemGraph:
     from . import coefficient_rows
     from .options import problems as option_problems
     from .project_decl import ProjectDecl
 
-    pdecl = ProjectDecl.load(root, config, flow, scenario)
+    pdecl = given or ProjectDecl.load(root, config, flow, scenario)
+    estimated = pdecl.estimated  # a survey project: the models an estimation reads choose nothing in it
     names = packages or pdecl.packages
     title = pdecl.name if set(names) == set(pdecl.packages) else f"{pdecl.name}: {', '.join(names)}"
     g = SystemGraph(title, [], list(names))
@@ -242,7 +249,7 @@ def _describe(
             decl.add(pdecl.load_package(name))
         except (SpecError, OSError) as exc:
             failed[name] = str(exc)
-    if set(decl.packages) == set(pdecl.packages):
+    if set(decl.packages) == set(pdecl.packages) and estimated is None:
         g.report(*coefficient_rows.unknown(pdecl.coefficient_rows, decl.packages))
     wrong = _schema_problems(pdecl.folders, decl, names)
     for name, why in failed.items():  # the schema and the loader find the same slip: keep the one that says more
@@ -325,7 +332,7 @@ def _describe(
             ]
             if not readers:
                 g.report(f"package {pkg.name} lists {r} under reads but no model in it reads it")
-    for pkg in decl.packages.values():
+    for pkg in decl.packages.values() if estimated is None else ():  # an estimation makes no summaries
         _check_summaries(g, decl, pkg, made)
     if set(names) == set(pdecl.packages):  # some of the packages may not have every table
         _check_settings(checks)
@@ -359,6 +366,13 @@ def _describe(
     for t in ran:
         g.nodes[t.step].stage = decl.packages[t.package].steps[int(t.step.rpartition(":")[2])].stage
         g.nodes[t.step].writes = sorted(label(*w) for w in t.writes if w[0] != "log")
+    if estimated is not None:  # read after every step that runs, on the survey's own choices
+        read = {
+            step_id(p, i) for p in estimated for i, s in enumerate(decl.packages[p].steps) if s.label in estimated[p]
+        }
+        ran = [t for t in ran if t.step not in read] + [
+            replace(t, writes=set(), in_plan=False) for t in ran if t.step in read
+        ]
     if failed:  # what is left would complain of tables, columns and constants that the package has
         g.problems = _once(first)
         g.notes = [f"nothing else was checked, since {these('package', failed)} did not load"]

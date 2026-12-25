@@ -1,0 +1,326 @@
+"""`choicegraph estimate`: a survey of the test city whose people chose by its own coefficients, asked for them back
+(core.estimate; the numbers behind it are tests/test_fit.py's)."""
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import polars as pl
+import pytest
+
+import choicegraph as cg
+from choicegraph.cli import main
+from choicegraph.core import estimate, estimation, parameters
+from choicegraph.core.fit import Fitted, ScaleOrder
+from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.engine import _normalise_coefs
+from choicegraph.spec import SpecError
+from test_estimation import make_city, make_survey
+
+SPEC = "packages/travel/models/tour_mode.yaml"
+HOUSEHOLDS = 1200
+CSV = "packages/travel/models/tour_mode.csv"
+HEAD = "survey: ../../../survey\nmodels:\n  tour_mode: {observed: tours.said}\n"
+BODY = (
+    HEAD
+    + """parameters:
+  - {rows: {tour_mode: asc}, group: each, name: asc}
+  - {rows: {tour_mode: b_cost}, keep_sign: true}
+  - {rows: {tour_mode: ["wtp_ivt", "wtp_wait"]}, name: wtp_time}
+  - {rows: {tour_mode: [wtp_xfer, b_pass, lambda_walk, mu]}, group: each}
+fixed: {tour_mode: "asc[*/ferry]"}
+"""
+)
+
+
+def ask(city: Path, body: str) -> None:
+    (city / "estimations/modes").mkdir(parents=True, exist_ok=True)
+    (city / "estimations/modes/estimation.yaml").write_text(body)
+
+
+@pytest.fixture(scope="module")
+def tours(tmp_path_factory) -> tuple[cg.Project, pl.DataFrame]:
+    """What the people of a city of 1,200 households chose."""
+    project = cg.Project(ProjectDecl.load(make_city(tmp_path_factory.mktemp("estimate") / "city", HOUSEHOLDS)))
+    project.run_package("travel")
+    made = project.view("tours").select("tour_id", "person", "purpose", "period", pl.col("tour_mode").alias("said"))
+    return project, made.with_columns(size=1.0 + pl.col("tour_id") % 3)
+
+
+@pytest.fixture
+def city(tours, tmp_path) -> Path:
+    """The city, and its survey beside it; its cost coefficient is not the one people chose by."""
+    out = make_city(tmp_path / "city", HOUSEHOLDS)
+    text = (out / CSV).read_text()
+    assert "b_cost,,-0.35" in text
+    (out / CSV).write_text(text.replace("b_cost,,-0.35", "b_cost,,-0.15"))
+    make_survey(tmp_path / "survey", tours[0], tours[1], ", said, size")
+    return out
+
+
+def table(city: Path, name: str = "estimates.csv") -> pl.DataFrame:
+    return pl.read_csv(city / "runs/modes/estimation" / name)
+
+
+def test_an_estimation_from_the_file_to_the_project(city, capsys):
+    ask(city, BODY)
+    assert main(["lint", str(city), "--estimation", "modes"]) == 0
+    assert "fits 16 coefficients of tour_mode" in capsys.readouterr().out
+    before = (city / "project.yaml").read_text(), (city / CSV).read_text()
+    assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
+    out = capsys.readouterr().out
+    assert "log-likelihood" in out and "--accept" in out
+
+    got = {r["coefficient"]: r for r in table(city).iter_rows(named=True)}
+    cost = got["b_cost"]
+    assert cost["before"] == -0.15 and abs(cost["value"] + 0.35) < 3 * cost["standard_error"] < 0.3
+    assert got["asc[*/bus]"]["status"] == "fitted" and "asc[*/ferry]" not in got
+    assert got["wtp_time"]["cells"] == 4  # one number for the rides and the wait
+    assert got["wtp_time"]["before"] == pytest.approx(np.mean([0.20, 0.16, 0.12, 0.45]))
+    assert got["lambda_walk"]["why"] == estimate.INSIDE
+    for nest, true in {"mu[auto]": 0.7, "mu[pt]": 0.6}.items():
+        assert (
+            got[nest]["status"] == "fitted" and abs(got[nest]["value"] - true) < 3 * got[nest]["standard_error"] < 0.6
+        )
+    assert got["asc[low/bus]"]["why"] == estimate.TOO_FEW and got["asc[low/bus]"]["value"] == 0.3
+    report = (city / "runs/modes/estimation/report.md").read_text()
+    assert "The t of a nest's scale" in report and "estimations/modes/estimation.yaml" in report
+    assert "# Bundles of modes" in report
+
+    cells = table(city, "cells.csv")
+    new = {(r["name"], r["index"] or "", r["alt"] or ""): r["after"] for r in cells.iter_rows(named=True)}
+
+    def holds(decl: ProjectDecl) -> bool:
+        project = cg.Project(decl, build=False)
+        said = project._compiled(project._step("tour_mode")[1])[1].coefficients.select("name", "index", "alt", "value")
+        there = {(n, i, a): v for n, i, a, v in said.iter_rows()}
+        return all(there[at] == pytest.approx(v, abs=1e-9) for at, v in new.items())
+
+    assert not holds(ProjectDecl.load(city)) and holds(ProjectDecl.load(city, scenario="modes_estimated"))
+    assert ((city / "project.yaml").read_text(), (city / CSV).read_text()) == before
+    assert main(["estimate", "modes", str(city), "--accept"]) == 0
+    assert "tour_mode: coefficients/tour_mode.csv" in (city / "project.yaml").read_text()
+    assert (city / CSV).read_text() == before[1]  # the package's own file is not edited
+    assert not list((city / "scenarios").iterdir()) and holds(ProjectDecl.load(city))
+    # once more, from the values it has now: nothing is left to gain, and the project's own rows are changed in place
+    assert main(["estimate", "modes", str(city)]) == 0
+    fits = json.loads((city / "runs/modes/estimation/fit.json").read_text())["fits"][0]["log_likelihood"]
+    assert fits["fitted"] - fits["now"] < 1e-4
+    assert main(["estimate", "modes", str(city), "--accept"]) == 0
+    assert [p.name for p in (city / "coefficients").iterdir()] == ["tour_mode.csv"]
+    capsys.readouterr()
+    assert main(["estimate", "modes", str(city), "--accept"]) == 2
+    assert "accepted already" in capsys.readouterr().err
+
+
+def test_accept_refuses_what_is_no_longer_true(city, capsys):
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
+    assert main(["estimate", "modes", str(city)]) == 0
+    was = (city / "project.yaml").read_text()
+    text = (city / CSV).read_text()
+    (city / CSV).write_text(text.replace("b_cost,,-0.15", "b_cost,,-0.2"))
+    assert main(["estimate", "modes", str(city), "--accept"]) == 2
+    assert "tour_mode: b_cost is -0.2 now, not the -0.15 the fit started from" in capsys.readouterr().err
+    (city / CSV).write_text(text)
+    fit = city / "runs/modes/estimation/fit.json"
+    fit.write_text(fit.read_text().replace('"settled": true', '"settled": false', 1))
+    assert main(["estimate", "modes", str(city), "--accept"]) == 2
+    assert "did not settle" in capsys.readouterr().err
+    assert (city / "project.yaml").read_text() == was and not (city / "coefficients").exists()
+
+
+def test_a_fit_that_did_not_settle_keeps_nothing(city, monkeypatch, capsys):
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
+    real = estimate.fit
+    monkeypatch.setattr(estimate, "fit", lambda *a, **kw: real(*a, **{**kw, "max_steps": 1}))
+    assert main(["estimate", "modes", str(city)]) == 1
+    assert "DID NOT SETTLE" in capsys.readouterr().out
+    assert "did not settle" in (city / "runs/modes/estimation/report.md").read_text()
+    assert not (city / "scenarios").exists()
+
+
+def test_a_scenario_of_the_user_is_not_replaced(city, capsys):
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
+    (city / "scenarios").mkdir()
+    (city / "scenarios/modes_estimated.yaml").write_text("description: mine\n")
+    assert main(["estimate", "modes", str(city)]) == 2
+    assert "was not written by an estimation" in capsys.readouterr().err
+
+
+def test_weights_count(city, tours):
+    """The likelihood with the values as they are, by hand."""
+    body = HEAD.replace("tours.said}", "tours.said, weight: tours.size}")
+    ask(city, body + "parameters: [{rows: {tour_mode: b_cost}}]\n")
+    assert main(["estimate", "modes", str(city)]) == 0
+    says = json.loads((city / "runs/modes/estimation/fit.json").read_text())["fits"][0]
+    project = cg.Project(ProjectDecl.load(city))
+    project.run_package("travel")
+    p = project.model("tour_mode").probabilities().rename({"key": "tour_id"})
+    p = tours[1].join(p, left_on=["tour_id", "said"], right_on=["tour_id", "alternative"], how="left")
+    assert says["weighted"] and says["choosers"] == tours[1].height
+    assert says["log_likelihood"]["now"] == pytest.approx(float((p["size"] * p["prob"].log()).sum()), rel=1e-9)
+    w = tours[1]["size"].to_numpy()
+    said = f"they say as much as {w.sum() ** 2 / (w**2).sum():,.0f} of equal weight"
+    assert said in (city / "runs/modes/estimation/report.md").read_text()
+
+
+def test_scales_that_start_in_the_wrong_order(city, monkeypatch, capsys):
+    """Those of the project are in order, the mean of one number for several need not be."""
+
+    def wrong(*a, **kw):
+        raise ScaleOrder(0)
+
+    monkeypatch.setattr(estimate, "fit", wrong)
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: mu}, group: each}]\n")
+    assert main(["estimate", "modes", str(city)]) == 1
+    assert "not fitted: mu[auto] starts at 0.7, and a nest's scale lies between 0 and" in capsys.readouterr().out
+
+
+def test_the_parameters_beside_a_spec_are_the_default(city, capsys):
+    ask(city, HEAD)
+    assert main(["estimate", "modes", str(city)]) == 2
+    said = capsys.readouterr().err
+    assert "nothing says which coefficients of tour_mode to fit" in said and "tour_mode: b_cost" in said
+    assert main(["lint", str(city), "--estimation", "modes"]) == 0  # the bundles can be written
+    beside = (city / SPEC).with_name("tour_mode.parameters.yaml")
+    beside.write_text(
+        "parameters:\n- {name: cost, rows: {tour_mode: [b_cost]}, group: one}\n"
+        "- {name: ride, rows: {tour_mode: [wtp_ivt]}, group: one}\nfixed: {tour_mode: ['wtp_ivt[ferry]']}\n"
+    )
+    assert main(["lint", str(city), "--estimation", "modes"]) == 0
+    found = estimation.survey(city, "modes")
+    assert [(g.name, len(g.cells)) for g in found.plan.groups] == [("cost", 1), ("ride", 2)]
+    assert found.plan.source["tour_mode"].endswith("tour_mode.parameters.yaml")
+    # an entry of the estimation takes the file's place whole; its fixed: holds in any case
+    ask(city, HEAD + "fixed: {tour_mode: b_cost}\n")
+    assert [g.name for g in estimation.survey(city, "modes").plan.groups] == ["ride"]
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: b_pass}, name: pass}]\n")
+    found = estimation.survey(city, "modes")
+    assert [g.name for g in found.plan.groups] == ["pass"] and found.plan.source["tour_mode"].startswith("estimations/")
+
+
+def test_models_of_one_coefficients_file_are_fitted_together(city, tours, capsys):
+    """A second step reads the file of the first: half the tours were asked of each."""
+    again = (city / SPEC).read_text().replace("model: tour_mode\n", "model: tour_mode_again\n")
+    (city / "packages/travel/models/tour_mode_again.yaml").write_text(again)
+    package = city / "packages/travel/package.yaml"
+    more = "    as: tour_mode\n  - model: models/tour_mode_again.yaml\n    as: again\n"
+    package.write_text(package.read_text().replace("    as: tour_mode\n", more))
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
+    assert main(["lint", str(city), "--estimation", "modes"]) == 0
+    assert (
+        "tour_mode_again (not in this estimation) shares the coefficients file of tour_mode" in capsys.readouterr().out
+    )
+
+    half = pl.col("person") % 2 == 0
+    split = tours[1].with_columns(said=pl.when(half).then("said"), size=pl.when(~half).then("said"))
+    split.write_parquet(city.parent / "survey/inputs/tours.parquet")
+    ask(
+        city,
+        HEAD + "  tour_mode_again: {observed: tours.size}\nparameters: [{rows: {tour_mode_again: b_cost}}]\n",
+    )
+    assert main(["estimate", "modes", str(city)]) == 0
+    fit = json.loads((city / "runs/modes/estimation/fit.json").read_text())["fits"]
+    assert [f["models"] for f in fit] == [["tour_mode", "tour_mode_again"]]
+    assert fit[0]["choosers"] == tours[1].height
+    assert [p.name for p in sorted((city / "scenarios").iterdir())] == [
+        "modes_estimated.yaml",
+        "modes_estimated_tour_mode.csv",
+    ]
+    assert table(city)["value"].item() == pytest.approx(-0.35, abs=0.1)
+
+
+@pytest.mark.parametrize(
+    "more, says",
+    [
+        ("parameters: [{rows: {tour_mod: b_cost}}]\n", "did you mean 'tour_mode'"),
+        (
+            "parameters: [{rows: {tour_mode: b_cots}}]\n",
+            "is no cell of its coefficients file; coefficients like it: b_cost",
+        ),
+        ("parameters: [{rows: {tour_mode: b_cost}, link: {}}]\n", "unknown key 'link'"),
+        ("fixed: b_cost\n", "gives a model its row patterns"),
+        ("min_choosers: 0\n", "is a whole number from 1"),
+        ("parameters: [{rows: {tour_mode: b_cost}, bounds: [0, 1]}]\n", "outside bounds"),
+    ],
+)
+def test_mistakes_are_named(city, capsys, more, says):
+    ask(city, HEAD + more)
+    code = main(["lint", str(city), "--estimation", "modes"])
+    said = capsys.readouterr()
+    assert code in (1, 2) and says in said.out + said.err
+
+
+# ---------------------------------------------------------------- the pieces
+COEFFICIENTS = _normalise_coefs(
+    pl.DataFrame({"name": ["a", "a", "b", "c"], "index": ["x", "y", "", ""], "value": [1.0, 3.0, -2.0, 0.0]})
+)
+
+
+def groups(*entries: dict) -> list[parameters.Group]:
+    parsed = parameters.parse(list(entries), "here", move=estimate.NO_LIMIT)
+    return parameters.groups(parsed, {"m": COEFFICIENTS, "n": COEFFICIENTS})[0]
+
+
+def test_limits():
+    found = groups(
+        {"rows": {"m": "a"}},
+        {"rows": {"m": "b"}, "keep_sign": True},
+        {"rows": {"m": "c"}, "move": [-1, 2], "bounds": [-0.5, None], "keep_sign": True},
+    )
+    x, lo, hi = estimate._limits(found)
+    assert x.tolist() == [2.0, -2.0, 0.0]  # cells that differ start at their mean
+    assert lo.tolist() == [-np.inf, -np.inf, -0.5] and hi.tolist() == [np.inf, 0.0, 2.0]
+
+
+def test_models_that_share_a_number_are_a_lot():
+    home = {"m": "m", "n": "n", "k": "k"}
+    apart = groups({"rows": {"m": "a"}, "name": "one"}, {"rows": {"n": "a"}, "name": "two"})
+    assert [m for m, _ in estimate.Plan(apart, home, {}).together()] == [["m"], ["n"]]
+    shared = [*apart, *groups({"rows": {"m": "b", "n": "b"}})]
+    assert [(m, len(g)) for m, g in estimate.Plan(shared, home, {}).together()] == [(["m", "n"], 3)]
+
+
+def test_the_t_of_a_scale_is_against_the_nest_around_its_own():
+    """b in a, a in the root, c in a held scale of 0.9, d at the limit a sets it; the values are 0 to 3."""
+    found = groups(*[{"rows": {"m": name}} for name in "abc"]) + groups({"rows": {"m": "b"}})
+    x, se = np.array([0.8, 0.5, 0.7, 0.8]), np.array([0.05, 0.1, 0.1, 0.05])
+    rows = [estimate.Row(g, 1.0, v, e, kind=estimate.NEST) for g, v, e in zip(found, x, se)]
+    cov = np.diag(se**2)
+    cov[0, 1] = cov[1, 0] = 0.003
+    scales = [(0, 0.8, -1, 1.0), (1, 0.5, 0, 0.8), (2, 0.7, -1, 0.9), (3, 0.8, 0, 0.8)]
+    data = [SimpleNamespace(scales=lambda: scales)]
+    estimate._against_parents(data, Fitted(x, 0.0, 0.0, True, 1, se, se < 0, cov=cov), rows)
+    assert [r.t for r in rows[:3]] == pytest.approx([0.2 / 0.05, 0.3 / np.sqrt(0.0125 - 0.006), 0.2 / 0.1])
+    assert rows[3].t is None and rows[3].se is None and "the nest changes nothing" in rows[3].why
+
+
+def test_what_the_fit_warns_of():
+    found = groups({"rows": {"m": "a"}, "group": "index"}, {"rows": {"m": "b"}}, {"rows": {"m": "c"}})
+    rows = [estimate.Row(g, 0.0, 1.0) for g in found]
+    nan = np.full(4, np.nan)
+    done = Fitted(np.zeros(4), 0.0, 0.0, True, 1, nan, nan > 0, flat={2: [0]}, weak=[0, 1], loose=[3])
+    said = estimate._warnings(rows, done)
+    assert said[0] == "b has no standard error: only moves together with others where the fit ended: a[x]"
+    assert "a[x], a[y] nearly only move together" in said[1] and said[2].startswith("c: it went on growing")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "name: x\n",
+        "name: x\ncoefficients:\n",
+        "name: x\ncoefficients: {n: n.csv}\n",
+        "coefficients:\n    n: n.csv\nname: x\n",
+    ],
+)
+def test_a_file_named_in_project_yaml_leaves_the_rest(text):
+    out = estimate.named("# why\n" + text, "m", "coefficients/m.csv")
+    assert out.startswith("# why\n") and "m: coefficients/m.csv" in out and "name: x" in out
+    assert ("n: n.csv" in out) == ("n.csv" in text)
+
+
+def test_a_project_yaml_that_cannot_be_edited_is_left_alone():
+    with pytest.raises(SpecError, match="name the changed rows yourself"):
+        estimate.named("coefficients: {\n  n: n.csv}\n", "m", "m.csv")

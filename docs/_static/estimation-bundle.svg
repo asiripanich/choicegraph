@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 336" font-family="sans-serif" font-size="13">
+  <rect x="10" y="14" width="200" height="86" rx="8" fill="#fdf1e3" stroke="#c0762b"/>
+  <text x="110" y="38" text-anchor="middle" font-weight="bold">Survey project</text>
+  <text x="110" y="60" text-anchor="middle">people, tours and trips,</text>
+  <text x="110" y="78" text-anchor="middle">with what they chose</text>
+  <rect x="10" y="124" width="200" height="86" rx="8" fill="#e8eef7" stroke="#4a6fa5"/>
+  <text x="110" y="148" text-anchor="middle" font-weight="bold">Your project</text>
+  <text x="110" y="170" text-anchor="middle">model specs,</text>
+  <text x="110" y="188" text-anchor="middle">coefficients and skims</text>
+  <rect x="280" y="66" width="170" height="92" rx="8" fill="#f4f4f4" stroke="#777"/>
+  <text x="365" y="92" text-anchor="middle" font-weight="bold">Each model</text>
+  <text x="365" y="114" text-anchor="middle">computes its utilities,</text>
+  <text x="365" y="132" text-anchor="middle">nothing drawn</text>
+  <rect x="520" y="46" width="190" height="132" rx="8" fill="#e8f3ea" stroke="#2e7d32"/>
+  <text x="615" y="70" text-anchor="middle" font-weight="bold">A bundle per model</text>
+  <text x="615" y="94" text-anchor="middle">a row per chooser and</text>
+  <text x="615" y="112" text-anchor="middle">alternative: chosen or not,</text>
+  <text x="615" y="130" text-anchor="middle">and what each coefficient</text>
+  <text x="615" y="148" text-anchor="middle">multiplies</text>
+  <text x="615" y="168" text-anchor="middle" font-size="11" fill="#2e7d32">Parquet and CSV files</text>
+  <line x1="210" y1="57" x2="278" y2="96" stroke="#555" marker-end="url(#a)"/>
+  <line x1="210" y1="167" x2="278" y2="128" stroke="#555" marker-end="url(#a)"/>
+  <line x1="450" y1="112" x2="518" y2="112" stroke="#555" marker-end="url(#a)"/>
+  <rect x="520" y="238" width="190" height="86" rx="8" fill="#f4f4f4" stroke="#777"/>
+  <text x="615" y="262" text-anchor="middle" font-weight="bold">Fit</text>
+  <text x="615" y="284" text-anchor="middle">the coefficients that make</text>
+  <text x="615" y="302" text-anchor="middle">these choices most likely</text>
+  <rect x="280" y="238" width="170" height="86" rx="8" fill="#e8f3ea" stroke="#2e7d32"/>
+  <text x="365" y="262" text-anchor="middle" font-weight="bold">Report and scenario</text>
+  <text x="365" y="284" text-anchor="middle">the new values, to read</text>
+  <text x="365" y="302" text-anchor="middle">and to run</text>
+  <line x1="615" y1="178" x2="615" y2="236" stroke="#555" marker-end="url(#a)"/>
+  <line x1="520" y1="281" x2="452" y2="281" stroke="#555" marker-end="url(#a)"/>
+  <path d="M280,281 L110,281 L110,212" fill="none" stroke="#555" stroke-dasharray="5 4" marker-end="url(#a)"/>
+  <text x="195" y="299" text-anchor="middle">--accept</text>
+  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555"/></marker></defs>
+</svg>

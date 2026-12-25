@@ -82,6 +82,9 @@ class ProjectDecl:
     step_changes: dict[str, dict[str, dict | None]] = field(default_factory=dict)
     # coefficients: of project.yaml and the projects it extends, model -> its CSVs of changed rows (core.coefficient_rows)
     changed_rows: coefficient_rows.Rows = field(default_factory=dict)
+    # a survey project read for an estimation (core.estimation): package -> the steps whose models it reads, which are
+    # there whether its package.yaml lists them or not, and choose nothing. None: a project as any other
+    estimated: dict[str, tuple[str, ...]] | None = None
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -203,7 +206,8 @@ class ProjectDecl:
         project.yaml's steps: says."""
         changes = self.step_changes.get(name)
         rows = self.coefficient_rows
-        pkg = load_package(package_roots(self.folders, name), changes, self._added(name, changes or {}))
+        estimated = None if self.estimated is None else self.estimated.get(name, ())
+        pkg = load_package(package_roots(self.folders, name), changes, self._added(name, changes or {}), estimated)
         if rows:
             pkg.changed = coefficient_rows.apply(rows, pkg)
         return pkg
@@ -235,7 +239,7 @@ class ProjectDecl:
         decl = Declarations(constants=self.constants)
         for name in packages or self.packages:
             decl.add(self.load_package(name))
-        if set(decl.packages) == set(self.packages):
+        if set(decl.packages) == set(self.packages) and self.estimated is None:
             for problem in coefficient_rows.unknown(self.coefficient_rows, decl.packages):
                 raise SpecError(problem)
         return decl

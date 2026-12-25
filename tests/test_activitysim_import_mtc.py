@@ -15,6 +15,8 @@ import yaml
 from mtcdata import asim_configs, copy_slice, copy_starter
 
 from choicegraph.core.decl import load_package
+from choicegraph.core.parameters import cells, groups, parse
+from choicegraph.engine import load_coefficients
 from choicegraph.extensions.activitysim.importer.project import import_project
 
 pytestmark = pytest.mark.slow
@@ -387,3 +389,40 @@ def test_the_import_skill_works_on_prototype_mtc(tmp_path):
         assert f"models/{name}.yaml" in skill.read_text()
         assert (out / f"packages/activitysim/models/{name}.yaml").is_file()
     assert "## What a run writes" in report
+
+
+@pytest.mark.parametrize(
+    "model", ["auto_ownership", "joint_tour_frequency", "mandatory_tour_scheduling_work", "workplace_location", "cdap"]
+)
+def test_parameters_cover_every_cell_once_and_a_tie_holds_one_value(imported, model):
+    """<model>.parameters.yaml: each cell of the coefficients is in one entry or in fixed:, and the cells of an
+    entry (one ActivitySim coefficient) are one number."""
+    folder = imported / "packages/activitysim/models"
+    block = yaml.safe_load((folder / f"{model}.parameters.yaml").read_text())
+    table = load_coefficients(folder / f"{model}.csv")
+    found, _ = groups(parse(block["parameters"], model), {model: table})
+    fixed = block.get("fixed") or {}
+    held, _ = groups(parse([{"name": "fixed", "rows": fixed}], "fixed"), {model: table}) if fixed else ([], [])
+    picked = [c.shown for g in [*found, *held] for c in g.cells]
+    live = [c.shown for c in cells(model, table) if abs(c.value) < 999]
+    assert sorted(picked) == sorted(live)
+    assert [g.name for g in found if len({c.value for c in g.cells}) > 1] == []
+
+
+def test_a_mode_choice_coefficient_is_one_entry_over_its_alternatives_and_nests_are_held(imported):
+    folder = imported / "packages/activitysim/models"
+    block = yaml.safe_load((folder / "tour_mode_choice.parameters.yaml").read_text())
+    ivt = next(e for e in block["parameters"] if e["name"] == "coef_ivt_atwork")
+    assert len(ivt["rows"]["tour_mode_choice"]) > 10  # one ActivitySim coefficient, a cell for each mode
+    assert "mu" in block["fixed"]["tour_mode_choice"]  # every nest coefficient has constrain T
+    names = [e["name"] for e in block["parameters"]]
+    assert len(names) == len(set(names)) and not any(n.startswith("nest ") for n in names)
+
+
+def test_the_weights_of_a_size_are_entries_and_its_zeros_are_held(imported):
+    folder = imported / "packages/activitysim/models"
+    for model, free, held in (("workplace_location", "size_RETEMPN[1]", None), ("trip_destination", "size_TOTHH[escort]", "size_FPSEMPN[shopping]")):  # fmt: skip
+        block = yaml.safe_load((folder / f"{model}.parameters.yaml").read_text())
+        entry = next(e for e in block["parameters"] if e["name"] == free)
+        assert entry == {"name": free, "rows": {model: [free]}, "group": "one"}
+        assert held is None or held in block["fixed"][model]

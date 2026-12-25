@@ -6,6 +6,8 @@ import pytest
 import yaml
 
 from choicegraph import SpecError
+from choicegraph.core.parameters import cells, groups, parse
+from choicegraph.engine import load_coefficients
 from choicegraph.spec import parse_spec
 from choicegraph.cli import main as cli
 from choicegraph.extensions.activitysim.importer.configs import Configs
@@ -107,6 +109,29 @@ def test_the_project_has_inputs_run_order_and_specs(tmp_path):
         "initialize_landuse",
         "initialize_households",
     ]
+
+
+def test_shared_and_constrained_coefficients_are_written_as_parameters_and_fixed(tmp_path):
+    configs = make_configs(tmp_path / "configs")
+    (configs / "auto_ownership_coefficients.csv").write_text(
+        "coefficient_name,value,constrain\ncoef_inc1,0.1,\ncoef_inc2,0.2,\ncoef_zone,0.01,\ncoef_asc1,-1,\ncoef_asc2,-2,T\n"
+    )
+    out = tmp_path / "out"
+    report = import_project([configs], out, name="small")
+    models = out / "packages/activitysim/models"
+    block = yaml.safe_load((models / "auto_ownership.parameters.yaml").read_text())
+    # coef_zone is one name in two cells (cars1, cars2) of the CSV: one entry that ties them
+    zone = next(e for e in block["parameters"] if e["name"] == "coef_zone")
+    assert zone["rows"] == {"auto_ownership": ["coef_zone"]} and zone["group"] == "one"
+    assert block["fixed"] == {"auto_ownership": ["asc[2]"]}  # constrain T
+    assert ("auto_ownership", 4, 5, 1) in report.ties
+    assert "## Shared and fixed coefficients" in (out / "import_report.md").read_text()
+    # core.parameters reads it: every cell is in one group or fixed
+    table = load_coefficients(models / "auto_ownership.csv")
+    found, _ = groups(parse(block["parameters"], "auto_ownership"), {"auto_ownership": table})
+    fixed, _ = groups(parse([{"name": "fixed", "rows": block["fixed"]}], "fixed"), {"auto_ownership": table})
+    assert {c.shown for g in found + fixed for c in g.cells} == {cell.shown for cell in cells("auto_ownership", table)}
+    assert next(g for g in found if g.name == "coef_zone").cells[0].value == 0.01
 
 
 def test_a_person_model_reads_its_household_by_link_name(tmp_path):

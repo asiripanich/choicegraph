@@ -389,12 +389,15 @@ def load_package(
     roots: str | Path | list,
     changes: dict[str, dict | None] | None = None,
     added: dict[str, tuple[str, int | None]] | None = None,
+    estimated: tuple[str, ...] | None = None,
 ) -> PackageDecl:
     """A package from one folder, or from several where the first folder that
     has a file wins (a project's files over an installed extension). A spec error
     names the file and line it points at. changes: {step label: change} from project.yaml's
     steps: (core.step_changes), which take steps out, move and add them and change their settings
-    before they are read. added: {label: (file, line)} of the project.yaml that adds a step."""
+    before they are read. added: {label: (file, line)} of the project.yaml that adds a step.
+    estimated: the steps an estimation reads (core.estimation), added after the last step where package.yaml does
+    not list them, as the project it extends has them; changes of steps that are then not there are left out."""
     roots = [Path(r) for r in (roots if isinstance(roots, (list, tuple)) else [roots])]
 
     def find(rel):
@@ -407,7 +410,7 @@ def load_package(
     # (core/entity_files.py), so a project adds its region's columns without repeating the extension's file
     entity_files = [r / "entities.yaml" for r in roots if (r / "entities.yaml").exists()]
     with at_file(path, *entity_files):
-        return _load_package(roots, path, find, entity_files, dict(changes or {}), added or {})
+        return _load_package(roots, path, find, entity_files, dict(changes or {}), added or {}, estimated)
 
 
 def _load_package(
@@ -417,6 +420,7 @@ def _load_package(
     entity_files: list[Path],
     changes: dict[str, dict | None],
     added: dict[str, tuple[str, int | None]],
+    estimated: tuple[str, ...] | None = None,
 ) -> PackageDecl:
     from .steps import ModelStep, PythonStep, ShippedStep  # here to avoid an import cycle
 
@@ -586,6 +590,27 @@ def _load_package(
             items.append(named(s, where, stage))
         else:
             items.append(step_changes.Item(parse(s, where).label, stage, s, where, str(path), line))
+
+    def inherited(label: str) -> step_changes.Item:
+        """A step the survey project does not list, as the package.yaml of a project it extends has it."""
+        for file in (r / "package.yaml" for r in roots):
+            if file == path or not file.exists():
+                continue
+            text = file.read_text()
+            for where, s, _, line in _listed((read_yaml(file, text) or {}).get("steps"), name, key_lines(text)):
+                if isinstance(s, str) and "." not in s:
+                    if s == label:
+                        return named(label, where, stage)
+                    continue
+                if isinstance(s, dict):
+                    s = {k: v for k, v in s.items() if k != "stage"}
+                if parse(s, where).label == label:
+                    return step_changes.Item(label, stage, s, where, str(file), line)
+        return named(label, f"{name}.{label}", stage)
+
+    if estimated is not None:
+        changes, more = step_changes.for_estimation(items, changes, estimated)
+        items += [inherited(label) for label in more]
     # project.yaml's steps: takes steps out, moves and adds them, then changes their settings
     items, settings = step_changes.arrange(name, items, changes, adds) if changes else (items, {})
     steps: list[StepDecl] = []

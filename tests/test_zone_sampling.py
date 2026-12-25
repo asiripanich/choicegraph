@@ -12,7 +12,7 @@ from choicegraph.spec import parse_spec
 from choicegraph.data import DataError
 from choicegraph.engine import SAMPLE_KEY
 from choicegraph.rng import RandomStreams
-from choicegraph.spec import load_sample_spec, load_spec
+from choicegraph.spec import Ref, load_sample_spec, load_spec
 from toy_data import build_context
 
 OD = {"orig": "chooser.home_zone", "period": "chooser.period"}
@@ -444,3 +444,31 @@ def test_a_large_poisson_sample_draws_the_same_zones_compiled(ctx, monkeypatch):
     assert np.allclose(q, expected, rtol=1e-12, atol=0) and (q[:, 0] == 0).all() and (q[:5, 1] == 1).all()
     assert np.array_equal(take, (draws.uniform(ids, keys) < q).astype(np.int64))
     assert np.array_equal(empty, ~take.any(axis=1) & (Q > 0).any(axis=1))
+
+
+@pytest.mark.parametrize("method", ["replacement", "poisson"])
+def test_a_sample_to_fit_coefficients_to(ctx, method):
+    """At the coefficients people chose by among every zone, the choice among the samples has no slope: summed over the
+    zones each could have chosen, by their chance, so that only the draws are random."""
+    truth, streams = {"b_dist": -0.9}, RandomStreams(1)
+    every = compile_model(_dest(PLACE), truth).bind(ctx)
+    P, U, Q = every.probabilities(), every.utilities(), _sampler().bind(ctx).probabilities()
+    x = np.stack([np.broadcast_to(every._resolve(Ref("dest", "jobs"), True), P.shape), every.X[:, :, 0]])
+    model = compile_model(_dest(PLACE, sample=4, method=method), truth, {SAMPLE_KEY: _sampler()})
+    draws = streams.step("place.sample")
+    drawn = _by_zone(model.bind(ctx, draws=draws, sample_method="replacement")) if method == "replacement" else None
+    slope, when_missing = np.zeros((2, every.n)), np.zeros((2, every.n))
+    for zone in range(P.shape[1]):
+        bound = model.bind(ctx, draws=draws, observed=np.full(every.n, zone))
+        times, q = _by_zone(bound), _by_zone(bound, bound.pick_prob)
+        assert (times.sum(axis=1) == 5).all() and (times[:, zone] >= 1).all()
+        assert drawn is None or np.array_equal(np.delete(times, zone, 1), np.delete(drawn, zone, 1))
+        # each has its probability in the sample model, also a zone that was put in without a draw
+        assert np.allclose(q[times > 0], Q[times > 0], rtol=1e-12, atol=0)
+        slope += P[:, zone] * (x[:, :, zone] - (_by_zone(bound, bound.probabilities()) * x).sum(axis=2))
+        # and with the chosen zone put in only when it was not drawn
+        times[:, zone] = np.maximum(times[:, zone] - 1, 1)
+        w = np.exp(U) * times / Q
+        when_missing += P[:, zone] * (x[:, :, zone] - (w * x).sum(axis=2) / w.sum(axis=1))
+    z, z_missing = (s.mean(axis=1) / s.std(axis=1) * every.n**0.5 for s in (slope, when_missing))
+    assert np.abs(z).max() < 3 and abs(z_missing[1]) > 8, (z, z_missing)  # the distance coefficient would be off

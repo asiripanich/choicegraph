@@ -54,6 +54,12 @@ region with the road assignment loop.
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
 
+## In progress
+
+- **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
+  to a survey, with their nest scales and size terms, and destinations over every zone or a sample. Models in
+  rounds are not fitted yet.
+
 ## Not yet
 
 - **Full region with the loop.** The road assignment loop has run on 50,000 households, not on the whole
