@@ -22,6 +22,7 @@ uv run pytest -q --runslow --cov                                   # tests with 
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
 uv run choicegraph ui PROJECT                                      # open the project in a local browser app: the run order, each model's utilities and coefficients
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
+uv run choicegraph estimate NAME PROJECT                           # experimental: fit a model's coefficients to what a survey's people chose
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph list PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
 uv run choicegraph compare RUN PROJECT                             # scenarios' runs beside their base run: summaries, trips, roads, time and memory
@@ -77,7 +78,7 @@ the docs pages they read, copied as plain Markdown, and the help of every comman
 (`tests/test_skills.py` fails while it is stale and checks that each spec example lints and each `choicegraph ...` a skill names exists). `.claude/skills/<name>` links to the
 package copy, so this repo's agents use the same skills.
 Importing ActivitySim configs: `choicegraph import activitysim CONFIGS_DIR OUT_DIR` (`extensions/activitysim/importer/`: `spec.py` converts one spec, `model.py` one model, `project.py` a whole folder, `annotate.py` annotate and preprocessor CSVs,
-`tables.py` knows which columns each table has, `folder.py` holds the models' files until all are known and writes them once,
+`tables.py` knows which columns each table has, `folder.py` holds the models' files until all are known and writes them once, `ties.py` says which cells are one ActivitySim coefficient and which it holds fixed (`<model>.parameters.yaml`),
 `wiring.yaml` holds what ActivitySim's names and configs don't say). Porting one ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
 CSV and its coefficients into a choicegraph spec and CSV (one term per row, one CSV
 column per alternative), and
@@ -122,6 +123,7 @@ choicegraph/core/                                    # A project and its run: wh
 choicegraph/core/calibration/                        # A calibration: passes of a run from a checkpoint, the solve that moves the shifts, and its report.
 choicegraph/core/choices/                            # Running a choice model on rows of choosers: in chunks, in rounds, among entities, with shadow prices.
 choicegraph/core/dashboard/                          # The scenario dashboard: many saved runs beside a base, for everyone or for one part of the population.
+choicegraph/core/estimation/                         # Fitting the coefficients of a project's models to what the people of a survey chose.
 choicegraph/core/lint/                               # The model system as a graph, without its data: its problems (`choicegraph lint`), its drawings and its traces.
 choicegraph/core/lint/graph_page/                    # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
 choicegraph/core/packages/                           # What a package of a project declares, and the checks of it: tables, links, steps, extensions and the run order.
@@ -146,6 +148,8 @@ choicegraph/skills/                                  # agent skills that ship in
 choicegraph/ui/                                      # `choicegraph ui`: a local browser app over a project's files (stdlib server, workspace, each model as one table with plain names, line edits, the list of changes with undo and revert, step settings and moves, run start/watch/stop, results and compare, static/ page with vendored Preact + htm)
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
 examples/                                            # the example projects: mtc_region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc_small is its 25-zone base, which it extends
+examples/mtc_estimation/                             # `choicegraph estimate` on the survey of ActivitySim's estimation example: build.py downloads it, imports the configs and makes project/ and survey/ (docs/capture_estimation_example.py draws the docs' chart)
+examples/mtc_estimation/survey/                      # the survey's settings, and the adapters that make ActivitySim's survey files what the models read; build.py copies them beside project/
 examples/mtc_region/                                 # mtc_small for all 1,454 zones, the docs' MTC loop example: build.py downloads the data and makes the project, with a household count and a loop pass limit (docs/mtc-loop.md)
 examples/mtc_small/                                  # prototype_mtc's 5,000 households with an AequilibraE road assignment loop: the small version, and the project mtc_region extends (needs data and a download)
 examples/own_code/                                   # the MTC starter with a project Python step (cars_per_worker), summaries and the pip extension cg_av (kind av.target_share, AV ownership); its README has the commands (needs data)
@@ -165,7 +169,16 @@ ones below (`core/packages/entity_files.py`: keys agree, columns, derived column
 package only to carry columns. A project changes one step's settings with `steps: {<package>.<label>: {...}}` in project.yaml
 (`core/packages/step_changes.py`, merged into the step as JSON merge patch, null deletes), never by copying a `package.yaml`.
 A calibration is `calibrations/<name>/calibration.yaml` with its target CSVs beside it (`core/settings/calibration.py` reads it, `core/calibration/calibrate.py` runs it, `docs/calibration.md` is the guide).
+An estimation (`estimations/NAME/estimation.yaml`, `core/estimation/estimation.py`) calls each listed model on a survey project's tables with `project.model`: nothing is drawn, and
+the models need not be in the survey's package.yaml (`ProjectDecl.estimated`), and only packages whose package.yaml is the survey's own run steps. A bundle (`core/estimation/bundle.py`) must give the engine's utilities from its files alone (`tests/test_estimation.py`).
+`core/estimation/fit.py` fits bundles (likelihood, derivatives, limits, errors; knows no project), and `core/estimation/estimate.py` is all around it: which cells are one number, what is held and why, the report,
+the scenario `<name>_estimated` and `--accept`. A coefficients file has one set of cells, so models that read one file are fitted together. Models are fitted in the order of `models:` (`estimation.run`): a bundle is written after the
+fits whose values its logsums read (`Plan.needs`, `Project._change_coefficients`), and a wrong order is refused (`Plan.wrong`). Destinations go through `core/estimation/fit_zones.py`, which reads the
+bundle's files at each step and must give `fit.Data`'s numbers (`tests/test_estimate_destination.py`): never hold every zone's rows. `sample: N` under a model writes a sample of zones instead: `zonesample._with_observed` puts the
+observed zone in once more than it was drawn, always, which is what `sample_correction` needs for draws with replacement (a fit draws no other way); its draws are not the run's (`ModelCall.design`). A nest's scale is a limit to those inside it (`fit._step`); a size term's weights are fitted by their logs, one held as the unit (`estimate._units`), from tables the bundle has beside its rows (`bundle.size_terms`). A step takes a cost and its product with a value of time (`fit._products`), so `evaluate(..., straight=)` leaves the bend of those products out, but at the end. Derivatives are analytic: check a change against differences (`tests/test_fit.py`).
 Named numbers are `constants.yaml` at a project's root (`core/tables/constants.py`), merged along `extends:` (nearest wins per name), read as `c.name` / `c.name[code or alt]` in specs and entity expressions.
+`parameters:` in a settings file (calibration, estimation) says which coefficients may change: `core/settings/parameters.py` parses the block (row patterns, `group:`, `move:`, `bounds:`, `keep_sign:`), picks the cells of the models' coefficient tables into groups (one number each: a shift to add, or a tie to set) and writes them as `coefficients:` rows. Read it there; do not write a second parser.
+`coefficients:` rows are one ordered list (`core/settings/coefficient_rows.py`, `Rows`), root parent first and scenario last. Read a package's changed files with `ProjectDecl.changed_files`, never `coefficient_rows.apply` on the package itself, which misses models that are not listed.
 `c.x` is rewritten to a parameter leaf `p.c.x` so constants ride the parameter-slot path (changing one never recompiles a kernel); they are not coefficients (`CompiledModel.constants`, never calibrated). Call `with_constants`, not `with_coefficients`.
 
 ## Locked rules

@@ -15,6 +15,7 @@ library of choice models that is the package's own folder; tests/test_layout.py 
     project.py   `Project`: one run, step by step, in one process
     parallel/    one run in blocks of households, on several processes
     calibration/ moving coefficients until the summaries of a run meet their targets
+    estimation/  fitting the models' coefficients to what a survey's people chose
     dashboard/   many saved runs beside a base, for everyone or a part of the population
 
 The modules beside project.py are the commands, one each: launch.py (`choicegraph run` and `choicegraph.run`),

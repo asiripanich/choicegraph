@@ -86,7 +86,8 @@ Read a reference page when you need its rules, not all of them first:
   try other values against a base run, put the same two lines in a scenario instead.
 - **Never invent an estimated value.** A new coefficient has no right value until the model is estimated
   or calibrated. Ask the user for it, or write `0` (the model is then unchanged), and tell the user that it
-  is a placeholder. A value that was in the file before and went missing may be in `runs/` or git.
+  is a placeholder. With a survey, `choicegraph estimate` fits it (experimental); a `<spec>.parameters.yaml` beside the
+  spec lists what is fitted, so name the new coefficient there. A value that was in the file before and went missing may be in `runs/` or git.
 - **A parameter indexed by data** (`p.asc[hh.income_group, alt]`) needs a row for each value in the
   CSV's `index` column, joined with `/` for several keys; `*` matches any value. Name a key once under
   `keys:` and write `p.b[purpose]`.

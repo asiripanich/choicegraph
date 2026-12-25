@@ -22,6 +22,7 @@ from typing import Any
 import polars as pl
 import yaml
 
+from . import ties
 from .coefficients import Coefficients
 from .configs import expression_rows
 from .translator import ImportError_, Translator, inlined
@@ -47,6 +48,7 @@ class Imported:
     rows: int = 0
     header: str = ""  # a comment above the spec: the file it comes from
     labels: list = field(default_factory=list)  # the label of the row each utility term comes from
+    sources: pl.DataFrame = field(default_factory=ties.empty)  # where each cell of `coefficients` came from (ties.py)
 
     def insert(self, keys: dict, after: str = "") -> None:
         self.yaml = with_keys(self.yaml, keys, after)
@@ -59,6 +61,7 @@ class Imported:
         if "nests" in self.yaml:  # NL: the members of a nest are alternatives too
             self.yaml["nests"] = {k: [str(new.get(a, a)) for a in v] for k, v in self.yaml["nests"].items()}
         self.coefficients = self.coefficients.rename({a: str(b) for a, b in new.items()}, strict=False)
+        self.sources = ties.rename_alts(self.sources, new)
 
 
 def with_keys(spec: dict, keys: dict, after: str = "") -> dict:
@@ -236,7 +239,7 @@ def import_spec(
     key = coefs.segment.split(".")[1] if coefs.segment else None  # the name the coefficients index by
     if key in derived:
         key = coefs.segment
-    terms, labels, table = _terms_and_rows(data, listed, coefs, key)
+    terms, labels, table, sources = _terms_and_rows(data, listed, coefs, key)
     utilities = [ast.unparse(t) for t in terms]
 
     out: dict = {"model": model, "type": "mnl", "unit": unit}
@@ -256,13 +259,14 @@ def import_spec(
         out["availability"] = {a: " and ".join(those) for a, those in rules.items() if those}
     if nests:
         out["type"] = "nested_logit"
-        out["nests"], scales, top = _nests(nests, coefs)
+        out["nests"], scales, top, nest_sources = _nests(nests, coefs)
+        sources += nest_sources
         table += scales
         skipped += top
     used = [c for c in listed if any(c in r for r in table)]
     schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **dict.fromkeys(used, pl.Float64)}
     frame = pl.DataFrame(table, schema=schema).unique(subset=["name", "index"], keep="first", maintain_order=True)
-    return Imported(out, frame, skipped, unavailable, rows=rows, header=header, labels=labels)
+    return Imported(out, frame, skipped, unavailable, rows, header, labels, ties.records(sources))
 
 
 def _reached(attributes: dict[str, str], texts: list[str]) -> dict[str, str]:
@@ -275,33 +279,42 @@ def _reached(attributes: dict[str, str], texts: list[str]) -> dict[str, str]:
     return {name: text for name, text in attributes.items() if name in keep}
 
 
-def _nests(top: dict, coefs: Coefficients) -> tuple[dict[str, list[str]], list[dict], list[tuple[str, str, str]]]:
+def _nests(
+    top: dict, coefs: Coefficients
+) -> tuple[dict[str, list[str]], list[dict], list[tuple[str, str, str]], list[tuple]]:
     """An ActivitySim NESTS block as `nests:`, the p.mu rows of their scales, and the coefficient of the top nest as a
     row not converted if it is not 1. ActivitySim gives a nest's coefficient relative to the nest it is in;
-    choicegraph's scales are absolute (Daly form): the product down the nest's path."""
+    choicegraph's scales are absolute (Daly form): the product down the nest's path, so nests with the same path of
+    coefficients have one scale. Last, where each scale came from (ties.py): held when all of its path is."""
     nests: dict[str, list[str]] = {}
     rows = []
     segments: list = coefs.segments or [None]
+    sources: list[tuple] = []
 
-    def walk(node: dict | str, above: list[float]) -> str:
-        """The member's name. above: the scale of the nest it is in, in each segment."""
+    def walk(node: dict | str, above: list[float], path: list[str | float]) -> str:
+        """The member's name. above: the scale of the nest it is in, in each segment; path: the coefficients down to
+        that nest."""
         if isinstance(node, str):
             return node
         name = node["name"]
         scale = [mu * coefs.value(node["coefficient"], seg) for mu, seg in zip(above, segments, strict=True)]
-        members = [walk(child, scale) for child in node["alternatives"]]
+        path = [*path, node["coefficient"]]
+        members = [walk(child, scale, path) for child in node["alternatives"]]
         if len(set(scale)) > 1:
             raise NotImplementedError(f"nest {name}: its scale differs by segment, and a nest has one p.mu row")
         nests[name] = members
         rows.append({"name": "mu", "index": name, "value": scale[0]})
+        named = [(source, held) for source, held in (coefs.source(c, segments[0]) for c in path) if source]
+        source = ties.NEST + " x ".join(source for source, _ in named) if named else ""
+        sources.append(("mu", name, "", source, all(held for _, held in named)))
         return name
 
     scale = [coefs.value(top["coefficient"], seg) for seg in segments]
     for child in top["alternatives"]:
-        walk(child, scale)
+        walk(child, scale, [top["coefficient"]])
     given = f"{top['name']}: {', '.join(f'{mu:g}' for mu in sorted(set(scale)))}"
     why = "the coefficient of the top nest: divide every term by it"
-    return nests, rows, [("NESTS", given, why)] if set(scale) != {1} else []
+    return nests, rows, [("NESTS", given, why)] if set(scale) != {1} else [], sources
 
 
 def _cell(text: str) -> tuple[str | float, float]:
@@ -315,8 +328,10 @@ def _cell(text: str) -> tuple[str | float, float]:
         return text, 1
 
 
-def _terms_and_rows(data, listed, coefs: Coefficients, key) -> tuple[list[ast.expr], list[str], list[dict]]:
-    """One term, its label and the coefficient rows for each spec row. `listed` are the
+def _terms_and_rows(
+    data, listed, coefs: Coefficients, key
+) -> tuple[list[ast.expr], list[str], list[dict], list[tuple]]:
+    """One term, its label, the coefficient rows and where their cells came from (ties.py) for each spec row. `listed` are the
     alternatives that can have a column of their own (none for a table of alternatives
     or an interaction spec, which has one Coefficient column)."""
     groups = []  # (label, data, factor, {alternative: coefficient name or number})
@@ -350,7 +365,7 @@ def _terms_and_rows(data, listed, coefs: Coefficients, key) -> tuple[list[ast.ex
         taken[name] = cells_of
         return name
 
-    terms, rows_out, written = [], [], set()
+    terms, rows_out, written, sources = [], [], set(), []
 
     def term(par, data, factor):
         if factor != 1:
@@ -381,10 +396,13 @@ def _terms_and_rows(data, listed, coefs: Coefficients, key) -> tuple[list[ast.ex
             continue
         written.add(name)
         for seg in coefs.segments if keyed else [None]:
-            row = {"name": name, "index": "" if seg is None else str(seg), "value": None}
+            index_of = "" if seg is None else str(seg)
+            row = {"name": name, "index": index_of, "value": None}
             if columns is None:
                 row["value"] = coefs.value(first, seg)
+                sources.append((name, index_of, "", *coefs.source(first, seg)))
             else:
                 row |= {a: coefs.value(c, seg) for a, c in columns.items()}
+                sources += [(name, index_of, a, *coefs.source(c, seg)) for a, c in columns.items()]
             rows_out.append(row)
-    return terms, [label for label, *_ in groups], rows_out
+    return terms, [label for label, *_ in groups], rows_out, sources

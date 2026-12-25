@@ -234,7 +234,8 @@ class Skims:
         try:
             return self._m[(name, period)]
         except KeyError:
-            raise DataError(f"skim {name!r} has no period {period!r}") from None
+            have = sorted(p for n, p in self._m if n == name)
+            raise DataError(f"skim {name!r} has no period {period!r} (has {have})") from None
 
     def transposed(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         """The matrix with its two zone axes swapped, C-contiguous and read-only, so that a
@@ -350,7 +351,8 @@ class DataContext:
             cached = self._pos_cache[table] = (self.tables[table], index)
         pos = cached[1].find(keys)
         if (pos < 0).any():
-            raise DataError(f"{int((pos < 0).sum())} keys have no match in {table}")
+            lost = np.asarray(keys)[pos < 0]
+            raise DataError(f"{lost.size} keys have no match in {table}: {_some(lost)}")
         return pos
 
     def check(
@@ -416,6 +418,12 @@ class DataContext:
 
     def zone_values(self, column: str, zone_ids) -> np.ndarray:
         return _gathered(self.table(self.zones)[column], self.positions(self.zones, zone_ids))
+
+
+def _some(keys: np.ndarray, show: int = 5) -> str:
+    """`12, 40, empty, ...`: the first of these keys, each once."""
+    found = list(dict.fromkeys("empty" if k is None or k != k else key_text(k) for k in keys.ravel().tolist()))
+    return ", ".join(found[:show] + ["..."] * (len(found) > show))
 
 
 def _gathered(column: pl.Series, positions: np.ndarray) -> np.ndarray:
