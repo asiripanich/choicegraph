@@ -135,7 +135,7 @@ def make_tours(step):
 | `step.new_keys(name, parents)` | keys for new rows made from parent rows, one per parent key |
 | `step.world.new_keys(name, n)` | the next unused keys, for new rows with no parent |
 | `step.draw(name, keys)` | keyed random numbers, one per key |
-| `step.attach(name, table)` | add columns to the entity for the rest of the run, matched by its key; the world does not store them. Rows the table does not have keep what the column held |
+| `step.attach(name, table)` | add columns to the entity for the rest of the run, matched by its key; the world does not store them. Rows the table does not have keep what the column held, so the values must be of the same sort: text in some rows and numbers in others is an error |
 | `step.publish(measure, table)` | publish a measure for other packages |
 | `step.timetable(owner, alternatives)` | the time windows that scheduling models fill, such as those of `persons` over `tdd_alts`: a step that adds or moves scheduled tours marks them there |
 | `step.log` | the choice log |
