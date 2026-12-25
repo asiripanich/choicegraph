@@ -73,11 +73,14 @@ one logsum was 0.007 off.
   keep the purpose univ (ActivitySim writes school), a pick-up tour of several children
   has the first school as its destination so its trips join up (ActivitySim uses the
   last), and the trip mode copy goes from the chauffeur to the child (ActivitySim's
-  runs backwards, so a driver can take a child's mode).
+  runs backwards: the driver takes the mode of the last child whose trip comes after the
+  driver's in the trips table, and no child takes the driver's).
 - ActivitySim's own faults, which the starters and an import do not repeat: a tour that school escorting moved still takes
   up its old hours in the models that read a person's free hours, and a count of tours times an hour is worked out in 8
   bits, where 8 times 16 is -128 (`non_mandatory_tour_scheduling`, for a person with six or more escort tours, or with
   three or more tours where the day has 48 periods: 2 of 1,409 tours on MWCOG's example).
+- A trip back that found no hour is held to the last trip out when it tries again, in every tour alike. ActivitySim does so
+  only while some tour of the run has a trip out left to place, so there the hour depends on other households.
 - Transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the
   project gives.
 - The starter MTC project uses prototype_mtc's specs, so mode choice costs a mile

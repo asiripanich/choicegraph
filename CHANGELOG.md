@@ -64,11 +64,14 @@ except where a fix below says otherwise. The first run after the update compiles
   ([how](docs/import-activitysim.md#6-check-that-it-chooses-the-same)).
 - It ends with 0 only when nothing is left to look into: all that was compared is the same, but for rounding and faults of ActivitySim's
   own, and the first lines say how many models were not compared. So a script can check an import after each change.
-- It ends with 1 also for a model that the project lacks, a step of the project's own that changes ActivitySim's columns, steps in another
-  order, a chooser that only one side has, and a home, household or other link that differs. It refuses persons or zones that only one
-  side has.
-- It names a fault of ActivitySim's own only where ActivitySim's value is the one that the fault gives and the project's is the right one,
-  and it names the models with too few choices to be sure of.
+- It ends with 1 also for a model that the project lacks, a step of the project's own that changes ActivitySim's columns or what a compared
+  model reads, steps in another order, a chooser that only one side has, and a home, household or other link that differs. It refuses
+  persons or zones that only one side has.
+- It holds the number of choosers against the one in ActivitySim's log, and who chooses against the tables in models whose choices it cannot
+  compare, such as destinations among two-zone small zones. Without the log it says what is not known of the run.
+- It names a fault of ActivitySim's own only where the run shows it: the project makes ActivitySim's choice once it has the same fault, or
+  ActivitySim's value is the one that the fault gives and the project's is the right one. It names the models with too few choices to be
+  sure of.
 - The children that one car picks up at school are ordered by the evening's car times, as in ActivitySim, not by the morning's.
   `activitysim.school_escort_tours` takes `with: {drop_off_order: ..., pick_up_order: ...}` instead of `with: {order: ...}`.
 
