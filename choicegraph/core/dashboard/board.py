@@ -142,6 +142,25 @@ class Board:
             "command": command,
         }
 
+    def folders(self, name: str) -> list[Path]:
+        """The folders of the runs behind a name: its own, or that of each seed."""
+        return list(self._seeds(name).values())
+
+    def index(self, folder: Path) -> Index:
+        """The rows of a run, read the first time it is asked for."""
+        return self._index(folder)
+
+    def save(self, base: str, runs: Sequence[str], segment: str | None = None, anyway: Collection[str] = ()) -> Path:
+        """Write the tables of these runs beside the base, and return the folder."""
+        from ..compare import FOLDER, compare
+
+        if segment is not None:
+            raise SpecError("the tables of a segment can't be saved yet")
+        for name in runs:
+            folder = saved_runs.run_folder(self.root, name)
+            compare(folder, saved_runs.run_folder(self.root, base), anyway=name in anyway).write(folder / FOLDER)
+        return saved_runs.run_folder(self.root, runs[0]) / FOLDER
+
     # ---------------------------------------------------------------- the parts of a view
     def _levels(self, index: Index, filters: Mapping[str, str], without: set[int]) -> list[dict]:
         kept = index.rows(index.masks(filters, without))

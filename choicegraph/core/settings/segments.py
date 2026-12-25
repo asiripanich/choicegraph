@@ -116,13 +116,23 @@ def problems(segment: Segment, decl: Declarations) -> list[str]:
 
 
 def write(root: Path, segment: Segment, replace: bool = False) -> list[str]:
-    """Put the segment into the project's own segments.yaml, at its end or, with `replace`, in the place of the one of its name there.
-    Everything else in the file stays as it is. Returns the lines written."""
+    """Put the segment into the project's own segments.yaml (`put`). Returns the lines written."""
     path = Path(root) / FILE
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    lines = segment.lines()
-    rows = text.splitlines()
-    at = key_lines(text).get((segment.name,)) if text.strip() else None
+    path.write_text(put(text, segment, replace), encoding="utf-8")
+    return segment.lines()
+
+
+def has(text: str, name: str) -> bool:
+    """Whether the text of a segments.yaml has a segment of this name."""
+    return bool(text.strip()) and (name,) in key_lines(text)
+
+
+def put(text: str, segment: Segment, replace: bool = False) -> str:
+    """The text of a segments.yaml with the segment at its end or, with `replace`, in the place of the one of its name there.
+    Everything else in the file stays as it is."""
+    lines, rows = segment.lines(), text.splitlines()
+    at = key_lines(text)[(segment.name,)] if has(text, segment.name) else None
     if at is None:
         gap = [""] if rows and rows[-1].strip() else []
         rows = [*rows, *gap, *lines]
@@ -138,9 +148,8 @@ def write(root: Path, segment: Segment, replace: bool = False) -> list[str]:
         **({DESCRIPTION: segment.description} if segment.description else {}),
         **segment.filters,
     }:
-        raise SpecError(f"{path}: cannot write the segment {segment.name!r} into this file; add it by hand")
-    path.write_text(new, encoding="utf-8")
-    return lines
+        raise SpecError(f"{FILE}: cannot write the segment {segment.name!r} into this file; add it by hand")
+    return new
 
 
 def meaning(segments: Mapping[str, Segment]) -> dict[str, dict[str, str]]:

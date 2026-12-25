@@ -1,14 +1,19 @@
 // The choicegraph ui page. Everything it shows comes from the server's JSON; it keeps no model of the project.
 // Left: every step in the order it runs (rail.js). Right: the open step (step.js), as one table, with the bar of what
-// the project changes under it (changes.js). The Run and Results screens are in runs.js.
+// the project changes under it (changes.js). The Run and Results screens are in runs.js, the Compare screen in compare.js.
 import { html, render, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { ChangeBar } from "./changes.js";
 import { api, draft, leave, plural } from "./common.js";
+import { CompareScreen } from "./compare.js";
 import { RunOrder } from "./rail.js";
 import { ResultsScreen, RunScreen } from "./runs.js";
 import { StepPage } from "./step.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
+
+// what the address opens: #run, #results, #compare?..., else a step of the Models screen, #package.step|file
+const SCREENS = ["run", "results", "compare"];
+const screenOf = (hash) => SCREENS.find((s) => hash === `#${s}` || hash.startsWith(`#${s}?`)) || "models";
 
 function stepFromHash() {
   const [id, file] = decodeURIComponent(location.hash.slice(1)).split("|");
@@ -24,17 +29,20 @@ function idleWords(step) {
 function App() {
   const [project, setProject] = useState(null);
   const [order, setOrder] = useState(null);
-  const [where, setWhere] = useState(stepFromHash());
+  const [hash, setHash] = useState(location.hash);
+  const [where, setWhere] = useState(screenOf(location.hash) === "models" ? stepFromHash() : { id: null, file: null });
   const [step, setStep] = useState(null);
   const [changes, setChanges] = useState(NO_CHANGES);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [signature, setSignature] = useState(null);
   const [reads, setReads] = useState(0);  // the times the project was read: the open step is read again with it
-  const [screen, showScreen] = useState("models");
+  const screen = screenOf(hash);
+  const compared = useRef("#compare");  // the Compare screen as it was left
   const [saving, setSaving] = useState(0);  // the edits on their way to the files
   const later = useRef(null);
-  const setScreen = (s) => { if (s === screen || leave()) { if (s !== screen) draft.text = null; showScreen(s); } };
+  const stepHash = () => where.id ? `#${encodeURIComponent(where.file ? `${where.id}|${where.file}` : where.id)}` : "#";
+  const setScreen = (s) => { if (s !== screen && leave()) { draft.text = null; location.hash = s === "models" ? stepHash() : s === "compare" ? compared.current : `#${s}`; } };
 
   const loadAll = useCallback(async () => {
     later.current = null;
@@ -53,16 +61,21 @@ function App() {
 
   useEffect(() => { loadAll(); }, []);
   useEffect(() => {
-    const on = () => { draft.text = null; setWhere(stepFromHash()); };
+    const on = () => {
+      draft.text = null;
+      setHash(location.hash);
+      if (screenOf(location.hash) === "models") setWhere(stepFromHash());
+      if (screenOf(location.hash) === "compare") compared.current = location.hash;
+    };
     addEventListener("hashchange", on);
     return () => removeEventListener("hashchange", on);
   }, []);
   useEffect(() => {  // pick the first model when no step is open
-    if (!where.id && order && order.steps.length) {
+    if (screen === "models" && !where.id && order && order.steps.length) {
       const first = order.steps.find((s) => s.kind === "model") || order.steps[0];
       location.replace(`#${encodeURIComponent(first.id)}`);
     }
-  }, [order, where.id]);
+  }, [order, where.id, screen]);
   useEffect(() => {
     if (!where.id) return;
     let stop = false;  // a slow answer about the step before must not replace this one
@@ -132,8 +145,9 @@ function App() {
     if (location.hash.slice(1) !== to && leave()) location.hash = to;
   };
   const top = html`<${Top} project=${project} screen=${screen} setScreen=${setScreen} />`;
-  if (screen === "results") return html`<div class="app">${top}<${ResultsScreen} open=${(id) => { setScreen("models"); open(id); }} /></div>`;
-  if (screen === "run") return html`<div class="app">${top}<${RunScreen} project=${project} order=${order} open=${(id) => { setScreen("models"); open(id); }} /></div>`;
+  if (screen === "compare") return html`<div class="app">${top}<${CompareScreen} hash=${hash} signature=${signature} /></div>`;
+  if (screen === "results") return html`<div class="app">${top}<${ResultsScreen} open=${open} /></div>`;
+  if (screen === "run") return html`<div class="app">${top}<${RunScreen} project=${project} order=${order} open=${open} /></div>`;
   const unread = project.error;
   return html`<div class="app">${top}
     <div class="cols">
@@ -156,7 +170,7 @@ function Top({ project, screen, setScreen }) {
   return html`<header class="top">
     <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span>
     <span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
-    <nav class="tabs" aria-label="Screens">${tab("models", "Models")}${tab("run", "Run")}${tab("results", "Results")}</nav>
+    <nav class="tabs" aria-label="Screens">${tab("models", "Models")}${tab("run", "Run")}${tab("results", "Results")}${tab("compare", "Compare")}</nav>
     <span class="right">${project.error ? html`<span class="nofit">A file does not read</span>` :
       n ? html`<span class="nofit" title=${project.problems.join("\n")}>${plural(n, "problem")} found</span>` : html`<span class="fits">✓ Every step fits</span>`}</span>
   </header>`;

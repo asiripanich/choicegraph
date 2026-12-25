@@ -1,0 +1,252 @@
+// What the Compare screen draws and says of its numbers: the mark of each run, a change with its range, an axis, and a
+// filter's expression taken apart and put together again. Nothing here touches the page or the server.
+import { html } from "./vendor/preact-htm.js";
+import { hourName } from "./common.js";
+
+// ---------------------------------------------------------------------- runs
+// Four colours that a colour-blind reader can tell apart, in this order. The fifth to eighth run have them again with
+// another shape, and so on, so no two runs of up to sixteen look the same.
+export const COLORS = ["#1f5fb0", "#d97706", "#8a2f86", "#10a37f"];
+export const BASE = "#5b616e";
+const SHAPES = [
+  html`<circle cx="6" cy="6" r="4.1" />`,
+  html`<rect x="2.2" y="2.2" width="7.6" height="7.6" />`,
+  html`<path d="M6 1.2 10.8 6 6 10.8 1.2 6Z" />`,
+  html`<path d="M6 1.7 10.7 10.1H1.3Z" />`,
+];
+export const colorOf = (slot) => slot < 0 ? BASE : COLORS[slot % COLORS.length];
+const shapeOf = (slot) => SHAPES[Math.floor(slot / COLORS.length) % SHAPES.length];
+
+// the mark of a run: filled for a clear change (and wherever it only names the run), hollow for one that is not
+export function Mark({ slot, hollow, size = 12 }) {
+  if (slot < 0) return html`<span class="cbase" aria-hidden="true"></span>`;
+  const color = colorOf(slot);
+  return html`<svg class="cmark" width=${size} height=${size} viewBox="0 0 12 12" aria-hidden="true">
+    <g fill=${hollow ? "#fff" : color} stroke=${color} stroke-width="2" stroke-linejoin="round">${shapeOf(slot)}</g></svg>`;
+}
+
+// ---------------------------------------------------------------------- numbers
+const MINUS = "\u2212";
+const group = (x, d = 0) => x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+export const whole = (x) => group(Math.round(x));
+
+// a value of a table as people write it: a share in percent, a count whole, any other number to three digits or so
+export function shown(value, kind) {
+  if (value === null || value === undefined) return "none";
+  if (typeof value !== "number") return String(value);
+  if (kind === "share") return `${group(100 * value, 1)}%`.replace("-", MINUS);
+  const a = Math.abs(value);
+  if (kind === "count" || a >= 1000 || value === 0) return whole(value).replace("-", MINUS);
+  return group(value, a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3).replace("-", MINUS);
+}
+
+export function signed(x, d) {
+  const a = Math.abs(x);
+  const digits = d !== undefined ? d : a >= 100 ? 0 : a >= 0.05 || a < 0.005 ? 1 : 2;
+  const said = group(a, digits);
+  return (Number(said.replace(/,/g, "")) === 0 ? "" : x > 0 ? "+" : MINUS) + said;
+}
+
+export const isShare = (panel) => panel.value === "share";
+
+// A row's change in one run, in the unit the page shows it in: points of a share, else percent of what it is a change from.
+// x is null for a change that has no percent (from 0) or that a run does not have.
+export function delta(panel, row, name) {
+  const c = row.changes[name];
+  if (!c || c.change === null || c.change === undefined) return null;
+  const of = isShare(panel) ? 1 : row.values[name] - c.change;
+  const scale = isShare(panel) ? 100 : of ? 100 / Math.abs(of) : null;
+  const ranged = c.low !== null && c.low !== undefined && c.high !== null && c.high !== undefined;
+  const at = (v) => scale === null ? null : v * scale;
+  return {
+    x: c.change === 0 ? 0 : at(c.change), lo: ranged ? at(c.low) : null, hi: ranged ? at(c.high) : null, ranged,
+    clear: !!c.clear, by: c.moved_by || null, unit: isShare(panel) ? " pts" : "%", plain: c.change,
+  };
+}
+
+// what is said of a change: the number, its range, and whether it is clear
+export function words(d, column) {
+  if (!d) return { text: "none", range: "", note: "not in both runs" };
+  const none = column.kind === "study" ? "no range" : column.n === 1 ? "1 seed" : `${column.n} seeds`;
+  if (d.x === null) return { text: `${d.plain > 0 ? "+" : MINUS}${shown(Math.abs(d.plain))}`, range: "from 0", note: d.clear ? "clear" : d.ranged ? "could be chance" : "no range" };
+  return {
+    text: signed(d.x) + d.unit,
+    range: d.ranged && d.lo !== null ? `${signed(d.lo)} to ${signed(d.hi)}` : none,
+    note: d.clear ? "clear" : d.ranged ? "could be chance" : "no range",
+  };
+}
+
+// how far a panel moved, for the order "biggest clear change": points of a share, and a count's change as a share of the
+// whole table, which is comparable; another number's as a share of the table's largest
+export function moved(panel, columns) {
+  if (panel.few) return 0;
+  const rows = panel.alternatives;
+  const base = rows.map((r) => Math.abs(typeof r.values[""] === "number" ? r.values[""] : 0));
+  const whole = isShare(panel) ? 1 : panel.value === "count" || panel.value === "sum" ? base.reduce((a, b) => a + b, 0) : Math.max(...base, 0);
+  return Math.max(0, ...columns.map((c) => panel.biggest[c.name] ? Math.abs(panel.biggest[c.name].change) / (whole || 1) : 0));
+}
+
+// the largest clear change among the columns, as the list of decisions says it; null when none is clear
+export function largest(panel, columns) {
+  if (panel.few) return null;
+  let best = null;
+  for (const c of columns) {
+    const big = panel.biggest[c.name];
+    if (!big || best && Math.abs(best.big.change) >= Math.abs(big.change)) continue;
+    const key = JSON.stringify(big.key);
+    const row = panel.alternatives.find((r) => JSON.stringify(r.key) === key);
+    best = { big, column: c, row };
+  }
+  if (!best || !best.row) return null;
+  const d = delta(panel, best.row, best.column.name);
+  if (!d) return null;
+  return { column: best.column, label: best.row.said, text: d.x === null ? words(d, best.column).text : signed(d.x) + (isShare(panel) ? "" : "%") };
+}
+
+// an axis from lo to hi with round steps: {a, b, ticks, digits}
+export function axis(lo, hi) {
+  const raw = Math.max(hi - lo, 1) / 4;
+  const m = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((k) => k * m).find((s) => s >= raw * 0.999);
+  let a = Math.floor(lo / step + 1e-9) * step;
+  let b = Math.ceil(hi / step - 1e-9) * step;
+  if (a === b) { a = -step; b = step; }
+  const ticks = [];
+  for (let i = 0; a + i * step <= b + step / 1000; i++) { const t = a + i * step; ticks.push(Math.abs(t) < step / 1000 ? 0 : t); }
+  return { a, b, ticks, digits: step < 1 ? 1 : 0 };
+}
+
+// ---------------------------------------------------------------------- rows
+const isHour = (by) => by && by.length === 1 && /^(start|end|depart|first_depart)$/.test(by[0]);
+
+export function rowName(panel, row) {
+  if (isHour(panel.by) && Number.isInteger(row.key[0]) && row.key[0] >= 0 && row.key[0] <= 24) {
+    const h = row.key[0] % 24;
+    return h === 0 || h === 12 ? hourName(h) : `${h % 12} ${h < 12 ? "am" : "pm"}`;
+  }
+  return row.said || row.label || "All";
+}
+
+// whether the rows have an order of their own, such as bins and hours, that a change of place would break
+export const ordered = (panel) => panel.kind === "bins" || panel.alternatives.length <= 30 && panel.alternatives.every((r) => r.key.length === 1 && typeof r.key[0] === "number");
+
+export const empty = (row) => Object.values(row.values).every((v) => !v);
+
+const size = (row) => Math.max(0, ...Object.values(row.changes).map((c) => Math.abs(c.change || 0)));
+
+// the n rows that changed most (by their value when nothing is beside the base), the ordered ones in their own order
+export function most(panel, rows, n) {
+  if (rows.length <= n) return rows;
+  const by = rows.map((r) => ({ r, s: size(r), v: Math.abs(Number(r.values[""]) || 0) }));
+  by.sort((x, y) => y.s - x.s || y.v - x.v);
+  const picked = by.slice(0, n).map((x) => x.r);
+  return ordered(panel) ? rows.filter((r) => picked.includes(r)) : picked;
+}
+
+// ---------------------------------------------------------------------- filters
+// the text at the places where a word of the expression stands outside brackets and quotes
+function pieces(text, word) {
+  const out = [];
+  let depth = 0;
+  let quote = null;
+  let from = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quote) { if (c === "\\") i++; else if (c === quote) quote = null; continue; }
+    if (c === "'" || c === '"') { quote = c; continue; }
+    if ("([".includes(c)) depth++;
+    else if (")]".includes(c)) depth--;
+    else if (!depth && text.startsWith(word, i) && !/[\w.]/.test(text[i - 1] || " ") && !/\w/.test(text[i + word.length] || " ")) {
+      out.push(text.slice(from, i).trim());
+      from = i + word.length;
+      i = from - 1;
+    }
+  }
+  return [...out, text.slice(from).trim()];
+}
+const loose = (text) => pieces(text, "or").length > 1 || pieces(text, "if").length > 1;
+
+const NAME = "([A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*)";
+const NUMBER = "(-?\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?)";
+const VALUE = `(?:${NUMBER}|'(?:[^'\\\\]|\\\\.)*'|"(?:[^"\\\\]|\\\\.)*"|True|False)`;
+const ONE = new RegExp(`^${NAME} *== *(${VALUE})$`);
+const MANY = new RegExp(`^${NAME} +in +\\[ *(${VALUE}(?: *, *${VALUE})*) *\\]$`);
+const SIDE = new RegExp(`^${NAME} *(>=|<=|<|>) *${NUMBER}$`);
+
+function literal(text) {
+  if (text === "True" || text === "False") return text === "True";
+  return /^['"]/.test(text) ? text.slice(1, -1).replace(/\\(.)/g, "$1") : Number(text);
+}
+export function quoted(v) {
+  if (typeof v === "boolean") return v ? "True" : "False";
+  return typeof v === "number" ? String(v) : `'${String(v).replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+}
+
+function clause(text) {
+  const one = ONE.exec(text);
+  if (one) return { text, column: one[1], values: [literal(one[2])] };
+  const many = MANY.exec(text);
+  if (many) return { text, column: many[1], values: many[2].match(new RegExp(VALUE, "g")).map(literal) };
+  const side = SIDE.exec(text);
+  if (side) return { text, column: side[1], [side[2][0] === ">" ? "from" : "to"]: { value: Number(side[3]), same: side[2].length === 2 } };
+  return { text };
+}
+
+// A filter as the chips it is shown as: what `and` joins, with a from and a to on one column as one. A chip has its text, and
+// `column` with `values` or `from` and `to` when the editor can open it again; an expression of another form only its text.
+export function chips(expression) {
+  const text = (expression || "").trim();
+  if (!text) return [];
+  if (loose(text)) return [{ text }];
+  const out = [];
+  for (const c of pieces(text, "and").map(clause)) {
+    const last = out[out.length - 1];
+    if (last && c.column === last.column && last.from && !last.to && c.to) out[out.length - 1] = { ...last, to: c.to, text: `${last.text} and ${c.text}` };
+    else out.push(c);
+  }
+  return out;
+}
+
+export const joined = (list) => list.map((c) => list.length > 1 && loose(c.text) ? `(${c.text})` : c.text).join(" and ");
+
+export const oneOf = (column, values) => values.length === 1 ? `${column} == ${quoted(values[0])}` : `${column} in [${values.map(quoted).join(", ")}]`;
+
+export function between(column, from, to) {
+  return [from !== null && `${column} >= ${from}`, to !== null && `${column} <= ${to}`].filter(Boolean).join(" and ");
+}
+
+// a chip in words; says: a value -> what it means, for the columns whose values are known
+export function chipText(chip, says) {
+  if (chip.values) {
+    const said = chip.values.map((v) => says && says.get(v) || (typeof v === "boolean" ? v ? "Yes" : "No" : String(v)));
+    return said.length > 3 ? `${said.slice(0, 2).join(", ")} and ${said.length - 2} more` : said.length === 3 ? `${said[0]}, ${said[1]} or ${said[2]}` : said.join(" or ");
+  }
+  if (!chip.column) return chip.text;
+  const n = (v) => v.toLocaleString("en-US", { maximumFractionDigits: 6 }).replace("-", MINUS);
+  const { from, to } = chip;
+  if (from && to) return from.value === to.value ? n(from.value) : `${n(from.value)} to ${n(to.value)}`;
+  return from ? `${from.same ? "" : "over "}${n(from.value)}${from.same ? " or more" : ""}` : `${to.same ? "" : "under "}${n(to.value)}${to.same ? " or less" : ""}`;
+}
+
+export const sameFilters = (a, b) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+};
+
+// ---------------------------------------------------------------------- levels
+const LABELS = { persons: "People" };
+export const levelName = (table) => { const t = LABELS[table] || table.replace(/_/g, " "); return t[0].toUpperCase() + t.slice(1); };
+export const rowsOf = (table) => levelName(table).toLowerCase();
+
+// The levels in a line, from households down to the longest way (households, persons, tours, trips), and the other tables.
+export function line(levels) {
+  const under = (t) => levels.filter((l) => l.parent === t);
+  const depth = (t) => 1 + Math.max(0, ...under(t).map((l) => depth(l.table)));
+  const main = [];
+  let at = levels.find((l) => !l.parent);
+  while (at) {
+    main.push(at);
+    at = under(at.table).sort((a, b) => depth(b.table) - depth(a.table) || b.rows - a.rows)[0];
+  }
+  return { main, others: levels.filter((l) => !main.includes(l)) };
+}
