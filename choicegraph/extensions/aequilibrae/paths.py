@@ -294,7 +294,11 @@ class Paths:
             cost, trips = cls
             if trips.shape != (self._net.zones,) * 2:
                 raise ValueError(f"the trips are {trips.shape}, for {self._net.zones} zones")
-            return self._weigh(cost), np.ascontiguousarray(trips, np.float64), self._blocks(trips.any(axis=1))
+            return (
+                self._weigh(cost),
+                np.ascontiguousarray(trips, np.float64),
+                self._blocks(np.asarray(trips.any(axis=1))),
+            )
 
         def solve(job: tuple[int, np.ndarray]) -> tuple[np.ndarray, float]:
             arcs, trips, _ = ready[job[0]]
