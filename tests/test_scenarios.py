@@ -18,7 +18,7 @@ from choicegraph.core.settings.extends import config_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
-from choicegraph.machine.files import discard
+from choicegraph.machine.files import discard, insist
 from choicegraph.skimstore import SkimStore, SkimStoreWriter, store_digest
 from citydata import Ended, copy_city, copy_loop
 
@@ -377,7 +377,7 @@ def test_base_gives_the_run_that_a_scenario_starts_from(loop, capsys):
     assert main(["compare", str(runs / "rest")]) == 0
     assert "rest beside run_0" in capsys.readouterr().out
     (runs / "many").mkdir()
-    at.rename(runs / "many" / "seed_42")
+    insist(lambda: at.rename(runs / "many" / "seed_42"), at)  # the runs above may still have its skims open
     (runs / "many" / "seeds.json").write_text('{"status": "finished", "seeds": [42]}')
     for options, start in [
         ({"households": 30}, "starts from the final road times of runs/many/seed_42 "),

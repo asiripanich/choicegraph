@@ -959,7 +959,7 @@ def test_a_scenario_in_blocks_starts_its_first_loop_and_its_prices_from_the_base
     one, many = (json.loads((runs / name / "run.json").read_text()) for name in ("one", "many"))
     for start in ("warm_start", "warm_prices"):
         assert many[start] == one[start] is not None, start
-    (runs / "base").rename(runs / "first")
+    insist(lambda: (runs / "base").rename(runs / "first"), runs / "base")  # the runs above may have its skims open
     lean = ["--base", "first", "--name", "lean", "--option", "save.state=false"]  # keeps its results only
     assert main(["run", str(project), "--scenario", "dear", *lean, "--blocks", "2", *quiet]) == 0
     whole, results = (

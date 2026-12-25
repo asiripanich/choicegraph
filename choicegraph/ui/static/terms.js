@@ -1,5 +1,5 @@
 // Writing a term: a box for its expression, the names that fit the word at the caret, and what is wrong with it so far.
-import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { useDraft } from "./common.js";
 
 // the names a term can use: coefficients, the data and names the spec uses, then every column it could read
@@ -55,7 +55,7 @@ export function TermEditor({ model, held, title, label, save, close }) {
   const box = useRef(null);
   const setText = (v) => { held.typed = v; setTyped(v); };
   const add = (name, on) => { held.adding = on ? [...adding, name] : adding.filter((n) => n !== name); setAdding(held.adding); };
-  useEffect(() => { if (box.current) { box.current.focus(); box.current.setSelectionRange(text.length, text.length); } }, []);
+  useLayoutEffect(() => { if (box.current) { box.current.focus(); box.current.setSelectionRange(text.length, text.length); } }, []);
   useDraft(text.trim() && text !== held.text ? text : null);
   const word = (text.slice(0, caret).match(/[\w.]+$/) || [""])[0];
   const fits = word.length >= 2 ? vocabulary(model).filter((w) => w !== word && w.toLowerCase().includes(word.toLowerCase())) : [];
