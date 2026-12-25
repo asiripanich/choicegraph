@@ -964,7 +964,9 @@ the MTC region with seed 0 and saved its tables after every step. For each step 
 loaded ActivitySim's tables from just before it, used ActivitySim's own random draw for every
 chooser, and compared each choice. If the specs and the code agree, every choice is the same.
 They are the same in 20 of the 24 steps, including all the location,
-scheduling, tour mode and trip mode choices (logsums within 1e-6).</p>
+scheduling, tour mode and trip mode choices (logsums within 1e-6).
+<a class="reference internal" href="import-activitysim.html#check-that-it-chooses-the-same"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">activitysim</span></code></span></a> makes the same check on your own
+project.</p>
 <p>The check found two real bugs in choicegraph's MTC starter, fixed in
 <a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/437">PR 437</a>: school location computed its
 logsum for the wrong period (3% of school choices moved), and the logsum for at-work
@@ -1012,8 +1014,8 @@ shared:</p>
 school to the other. choicegraph's side is fixed in <a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/438">PR 438</a>:
 on the full region, broken trip chains went from 28,253 to 0, in 393 s instead of 388 s and with the same 15.5 GB
 of own memory. The comparison above was made before the fix and has not been repeated.</p></li>
-<li><p><strong>ActivitySim copies escort trip modes the wrong way.</strong> The driver takes the last child's mode
-and the children keep their own. Walk is 11.79% of trips in ActivitySim and 11.05% in
+<li><p><strong>ActivitySim copies escort trip modes the wrong way.</strong> The driver takes the mode of the last child
+whose trip comes after the driver's in the trips table, and the children keep their own. Walk is 11.79% of trips in ActivitySim and 11.05% in
 choicegraph. Leave out escorted trips and no mode share differs by more than 0.024 points.</p></li>
 <li><p><strong>ActivitySim leaves tour durations out of date after school escorting</strong> (255,638 tours), and its
 stop frequency step reads them.</p></li>

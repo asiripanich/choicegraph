@@ -171,7 +171,7 @@ pre { background: var(--panel); padding: 12px; border-radius: 6px; overflow: aut
     s_activitysim_44[&quot;&lt;b&gt;45. write_tables&lt;/b&gt;&lt;br/&gt;write ActivitySim&#x27;s final tables (households, persons, tours, trips, ...) to the package&#x27;s folder in the run&#x27;s outputs&lt;br/&gt;reads escort_bundles, households, joint_tour_participants, log, persons, tours, trips, vehicles, zones&quot;]
   end
   skims[/&quot;&lt;b&gt;skims&lt;/b&gt;&lt;br/&gt;level of service by origin, destination and period&quot;/]
-  skims --&gt;|DIST@MD, DISTWALK@MD, SOV_TIME@AM, SOV_TIME@MD, WLK_TRN_WLK_IVT@MD, WLK_TRN_WLK_IWAIT@MD, WLK_TRN_WLK_WACC@MD, WLK_TRN_WLK_WAUX@MD, WLK_TRN_WLK_WEGR@MD, WLK_TRN_WLK_XWAIT@MD| e_persons
+  skims --&gt;|DIST@MD, DISTWALK@MD, SOV_TIME@AM, SOV_TIME@MD, SOV_TIME@PM, WLK_TRN_WLK_IVT@MD, WLK_TRN_WLK_IWAIT@MD, WLK_TRN_WLK_WACC@MD, WLK_TRN_WLK_WAUX@MD, WLK_TRN_WLK_WEGR@MD, WLK_TRN_WLK_XWAIT@MD| e_persons
   e_households --&gt;|home_zone_id| e_zones
   e_households --&gt;|child1| e_persons
   e_households --&gt;|child2| e_persons
@@ -494,8 +494,8 @@ pre { background: var(--panel); padding: 12px; border-radius: 6px; overflow: aut
    "detail": [
     "key person_id",
     "attrs: age, PNUM, sex, pemploy, pstudent_input, ptype, free_parking_at_work, cdap_activity, mandatory_tour_frequency, non_mandatory_tour_frequency",
-    "derived: household_income, age_16_to_19, age_16_p, adult, cdap_adult, male, female, has_non_worker, has_retiree, has_preschool_kid, has_driving_kid, has_school_kid, has_full_time, has_part_time, has_university, student_is_employed, nonstudent_to_school, pstudent, is_student, is_gradeschool, is_highschool, is_university, school_segment, is_worker, home_zone_id, value_of_time, distance_to_school, roundtrip_auto_time_to_school, distance_to_work, workplace_in_cbd, work_zone_area_type, roundtrip_auto_time_to_work, walk_time_to_work, work_walk_available, roundtrip_walk_time_to_work, work_transit_available, roundtrip_transit_time_to_work, min_work_walk_transit, work_auto_savings, work_auto_savings_ratio, travel_active, under16_not_at_school, has_preschool_kid_at_home, has_school_kid_at_home, time_home_to_school, work_and_school_and_worker, work_and_school_and_student, num_mand, school_tour_start, school_tour_end, mandatory_tour1_start, mandatory_tour1_end, mandatory_tour2_end, num_work_tours, num_joint_tours_led, num_joint_tours, num_joint_discr, num_joint_maint_shop_eat, num_joint_shop_tours_led, num_joint_eatout_tours_led, num_joint_social_tours_led, num_joint_othdiscr_tours_led, has_mandatory_tour, has_joint_tour, num_non_mand, num_escort_tours, num_eatout_tours, num_shop_tours, num_maint_tours, num_discr_tours, num_social_tours, num_non_escort_tours, num_school_tours, num_indiv_shop_tours, num_indiv_maint_tours, num_indiv_eatout_tours, num_indiv_social_tours",
-    "derived from skims: DIST@MD, DISTWALK@MD, SOV_TIME@AM, SOV_TIME@MD, WLK_TRN_WLK_IVT@MD, WLK_TRN_WLK_IWAIT@MD, WLK_TRN_WLK_WACC@MD, WLK_TRN_WLK_WAUX@MD, WLK_TRN_WLK_WEGR@MD, WLK_TRN_WLK_XWAIT@MD"
+    "derived: household_income, age_16_to_19, age_16_p, adult, cdap_adult, male, female, has_non_worker, has_retiree, has_preschool_kid, has_driving_kid, has_school_kid, has_full_time, has_part_time, has_university, student_is_employed, nonstudent_to_school, pstudent, is_student, is_gradeschool, is_highschool, is_university, school_segment, is_worker, home_zone_id, value_of_time, distance_to_school, roundtrip_auto_time_to_school, distance_to_work, workplace_in_cbd, work_zone_area_type, roundtrip_auto_time_to_work, walk_time_to_work, work_walk_available, roundtrip_walk_time_to_work, work_transit_available, roundtrip_transit_time_to_work, min_work_walk_transit, work_auto_savings, work_auto_savings_ratio, travel_active, under16_not_at_school, has_preschool_kid_at_home, has_school_kid_at_home, time_home_to_school, time_home_to_school_pm, work_and_school_and_worker, work_and_school_and_student, num_mand, school_tour_start, school_tour_end, mandatory_tour1_start, mandatory_tour1_end, mandatory_tour2_end, num_work_tours, num_joint_tours_led, num_joint_tours, num_joint_discr, num_joint_maint_shop_eat, num_joint_shop_tours_led, num_joint_eatout_tours_led, num_joint_social_tours_led, num_joint_othdiscr_tours_led, has_mandatory_tour, has_joint_tour, num_non_mand, num_escort_tours, num_eatout_tours, num_shop_tours, num_maint_tours, num_discr_tours, num_social_tours, num_non_escort_tours, num_school_tours, num_indiv_shop_tours, num_indiv_maint_tours, num_indiv_eatout_tours, num_indiv_social_tours",
+    "derived from skims: DIST@MD, DISTWALK@MD, SOV_TIME@AM, SOV_TIME@MD, SOV_TIME@PM, WLK_TRN_WLK_IVT@MD, WLK_TRN_WLK_IWAIT@MD, WLK_TRN_WLK_WACC@MD, WLK_TRN_WLK_WAUX@MD, WLK_TRN_WLK_WEGR@MD, WLK_TRN_WLK_XWAIT@MD"
    ],
    "stage": null,
    "writes": [],
@@ -1863,7 +1863,7 @@ pre { background: var(--panel); padding: 12px; border-radius: 6px; overflow: aut
    "src": "skims",
    "dst": "e:persons",
    "kind": "skims",
-   "label": "DIST@MD, DISTWALK@MD, SOV_TIME@AM, SOV_TIME@MD, WLK_TRN_WLK_IVT@MD, WLK_TRN_WLK_IWAIT@MD, WLK_TRN_WLK_WACC@MD, WLK_TRN_WLK_WAUX@MD, WLK_TRN_WLK_WEGR@MD, WLK_TRN_WLK_XWAIT@MD",
+   "label": "DIST@MD, DISTWALK@MD, SOV_TIME@AM, SOV_TIME@MD, SOV_TIME@PM, WLK_TRN_WLK_IVT@MD, WLK_TRN_WLK_IWAIT@MD, WLK_TRN_WLK_WACC@MD, WLK_TRN_WLK_WAUX@MD, WLK_TRN_WLK_WEGR@MD, WLK_TRN_WLK_XWAIT@MD",
    "dashed": false
   },
   {

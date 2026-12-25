@@ -480,8 +480,9 @@ Returns seconds taken.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.skimstore.SkimStore.release">
 <span class="sig-name descname"><span class="pre">release</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore.release"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore.release" title="Link to this definition">¶</a></dt>
-<dd><p>Drop the matrices and close the map, for a skim version whose files are about to be deleted: a matrix asked
-for afterwards is an error that says so. One still held elsewhere keeps the map open until it is let go.</p>
+<dd><p>Drop the matrices and close the map, for a store whose files are about to be moved or deleted: a matrix asked
+for afterwards is an error that says so, unless they are still there. One still held elsewhere keeps the map open
+until it is let go.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>None</p>

@@ -344,6 +344,12 @@
 
 <span class="k">class</span><span class="w"> </span><span class="nc">TeamError</span><span class="p">(</span><span class="n">ChoicegraphError</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""A phase or block of a run in blocks stopped for a reason other than an error the run would give in one piece."""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">not_imported</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What a file with not_imported: says: the rows that `choicegraph import activitysim` left to write by hand."""</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">rows</span><span class="p">[:</span><span class="mi">3</span><span class="p">])</span> <span class="o">+</span> <span class="p">(</span><span class="s2">"; ..."</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">3</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="n">rows</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"the ActivitySim import could not convert </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2"> (import_report.md lists every row)"</span>
 </pre></div>
         </article>
       </div>

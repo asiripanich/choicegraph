@@ -390,39 +390,43 @@ data), <code class="docutils literal notranslate"><span class="pre">run</span></
 <td><p>saved runs</p></td>
 <td><p>puts the results of scenarios beside their base run's</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#estimate"><code class="docutils literal notranslate"><span class="pre">estimate</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#compare-activitysim"><code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">activitysim</span></code></a></p></td>
+<td><p>a finished ActivitySim run</p></td>
+<td><p>lists the choices that differ from ActivitySim's, model by model</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#estimate"><code class="docutils literal notranslate"><span class="pre">estimate</span></code></a></p></td>
 <td><p>a survey project</p></td>
 <td><p>experimental: fits the models' coefficients to what its people chose</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#trace"><code class="docutils literal notranslate"><span class="pre">trace</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#trace"><code class="docutils literal notranslate"><span class="pre">trace</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>says where a column comes from and which steps use it</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>builds the kernels the project's models need, so that runs start warm</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
 <td><p>a saved run</p></td>
 <td><p>says why choosers chose what they chose</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></a></p></td>
 <td><p>one spec and its CSV</p></td>
 <td><p>prints coefficients by key and alternative</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#spec-show"><code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#spec-show"><code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code></a></p></td>
 <td><p>one spec</p></td>
 <td><p>prints the joined terms and attributes</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#tables"><code class="docutils literal notranslate"><span class="pre">tables</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#tables"><code class="docutils literal notranslate"><span class="pre">tables</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>describes every table: its columns, units, ranges, codes and links</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#schema"><code class="docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#schema"><code class="docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
 <td><p>nothing</p></td>
 <td><p>writes JSON Schemas so editors check and complete the YAML</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#skills"><code class="docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#skills"><code class="docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
 <td><p>nothing</p></td>
 <td><p>puts the agent skills choicegraph ships into a folder an AI agent reads</p></td>
 </tr>
@@ -493,7 +497,7 @@ data), <code class="docutils literal notranslate"><span class="pre">run</span></
 <td><p>did what it was asked</p></td>
 </tr>
 <tr class="row-odd"><td><p>1</p></td>
-<td><p>started a run that failed, or checked something and found a problem (<code class="docutils literal notranslate"><span class="pre">lint</span></code>), a stale step (<code class="docutils literal notranslate"><span class="pre">status</span></code>) or a kernel that does not compile (<code class="docutils literal notranslate"><span class="pre">compile</span></code>)</p></td>
+<td><p>started a run that failed, or checked something and found a problem (<code class="docutils literal notranslate"><span class="pre">lint</span></code>), a stale step (<code class="docutils literal notranslate"><span class="pre">status</span></code>), a kernel that does not compile (<code class="docutils literal notranslate"><span class="pre">compile</span></code>) or something to look into in an import (<code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">activitysim</span></code>)</p></td>
 </tr>
 <tr class="row-even"><td><p>2</p></td>
 <td><p>was refused, and nothing was done: a misspelt name or flag, options that do not go together, a project with lint problems</p></td>
@@ -669,6 +673,27 @@ Households that either run skipped are left out of both. It loads no model; it e
 missing or did not finish, and when the runs are of different household samples or seeds (<code class="docutils literal notranslate"><span class="pre">--anyway</span></code> compares
 those too). A <code class="docutils literal notranslate"><span class="pre">note:</span></code> line names each other thing the runs were told differently, such as an option, a file edited
 between the two runs that the scenario does not change itself, or another version of choicegraph.</p>
+</section>
+<section id="compare-activitysim">
+<h2>compare activitysim<a class="headerlink" href="#compare-activitysim" title="Link to this heading">¶</a></h2>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>activitysim<span class="w"> </span>ASIM_OUTPUT<span class="w"> </span>OUT_DIR
+<span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>activitysim<span class="w"> </span>ASIM_OUTPUT<span class="w"> </span>OUT_DIR<span class="w"> </span>--model<span class="w"> </span>stop_frequency
+</pre></div>
+</div>
+<p>Holds a project against a finished ActivitySim 1.6 run. It runs each model of the project from ActivitySim's own tables,
+as they stood just before ActivitySim ran that model, with the random numbers ActivitySim drew, and lists every choice
+and every column that differs. <code class="docutils literal notranslate"><span class="pre">ASIM_OUTPUT</span></code> is the run's output folder and <code class="docutils literal notranslate"><span class="pre">OUT_DIR</span></code> the project (left out, the one of
+this folder). <code class="docutils literal notranslate"><span class="pre">--model</span></code> compares that model alone and prints the utilities of the first choices that differ;
+<code class="docutils literal notranslate"><span class="pre">--base-seed</span></code> is the run's <code class="docutils literal notranslate"><span class="pre">rng_base_seed</span></code>, if it had one.</p>
+<p>The differences go to <code class="docutils literal notranslate"><span class="pre">differences.csv</span></code> and <code class="docutils literal notranslate"><span class="pre">columns.csv</span></code> in <code class="docutils literal notranslate"><span class="pre">compare-activitysim/</span></code>, or in the folder of <code class="docutils literal notranslate"><span class="pre">--out</span></code>. The
+command ends with 0 only when nothing is left for you to look into: all that was compared is the same, but for rounding and
+faults of ActivitySim's own, which the report counts and names. It ends with 1 for any other difference, for a choice that
+others had to make, for a model that the project lacks or that could not run, for a step of your own that changes what
+ActivitySim's models left or what a compared model reads, and for steps in another order. It ends with 2 when the two cannot
+be compared. The first lines say how many models were not compared, and the end of the report says why, and what is not
+known of a run without its <code class="docutils literal notranslate"><span class="pre">activitysim.log</span></code>: a 0 says nothing of those.
+<a class="reference internal" href="import-activitysim.html#check-that-it-chooses-the-same"><span class="std std-ref">Check that it chooses the same</span></a> says how to run ActivitySim for
+it, how to find a difference's cause, and what it does not compare.</p>
 </section>
 <section id="estimate">
 <h2>estimate<a class="headerlink" href="#estimate" title="Link to this heading">¶</a></h2>
@@ -1127,10 +1152,10 @@ with how far demand moved.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">memory</span></code> is the run's own. It leaves out the parts of files that are in memory, which are
 mostly <a class="reference internal" href="skims.html"><span class="std std-doc">skims</span></a> that runs on one machine share, so it is close to what each
 further run adds.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">peak</span></code> is the most the run has held so far. It counts those files.</p></li>
-<li><p>Both are shown on macOS and Linux. On macOS, <code class="docutils literal notranslate"><span class="pre">memory</span></code> and <code class="docutils literal notranslate"><span class="pre">peak</span></code> can be several times too
-high, because the system keeps memory that the run has freed and still counts it. Start
-the run with <code class="docutils literal notranslate"><span class="pre">MallocLargeCache=0</span></code> in front to see what it really uses.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">peak</span></code> is the most that <code class="docutils literal notranslate"><span class="pre">memory</span></code> has been so far, also between two rows.</p></li>
+<li><p>On Windows both are the memory the run has asked for (&quot;Commit size&quot; in Task Manager), which is more than it
+uses. On macOS both can be several times too high, because the system keeps memory that the run has freed and
+still counts it. Start the run with <code class="docutils literal notranslate"><span class="pre">MallocLargeCache=0</span></code> in front to see what it really uses.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">steps.csv</span></code> also has <code class="docutils literal notranslate"><span class="pre">kernel_pairs</span></code> and <code class="docutils literal notranslate"><span class="pre">numpy_pairs</span></code>, the rows each engine computed (NumPy
 computes utilities for steps under 4,096 pairs on purpose), and <code class="docutils literal notranslate"><span class="pre">kernel_note</span></code>, why a kernel was refused,
 as <code class="docutils literal notranslate"><span class="pre">model:</span> <span class="pre">reason</span></code>. <code class="docutils literal notranslate"><span class="pre">numpy</span></code> with a note means a model fell back; without a note, it was
@@ -1530,6 +1555,7 @@ again after an upgrade. <code class="docutils literal notranslate"><span class="
 <li><a class="reference internal" href="#copy">copy</a></li>
 <li><a class="reference internal" href="#import">import</a></li>
 <li><a class="reference internal" href="#compare">compare</a></li>
+<li><a class="reference internal" href="#compare-activitysim">compare activitysim</a></li>
 <li><a class="reference internal" href="#estimate">estimate</a></li>
 <li><a class="reference internal" href="#list">list</a><ul>
 <li><a class="reference internal" href="#finding-the-project-and-the-run">Finding the project and the run</a></li>

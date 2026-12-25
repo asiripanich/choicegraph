@@ -416,9 +416,16 @@ the zone would get on average, with no random draws.</p></li>
 <code class="docutils literal notranslate"><span class="pre">damping</span> <span class="pre">×</span> <span class="pre">ln(target</span> <span class="pre">/</span> <span class="pre">demand)</span></code>. With <code class="docutils literal notranslate"><span class="pre">balance:</span> <span class="pre">match</span></code> the target is the zone's
 share of the segment's choosers (the supply scaled to the number choosing); with
 <code class="docutils literal notranslate"><span class="pre">balance:</span> <span class="pre">ceiling</span></code> the target is the supply as written, and only a zone over it
-gets a price. Segments that share a supply share the target and the price.</p></li>
+gets a price. Segments that share a supply share the target and the price. Only the
+choosers who can take a zone count for it: no price brings a chooser to a zone that is
+unavailable to them, or that a utility such as -999 rules out (50 or more below their
+best zone). The supply of a zone that no chooser can take is left out of the scaling, as
+nobody can fill it.</p></li>
 <li><p>It repeats 2 and 3 on the held utilities until every zone is within <code class="docutils literal notranslate"><span class="pre">tolerance</span></code> of
-its target, then runs the model once with the prices and makes the choices.</p></li>
+its target, then runs the model once with the prices and makes the choices. No prices
+fit a zone whose target is more than all who can take it, nor <code class="docutils literal notranslate"><span class="pre">balance:</span> <span class="pre">ceiling</span></code> with less
+supply than choosers. It then stops at the nearest that prices come to, and warns: that zone
+gets all who can take it, or every zone is over its supply by the same share.</p></li>
 </ol>
 <p>Because the rounds use probabilities, not draws, the prices don't move with the random
 seed (without a sample), and a round costs some arithmetic, not a model run. On the MTC
@@ -448,7 +455,7 @@ daysim counts simulated choices and ActivitySim reruns the model each round.</p>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">max_iterations</span></code></p></td>
 <td><p>200</p></td>
-<td><p>the most rounds; the step warns if it stops short of the tolerance</p></td>
+<td><p>the most rounds; the step warns if it ends short of the tolerance</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">damping</span></code></p></td>
 <td><p>1.0</p></td>
@@ -484,10 +491,11 @@ again. It needs micro mode, and it is what the MTC and SANDAG examples use.</p><
 <h2>Results and saved prices<a class="headerlink" href="#results-and-saved-prices" title="Link to this heading">¶</a></h2>
 <p>Every method gives the step's result a <code class="docutils literal notranslate"><span class="pre">shadow</span></code> table with one row per segment and zone:
 <code class="docutils literal notranslate"><span class="pre">segment</span></code>, <code class="docutils literal notranslate"><span class="pre">zone</span></code>, <code class="docutils literal notranslate"><span class="pre">method</span></code>, <code class="docutils literal notranslate"><span class="pre">target</span></code>, <code class="docutils literal notranslate"><span class="pre">modelled</span></code>, <code class="docutils literal notranslate"><span class="pre">value</span></code> (the price), <code class="docutils literal notranslate"><span class="pre">iterations</span></code> and
-<code class="docutils literal notranslate"><span class="pre">converged</span></code>. A saved run keeps it in <code class="docutils literal notranslate"><span class="pre">state/shadow_prices/&lt;model&gt;.parquet</span></code>, and a later
-call of the model adds the saved prices as its <code class="docutils literal notranslate"><span class="pre">shadow_price</span></code> term. Each round's fit goes
-to the run log as <code class="docutils literal notranslate"><span class="pre">log.shadow_rounds</span></code> (<code class="docutils literal notranslate"><span class="pre">zones_off</span></code>, <code class="docutils literal notranslate"><span class="pre">worst_gap</span></code>, <code class="docutils literal notranslate"><span class="pre">converged</span></code> by round), so
-you can see whether the prices settled or ran out of rounds. To check the fit of segments
+<code class="docutils literal notranslate"><span class="pre">converged</span></code> (for <code class="docutils literal notranslate"><span class="pre">expected</span></code>, whether every zone that some chooser can take came within the
+tolerance of its target). A saved run keeps it in <code class="docutils literal notranslate"><span class="pre">state/shadow_prices/&lt;model&gt;.parquet</span></code>, and
+a later call of the model adds the saved prices as its <code class="docutils literal notranslate"><span class="pre">shadow_price</span></code> term. Each round's fit
+goes to the run log as <code class="docutils literal notranslate"><span class="pre">log.shadow_rounds</span></code> (<code class="docutils literal notranslate"><span class="pre">zones_off</span></code>, <code class="docutils literal notranslate"><span class="pre">worst_gap</span></code>, <code class="docutils literal notranslate"><span class="pre">converged</span></code> by round),
+so you can see whether the prices settled or ran out of rounds. To check the fit of segments
 that share a supply, add up their <code class="docutils literal notranslate"><span class="pre">modelled</span></code> first: one segment alone is not held to a target.</p>
 <p>The expected, ctramp and daysim methods start from prices already found: inside a
 <a class="reference internal" href="loops.html"><span class="std std-doc">loop</span></a> from the iteration before, else from an earlier run named with
@@ -502,7 +510,8 @@ before.</p>
 <p>A model that chooses among the rows of another entity (<code class="docutils literal notranslate"><span class="pre">alternatives:</span> <span class="pre">zones[...]</span></code>,
 households choosing dwellings, firms choosing sites) takes the same <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code>
 block and the expected method, with <code class="docutils literal notranslate"><span class="pre">balance:</span> <span class="pre">match</span></code> or <code class="docutils literal notranslate"><span class="pre">balance:</span> <span class="pre">ceiling</span></code>. It has one method, so the
-block needs no <code class="docutils literal notranslate"><span class="pre">method:</span></code>.</p>
+block needs no <code class="docutils literal notranslate"><span class="pre">method:</span></code>. With <code class="docutils literal notranslate"><span class="pre">ceiling</span></code> the step stops when the choosers need more than the supply
+of the alternatives they can take, as no prices can fit that.</p>
 </section>
 </section>
 

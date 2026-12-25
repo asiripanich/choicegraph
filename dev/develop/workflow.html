@@ -396,7 +396,8 @@ tiers.</p>
 </details>
 <details>
 <summary>CI</summary>
-<p>GitHub Actions runs on GitHub's own <code class="docutils literal notranslate"><span class="pre">ubuntu-latest</span></code> runners: lint and the tests on Python 3.11 for every pull request, and the tests on 3.11, 3.12, 3.13 and 3.14 on <code class="docutils literal notranslate"><span class="pre">main</span></code>.
+<p>GitHub Actions runs on GitHub's own runners: lint and the tests on Python 3.11 for every pull request, and the tests on 3.11, 3.12, 3.13 and 3.14 on <code class="docutils literal notranslate"><span class="pre">main</span></code>.
+The tests run on Linux, Windows and macOS each time (<code class="docutils literal notranslate"><span class="pre">ubuntu-latest</span></code>, <code class="docutils literal notranslate"><span class="pre">windows-latest</span></code> and <code class="docutils literal notranslate"><span class="pre">macos-latest</span></code>), side by side.
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
 Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
 <code class="docutils literal notranslate"><span class="pre">scripts/container_checks.sh</span></code> runs the same lint and test jobs on your own machine.</p>

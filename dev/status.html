@@ -342,6 +342,10 @@ run side by side on one machine when they fit in memory. The whole region with t
 <li><p><strong>ActivitySim models.</strong> Every ActivitySim 1.6 step of prototype_mtc. On its 5,000 households, 336 of 377
 summaries are within two standard errors of ActivitySim's over 40 seeds
 (<a class="reference internal" href="performance.html#parity-with-activitysim"><span class="std std-ref">parity</span></a>).</p></li>
+<li><p><strong>A check against your own ActivitySim run.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">activitysim</span></code> lists every choice and column of a
+project that differs from a finished ActivitySim run's, model by model
+(<a class="reference internal" href="import-activitysim.html#check-that-it-chooses-the-same"><span class="std std-ref">how</span></a>). It does not compare location models with shadow
+prices, or destinations sampled among two-zone small zones.</p></li>
 <li><p><strong>SANDAG ABM3.</strong> Every resident model through parking location, ActivitySim's final tables and ABM3's trip
 matrices (it has no summarize step).</p></li>
 <li><p><strong>Compiled kernels.</strong> The MTC starter's larger models compute their utilities in 29 Numba kernels, and NumPy
@@ -385,8 +389,9 @@ again with new coefficients.</p></li>
 <li><p><strong>Choosers with no alternative, or blank utilities.</strong> The run stops and names the clause or the term.
 <code class="docutils literal notranslate"><span class="pre">skip_failed_households</span></code> is opt-in.</p></li>
 <li><p><strong>Import ActivitySim configs.</strong> <a class="reference internal" href="import-activitysim.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span></code></span></a> converts every spec and
-preprocessor row of ActivitySim 1.6's prototype_mtc, prototype_arc, prototype_mwcog and placeholder_psrc (two
-zones). MTC and PSRC run every step as imported, ARC and MWCOG after two edits each that the report names
+preprocessor row of six ActivitySim 1.6 examples: prototype_mtc, prototype_mtc_extended, prototype_arc,
+prototype_mwcog, and placeholder_psrc and production_semcog (two zones). Each project runs every step as
+imported, SEMCOG's without its four university models
 (<a class="reference internal" href="import-activitysim.html#which-activitysim-examples-import"><span class="std std-ref">which examples import</span></a>).</p></li>
 <li><p><strong>Targets.</strong> The values a <a class="reference internal" href="models/summaries.html#targets"><span class="std std-ref">summary</span></a> should have. Every run says how many are
 inside their tolerance.</p></li>
@@ -395,6 +400,9 @@ until the targets are met, and keeps the result as a scenario. No calibration to
 yet.</p></li>
 <li><p><strong>Unavailable alternatives.</strong> <code class="docutils literal notranslate"><span class="pre">availability:</span></code> skips an alternative (no utilities, no skim reads). The shipped
 specs use it in place of -999 terms, and <code class="docutils literal notranslate"><span class="pre">lint</span></code> notes coefficients at or below -999.</p></li>
+<li><p><strong>Linux, macOS and Windows.</strong> Every change is tested on all three, with every model of the MTC starter, runs in blocks
+and the road assignment. On ActivitySim's 5,000 example households a run on Windows chooses the same as on Linux.
+<a class="reference internal" href="install.html#on-windows"><span class="std std-ref">What differs on Windows</span></a>.</p></li>
 </ul>
 </section>
 <section id="experimental">
@@ -412,12 +420,10 @@ run made; no real survey has been fitted.</p></li>
 <section id="not-yet">
 <h2>Not yet<a class="headerlink" href="#not-yet" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>A whole region on Windows.</strong> The largest run there had 5,000 households.</p></li>
 <li><p><strong>The rest of the ActivitySim import.</strong></p>
 <ul>
-<li><p>prototype_mtc_extended: school escorting and disaggregate accessibility run here, but the import does not add
-them, and 59 rows of vehicle type, vehicle allocation, mode choice and scheduling are not converted.</p></li>
-<li><p>production_semcog: 6 rows are not converted, and its data needs edits before a run. Its four university models
-are left out on purpose.</p></li>
+<li><p>production_semcog's four university models are left out on purpose.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">recode_columns</span></code> is not applied: zone ids are read as they are in the file.</p></li>
 <li><p>Three-zone transit (TVPB) and models in a region's own Python are not imported.</p></li>
 </ul>

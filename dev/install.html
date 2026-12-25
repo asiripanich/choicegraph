@@ -330,7 +330,8 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="install">
 <h1>Install<a class="headerlink" href="#install" title="Link to this heading">¶</a></h1>
-<p>choicegraph needs Python 3.11 or newer (it is tested on 3.11 to 3.14). It depends on Polars, NumPy, Numba, PyYAML,
+<p>choicegraph runs on Linux, macOS and <a class="reference internal" href="#on-windows">Windows</a>, and needs Python 3.11 or newer (it is tested on 3.11 to
+3.14). It depends on Polars, NumPy, Numba, PyYAML,
 h5py and Rich, and it doesn't use pandas.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>pip<span class="w"> </span>install<span class="w"> </span>choicegraph
 <span class="gp">$ </span>choicegraph<span class="w"> </span>--help
@@ -347,6 +348,63 @@ h5py and Rich, and it doesn't use pandas.</p>
 <p>AequilibraE has no macOS wheels, so on a Mac it is compiled while installing: first run
 <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">libomp</span></code> (<a class="reference internal" href="extensions/aequilibrae.html"><span class="std std-doc">details</span></a>).</p>
 </section>
+<section id="on-windows">
+<h2>On Windows<a class="headerlink" href="#on-windows" title="Link to this heading">¶</a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">choicegraph</span></code> commands of these docs are the same in PowerShell, and a run chooses the same as on Linux with the same
+seed.</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 216" role="img" aria-label="The same project and seed run on Linux and on Windows. Both make the same 162,238 choices for 5,000 households. The run holds more memory on Windows: 0.78 GB against 0.37 GB in one process, and 1.8 GB against 1.2 GB in four blocks at once.">
+  <defs><marker id="cg-wihead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="10" y="70" width="170" height="70" rx="10"/>
+  <text class="cg-name" x="24" y="98">one project, one seed</text>
+  <text class="cg-sub" x="24" y="120">5,000 households</text>
+  <rect class="cg-cmd" x="230" y="24" width="130" height="58" rx="10"/>
+  <text class="cg-name" x="295" y="59" text-anchor="middle">Linux</text>
+  <rect class="cg-cmd" x="230" y="126" width="130" height="58" rx="10"/>
+  <text class="cg-name" x="295" y="161" text-anchor="middle">Windows</text>
+  <path class="cg-arrow" d="M180,95 C206,95 204,53 228,53" marker-end="url(#cg-wihead)"/>
+  <path class="cg-arrow" d="M180,115 C206,115 204,155 228,155" marker-end="url(#cg-wihead)"/>
+  <path class="cg-arrow" d="M360,53 C386,53 384,92 408,92" marker-end="url(#cg-wihead)"/>
+  <path class="cg-arrow" d="M360,155 C386,155 384,116 408,116" marker-end="url(#cg-wihead)"/>
+  <rect class="cg-box" x="410" y="70" width="150" height="70" rx="10"/>
+  <text class="cg-name" x="424" y="98">the same choices</text>
+  <text class="cg-sub" x="424" y="120">162,238 of 162,238</text>
+  <text class="cg-sub cg-strong" x="600" y="20">most memory held, GB</text>
+  <text class="cg-sub" x="600" y="46">one process</text>
+  <text class="cg-sub" x="600" y="67">Linux</text>
+  <rect class="cg-q-far" x="656" y="55" width="35" height="16" rx="3"/>
+  <text class="cg-sub" x="697" y="67">0.37</text>
+  <text class="cg-sub" x="600" y="89">Windows</text>
+  <rect class="cg-c1" x="656" y="77" width="74" height="16" rx="3"/>
+  <text class="cg-sub" x="736" y="89">0.78</text>
+  <text class="cg-sub" x="600" y="130">four blocks at once</text>
+  <text class="cg-sub" x="600" y="151">Linux</text>
+  <rect class="cg-q-far" x="656" y="139" width="114" height="16" rx="3"/>
+  <text class="cg-sub" x="776" y="151">1.2</text>
+  <text class="cg-sub" x="600" y="173">Windows</text>
+  <rect class="cg-c1" x="656" y="161" width="171" height="16" rx="3"/>
+  <text class="cg-sub" x="833" y="173">1.8</text>
+  <text class="cg-sub" x="10" y="208">The MTC starter, run once on each.</text>
+</svg>
+</div>
+<p>In the older Windows PowerShell 5.1, write <code class="docutils literal notranslate"><span class="pre">curl.exe</span></code> where the docs say <code class="docutils literal notranslate"><span class="pre">curl</span></code>. A few lines are for a Unix shell and
+do not work in PowerShell: the downloads of the <a class="reference internal" href="examples.html"><span class="std std-doc">examples</span></a> (<code class="docutils literal notranslate"><span class="pre">B=...</span></code>, <code class="docutils literal notranslate"><span class="pre">(cd</span> <span class="pre">...</span> <span class="pre">&amp;&amp;</span> <span class="pre">...)</span></code>) and a command with a
+setting in front of it (<code class="docutils literal notranslate"><span class="pre">NAME=value</span> <span class="pre">choicegraph</span> <span class="pre">run</span></code>). Use Git Bash for those, which comes with Git for Windows. Four
+things differ:</p>
+<ul class="simple">
+<li><p><strong>Close a run before you run it again.</strong> Windows does not move a file that a program has open. When a notebook or a
+spreadsheet has a file of <code class="docutils literal notranslate"><span class="pre">runs/base</span></code> open, the next run of that name stops before it starts and says so. Close the
+file, or give the new run another <code class="docutils literal notranslate"><span class="pre">--name</span></code>.</p></li>
+<li><p><strong>Keep a project's path short.</strong> Windows takes paths of about 250 characters, and a run of the MTC starter adds about 95 to
+the path of the project. A longer one stops the run with a message. An administrator can turn on
+<a class="reference external" href="https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation">long paths</a>, and then they work.</p></li>
+<li><p><strong>A run holds more memory.</strong> The MTC starter on 5,000 households peaked at 0.78 GB, and at 0.37 GB on Linux; four
+blocks at once took 1.8 GB, and 1.2 GB on Linux. A <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">memory budget</span></a> is worked out from what
+Windows has free, but its estimates were measured on Linux. The largest run tried on Windows has these 5,000 households.</p></li>
+<li><p><strong>At most 60 blocks at once</strong> on Python 3.11 and 3.12: a larger <code class="docutils literal notranslate"><span class="pre">--workers</span></code> is cut to 60 with a note. Newer ones have no
+such limit.</p></li>
+</ul>
+</section>
 <section id="make-a-project">
 <h2>Make a project<a class="headerlink" href="#make-a-project" title="Link to this heading">¶</a></h2>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>new<span class="w"> </span>myregion<span class="w"> </span>--from<span class="w"> </span>mtc
@@ -361,7 +419,8 @@ walks through the whole run.</p>
 the mode choice of a large region). The compiled code is cached on disk for later runs, in
 one folder for all of choicegraph's kernels: <code class="docutils literal notranslate"><span class="pre">~/.cache/choicegraph</span></code>, or the folder
 <code class="docutils literal notranslate"><span class="pre">CHOICEGRAPH_CACHE</span></code> names. Only you can use the folder: it is made with mode 0700, and
-choicegraph refuses one that belongs to another user.</p>
+choicegraph refuses one that belongs to another user. Windows has no such mode: there the folder is private because it
+is in your user folder, so set <code class="docutils literal notranslate"><span class="pre">CHOICEGRAPH_CACHE</span></code> only to a folder that nobody else can write to.</p>
 <details>
 <summary>More on the cache</summary>
 <p>The cache holds the hand-written kernels and the ones choicegraph writes from a spec for a
@@ -457,6 +516,7 @@ installs the locked versions and the development tools. The
             <ul>
 <li><a class="reference internal" href="#">Install</a><ul>
 <li><a class="reference internal" href="#road-assignment">Road assignment</a></li>
+<li><a class="reference internal" href="#on-windows">On Windows</a></li>
 <li><a class="reference internal" href="#make-a-project">Make a project</a></li>
 <li><a class="reference internal" href="#compiled-kernels">Compiled kernels</a></li>
 <li><a class="reference internal" href="#from-a-clone">From a clone</a></li>

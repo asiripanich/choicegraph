@@ -1404,41 +1404,35 @@ differ only by segment and zone; a segment with no chooser gets zeros.</p>
 </ul>
 </dd>
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.rng.RandomStreams.apart">
+<span class="sig-name descname"><span class="pre">apart</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">suffix</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/rng.html#RandomStreams.apart"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.rng.RandomStreams.apart" title="Link to this definition">¶</a></dt>
+<dd><p>The same streams with other draws: <cite>suffix</cite> ends their names.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>suffix</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#choicegraph.rng.RandomStreams" title="choicegraph.rng.RandomStreams"><em>RandomStreams</em></a></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="choicegraph.shadow.ShadowPrices">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.shadow.</span></span><span class="sig-name descname"><span class="pre">ShadowPrices</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">zone_ids</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'np.ndarray'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">segments</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'tuple[str,</span> <span class="pre">...]'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'np.ndarray'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">in_sample</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'bool'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/shadow.html#ShadowPrices"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.shadow.ShadowPrices" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.shadow.</span></span><span class="sig-name descname"><span class="pre">ShadowPrices</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">zone_ids</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'np.ndarray'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">segments</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'tuple[str,</span> <span class="pre">...]'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'np.ndarray'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">expected</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'bool'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/shadow.html#ShadowPrices"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.shadow.ShadowPrices" title="Link to this definition">¶</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>zone_ids</strong> (<em>ndarray</em>)</p></li>
 <li><p><strong>segments</strong> (<em>tuple</em><em>[</em><em>str</em><em>, </em><em>...</em><em>]</em>)</p></li>
 <li><p><strong>values</strong> (<em>ndarray</em>)</p></li>
-<li><p><strong>in_sample</strong> (<em>bool</em>)</p></li>
+<li><p><strong>expected</strong> (<em>bool</em>)</p></li>
 </ul>
 </dd>
 </dl>
-<dl class="py method">
-<dt class="sig sig-object py" id="choicegraph.shadow.ShadowPrices.update">
-<span class="sig-name descname"><span class="pre">update</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">modelled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">targets</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">damping</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/shadow.html#ShadowPrices.update"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.shadow.ShadowPrices.update" title="Link to this definition">¶</a></dt>
-<dd><p>sp += damping * ln(T / A). Zero-target zones stay unavailable; a zone
-with a target but no modelled attractions keeps its price (it cannot be
-reached, and no constant will change that).</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>modelled</strong> (<em>ndarray</em>)</p></li>
-<li><p><strong>targets</strong> (<em>ndarray</em>)</p></li>
-<li><p><strong>damping</strong> (<em>float</em>)</p></li>
-</ul>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#choicegraph.shadow.ShadowPrices" title="choicegraph.shadow.ShadowPrices"><em>ShadowPrices</em></a></p>
-</dd>
-</dl>
-</dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.shadow.ShadowPrices.segment_codes">
 <span class="sig-name descname"><span class="pre">segment_codes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">labels</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/shadow.html#ShadowPrices.segment_codes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.shadow.ShadowPrices.segment_codes" title="Link to this definition">¶</a></dt>
@@ -1593,9 +1587,11 @@ reached, and no constant will change that).</p>
 <li><a class="reference internal" href="#choicegraph.evaluator.Evaluator.shadow_supply_rows"><code class="docutils literal notranslate"><span class="pre">Evaluator.shadow_supply_rows()</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#choicegraph.rng.RandomStreams"><code class="docutils literal notranslate"><span class="pre">RandomStreams</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.rng.RandomStreams"><code class="docutils literal notranslate"><span class="pre">RandomStreams</span></code></a><ul>
+<li><a class="reference internal" href="#choicegraph.rng.RandomStreams.apart"><code class="docutils literal notranslate"><span class="pre">RandomStreams.apart()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#choicegraph.shadow.ShadowPrices"><code class="docutils literal notranslate"><span class="pre">ShadowPrices</span></code></a><ul>
-<li><a class="reference internal" href="#choicegraph.shadow.ShadowPrices.update"><code class="docutils literal notranslate"><span class="pre">ShadowPrices.update()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.shadow.ShadowPrices.segment_codes"><code class="docutils literal notranslate"><span class="pre">ShadowPrices.segment_codes()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.shadow.ShadowPrices.aligned"><code class="docutils literal notranslate"><span class="pre">ShadowPrices.aligned()</span></code></a></li>
 </ul>

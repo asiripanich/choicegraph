@@ -354,6 +354,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">weakref</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
 
@@ -366,6 +367,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">..errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataError</span><span class="p">,</span> <span class="n">SpecError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..kernels.report</span><span class="w"> </span><span class="kn">import</span> <span class="n">collecting</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..machine</span><span class="w"> </span><span class="kn">import</span> <span class="n">limits</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..machine.files</span><span class="w"> </span><span class="kn">import</span> <span class="n">discard</span><span class="p">,</span> <span class="n">once_gone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..machine.memory</span><span class="w"> </span><span class="kn">import</span> <span class="n">memory</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..narrow</span><span class="w"> </span><span class="kn">import</span> <span class="n">WEIGHT</span><span class="p">,</span> <span class="n">weighted</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..no_alternative</span><span class="w"> </span><span class="kn">import</span> <span class="n">NoAlternative</span>
@@ -811,7 +813,7 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_write_to_scratch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""What the steps write goes to `folder`, a temporary one that goes with the project; `save` takes it along."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">run_dir</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_temporary</span> <span class="o">=</span> <span class="n">folder</span><span class="p">,</span> <span class="kc">True</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_clean_up</span> <span class="o">=</span> <span class="n">weakref</span><span class="o">.</span><span class="n">finalize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">shutil</span><span class="o">.</span><span class="n">rmtree</span><span class="p">,</span> <span class="n">folder</span><span class="p">,</span> <span class="n">ignore_errors</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_clean_up</span> <span class="o">=</span> <span class="n">once_gone</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">folder</span><span class="p">,</span> <span class="n">partial</span><span class="p">(</span><span class="n">discard</span><span class="p">,</span> <span class="n">folder</span><span class="p">))</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_not_a_saved_run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">or_resumed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Refuse to run what choicegraph.load gave: a resume alone checks that a checkpoint still fits the project.</span>
@@ -1512,7 +1514,7 @@
             <span class="n">summaries</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_write_results</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">kept</span><span class="p">:</span>  <span class="c1"># the summaries read the last road times</span>
                 <span class="n">panels_kept</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_segments</span> <span class="ow">or</span> <span class="p">{},</span> <span class="n">folder</span><span class="p">,</span> <span class="n">done</span><span class="o">=</span><span class="n">summaries</span><span class="p">)</span>
-                <span class="n">saved_state</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
+                <span class="n">saved_state</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="bp">self</span><span class="p">)</span>
         <span class="n">runs</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">meta</span><span class="p">)</span>  <span class="c1"># last: until here run.json says the run is being written</span>
         <span class="k">return</span> <span class="n">folder</span>
 
@@ -1670,7 +1672,7 @@
             <span class="n">saved_resume</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"state"</span><span class="p">],</span> <span class="n">folder</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">temporary</span><span class="p">:</span>
-                <span class="n">shutil</span><span class="o">.</span><span class="n">rmtree</span><span class="p">(</span><span class="n">into</span><span class="p">,</span> <span class="n">ignore_errors</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                <span class="n">discard</span><span class="p">(</span><span class="n">into</span><span class="p">)</span>
             <span class="k">raise</span>
         <span class="k">if</span> <span class="n">temporary</span><span class="p">:</span>
             <span class="n">project</span><span class="o">.</span><span class="n">_write_to_scratch</span><span class="p">(</span><span class="n">into</span><span class="p">)</span>

@@ -489,7 +489,8 @@ every count of processes: blocks at once, the shared phase, kernel compiling. It
 The command starts itself again once, with the pools sized, because a library fixes its pool when it loads.</p>
 <p>With <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">W</span></code> the W processes share the N cores, N//W threads each, and a W above N is cut to N with a note.
 <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">auto</span></code> and the memory budget never pick more blocks at once than N. <code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">1</span></code> is one process on one thread:
-blocks run one at a time. Without <code class="docutils literal notranslate"><span class="pre">--cores</span></code>, <code class="docutils literal notranslate"><span class="pre">--workers</span></code> is taken as given.</p>
+blocks run one at a time. Without <code class="docutils literal notranslate"><span class="pre">--cores</span></code>, <code class="docutils literal notranslate"><span class="pre">--workers</span></code> is taken as given (up to 60 on <a class="reference internal" href="install.html#on-windows"><span class="std std-ref">Windows</span></a> with a
+Python before 3.13).</p>
 </section>
 <section id="blocks-blocks">
 <span id="blocks---blocks"></span><h2>Blocks: <code class="docutils literal notranslate"><span class="pre">--blocks</span></code><a class="headerlink" href="#blocks-blocks" title="Link to this heading">¶</a></h2>

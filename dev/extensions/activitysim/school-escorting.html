@@ -354,8 +354,9 @@ choose to escort on seed 1, against ActivitySim's 201 of 429.</p>
 <p>Five more steps the extension ships then build what ActivitySim builds from these choices
 (its school_escort_tours_trips.py):</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">activitysim.school_escort_tours</span></code> (after <code class="docutils literal notranslate"><span class="pre">school_escorting_outbound_cond</span></code>, <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{order:</span> <span class="pre">...}</span></code> names the
-persons column that orders the children in a bundle, <code class="docutils literal notranslate"><span class="pre">time_home_to_school</span></code> on MTC) makes
+<li><p><code class="docutils literal notranslate"><span class="pre">activitysim.school_escort_tours</span></code> (after <code class="docutils literal notranslate"><span class="pre">school_escorting_outbound_cond</span></code>, <code class="docutils literal notranslate"><span class="pre">drop_off_order:</span></code> and <code class="docutils literal notranslate"><span class="pre">pick_up_order:</span></code> under
+<code class="docutils literal notranslate"><span class="pre">with:</span></code> name the persons columns that order the children in a bundle, the car time from home to school in the
+morning and in the evening on MTC) makes
 an <code class="docutils literal notranslate"><span class="pre">escort_bundles</span></code> row per bundle, adds a pure escort tour for each pure escort bundle,
 tags the chauffeur's and children's tours (<code class="docutils literal notranslate"><span class="pre">school_esc_outbound</span></code>, <code class="docutils literal notranslate"><span class="pre">school_esc_inbound</span></code>,
 <code class="docutils literal notranslate"><span class="pre">num_escortees</span></code>), moves their start or end to the school times and marks the persons'
@@ -381,6 +382,18 @@ in a full MTC run). Three more things differ on purpose: an escorted tour's dura
 out again from its new start and end, a child escorted only home starts that trip at school
 (not at the chauffeur's last stop), a trip's <code class="docutils literal notranslate"><span class="pre">num_escortees</span></code> counts the children in the
 car (ActivitySim gives every trip 1, so drive alone is never available on its trips).</p>
+<p>Who is escorted, and by whom, can be changed. These are the numbers that <code class="docutils literal notranslate"><span class="pre">school_escort_participants</span></code> has when its file
+does not give them, under the names of ActivitySim's <code class="docutils literal notranslate"><span class="pre">school_escorting.yaml</span></code> in small letters. The two adults of a
+household with the highest sum of the three weights are its chauffeurs:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/school_escort_participants.yaml</span>
+<span class="nt">with</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">escortee_age_cutoff</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">16</span><span class="w">     </span><span class="c1"># a child to escort is younger</span>
+<span class="w">  </span><span class="nt">chaperone_age_cutoff</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">18</span><span class="w">    </span><span class="c1"># a chauffeur is older</span>
+<span class="w">  </span><span class="nt">person_weight</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span><span class="w">          </span><span class="c1"># times ptype</span>
+<span class="w">  </span><span class="nt">gender_weight</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10</span><span class="w">           </span><span class="c1"># times 1 for a man, 2 for a woman</span>
+<span class="w">  </span><span class="nt">age_weight</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">               </span><span class="c1"># for one over 25</span>
+</pre></div>
+</div>
 </section>
 
         </article>

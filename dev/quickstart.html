@@ -382,8 +382,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <p>The MTC starter reads ActivitySim's prototype_mtc example: 25 zones of San Francisco and
 5,000 households (4.7 MB). Download it into <code class="docutils literal notranslate"><span class="pre">inputs/</span></code>:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="nb">cd</span><span class="w"> </span>inputs
-<span class="gp">$ </span><span class="nv">B</span><span class="o">=</span>https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
-<span class="gp">$ </span>curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="nv">$B</span>/land_use.csv<span class="w"> </span>-O<span class="w"> </span><span class="nv">$B</span>/households.csv<span class="w"> </span>-O<span class="w"> </span><span class="nv">$B</span>/persons.csv<span class="w"> </span>-O<span class="w"> </span><span class="nv">$B</span>/skims.omx
+<span class="gp">$ </span>curl<span class="w"> </span>-fsSL<span class="w"> </span>--remote-name-all<span class="w"> </span><span class="s2">"https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"</span>
 <span class="gp">$ </span><span class="nb">cd</span><span class="w"> </span>..
 </pre></div>
 </div>

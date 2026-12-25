@@ -52,7 +52,7 @@ settings takes them from its own file, and `lint` checks them:
 
 ```yaml
 # models/school_escort_tours.yaml
-with: {order: time_home_to_school}
+with: {drop_off_order: time_home_to_school, pick_up_order: time_home_to_school_pm}
 ```
 
 | step | what it does |
