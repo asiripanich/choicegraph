@@ -35,7 +35,7 @@ That is a whole project. The other keys are there when you need them:
 | to change one step | [`steps:`](#changing-one-step) |
 | to change a few coefficients | [`coefficients:`](#changing-a-few-coefficients) |
 | to start from another project | [`extends:`](#extending-another-project) |
-| to keep the reasons as the run goes ([`explain`](https://cg.amarin.dev/stable/concepts/choice-log.html#explain) needs them only for a few models) | [`save: {reasons: 1%}`](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept) |
+| to keep the reasons as the run goes ([`explain`](https://cg.amarin.dev/stable/explain.html) needs them only for a few models) | [`save: {reasons: 1%}`](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept) |
 | to carry a long run on from a step | [`save: {checkpoints: all}`](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) |
 | this machine's folders, memory and cores | [local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml), not project.yaml |
 
