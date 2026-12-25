@@ -78,6 +78,8 @@ class ProjectDecl:
     # coefficients: of project.yaml and the projects it extends, model -> its CSVs of changed rows
     # (core.settings.coefficient_rows)
     changed_rows: coefficient_rows.Rows = field(default_factory=dict)
+    # a parent's summaries this run cannot work out, left out of the packages: {package: {summary: why}} (core.lint.graph)
+    dropped: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -208,10 +210,11 @@ class ProjectDecl:
         changes = self.step_changes.get(name, {})
         places = {label: self.step_places.get(f"{name}.{label}", []) for label in changes}
         rows = self.coefficient_rows
-        pkg = load_package(package_roots(self.folders, name), changes, places)
+        own = Path(self.folders[0]) / "packages" / name
+        pkg = load_package(package_roots(self.folders, name), changes, places, own)
         if rows:
             pkg.changed = coefficient_rows.apply(rows, pkg)
-        return pkg
+        return pkg.without(self.dropped.get(name))
 
     @property
     def coefficient_rows(self) -> coefficient_rows.Rows:

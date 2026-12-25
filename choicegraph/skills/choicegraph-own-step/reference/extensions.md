@@ -60,6 +60,9 @@ A kind runs a model step whose spec and coefficients the project owns. It is a `
 | `meets(model, options)` | required: the reason households meet inside the step (`"a target share of all households"`), or `None`; `meets=never` (from the same module) for a kind where they never do. A run in blocks runs such a step in the shared phase, on every household together, and everything before it |
 | `summed` | `True` when `run` adds up what the households meet over with `step.team` (a sum, a count for each zone), so that with `--workers N` the shared phase runs on N processes, each with a share of the households. Without it that phase stays one process |
 | `call_inputs(call, shadow)` | extra arguments `cg.model` binds the model with, for a kind that adds terms of its own, such as shadow prices |
+| `made(model, options)` | for a plain kind that makes new rows from its choice (tours from a tour frequency): the table the rows go to, their link to the choosers, the columns the step gives them and a frame of the rows it can make (or `None`). With `remake`, a calibration works out a summary of those rows from the choice's probabilities (docs/calibration.md) |
+| `remake(step, model, choosers, options, labels)` | adds the rows the step makes for these chooser rows at these choices (as `run` logs them), random extras drawn as the run draws them, and returns their keys |
+| `marginals(step, model, compiled)` | for a kind whose choosers choose together (the members of a household): each chooser's key, its probability of each alternative, and the alternatives, so that a calibration can fit the choosers' own choices. Its compiled model then says which coefficients it reads: `coefficient_table`, `coefficients_path`, `models()` and `with_rows` |
 
 `writes`, `reads` and `meets` get the settings that `options` returned, as `run` does: only `options` checks them or
 knows a default.
