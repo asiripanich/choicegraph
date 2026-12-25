@@ -475,6 +475,18 @@ def test_the_travel_time_term_is_called_cost_only_where_the_cost_is_in_it(starte
     assert any("cost" in str(t).lower() for t in ivt) == (starter == "mtc")
 
 
+def test_only_a_region_says_the_unit_of_distance(tmp_path):
+    folder = Path(activitysim.__file__).parent
+    shared = (folder / "words.yaml").read_text(encoding="utf-8")
+    assert not re.findall(r"\b(?:miles?|km|kilomet\w+)\b", shared, re.IGNORECASE)  # an imported project has these alone
+    assert words_for([folder]).data["od.DIST"] == "Distance to the zone"
+    for starter in ("mtc", "sandag"):
+        package = folder / "projects" / starter / "packages" / "activitysim"
+        assert words_for([package, folder]).data["od.DIST"] == "Miles to the zone"
+    (tmp_path / "words.yaml").write_text("data: {od.DIST: Kilometres to the zone}\n")
+    assert words_for([tmp_path, package, folder]).data["od.DIST"] == "Kilometres to the zone"
+
+
 # A coefficient that several terms read has one label for all of them: read every one of its terms before adding it
 # here. (`Income, $30k to $75k` stood for a while beside a term of $75k to $125k.)
 SHARED = {

@@ -6,3 +6,30 @@ codes:
     1: Grade school
     2: High school
     3: University
+
+# MTC measures in miles.
+terms:
+  dist_0_1: Distance, first mile
+  dist_1_2: Distance, mile 1 to 2
+  dist_2_5: Distance, miles 2 to 5
+  dist_5_15: Distance, miles 5 to 15
+  dist_15_up: Distance beyond 15 miles
+  dist_0_5_high: Higher income, first 5 miles
+  dist_5_up_high: Higher income, beyond 5 miles
+
+data:
+  od.DIST: Miles to the zone
+
+columns:
+  trips.auto_distance: miles by car, 0 for other modes
+  trips.nonmotorized_distance: miles on foot or by bike, 0 for other modes
+
+tables:
+  total_vmt: Vehicle miles
+  vmt_per_capita: Vehicle miles per person
+  non_motorized_trip_distance_bins: Trips on foot or by bike, by their miles.
+  vmt_by_home_zone: Vehicle miles by the zone people live in.
+  vmt_by_work_zone: Vehicle miles by the zone people work in.
+  vmt_per_capita_by_home_taz: Vehicle miles per person by the zone people live in.
+  vmt_per_capita_by_work_taz: Vehicle miles per person by the zone people work in.
+  vmt_per_capita_by_home_taz_quintiles: Which fifth each home zone is in, by vehicle miles per person.
