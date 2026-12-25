@@ -216,8 +216,9 @@ class StepReads:
     def wanted(self, step: StepDecl, plan: RunPlan, after: bool) -> frozenset[tuple[str, str]] | None:
         """The derived columns (entity, column) that the step (after: the steps after it) and every step later in the
         run order read by name; the world keeps only these between snapshots. A step in a loop of the plan counts the
-        loop's steps as later until the loop ends. While a step runs it also keeps every derived column of the tables
-        it reads whole, so that one that writes and reads again does not work them all out each time."""
+        loop's steps as later until the loop ends. It also keeps every derived column of the tables that the step (after:
+        the next step) reads whole, so that one that writes and reads again, or several such steps in a row, do not work
+        them all out each time."""
         index = self._index(step)
         here = self._place(step.package, index)
         if here is None or index is None:
@@ -229,9 +230,8 @@ class StepReads:
             at = self._place(*plan.steps[loop.first])
         if at is None:
             return None
-        if after:
-            return self._later[at]
-        whole = [e for e, names in self._names[here].items() if ALL in names]
+        soon = self._names[here + after] if here + after < len(self._names) else {}
+        whole = [e for e, names in soon.items() if ALL in names]
         return self._later[at] | {(e, d) for e in whole for d in self._decl.entities[e].derived}
 
     def left_out(self, step: StepDecl, exc: Exception) -> Exception:

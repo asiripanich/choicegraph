@@ -143,7 +143,8 @@ class _Prepare:
 
     def context(self, choosers: pl.DataFrame):
         """The data context of one chunk of prepared choosers. Its skims are those of now, as the prepare: formulas read
-        them, not those of when the rows were prepared: a step may write a skim version between two runs."""
+        them, not those of when the rows were prepared: a step may write a skim version between two runs. A derived column
+        of a table that reads a skim is one of the rows' own values, and stays."""
         return self.snap.context(
             self.model.choosers,
             choosers=choosers,

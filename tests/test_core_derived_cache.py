@@ -54,11 +54,14 @@ def test_a_column_a_later_formula_is_worked_out_from_is_kept(tmp_path, monkeypat
     assert held[5] == set()
 
 
-def test_reading_a_whole_table_does_not_keep_its_derived_columns(tmp_path, monkeypatch):
-    cg = project(tmp_path, ["*", "*"])
-    held = watch(cg, monkeypatch)
+def test_the_derived_columns_of_a_table_read_whole_are_kept_for_the_next_step_that_does(tmp_path, monkeypatch):
+    cg = project(tmp_path, ["*", "*", "adult", "*"])
+    keep, wanted = World._keep_derived, []
+    monkeypatch.setattr(World, "_keep_derived", lambda world, w: (wanted.append({d for _, d in w}), keep(world, w))[1])
     cg.simulate()
-    assert all(h == set() for h in held)
+    assert wanted[1] == {"adult", "senior", "young", "elder"}  # step 2 reads them all again
+    assert wanted[3] == {"adult"}  # step 4 is not the next one
+    assert wanted[7] == set() == set(cg.world._derived)
 
 
 def test_a_step_that_reads_a_whole_table_keeps_its_derived_columns_while_it_runs(tmp_path, monkeypatch):

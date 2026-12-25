@@ -251,14 +251,18 @@ def test_without_until_the_loop_runs_every_iteration_and_keeps_all_versions(tmp_
 
 
 @pytest.mark.parametrize("step", ["tour_mode", "assign"])
-def test_run_until_in_a_loop_that_keeps_one_version_gives_the_skims_the_step_read(tmp_path, step):
+@pytest.mark.parametrize(("keep", "writes"), [("1", 1), ("2", 2)])
+def test_run_until_in_a_loop_that_keeps_few_versions_gives_the_skims_the_step_read(tmp_path, step, keep, writes):
     def stopped(keep):
         proj = project(tmp_path / keep, n=3, keep=f"      keep_versions: {keep}\n", until=False)
+        steps = proj / "packages" / "travel" / "steps.py"
+        again = f"\n\nonce = assign\n\n\ndef assign(step):\n    for _ in range({writes}):\n        once(step)\n"
+        steps.write_text(steps.read_text() + again)
         cg = choicegraph.open(proj, run_dir=tmp_path / keep / "run", options={"households": 100})
         return cg.run_until(step)
 
-    one, every = stopped("1"), stopped("all")
-    assert one.world.skim_catalog.versions()[-1].iteration == 2  # the third pass read what the second wrote
+    one, every = stopped(keep), stopped("all")
+    assert one.world.skim_catalog.versions()[-1].iteration == 2 * writes  # the third pass read what the second wrote
     times = [np.asarray(cg.world.current_skims().matrix("car_time", "AM")) for cg in (one, every)]
     assert np.array_equal(*times)
 

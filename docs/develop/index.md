@@ -79,7 +79,7 @@ is prepared at once. Pick the call by what the kind does:
 | --- | --- | --- |
 | chooses with the step's model | `step.run(model, compiled, rows=None, keep=...)` | core slices the rows (default: the step's table of the choosers) a chunk at a time, gives each chunk its `prepare:` columns, binds and chooses; `keep` names chooser columns (`prepare:` ones too) handed back in `result.kept` |
 | binds the model itself | `step.model_chunks(compiled, model, rows=None, keep=..., variants=...)` | the model bound to one prepared chunk at a time (details below) |
-| calls the model more than once on the same rows (shadow price rounds) | `prepared = step.prepare(model, rows=None)` once, then `prepared.run(compiled, ...)` or `prepared.model_chunks(compiled, ...)` as often as it needs | the python prepare function and the related tables are made once; each run reads the skims as they are then |
+| calls the model more than once on the same rows (shadow price rounds) | `prepared = step.prepare(model, rows=None)` once, then `prepared.run(compiled, ...)` or `prepared.model_chunks(compiled, ...)` as often as it needs | the python prepare function and the related tables are made once; each run reads the skims as they are then (a derived column of a table that reads a skim is part of the rows, and keeps its value) |
 | prepared its choosers itself | `step.chunks(compiled, data, choosers)` | the model bound to one chunk of choosers at a time |
 | has memory that is not one plain bind | `step.row_chunks(frame, bytes_per_row)` | its own rows, cut into chunks |
 | needs every row at once (shadow prices on a choice among entities) | `with step.all_at_once("why"):` | the reason shows in the step's row of steps.csv |

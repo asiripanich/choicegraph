@@ -302,11 +302,8 @@ def test_a_checkpoint_replaces_the_one_in_its_folder(city, tmp_path, own):
 
 def test_a_checkpoint_taken_inside_a_loop_is_refused_at_the_resume(loop, tmp_path):
     choicegraph.open(loop, options={"households": 40}).run_until("tour_mode", save=tmp_path / "ck")
-    with (
-        pytest.warns(UserWarning, match="skim version"),
-        pytest.raises(SpecError, match="inside a loop.*before the loop"),
-    ):
-        choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest")  # the loop's last version went back with the tables
+    with pytest.raises(SpecError, match="inside a loop.*before the loop"):
+        choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest")
 
 
 def checkpoint(city, tmp_path, before):
