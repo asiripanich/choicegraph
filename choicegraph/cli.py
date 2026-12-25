@@ -59,6 +59,50 @@ from .kernels import cache
 from .machine import cores, interrupt, limits
 from .spec_files import load_spec
 
+CORES_HELP = (
+    "the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP, Polars) and every process "
+    "(--workers, blocks at once, the shared phase, kernel compiling) is held to N; --cores 1 is one process on one "
+    "thread, on macOS too. --workers above N is cut to N, and each of W workers gets N//W threads. The command "
+    "starts itself again once with the pools sized, a second or two. Default: cores: in local.yaml, else every core"
+)
+
+
+def _data_flags(parser: argparse.ArgumentParser) -> None:
+    """--sample, --inputs-dir and --skims-dir: local.yaml's keys, for one command (options, core.settings.options)."""
+
+    def folder(name: str):
+        return lambda text: f"{name}={Path(text).expanduser().absolute()}"
+
+    def sample(text: str) -> str:
+        ids = text.endswith((".csv", ".parquet"))
+        return f"sample={Path(text).expanduser().absolute() if ids else text}"
+
+    parser.add_argument(
+        "--sample",
+        metavar="N|PERCENT|IDS",
+        dest="option",
+        action="append",
+        type=sample,
+        help="the households to use: a number or a share of them at random (1000, 10%%), ids ('[12, 15]'), a CSV or "
+        "parquet file of ids, or all (over sample: in project.yaml and local.yaml)",
+    )
+    parser.add_argument(
+        "--inputs-dir",
+        metavar="FOLDER",
+        dest="option",
+        action="append",
+        type=folder(INPUTS_OPTION),
+        help="the folder of the input files (default: inputs/ in the project; inputs_dir: in local.yaml keeps another)",
+    )
+    parser.add_argument(
+        "--skims-dir",
+        metavar="FOLDER",
+        dest="option",
+        action="append",
+        type=folder(SKIMS_OPTION),
+        help="the folder of the skim stores (default: the inputs folder; skims_dir: in local.yaml keeps another)",
+    )
+
 
 def add_graph(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("graph", help="draw the model system: entities, links, models, inputs and run order")
@@ -335,7 +379,8 @@ def add_status(commands: argparse._SubParsersAction) -> None:
 
 
 def cmd_status(args) -> int:
-    s = status.status(args.run, args.project, flow=args.flow, scenario=args.scenario)
+    run = runs.resolve_run(args.run, args.project)
+    s = status.status(run, args.project, flow=args.flow, scenario=args.scenario)
     if args.json:
         print(json.dumps(s.to_json(), indent=1))
     else:
@@ -437,6 +482,25 @@ def cmd_lint(args) -> int:
     return 1
 
 
+def _lint_blocks(args, g) -> int:
+    """`lint --blocks`: the phase each step runs in under blocks (core.parallel.blocks), what that run would refuse, and
+    the blocks the memory budget would pick."""
+    packages, options = package_list(args.packages), option_pairs(args.option, "--option")
+    decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
+    plan = make_plan(Project(decl, packages, options, build=False), g)
+    print("a run in blocks:")
+    for line in plan.lines():
+        print(f"  {line}")
+    for s in plan.steps:
+        print(f"    {PHASES[s.phase]:18s} {s}" + (f"  ({s.why})" if s.why else ""))
+    for p in plan.problems:
+        print(f"  - {p}")
+    limit, households = budget.settle(None, decl), budget.count_households(decl, options)
+    if limit is not None and households is not None:
+        print("  " + "\n  ".join(budget.pick(households, limit, plan=plan).lines()))
+    return 1 if plan.problems else 0
+
+
 def add_config(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
         "config", help="print what project.yaml resolves to, each value with the file it came from (no run)"
@@ -464,25 +528,6 @@ def cmd_config(args) -> int:
     for key, text, source in rows:
         print(f"  {key:<{width}}  {text:<{value}}  {source}")
     return 0
-
-
-def _lint_blocks(args, g) -> int:
-    """`lint --blocks`: the phase each step runs in under blocks (core.parallel.blocks), what that run would refuse, and
-    the blocks the memory budget would pick."""
-    packages, options = package_list(args.packages), option_pairs(args.option, "--option")
-    decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
-    plan = make_plan(Project(decl, packages, options, build=False), g)
-    print("a run in blocks:")
-    for line in plan.lines():
-        print(f"  {line}")
-    for s in plan.steps:
-        print(f"    {PHASES[s.phase]:18s} {s}" + (f"  ({s.why})" if s.why else ""))
-    for p in plan.problems:
-        print(f"  - {p}")
-    limit, households = budget.settle(None, decl), budget.count_households(decl, options)
-    if limit is not None and households is not None:
-        print("  " + "\n  ".join(budget.pick(households, limit, plan=plan).lines()))
-    return 1 if plan.problems else 0
 
 
 def add_compile(commands: argparse._SubParsersAction) -> None:
@@ -571,6 +616,7 @@ def cmd_compile(args) -> int:
 
 def add_run(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("run", help="run the project in its run order")
+    # what to run
     p.add_argument(
         "project",
         nargs="?",
@@ -608,6 +654,8 @@ def add_run(commands: argparse._SubParsersAction) -> None:
     p.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
     _data_flags(p)
     p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+
+    # where it is saved
     p.add_argument(
         "--name",
         help="the run's name: it is saved to PROJECT/runs/NAME (default base). A rerun under the same name "
@@ -619,6 +667,8 @@ def add_run(commands: argparse._SubParsersAction) -> None:
         action="store_true",
         help="keep nothing: the run's files go to a temporary folder that is removed when it ends",
     )
+
+    # checkpoints, and carrying on from one
     p.add_argument(
         "--until",
         metavar="STEP",
@@ -647,6 +697,8 @@ def add_run(commands: argparse._SubParsersAction) -> None:
         help="carry on from a checkpoint (made with --until, or in a run's --checkpoint folder), through the "
         "rest of the run; --name (or --out) then gets the finished run and the checkpoint is left as it was",
     )
+
+    # the memory and the cores it may use
     p.add_argument(
         "--workers",
         metavar="N",
@@ -676,6 +728,8 @@ def add_run(commands: argparse._SubParsersAction) -> None:
         "(--memory) and the cores allow, else one after another",
     )
     p.add_argument("--cores", metavar="N", help=CORES_HELP)
+
+    # what it prints
     p.add_argument(
         "--heartbeat",
         metavar="SECONDS",
@@ -689,6 +743,7 @@ def add_run(commands: argparse._SubParsersAction) -> None:
         help="print what otherwise only goes to the run's run.log: a line for every step of every block, what the "
         "project replaces of the extensions, and the plan of the phases",
     )
+
     p.add_argument(
         "--no-compile",
         action="store_true",
@@ -699,6 +754,8 @@ def add_run(commands: argparse._SubParsersAction) -> None:
 
 
 def cmd_run(args) -> int:
+    if args.resume_from and os.sep not in args.resume_from:  # a run's name; a path says itself
+        args.resume_from = runs.resolve_run(args.resume_from)
     request = RunRequest.from_args(args)
     request.check()
     if args.seeds is not None and args.resume_from:
@@ -729,7 +786,8 @@ def add_explain(commands: argparse._SubParsersAction) -> None:
 
 
 def cmd_explain(args) -> int:
-    project = Project.load(args.run)
+    run = runs.resolve_run(args.run)
+    project = Project.load(run)
     if (args.analytic or args.by) and not args.shares:
         raise SpecError("--analytic and --by go with --shares")
     if args.analytic and args.where:
@@ -740,7 +798,7 @@ def cmd_explain(args) -> int:
     models = project.log.models
     if filters["model"] not in models:
         hint = near(filters["model"], models, f"; its models: {', '.join(models)}")
-        raise SpecError(f"{args.run} has no model {filters['model']!r}{hint}")
+        raise SpecError(f"{run} has no model {filters['model']!r}{hint}")
     try:
         q = project.log.where(**filters)
     except (KeyError, ValueError, pl.exceptions.PolarsError) as exc:
@@ -895,65 +953,16 @@ def cmd_schema(args) -> int:
     return 0
 
 
-def _find_what_was_left_out(args) -> None:
-    """A project left out is the one this folder is in; a run given by name is that project's runs/NAME."""
-    if hasattr(args, "project") and args.project is None and args.command not in ("list", "status", "skills"):
-        if not (args.command == "run" and args.resume_from):  # --from knows its project
-            found = runs.find_project()
-            if found is None:
-                raise SpecError("no project folder given, and no project.yaml in this folder or above")
-            args.project = str(found)
-    if args.command == "status":
-        args.run = str(runs.resolve_run(args.run, args.project))
-    elif args.command == "explain":
-        args.run = str(runs.resolve_run(args.run))
-    elif args.command == "run" and args.resume_from and os.sep not in args.resume_from:  # a path says itself
-        args.resume_from = str(runs.resolve_run(args.resume_from))
-
-
-CORES_HELP = (
-    "the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP, Polars) and every process "
-    "(--workers, blocks at once, the shared phase, kernel compiling) is held to N; --cores 1 is one process on one "
-    "thread, on macOS too. --workers above N is cut to N, and each of W workers gets N//W threads. The command "
-    "starts itself again once with the pools sized, a second or two. Default: cores: in local.yaml, else every core"
-)
-
-
-def _data_flags(parser: argparse.ArgumentParser) -> None:
-    """--sample, --inputs-dir and --skims-dir: local.yaml's keys, for one command (options, core.settings.options)."""
-
-    def folder(name: str):
-        return lambda text: f"{name}={Path(text).expanduser().absolute()}"
-
-    def sample(text: str) -> str:
-        ids = text.endswith((".csv", ".parquet"))
-        return f"sample={Path(text).expanduser().absolute() if ids else text}"
-
-    parser.add_argument(
-        "--sample",
-        metavar="N|PERCENT|IDS",
-        dest="option",
-        action="append",
-        type=sample,
-        help="the households to use: a number or a share of them at random (1000, 10%%), ids ('[12, 15]'), a CSV or "
-        "parquet file of ids, or all (over sample: in project.yaml and local.yaml)",
-    )
-    parser.add_argument(
-        "--inputs-dir",
-        metavar="FOLDER",
-        dest="option",
-        action="append",
-        type=folder(INPUTS_OPTION),
-        help="the folder of the input files (default: inputs/ in the project; inputs_dir: in local.yaml keeps another)",
-    )
-    parser.add_argument(
-        "--skims-dir",
-        metavar="FOLDER",
-        dest="option",
-        action="append",
-        type=folder(SKIMS_OPTION),
-        help="the folder of the skim stores (default: the inputs folder; skims_dir: in local.yaml keeps another)",
-    )
+def _find_project(args) -> None:
+    """A project left out is the one this folder is in. `list`, `status` and `skills` look for it themselves, and
+    `run --from` knows it."""
+    left_out = hasattr(args, "project") and args.project is None
+    if not left_out or args.command in ("list", "status", "skills") or getattr(args, "resume_from", None):
+        return
+    found = runs.find_project()
+    if found is None:
+        raise SpecError("no project folder given, and no project.yaml in this folder or above")
+    args.project = str(found)
 
 
 class _Parser(argparse.ArgumentParser):
@@ -965,7 +974,8 @@ class _Parser(argparse.ArgumentParser):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """The command line's parser, without running anything."""
+    """The command line's parser, without running anything. A command is in one place above: add_NAME declares its flags,
+    and cmd_NAME below it does the work and returns the exit code."""
     ap = _Parser(prog="choicegraph", description="Declare, check, draw, run and explain choice models.")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = ap.add_subparsers(dest="command", required=True)
@@ -995,10 +1005,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _wanted_cores(args) -> int | None:
-    """The cores a run or compile may use: `--cores`, else `cores:` in local.yaml (None: not asked for)."""
-    if getattr(args, "cores", None) is not None:
+    """The cores a command with --cores may use: that flag, else `cores:` in local.yaml (None: not asked for)."""
+    if args.cores is not None:
         return cores.parse(args.cores, "--cores")
-    if args.command in ("run", "compile") and args.project:
+    if args.project:
         try:
             return ProjectDecl.load(args.project, flow=args.flow).cores
         except (SpecError, DataError, OSError, KeyError, ValueError):
@@ -1019,8 +1029,8 @@ def main(argv: list[str] | None = None) -> int:
         ):
             stream.reconfigure(encoding="utf-8")
     try:
-        _find_what_was_left_out(args)
-        if args.command in ("run", "compile"):
+        _find_project(args)
+        if hasattr(args, "cores"):
             code, note = cores.apply(_wanted_cores(args), sys.argv[1:] if argv is None else None)
             if code is not None:  # the command ran again, with every thread pool sized to --cores
                 return code
