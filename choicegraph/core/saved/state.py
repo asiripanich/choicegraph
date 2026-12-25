@@ -120,11 +120,8 @@ class Held:
         for column, (_, label) in self._chosen.get(entity, {}).items():
             if label is None or column not in df.columns:
                 continue
-            if _sort_of(df.schema[column]) in (
-                "true/false",
-                "numbers",
-                "nulls",
-            ):  # a later step may have put text there
+            # a later step may have put text in its place, which no False belongs in
+            if _sort_of(df.schema[column]) in ("true/false", "numbers", "nulls"):
                 df = df.with_columns(pl.col(column).fill_null(False))
         return df
 
