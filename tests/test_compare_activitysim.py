@@ -20,7 +20,7 @@ from choicegraph.extensions.activitysim.compare.known import COLUMNS
 from choicegraph.extensions.activitysim.compare.run import AsimRun
 from compared_project import COEFFICIENTS, PARKING, N, drawn, make, save, write_run
 from mtcdata import ASIM_RUN, asim_configs, copy_slice
-from projects import write_project
+from projects import rewrite, write_project
 
 
 def test_the_draws_are_the_numbers_activitysim_gives():
@@ -166,8 +166,7 @@ def test_a_folder_that_is_no_run_is_refused_with_the_settings_that_keep_the_tabl
 def test_a_run_of_other_households_is_refused(tmp_path):
     run = write_run(tmp_path / "run")
     for file in (run / "pipeline.parquetpipeline/households").glob("*.parquet"):
-        df = pl.read_parquet(file)
-        df.with_columns(pl.col("household_id") + 1000).write_parquet(file)
+        rewrite(file, lambda df: df.with_columns(pl.col("household_id") + 1000))
     with pytest.raises(DataError, match="inputs"):
         compare(run, make(tmp_path / "p"))
 

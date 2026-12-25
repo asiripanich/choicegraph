@@ -130,7 +130,7 @@ def test_a_zone_that_starts_afresh_beside_prices_that_are_far_lower(tmp_path, ba
     cg.simulate()
     cg.save(proj / "runs" / "low")
     file = proj / "runs" / "low" / "state" / "shadow_prices" / "workplace_location.parquet"
-    cold = pl.read_parquet(file)
+    cold = pl.read_parquet(file.read_bytes())  # Windows writes over no file that is mapped
     cold.with_columns(value=pl.when(pl.col("zone") == 4).then(0.0).otherwise(pl.col("value") - 44)).write_parquet(file)
     again = choicegraph.open(proj, options={"shadow_prices": "runs/low"})
     again.simulate()

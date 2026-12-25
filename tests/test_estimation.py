@@ -15,6 +15,7 @@ from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
 from citydata import copy_city, copy_loop
 from mtcdata import copy_slice, copy_starter
+from projects import rewrite
 from surveydata import ask, make_city, make_survey
 
 
@@ -348,7 +349,7 @@ def test_a_column_that_a_model_chooses_is_the_surveys_to_hold(ran, tours, tmp_pa
     hold_every_table(make_survey(tmp_path / "survey", ran[1], tours, ", tour_mode, days"), ran[1])
     ask(city, BODY + "  tour_mode:\n")
     assert main(["lint", str(city), "--estimation", "modes"]) == 1
-    said = capsys.readouterr().out
+    said = capsys.readouterr().out.replace("\\", "/")
     assert "survey/project.yaml: inputs.tours: tours.parquet has no 'days'" in said, said
     assert "days chooses it in a run, and the survey must hold it" in said and "under steps:" not in said
 
@@ -394,7 +395,7 @@ def test_what_the_survey_lacks_is_told_with_the_step_that_makes_it(ran, tours, t
     hold_every_table(survey, ran[1])
     ask(city, BODY + "  tour_mode:\n")
     assert main(["lint", str(city), "--estimation", "modes"]) == 1
-    said = capsys.readouterr().out
+    said = capsys.readouterr().out.replace("\\", "/")
     assert "survey/packages/travel/package.yaml: the models read what the survey lacks: incomes makes " in said, said
     assert "households.income" in said and "households.wealth" in said and "write this file, with that step" in said
     assert "households.parquet has no 'income'" not in said  # said once
@@ -498,8 +499,7 @@ def test_a_yes_or_no_in_another_column(lint, tmp_path, capsys):
         (travel / "models/tour_mode.csv").write_text("name,index,value,pays,free\nasc,,,,0.5\n")
         package = travel / "package.yaml"
         package.write_text(package.read_text().replace("as: tour_mode", "as: {is_free: free}"))
-        tours = pl.read_parquet(survey / "inputs/tours.parquet")
-        tours.with_columns(said=pl.col("tour_mode") == "bus").write_parquet(survey / "inputs/tours.parquet")
+        rewrite(survey / "inputs/tours.parquet", lambda df: df.with_columns(said=pl.col("tour_mode") == "bus"))
 
     said, code = lint(BODY + "  tour_mode: {observed: tours.said}\n", ", said", change=free)
     assert code == 0 and "observed: tours.said (true: free)" in said, said
