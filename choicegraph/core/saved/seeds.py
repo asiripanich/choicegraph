@@ -14,7 +14,6 @@ range it lies in (`interval`).
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import polars as pl
@@ -118,7 +117,7 @@ class Record:
             "scenario": scenario,
             "started": runs.now(),
             "status": "running",
-            "pid": os.getpid(),
+            **runs.process(),
             "seeds": seeds,
             "runs": {},
         }
@@ -137,7 +136,8 @@ class Record:
 
     def end(self, status: str) -> None:
         self.meta.update(status=status, ended=runs.now())
-        self.meta.pop("pid", None)
+        for name in runs.process():
+            self.meta.pop(name, None)
         self._write()
 
 

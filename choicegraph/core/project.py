@@ -197,11 +197,7 @@ class Project:
                 load_inputs(self.world, decl.inputs, decl.root, self.options, whole=whole, folders=decl.folders)
             # the tables the models' specs name under files: (alternatives files)
             read_model_files(self.world, model_files(self._specs()), whole=whole)
-            if decl.data:
-                function = adapter(decl.folders, decl.data, "data")
-                takes = inspect.signature(function).parameters  # sample: and the folders, when it has a place for them
-                given = {k: v for k, v in self.options.items() if k not in FLAGS or k in takes}
-                function(self.world, packages=self.packages, **given)
+            self._fill(self.world)
             if self.options.get(SAMPLE_OPTION) is not None and HOUSEHOLDS not in decl.inputs and not decl.data:
                 raise SpecError("sample: picks households, and inputs: names no file for households")
             if not team.alone:
@@ -210,6 +206,15 @@ class Project:
                 check_inputs(self.world)
             if decl.inputs and not decl.data:  # a data: function may fill what inputs: does not
                 check_needed(self.world, self.graph)
+
+    def _fill(self, world: World) -> None:
+        """Fill `world` with what the project's data: function makes, if it names one."""
+        if not self.decl.data:
+            return
+        function = adapter(self.decl.folders, self.decl.data, "data")
+        takes = inspect.signature(function).parameters  # sample: and the folders, when it has a place for them
+        given = {k: v for k, v in self.options.items() if k not in FLAGS or k in takes}
+        function(world, packages=self.packages, **given)
 
     def _keep_share(self) -> None:
         """In the shared phase on several processes: keep this process's households and what belongs to them, for an input
@@ -865,7 +870,8 @@ class Project:
         final: False leaves out the summaries, which a run split across
         the blocks' saves put together (core.parallel.merge).
         folder: left out, the run's own folder (run_dir), or runs/<name> of the project when it has none. A run that is
-        there is replaced, once this one is written.
+        there is replaced, once this one is written: a save that fails leaves it as it was. Where no run was, what was
+        written stays, and can be loaded when only the summaries are missing.
         A finished run has the layout of core.world.layout (outputs/ and state/); a checkpoint, and a part of a
         run in blocks, keep world/, log/ and state/ at the top of their folder."""
         if folder is None:
@@ -886,7 +892,6 @@ class Project:
             checkpoints.copy_outputs(self.run_dir, folder, reuse)
             self._save(folder, reuse, final)
         except BaseException:
-            shutil.rmtree(folder, ignore_errors=True)
             if replaced is not None:
                 replaced.put_back()
             raise
@@ -948,43 +953,37 @@ class Project:
             if result.shadow is not None:
                 where.shadow.mkdir(parents=True, exist_ok=True)
                 result.shadow.write_parquet(where.shadow / f"{model}.parquet")
+        meta: dict[str, Any] = {
+            **runs.identity(self.decl.root, folder, self.name, self.decl.seed, self.started, git=whole),
+            "run_id": self.run_id,
+            "status": "finished" if whole else "checkpoint",
+            "ended": runs.now(),
+            "seconds": round(time.perf_counter() - self._t0, 1),
+            "peak_gb": None if (peak := memory().peak) is None else round(peak / 1e9, 3),
+            "packages": self.packages,
+            "flow": self.decl.flow,  # the flow of run: the run ran (resume and status read it back)
+            "scenario": self.decl.scenario.name if self.decl.scenario else None,  # --scenario
+            **self.warm.record(),
+            "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
+            "saved_run": kept,
+            "options": self.options,
+            "option_sources": self._option_sources,
+            SKIP_OPTION: str(self._skip.limit),
+            "skipped": self._skip.summary(),
+            "sample_rates": self.world.sample_rates,
+            "views": self._held.chosen(),
+            # a run read back is the run it was, but for how it ended and where its files are
+            **{k: v for k, v in (self._read_back or {}).items() if k not in ("status", "message")},
+            "project": runs.project_ref(self.decl.root, folder),
+            "state": saved_state.write(self, folder, part=not final),
+        }
         if whole:  # a checkpoint has no summaries, which need a finished run
             if not (folder / runs.CONFIG).exists():  # the command writes it as the run starts
                 runs.write_config(self.decl, folder)
+            # everything but the summaries is there: when one of them stops the run, it can be read back
+            runs.write(folder, {**meta, "status": "running"})
             self._write_results(folder)
-        runs.write(  # last: until here run.json says the run is being written
-            folder,
-            {
-                **runs.identity(
-                    self.decl.root,
-                    folder,
-                    self.name,
-                    self.decl.seed,
-                    self.started,
-                    git=whole,
-                ),
-                "run_id": self.run_id,
-                "status": "finished" if whole else "checkpoint",
-                "ended": runs.now(),
-                "seconds": round(time.perf_counter() - self._t0, 1),
-                "peak_gb": None if (peak := memory().peak) is None else round(peak / 1e9, 3),
-                "packages": self.packages,
-                "flow": self.decl.flow,  # the flow of run: the run ran (resume and status read it back)
-                "scenario": self.decl.scenario.name if self.decl.scenario else None,  # --scenario
-                **self.warm.record(),
-                "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
-                "saved_run": kept,
-                "options": self.options,
-                "option_sources": self._option_sources,
-                SKIP_OPTION: str(self._skip.limit),
-                "skipped": self._skip.summary(),
-                "sample_rates": self.world.sample_rates,
-                "views": self._held.chosen(),
-                **(self._read_back or {}),  # a run read back is the run it was, but for where its files are
-                "project": runs.project_ref(self.decl.root, folder),
-                "state": saved_state.write(self, folder, part=not final),
-            },
-        )
+        runs.write(folder, meta)  # last: until here run.json says the run is being written
         return folder
 
     def _write_results(self, folder: Path, merged: dict[str, dict[str, pl.DataFrame]] | None = None) -> None:
@@ -1047,7 +1046,7 @@ class Project:
             runs.Record.start(into, runs.project_of(folder), into.name, None, git=False)
             project = cls._resume(folder, into)
         except BaseException:
-            shutil.rmtree(into, ignore_errors=True)
+            runs.clear(into)
             if replaced is not None:
                 replaced.put_back()
             raise
@@ -1163,9 +1162,7 @@ class Project:
         if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
             scratch = World(project.declarations, streams=project.streams)
             scratch._slice = share
-            adapter(project.decl.folders, project.decl.data, "data")(
-                scratch, packages=project.packages, **project.options
-            )
+            project._fill(scratch)
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
         project.world.sample_rates = meta["sample_rates"]
         if (not team.alone or shared) and not keep_log:

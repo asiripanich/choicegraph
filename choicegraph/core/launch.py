@@ -782,6 +782,8 @@ def run(
 
     Returns a RunResult: `folder`, `seconds`, `peak_gb`, and `load()` for the saved run opened as a Project. Raises
     what stopped the run, or NotRun when it was refused before it started."""
+    # absolute: the working folder may change before the run is loaded
+    project, out = Path(project).absolute(), None if out is None else Path(out).absolute()
     _, note = _cores.apply(ProjectDecl.load(project, flow=flow, scenario=scenario).cores, None)
     if note:
         print(note, flush=True)

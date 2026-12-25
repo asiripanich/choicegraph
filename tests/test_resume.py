@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import socket
 import warnings
 
 import polars as pl
@@ -10,7 +11,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.project import Project
-from choicegraph.core.saved import runs
+from choicegraph.core.saved import runs, seeds
 from choicegraph.core.status import status
 from choicegraph.core.world.log import ChoiceLog
 from choicegraph.errors import SpecError
@@ -254,15 +255,29 @@ def test_a_folder_with_files_that_are_no_run_is_refused(city, tmp_path):
 
 
 @pytest.mark.parametrize("marker", runs.MARKERS)
-@pytest.mark.parametrize("pid", [os.getppid, os.getpid])
-def test_a_folder_that_another_process_writes_a_run_to_is_refused(city, tmp_path, pid, marker):
+@pytest.mark.parametrize("pid, host", [(os.getppid, socket.gethostname), (os.getpid, lambda: "another")])
+def test_a_folder_that_another_process_writes_a_run_to_is_refused(city, tmp_path, pid, host, marker):
     """Also one with this process's id: in two containers that share a folder both may be process 1."""
     (tmp_path / "run").mkdir()
     (tmp_path / "run" / marker).write_text(
-        json.dumps({"status": "running", "pid": pid(), "key": "another", "seeds": [1]})
+        json.dumps({"status": "running", "pid": pid(), "host": host(), "key": "another", "seeds": [1]})
     )
-    with pytest.raises(SpecError, match="written by a run that is still going"):
+    with pytest.raises(SpecError, match="written by a run that is still going.* If no run is going there, remove"):
         choicegraph.open(city, run_dir=tmp_path / "run")
+
+
+@pytest.mark.parametrize("marker", runs.MARKERS)
+def test_a_container_that_starts_again_replaces_the_run_it_was_killed_in(city, tmp_path, marker):
+    """Its script is process 1 both times, so its own dead run has the id of a process that goes."""
+    run = tmp_path / "run"
+    if marker == seeds.FILE:
+        seeds.Record(run, city, "run", None, [0])
+    else:
+        runs.Record.start(run, city, "run", 0)
+    said = json.loads((run / marker).read_text())
+    (run / marker).write_text(json.dumps({**said, "key": "of the container before"}))
+    choicegraph.open(city, run_dir=run)
+    assert runs.read(run)["key"] != "of the container before"
 
 
 def test_a_run_whose_folder_another_took_is_over(loop, tmp_path):
@@ -285,6 +300,23 @@ def test_a_run_whose_folder_another_took_is_over(loop, tmp_path):
     assert files_of(run) == files_of(alone.save(tmp_path / "alone"))
     assert not (run / "state" / "checkpoints").exists() and not (tmp_path / "copy").exists()
     two.save()  # which holds the folder still
+
+
+def test_a_run_that_was_set_aside_goes_on_when_it_is_renamed_back(loop, tmp_path):
+    """As the message says: a project that ran for hours is not lost when another opens in its folder."""
+    run = tmp_path / "run"
+    one = choicegraph.open(loop_between_steps(loop), options={"households": 30}, run_dir=run)
+    one.simulate()
+    want = files_of(one.save(tmp_path / "copy"))
+    two = choicegraph.open(loop, options={"households": 20}, run_dir=run)
+    two.simulate()
+    with pytest.raises(SpecError, match=f"to go on with it, remove {run} and rename run.before to run"):
+        one.save(tmp_path / "again")
+    shutil.rmtree(run)
+    (tmp_path / "run.before").rename(run)
+    assert files_of(one.save(tmp_path / "again")) == files_of(one.save()) == want
+    with pytest.raises(SpecError, match="no longer holds this run"):
+        two.save()
 
 
 def test_a_loaded_run_does_not_read_the_choices_of_another(city, tmp_path):

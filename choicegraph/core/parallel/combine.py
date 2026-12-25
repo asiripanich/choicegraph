@@ -13,7 +13,6 @@ the summaries that the blocks could not add up read (`needed`).
 
 from __future__ import annotations
 
-import os
 import shutil
 from collections.abc import Sequence
 from pathlib import Path
@@ -154,7 +153,7 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
         meta["name"] = job.name
         meta.update(job.warm.record())
         # read by the project loaded below, which works out the summaries: the run has no end yet
-        runs.write(folder, {**meta, "status": "running", "pid": os.getpid(), "saved_run": True})
+        runs.write(folder, {**meta, "status": "running", "saved_run": True})
         base = folder
         packages = job.request.packages or decl.packages
         sums = read_sums(declarations, packages, saves)
