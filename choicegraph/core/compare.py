@@ -284,9 +284,13 @@ def _constants(state: dict) -> dict[str, str]:
 
 
 def _scenario(side: Results) -> Scenario | None:
-    """The scenario a run ran, as its own config/ has it; None for a base run."""
-    name = side.meta.get("scenario")
-    return scenarios.read([Layer(side.folder / runs.CONFIG)], name) if name else None
+    """The scenario a run ran, as its own config/ has it, or as its file says for a run of a study, which keeps no
+    config/; None for a base run."""
+    name, config = side.meta.get("scenario"), side.folder / runs.CONFIG
+    if name and not config.is_dir():
+        root = runs.project_of(side.folder, side.meta)
+        return scenarios.read([Layer(root)], runs.scenario_of(side.folder, side.meta, root) or name)
+    return scenarios.read([Layer(config)], name) if name else None
 
 
 def compare(scenario: Path, base: Path, anyway: bool = False) -> Comparison:

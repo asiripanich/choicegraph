@@ -150,9 +150,10 @@ class Results:
             return set()
         return set(pl.read_parquet(path, columns=["household"])["household"].to_list())
 
-    def totals(self) -> dict[str, float | None]:
-        """measure -> the run's one number: what it cost, the roads' and the transit lines' totals and the trips in
-        the matrices. The summaries of one row, which are totals too, are not among them."""
+    def totals(self, matrices: bool = True) -> dict[str, float | None]:
+        """measure -> the run's one number: what it cost, the roads' and the transit lines' totals and, with
+        `matrices`, the trips in them (seconds to read, for a run that has a hundred). The summaries of one row, which
+        are totals too, are not among them."""
         out = dict(self.costs)
         if self.roads is not None:
             for _, measure, value in self.roads.filter(pl.col("period") == "all").iter_rows():
@@ -161,7 +162,7 @@ class Results:
             whole = self.transit.filter((pl.col("period") == "all") & (pl.col("type") == "all"))
             for _, _, measure, value in whole.iter_rows():
                 out[f"transit {measure.replace('_', ' ')}"] = value
-        if self.matrices:
+        if matrices and self.matrices:
             out["trips in the matrices"] = sum(self.matrices.values())
         return out
 

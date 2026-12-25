@@ -1,0 +1,138 @@
+"""The runs of a study on disk: `choicegraph study NAME` (core.study).
+
+    runs/NAME/
+      study.json       what the study varies, and how each of its runs ended
+      report.html      the results as a page, with ranges/ and effects.csv behind it (core.study_results)
+      inputs.csv       what each draw gave every input
+      values.parquet   every number of every run
+      changes/         the scenario file of each run, and its coefficient CSVs
+      runs/
+        base_000/      an ordinary run folder (core.saved.runs): the project as it is
+        base_001/      the project with the first draw
+        cheaper_001/   the scenario `cheaper` with the same draw
+        ...
+
+A run is named by its scenario, `base` for the project without one, and its draw, 0 where nothing is drawn. Once its
+numbers are read (`numbers.parquet`), what takes room in its folder goes (`thin`), unless the study says keep: runs.
+base_000 stays whole: the others start from its road times and shadow prices, and `choicegraph status` tells from it
+whether the project changed since.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+from ...errors import SpecError
+from ..world.layout import OUTPUTS, STATE
+from . import runs
+
+FILE = "study.json"
+FOLDER = "runs"
+CHANGES = "changes"
+NUMBERS = "numbers.parquet"  # of one run
+VALUES = "values.parquet"  # of all
+INPUTS = "inputs.csv"
+_ROOM = (runs.CONFIG, STATE, "graph.html")
+
+
+def is_study(folder: str | Path) -> bool:
+    return (Path(folder) / FILE).is_file()
+
+
+def read(folder: str | Path) -> dict:
+    return json.loads((Path(folder) / FILE).read_text())
+
+
+def run_name(scenario: str, draw: int) -> str:
+    return f"{scenario}_{draw:03d}"
+
+
+def run_folder(folder: str | Path, name: str) -> Path:
+    return Path(folder) / FOLDER / name
+
+
+def run_of(folder: Path, name: str) -> Path:
+    """The run of a study that a command was given as STUDY/NAME, as fares_and_fuel/base_007."""
+    run = run_folder(folder, name)
+    if not runs.is_run(run):
+        have = len(finished(read(folder)))
+        raise SpecError(
+            f"the study {folder.name} has no run {name}: its runs are named by scenario and draw, "
+            f"such as {folder.name}/{run_name('base', 0)} ({have} of them finished)"
+        )
+    return run
+
+
+def finished(meta: dict) -> list[str]:
+    """The names of the runs that finished."""
+    return [name for name, run in meta["runs"].items() if run["status"] == "finished"]
+
+
+def summary(folder: str | Path) -> dict:
+    """What `choicegraph list` shows of a study as one row, in the shape of a run.json."""
+    meta = read(folder)
+    done = [meta["runs"][name] for name in finished(meta)]
+    whole = f"{len(done)} runs finished" if len(done) >= meta["wanted"] else f"{len(done)} of {meta['wanted']} runs"
+    return {
+        **meta,
+        "status": f"study running, {whole}" if runs.status(meta) == "running" else f"study, {whole}",
+        "scenario": ",".join(meta["scenarios"]) or None,
+        "seconds": round(sum(run["seconds"] for run in done), 1) if done else None,
+        "peak_gb": max((run["peak_gb"] or 0 for run in done), default=None),
+    }
+
+
+def thin(folder: Path) -> None:
+    """Leave of a finished run what its results are read from: run.json, run.log, steps.csv, its numbers, its summaries
+    and the small files of the run itself at the top of outputs/. The tables, the matrices, the state and the copy of
+    the project go."""
+    for name in _ROOM:
+        _remove(folder / name)
+    for path in (folder / OUTPUTS).glob("*/*"):
+        if path.name != "summaries":
+            _remove(path)
+
+
+def _remove(path: Path) -> None:
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    else:
+        path.unlink(missing_ok=True)
+
+
+class Record:
+    """The study.json of a study whose runs are being made."""
+
+    def __init__(self, folder: Path, root: Path, settings: dict, earlier: dict | None):
+        """settings: what decides the runs, compared when the study carries on. earlier: the study.json there, whose
+        runs are kept."""
+        self.folder = folder
+        folder.mkdir(parents=True, exist_ok=True)
+        before = earlier or {}
+        self.meta: dict = {
+            "name": folder.name,
+            "project": runs.project_ref(root, folder),
+            "choicegraph": runs.version(),
+            "started": before.get("started") or runs.now(),
+            "status": "running",
+            **runs.process(),
+            **settings,
+            "runs": before.get("runs") or {},
+        }
+        self.write()
+
+    def write(self) -> None:
+        runs.put(self.folder / FILE, self.meta)
+
+    def set(self, name: str, digest: str, status: str, **about: object) -> None:
+        """How a run is going, or how it ended."""
+        self.meta["runs"][name] = {"digest": digest, "status": status, **about}
+        self.write()
+
+    def end(self, status: str) -> None:
+        self.meta.update(status=status, ended=runs.now())
+        for name in runs.process():
+            self.meta.pop(name, None)
+        self.write()

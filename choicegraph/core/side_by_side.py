@@ -1,6 +1,6 @@
-"""Several runs of a project at once (`run --seeds N`, `run --scenario a,b`), as many as the memory budget and the
-cores allow: `run_each`, the command, works out which runs those are and keeps what their seeds share, `run_all` makes
-them.
+"""Several runs of a project at once (`run --seeds N`, `run --scenario a,b`, `study`), as many as the memory budget and
+the cores allow: `run_each`, the command, works out which runs those are and keeps what their seeds share, `run_all`
+makes them, also for a study (core.study).
 
 Each run is a process of its own. Another one starts only while the runs going and the next one, each at its
 estimate, fit the budget (`--memory`, `memory:`, or the memory available). The estimate is core.parallel.budget's for a
@@ -110,9 +110,10 @@ def run_all(
     began: Callable[[Run], None] = lambda run: None,
     ended: Callable[[Run], None] = lambda run: None,
     say: Callable[[str], None] = lambda line: print(line, flush=True),
+    brief: bool = False,
 ) -> None:
     """Make every run, several at once when they fit, and fill in how each ended. began and ended are called as a
-    run starts and ends. When this stops itself, by Ctrl-C (which reaches the runs too) or an error, it waits for the
+    run starts and ends. brief: say only how many go at once and which failed, and print no run's console. When this stops itself, by Ctrl-C (which reaches the runs too) or an error, it waits for the
     runs still going, so that none writes to its folder afterwards."""
     waiting = list(todo)
     going: dict[subprocess.Popen, tuple[Run, float, IO[str] | None]] = {}
@@ -128,9 +129,11 @@ def run_all(
                     say(_plan(machine, many, len(waiting) + len(going), measured))
                 planned = many
                 run = waiting.pop(0)
-                say(f"== run {todo.index(run) + 1} of {len(todo)}: {run.what}")
+                if not brief:
+                    say(f"== run {todo.index(run) + 1} of {len(todo)}: {run.what}")
                 began(run)
-                console: IO[str] | None = tempfile.TemporaryFile("w+") if many > 1 else None  # closed when it ends
+                apart = many > 1 or brief
+                console: IO[str] | None = tempfile.TemporaryFile("w+") if apart else None  # closed when it ends
                 argv = [*run.argv, *machine.share(many)]
                 going[start(argv, console)] = (run, time.perf_counter(), console)
             done = [p for p in going if p.poll() is not None]
@@ -142,7 +145,7 @@ def run_all(
                 run.code, run.seconds, run.peak_gb = process.returncode, time.perf_counter() - t, _peak(run.folder)
                 measured = max(measured or 0, run.peak_gb) if run.peak_gb else measured
                 if console is not None:
-                    _tell(run, console, say)
+                    _tell(run, console, say, brief)
                 ended(run)
     except BaseException:
         for process in going:
@@ -159,9 +162,11 @@ def _plan(machine: Machine, many: int, left: int, measured: float | None) -> str
     return f"{many} runs at once ({why}), {max(1, machine.cores // many)} of {machine.cores} cores each; {left} to go"
 
 
-def _tell(run: Run, console: IO[str], say: Callable[[str], None]) -> None:
+def _tell(run: Run, console: IO[str], say: Callable[[str], None], brief: bool = False) -> None:
     peak = f", {run.peak_gb:.1f} GB" if run.peak_gb else ""
-    if run.code == 0:
+    if run.code == 0 and brief:
+        pass
+    elif run.code == 0:
         say(f"   {run.what}: finished in {run.seconds:.0f} s{peak}")
     else:
         console.seek(0)
@@ -182,7 +187,9 @@ def run_each(args) -> int:
     several = [_scenario(args, n) for n in names]  # a misspelt name stops the lot before anything runs
     todo = [run for s in several for run in _runs(args, s)]
     of = {s.name: s for s in several}
-    machine = _machine(args, [s.decl for s in several])
+    alone = args.blocks is not None or args.workers is not None  # its own blocks or workers: one run at a time
+    options = option_pairs(args.option, "--option")
+    machine = machine_for([s.decl for s in several], options, args.memory, args.at_once, alone)
     if args.seeds is not None:  # last: nothing after this refuses the runs
         _set_aside(args, several)
 
@@ -311,17 +318,18 @@ def _say_base_seeds(several: list[_Scenario], base: Path | None) -> None:
         print(f"{base} was not run with these seeds; choicegraph compare needs it: {how}")
 
 
-def _machine(args, decls: list[ProjectDecl]) -> Machine:
-    """The memory and the cores that several runs share (core.side_by_side), and what one of them is estimated to
-    take. A run that is given its own blocks or workers has the machine to itself."""
-    limit = budget.settle(parse_memory(args.memory, "--memory"), decls[0])
+def machine_for(
+    decls: list[ProjectDecl], options: dict, memory: str | None, at_once: int | None, alone: bool = False
+) -> Machine:
+    """The memory and the cores that several runs share, and what one of them is estimated to take. memory, at_once:
+    --memory and --at-once, None when not given. alone: each run has the machine to itself, unless --at-once is given."""
+    limit = budget.settle(parse_memory(memory, "--memory"), decls[0])
     budget_gb = None if limit is None else limit.gb
-    if args.at_once is None and (args.blocks is not None or args.workers is not None):
+    if at_once is None and alone:
         return Machine(budget_gb, _cores.available(), None, 1)
-    options = option_pairs(args.option, "--option")
     counts = [budget.count_households(d, options) for d in decls]
     known = [budget.one_piece_gb(n, loop=has_loop(d)) for n, d in zip(counts, decls) if n is not None]
-    return Machine(budget_gb, _cores.available(), max(known) if len(known) == len(decls) else None, args.at_once)
+    return Machine(budget_gb, _cores.available(), max(known) if len(known) == len(decls) else None, at_once)
 
 
 def _seed(seed: int | None) -> list[str]:

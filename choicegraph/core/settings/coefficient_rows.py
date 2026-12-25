@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import os
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -157,6 +158,67 @@ def _parts(model, target, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, 
         if path is None:
             raise SpecError(f"{where}: no coefficient {name!r}{near(name, set().union(*names.values()))}")
         yield specs[path], path, changes.filter(pl.col("name") == name)
+
+
+# --------------------------------------------------------------------------- the coefficients there are
+@dataclass(frozen=True)
+class Cell:
+    """One number of a coefficients file, as the project has it."""
+
+    name: str  # as a CSV of changed rows gives it: with sample. or logsum.<name>. before it for the model's sub-models
+    index: str  # as the file writes it: work, work|school, *
+    alt: str  # the alternative of a coefficient that differs by alternative
+    value: float
+    file: Path  # by its path in the package
+    rows: tuple[str, ...]  # the index of each row that a CSV of changed rows needs to change it
+
+    @property
+    def shown(self) -> str:
+        keys = "/".join(k for k in (self.index, self.alt) if k)
+        return f"{self.name}[{keys}]" if keys else self.name
+
+
+def cells(pkg: PackageDecl, model: str) -> list[Cell]:
+    """Every number of the coefficients of one of the package's models, of its sample and of its logsums, with the rows
+    that the project and the scenario change in place."""
+    from ...coef_edit import reads_of
+    from ...engine import ALT_COLUMN, load_coefficients
+
+    step = next(s for s in pkg.models if s.label == model)
+    loaded = step.load()
+    parts: list[tuple[str, ChoiceModel, Path]] = []
+    if isinstance(loaded, ExtensionModel):
+        parts += [("", s, _place(pkg, step.target, s)) for s in loaded.specs() if getattr(s, "coefficients", None)]
+    else:
+        parts += [("", s, _place(pkg, step.target, s)) for s in specs_of(loaded) if s.coefficients]
+    if isinstance(loaded, ChoiceModel):
+        subs = ["sample"] if loaded.sample is not None else []
+        for prefix in [*subs, *(f"logsum.{n}" for n in loaded.logsums)]:
+            spec = (
+                load_sample_spec(loaded) if prefix == "sample" else load_logsum_spec(loaded, prefix[len("logsum.") :])
+            )
+            if spec.coefficients:
+                parts.append((f"{prefix}.", *_sub(loaded, prefix, pkg, model)))
+    out: list[Cell] = []
+    of: dict[str, Path] = {}  # name -> the file a changed row of that name goes to: the first that has it (`_parts`)
+    for prefix, spec, path in parts:
+        reads = reads_of(spec) if isinstance(spec, ChoiceModel) else {}
+        table = load_coefficients(pkg.changed.get(path) or _found(pkg, path))
+        for name, index, alt, value in table.select("name", "index", ALT_COLUMN, "value").iter_rows():
+            if of.setdefault(prefix + name, path) == path:
+                rows = _rows(index or "", alt or "", reads.get(name, (False, set()))[1])
+                out.append(Cell(prefix + name, index or "", alt or "", float(value), path, rows))
+    return list(dict.fromkeys(out))
+
+
+def _rows(index: str, alt: str, lengths: set[int]) -> tuple[str, ...]:
+    """The rows that change the number of a row: one for each value it lists, and as many * as the spec gives keys for
+    the row that a lone * makes for any index."""
+    from ...engine import ANY, KEY_SEP, index_patterns
+
+    last = (alt,) if alt else ()
+    keys = [(ANY,) * (n - len(last)) for n in sorted(lengths)] if index == ANY and lengths else index_patterns(index)
+    return tuple(KEY_SEP.join((*k, *last)) for k in keys)
 
 
 def _sub(model, prefix: str, pkg: PackageDecl, where: str) -> tuple[ChoiceModel, Path]:

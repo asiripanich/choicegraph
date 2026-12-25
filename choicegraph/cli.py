@@ -784,6 +784,58 @@ def cmd_run(args) -> int:
     return 0 if execute(request).error is None else 1
 
 
+def add_study(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "study",
+        help="run the project many times with uncertain numbers drawn, and say how far its results can move and why",
+        description="Run studies/NAME.yaml: the project as it is, then again with each draw of the numbers the file says "
+        "are uncertain, and the same for its scenarios. Prints the range of the main results and the input that moves "
+        "each most; every result is in runs/NAME/ (report.html, ranges/, effects.csv). Stopped, or given more --runs, "
+        "the same command carries on from the runs that are there.",
+    )
+    p.add_argument("study", nargs="?", metavar="NAME", help="the study: studies/NAME.yaml (left out: list them)")
+    p.add_argument("project", nargs="?", help="the project folder (default: the project this folder is in)")
+    p.add_argument("--runs", type=int, metavar="N", help="how many draws to make, instead of the file's runs:")
+    p.add_argument(
+        "--plan",
+        action="store_true",
+        help="check the study and say what varies, by how much and how many runs that takes; run nothing",
+    )
+    p.add_argument(
+        "--again",
+        action="store_true",
+        help="make every run again, also those that are there: needed once the project or the ranges have changed",
+    )
+    p.add_argument("--flow", help="the flow of run: to run, by name (default: the first one in project.yaml)")
+    _data_flags(p)
+    p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    p.add_argument(
+        "--at-once",
+        type=int,
+        metavar="N",
+        help="how many runs go at the same time. Default: as many as the memory (--memory) and the cores allow",
+    )
+    p.add_argument(
+        "--memory",
+        metavar="GB|PERCENT",
+        help="the memory all the runs may use together, as for choicegraph run. Default: local.yaml's memory:, else the "
+        "memory available",
+    )
+    p.add_argument("--cores", metavar="N", help=CORES_HELP)
+    p.set_defaults(fn=cmd_study)
+
+
+def cmd_study(args) -> int:
+    from .core.study import format_studies, run_study
+
+    if args.study is None:
+        print("\n".join(format_studies(args.project, args.flow)))
+        return 0
+    if args.at_once is not None and args.at_once < 1:
+        raise NotRun("--at-once is at least 1")
+    return run_study(args)
+
+
 def add_explain(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("explain", help="why choosers chose what they chose, from a saved run")
     p.add_argument("run", help="a saved run: its folder, or its name in this project's runs/")
@@ -1008,6 +1060,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_status,
         add_compile,
         add_run,
+        add_study,
         add_explain,
         add_coefficients,
         add_spec,

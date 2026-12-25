@@ -87,13 +87,14 @@ def beside(scenario: str) -> str:
 def numbers(folder: Path) -> pl.DataFrame:
     """Every number that the finished run in `folder` left: table, row, value, number.
 
-    Table "totals": row is the measure as compare names it ("vehicle distance", "trips in the matrices", a summary of
-    one row, "seconds"), and value is "total". Each summary is a table of its own: row is its group columns as JSON,
-    {"trip_mode": "WALK"} (or {"row": 3} when nothing names its rows), and value the column (count, share, sum ...).
-    A number that is missing or not finite is left out."""
+    Table "totals": row is the measure as compare names it ("vehicle distance", a summary of one row, "seconds"), and
+    value is "total". Each summary is a table of its own: row is its group columns as JSON, {"trip_mode": "WALK"} (or
+    {"row": 3} when nothing names its rows), and value the column (count, share, sum ...). So are the roads by period
+    and the transit lines by period and type. The trips in the matrices are read only for a run without summaries, as
+    they take longer than all the rest. A number that is missing or not finite is left out."""
     run = Results.of(folder, "a study")
-    totals = dict(run.totals())
-    tables = []
+    totals = dict(run.totals(matrices=not run.summaries))
+    tables = [_measures(name, df) for name, df in (("roads", run.roads), ("transit", run.transit)) if df is not None]
     for name, df in run.summaries.items():
         keys = key_columns(run.declared.get(name), df)
         values = [c for c in df.columns if c not in keys and df[c].dtype.is_numeric()]
@@ -114,6 +115,19 @@ def numbers(folder: Path) -> pl.DataFrame:
         strict=False,
     )
     return pl.concat([first, *tables]).filter(pl.col("number").is_finite())
+
+
+def _measures(name: str, df: pl.DataFrame) -> pl.DataFrame:
+    """What the roads or the transit lines carry, by period (and type), as a table of `numbers`; the whole is a total."""
+    keys = [c for c in ("period", "type") if c in df.columns]
+    parts = df.filter(~pl.all_horizontal(pl.col(keys) == "all"))
+    rows = pl.Series("row", [json.dumps(r) for r in parts.select(keys).rows(named=True)], pl.String)
+    return parts.select(
+        pl.lit(name).alias("table"),
+        rows,
+        pl.col("measure").alias("value"),
+        pl.col("value").cast(pl.Float64).alias("number"),
+    )
 
 
 def changes(scenario: dict[int, pl.DataFrame], base: dict[int, pl.DataFrame]) -> dict[int, pl.DataFrame]:

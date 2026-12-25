@@ -1,7 +1,7 @@
 """JSON Schemas for choicegraph's YAML files, and the checks of a file that lint and the loaders run with them.
 
-Seven kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
-``summaries.yaml``, ``constants.yaml``,
+Nine kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
+``summaries.yaml``, ``constants.yaml``, a scenario (``scenarios/*.yaml``), a study (``studies/*.yaml``),
 a model spec (any YAML a step names with ``model:`` or ``spec:``) and an extension's
 ``models.yaml``. Editors that read JSON Schema check and complete these files as you
 type; ``choicegraph schema PROJECT`` writes the schemas and points VS Code at them.
@@ -33,7 +33,7 @@ from .yaml_lines import hold, located
 
 NO_FORM = "is not one of the forms this key takes"
 DRAFT = "http://json-schema.org/draft-07/schema#"
-KINDS = ("project", "package", "entities", "model", "extension_models", "summaries", "constants", "scenario")
+KINDS = ("project", "package", "entities", "model", "extension_models", "summaries", "constants", "scenario", "study")
 
 # ---------------------------------------------------------------- building blocks
 STR = {"type": "string"}
@@ -638,6 +638,50 @@ SCENARIO = obj(
     }
 )
 
+# studies/<name>.yaml (core.settings.studies)
+_END = {"type": ["number", "string"]}
+_RANGE = {
+    "type": "object",
+    "minProperties": 1,
+    "additionalProperties": False,
+    "properties": {
+        "from": described(
+            _END, "the lowest: a percent with its sign (-20%), a change from the project's own value, or a value"
+        ),
+        "to": described(_END, "the highest, as from:"),
+        "likely": described(_END, "the likeliest, between from: and to:"),
+        "sd": described(
+            _END, "the standard deviation of a bell curve around the project's own value: 10%, or a plain number"
+        ),
+        "mean": described(_END, "the middle of the bell curve, when it is not the project's own value"),
+        "values": described({"type": "array", "minItems": 2}, "one of these, each as likely"),
+        "name": described(STR, "what the results call this input"),
+        "as": described(STR, "the input that this entry moves with, instead of a range: the same percent in every run"),
+    },
+}
+_RANGES = {"type": "object", "additionalProperties": _RANGE}
+STUDY = obj(
+    {
+        "description": described(STR, "the question the study answers"),
+        "runs": described({"type": "integer", "minimum": 1}, "how many draws to run, besides the project as it is"),
+        "scenarios": described({"type": "array", "items": STR}, "scenarios to run with the same draws too"),
+        "vary": obj(
+            {
+                "constants": described(_RANGES, "constants, by name; one number of a table as name[key]"),
+                "skims": described(_RANGES, "skims by name without the period (* any text, a|b either), by a percent"),
+                "coefficients": described(
+                    {"type": "object", "additionalProperties": _RANGES},
+                    "by model, its coefficients: a name for all its rows, or name[key/alternative]",
+                ),
+                "options": described(_RANGES, "options of the project, each with values:"),
+            },
+            description="what varies from run to run, under the headings of a scenario file",
+        ),
+        "keep": described({"enum": ["results", "runs"]}, "results (the default) keeps each run's results only"),
+    },
+    ("runs", "vary"),
+)
+
 _BODIES = {
     "project": PROJECT,
     "package": PACKAGE,
@@ -646,6 +690,7 @@ _BODIES = {
     "summaries": SUMMARIES,
     "constants": CONSTANTS,
     "scenario": SCENARIO,
+    "study": STUDY,
 }
 TITLES = {
     "project": "choicegraph project.yaml",
@@ -656,6 +701,7 @@ TITLES = {
     "summaries": "choicegraph summaries.yaml",
     "constants": "choicegraph constants.yaml",
     "scenario": "choicegraph scenario: scenarios/<name>.yaml",
+    "study": "choicegraph study: studies/<name>.yaml",
 }
 
 
@@ -845,6 +891,7 @@ GLOBS = {
     "summaries": ["**/models/summaries.yaml"],
     "constants": ["**/constants.yaml"],
     "scenario": ["**/scenarios/*.yaml"],
+    "study": ["**/studies/*.yaml"],
 }
 
 
