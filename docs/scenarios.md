@@ -185,6 +185,8 @@ dearer_driving, fast_transit and free_transit beside base
 
                               base  dearer_driving  fast_transit  free_transit
 trips in the matrices       35,456          +0.05%        +0.00%         +0.2%
+tours                       18,847          -0.04%        -0.04%         -0.2%
+trips                       47,328           -0.2%         -0.1%         -0.6%
 person_tours                19,286          -0.04%        -0.04%         -0.2%
 person_trips                48,411           -0.2%         -0.1%         -0.6%
 total_vmt                  237,899           -9.0%         -0.8%         -4.2%

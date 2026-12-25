@@ -272,7 +272,8 @@ def test_a_base_of_one_run_beside_several_seeds(city):
 
 # --------------------------------------------------------------------------- runs that keep no tables, and studies
 def test_a_run_whose_state_is_gone_is_shown_for_what_it_kept(city, monkeypatch):
-    run = city / "runs" / "short_walks"
+    short = "short_walks"
+    run = city / "runs" / short
     kept = SimpleNamespace(everyone=tables_of(run, {}), segments={"low": (LOW, tables_of(run, LOW))})
     monkeypatch.setattr(dashboard, "kept", SimpleNamespace(read=lambda folder: kept), raising=False)
     whole = [Board(city).view("base", ["short_walks"], f) for f in ({}, LOW)]
@@ -281,12 +282,21 @@ def test_a_run_whose_state_is_gone_is_shown_for_what_it_kept(city, monkeypatch):
     board = Board(city)
     for f, before in zip(({}, {"households": "income<60000"}), whole, strict=True):
         now = board.view("base", ["short_walks"], f)
-        assert now["panels"] == before["panels"] and now["heads"] == before["heads"]
+        assert now["panels"] == before["panels"]
+        assert all(short not in v["changes"] for v in now["levels"])  # its rows are gone, so the summaries say how many
+        n = {v["table"]: v["changes"][short] for v in before["levels"]}
+        assert [p["name"] for p in now["heads"]] == ["tour_count", "people", "tours_each", "oldest"]
+        assert [p["alternatives"][0]["changes"][short] for p in now["heads"][:2]] == [n["tours"], n["persons"]]
+        assert now["heads"][2:] == before["heads"]
     now = board.view("base", ["short_walks"], {"persons": "age > 30"})
     assert now["columns"] == [] and "keeps no tables (save: {state: false})" in now["cannot"]["short_walks"]
     assert rows(now, "tour_mode")["walk"]["values"][""] > 0  # the base is there all the same
     back = board.view("short_walks", ["base"], LOW)
     assert back["levels"] == [] and "the rows of each table are not known" in back["warned"]["short_walks"]
+    reached = {p["name"]: p["not_narrowed_by"] == [] for p in back["heads"] + back["panels"]}
+    assert [name for name, narrowed in reached.items() if not narrowed] == ["oldest"]
+    walk = rows(back, "tour_mode")["walk"]
+    assert walk["changes"]["base"]["change"] == -rows(whole[1], "tour_mode")["walk"]["changes"][short]["change"] != 0
     assert next(r for r in board.runs() if r["name"] == "short_walks")["filters"] is False
     skipped = pl.DataFrame({"household": [1], "model": ["x"]}, schema_overrides={"household": pl.Int64})
     skipped.write_parquet(city / "runs" / "base" / "outputs" / "skipped_households.parquet")
