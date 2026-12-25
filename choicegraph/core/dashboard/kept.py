@@ -29,6 +29,7 @@ import polars as pl
 from ...errors import SpecError
 from ..packages.decl import Declarations
 from ..reporting import runlog
+from ..saved import runs
 from ..settings import segments as saved_segments
 from ..settings.options import STATE_OPTION
 from ..settings.project_decl import ProjectDecl
@@ -95,7 +96,7 @@ def write(
         sets.append(
             (name, segment.filters, _worked_out(project, shown, name, segment.filters, parts.get(name, {}), {}))
         )
-    _write_file(Layout(folder).outputs / FILE, sets)
+    write_sets(Layout(folder).outputs / FILE, sets)
 
 
 def _worked_out(
@@ -193,7 +194,7 @@ def write_part(project: Project, segments: Mapping[str, Segment], save: str | Pa
         except Exception:  # it fails in the combine phase too, which says why
             continue
         sets.append((name, filters, dict(_partial(project, shown, masks, {}))))
-    _write_file(_part_file(save), sets)
+    write_sets(_part_file(save), sets)
 
 
 def read_parts(saves: Sequence[Path]) -> dict[str, dict[str, list[Table]]]:
@@ -201,7 +202,7 @@ def read_parts(saves: Sequence[Path]) -> dict[str, dict[str, list[Table]]]:
     files = [_part_file(save) for save in saves]
     if not files or not all(f.is_file() for f in files):  # the last steps ran in no block
         return {}
-    each = [{s.name: s.tables() for s in _File.of(f).sets} for f in files]
+    each = [{s.name: s.tables() for s in read_sets(f)} for f in files]
     return {
         name: {p: [e[name][p] for e in each] for p in tables if all(p in e.get(name, {}) for e in each)}
         for name, tables in each[0].items()
@@ -253,25 +254,32 @@ def read(folder: str | Path) -> Kept:
     path = Layout(folder).outputs / FILE
     if not path.is_file():
         return Kept(_from_summaries(folder), {})
-    everyone, *others = _File.of(path).sets
+    everyone, *others = read_sets(path)
     tables = everyone.tables()
     return Kept(tables, {s.name: (s.filters, s.tables(tables)) for s in others})
 
 
+def left(folder: str | Path) -> bool:
+    """Whether the run left its tables: one that keeps its state did not, nor one from before these were kept."""
+    return (Layout(folder).outputs / FILE).is_file()
+
+
 def under(folder: str | Path, filters: Filters) -> dict[str, Table] | None:
-    """The tables of one set of filters ({}: everyone), whatever the segment is called; None when the run has none."""
+    """The tables of one set of filters ({}: everyone), whatever the segment is called; None when the run left none
+    for them."""
     path = Layout(folder).outputs / FILE
-    if not path.is_file():
-        return None if filters else _from_summaries(folder)
-    file = _File.of(path)
-    found = next((s for s in file.sets if same(s.filters, filters)), None)
-    return None if found is None else found.tables(file.sets[0].tables() if filters else None)
+    head = read_head(path)
+    at = next((i for i, s in enumerate(head["sets"]) if same(s["filters"], filters)), None)
+    if at is None:
+        return None
+    sets = read_sets(path, head)
+    return sets[at].tables(sets[0].tables() if at else None)
 
 
 def filters_of(folder: str | Path) -> dict[str, dict[str, str]]:
     """segment -> its filters, of those the run left tables for."""
     path = Layout(folder).outputs / FILE
-    return {s["name"]: s["filters"] for s in _head(path) if s["name"]} if path.is_file() else {}
+    return {s["name"]: s["filters"] for s in read_head(path)["sets"] if s["name"]} if path.is_file() else {}
 
 
 def same(a: Filters, b: Filters) -> bool:
@@ -286,15 +294,20 @@ def _plain(text: str) -> str:
 
 
 def _from_summaries(folder: str | Path) -> dict[str, Table]:
+    """panel -> the summary the run wrote, named as core.dashboard.panels names them."""
     out: dict[str, Table] = {}
-    for path in sorted(Layout(folder).outputs.glob("*/summaries/*.csv")):
-        name = path.stem if path.stem not in out else f"{path.parent.parent.name}.{path.stem}"
-        out[name] = Table(pl.read_csv(path, infer_schema_length=None))
+    for package in runs.read(folder).get("packages") or ():
+        for path in sorted(Layout(folder).summaries(package).glob("*.csv")):
+            name = path.stem if path.stem not in out else f"{package}.{path.stem}"
+            out[name] = Table(pl.read_csv(path, infer_schema_length=None))
     return out
 
 
 # --------------------------------------------------------------------------- the file
-def _write_file(path: Path, sets: Sequence[tuple[str, Filters, Mapping[str, Table | None]]]) -> None:
+Sets = Sequence[tuple[str, Filters, Mapping[str, Table | None]]]  # name, filters, tables
+
+
+def write_sets(path: Path, sets: Sets, about: Mapping[str, Any] | None = None) -> None:
     """Every table's rows one after another in one frame. Tables share the columns that have one name and type, and a
     column is empty in the rows of a table without it. It is called by its number and its name: 3:trip_mode."""
     head: list[dict] = []
@@ -309,32 +322,34 @@ def _write_file(path: Path, sets: Sequence[tuple[str, Filters, Mapping[str, Tabl
             at = [columns.setdefault(c, len(columns)) for c in table.frame.schema.items()]
             listed.append([panel, table.rows, table.frame.height, at])
             frames.append(table.frame.rename({c: f"{k}:{c}" for k, c in zip(at, table.frame.columns, strict=True)}))
-        head.append({"name": name, "filters": dict(filters), "panels": listed})
+        head.append({"name": name, "filters": dict(filters), "tables": listed})
+    body = pl.DataFrame()
+    if frames:
+        body = pl.concat(frames, how="diagonal").select(f"{k}:{c}" for (c, _), k in columns.items())
+    text = json.dumps({"sets": head, **(about or {})}, ensure_ascii=False, separators=(",", ":"))
     path.parent.mkdir(parents=True, exist_ok=True)
-    body = pl.concat(frames, how="diagonal").select(f"{k}:{c}" for (c, _), k in columns.items()) if frames else None
-    about = json.dumps(head, ensure_ascii=False, separators=(",", ":"))
-    body = pl.DataFrame() if body is None else body
-    body.write_parquet(path, compression="zstd", compression_level=10, statistics=False, metadata={"panels": about})
+    body.write_parquet(path, compression="zstd", compression_level=10, statistics=False, metadata={"tables": text})
 
 
-def _head(path: Path) -> list[dict]:
-    return json.loads(pl.read_parquet_metadata(path)["panels"])
+def read_head(path: Path) -> dict:
+    """What the file says of its tables, and `about`."""
+    return json.loads(pl.read_parquet_metadata(path)["tables"])
 
 
 @dataclass(frozen=True)
-class _Set:
-    """The tables for everyone or for one segment, in the file."""
+class Set:
+    """The tables for everyone or for one segment, in a file."""
 
     name: str
     filters: dict[str, str]
-    panels: list[list]
+    listed: list[list]
     at: int  # the first of its rows
     columns: list[pl.Series]  # of the whole file
 
     def tables(self, everyone: Mapping[str, Table] | None = None) -> dict[str, Table]:
         """panel -> its table. everyone: whose table a panel has that the filters do not reach."""
         out, at = {}, self.at
-        for panel, rows, height, columns in self.panels:
+        for panel, rows, height, columns in self.listed:
             if height is None:
                 if everyone is not None and panel in everyone:
                     out[panel] = replace(everyone[panel], narrowed=False)
@@ -345,14 +360,9 @@ class _Set:
         return out
 
 
-@dataclass(frozen=True)
-class _File:
-    sets: list[_Set]  # everyone first
-
-    @classmethod
-    def of(cls, path: Path) -> _File:
-        columns = pl.read_parquet(path).get_columns()
-        head = _head(path)
-        heights = [sum(height or 0 for _, _, height, _ in s["panels"]) for s in head]
-        starts = np.cumsum([0, *heights]).tolist()
-        return cls([_Set(s["name"], s["filters"], s["panels"], at, columns) for s, at in zip(head, starts)])
+def read_sets(path: Path, head: dict | None = None) -> list[Set]:
+    """The sets of tables of a file, in their order. head: its `read_head`, when the caller has it."""
+    listed = (head or read_head(path))["sets"]
+    columns = pl.read_parquet(path).get_columns()
+    starts = np.cumsum([0, *(sum(height or 0 for _, _, height, _ in s["tables"]) for s in listed)]).tolist()
+    return [Set(s["name"], s["filters"], s["tables"], at, columns) for s, at in zip(listed, starts)]
