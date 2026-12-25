@@ -21,7 +21,7 @@ from choicegraph._yaml import load_foreign_yaml, load_yaml
 from choicegraph.errors import SpecError
 
 from .constants import Book
-from .translator import CODE, ImportError_
+from .translator import CODE, ZONE_ID, ImportError_
 
 NOT_FOUND = "not found in the configs folders (a folder that this one inherits from? --configs-dir)"
 NOT_MODELS = {"settings", "constants", "network_los", "logging"}  # their values are never named constants
@@ -65,14 +65,25 @@ class Configs:
 
     @cached_property
     def kinds(self) -> dict[str, str]:
-        """The columns that an expression of the configs compares with a number other than 0 and 1: they are no flags."""
+        """The columns that an expression of the configs compares with a number other than 0 and 1, which are no flags, and
+        those of zones that ActivitySim numbers itself."""
         numbers = {k: v for k, v in self.yaml("constants").items() if isinstance(v, (int, float))}
         found = {}
         for column, to in _COMPARED.findall(self._expressions):
             value = numbers.get(to, to)
             if re.fullmatch(r"-?\d+\.?\d*", str(value)) and float(value) not in (0, 1):
                 found[column] = CODE
-        return found
+        return found | dict.fromkeys(self._renumbered(), ZONE_ID)
+
+    def _renumbered(self) -> set[str]:
+        """The columns whose zones ActivitySim gives numbers of its own, from 0 (recode_columns), and those that its models
+        make of them. It does so with recode_pipeline_columns alone, which is off by default."""
+        settings = self.yaml("settings")
+        if not settings.get("recode_pipeline_columns"):
+            return set()
+        tables = settings.get("input_table_list") or []
+        found = {column for table in tables for column in table.get("recode_columns") or {}}
+        return found | {"origin", "destination", "workplace_zone_id", "school_zone_id"} if found else found
 
     def path(self, name: str | None) -> Path | None:
         """The first folder's file called `name` (with or without its extension)."""

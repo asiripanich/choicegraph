@@ -348,6 +348,7 @@ def test_the_next_mandatory_tour_by_type_and_count(tmp_path):
         "tour_type == 'work' and tour_type_num < tour_type_count or "
         "(tour_type == 'school' and tour_num < tour_count and (tour_type_num == tour_type_count))"
     )
+    assert "after a person's last tour is another person's" in got.remarks[0][1]
 
 
 def test_a_table_without_listed_columns_takes_the_columns_that_are_read(tmp_path):

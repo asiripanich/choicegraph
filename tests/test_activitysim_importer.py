@@ -365,6 +365,10 @@ TABLE = {  # chooser columns, blanks as None
         ("(df.dist != 10) * 1", [1, 1, 0, 1]),  # and != true
         ("~(df.dist > 1) * 1", [1, 0, 0, 1]),
         ("df.dist.clip(1, None).fillna(0)", [0, 2.7, 10, 1]),
+        ("np.where(df.age // df.cars > 20, 1, 0)", [1, 0, 0, 1]),  # whole numbers by 0: inf, and 0 // 0 a blank
+        ("(df.cars // df.workers >= 0) * 1", [0, 1, 1, 1]),
+        ("(df.age % df.cars == 0) * 1", [0, 1, 1, 0]),
+        ("df.county.isin([]) * 1", [0, 0, 0, 0]),
     ],
 )
 def test_an_expression_is_worth_what_it_is_in_pandas(asim, pandas):
@@ -380,6 +384,58 @@ def test_a_number_is_never_equal_to_a_text():
     assert (
         ast.unparse(translator.translate("@df.industry == 20")) == "chooser.industry == 20" and not translator.remarks
     )
+
+
+def test_a_draw_is_its_mean_only_where_its_deviation_is_0():
+    """MTC's waits for a taxi. The import took the mean whatever the deviations are."""
+    rows = [
+        ("mean", "df.density.map({k: v for k, v in WAIT.items()})"),
+        ("sd", "df.density.map({k: v for k, v in WAIT_SD.items()})"),
+        ("wait", "rng.lognormal_for_df(df, mu=mean, sigma=sd, broadcast=True, scale=True).clip(0, 50)"),
+    ]
+    means = {1: 5.5, 2: 9.5}
+    got = imp.import_preprocessor(rows, Translator({"WAIT": means, "WAIT_SD": {1: 0, 2: 0.0}}))
+    assert got.skipped == [] and got.attributes["wait"] == "min(max(mean, 0), 50)"
+    got = imp.import_preprocessor(rows, Translator({"WAIT": means, "WAIT_SD": {1: 0, 2: 6.4}}))
+    assert [target for target, *_ in got.skipped] == ["wait"] and "a random draw, with a deviation (sd)" in str(
+        got.skipped
+    )
+    assert "wait" not in got.attributes
+
+
+@pytest.mark.parametrize(
+    "asim, numbered",
+    [
+        ("@df.home_zone_id < 10", True),
+        ("@df.home_zone_id.isin([1, 2])", True),
+        ("@df.home_zone_id % 2", True),
+        ("@df.home_zone_id > 0", True),  # ActivitySim's first zone is 0
+        ("@df.home_zone_id == df.workplace_zone_id", False),
+        ("@df.workplace_zone_id > -1", False),  # whether there is one
+    ],
+)
+def test_the_report_names_a_row_that_holds_the_number_of_a_zone(asim, numbered):
+    """ActivitySim numbers the zones itself, from 0."""
+    translator = Translator({}, kinds=dict.fromkeys(["home_zone_id", "workplace_zone_id"], "zone"))
+    translator.translate(asim)
+    assert ["the row has the number of a zone in it" in remark for remark in translator.remarks] == [True] * numbered
+
+
+def test_a_number_that_outgrows_its_bits_is_said():
+    translator = Translator({})
+    translator.translate("@df.age.astype(np.int8) * df.cars")
+    assert "works this out in 8 or 16 bits" in translator.remarks[0]
+    translator.translate("@(df.age > 5).astype(np.int8) * df.cars")
+    assert not translator.remarks
+
+
+def test_the_next_row_of_a_scheduling_spec_is_of_the_same_tour():
+    """ActivitySim's table has a row for each start and end of a tour there, not one for each tour."""
+    expression = "@(df.tour_num == 1) & (df.tour_type.shift(-1) == 'school')"
+    sheet = pl.DataFrame({"Label": ["next"], "Expression": [expression], "Coefficient": ["coef_ivt"]})
+    got = imp.import_spec(sheet, _coefficients(COEFS), model="m", unit="tours")
+    assert got.yaml["utilities"] == ["p.coef_ivt * (chooser.tour_num == 1 and chooser.tour_type == 'school')"]
+    assert "not as the type of the person's next tour" in got.remarks[0][1]
 
 
 def test_another_person_of_the_household_is_a_count_less_the_person():
@@ -425,6 +481,10 @@ def _values(asim: str) -> list[float]:
         "pd.Series(np.where(df.cars > 1, 1, 0)) + 1",  # numbered from 0, not by df's index
         "df.county.map(lambda x: x + 1)",
         "df.county.map({k: v + 1 for k, v in FARE.items()})",
+        "max(df.age)",  # of the whole table
+        "df.index % 2",
+        "df.tour_type.shift(-1) == 'work'",  # the next chooser's
+        "df.age == None",
     ],
 )
 def test_an_expression_that_would_change_its_meaning_is_refused(asim):

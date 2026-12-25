@@ -393,7 +393,6 @@ class Model:
             "reindex:land_use:df[orig_col_name]": "orig" if tours else "link:origin",
             "reindex:land_use:df[dest_col_name]": "dest" if tours else "link:destination",
             "has:land_use.access_dist_transit": "access_dist_transit" in self.tables.columns.get("zones", []),
-            "lognormal_sd_zero": True,  # waits are their means, as the starter does
             **mode.get("flags", {}),
         }
         pre, files = self.cfgs.preprocessor(self.yml.get("preprocessor"))

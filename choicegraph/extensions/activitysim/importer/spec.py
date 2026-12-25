@@ -133,6 +133,7 @@ def import_preprocessor(
             translator.made[target] = tree  # _DF_IS_TOUR: known, or a condition that the rows after it hold
             continue
         note_kind(translator.kinds, target, tree)
+        (translator.zeros.add if translator._only_zero(tree) else translator.zeros.discard)(target)
         out.remarks += [(target, remark) for remark in translator.remarks]
         if target in trees:  # x is given again: the rows so far, and f(x) in x = f(x), read the earlier definition
             old = trees[target]
@@ -215,6 +216,7 @@ def import_spec(
         kinds=kinds,
         members=members,
         missing=missing,
+        of_alternatives=one is not None,
     )
     translator.made = {name: ast.Name(name, ast.Load()) for name in derived}
     data: list[tuple[str, ast.expr, dict]] = []  # (row label, data, {alternative: (coefficient, factor)})

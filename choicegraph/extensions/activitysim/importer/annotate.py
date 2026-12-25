@@ -262,13 +262,7 @@ class Annotator(Translator):
             if table is not None:
                 has = self.holds(table, str(node.left.value), merged=ast.unparse(right) == "df.columns")
                 return ast.Constant(has != isinstance(node.ops[0], ast.NotIn))
-        nxt = self.next_tour_type(node)
-        if nxt is not None:
-            return nxt
         return super().visit_Compare(node)
-
-    def next_tour_type(self, node) -> ast.AST | None:
-        return super().next_tour_type(node) if self.table == "tours" else None
 
     def holds(self, table: str, name: str, merged: bool) -> bool:
         """Does ActivitySim's table have this column when the file starts. merged: with those of the tables merged onto it."""
@@ -283,6 +277,21 @@ class Annotator(Translator):
                 f"whether {table} has a column {name}: the settings do not list the table's columns (keep_columns)"
             )
         return False
+
+    def next_tour_type(self, column: ast.expr, want: str) -> ast.expr:
+        """Of a table with a row for each tour. ActivitySim lists a person's mandatory tours in order: after a tour of a
+        type that has more comes one of that type, and after the last of its type one of the other."""
+        other = {"work": "school", "school": "work"}.get(want)
+        if self.table != "tours" or other is None:
+            raise ImportError_("shift reads the next row of ActivitySim's table, which may be another person's")
+        self.say(
+            "`df.tour_type.shift(-1)` is the next row of ActivitySim's table, which after a person's last tour is another "
+            "person's. The import reads the person's next mandatory tour, and nothing after the last: a row that asks for "
+            "it must test that there is one (`(df.tour_num == 1) & (df.tour_count > 1)`)"
+        )
+        same = f"tour_type == '{want}' and tour_type_num < tour_type_count"
+        after = f"tour_type == '{other}' and tour_num < tour_count and tour_type_num == tour_type_count"
+        return ast.parse(f"({same}) or ({after})", mode="eval").body
 
     # ---- calls
     def _special(self, node: ast.Call) -> ast.expr | None:
@@ -1017,6 +1026,7 @@ def translate_rows(rows: list[tuple[str, str]], table: str, state: State, into: 
                 state.temps[target] = ast.parse(result.derived[target], mode="eval").body
             try:
                 tree = translator.visit(row)
+                translator.about_zones(tree)
             finally:
                 if again:
                     state.temps.pop(target, None)
