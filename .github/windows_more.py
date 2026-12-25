@@ -83,7 +83,7 @@ def cg(*args, cwd=work, show=6):
     done = subprocess.run([CG, *map(str, args)], capture_output=True, cwd=cwd)
     text = (done.stdout + done.stderr).decode("utf-8")
     print(f"-> {done.returncode} choicegraph {' '.join(map(str, args))[:200]}")
-    print("\n".join("     | " + line[:400] for line in text.splitlines()[-show:]))
+    print("\n".join("     | " + line[:900] for line in text.splitlines()[-show:]))
     return done.returncode
 
 
