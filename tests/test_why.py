@@ -8,6 +8,7 @@ import sequence_project
 import shadow_project
 from choicegraph import DataError, SpecError
 from choicegraph.cli import main
+from choicegraph.core.reporting.colour import bare, mark
 from choicegraph.core.saved import why
 from citydata import CITY, copy_city
 
@@ -261,3 +262,12 @@ def test_what_if_needs_the_draws_of_a_run(tmp_path):
     cg.run_package("travel", mode="fractional")
     with pytest.raises(SpecError, match="a fractional run draws no choices"):
         cg.explain("tour_mode", what_if=True)
+
+
+def test_an_answer_is_marked_for_colour_and_reads_the_same_without(plain):
+    key = plain.log.choices("tour_mode")["key"][0]
+    for ask in ({"key": key}, {"key": key, "detail": True}, {"option": "train"}, {}, {"what_if": True}):
+        told = plain.explain("tour_mode", **ask)
+        assert told.marked != told.text == bare(told.marked)
+    took = plain.log.models["tour_mode"].labels[plain.log.choices("tour_mode")["option"][0]]
+    assert mark("taken", took) in plain.explain("tour_mode", key=key).marked

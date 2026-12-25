@@ -1,0 +1,18 @@
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --where key=480413001 --what-if</span>
+Tour 480413001 took <span class="cg-t-taken">WALK_LOC</span>, against the odds.
+The model gave it <span class="cg-t-taken">2.4%</span>. Its favourite was <span class="cg-t-other">DRIVEALONEFREE</span>, at <span class="cg-t-other">61%</span>.
+
+With the same random draw, it would have taken
+  <span class="cg-t-other">DRIVEALONEFREE</span>   if <span class="cg-t-strong">waiting</span> counted <span class="cg-t-more">10% more</span>
+  <span class="cg-t-other">DRIVEALONEFREE</span>   if <span class="cg-t-strong">fare</span> counted <span class="cg-t-more">17% more</span>
+  <span class="cg-t-other">DRIVEALONEFREE</span>   if <span class="cg-t-strong">transfers</span> counted <span class="cg-t-more">27% more</span>
+  <span class="cg-t-other">DRIVEALONEFREE</span>   if <span class="cg-t-strong">travel time</span> counted <span class="cg-t-more">31% more</span>
+  <span class="cg-t-other">DRIVEALONEFREE</span>   if <span class="cg-t-strong">running cost</span> counted <span class="cg-t-less">33% less</span>
+  <span class="cg-t-other">DRIVEALONEFREE</span>   if <span class="cg-t-strong">walking and access</span> counted <span class="cg-t-less">54% less</span>
+  <span class="cg-t-other">DRIVEALONEFREE</span>   if <span class="cg-t-strong">density and terrain</span> counted <span class="cg-t-more">81% more</span>
+
+<span class="cg-t-quiet">No other part changes it alone, from nothing to 3 times as much: parking, tolls, taxi or ride-hail</span>
+<span class="cg-t-quiet">fare, cycling.</span>
+
+<span class="cg-t-quiet">Only this model is made again, not the steps after it.</span>
+</pre></div></div>
