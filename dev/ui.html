@@ -502,6 +502,12 @@ one of the starter it extends, and the extension's last. A name that is in none 
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.b_rain[alt] * dest.rain_days</span><span class="w">   </span><span class="c1"># Rainy days at the destination</span>
 </pre></div>
 </div>
+<p>The extension's words name no unit of distance, as skims may be in miles or kilometres; those of the MTC and SANDAG starters
+say miles. Say yours in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code> of the project, and the panels of the Compare tab name it too:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">data</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">od.DIST</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Kilometres to the zone</span>
+</pre></div>
+</div>
 <p>Nothing in a run reads these words.</p>
 </section>
 </section>
