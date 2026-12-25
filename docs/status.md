@@ -28,8 +28,10 @@ region with the road assignment loop.
 - **Scenarios.** [`run --scenario NAME`](scenarios.md) runs `scenarios/NAME.yaml` (constants, coefficient rows,
   inputs, skims, options) with the base's seed. Several run at once when they fit in memory, and a loop starts
   from the base run's road times. `compare NAME` puts its summaries, trips, VMT, VHT, time and memory beside
-  the base's. `--seeds N` runs each with N seeds, and `compare` gives the range of each change. Draws of the
-  coefficients themselves come later.
+  the base's. `--seeds N` runs each with N seeds, and `compare` gives the range of each change.
+- **Studies of uncertainty.** [`choicegraph study`](studies.md) runs a project many times with uncertain constants, skims,
+  coefficients and options drawn, and says how far each result can move and what moves it most. Each input is drawn by
+  itself: draws from the covariance of estimated coefficients come later.
 - **Changed coefficients.** `coefficients:` in project.yaml or a scenario changes rows of a model's CSV without
   copying it ([how](concepts/packages.md#changing-a-few-coefficients)).
 - **`inputs:` in project.yaml.** Which file fills which table, with Python only as a per-table adapter
