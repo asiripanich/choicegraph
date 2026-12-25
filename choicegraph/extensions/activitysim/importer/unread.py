@@ -6,6 +6,8 @@ its value is the one in SAME, which choicegraph's step does as it comes.
 
 from __future__ import annotations
 
+from choicegraph.extensions.activitysim.escorting import WHO
+
 from .configs import Configs
 from .report import Report
 
@@ -30,6 +32,9 @@ READ = {
         "NEAREST_ZONE_SKIM",
     ),
     *("MERGE_ON", "annotate_proto_tables"),
+    *("ALTS", "preprocessor_outbound", "preprocessor_inbound", "preprocessor_outbound_cond"),
+    *(f"{way}_{what}" for way in ("OUTBOUND", "INBOUND", "OUTBOUND_COND") for what in ("SPEC", "COEFFICIENTS")),
+    *(key.upper() for key in WHO),
     # the name of a table, a column or a file that ActivitySim writes or passes on
     *("DEST_CHOICE_COLUMN_NAME", "DEST_CHOICE_SAMPLE_TABLE_NAME", "MODE_CHOICE_LOGSUM_COLUMN_NAME"),
     *("CHOOSER_TABLE_NAME", "SHADOW_PRICE_TABLE", "MODELED_SIZE_TABLE", "SAVED_SHADOW_PRICE_TABLE_NAME"),
@@ -44,6 +49,14 @@ SAME = {  # a setting whose usual value is what choicegraph's step does
     "logic_version": 1,
     "FREE_PARKING_ALT": 0,
     "WORK_FROM_HOME_ALT": 0,
+    # school_escorting.yaml: how many children and chauffeurs, their persons' columns, and the choice of a household
+    # without a child to escort
+    "NUM_ESCORTEES": 3,
+    "NUM_CHAPERONES": 2,
+    "PERSONTYPE_COLUMN": "ptype",
+    "GENDER_COLUMN": "sex",
+    "AGE_COLUMN": "age",
+    "no_escorting_alterative": 1,
 }
 
 

@@ -66,7 +66,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     first = cfgs.dirs[0]
     name = name or re.sub(r"\W+", "_", (first.parent if first.name == "configs" else first).name)
     entities = _write_project(out, name, steps, run)
-    unread.notes(cfgs, {p.asim: p.yml for p in plan}, report)
+    unread.notes(cfgs, {p.asim: p.yml for p in plan}, report)  # of a model that is several steps, the last has it whole
     report.constants = cfgs.constants.finish(out)  # constants.yaml: the numbers the written files read as c.name
     add_outputs(out, entities, cfgs, settings, tables, report)
     report.write(out)
@@ -111,7 +111,9 @@ def _split(asim: str, yml: dict, known: dict, run: Import) -> list[Planned]:
         Planned(asim, given, model=model, entry=known[model], over=over)
         for model, given, over in escorting.stages(yml, run.cfgs, wired.get("stages") or {})
     ]
-    before, after = ([Planned(asim, {}, step) for step in wired[when]] for when in ("before", "after"))
+    before, after = ([Planned(asim, yml, dict(step)) for step in wired[when]] for when in ("before", "after"))
+    if who := escorting.participants(yml):
+        before[0].shipped = {**wired["before"][0], "with": who}
     for model, steps in (wired.get("then") or {}).items():
         if yml.get(steps.get("setting"), True):
             run.then.setdefault(model, []).extend(steps["steps"])
@@ -182,7 +184,7 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
             report.notes += [f"{asim}: {note}" for note in notes]
         except UNREADABLE as exc:
             failed = exc
-    for part in parts or [None]:
+    for part in (*parts,) or (None,):
         label = f"{model}_{part.name}" if part else model
         line = ModelLine(asim, label, 0, 0)
         try:

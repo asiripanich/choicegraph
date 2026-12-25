@@ -15,6 +15,8 @@ import ast
 import re
 from collections import Counter
 
+from choicegraph.extensions.activitysim.escorting import WHO as WHO_IS_ESCORTED
+
 from .configs import Configs
 from .tables import Tables
 from .translator import ImportError_, inlined
@@ -39,8 +41,8 @@ def stages(yml: dict, cfgs: Configs, wired: dict) -> list[tuple[str, dict, dict]
     for stage in STAGES:
         given = {
             **{k: v for k, v in yml.items() if k in ("CONSTANTS", "LOGIT_TYPE")},
-            "SPEC": yml.get(f"{stage.upper()}_SPEC"),
-            "COEFFICIENTS": yml.get(f"{stage.upper()}_COEFFICIENTS"),
+            "SPEC": yml.get(f"{stage.upper()}_SPEC", f"school_escorting_{stage}.csv"),  # ActivitySim's default names
+            "COEFFICIENTS": yml.get(f"{stage.upper()}_COEFFICIENTS", f"school_escorting_coefficients_{stage}.csv"),
             "preprocessor": yml.get(f"preprocessor_{stage}"),
         }
         over = {
@@ -54,6 +56,11 @@ def stages(yml: dict, cfgs: Configs, wired: dict) -> list[tuple[str, dict, dict]
         # ActivitySim puts the alternative chosen at a stage on the households, for the stages after it
         before |= {f"{column}_{stage}": f"school_escorting_{stage}.{column}" for column in columns}
     return out
+
+
+def participants(yml: dict) -> dict[str, float]:
+    """The with: of the step that finds who is escorted and by whom: the numbers of the yaml that are not its own."""
+    return {key: yml[key.upper()] for key, usual in WHO_IS_ESCORTED.items() if yml.get(key.upper(), usual) != usual}
 
 
 def as_columns(rows: list[tuple[str, str]]) -> list[tuple[str, str]]:

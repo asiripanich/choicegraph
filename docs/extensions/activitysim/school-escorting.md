@@ -55,3 +55,17 @@ in a full MTC run). Three more things differ on purpose: an escorted tour's dura
 out again from its new start and end, a child escorted only home starts that trip at school
 (not at the chauffeur's last stop), a trip's `num_escortees` counts the children in the
 car (ActivitySim gives every trip 1, so drive alone is never available on its trips).
+
+Who is escorted, and by whom, can be changed. These are the numbers that `school_escort_participants` has when its file
+does not give them, under the names of ActivitySim's `school_escorting.yaml` in small letters. The two adults of a
+household with the highest sum of the three weights are its chauffeurs:
+
+```yaml
+# models/school_escort_participants.yaml
+with:
+  escortee_age_cutoff: 16     # a child to escort is younger
+  chaperone_age_cutoff: 18    # a chauffeur is older
+  person_weight: 100          # times ptype
+  gender_weight: 10           # times 1 for a man, 2 for a woman
+  age_weight: 1               # for one over 25
+```

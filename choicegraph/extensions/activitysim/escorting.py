@@ -4,7 +4,7 @@ outbound_cond) make, and the way later models keep them. A project lists these s
 extension ships around the models, in prototype_mtc_extended's order (each says what it reads
 and writes, steps.py):
 
-    school_escort_participants   # after mandatory tour scheduling
+    school_escort_participants   # after mandatory tour scheduling; with: can change who they are (below)
     (the three school_escorting choices)
     school_escort_tours          # after school_escorting_outbound_cond; its file, models/school_escort_tours.yaml, has
                                  # with: {drop_off_order: time_home_to_school, pick_up_order: time_home_to_school_pm},
@@ -16,11 +16,13 @@ and writes, steps.py):
 
 school_escort_participants (participants below), as ActivitySim's determine_escorting_participants, for each household:
 
-- children to escort: students under 16 with a mandatory day (cdap_activity M), up to 3,
+- children to escort: students under 16 (escortee_age_cutoff) with a mandatory day (cdap_activity M), up to 3,
   youngest first (then by person id), linked as households.child1, child2, child3;
-- chauffeurs: the household's adults over 18, up to 2, ranked by
-  100 * ptype + 10 * (1 for a man, 2 for a woman) + 1 if over 25, highest first (then by
-  person id), linked as households.chauf1, chauf2.
+- chauffeurs: the household's adults over 18 (chaperone_age_cutoff), up to 2, ranked by
+  100 * ptype + 10 * (1 for a man, 2 for a woman) + 1 if over 25 (person_weight, gender_weight and age_weight), highest
+  first (then by person id), linked as households.chauf1, chauf2.
+
+The names in brackets are settings under with:, ActivitySim's in small letters, for a project with other numbers.
 
 Only households with a child to escort get links. The links last for the run. The person columns read are the
 project's: is_student, age, cdap_activity, ptype and sex.
@@ -73,9 +75,15 @@ import numpy as np
 import polars as pl
 
 from choicegraph.extend import KEY_ROWS, SpecError
+from choicegraph.extensions.activitysim import settings
 
-ESCORTEE_AGE = 16  # escorted children are younger
-CHAUFFEUR_AGE = 18  # chauffeurs are older
+WHO: dict[str, float] = {  # the with: of participants, ActivitySim's names and numbers (module doc)
+    "escortee_age_cutoff": 16,  # escorted children are younger
+    "chaperone_age_cutoff": 18,  # chauffeurs are older
+    "person_weight": 100,
+    "gender_weight": 10,
+    "age_weight": 1,
+}
 CHILDREN, CHAUFFEURS = 3, 2
 READS = ("is_student", "age", "cdap_activity", "ptype", "sex")  # the persons columns participants reads
 PARTICIPANT_LINKS = [f"households.child{k + 1}" for k in range(CHILDREN)] + [
@@ -110,7 +118,16 @@ def tours_reads(options: dict) -> list[str]:
     ]
 
 
+def participants_options(given: dict) -> None:
+    """Refuse a setting of participants that is not one, or not a number."""
+    settings.takes(given, WHO, ", ".join(f"{k}:" for k in WHO))
+    for key, value in given.items():
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            raise SpecError(f"with: {key}: is a number, not {value!r}")
+
+
 def participants(ctx) -> None:
+    who = {**WHO, **ctx.options}
     p = ctx.table("persons")
     missing = [c for c in READS if c not in p.columns]
     if missing:
@@ -119,14 +136,16 @@ def participants(ctx) -> None:
         )
     hh = "household"
     p = p.select("person_id", hh, *READS).filter(pl.col(hh).is_not_null())
-    children = p.filter(pl.col("is_student") & (pl.col("age") < ESCORTEE_AGE) & (pl.col("cdap_activity") == "M"))
+    children = p.filter(
+        pl.col("is_student") & (pl.col("age") < who["escortee_age_cutoff"]) & (pl.col("cdap_activity") == "M")
+    )
     homes = children[hh].unique().implode()
-    adults = p.filter(pl.col(hh).is_in(homes) & (pl.col("age") > CHAUFFEUR_AGE))
+    adults = p.filter(pl.col(hh).is_in(homes) & (pl.col("age") > who["chaperone_age_cutoff"]))
     adults = adults.with_columns(
         (
-            100 * pl.col("ptype")
-            + 10 * pl.when(pl.col("sex") == 1).then(1).otherwise(2)
-            + (pl.col("age") > 25).cast(pl.Int64)
+            who["person_weight"] * pl.col("ptype")
+            + who["gender_weight"] * pl.when(pl.col("sex") == 1).then(1).otherwise(2)
+            + who["age_weight"] * (pl.col("age") > 25).cast(pl.Int64)
         ).alias("_weight")
     ).sort(["_weight", "person_id"], descending=[True, False])
     ranked = {"child": children.sort(["age", "person_id"]), "chauf": adults}

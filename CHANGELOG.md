@@ -43,11 +43,14 @@ can change between releases, and no compatibility shims are kept.
   escorting with its steps, and the disaggregate accessibilities with their templates. SEMCOG's four university models are left out on
   purpose, and the report says what each of them does and which column stays blank without it.
 - `left(x, 2)` and `to_number(x)` in expressions: the first letters of a text code, and the number that it is.
+- `activitysim.school_escort_participants` takes the cut-off ages and the weights of ActivitySim's `school_escorting.yaml` under `with:`,
+  and the import writes them. The other settings of that file that differ from ActivitySim's own numbers are in the report.
 
 Import a folder again to get the changes below: a project that an earlier version imported keeps its old specs.
 
 - The import reads the tour scheduling spec that ActivitySim reads for each kind of tour (ARC's and MWCOG's university tours have one of
-  their own), and a mandatory tour's logsum reads the coefficients of its own purpose.
+  their own), whatever TOUR_SPEC_SEGMENTS calls it and however many tour types share it, and a mandatory tour's logsum reads the
+  coefficients of its own purpose.
 - Terms on hours that overlap a chooser's other tours are counted as ActivitySim counts them, also where a preprocessor divides them
   (MWCOG) or takes `&` of a flag and a count of free hours (PSRC).
 - A count of a household's other persons covers only those that the preprocessor's table holds (ARC, MWCOG).

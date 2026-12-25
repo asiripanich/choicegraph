@@ -4,6 +4,7 @@ alternative's periods)."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -104,7 +105,7 @@ def _hours(cfgs: Configs) -> dict[str | None, dict[str, tuple[str, str]]]:
     return out
 
 
-def tdd_columns(cfgs: Configs, parts: list[Part]) -> dict[str, str]:
+def tdd_columns(cfgs: Configs, parts: Sequence[Part]) -> dict[str, str]:
     """The derived columns of the tdd_alts table that a logsum reads: the duration, the skim periods of the
     start and end hours and, for each part's tours, the duration the logsum is computed for (from each
     period's representative start and end in tour_departure_and_duration_segments.csv)."""

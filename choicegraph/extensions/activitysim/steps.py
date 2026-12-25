@@ -57,6 +57,14 @@ def _scale_options(given: dict, find: Find, where: str) -> dict[str, Any]:
     return opts
 
 
+def _escortees_options(given: dict, find: Find, where: str) -> dict[str, Any]:
+    try:
+        escorting.participants_options(given)
+    except SpecError as exc:
+        raise SpecError(f"{where}: activitysim.school_escort_participants {exc}") from None
+    return dict(given)
+
+
 def _tries_options(given: dict, find: Find, where: str) -> dict[str, Any]:
     opts = _settings(
         "trip_purpose_and_destination",
@@ -149,7 +157,7 @@ STEPS = {
     ),
     "school_escort_participants": ExtensionStep(
         escorting.participants,
-        _settings("school_escort_participants"),
+        _escortees_options,
         lambda options: [f"persons.{c}" for c in escorting.READS],
         lambda options: escorting.PARTICIPANT_LINKS,
         "the children to escort to school and the adults who could take them, for the run",
