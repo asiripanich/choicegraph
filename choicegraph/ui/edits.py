@@ -2,6 +2,7 @@
 
     set_term     replace term i of the utilities with new text
     add_term     put a new term after term i (or at the end)
+                 either takes rows: too, those of the coefficients it names for the first time, written with it
     delete_term  take term i out
     set_cells    change cells of coefficient rows (value, or an alternative's column), all of them or none
     add_rows     add coefficient rows at the end of the CSV
@@ -351,9 +352,12 @@ def _key(cells: dict[str, str]) -> str:
     return f"{name}/{index}" if index else name
 
 
-def edit_rows(text: str, op: str, line: int | None, expect: str | None, values: dict[str, str]) -> str:
+def edit_rows(
+    text: str, op: str, line: int | None, expect: str | None, values: dict[str, str], was: str | None = None
+) -> str:
     """The CSV's text with one row edit made. line: the row's line (from 1); expect: its key (name or name/index) as
-    the page read it. values: the cells to set (set_cells: of this one row; add_rows: of one new row)."""
+    the page read it. values: the cells to set (set_cells: of this one row; add_rows: of one new row). was: what the
+    page showed in the cells when the new value was typed (refused if the file holds something else)."""
     lines, top, header = _rows(text)
     if "name" not in header:
         raise EditError("the coefficients CSV has no name column")
@@ -365,6 +369,14 @@ def edit_rows(text: str, op: str, line: int | None, expect: str | None, values: 
         got = dict(zip(header, cells))
         if expect is not None and _key(got) != expect:
             raise EditError("the CSV changed since the page read it; it has been read again")
+        for column, value in values.items() if was is not None else ():
+            now = got.get(column, "").strip()
+            if now != str(was).strip():
+                raise EditError(
+                    f"{_key(got)} was changed in the file while you typed: it is {now or 'blank'} now, not "
+                    f"{str(was).strip() or 'blank'}. {value.strip() or 'The blank'} was not written; type it again "
+                    f"to replace it"
+                )
         end = "\n" if lines[line - 1].endswith("\n") else ""
     if op == "delete_row":
         assert line is not None
@@ -419,7 +431,11 @@ def own_copy(path: Path, pkg, project_root: Path) -> Path:
 
 def plan_edit(op: str, spec: Path, csv_path: Path | None, pkg, project_root: Path, args: dict) -> list[Change]:
     """The changes one edit makes, not yet written: the file it edits (a copy in the project when the project does
-    not own it)."""
+    not own it), and for a term that comes with rows: the CSV too."""
+    if op in TERM_OPS and args.get("rows"):
+        term = {k: v for k, v in args.items() if k != "rows"}
+        both = [(op, term), ("add_rows", {"rows": args["rows"]})]
+        return [c for one, its in both for c in plan_edit(one, spec, csv_path, pkg, project_root, its)]
     if op in TERM_OPS:
         target = spec
 
@@ -437,7 +453,8 @@ def plan_edit(op: str, spec: Path, csv_path: Path | None, pkg, project_root: Pat
             for row in args.get("rows") or []:
                 text = edit_rows(text, op, None, None, {str(k): str(v) for k, v in row.items()})
             for cell in args.get("cells") or []:
-                text = edit_rows(text, op, cell["line"], cell.get("expect"), {str(cell["column"]): str(cell["value"])})
+                values = {str(cell["column"]): str(cell["value"])}
+                text = edit_rows(text, op, cell["line"], cell.get("expect"), values, cell.get("was"))
             return text
 
     else:

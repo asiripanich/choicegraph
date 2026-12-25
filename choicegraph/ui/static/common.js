@@ -1,5 +1,13 @@
-// What every screen uses: the calls to the server, the term that is being written, and how a number shows.
+// What every screen uses: the calls to the server, the text that is being written, what the page remembers of a step,
+// and how a number shows.
+import { createContext, useEffect, useState } from "./vendor/preact-htm.js";
+
 const TOKEN = new URLSearchParams(location.search).get("token") || "";
+
+// whether the server has gone: nothing can be saved, so the cells are read only
+export const Stopped = createContext(false);
+export const GONE = "The app has stopped, so nothing can be saved from this page. Start choicegraph ui again and open the address it prints. What you saved before is in the project's files.";
+const gone = () => Object.assign(new Error(GONE), { stopped: true });
 
 export async function api(path, body) {
   const init = { headers: { "X-Token": TOKEN } };
@@ -8,16 +16,46 @@ export async function api(path, body) {
     init.headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(body);
   }
-  const res = await fetch(`/api/${path}`, init);
+  const res = await fetch(`/api/${path}`, init).catch(() => { throw gone(); });
+  if (res.status === 403) throw gone();  // started again at the same address: that one wants its own token
   const out = await res.json();
   if (!res.ok) throw new Error(out.error || res.statusText);
   return out;
 }
 
-// a term being written and not saved yet: leaving the step or the page asks first
-export const draft = { text: null };
-export const leave = () => draft.text === null || confirm("The term you are writing is not saved. Leave it?");
+// what is being written and not saved yet: leaving it asks first
+const draft = { text: null, what: "" };
+export function leave() {
+  if (draft.text !== null && !confirm(`The ${draft.what} you are writing is not saved. Leave it?`)) return false;
+  draft.text = null;
+  return true;
+}
 addEventListener("beforeunload", (e) => { if (draft.text !== null) e.preventDefault(); });
+// text: what is written, or null when it is nothing yet or as it was
+export function useDraft(text, what = "term") {
+  useEffect(() => { Object.assign(draft, { text, what }); }, [text]);
+  useEffect(() => () => { draft.text = null; }, []);
+}
+
+// state that is still there when the page of the step is opened again: its tab, the row that is open, ...
+export const kept = new Map();
+export function useKept(key, start) {
+  const [value, set] = useState(kept.has(key) ? kept.get(key) : start);
+  return [value, (v) => { kept.set(key, v); set(v); }];
+}
+
+// closes a menu when Escape is pressed or something outside it is clicked
+export function useAway(box, close) {
+  useEffect(() => {
+    const away = (e) => { if (e.type === "keydown" ? e.key === "Escape" : box.current && !box.current.contains(e.target)) close(); };
+    addEventListener("pointerdown", away);
+    addEventListener("keydown", away);
+    return () => { removeEventListener("pointerdown", away); removeEventListener("keydown", away); };
+  }, []);
+}
+
+// puts the keyboard on what find() gives, once the page shows the last change
+export const focusOn = (find) => requestAnimationFrame(() => { const to = find(); if (to) to.focus(); });
 
 // a number as the table shows it: three decimals, or two digits of a small one
 export function fmt(v, digits = 3) {

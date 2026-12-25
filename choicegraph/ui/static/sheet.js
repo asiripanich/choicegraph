@@ -1,7 +1,7 @@
 // The table of a choice model: a row for each term, a column for each option, and in each cell a number that can be
 // edited. The server lays it out (ui/sheet.py) and says which cell of the CSV each number is; this draws it.
-import { html, useEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
-import { bands, draft, first, fmt, hourName, labelOf, leave, plural, shade, tint } from "./common.js";
+import { html, useContext, useEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
+import { bands, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, Stopped, tint, useKept } from "./common.js";
 import { Tokens, useAsked } from "./names.js";
 import { TermEditor, newRows } from "./terms.js";
 
@@ -58,19 +58,25 @@ export function useNumbers(model, changes) {
 }
 
 // One number that can be edited, in every cell it stands for. Enter saves it and goes to the number below.
-export function Num({ cells, label, edit, locked, narrow, box, kind }) {
-  const [text, setText] = useState(null);  // what is typed, until the file holds it
+export function Num({ cells, label, edit, locked: fixed, narrow, box, kind }) {
+  const [text, setText] = useState(null);  // what is typed, until the file holds it; null when nothing was
   const [saving, setSaving] = useState(false);
+  const [inside, setInside] = useState(false);
   const own = useRef(null);
+  const saw = useRef(cells);  // the cells as they were when the typing began: the server refuses if the file has moved on
+  const locked = useContext(Stopped) || fixed;
   const now = cells[0].text;
   const changed = cells.some((c) => c.was !== undefined);
   const value = cells[0].value;
-  const save = async () => {
+  const type = (e) => { if (text === null) saw.current = cells; setText(e.target.value); };
+  const save = async (e) => {  // e.target, as the cell may be gone from the page by now
+    setInside(false);
     if (text === null || saving) return;
-    const to = own.current.value.trim().replace(/^\u2212/, "-");
-    if (to === now.trim()) { setText(null); return; }
+    const to = e.target.value.trim().replace(/^\u2212/, "-");
+    if (to === saw.current[0].text.trim()) { setText(null); return; }
     setSaving(true);
-    await edit("set_cells", { cells: cells.map((c) => ({ line: c.row.line, expect: c.row.key, column: c.column, value: to })) });
+    const each = new Map(saw.current.map((c) => [c.cell, { line: c.row.line, expect: c.row.key, column: c.column, was: c.text, value: to }]));
+    await edit("set_cells", { cells: [...each.values()] });
     setSaving(false);
     setText(null);
   };
@@ -90,10 +96,18 @@ export function Num({ cells, label, edit, locked, narrow, box, kind }) {
   const was = changed ? cells.find((c) => c.was !== undefined).was : null;
   const title = `${label}${changed ? `, was ${was === "" ? "blank" : was}` : ""}${cells.length > 1 ? `, sets ${cells.length} numbers` : ""}`;
   return html`<input ref=${own} class=${`num${changed || saving ? " edited" : ""}${value === 0 ? " zero" : ""}${narrow ? " nar" : ""}${box ? " box" : ""}${now === "" ? " blank" : ""} ${kind || ""}`}
-    aria-label=${title} title=${title} spellcheck="false" inputmode="decimal" readonly=${locked || saving} value=${text === null ? plain : text}
+    aria-label=${title} title=${title} spellcheck="false" inputmode="decimal" readonly=${locked || saving} value=${text !== null ? text : inside ? now : plain}
     onMouseDown=${(e) => { if (!locked && document.activeElement !== e.target) { e.preventDefault(); e.target.focus(); } }}
-    onFocus=${(e) => { if (locked || saving) return; e.target.value = now; setText(now); e.target.select(); }}
-    onInput=${(e) => setText(e.target.value)} onBlur=${save} onKeyDown=${key} />`;
+    onFocus=${(e) => { if (locked || saving) return; e.target.value = now; setInside(true); e.target.select(); }}
+    onInput=${type} onBlur=${save} onKeyDown=${key} />`;
+}
+
+// The term that has the text one was opened with, wherever it is now: the nearest when several have it, null for none
+function placeOf(terms, held) {
+  if (!held || held.text === null) return null;
+  const away = (t) => Math.abs(t.index - held.index);
+  const same = terms.filter((t) => t.text === held.text).sort((a, b) => away(a) - away(b));
+  return same.length ? same[0].index : null;
 }
 
 const Empty = ({ span }) => html`<span class="td" style=${span ? `grid-column: span ${span}` : ""}></span>`;
@@ -103,18 +117,59 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const sheet = model.sheet;
   const numbers = useNumbers(model, changes);
   const locked = !!model.coefficients_changed;
-  const [selected, setSelected] = useState(null);  // the first term of the open row
-  const [editing, setEditing] = useState(null);  // the term being written: its index, or "new"
-  const [opened, setOpened] = useState({});  // heads that show each of their columns
+  const terms = model.terms;
+  const here = `${step.id}|${model.file}`;
+  const [row, setRow] = useKept(`${here}|row`, null);  // the open row: {index, text} of its first term
+  const [editing, setEditing] = useState(null);  // the term being written: {index, text, typed, adding} (terms.js)
+  const [opened, setOpened] = useKept(`${here}|opened`, {});  // heads that show each of their columns
   const [split, setSplit] = useState({});
-  const [everything, setEverything] = useState(false);
-  const [zeros, setZeros] = useState(false);
+  const [everything, setEverything] = useKept(`${here}|everything`, false);
+  const [zeros, setZeros] = useKept(`${here}|zeros`, false);
   const [extra, setExtra] = useState(false);  // the coefficients no term uses
-  const [block, setBlock] = useState("");
+  const [block, setBlock] = useKept(`${here}|block`, "");
   const asked = useAsked(model, open, step.id);
   useEffect(() => { setSplit({}); }, [picked.join()]);
   const words = find.trim().toLowerCase();
-  const start = (what) => { if (leave()) { draft.text = null; setEditing(what); } };
+
+  // ---- the open row and the term being written. Both follow the term when others are put in or taken out above it
+  const selected = placeOf(terms, row);
+  const writing = placeOf(terms, editing);
+  const isNew = !!editing && editing.text === null;
+  const lost = !!editing && !isNew && writing === null && !editing.saving && editing.typed !== editing.text;  // its term went from the file
+  const pick = (i) => setRow(i === null ? null : { index: i, text: terms[i].text });
+  const start = (i) => { if (leave()) setEditing({ index: i, text: i === null ? null : terms[i].text, typed: i === null ? "" : terms[i].text, adding: [] }); };
+  const stop = () => {
+    setEditing(null);
+    focusOn(() => document.querySelector(writing === null ? ".addterm" : `[aria-label="Edit term ${writing + 1}"]`));
+  };
+  const change = async (i, text, rows) => {
+    editing.saving = true;
+    const done = await edit("set_term", { index: i, text, expect: editing.text, rows });
+    editing.saving = false;
+    if (done) setRow({ index: i, text: text.trim().split(/\s+/).join(" ") });
+    return done;
+  };
+  const addNew = async (text, rows) => {
+    if (!await edit("add_term", { text, rows })) return false;
+    setRow({ index: terms.length, text: text.trim().split(/\s+/).join(" ") });
+    setEditing(null);
+    focusOn(() => {
+      const at = document.querySelector(".sheet .row.sel");
+      return at && (rows.length && at.querySelector("input.num") || at.querySelector(".tb"));
+    });
+    return false;  // closed already, with the keyboard in its row
+  };
+  const gone = (i) => {  // the row that now has its place
+    pick(null);
+    focusOn(() => {
+      const all = [...document.querySelectorAll(".sheet .row .tb")];
+      return all.find((b) => Number(b.closest(".row").dataset.term) >= i) || all[all.length - 1];
+    });
+  };
+  const flipRow = (some, on) => {
+    if (writing !== null) { if (!leave()) return; setEditing(null); }
+    pick(on ? null : some[0]);
+  };
 
   // ---- columns: a head for one alternative, or for the alternatives of one nest until it is opened
   const heads = [];
@@ -197,21 +252,20 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   };
 
   // ---- rows
-  const terms = model.terms;
-  const matches = (some, label) => !words || some.some((t) => `${sheet.labels[t]} ${label || ""} ${terms[t].text}`.toLowerCase().includes(words));
+  const matches = (some, label) => !words || some.includes(writing) || some.some((t) => `${sheet.labels[t]} ${label || ""} ${terms[t].text}`.toLowerCase().includes(words));
   const rowOf = (some, cells, label, subs) => {
     const t = terms[some[0]];
-    const on = selected === some[0];
+    const on = some.includes(selected) || some.includes(writing);
     const name = label || sheet.labels[some[0]];
     const missing = some.flatMap((i) => terms[i].missing);
     return html`<div class=${`tr row${on ? " sel" : ""}`} style=${`grid-template-columns: ${cells.cols || cols}`} data-term=${some[0]}>
         <span class="rn">${some[0] + 1}</span>
-        <button class="tb" onClick=${() => setSelected(on ? null : some[0])} aria-expanded=${on ? "true" : "false"} title=${name}>
-          <span class="tl">${name}${some.length > 1 ? html`<span class="chip">${some.length} terms</span>` : null}</span><span class="tx">${t.text}</span></button>
+        <span class="rh"><button class="tb" onClick=${() => flipRow(some, on)} aria-expanded=${on ? "true" : "false"} title=${name}>
+          <span class="tl">${name}${some.length > 1 ? html`<span class="chip">${some.length} terms</span>` : null}</span><span class="tx">${t.text}</span></button></span>
         ${missing.length ? html`<span class="td" style="grid-column: 3 / -1"><span class="warn">p.${missing[0]} has no number yet</span>
           <button class="link sm" onClick=${() => edit("add_rows", { rows: newRows(model, missing[0], t.text) })}>Add it</button></span>` : cells.body}
       </div>
-      ${on ? html`<${Detail} model=${model} some=${some} asked=${asked} edit=${edit} editing=${editing} start=${start} stop=${() => setEditing(null)} close=${() => setSelected(null)} notes=${notesOf(some)} />` : null}
+      ${on ? html`<${Detail} model=${model} some=${some} asked=${asked} edit=${edit} editing=${editing} writing=${writing} start=${start} stop=${stop} change=${change} gone=${gone} notes=${notesOf(some)} />` : null}
       ${missing.length ? null : subs}`;
   };
   // who else reads the numbers of the open row: an edit changes them too
@@ -240,8 +294,9 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   let hidden = 0;
   const limit = (rows) => {
     if (everything || rows.length <= ROWS_SHOWN + 5) return rows;
-    left += rows.length - ROWS_SHOWN;
-    return rows.slice(0, ROWS_SHOWN);
+    const most = Math.max(ROWS_SHOWN, rows.findIndex((some) => some.includes(selected)) + 1, rows.findIndex((some) => some.includes(writing)) + 1);
+    left += rows.length - most;
+    return rows.slice(0, most);
   };
   const body = (some) => {
     const refs = sheet.refs[some[0]];
@@ -260,15 +315,16 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     const kept = sheet.rows.filter((some) => {
       if (words) return matches(some);
       const refs = sheet.refs[some[0]];
-      const zero = refs.length === 1 && isZero(refs[0]) && selected !== some[0];
+      const zero = refs.length === 1 && isZero(refs[0]) && !some.includes(selected);
       if (zero) hidden++;
       return !zero || zeros;
     });
     if (hidden === sheet.rows.length && !zeros) { kept.push(...sheet.rows); hidden = 0; }
     if (sheet.blocks) {
       const all = sheet.blocks;
-      tables = html`<div class="segs inner" role="group" aria-label="Show"><button class=${`seg${block ? "" : " on"}`} onClick=${() => setBlock("")}>Everyone</button>
-          ${all.options.map((o) => html`<button class=${`seg${o.id === block ? " on" : ""}`} onClick=${() => setBlock(o.id)}>${o.name}</button>`)}</div>
+      const pickBlock = (id) => { if (id === block || writing !== null && !leave()) return; if (writing !== null) setEditing(null); setBlock(id); };
+      tables = html`<div class="segs inner" role="group" aria-label="Show"><button class=${`seg${block ? "" : " on"}`} aria-pressed=${block ? "false" : "true"} onClick=${() => pickBlock("")}>Everyone</button>
+          ${all.options.map((o) => html`<button class=${`seg${o.id === block ? " on" : ""}`} aria-pressed=${o.id === block ? "true" : "false"} onClick=${() => pickBlock(o.id)}>${o.name}</button>`)}</div>
         ${all.options.filter((o) => !block || o.id === block).map((o) => {
           const mine = kept.filter((some) => all.of[some[0]] === o.id);
           return mine.length ? html`<section key=${o.id}>${head(o.name)}${mine.map(body)}</section>` : null;
@@ -283,12 +339,13 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     ${locked ? html`<p class="note">These numbers include the rows that coefficients: in project.yaml changes, so they are read only here. Edit them in the CSV that project.yaml names.</p>` : null}
     ${model.shared_with.length ? html`<p class="note">${model.shared_with.map(labelOf).join(" and ")} ${model.shared_with.length === 1 ? "uses" : "use"} the same numbers, so an edit here changes ${model.shared_with.length === 1 ? "both" : "them all"}.</p>` : null}
     ${tables}
-    ${editing === "new" ? html`<div class="det new"><${TermEditor} model=${model} start="" title="A new term" edit=${edit}
-        save=${(text) => edit("add_term", { text })} close=${() => setEditing(null)} /></div>` : null}
+    ${isNew ? html`<div class="det new"><${TermEditor} key="new" model=${model} held=${editing} title="A new term" save=${addNew} close=${stop} /></div>` : null}
+    ${lost ? html`<div class="det new"><${TermEditor} key="lost" model=${model} held=${editing} title=${`The file no longer has the term you are editing (it was term ${editing.index + 1})`}
+        label="Add as a new term" save=${addNew} close=${stop} /></div>` : null}
     <div class="below">
       ${left ? html`<button class="link" onClick=${() => setEverything(true)}>Show the other ${left} rows</button>` : null}
       ${hidden ? html`<button class="link" onClick=${() => setZeros(!zeros)}>${zeros ? "Hide" : "Show"} ${plural(hidden, "row")} that ${hidden === 1 ? "is" : "are"} all 0</button>` : null}
-      ${model.key && editing !== "new" ? html`<button class="link" onClick=${() => start("new")}>Add a term</button>` : null}
+      ${model.key && !isNew ? html`<button class="link addterm" onClick=${() => start(null)}>Add a term</button>` : null}
       ${unused.length ? html`<button class="link" aria-expanded=${extra ? "true" : "false"} onClick=${() => setExtra(!extra)}>${extra ? "Hide" : "Show"} ${plural(unused.length, "number")} no term uses</button>` : null}
     </div>
     ${extra ? html`<${Unused} model=${model} rows=${unused.map((i) => model.rows[i])} edit=${edit} locked=${locked} />` : null}
@@ -297,19 +354,18 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
 }
 
 // The open row: its expression, what each name in it is, and what can be done with the term
-function Detail({ model, some, asked, edit, editing, start, stop, close, notes }) {
+function Detail({ model, some, asked, edit, editing, writing, start, stop, change, gone, notes }) {
   const [more, setMore] = useState(false);
   const refs = [...new Set(some.flatMap((t) => model.terms[t].tokens.map((k) => k.ref).filter(Boolean)))].filter((r) => model.brief[r]);
   const shown = more || refs.length < 10 ? refs : refs.slice(0, 8);
   const at = `t${some[0]}`;
   return html`<div class="det">
-    ${some.map((i) => { const t = model.terms[i]; return editing === i ?
-      html`<${TermEditor} key=${i} model=${model} start=${t.text} title=${`Term ${i + 1}`} edit=${edit}
-        save=${(text) => edit("set_term", { index: i, text, expect: t.text })} close=${stop} />` :
+    ${some.map((i) => { const t = model.terms[i]; return writing === i ?
+      html`<${TermEditor} key=${i} model=${model} held=${editing} title=${`Term ${i + 1}`} save=${(text, rows) => change(i, text, rows)} close=${stop} />` :
       html`<div class="dl" key=${i}><p class="expr"><${Tokens} term=${t} ask=${asked.ask(at)} on=${asked.on(at)} /></p>
         <span class="tools"><button class="link sm" aria-label=${`Edit term ${i + 1}`} onClick=${() => start(i)}>Edit</button>
           <button class="link sm" aria-label=${`Copy term ${i + 1}`} onClick=${() => edit("add_term", { index: i, text: t.text })}>Copy</button>
-          <button class="link sm" aria-label=${`Delete term ${i + 1}`} onClick=${async () => { if (await edit("delete_term", { index: i, expect: t.text })) close(); }}>Delete</button></span></div>`; })}
+          <button class="link sm" aria-label=${`Delete term ${i + 1}`} onClick=${async () => { if (await edit("delete_term", { index: i, expect: t.text })) gone(i); }}>Delete</button></span></div>`; })}
     ${asked.answer(at)}
     <div class="names">${shown.map((r) => html`<span class="sm"><span class="mono nmk">${model.names[r].label}</span> <span class="mut">${model.brief[r]}</span></span>`)}
       ${shown.length < refs.length ? html`<button class="link sm" onClick=${() => setMore(true)}>and ${refs.length - shown.length} more</button>` : null}</div>
@@ -458,7 +514,7 @@ export function Together({ step, edit, find, changes }) {
   const dayName = alternatives.find((a) => a.id === day).name;
   const fits = (label) => !words || label.toLowerCase().includes(words);
   return html`<div class="sheet"><div style=${`min-width: ${304 + sheet.types.length * 88}px`}>
-    ${pairs.size ? html`<section><div class="segs inner" role="group" aria-label="Kind of day">${alternatives.map((a) => html`<button class=${`seg${a.id === day ? " on" : ""}`} onClick=${() => setDay(a.id)}>${a.name}</button>`)}</div>
+    ${pairs.size ? html`<section><div class="segs inner" role="group" aria-label="Kind of day">${alternatives.map((a) => html`<button class=${`seg${a.id === day ? " on" : ""}`} aria-pressed=${a.id === day ? "true" : "false"} onClick=${() => setDay(a.id)}>${a.name}</button>`)}</div>
       ${head("Two people do the same", sheet.types.map((t) => t.name), wide)}
       <p class="note">Added when both have this kind of day. The table reads the same both ways.</p>
       ${sheet.types.filter((t) => fits(t.name)).map((t) => row(t.name, sheet.types.map((u) => cell(pairOf(t.id, u.id)[day], `${t.name} and ${u.name}, ${dayName}`)), wide))}</section>` : null}

@@ -1,7 +1,8 @@
 // The Run screen, which starts `choicegraph run` and follows it, and the Results screen, which opens a saved run or puts
 // two side by side.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api, labelOf, plural, stageName } from "./common.js";
+import { api, labelOf, plural, soft, stageName } from "./common.js";
+import { Problems } from "./problems.js";
 
 // ---------------------------------------------------------------------- the Run screen
 // It starts `choicegraph run` (the command is shown) and follows the run's progress.jsonl: one row per step.
@@ -85,8 +86,8 @@ export function RunScreen({ project, order, open, seeResults, form: typed, setFo
           <span class="mono">runs/${name}</span> are deleted once the new run finishes. To keep them, give the new run another name, such as <span class="mono">${data.free_name}</span>.</span>
           <button class="btn" onClick=${() => setAsking(null)}>Keep them</button></div>` : null}
         ${problems.length ? html`<div class="fit bad">${plan.error ? `The project does not read, so a run would not start: ${plan.error}` :
-          html`Lint found ${plural(problems.length, "problem")}${flows.length > 1 ? ` in flow ${shown}` : ""}, so a run would stop before it starts. Fix ${problems.length === 1 ? "it" : "them"} on the Models screen first.
-          ${plan.order === order ? null : html`<ul>${problems.map((p) => html`<li>${p}</li>`)}</ul>`}`}</div>` : null}
+          html`Lint found ${plural(problems.length, "problem")}${flows.length > 1 ? ` in flow ${shown}` : ""}, so a run would stop before it starts.
+          <${Problems} problems=${problems} open=${open} here=${here} />`}</div>` : null}
         <div class="run-tools">
           <button class="btn strong" disabled=${!plan || problems.length > 0} onClick=${start}>${asking && asking === name && replaces ? `Replace runs/${name}` : "Start the run"}</button>
         </div>
@@ -139,7 +140,8 @@ function RunSteps({ order, here, progress, open }) {
     items.push(html`<button class=${`step run-${mark}`} disabled=${!here.has(s.id)} onClick=${() => open(s.id)}
       title=${here.has(s.id) ? `${s.label}: ${mark}` : `${s.label}: ${mark}. It is not in the flow the Models screen shows.`}>
       <span class="sn">${s.number}</span><span class="mark" aria-hidden="true">${mark === "done" ? "✓" : mark === "running" ? "●" : mark === "stopped" || mark === "failed" ? "✗" : "·"}</span>
-      <span class="sl">${s.label}</span>
+      <span class="sl">${soft(s.label)}</span>
+      ${s.problems ? html`<span class="bang" title="It does not fit: open it to see why">!</span>` : null}
       ${p && p.status === "done" ? html`<span class="secs mono">${fmtSeconds(p.seconds)}</span>` : null}
     </button>`);
   }
@@ -158,7 +160,7 @@ function RunNow({ run, stop, stopping, seeResults, open, here }) {
   const broke = steps.find((s) => s.status === "failed" && here.has(`${s.package}.${s.name}`));
   return html`<section class="card">
     <div class="run-head"><h2>runs/${run.name}</h2>
-      <span class=${chipOf(state)}>${state}</span>
+      <span role="status" class=${chipOf(state)}>${state}</span>
       <span class="mut">${run.seconds != null ? fmtSeconds(run.seconds) : run.running ? "starting" : ""}${run.running && run.progress.memory_gb != null ? ` · ${run.progress.memory_gb} GB in use now` : ""}${run.running && run.progress.processes > 1 ? ` · ${run.progress.processes} processes` : ""}</span>
       ${run.running ? html`<button class="btn right" disabled=${stopping} onClick=${stop}>${stopping ? "Stopping…" : `Stop runs/${run.name}`}</button>` :
         state === "finished" && run.shown ? html`<button class="btn right" onClick=${() => seeResults(run.shown)}>See the results${run.shown === run.name ? "" : ` of ${run.shown}`}</button>` : null}</div>

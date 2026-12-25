@@ -27,8 +27,12 @@ rest of the page.
 - **A nest is one column** until you open it with ▸, and a row that holds one number for every column shows it once.
   Where the term is 0 for some options, the row says which ones its number is for. **1 of 5** under a number says that
   only one option of the closed nest has one.
-- **Fits** or **Does not fit** is what [`choicegraph lint`](cli.md#lint) says about the step; click it to see why.
+- **Fits** or **Does not fit** is what [`choicegraph lint`](cli.md#lint) says about the step; click it to see why. A step
+  that only takes a logsum from a spec with a problem says **Reads a step that does not fit**, with a link to where to mend it.
   **Reads 14 steps, read by 7** opens the links to them.
+- **2 problems found**, at the top right of every screen, lists each problem of the project once, with a link to its step.
+- **The address is where you are**: the step and its tab, the Run screen, or the runs you compare. Back, Forward, a reload
+  and a bookmark work. A step you come back to has the tab, the open term and the Find you left it with.
 
 What the columns are depends on the model:
 
@@ -105,9 +109,11 @@ Nothing in a run reads these words.
 
 ![Four numbers changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo](ui-edit.png)
 
-- **Change a number**: click it, type, and press Enter to go to the one below. Leave it empty for a blank cell.
+- **Change a number**: click it, type, and press Enter to go to the one below. Leave it empty for a blank cell, or press
+  Esc to leave it as it was. When the file got another number while you typed, yours is not written and the app says so.
 - **Add a term**, or **Edit**, **Copy** or **Delete** an open one. While you type, the coefficients and columns that fit show under the
-  box, and brackets are checked. A term that names a coefficient without a number has **Add it**, which adds its rows at 0.
+  box, and brackets are checked. A term that names a coefficient without a number has **Add it**: **Save** then writes its
+  rows too, at 0 for each option, and **Cancel** writes nothing. The app asks before a click elsewhere loses a term you are writing.
 - A number that several terms or models use says so, because an edit changes them all.
 
 The bar at the bottom counts what the project changes, and so does the badge of each step. **Show changes** lists each one,
@@ -122,7 +128,7 @@ In a project that [extends](concepts/packages.md#extending-another-project) a st
 starter, also one made by hand or before the app started. In
 a project that owns its files, it is any difference from what the file held before the app first wrote it, for as long as the app runs.
 
-A revert asks before it takes back what was changed by hand or before the app started. **Only what changed since** leaves those, and a
+A revert asks before it takes back what was changed by hand or before the app started. **Revert only what changed since** leaves those, and a
 number that was changed before and again since goes back to what it was when the app started. A revert does what it says or nothing:
 one it cannot do exactly, or that would leave a project that does not load, is refused with the reason.
 
@@ -146,6 +152,7 @@ project. When a revert leaves the copy the same as the starter's file, the copy 
   empty it to take it out, or **Add a setting**. One the extension fills in says **standard value**. A setting the step does not
   take, or a misspelt one, shows under **Does not fit**, as in `choicegraph lint`.
 - **Drag a step** to another place in its package, or use **Move up**, **Move down** and **Take out** in its **⋯** menu.
+  A line shows where it lands, and the steps it cannot go beside fade.
   The steps the project took out are listed under the run order, each with **Put back**. In a package the project owns
   these are the steps taken out since the app started, those of the starter it is a copy of, and models of your own that its list does not name.
   A step that now reads a column before it is written does not fit.
@@ -210,7 +217,8 @@ tables**, which writes `runs/RUN/compare/` as the command does.
 
 The app keeps nothing of its own: every edit is a change to a file you could make by hand. It reads `project.yaml`, the packages and the specs, and reads them again when
 one changes, so an edit made by hand or by an agent shows within a few seconds. A file that does not read, halfway
-through an edit by hand, is named with its line, and the page goes on once it reads again. Everything it shows is also on the
+through an edit by hand, is named with its line, and the page goes on once it reads again. When the app itself stops, the
+page says so and its numbers can only be read, until you start it again and open the new address. Everything it shows is also on the
 command line: `lint`, `graph`, `spec show`, `coefficients`.
 
 ## Safety
