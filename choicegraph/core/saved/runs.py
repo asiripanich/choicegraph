@@ -455,6 +455,15 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> Replaced |
     return Replaced(folder, kept, note, finished)
 
 
+def write_over(folder: Path, own: list[Path], *, protect: tuple[Path, ...] = ()) -> None:
+    """Check that a run may be written into `folder`, which its own files (at the resolved paths `own`) are in already,
+    so that it cannot be set aside. Besides them it may hold an earlier run, refused as by `prepare`, but no others."""
+    here = folder.resolve()
+    besides = [f for f in here.iterdir() if not any(f in (p, *p.parents) for p in own)] if here.is_dir() else []
+    if here not in own and besides:
+        _replaceable(folder, protect)
+
+
 def prepare_each(folders: list[Path]) -> list[Replaced | None]:
     """`prepare` for each of several runs that go together: when one is refused, none is set aside."""
     for folder in folders:

@@ -225,6 +225,20 @@ def test_a_run_saved_to_a_folder_with_its_own_files_in_leaves_nothing_of_an_earl
     assert choicegraph.load(folder).log.count() == cg.log.count() > 0
 
 
+def test_a_folder_that_holds_more_than_a_run_is_not_written_over(city, tmp_path):
+    """Though the run's own files are in it: runs/, which has other runs, or the project's folder."""
+    cg = choicegraph.open(city, options={"households": 30}, run_dir=city / "runs" / "work")
+    cg.simulate()
+    (city / "runs" / "log").mkdir(parents=True)
+    was = {f: f.read_bytes() for f in city.rglob("*") if f.is_file()}
+    for folder in (city, city / "runs"):
+        with pytest.raises(SpecError, match="already holds files that are not a saved run"):
+            cg.save(folder)
+    assert {f: f.read_bytes() for f in city.rglob("*") if f.is_file()} == was and (city / "runs" / "log").is_dir()
+    cg.run_dir = city / "none" / "work"  # no step wrote a file there
+    assert choicegraph.load(cg.save(city / "none")).log.count() == cg.log.count() > 0
+
+
 def test_a_run_read_back_and_saved_where_it_is_stays_as_it_was(loop, tmp_path):
     cg = choicegraph.open(loop_between_steps(loop), options={"households": 40})
     cg.simulate()

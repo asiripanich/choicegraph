@@ -868,9 +868,12 @@ class Project:
         if not final:
             return self._save(folder, reuse, final)
         own = [p.resolve() for p in (self.run_dir, self.log.folder) if p is not None]
+        protect = () if self._saved_run is None else (self._saved_run,)
         replaced = None
-        if not any(folder.resolve() in (p, *p.parents) for p in own):  # else this run's files are in it: written over
-            replaced = runs.prepare(folder, protect=() if self._saved_run is None else (self._saved_run,))
+        if any(folder.resolve() in (p, *p.parents) for p in own):
+            runs.write_over(folder, own, protect=protect)
+        else:
+            replaced = runs.prepare(folder, protect=protect)
             if self.config_kept is not None and self.config_kept.resolve() == folder.resolve():
                 self.config_kept = None  # what an earlier save wrote there is set aside
         try:
