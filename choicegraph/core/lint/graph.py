@@ -50,7 +50,7 @@ from ..packages.depends import (
 )
 from ..packages.extensions import package_roots
 from ..packages.runplan import DEFAULT_FLOW, RunPlan, make_run_plan
-from ..settings import coefficient_rows, segments
+from ..settings import segments
 from ..settings.options import problems as option_problems
 from ..settings.project_decl import ProjectDecl
 from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, these
@@ -101,6 +101,9 @@ class SystemGraph:
     depends: list[Dependency] = field(default_factory=list)  # step to step, worked out in depends.py
     touched: list[Touched] = field(default_factory=list)  # what each step reads and writes, in run order
     needs: list[Need] = field(default_factory=list)  # what the inputs must fill, in the order steps first read it
+    # of an estimation's survey: the columns read that the file of their table lacks, each with its problem, which
+    # core.estimation reports with the step that makes the column; "" for one no entity declares, reported here already
+    lacking: list[tuple[Need, str]] = field(default_factory=list)
     problems: list[Problem] = field(default_factory=list)  # each is its text, and says its step, file and line
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents
@@ -215,13 +218,15 @@ def describe(
     config: str | Path | None = None,
     flow: str | None = None,
     scenario: str | Path | None = None,
+    decl: ProjectDecl | None = None,
 ) -> SystemGraph:
     """Read project.yaml, the packages and their models into a graph. Problems
     that need no data are collected in .problems rather than raised, so a broken
     project still draws. flow: which of project.yaml's flows of run: to draw (None: the first).
-    scenario: a scenario to apply, by name or path (core.settings.scenarios); its coefficient changes are checked too."""
+    scenario: a scenario to apply, by name or path (core.settings.scenarios); its coefficient changes are checked too.
+    decl: the project as already read, in place of config, flow and scenario."""
     with reuse_loaded_specs(), no_garbage_collection():  # it keeps nearly all it makes: the specs' trees
-        return _describe(root, packages, options, config, flow, scenario)
+        return _describe(decl or ProjectDecl.load(root, config, flow, scenario), packages, options)
 
 
 def _models(decl: Declarations) -> list[tuple[Path, Any]]:
@@ -246,15 +251,8 @@ def _spec_files(g: SystemGraph, decl: Declarations) -> dict[str, InputDecl]:
     return {t: InputDecl(t, file=path, comment="#", number_rows=True) for t, (path, _) in found.items()}
 
 
-def _describe(
-    root: str | Path,
-    packages: list[str] | None,
-    options: dict | None,
-    config: str | Path | None = None,
-    flow: str | None = None,
-    scenario: str | Path | None = None,
-) -> SystemGraph:
-    pdecl = ProjectDecl.load(root, config, flow, scenario)
+def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | None) -> SystemGraph:
+    estimated = pdecl.estimated  # a survey project: the models an estimation reads choose nothing in it
     names = packages or pdecl.packages
     whole = set(names) == set(pdecl.packages)  # some of them alone may lack a table, or leave a constant unread
     all_options = {**pdecl.options, **(options or {})}
@@ -275,15 +273,21 @@ def _describe(
     g.descriptions = {n: p.description for n, p in decl.packages.items()}
 
     _draw_tables(g, decl)
-    checks, made = _describe_steps(g, decl)
-    for pkg in decl.packages.values():
+    checks, made = _describe_steps(g, decl, whole_run=estimated is None)
+    for pkg in decl.packages.values() if estimated is None else ():  # an estimation makes no summaries
         _check_summaries(g, decl, pkg, made)
         _check_targets(g, pkg)
     if whole:
         _check_settings(checks)
     for m in decl.measures.values():
-        if not any(e.kind == "publishes" and e.dst == measure_id(m.qualified) for e in g.edges):
+        there = {e.kind for e in g.edges if measure_id(m.qualified) in (e.src, e.dst)}
+        if "publishes" not in there and estimated is None:
             g.report(f"measure {m.qualified}: no step of {m.package} publishes it")
+        elif "publishes" not in there and "reads" in there:  # what no model of the survey reads may be missing
+            g.report(
+                f"measure {m.qualified}: no step of {m.package} publishes it; list the one that does in the survey "
+                f"project's packages/{m.package}/package.yaml"
+            )
     g.report(*_skim_problems(g, all_options, pdecl, checks.values()))
     if whole:
         g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, all_options))
@@ -299,11 +303,17 @@ def _describe(
         ]
     g.problems = [_at_step(p, checks) for p in g.problems]
     g.touched = _put_in_order(g, checks)
+    if estimated is not None:
+        g.touched = _estimated_last(g.touched, checks, estimated)
     g.depends = dependencies(decl, g.touched)
     if failed:  # what is left would complain of tables, columns and constants that the package has
         g.problems = _once(in_files)
         g.notes = [f"nothing else was checked, since {these('package', failed)} did not load"]
         return g
+    if estimated is not None:
+        for t in g.touched:
+            undeclared = [(e, c) for e, c in t.reads if e in decl.entities and c not in (ALL, *known(decl, made, e))]
+            g.lacking += [(Need(e, c, first=g.nodes[t.step].label), "") for e, c in sorted(undeclared)]
     _check_loops(g)
     g.needs = [replace(n, first=g.nodes[n.first].label) for n in needed_from_inputs(decl, g.touched)]
     if whole:
@@ -322,7 +332,7 @@ def _load(g: SystemGraph, pdecl: ProjectDecl, names: list[str]) -> tuple[Declara
         except (SpecError, OSError) as exc:
             failed[name] = str(exc)
     if set(decl.packages) == set(pdecl.packages):
-        g.report(*coefficient_rows.unknown(pdecl.coefficient_rows, decl.packages))
+        g.report(*pdecl.unknown_rows(decl.packages))
     wrong = _schema_problems(pdecl.folders, decl, names)
     wrong += check(pdecl.scenario.file, "scenario") if pdecl.scenario is not None else []
     for name, why in failed.items():  # the schema and the loader find the same slip: keep the one that says more
@@ -370,9 +380,12 @@ def _draw_tables(g: SystemGraph, decl: Declarations) -> None:
         )
 
 
-def _describe_steps(g: SystemGraph, decl: Declarations) -> tuple[dict[str, StepChecks], dict[str, set[str]]]:
+def _describe_steps(
+    g: SystemGraph, decl: Declarations, whole_run: bool = True
+) -> tuple[dict[str, StepChecks], dict[str, set[str]]]:
     """Draw every step, and report what does not fit in it and in its package's reads:. What each step was checked
-    with, by its node's id, and the columns that steps make, by table."""
+    with, by its node's id, and the columns that steps make, by table. whole_run: False for an estimation's survey,
+    which has few of a package's steps."""
     aliases = {e.alias: e.name for e in decl.entities.values() if e.alias}
     made = g.made  # columns that steps make: table -> names (as:, attach)
     checks: dict[str, StepChecks] = {}  # in the packages' order
@@ -394,7 +407,7 @@ def _describe_steps(g: SystemGraph, decl: Declarations) -> tuple[dict[str, StepC
                 g.nodes[sid].detail.append(f"in loop {loop.name}: repeats up to {loop.max_iterations} times{until}")
         for r in pkg.reads:
             read_by = {g.nodes[e.dst].package for e in g.edges if e.kind == "reads" and e.src == measure_id(r)}
-            if measure_id(r) in g.nodes and pkg.name not in read_by:
+            if whole_run and measure_id(r) in g.nodes and pkg.name not in read_by:
                 g.report(f"package {pkg.name} lists {r} under reads but no model in it reads it")
     return checks, made
 
@@ -414,6 +427,16 @@ def _put_in_order(g: SystemGraph, checks: dict[str, StepChecks]) -> list[Touched
             if checks[a].pkg is checks[b].pkg:
                 g.edge(a, b, "next")
     return [c.touched for c in ordered]
+
+
+def _estimated_last(
+    touched: list[Touched], checks: dict[str, StepChecks], estimated: dict[str, tuple[str, ...]]
+) -> list[Touched]:
+    """The steps with those whose models an estimation reads after every step that runs: they read the survey's own
+    choices and write nothing."""
+    read = {t.step for t in touched if checks[t.step].step.label in estimated.get(t.package, ())}
+    last = [replace(t, writes=set(), in_plan=False) for t in touched if t.step in read]
+    return [*(t for t in touched if t.step not in read), *last]
 
 
 def _check_loops(g: SystemGraph) -> None:
@@ -441,7 +464,12 @@ def _check_needs(g: SystemGraph, decl: Declarations, pdecl: ProjectDecl, options
     if entries:  # the files the specs name (files:) fill their tables too
         g.make_details.append(lambda: need_notes(g.needs))
         entries.update(_spec_files(g, decl))
-    missing = need_problems(g.needs, entries, decl, pdecl.root, options, bool(pdecl.data))
+    at = (entries, decl, pdecl.root, options, bool(pdecl.data))
+    needs = g.needs
+    if pdecl.estimated is not None and not g.not_loaded:
+        g.lacking += [(n, p) for n in needs if n.entity in entries for p in need_problems([n], *at)]
+        needs = [n for n in needs if n.entity not in entries]
+    missing = need_problems(needs, *at)
     if g.not_loaded and missing:  # a column such a step writes would look like one the inputs lack
         g.notes.append(
             f"inputs: their columns were not checked, since the spec of {these('step', g.not_loaded)} did not load"

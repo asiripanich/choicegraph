@@ -18,6 +18,7 @@ import polars as pl
 from .translator import attribute, call, isin
 
 UNAVAILABLE = -999.0
+HELD = {"t", "true", "1", "yes", "y"}  # a `constrain` cell of a coefficient that ActivitySim does not estimate
 
 
 @dataclass
@@ -25,20 +26,23 @@ class Coefficients:
     values: dict[str, float] = field(default_factory=dict)
     template: dict[str, dict[str, str | float]] = field(default_factory=dict)  # name -> {segment: its cell}
     segment: str | None = None  # the column that has a row's segment: chooser.tour_purpose
+    held: frozenset[str] = frozenset()  # those that ActivitySim does not estimate
 
     @classmethod
     def read(
         cls, csv: str | Path | None, template: str | Path | None = None, segment: str | None = None
     ) -> Coefficients:
         """From ActivitySim's files; a model may have only one of the two."""
-        values, cells = {}, {}
+        values, cells, held = {}, {}, set()
         for row in _rows(csv):
             values[row["coefficient_name"]] = float(row["value"])
+            if (row.get("constrain") or "").lower() in HELD:
+                held.add(row["coefficient_name"])
         for row in _rows(template):
             name = row.pop("coefficient_name")
             if any(row.values()):
                 cells[name] = {seg: _number(cell or name) for seg, cell in row.items()}
-        return cls(values, cells, segment)
+        return cls(values, cells, segment, frozenset(held))
 
     def __contains__(self, name: str) -> bool:
         return name in self.values or name in self.template
@@ -57,6 +61,13 @@ class Coefficients:
         if segment is not None and isinstance(coefficient, str) and coefficient in self.template:
             coefficient = self.template[coefficient][segment]
         return self.values[coefficient] if isinstance(coefficient, str) else float(coefficient)
+
+    def source(self, coefficient: str | float, segment: str | None = None) -> tuple[str, bool]:
+        """The name that a cell's number has in ActivitySim's file ("" for a number that is written in the cell), and
+        whether ActivitySim holds it at that number, as it does one written in the cell."""
+        if segment is not None and isinstance(coefficient, str) and coefficient in self.template:
+            coefficient = self.template[coefficient][segment]
+        return (coefficient, coefficient in self.held) if isinstance(coefficient, str) else ("", True)
 
     def unavailable(self, coefficient: str | float) -> tuple[str, ...] | None:
         """The segments where the number says that the alternative is not available; None: it always says so."""

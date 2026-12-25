@@ -30,7 +30,7 @@ from __future__ import annotations
 import contextlib
 import warnings
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -53,6 +53,7 @@ if TYPE_CHECKING:
 BLOCK_MB = 64  # working memory of one block of choosers who draw by large zones
 SAMPLE_BLOCK_MB = 128  # the same when NumPy computes the utilities of every zone; also what a run keeps of them
 SAMPLE_FUSED_ROWS = 1 << 15  # groups of like choosers the sample kernel draws for at a time: its memory is theirs
+MOST_CORRECTION = 60.0  # the correction for a sample goes no higher, as in ActivitySim
 _PLACE = ("dest", "alt")  # columns of a small zone
 # the sample model's rows kept from one chunk of choosers to the next (keeping_sample_rows)
 _SAMPLE_ROWS: ContextVar[dict | None] = ContextVar("sample_rows", default=None)
@@ -123,10 +124,13 @@ class Drawn:
     at: np.ndarray | None  # (choosers, size) rows of the alternatives table, in its order; None: column j is row j
     counts: np.ndarray  # how many times each was drawn
     prob: np.ndarray  # its probability in the sample model
+    to_fit: bool = False  # it has the observed alternative, to fit coefficients to
+    stops: list[NoAlternative] = field(default_factory=list)  # of choosers left without a sample, when to_fit
 
     def take(self, rows: np.ndarray) -> Drawn:
         """The draws of these choosers (their positions)."""
-        return Drawn(None if self.at is None else self.at[rows], self.counts[rows], self.prob[rows])
+        at = None if self.at is None else self.at[rows]
+        return Drawn(at, self.counts[rows], self.prob[rows], self.to_fit)
 
 
 def draw(
@@ -136,6 +140,7 @@ def draw(
     method: str | None = None,
     shadow: ShadowPrices | None = None,
     skip_stranded: bool = False,
+    observed: np.ndarray | None = None,
 ) -> Drawn:
     """Each chooser of `main`, the model the sample is for, draws sample.size alternatives, with
     replacement, from the probabilities of `sampler`, its sample model, never more than there are alternatives.
@@ -151,11 +156,51 @@ def draw(
 
     method: how a spec whose sample: names none draws. shadow: prices the sample model draws with too, as in
     ActivitySim, whose sample spec carries the same shadow price terms.
-    skip_stranded: choosers with nothing to draw from get an empty sample instead of stopping the draw."""
-    drawn = _Sampling(main, sampler, draws, method, shadow, skip_stranded).sample()
+    skip_stranded: choosers with nothing to draw from get an empty sample instead of stopping the draw.
+
+    observed: the row of the alternatives table each chooser is known to have chosen, for a sample to fit
+    coefficients to (`_with_observed`). It has sample.size draws with replacement, whatever the spec says of the way
+    to draw: the correction for the observed alternative is that of such draws. With skip_stranded, a missing value in
+    the sample model leaves a chooser with an empty sample too."""
+    sampling = _Sampling(main, sampler, draws, method, shadow, skip_stranded, observed is not None)
+    drawn = sampling.sample()
     # a chooser with nothing to draw from draws the first column, with probability 0: that is no draw
     drawn.counts = np.where(drawn.prob > 0, drawn.counts, 0)
+    if observed is not None:
+        drawn = _with_observed(main, sampler, observed, drawn)
+        drawn.stops = sampling.stops
     return drawn
+
+
+def _with_observed(main: Evaluator, sampler: CompiledModel, observed: np.ndarray, drawn: Drawn) -> Drawn:
+    """The sample with the alternative each chooser was observed to choose, for a fit.
+
+    The observed one is put in once more, whether it was drawn or not. The chance that a chooser who chose i has
+    this sample is then in proportion to (times i is in it) / (probability of i), so with log of that added to the
+    utilities (`BoundModel.sample_correction`) the choice among the sample tells the coefficients of the choice among
+    them all. Put in only when it was not drawn, the ones drawn would count too little.
+
+    One the sample model gives no chance stays out: no draw could have shown it beside another choice."""
+    from .engine import BoundModel
+
+    at, counts, prob = drawn.at, drawn.counts, drawn.prob
+    assert at is not None
+    hit = (at == observed[:, None]) & (counts > 0)
+    extra, chance = np.zeros(main.n, np.int64), np.zeros(main.n)
+    todo = np.flatnonzero(~hit.any(axis=1) & (counts > 0).any(axis=1))
+    if len(todo):
+        # its probability comes from that of one that was drawn: their ratio is exp of the difference in utility
+        one = prob[todo].argmax(axis=1)
+        rows = np.stack([at[todo, one], observed[todo]], axis=1)
+        both = Drawn(rows, np.ones(rows.shape, np.int64), np.ones(rows.shape))  # as if certain: no correction
+        bound = BoundModel(
+            sampler, main.ctx, main.choosers[todo], main.unit, both, skip_stranded=True, past_blanks=True
+        )
+        U = bound.utilities()
+        q = prob[todo, one] * np.exp(U[:, 1] - U[:, 0])
+        chance[todo] = np.where(q > np.exp(-MOST_CORRECTION), q, 0.0)
+        extra = (chance > 0).astype(np.int64)
+    return Drawn(np.c_[at, observed], np.c_[counts + hit, extra], np.c_[prob, chance], to_fit=True)
 
 
 @dataclass
@@ -172,6 +217,10 @@ class _Groups:
         ends = self.ends[lo : hi + 1]
         return self.order[ends[0] : ends[-1]], ends - ends[0]
 
+    def every(self, which: np.ndarray) -> np.ndarray:
+        """The choosers of the groups with these numbers, in order."""
+        return np.sort(np.concatenate([self.order[self.ends[g] : self.ends[g + 1]] for g in which]))
+
 
 class _Sampling:
     """One call of `draw`: what its three ways share."""
@@ -184,12 +233,15 @@ class _Sampling:
         method: str | None,
         shadow: ShadowPrices | None,
         skip_stranded: bool,
+        to_fit: bool,
     ):
         spec = main.spec.sample
         assert spec is not None
         self.main, self.sampler, self.draws, self.skip_stranded = main, sampler, draws, skip_stranded
-        self.poisson = (spec.method or method or SAMPLE_METHODS[0]) == "poisson"
-        self.most, self.cap = spec.size, spec.cap_at_available
+        self.poisson = (spec.method or method or SAMPLE_METHODS[0]) == "poisson" and not to_fit
+        self.most, self.cap = spec.size, spec.cap_at_available and not to_fit
+        self.past_blanks = to_fit and skip_stranded
+        self.stops: list[NoAlternative] = []  # those it went on past
         self.size = min(main.J, spec.size)
         # the prices, (segments, zones), and each chooser's row of them: no row of prices per chooser is held
         self.prices = None if shadow is None else (shadow.aligned(main.alt_ids), main.price_rows(shadow))
@@ -216,22 +268,33 @@ class _Sampling:
         for rows, *block in blocks:
             for whole, part in zip(out, block, strict=True):
                 whole[rows, : part.shape[1]] = part
-        return Drawn(*out)
+        return Drawn(out[0], out[1], out[2])
 
-    def stop(self, rows: np.ndarray, blank: np.ndarray, closed: np.ndarray) -> None:
+    def stop(self, rows: np.ndarray, blank: np.ndarray, closed: np.ndarray, groups: _Groups | None, lo: int) -> None:
         """Stop for the choosers at `rows` (`blank` and `closed` are masks over them) whose utilities in the sample
-        model are blank, or who have nothing to draw, unless those are skipped."""
+        model are blank, or who have nothing to draw, unless those are skipped. groups: when each of the rows stands
+        for a group of them, from group `lo`."""
         kind: type[NoAlternative]
         if no_alternative.BLANK_STOPS and blank.any():
-            at, kind = rows[blank], BlankUtilities
+            these, kind = blank, BlankUtilities
         elif closed.any() and not (self.skip_stranded or self.sampler.allow_stranded):
-            at, kind = rows[closed], NoAlternative
+            these, kind = closed, NoAlternative
         else:
             return
-        main = self.main
-        raise self.sampler.stop_for(
-            main.ctx, main.unit, main.ids[at], main.choosers[at[: no_alternative.STOP_ROWS]], kind
-        )
+        at, main = rows[these], self.main
+        some = main.choosers[at[: no_alternative.STOP_ROWS]]
+        error = self.sampler.stop_for(main.ctx, main.unit, main.ids[at], some, kind)
+        self.go_past(error, at if groups is None else groups.every(lo + np.flatnonzero(these)))
+
+    def go_past(self, error: DataError, rows: np.ndarray) -> None:
+        """Raise the error, or leave the choosers at `rows` an empty sample when a missing value does not stop the
+        draw."""
+        if isinstance(error, BlankUtilities):  # of every chooser, not of one for each group
+            error = type(error)(error.model, error.unit, self.main.ids[rows], error.rows)
+            if self.past_blanks:
+                self.stops.append(error)
+                return
+        raise error
 
     # ---- every zone, once for a group of like choosers ---------------------
     def like_choosers(self) -> _Groups:
@@ -275,8 +338,10 @@ class _Sampling:
             one = groups.first[lo : lo + SAMPLE_FUSED_ROWS]
             values = Evaluator(sampler, main.ctx, main.choosers[one], main.unit)
             values.warm_skims()
+            blank = np.zeros(len(one), bool)
             if (error := blank_availability(values.take(slice(None)))) is not None:  # its columns are not kept
-                raise error
+                blank = np.isin(values.ids, error.ids)
+                self.go_past(error, groups.every(lo + np.flatnonzero(blank)))
             found = sampler.kernel_inputs("sample", values, report=False)
             if found is None:
                 return None
@@ -295,7 +360,8 @@ class _Sampling:
             )
             # the kernel counts -1 for a chooser with a blank or infinite utility, and 0 for one with nothing
             # available, or nothing with a utility above -inf
-            self.stop(one, navail < 0, navail == 0)
+            self.stop(one, (navail < 0) & ~blank, (navail == 0) & ~blank, groups, lo)
+            prob[np.repeat(blank | (navail < 0), np.diff(starts))] = 0.0  # those it went on past draw nothing
             blocks.append((rows, at, counts, prob))
         computed(sampler.spec.name, cells, kernel=True)
         return blocks
@@ -320,7 +386,7 @@ class _Sampling:
                 else:
                     new.append(i)
             if new:
-                Q[new], k[new] = self.probabilities(one[new])
+                Q[new], k[new] = self.probabilities(groups, lo + np.array(new))
                 for i in new[: max(room - len(kept), 0)]:
                     kept[names[lo + i]] = (Q[i].copy(), int(k[i]))
             rows, starts = groups.members(lo, lo + len(one))
@@ -340,9 +406,9 @@ class _Sampling:
                 blocks.append((r, za, zc, zq))
         return blocks
 
-    def probabilities(self, choosers: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """(the sample model's probability of every zone, how many draws) for these choosers."""
-        main = self.main
+    def probabilities(self, groups: _Groups, which: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """(the sample model's probability of every zone, how many draws) for the groups with these numbers."""
+        main, choosers = self.main, groups.first[which]
         bound = self.sampler.bind(
             main.ctx,
             main.choosers[choosers],
@@ -351,13 +417,16 @@ class _Sampling:
             terms=False,
             skip_stranded=self.skip_stranded,  # they get an empty sample, and the model's own bind says so
         )
-        if isinstance(bound.stranded_error, BlankUtilities):
-            raise bound.stranded_error
+        for error in bound.stops:
+            if isinstance(error, BlankUtilities):
+                self.go_past(error, groups.every(which[np.isin(bound.ids, error.ids)]))
         count = bound.avail.sum(axis=1) if self.cap else np.full(bound.n, main.J)  # none: one draw, of nothing
         if self.prices is not None:  # the model's prices, by its own segments
             values, segment = self.prices
             bound = bound.priced(values[segment[choosers]])
-        return bound.probabilities(), np.clip(count, 1, self.most)
+        P = bound.probabilities()
+        P[bound.blank] = 0.0
+        return P, np.clip(count, 1, self.most)
 
     def poisson_draws(self, Q: np.ndarray, k: np.ndarray, ids: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """(whether each alternative is in each chooser's Poisson sample, 0 or 1; its probability of that), for the
@@ -403,7 +472,9 @@ class _Sampling:
         for lo in range(0, main.n, step):
             rows = slice(lo, min(lo + step, main.n))
             A, B, group, open_large, seats, top = self.level_utilities(parts, rows, first, order, starts)
-            self.stop(np.arange(main.n)[rows], ~(top < np.inf), np.isneginf(top))
+            blank = ~(top < np.inf)
+            self.stop(np.arange(main.n)[rows], blank, np.isneginf(top), None, lo)
+            A[blank], open_large[blank] = -np.inf, False  # those it went on past draw nothing
             count = np.einsum(
                 "nt,nt->n", open_large, np.add.reduceat(seats, starts[:-1], axis=1)[group], dtype=np.int64
             )
@@ -411,7 +482,7 @@ class _Sampling:
             found = _pick(A, B, group, starts, self.draws.uniform(main.ids[rows], self.size))
             for a, b in zip(out, tally(order[found[0]], found[1], drawn, main.J), strict=True):
                 a[rows] = b
-        return Drawn(*out)
+        return Drawn(out[0], out[1], out[2])
 
     def level_utilities(
         self, parts: Split, rows: slice, first: np.ndarray, order: np.ndarray, starts: np.ndarray
@@ -428,9 +499,13 @@ class _Sampling:
                 U += x if coef is None else x * values.coef(coef)[:, None]
             ok = np.ones(U.shape, dtype=bool)
             if available is not None:
-                if (error := blank_availability(values)) is not None:
+                error = blank_availability(values)
+                if error is not None and not self.past_blanks:
                     raise error
                 ok &= np.asarray(values.eval(available.tree, True), dtype=bool)
+                if error is not None:  # `stop` names it
+                    blank = np.isin(values.ids, error.ids)
+                    U[blank], ok[blank] = np.nan, True
             return np.where(ok, U, -np.inf), ok
 
         choosers = main.choosers[rows]

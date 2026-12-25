@@ -270,7 +270,7 @@ def _links(world, table: str, d: InputDecl, df: pl.DataFrame, at: str) -> dict[s
             )
     out = {}
     for name in sorted(one):
-        column = _link_column(d, name, df.columns)
+        column = link_column(d, name, df.columns)
         if column in df.columns:
             out[name] = column
         elif name in d.links:
@@ -278,7 +278,7 @@ def _links(world, table: str, d: InputDecl, df: pl.DataFrame, at: str) -> dict[s
     return out
 
 
-def _link_column(d: InputDecl, link: str, columns: Collection[str]) -> str:
+def link_column(d: InputDecl, link: str, columns: Collection[str]) -> str:
     """The column that fills a link: the one links: names, else the link's own name, or that with _id."""
     return d.links.get(link) or (f"{link}_id" if link not in columns and f"{link}_id" in columns else link)
 
@@ -296,7 +296,7 @@ def input_problems(entries: dict[str, InputDecl], decl, folders: Sequence[Path],
         for name in d.links:
             if name not in one:
                 out.append(f"{at}.links: {table} has no one-target link {name!r}{near(name, one)}")
-        fills = {*entity.columns, *one, *(f"{link}_id" for link in one), *d.links.values()}  # as _link_column has it
+        fills = {*entity.columns, *one, *(f"{link}_id" for link in one), *d.links.values()}  # as link_column has it
         for column in d.rename.values():
             if column not in fills and not d.python:
                 out.append(
@@ -331,7 +331,7 @@ def need_notes(needs) -> list[str]:
     ]
 
 
-def _file_columns(path: Path, comment: str | None) -> list[str] | None:
+def file_columns(path: Path, comment: str | None) -> list[str] | None:
     try:
         if path.suffix == ".parquet":
             return list(pl.read_parquet_schema(path))
@@ -368,7 +368,7 @@ def need_problems(
             path = table_file(d, root, options)
         except SpecError:
             continue  # an option that is not set is reported with the entry
-        columns = _file_columns(path, d.comment) if path.exists() else None
+        columns = file_columns(path, d.comment) if path.exists() else None
         if columns is None:
             continue
         have = {d.rename.get(c, c) for c in columns}
@@ -376,7 +376,7 @@ def need_problems(
         if d.number_rows:
             have.add(entity.key)
         for n in found:
-            column = _link_column(d, n.column, have) if n.link else n.column
+            column = link_column(d, n.column, have) if n.link else n.column
             if column not in have:
                 close = difflib.get_close_matches(column, sorted(have), n=1)
                 out.append(

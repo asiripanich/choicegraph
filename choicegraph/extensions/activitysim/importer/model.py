@@ -14,7 +14,7 @@ from pathlib import Path
 
 import polars as pl
 
-from . import accessibility, cdap, location, scheduling, segments, spec as imp
+from . import accessibility, cdap, location, scheduling, segments, spec as imp, ties
 from .coefficients import Coefficients
 from .configs import Configs
 from .folder import ModelsFolder
@@ -130,6 +130,22 @@ class Model:
         if got.skipped or self.skipped:
             got.yaml["not_imported"] = _reasons([*self.skipped, *got.skipped])
         self.folder.add_spec(got)
+        csv = self.cfgs.path(self.yml.get("COEFFICIENTS"))
+        if self._add_parameters(got, self.label, self.csv.name) and csv is not None:
+            self.report.readers.setdefault((self.csv.name, csv.name), []).append(self.label)
+
+    def _add_parameters(self, got: imp.Imported, name: str, source: str) -> bool:
+        """`<name>.parameters.yaml`: which coefficients ActivitySim shares between cells and which it holds fixed.
+        Whether it has that file."""
+        made = ties.file(name, source, got.coefficients, got.sources)
+        if isinstance(made, str):
+            self.report.notes.append(made)
+        elif made is not None:
+            found, text = made
+            self.folder.add_file(f"{name}.parameters.yaml", text.encode())
+            self.report.ties.append((name, found.names, found.free, found.held))
+            return True
+        return False
 
     def _count(self, file: str, rows: int, skipped: list, unavailable: Iterable[imp.Unavailable] = ()) -> None:
         """The rows of one file, in the report."""
@@ -145,6 +161,7 @@ class Model:
             self.yml, self.cfgs, constants=self.constants, names=names, folder=self.folder
         )
         self._count(str(self.yml["INDIV_AND_HHSIZE1_SPEC"]), indiv.rows, indiv.skipped)
+        self._add_parameters(indiv, "cdap", Path(str(self.yml["COEFFICIENTS"])).name)
         self.line.note = f"{n_inter} interaction rows; cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv"
 
     def _accessibility(self) -> None:
@@ -338,6 +355,7 @@ class Model:
         if self.over.get("column_segments"):  # the columns hold numbers: each row's number is a coefficient of its own
             sheet, numbers = imp.name_cells(imp.read_spec(self.csv), [e["NAME"] for e in self.segments])
         parts: dict[str, imp.Imported] = {}
+        own_files = len({e.get("COEFFICIENTS") for e in self.segments}) > 1  # a coefficients file for each segment
         for e in self.segments:
             csv, column = self.cfgs.path(e["SPEC"]), None
             assert csv is not None  # _find_files looked for each
@@ -349,11 +367,18 @@ class Model:
             one = self._translate(csv, coefs, sheet, column)
             if column:  # every segment's column is the one alternative, alt
                 one.rename_alternatives({column: "alt"})
+            source = pl.col("source")
+            if numbers:  # the import made the names: ActivitySim has numbers, one for each segment
+                one.sources = one.sources.with_columns(source=pl.lit(""), held=pl.lit(True))
+            elif own_files and e.get("COEFFICIENTS"):  # a name in two files is two coefficients
+                by_file = source + f" ({Path(str(e['COEFFICIENTS'])).stem})"
+                one.sources = one.sources.with_columns(pl.when(source != "").then(by_file).otherwise(source))
             parts[str(e.get(by, e.get(by.upper(), e.get("NAME"))))] = one
-        merged, table = segments.combine(
+        merged, table, sources = segments.combine(
             {value: one.yaml for value, one in parts.items()},
             {value: one.coefficients for value, one in parts.items()},
             f"chooser.{by}",
+            {value: one.sources for value, one in parts.items()},
         )
         skipped: list = []
         for one in parts.values():  # the rows a segment could not convert, each once
@@ -365,6 +390,7 @@ class Model:
             rows=sum(one.rows for one in parts.values()),
             unavailable=[u for one in parts.values() for u in one.unavailable],
             header=next(iter(parts.values())).header,
+            sources=sources,
         )
 
     # ---- a spec: what ActivitySim's engine makes for it
@@ -431,6 +457,7 @@ class Model:
             if not sample_only.is_empty():
                 # a sample spec with rows of its own (ARC's, named by their labels): their numbers go in the file too
                 got.coefficients = pl.concat([got.coefficients, sample_only], how="diagonal_relaxed")
+                got.sources = pl.concat([got.sources, ties.held_cells(sample_only)])
         return corrected
 
     def _tdd_logsum(self, got: imp.Imported) -> None:

@@ -24,6 +24,7 @@ $ choicegraph --help
 | [`list`](#list) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
 | [`compare`](#compare) | saved runs | puts the results of scenarios beside their base run's |
+| [`estimate`](#estimate) | a survey project | experimental: fits the models' coefficients to what its people chose |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML only | builds the kernels the project's models need, so that runs start warm |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
@@ -63,7 +64,7 @@ Checks each YAML file against its [schema](#schema) (a key that no loader reads,
 such as a misspelt `nestz:`, is a problem, and so is a key written twice), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by `link:`, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
-finds any. `--packages activitysim` checks a subset, and `--flow NAME` one flow of `run:`. `--calibration NAME`
+finds any. `--packages activitysim` checks a subset, `--estimation NAME` an [estimation](estimation.md) and its survey project, and `--flow NAME` one flow of `run:`. `--calibration NAME`
 also checks `calibrations/NAME/calibration.yaml` against the project, prints what it will do and writes
 `calibrations/NAME/parameters.csv`, a row for every cell that may move ([calibration](calibration.md#2-check-it)). A note names the coefficients the specs use that are
 -999 or lower, which `availability:` says better (see [the spec](models/spec.md)).
@@ -205,6 +206,21 @@ Households that either run skipped are left out of both. It loads no model; it e
 missing or did not finish, and when the runs are of different household samples or seeds (`--anyway` compares
 those too). A `note:` line names each other thing the runs were told differently, such as an option, a file edited
 between the two runs that the scenario does not change itself, or another version of choicegraph.
+
+## estimate
+
+```console
+$ choicegraph estimate modes my_project
+$ choicegraph estimate modes my_project --accept
+```
+
+Experimental. Fits the coefficients that `estimations/modes/estimation.yaml` names to what a survey's people chose
+([estimation](estimation.md)). It writes what each model computes on the survey's tables and a `report.md` to
+`runs/modes/estimation/`, and the new values as the scenario `modes_estimated`. `--accept` makes the values of the last fit the
+project's own, without fitting again. `--bundle-only` writes the data and fits nothing.
+
+It exits with 1 when the check finds a problem, a model has no chooser it can use or a fit does not settle.
+`choicegraph lint my_project --estimation modes` checks the estimation without data.
 
 ## list
 
@@ -668,17 +684,19 @@ that reads each first. Without `--out` the text goes to the terminal.
 
 ```console
 $ choicegraph schema examples/mtc_small --vscode
-wrote 10 schemas to examples/mtc_small/.choicegraph/schemas
+wrote 12 schemas to examples/mtc_small/.choicegraph/schemas
 set yaml.schemas in examples/mtc_small/.vscode/settings.json
 ```
 
 Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or
 `--out FOLDER`): `project.yaml`, `package.yaml`, `entities.yaml`,
-`summaries.yaml`, `constants.yaml`, `segments.yaml`, `scenarios/*.yaml`, `studies/*.yaml`, model specs, and an extension's `models.yaml`. With `--vscode` it also adds the files to VS Code's
+`summaries.yaml`, `constants.yaml`, `segments.yaml`, `scenarios/*.yaml`, `studies/*.yaml`, model specs, an extension's `models.yaml`, and for
+[estimation](estimation.md) `estimation.yaml` and `<spec>.parameters.yaml`. With `--vscode` it also adds the files to VS Code's
 `yaml.schemas` setting (for the YAML extension), keeping the settings already there;
 without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
 shapes as you type, completes key names, and shows each key's description on hover.
-Model specs are matched as any YAML under a `models/` folder.
+Model specs are matched as any YAML under a `models/` folder, but for the few files there that are no spec, such as
+`<spec>.parameters.yaml`.
 
 The schemas come from `choicegraph/schema.py`, which `lint` and the loaders check with too, so run
 the command again after upgrading choicegraph. A schema checks the shape of a file:

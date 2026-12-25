@@ -10,7 +10,8 @@ conf.py calls `build()`. It writes into docs/_generated/showcase/:
 Output that needs a run of examples/mtc_region (its data and a download, about ten minutes) is
 kept in docs/mtc_loop_output/ and made again with docs/capture_mtc_loop.py. Pictures of numbers are drawn from the output
 that a page shows, so the two agree: explain from the answers kept there (docs/_explain_figures.py), scenarios and
-segments from docs/compare_output/ (docs/_compare_figures.py), studies from docs/study_output/ (docs/_study_figures.py).
+segments from docs/compare_output/ (docs/_compare_figures.py), studies from docs/study_output/ (docs/_study_figures.py). The fit that docs/estimation.md
+shows is in docs/estimation_output/, made with docs/capture_estimation.py and docs/capture_estimation_example.py.
 
 A diagram takes its colours from CSS variables set in docs/_static/showcase.css, so it
 follows furo's light and dark themes. A page takes one in with `{raw} html` and `:file:`,
@@ -74,6 +75,10 @@ def build(docs: Path, root: Path) -> None:
         "two-zone",
         "tour-trips",
         "asim-stages",
+        "estimation-flow",
+        "estimation-groups",
+        "estimation-order",
+        "estimation-sample",
         "ui-flow",
         "ui-writes",
         "explain-questions",

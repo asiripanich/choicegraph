@@ -71,6 +71,7 @@ files, so it never writes over an edit. Put the folder under Git before you edit
 | Rows not converted | each row the import could not convert, with the reason, and a nest coefficient at the top that is not 1 (only when there are some) | yes |
 | What a run writes | the tables and matrices a run writes, and what was left out and why | check it |
 | Constants | the names made into `c.name`, renamed, or left as plain values | no |
+| Shared and fixed coefficients | how many coefficients each model has, over how many cells, what ActivitySim holds, and which models read the same files there ([below](#how-a-spec-is-converted)) | no |
 | Notes | settings the import changed or does not read, such as `households_sample_size` (use `--sample N`), `FAILFIX: drop_and_cleanup` and `use_shadow_pricing: True` | read it before the first run |
 | Unavailable (-999) made availability | -999 terms that became `availability:` rules | only if a -999 was a calibrated value |
 
@@ -131,7 +132,26 @@ utilities:
 
 A row whose cells all name one coefficient, in every alternative, reads it without `[alt]` and fills `value`.
 Otherwise the cells fill the alternatives' columns. A coefficient that the sheet repeats across alternatives or
-rows is then copied into each cell, so changing it, or estimating it, treats the copies as separate.
+rows is then copied into each cell, so the CSV alone cannot say which cells are one number, and changing one
+leaves the copies as they were.
+
+The import therefore writes `<model>.parameters.yaml` beside each spec, which
+[`choicegraph estimate`](https://cg.amarin.dev/stable/estimation.html) reads to fit the coefficients to a survey:
+
+- `parameters:` has an entry for each ActivitySim coefficient, under its ActivitySim name. Its `rows:` are the
+  cells it fills, and `group: one` makes them one number.
+- `fixed:` lists the cells ActivitySim holds (`constrain` is `T`) and the numbers its spec writes.
+  A model whose spec has only numbers has no free coefficient. To fit some, name them under `parameters:` in
+  estimation.yaml, which takes the place of the file.
+- The weights of `destination_choice_size_terms.csv` are entries too, one for each segment and column. Its zeros
+  are under `fixed:`.
+
+Two models that read the same spec and coefficients in ActivitySim (joint and non-mandatory tour destination) each get a
+copy, and the report names them. To keep a coefficient one number, list both models in estimation.yaml and name both in one
+entry of `parameters:`. That takes the place of both models' files, so name every other coefficient to fit there too.
+
+A coefficient in a segment's own coefficients file is a coefficient of that file. The import checks that each
+pattern picks exactly its cells, and the report lists how many coefficients and cells each model has.
 
 For one spec on its own, `benchmarks/activitysim/scripts/asim_spec.py` does the same conversion.
 

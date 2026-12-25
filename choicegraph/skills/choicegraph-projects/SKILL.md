@@ -114,7 +114,8 @@ says to delete it.
   resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole.
 - **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a
   project that extends another overrides one value by listing it alone. A
-  coefficient is an estimated value; a constant is not.
+  coefficient is an estimated value; a constant is not. `choicegraph estimate NAME` fits coefficients to a survey
+  (experimental): `estimations/NAME/estimation.yaml` names the survey project and the models.
 - **Options** of the project's own are `options:` of `project.yaml`, each changed for one run with `--option name=value`
   (repeat the flag). They fill `{name}` in `inputs:` and reach a `data:` function.
 

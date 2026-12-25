@@ -136,6 +136,10 @@ article details[open] > summary { margin-bottom: 0.5rem; }
 .cg-flow .cg-dim { fill: var(--color-foreground-muted); }
 .cg-flow .cg-onbar { fill: #fff; font-size: 12px; font-weight: 600; }
 
+/* A chart of before and after: a hollow point is before, and a dashed line the value to find. */
+.cg-chart .cg-hollow { fill: var(--color-background-primary); stroke: var(--color-foreground-secondary); stroke-width: 1.6; }
+.cg-chart .cg-truth { stroke: var(--cg-series-2); stroke-width: 2; stroke-dasharray: 5 3; }
+
 /* A command's own colours (choicegraph explain): one meaning each, in the text and in the pictures beside it. */
 body { --cg-taken: #0f7f9c; --cg-other: #a86400; --cg-more: #1a7f37; --cg-less: #c93a3a; --cg-chance: #9a3fb0; }
 @media (prefers-color-scheme: dark) {

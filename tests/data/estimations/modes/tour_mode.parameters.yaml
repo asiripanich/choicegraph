@@ -1,0 +1,8 @@
+# as the import of ActivitySim writes one, for tests/test_schema.py
+parameters:
+- name: coef_time
+  rows:
+    tour_mode: ['b_time[bus]', 'b_time[rail]']
+  group: one
+fixed:
+  tour_mode: [b_cost]
