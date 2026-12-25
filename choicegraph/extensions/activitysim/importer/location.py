@@ -345,7 +345,7 @@ def chooser_block(yml: dict, cfgs: Configs, columns: dict, *, unit: str) -> tupl
             block["duration"] = in_hour - out_hour
             block["start"], block["end"] = out_hour, in_hour
         else:
-            inputs = {"duration": in_hour - out_hour}
+            inputs = {"duration": in_hour - out_hour, "start": out_hour, "end": in_hour}
     block.update(columns)
     if unit == "tours":
         inputs["number_of_participants"] = 1

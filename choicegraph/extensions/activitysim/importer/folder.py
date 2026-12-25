@@ -141,10 +141,13 @@ class ModelsFolder:
                 continue
             logsums = {key: Path(str(file)).stem for key, file in (body.get("logsums") or {}).items()}
             inputs = {key: dict(given) for key, given in (body.get("logsum_inputs") or {}).items()}
-            for key, logsum in logsums.items() if unit == "persons" else ():
-                # a person's logsum has what the preprocessor sets for a chooser that is no tour
-                if fixed := {c: number for c, number in self.not_tour.items() if c in reads.get(logsum, ())}:
-                    inputs.setdefault(key, {}).update(fixed)
+            of_zones = body.get("alternatives_from") == "zones" and unit in ("persons", "tours")
+            for key, logsum in logsums.items() if of_zones else ():
+                # ActivitySim works out the tour mode logsum of a zone for a chooser that is no tour, even a tour's: it has
+                # what the preprocessor sets for one (`df.tour_type == 'work' if _DF_IS_TOUR else False`)
+                given = {"tour_type": "", **self.not_tour, **inputs.get(key, {})}
+                if read := {c: v for c, v in given.items() if c in reads.get(logsum, ())}:
+                    inputs[key] = read
                     body = with_keys(body, {"logsum_inputs": inputs}, after="logsums")
             derived = (body.get("prepare") or {}).get("derived") or {}
             given = {column for values in inputs.values() for column in values}
@@ -152,11 +155,7 @@ class ModelsFolder:
             borrowed = _logsum_columns(body, [bodies.get(logsum) or {} for logsum in logsums.values()])
             add = {}
             for column in sorted(wanted - tables.all_columns(unit) - set(derived)):
-                if (
-                    column == "tour_type" and "tour_purpose" in derived
-                ):  # how a logsum reads a location choice's purpose
-                    add[column] = derived["tour_purpose"]
-                elif reach := borrowed.get(column) or tables.through(unit, column):
+                if reach := borrowed.get(column) or tables.through(unit, column):
                     add[column] = reach
             if add and name in members:
                 body = _through_links(body, add)

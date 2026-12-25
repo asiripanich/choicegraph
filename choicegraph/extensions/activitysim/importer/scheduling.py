@@ -26,8 +26,10 @@ def tdd_columns(cfgs: Configs, parts: list[str]) -> dict[str, str]:
         "in_period": periods.expression("end"),
     }
     path = cfgs.path(SEGMENTS_FILE)
-    if path is None:  # ARC's: each alternative's own duration is read (logsum below)
-        return out
+    if path is None:  # ARC's: each alternative's own duration is read (logsum below), and no hours: a logsum that
+        # asks for a tour's hours where it has them (ARC's) knows the period alone, whose last hour stands for it
+        last = [(label, str(hour)) for hour, label in periods.ends]
+        return out | {"ls_start": by_value("out_period", last), "ls_end": by_value("in_period", last)}
     rows = pl.read_csv(path, comment_prefix="#", infer_schema=False).filter(pl.col("tour_purpose").is_not_null())
     for part in parts:
         mine = {r["time_period"]: r for r in rows.iter_rows(named=True) if r["tour_purpose"].strip() == part}
@@ -55,6 +57,7 @@ def logsum(got: imp.Imported, yml: dict, part: str, *, segments: bool = True) ->
     duration = f"alt.ls_duration_{part}" if segments else "alt.duration"
     got.yaml["logsum_inputs"] = {
         stem: {"out_period": "alt.out_period", "in_period": "alt.in_period", "duration": duration}
+        | ({} if segments else {"start": "alt.ls_start", "end": "alt.ls_end"})
     }
     return True
 
