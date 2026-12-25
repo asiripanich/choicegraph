@@ -114,6 +114,46 @@ def test_an_estimation_from_the_file_to_the_project(city, capsys):
     assert "accepted already" in capsys.readouterr().err
 
 
+def test_accept_changes_only_the_rows_it_has_new_values_for(city, capsys):
+    """In the project's own CSV, whatever model names it: here the second of two that read tour_mode.csv."""
+    again = (city / SPEC).read_text().replace("model: tour_mode\n", "model: tour_mode_again\n")
+    (city / "packages/travel/models/tour_mode_again.yaml").write_text(again)
+    package = city / "packages/travel/package.yaml"
+    more = "    as: tour_mode\n  - model: models/tour_mode_again.yaml\n    as: again\n"
+    package.write_text(package.read_text().replace("    as: tour_mode\n", more))
+    mine = (
+        "# ours\nname,index,value\n# cost, from the 2019 study\nb_cost,,-0.2\n# agreed with the client\nwtp_xfer,,4.0\n"
+        'b_pass,,0.70\n"asc",* / walk ,0.90\n'
+    )
+    (city / "mine.csv").write_text(mine)
+    (city / "project.yaml").write_text(
+        (city / "project.yaml").read_text() + "coefficients:\n  tour_mode_again: mine.csv\n"
+    )
+    was = (city / "project.yaml").read_text()
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: [b_cost, 'asc[*/walk]', 'mu[pt]']}, group: each}]\n")
+    assert main(["estimate", "modes", str(city)]) == 0
+    assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
+    assert "mine.csv: 2 rows changed, 1 added" in capsys.readouterr().out
+    assert (city / "project.yaml").read_text() == was and not (city / "coefficients").exists()
+    cost, walk, scale = (f"{v:.10g}" for v in table(city).sort("coefficient")["value"].gather([1, 0, 2]))
+    new = mine.replace("-0.2\n", f"{cost}\n").replace('"asc",* / walk ,0.90', f"asc,* / walk ,{walk}")
+    assert (city / "mine.csv").read_text() == new + f"mu,pt,{scale}\n"
+
+
+def test_an_accept_that_fails_leaves_no_folder(city, monkeypatch):
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
+    assert main(["estimate", "modes", str(city)]) == 0
+    was = (city / "project.yaml").read_text()
+
+    def not_there(*a) -> None:
+        assert (city / "coefficients/tour_mode.csv").exists()
+        raise SpecError("no")
+
+    monkeypatch.setattr(estimate, "_check_there", not_there)
+    assert main(["estimate", "modes", str(city), "--accept"]) == 2
+    assert (city / "project.yaml").read_text() == was and not (city / "coefficients").exists()
+
+
 def test_a_row_of_several_keys_or_of_a_lone_star_stays_one_coefficient(city, capsys):
     """Through the scenario, the accept and the next fit."""
     text = (city / CSV).read_text()

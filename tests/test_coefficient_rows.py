@@ -8,7 +8,7 @@ import yaml
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import resume
+from choicegraph.core import coefficient_rows, resume
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.status import status
@@ -159,6 +159,15 @@ def test_lint_names_the_line_of_project_yaml(tmp_path, parent, rows, says):
     assert says in problem
     line = next(i for i, t in enumerate((child / "project.yaml").read_text().splitlines(), 1) if "tour_mod" in t)
     assert problem.startswith(f"{child / 'project.yaml'}:{line}: ")
+
+
+def test_a_csv_is_edited_line_by_line():
+    row = coefficient_rows.row
+    text = "value,name\r\n# kept\r\n1.50,a\r\n2.50,logsum.m.a\r\n"
+    new = coefficient_rows.edited(text, {row("logsum.m.a", ""): 1e-12}, [])
+    assert new == "value,name\r\n# kept\r\n1.50,a\r\n1e-12,logsum.m.a\r\n"
+    new = coefficient_rows.edited("name,value\n\n# kept\na,1.50", {}, [("b", "x|y/bus", 0.5)])
+    assert new == "name,value,index\n\n# kept\na,1.50,\nb,0.5,x|y/bus\n"  # an index: column where a row needs one
 
 
 def test_a_file_that_is_not_there_is_an_error(tmp_path, parent):

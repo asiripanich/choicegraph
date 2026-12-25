@@ -893,39 +893,57 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
         raise SpecError(f"{said}: there is no {path}: the values were accepted already, or nothing was fitted")
     text = {"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
     cells = pl.read_csv(folder / "cells.csv", schema_overrides=text).with_columns(pl.col("index", "alt").fill_null(""))
-    _check_unmoved(Project(decl, build=False), cells, said)
+    project = Project(decl, build=False)
+    _check_unmoved(project, cells, said)
 
     top = decl.config.resolve() / "project.yaml"
+    own = [n for n in decl.changed_rows if Path(n.by).resolve() == top]
     texts: dict[Path, str] = {}  # every file's new text, made before any is written
     lines = []
     for model, file in (read_yaml(path)["coefficients"]).items():
-        new = scenarios.read_coefficients(path.parent / file, f"{path.name}: {file}")
-        own = [n.file for n in decl.changed_rows if n.model == model and Path(n.by).resolve() == top]
-        if own:
-            target, head = own[-1], [x for x in own[-1].read_text(encoding="utf-8").splitlines() if x.startswith("#")]
-            new = pl.concat(
-                [scenarios.read_coefficients(target, target.name).join(new, on=["name", "index"], how="anti"), new]
-            )
-        else:
-            target, head = _unused(top.parent / coefficient_rows.KEY, model), []
-            texts[top] = named(
-                texts.get(top) or top.read_text(encoding="utf-8"), model, target.relative_to(top.parent).as_posix()
-            )
-            lines.append(f"project.yaml: {coefficient_rows.KEY}: names {target.relative_to(top.parent)} for {model}")
-        csv = new.with_columns(pl.col("index").replace("", None)).write_csv()
-        texts[target] = "".join(f"{h}\n" for h in head) + csv
-        lines.append(f"{target}: {new.height} rows")
+        package, step = project._step(model)
+        at = _file_of(package, step)  # type: ignore[arg-type]  # _step finds model steps only
+        assert at is not None  # it was fitted
+        places = coefficient_rows.places(own, package, at)
+        values: dict[Path, dict[coefficient_rows.Row, float]] = {}  # of the rows the project has, by their file
+        more = []
+        for coefficient, index, value in scenarios.read_coefficients(path.parent / file, path.name).iter_rows():
+            row = coefficient_rows.row(coefficient, index)
+            if row in places:
+                csv, there = places[row]
+                values.setdefault(csv, {})[there, row[1]] = value
+            else:
+                more.append((coefficient, index, value))
+        if more:
+            readers = [s.label for s in package.models if _file_of(package, s) == at]
+            target = next((n.file for n in reversed(own) if n.model in readers), None)
+            if target is None:
+                target = _unused(top.parent / coefficient_rows.KEY, model)
+                texts[target] = "name,index,value\n"
+                csv_name = target.relative_to(top.parent).as_posix()
+                texts[top] = named(texts.get(top) or top.read_text(encoding="utf-8"), model, csv_name)
+                lines.append(f"project.yaml: {coefficient_rows.KEY}: names {csv_name} for {model}")
+            values.setdefault(target, {})
+        for csv, new in values.items():
+            added = more if more and csv == target else []
+            have = texts.get(csv) or csv.read_bytes().decode("utf-8-sig")
+            texts[csv] = coefficient_rows.edited(have, new, added)
+            lines.append(f"{csv}: {len(new)} rows changed, {len(added)} added")
     was = {p: p.read_bytes() if p.exists() else None for p in texts}
+    folders = [f for f in {p.parent for p in texts} if not f.exists()]
     try:
         for p, body in texts.items():
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(body, encoding="utf-8")
+            p.write_bytes(body.encode("utf-8"))
         from .project_decl import ProjectDecl
 
         _check_there(Project(ProjectDecl.load(decl.root), build=False), cells, said)
     except BaseException:
         for p, data in was.items():
             p.unlink(missing_ok=True) if data is None else p.write_bytes(data)
+        for f in folders:
+            if f.exists() and not any(f.iterdir()):
+                f.rmdir()
         raise
     clear_scenario(decl.root, name)
     return [*lines, f"{path} taken away: the project itself has the values now"]
