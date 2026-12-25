@@ -1333,6 +1333,16 @@ class BoundModel:
             at[rows, : a.shape[1]], picks[rows, : a.shape[1]], prob[rows, : a.shape[1]] = a, c, q
         self._hold_sample(sampler, at, picks, prob)
 
+    def _blank_in_sample(self, sampler: CompiledModel, rows: np.ndarray) -> None:
+        """Stop: the sample model has a blank utility for the choosers at `rows`. NumPy computes it for the first of
+        them, which names the term."""
+        first = self.choosers[rows[:BLANK_PAIRS_SHOWN]]
+        try:
+            sampler.bind(self.ctx, first, apply_filter=False, unit=self.unit)
+        except BlankUtilities as exc:
+            raise type(exc)(exc.model, exc.unit, self.ids[rows], exc.rows) from None
+        raise DataError(f"{sampler.spec.name}: {len(rows)} choosers have blank utilities (NaN)")
+
     def _hold_sample(self, sampler: CompiledModel, at: np.ndarray, picks: np.ndarray, prob: np.ndarray) -> None:
         """Keep only the alternatives of the sample: rows `at` of the table, how many times each was drawn and its
         probability in the sample model."""

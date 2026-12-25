@@ -13,6 +13,7 @@ from choicegraph.spec import parse_spec
 from choicegraph.core.choice import choosing, chunked, run_named
 from choicegraph.data import DataError
 from choicegraph.engine import SAMPLE_KEY
+from choicegraph.no_alternative import BlankUtilities
 from choicegraph.rng import RandomStreams
 from choicegraph.shadow import ShadowPrices
 from choicegraph.twozone import SmallZones, TwoZoneSkims
@@ -131,6 +132,31 @@ def test_a_zone_worth_minus_infinity_counts_as_available(skims):
     two, full = both(place(size=23, cap=True, sampler=sampler), skims)
     same(two, full)
     assert (two.picks.sum(axis=1) == 23).all()
+
+
+def test_choosers_without_a_zone_are_passed_over_when_the_bind_goes_on(skims):
+    """As with skip_failed_households: the others draw what they would have drawn."""
+    some = spec("place_sample", [*SIZE, *DIST], availability={"zone": "chooser.low > 0.1"})
+    bound = both(place(sampler=some), skims, skip_stranded=True)
+    none = make(skims[0]).table("tours")["low"].to_numpy() <= 0.1
+    for b in bound:
+        assert b.stranded_error is not None and b.stranded_error.ids.tolist() == b.ids[none].tolist() != []
+        assert np.allclose(b.probabilities().sum(axis=1), ~none)
+    assert np.array_equal(spread(bound[0], bound[0].picks), spread(bound[1], bound[1].picks))
+
+
+@pytest.mark.parametrize("column, closed", [("low", 0), ("want_jobs", 0), ("low", 3)])
+def test_a_blank_value_in_the_sample_model_stops_and_names_the_term(skims, column, closed):
+    """By large zone (low) and by small zone (want_jobs); not for a chooser with no zone to go to."""
+    sampler = spec("place_sample", [*SIZE, *DIST], availability={"zone": f"chooser.tour_id != {closed}"})
+    model, draws = place(sampler=sampler), RandomStreams(4).step("place.sample")
+    for level in skims:
+        ctx = make(level)
+        tours = ctx.table("tours").with_columns(pl.when(pl.col("tour_id") > 3).then(pl.col(column)).alias(column))
+        ctx = ctx.with_table("tours", tours)
+        with pytest.raises(BlankUtilities, match=f"{3 - (closed > 0)} choosers have blank util") as e:
+            model.bind(ctx, draws=draws)
+        assert f"reads tours.{column}, empty for" in str(e.value)
 
 
 def test_a_sample_to_fit_coefficients_to(skims):

@@ -107,8 +107,17 @@ def draw(parts: Split, sampler: CompiledModel, main: BoundModel, uniform, cap: b
     for lo in range(0, main.n, step):
         rows = slice(lo, min(lo + step, main.n))
         A, B, group, open_large, seats = _utilities(parts, sampler, main, rows, first, order, prices, segment)
-        count = np.einsum("nt,nt->n", open_large, np.add.reduceat(seats, starts[:-1], axis=1)[group], dtype=np.int64)
-        if not count.all() and not sampler.allow_stranded:
+        room = np.add.reduceat(seats, starts[:-1], axis=1)
+        if not (A.max() < np.inf and B.max() < np.inf):  # NaN or +inf: blank for those who can go there
+            blank_large, blank_small = ~(A < np.inf), ~(B < np.inf)
+            blank = (blank_large & (room > 0)[group]).any(axis=1)
+            blank |= (np.logical_or.reduceat(blank_small, starts[:-1], axis=1)[group] & open_large).any(axis=1)
+            if blank.any():
+                main._blank_in_sample(sampler, lo + np.flatnonzero(blank))
+            A[blank_large], B[blank_small] = -np.inf, -np.inf
+        count = np.einsum("nt,nt->n", open_large, room[group], dtype=np.int64)
+        # a bind that goes on past them (skip_stranded) gives them no zone, and says so itself
+        if not count.all() and not (sampler.allow_stranded or main._skip_stranded):
             raise DataError(
                 f"{sampler.spec.name}: {int((count == 0).sum())} choosers have no available "
                 f"alternative, e.g. ids {main.ids[rows][count == 0][:5].tolist()}"
