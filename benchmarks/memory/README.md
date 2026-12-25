@@ -112,6 +112,10 @@ more, is a Polars `Enum`, 1 or 2 bytes a row; a write with a new label makes a n
 unchanged. MTC ceiling test 3,288 -> 1,919 B per household (ceiling 2,110). At 50,000 households,
 end of run, inventory 0.24 -> 0.11 GB, `world.rows` 117 -> 64 MB, `snapshot.partial` 93 -> 25 MB.
 
+A step's snapshot is let go when the step ends (the next one takes the derived columns still wanted from the
+cache): digest and run time unchanged. MTC ceiling test, now counted before anything is viewed, 3,447 -> 903 B per
+household (ceiling 1,000). At 10,000 households of the region, end of run, snapshot 37 -> 0 MB.
+
 ## Baseline before the one-state store
 
 Main at `cc4f847`, 50,000 households of the 100,000 sample, seed 0, on the cloud machine:

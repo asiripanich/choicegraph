@@ -299,10 +299,12 @@ class World:
     def _keep_derived(self, wanted: Iterable[tuple[str, str]] | None) -> None:
         """Keep a derived column across snapshots only if (entity, column) is in `wanted`: the
         columns the step running and the steps after it read by name. What is held and not
-        wanted is dropped now. None keeps every column (a world used on its own). The cache
-        only saves work: a column that is not there is worked out again when asked for."""
+        wanted is dropped now, with the snapshot, which holds every column asked of it. None keeps
+        every column (a world used on its own). The cache only saves work: a column that is not
+        there is worked out again when asked for."""
         self._wanted = None if wanted is None else frozenset(wanted)
         if self._wanted is not None:
+            self._snapshot = None
             for key in [k for k in self._derived if k not in self._wanted]:
                 del self._derived[key]
 

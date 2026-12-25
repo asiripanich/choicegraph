@@ -19,6 +19,7 @@ import ctypes
 import gc
 import json
 import logging
+import mmap
 import shutil
 import sys
 import tempfile
@@ -118,7 +119,8 @@ class Inventory:
         base: Any = a
         while isinstance(getattr(base, "base", None), np.ndarray):
             base = base.base
-        if isinstance(base, np.memmap) or type(getattr(base, "base", None)).__name__ == "mmap":
+        owner = getattr(base, "base", None)  # what gave a view its memory: np.frombuffer goes through a memoryview
+        if isinstance(base, np.memmap) or isinstance(getattr(owner, "obj", owner), mmap.mmap):
             kind, size = "memmap", 0  # a mapped file is the system's, not the run's
         else:
             kind, size = "ndarray", int(base.nbytes)

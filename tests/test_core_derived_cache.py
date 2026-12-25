@@ -35,6 +35,16 @@ def test_a_column_is_kept_only_until_the_last_step_that_reads_it(tmp_path, monke
     assert cg.world._derived == {}
 
 
+def test_a_step_leaves_no_snapshot_behind_with_the_columns_it_read(tmp_path, monkeypatch):
+    cg = project(tmp_path, ["adult", "*"])
+    snapshots = []
+    keep = World._keep_derived
+    monkeypatch.setattr(World, "_keep_derived", lambda world, w: (keep(world, w), snapshots.append(world._snapshot))[0])
+    cg.simulate()
+    assert snapshots == [None] * 4  # two entries per step
+    assert cg.view("persons")["adult"].to_list() == [False, True, True, True]
+
+
 def test_a_column_a_later_formula_is_worked_out_from_is_kept(tmp_path, monkeypatch):
     cg = project(tmp_path, ["elder", "senior", "elder"])  # elder = senior and adult
     held = watch(cg, monkeypatch)
