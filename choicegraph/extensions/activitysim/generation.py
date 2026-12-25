@@ -154,8 +154,14 @@ def writes(model, options) -> list[str]:
 
 def reads(model, options) -> list[str]:
     """The chooser columns that with: copies to the new rows or extends their counts by, and the counts of each type
-    per alternative: a small table, read whole."""
-    return [*(f"{model.choosers}.{c}" for c in _chooser_columns(options)), options["counts"]]
+    per alternative, with the column that names the alternative where the table has one (_alternatives)."""
+    counts = (f"{options['counts']}.{c}" for c in ("alt", *_count_columns(options)))
+    return [*(f"{model.choosers}.{c}" for c in _chooser_columns(options)), *counts]
+
+
+def _count_columns(opts) -> list[str]:
+    """The columns of the counts table that types: or slots: names."""
+    return [c for slot in opts["slots"].values() for c in slot["columns"]] if "slots" in opts else opts["types"]
 
 
 def _table(model, opts) -> str | None:
@@ -338,14 +344,11 @@ def _check_names(model, opts, decl) -> None:
         raise SpecError("with: needs counts: a table, or a spec with alternatives_from: or files: naming one")
     if table not in decl.entities:
         raise SpecError(f"counts table {table} is not declared in entities.yaml")
-    counts, slots = decl.entities[table], opts.get("slots")
-    need = [c for slot in slots.values() for c in slot["columns"]] if slots else opts["types"]
-    if lacks := [c for c in need if c not in {counts.key, *counts.attrs, *counts.derived}]:
-        raise SpecError(f"{'slots' if slots else 'types'}: the {table} table lacks columns {lacks}")
     named = [(f"columns: {what}", column) for what, column in opts["columns"].items()]
     named += [(key, column) for key in ("set", "slots", "last") for column in opts.get(key) or {}]
     for at, column in named:
-        if column not in decl.entities[makes].attrs:
+        # a row's weight can be set as well, but not by last:, which leaves the other rows empty
+        if column not in decl.entities[makes].attrs and (column != "weight" or at == "last"):
             raise SpecError(f"{at}: {column!r} is not a column of {makes}")
     for name in opts.get("links") or {}:
         link = decl.link(makes, name)
@@ -415,6 +418,8 @@ def _alternatives(step, model, opts, labels) -> pl.DataFrame:
     key = step.key(table)
     if key == "alt" or "alt" not in t.columns:
         t = t.with_columns(pl.col(key).cast(pl.String).alias("alt"))
+    if lacks := [c for c in _count_columns(opts) if c not in t.columns]:
+        raise SpecError(f"{model.name}: the {table} table lacks columns {lacks}")
     t = t.with_columns(pl.col("alt").cast(pl.String))
     absent = sorted(set(labels) - set(t["alt"]))
     if absent:

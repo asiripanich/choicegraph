@@ -62,10 +62,9 @@ def _gen(old: str, new: str) -> str:
         (generation, _gen("num: tour_num", "num: 3"), "columns: num: 3 is not a column of tours"),
         (generation, _gen("tour_category: ", "tour_categry: "), "set: 'tour_categry' is not a column of tours"),
         (generation, _gen("{tour_category: mandatory}", "3"), "set: maps columns of the new rows to their values"),
-        (generation, _gen("types: [work, school]", "types: [work, scool]"), "mtf_alts table lacks columns .'scool'"),
         (generation, _gen("types: [work, school]", "types: [work, work]"), "types: lists each count column once"),
         (generation, _gen("types: [work, school]", SLOTS % "work"), "slots: tour_type: needs columns: .one per slot"),
-        (generation, _gen("types: [work, school]", SLOTS % "[wrk]"), "slots: the mtf_alts table lacks columns .'wrk'"),
+        (generation, GEN + ", last: {weight: {work: worker}}}", "last: 'weight' is not a column of tours"),
         (generation, _gen("makes: tours", "makes: tour"), "makes 'tour', which is not a declared"),
         (generation, _gen("link: person", "link: nobody"), "link must name a link from tours"),
         (generation, _gen("counts: mtf_alts", "counts: alts"), "counts table alts is not declared"),
@@ -108,6 +107,17 @@ def test_lint_reports_settings_of_a_kind_that_takes_none(tmp_path):
     package = root / "packages" / "travel" / "package.yaml"
     package.write_text(package.read_text().replace("    as: depart\n", "    as: depart\n    with: {hours: 1}\n"))
     _reports(root, "takes no with:; unknown: hours")
+
+
+@pytest.mark.parametrize(
+    "types, wrong", [("types: [work, scool]", "scool"), (SLOTS % "[wrk]", "wrk")], ids=["types", "slots"]
+)
+def test_a_counts_column_that_nothing_makes_is_named_by_lint_and_by_the_run(tmp_path, types, wrong):
+    root = generation.make(tmp_path, _gen("types: [work, school]", types))
+    (problem,) = describe(root).problems
+    assert f"with: names mtf_alts.{wrong}, which mtf_alts does not declare and no step makes" in problem
+    with pytest.raises(SpecError, match=f"mandatory_tour_frequency: the mtf_alts table lacks columns .'{wrong}'"):
+        choicegraph.open(root).simulate()
 
 
 def test_a_wrong_setting_under_steps_is_placed_there(tmp_path):
