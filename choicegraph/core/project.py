@@ -32,6 +32,7 @@ import shutil
 import tempfile
 import time
 import weakref
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -127,6 +128,7 @@ class Project:
         self.run_dir = Path(run_dir) if run_dir is not None else runs.run_folder(decl.root, run_id)
         self._temporary = False  # run_dir is a temporary folder: what is in it goes where the project is saved
         self._replaced: runs.Replaced | None = None  # the run that was in run_dir, until this one is saved there
+        self._still_there: Callable[[], None] = lambda: None  # raises once run_dir is another run's (_take)
         self.warm = warm.COLD  # where a scenario's loop and its shadow prices start: what its base run ended on
         self._clean_up: weakref.finalize | None = None  # removes that folder
         self.packages = [packages] if isinstance(packages, str) else packages or decl.packages
@@ -344,6 +346,7 @@ class Project:
         choicegraph.shadow.ShadowPrices of your own."""
         from .steps.call import open_call  # here to avoid an import cycle
 
+        self._still_there()
         return open_call(self, name, sample, shadow)
 
     def explain(self, model: str, top: int = 2, **where) -> "Explanation":
@@ -563,6 +566,7 @@ class Project:
 
     def _run_logged(self, pkg: PackageDecl, i: int, mode: str) -> ChoiceResult | None:
         """Run step i of the package, and log its time and memory (core.reporting.progress)."""
+        self._still_there()  # the step may write there
         step, plan = pkg.steps[i], self._walking or self.plan
         self.world._keep_derived(self._step_reads.wanted(step, plan, after=False))
         with (
@@ -869,6 +873,7 @@ class Project:
         folder = Path(folder)
         if not final:
             return self._save(folder, reuse, final)
+        self._still_there()
         if folder.resolve() == self.run_dir.resolve():
             return self._save_in_place(reuse)
         if folder.resolve() in self.run_dir.resolve().parents:
@@ -894,6 +899,12 @@ class Project:
         there (runs.prepare), which goes when this one is saved in its place."""
         self._replaced = replaced
         runs.Record.start(self.run_dir, self.decl.root, self.name, self.decl.seed, git=False)
+        self._take(self.run_dir)
+
+    def _take(self, folder: Path) -> None:
+        """The run in `folder` is this one. Another may be opened or saved there later, and this one is then over: its
+        files are gone, so it runs no step, reads no choices from there, and is not saved."""
+        self._still_there = self.log._still_there = runs.claim(folder)
 
     def _save_in_place(self, reuse: Any) -> Path:
         """Save into run_dir, which holds nothing but this run: what was there was set aside when it began."""
@@ -1167,7 +1178,9 @@ class Project:
         project.log.world = project.world
         project._saved_from = here.shadow  # the folder a call reads the run's shadow prices from
         project._saved_run = folder
-        project._read_back = meta if log_to is None else None
+        if log_to is None:  # it is read, and not carried on from
+            project._read_back = meta
+            project._take(folder)
         project._held = saved_state.Held(project.declarations, meta["views"])
         if saved is not None:
             versions = None if carried is None else carried.versions
@@ -1205,7 +1218,8 @@ def open(
     inputs_dir, skims_dir: the folder of the input files and of the skim stores.
     options: the project's own options, as `run --option` gives them; one the project does not take is an error.
     run_dir: the run's own folder: the steps write their files there as they run, and `save` saves to it. A run that is
-    there is set aside as NAME.before until this one is saved, and a folder with other files is refused. Left out, the
+    there is set aside as NAME.before until this one is saved, and a folder with other files is refused. Another project
+    that was opened there before runs no further and cannot be saved: give each a folder of its own. Left out, the
     steps write to a temporary folder: nothing is written to the project until `save`, and runs/base stays the run it was."""
     # absolute: the working folder may change before the run is saved
     decl = ProjectDecl.load(Path(project).absolute(), flow=flow, scenario=scenario, seed=seed)

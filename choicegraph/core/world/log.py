@@ -24,7 +24,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -146,6 +146,7 @@ class ChoiceLog:
         self._logged: set[str] = set()  # models recorded since a loop's iteration began
         self.folder: Path | None = None  # where choices are streamed to (None: in memory)
         self._record_to: Path | None = None  # where loop.parquet goes (None: beside the choices)
+        self._still_there: Callable[[], None] = lambda: None  # raises once `folder` is another run's (runs.claim)
 
     def _stream_to(self, folder: str | Path, record: str | Path | None = None) -> None:
         """Write choices and reasons to folder as they are logged, from now on (and
@@ -379,7 +380,7 @@ class ChoiceLog:
         """How many choice rows the log holds, without reading them."""
         if self.folder is None:
             return sum(p.height for p, _ in self._parts.values())
-        files = _files(self.folder, "choices", None)
+        files = self._stored("choices", None)
         return int(pl.scan_parquet(files).select(pl.len()).collect().item()) if files else 0
 
     def _scan(self, kind: str, model: str | None, run: str | None = None) -> pl.LazyFrame | None:
@@ -390,11 +391,17 @@ class ChoiceLog:
             held = [p[at] for (r, _, m), p in self._parts.items() if model in (None, m) and run in (None, r)]
             frames = [df for df in held if df is not None and df.height]
             return pl.concat(frames).lazy() if frames else None
-        files = _files(self.folder, kind, model)
+        files = self._stored(kind, model)
         if not files:
             return None
         scan = pl.scan_parquet(files)
         return scan if run is None else scan.filter(pl.col("run") == run)
+
+    def _stored(self, kind: str, model: str | None) -> list[Path]:
+        """The files in `folder` of the choices or reasons of one model (None: all)."""
+        assert self.folder is not None
+        self._still_there()
+        return _files(self.folder, kind, model)
 
     def labelled(self, df: pl.DataFrame) -> pl.DataFrame:
         """Add `label`: the alternative's name, or its entity key as text."""
