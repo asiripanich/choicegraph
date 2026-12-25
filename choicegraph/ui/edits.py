@@ -78,6 +78,7 @@ class Session:
     reverted: list[tuple[Path, str, str | None]] = field(default_factory=list)  # (file, before, after)
     known_then: dict[Path, _File] = field(default_factory=dict)  # what was known of the files before that revert
     taken_out: dict[str, str] = field(default_factory=dict)  # a step -> its package.yaml just before it was taken out
+    nulled: dict[str, Change] = field(default_factory=dict)  # a step -> the edit of project.yaml that took it out
 
     def original(self, path: Path) -> str | None:
         """The file as it was before the app's edits, with the changes made outside the app since; None for a file

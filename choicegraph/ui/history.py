@@ -276,11 +276,11 @@ def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
     text = read(path)
     old = _parts(ws, loaded, original if original is not None else text)
     mine, now_ = (_parts(ws, loaded, t, old) for t in (ws.session.mine(path) or text, text))
-    entries = _entries_of(ws, loaded, original if original is not None else text)
+    entries = entries_of(ws, loaded, original if original is not None else text)
     out: list[Item] = []
     for sid, said in now_.items():
         theirs = old.get(sid, {})
-        starter = extends and not _adds(theirs)  # there is a starter's to compare with
+        starter = extends and not _adds(ws, loaded, sid, theirs)  # there is a starter's to compare with
         for key, (kind, name, was, now) in said.items():
             changed = key not in theirs or theirs[key][3] != now
             here = changed and mine.get(sid, {}).get(key, ("", "", "", object()))[3] == now
@@ -303,7 +303,7 @@ def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
                 )
             )  # fmt: skip
     for sid, theirs in old.items():
-        if extends and not _adds(theirs):  # what it says no more is no change next to a starter
+        if extends and not _adds(ws, loaded, sid, theirs):  # what it says no more is no change next to a starter
             continue
         for key, (kind, name, was, now) in theirs.items():
             if any(_nested(k, key) or _nested(key, k) for k in now_.get(sid, {})):
@@ -318,7 +318,7 @@ def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
     return out
 
 
-def _entries_of(ws: "Workspace", loaded: "_Loaded", text: str) -> dict[str, Any]:
+def entries_of(ws: "Workspace", loaded: "_Loaded", text: str) -> dict[str, Any]:
     """steps: of a text of the project's project.yaml, each step by its full name."""
     raw = load_yaml(plain(text)) or {}
     return ws._full_names(loaded, raw.get("steps") or {} if isinstance(raw, dict) else {})
@@ -331,20 +331,20 @@ def _parts(ws: "Workspace", loaded: "_Loaded", text: str, other: Parts | None = 
     """What steps: says in a text of project.yaml. other: what it says in another, to compare with: a mapping that
     stands where the other has one value is one thing here too, a step that only the other adds is taken out here, and
     one that only this adds is no change."""
-    entries = _entries_of(ws, loaded, text)
+    entries = entries_of(ws, loaded, text)
     if other is None:
         return {sid: dict(_entry_parts(ws, loaded, sid, entry)) for sid, entry in entries.items()}
-    out: Parts = {sid: {"": OUT} for sid, theirs in other.items() if _adds(theirs) and sid not in entries}
+    out: Parts = {sid: {"": OUT} for sid, p in other.items() if _adds(ws, loaded, sid, p) and sid not in entries}
     for sid, entry in entries.items():
         theirs = other.get(sid, {})
         said = dict(_entry_parts(ws, loaded, sid, entry, theirs.keys()))
-        out[sid] = said if _adds(theirs) or not _adds(said) else {}
+        out[sid] = said if _adds(ws, loaded, sid, theirs) or not _adds(ws, loaded, sid, said) else {}
     return out
 
 
-def _adds(parts: dict[str, tuple]) -> bool:
-    """Whether a step's entry with these parts adds the step."""
-    return any(word in parts for word in KINDS)
+def _adds(ws: "Workspace", loaded: "_Loaded", sid: str, parts: dict[str, tuple]) -> bool:
+    """Whether a step's entry with these parts is what puts the step in the run, if only by its place."""
+    return bool(parts) and "" not in parts and not ws.lists(loaded, sid)
 
 
 def _nested(a: str, b: str) -> bool:
@@ -433,20 +433,27 @@ def _without_path(entry: dict, path: tuple[str, ...], was: Any) -> dict:
 
 
 # ---------------------------------------------------------------------- taking back
-def take_back(ws: "Workspace", ids: Iterable[str], made_here: bool = False) -> list[Change]:
-    """The changes of the files that put the changes of these ids back as they were; refused when one cannot be.
-    made_here: only what the app changed since it started, so a number changed before that too goes back to what it
+def take_back(
+    ws: "Workspace", ids: Iterable[str] | None, step: str | None = None, made_here: bool = False
+) -> list[Change]:
+    """The changes of the files that put the changes of these ids back as they were (None: every one, or those of a
+    step, and with them what the app wrote that is in no list, such as the order of the terms); refused when one cannot
+    be. made_here: only what the app changed since it started, so a number changed before that too goes back to what it
     was then."""
-    wanted = set(ids)
-    found = changes(ws)
-    items = [i for i in found if i.id in wanted and (i.here or not made_here)]
-    if not items:
+    loaded, found = ws.state().loaded, changes(ws)
+    wanted = None if ids is None else set(ids)
+    items = [i for i in found if (i.id in wanted if wanted is not None else step is None or step in i.steps)]
+    items = [i for i in items if i.here or not made_here]
+    if loaded is None or not items:
         raise EditError("the change is not there any more; the list has been read again")
-    loaded = ws.state().loaded
-    assert loaded is not None
     bases = _bases(ws, loaded)
+    others: list[Path] = []  # with changes in no list; not those that someone else wrote in beside the app's lines
+    if wanted is None:
+        of = {ws.root / PROJECT: list(loaded.ids), **{path: steps for path, (_, steps, _) in bases.items()}}
+        its = [path for path, steps in of.items() if step is None or step in steps]
+        others = [path for path in its if ws.session.mine(path) == read(path)]
     made: list[Change] = []
-    for path in dict.fromkeys(i.path for i in items):
+    for path in dict.fromkeys([*(i.path for i in items), *others]):
         mine = [i for i in items if i.path == path]
         there = [i for i in found if i.path == path]
         text, original = read(path), ws.session.original(path)
@@ -475,7 +482,8 @@ def take_back(ws: "Workspace", ids: Iterable[str], made_here: bool = False) -> l
                 left = as_was(text, without(base, now, suffix, [i.of for i in mine], before))
         starter = path in bases and bases[path][2]
         gone = starter and same(bases[path][0], plain(left), path.suffix)
-        made.append(Change(path, text, None if gone else left))
+        if gone or left != text:
+            made.append(Change(path, text, None if gone else left))
     return made
 
 
@@ -502,7 +510,7 @@ def _held_only(ws: "Workspace", loaded: "_Loaded", path: Path, bases: dict, stay
         return {c.id for c in changes_between(bases[path][0], plain(then), path.suffix)} == {i.of for i in stay}
     if len(loaded.decl.chain) < 2:  # compared with what it was then
         return True
-    parts = {sid: p for sid, p in _parts(ws, loaded, then).items() if not _adds(p)}
+    parts = {sid: p for sid, p in _parts(ws, loaded, then).items() if not _adds(ws, loaded, sid, p)}
     had = {(sid, key, said[3]) for sid, p in parts.items() for key, said in p.items()}
     return had == {(i.steps[0], i.of, i.now) for i in stay}
 
@@ -511,11 +519,11 @@ def _project_without(ws: "Workspace", loaded: "_Loaded", text: str, items: list[
     own, path = ws._own_changes(loaded), ws.root / PROJECT
     original = plain(ws.session.original(path) or "")
     apps = plain(ws.session.mine(path) or "") == text  # nobody else wrote beside the app's lines
-    old = _entries_of(ws, loaded, original)
+    old = entries_of(ws, loaded, original)
     named = dict(zip(old, (load_yaml(original) or {}).get("steps") or {}))
     starter = len(loaded.decl.chain) > 1 and not made_here
     for sid in dict.fromkeys(i.steps[0] for i in items):
-        there = sid in old and (not starter or isinstance(old[sid], dict) and any(k in old[sid] for k in KINDS))
+        there = sid in old and (not starter or old[sid] is not None and not ws.lists(loaded, sid))
         was = old[sid] if there else None
         entry = _dropped(own.get(sid, {}), was, [i.of for i in items if i.steps[0] == sid])
         name = named[sid] if there and sid not in own else ws._key(loaded, sid)
