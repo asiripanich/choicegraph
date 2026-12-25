@@ -51,6 +51,10 @@ def record(step):
     step.record(ChoiceResult("extra", "tours", [1], [0], [1.0], [0.0], [1.0], "micro", labels=["a"]))
 
 
+def record_on_the_log(step):
+    step.log.record(None, "again")
+
+
 def try_out(step):
     sandbox = step.sandbox()
     made = sandbox.world
@@ -139,6 +143,13 @@ def test_the_tables_a_step_writes_are_named_in_the_same_order_in_every_run():
         ("relink", "[tours]", "[tours.period]", "sets link tours.person"),
         ("peek", "[]", "[]", "reads the choice log"),
         ("record", "[]", "[]", "records choices"),
+        ("record_on_the_log", "[]", "[log]", r"step.log only reads the choice log; step.record\(result, name\) logs"),
+        (
+            "record_on_the_log",
+            "[log]",
+            "[log]",
+            r"step.log only reads the choice log; step.record\(result, name\) logs",
+        ),
     ],
 )
 def test_a_step_touches_only_what_it_names(tmp_path, target, reads, writes, match):
@@ -162,6 +173,9 @@ def test_lint_compares_the_code_with_the_names(tmp_path):
     assert any("its code records choices (log), which is not under writes:" in p for p in problems)
     problems = describe(project(tmp_path / "g", "record", "[]", "[log]")).problems
     assert not any("choices" in p or "log" in p for p in problems)
+    for k, reads in enumerate(("[]", "[log]")):
+        problems = describe(project(tmp_path / f"h{k}", "record_on_the_log", reads, "[log]")).problems
+        assert len(problems) == 1 and problems[0].endswith("; step.record(result, name) logs choices")
 
 
 def test_what_a_step_does_in_its_sandbox_needs_no_name(tmp_path):

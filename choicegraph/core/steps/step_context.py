@@ -20,7 +20,7 @@ from ...timetable import Timetable
 from ..choices.choice import ChoiceResult, ChoiceSummary, run_prepared
 from ..choices.chunks import all_at_once, bound_chunks, model_chunks, row_chunks
 from ..choices.rounds import timetable_for
-from ..packages.contract import LOG, Contract
+from ..packages.contract import LOG, LOG_IS_READ, Contract
 from ..packages.decl import Declarations, PackageDecl, StepDecl
 from ..tables import expr as cexpr
 from ..tables.matrices import OdMatrices
@@ -771,6 +771,8 @@ class DeclaredLog:
         self._l, self._c = log, c
 
     def __getattr__(self, name: str):
+        if name == "record":
+            raise SpecError(f"{self._c.where}: {LOG_IS_READ}")
         self._c.read(LOG)
         return getattr(self._l, name)
 
