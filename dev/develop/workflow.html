@@ -378,10 +378,13 @@ you work; CI is the gate before merge.</p>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">pytest</span> <span class="pre">--runbenchmark</span></code></p></td>
 <td><p>tests that need outside data (<code class="docutils literal notranslate"><span class="pre">CHOICEGRAPH_BENCH_DATA</span></code>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">ruff</span> <span class="pre">check</span> <span class="pre">.</span></code> and <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">ruff</span> <span class="pre">format</span> <span class="pre">.</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">pytest</span> <span class="pre">--browser</span> <span class="pre">chrome</span> <span class="pre">tests/test_browser.py</span></code></p></td>
+<td><p>the browser app, clicked in your Chrome (or <code class="docutils literal notranslate"><span class="pre">msedge</span></code>, <code class="docutils literal notranslate"><span class="pre">chromium</span></code>, <code class="docutils literal notranslate"><span class="pre">firefox</span></code>, <code class="docutils literal notranslate"><span class="pre">webkit</span></code>); after <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span> <span class="pre">--group</span> <span class="pre">browser</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">ruff</span> <span class="pre">check</span> <span class="pre">.</span></code> and <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">ruff</span> <span class="pre">format</span> <span class="pre">.</span></code></p></td>
 <td><p>lint and style</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">mypy</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">mypy</span></code></p></td>
 <td><p>types</p></td>
 </tr>
 </tbody>
@@ -394,10 +397,53 @@ mark it <code class="docutils literal notranslate"><span class="pre">slow</span>
 ActivitySim parity check and the memory ceiling test. <code class="docutils literal notranslate"><span class="pre">tests/conftest.py</span></code> explains the
 tiers.</p>
 </details>
+<details open>
+<summary>What CI checks of the app, estimation and calibration</summary>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 236" role="img" aria-label="What CI checks of three features. The browser app: opened and clicked in Chrome and Firefox on Linux, Edge on Windows and WebKit on macOS. Estimation: known coefficients are found again, and 55 coefficients are held to the estimates ActivitySim publishes. Calibration: known shifts are found again and the targets met.">
+  <rect class="cg-box" x="16" y="8" width="264" height="220" rx="10"/>
+  <text class="cg-name" x="32" y="35">Browser app</text>
+  <text class="cg-code" x="32" y="54">choicegraph ui</text>
+  <text class="cg-sub" x="32" y="80">opened and clicked in a real browser:</text>
+  <text class="cg-sub" x="32" y="97">every step of the MTC starter,</text>
+  <text class="cg-sub" x="32" y="114">an edit and its undo, a run from start</text>
+  <text class="cg-sub" x="32" y="131">to results, and two runs compared</text>
+  <rect class="cg-cmd" x="26" y="152" width="244" height="66" rx="8"/>
+  <text class="cg-sub cg-strong" x="38" y="170.5">Chrome and Firefox on Linux</text>
+  <text class="cg-sub cg-strong" x="38" y="187.5">Edge on Windows</text>
+  <text class="cg-sub cg-strong" x="38" y="204.5">WebKit, Safari's engine, on macOS</text>
+  <rect class="cg-box" x="298" y="8" width="264" height="220" rx="10"/>
+  <text class="cg-name" x="314" y="35">Estimation</text>
+  <text class="cg-code" x="314" y="54">choicegraph estimate</text>
+  <text class="cg-sub" x="314" y="80">known coefficients are found again,</text>
+  <text class="cg-sub" x="314" y="97">and 55 coefficients of cars and parking</text>
+  <text class="cg-sub" x="314" y="114">beside the estimates that ActivitySim</text>
+  <text class="cg-sub" x="314" y="131">publishes for the same survey</text>
+  <rect class="cg-cmd" x="308" y="152" width="244" height="66" rx="8"/>
+  <text class="cg-sub cg-strong" x="320" y="179.0">the test job of every pull request:</text>
+  <text class="cg-sub cg-strong" x="320" y="196.0">no browser, no download</text>
+  <rect class="cg-box" x="580" y="8" width="264" height="220" rx="10"/>
+  <text class="cg-name" x="596" y="35">Calibration</text>
+  <text class="cg-code" x="596" y="54">choicegraph calibrate</text>
+  <text class="cg-sub" x="596" y="80">known shifts are found again and the</text>
+  <text class="cg-sub" x="596" y="97">targets met, on the test city and on</text>
+  <text class="cg-sub" x="596" y="114">two MTC models together; accepting</text>
+  <text class="cg-sub" x="596" y="131">them gives the same run</text>
+  <rect class="cg-cmd" x="590" y="152" width="244" height="66" rx="8"/>
+  <text class="cg-sub cg-strong" x="602" y="179.0">the test job of every pull request:</text>
+  <text class="cg-sub cg-strong" x="602" y="196.0">no browser, no download</text>
+</svg>
+</div>
+<p>The browser test fails when the page has an error of its own or asks anything of another machine. It does not check how the page
+looks, nor how it works on a phone. WebKit is the engine of Safari, not Safari itself. A calibration is started from the
+command line only, so no browser is part of its tests. The survey of the estimation test and the estimates it is held to are
+in <code class="docutils literal notranslate"><span class="pre">tests/data/asim_estimation/</span></code>.</p>
+</details>
 <details>
 <summary>CI</summary>
 <p>GitHub Actions runs on GitHub's own runners: lint and the tests on Python 3.11 for every pull request, and the tests on 3.11, 3.12, 3.13 and 3.14 on <code class="docutils literal notranslate"><span class="pre">main</span></code>.
 The tests run on Linux, Windows and macOS each time (<code class="docutils literal notranslate"><span class="pre">ubuntu-latest</span></code>, <code class="docutils literal notranslate"><span class="pre">windows-latest</span></code> and <code class="docutils literal notranslate"><span class="pre">macos-latest</span></code>), side by side.
+The browser app has jobs of its own (<code class="docutils literal notranslate"><span class="pre">browser.yml</span></code>).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
 Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
 <code class="docutils literal notranslate"><span class="pre">scripts/container_checks.sh</span></code> runs the same lint and test jobs on your own machine.</p>
