@@ -20,7 +20,7 @@ draws a choice for each row and records it, and the next step reads the result.
    `core/steps/step_context.py` is what a step sees. The class also draws the step for `choicegraph graph` and checks it for
    `choicegraph lint`, with what the types share in `core/steps/step_checks.py`, and says which phase
    of a run in blocks it belongs to (`core/packages/phases.py`).
-3. It builds a snapshot of the tables the step reads from `core/world/store.py`: the stored
+3. It builds a snapshot of the tables the step reads (`core/world/snapshot.py`): the stored
    frames, plus the derived columns the step needs (`core/packages/depends.py` knows which) and the columns made for this run
    alone (`core/saved/state.py`).
 4. A plain model goes to `core/choices/choice.py`; a step that names a kind goes to that kind's
