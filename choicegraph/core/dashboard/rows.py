@@ -30,6 +30,7 @@ from ..saved.results import ZERO_WHEN_MISSING, key_columns, value_shown
 from .index import Table
 from .panels import Panel
 
+Number = float | None
 BASE_SIDE = ""  # what a row's values call the base
 MOST = 60  # rows of one panel that are given: a table by zone has a thousand
 FEW = 500  # a change of fewer rows than this may well be chance: the screen fades it
@@ -41,7 +42,7 @@ class Column:
     """What stands in one column beside the base."""
 
     name: str
-    pairs: Sequence[tuple[Table | None, Table]]  # what the change is from (None: it has no such table), and its own
+    pairs: Sequence[tuple[Table | None, Table | None]]  # what the change is from, and its own; None: has no such table
     ranges: pl.DataFrame | None = None  # of a study: the panel's key columns, low, high and moved_by
     nests: pl.DataFrame | None = None  # those of the nests' shares: group, low, high and moved_by
     of_change: bool = False  # whether the ranges are of the change, or of the value
@@ -229,14 +230,15 @@ def _beside(name: str, was: np.ndarray, now: np.ndarray) -> _Numbers:
     return _Numbers(name, _mean(now), _mean(change), low, high)
 
 
-def counted(own: Sequence[int], each: Mapping[str, Sequence[tuple[int, int]]]) -> dict:
-    """How many rows of a table are kept, as {values, changes} of a panel's row are. own: in each of the base's runs;
-    each: column -> in the base's run and its own, pair by pair."""
-    beside = []
-    for name, pairs in each.items():
-        was, now = (np.array([[n] for n in side], dtype=float) for side in zip(*pairs, strict=True))
-        beside.append(_beside(name, was, now))
-    row = _row(0, (), "", np.array([float(np.mean(own))]), beside)
+def one_row(own: Sequence[Number], each: Mapping[str, Sequence[tuple[Number, Number]]]) -> dict:
+    """One number of a run, such as how many rows are kept, as {values, changes} of a panel's row are. own: in each of the
+    base's runs; each: column -> in the base's run and its own, pair by pair."""
+
+    def line(numbers: Sequence[Number]) -> np.ndarray:
+        return np.array([[math.nan if n is None else n] for n in numbers], dtype=float)
+
+    columns = [_beside(name, line([a for a, _ in p]), line([b for _, b in p])) for name, p in each.items()]
+    row = _row(0, (), "", _mean(line(own)), columns)
     return {"values": row["values"], "changes": row["changes"]}
 
 
