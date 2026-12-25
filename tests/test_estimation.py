@@ -242,6 +242,21 @@ def test_a_blank_value_that_decides_an_availability_leaves_the_chooser_out(ran, 
     assert "choosers have an availability that a blank value decides" in capsys.readouterr().out
 
 
+def test_choosers_without_a_link_or_a_period_are_left_out(ran, tours, tmp_path, capsys):
+    """A run stops at them, and so did the estimation."""
+    city = make_city(tmp_path / "city")
+    keys = tours["tour_id"]
+    gone = {"person": keys[1], "period": keys[3]}
+    more = tours.with_columns(pl.when(pl.col("tour_id") != k).then(pl.col(c)).alias(c) for c, k in gone.items())
+    make_survey(tmp_path / "survey", ran[1], more.rename({"tour_mode": "said"}), ", said")
+    ask(city, BODY + "  tour_mode: {observed: tours.said}\n")
+    assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0, capsys.readouterr()
+    left = pl.read_parquet(city / "runs/modes/estimation/tour_mode/left_out.parquet")
+    assert dict(left.select("tour_id", "reason").iter_rows()) == {k: bundle.BLANK for k in gone.values()}
+    out = capsys.readouterr().out
+    assert "tours.person is empty for 1\n" in out and "tours.period is empty for 1\n" in out
+
+
 def test_observed_choices_are_matched_by_label_number_and_yes_or_no():
     assert positions(pl.Series(["b", "c", None]), ["a", "b"]).tolist() == [1, -1, -1]
     assert positions(pl.Series([2.0, 1.5, None]), [1, 2]).tolist() == [1, -1, -1]

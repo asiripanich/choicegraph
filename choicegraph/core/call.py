@@ -31,6 +31,7 @@ import numpy as np
 import polars as pl
 
 from .. import coef_edit
+from ..blank_keys import blank_keys
 from ..data import DataError
 from ..engine import SAMPLE_KEY, BoundModel, CompiledModel
 from ..spec import ChoiceModel, SpecError
@@ -281,13 +282,18 @@ class ModelCall:
                 n = chunk_rows(self.compiled, self._prepared[0], rows, mb, **self._bind_kw)
         return cut(rows, n, None) or [rows]
 
+    def blank_keys(self, rows: pl.DataFrame) -> dict[str, np.ndarray]:
+        """`table.column` -> which of these of its chooser rows have it empty, for the links, zones, periods and keys of
+        coefficients without which `design` stops."""
+        return blank_keys(self.compiled, self._prepared[0], rows, self.spec.choosers)
+
     def design(self, rows: pl.DataFrame, observed: np.ndarray) -> Iterator[BoundModel]:
         """The model on these of its chooser rows, bound with every term, a chunk at a time, for core.estimation: a
         chunk fits the step's chunk_mb with its design array (`BoundModel.X`) and the table made of it. A chooser with
         no available alternative or a blank utility does not stop it (`BoundModel.blank`, `stranded_error`).
 
         observed: the place in `alternatives` of what each of them chose. A call with a sample of zones has it in each
-        chooser's sample (`BoundModel._with_observed`). The sample is not the one a run draws: choices made
+        chooser's sample (`BoundModel._with_observed`). None of them may be of `blank_keys`. The sample is not the one a run draws: choices made
         in a run would be told by the same draws as the sample they are fitted to."""
         data, kw = self._prepared[0], {**self._bind_kw, "skip_stranded": True}
         sampled = self.spec.sample is not None

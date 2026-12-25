@@ -86,7 +86,7 @@ class Written:
     left_out: dict[str, int] = field(default_factory=dict)  # reason -> choosers
     examples: dict[str, str] = field(default_factory=dict)  # reason -> what they chose, most first
     never: list[str] = field(default_factory=list)  # alternatives nobody in the bundle chose
-    blank: str | None = None  # what the engine says of the blank utilities
+    blank: list[str] = field(default_factory=list)  # what is missing where a utility is blank
     sample: tuple[int, float] | None = None  # the draws a chooser made, and how many alternatives they have in the mean
 
     def lines(self) -> list[str]:
@@ -99,8 +99,7 @@ class Written:
         for reason, n in self.left_out.items():
             what = f": {self.examples[reason]}" if self.examples.get(reason) else ""
             out.append(f"  left out {n:,}: {reason}{what}")
-        if self.blank:
-            out.append(f"    {self.blank}")
+        out += [f"    {what}" for what in self.blank]
         if self.never:
             out.append(f"  chosen by nobody in the bundle: {', '.join(self.never)}")
         if self.rows > self.choosers:
@@ -191,13 +190,18 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
     leave_out(NO_WEIGHT, np.flatnonzero(~(weight > 0)))
     leave_out(NOT_AN_ALTERNATIVE, np.flatnonzero(at < 0))
     todo = np.flatnonzero(why < 0)
+    blank = []
+    for column, rows in call.blank_keys(prepared[todo]).items():
+        blank.append(f"{column} is empty for {int(rows.sum()):,}")
+        leave_out(BLANK, todo[rows])
+    todo = np.flatnonzero(why < 0)
     multiply = {t.coef for a in spec.alternatives for t in a.terms}  # a nest's scale multiplies no term
     sizes = size_terms(spec)
     weights = {name: node for s in sizes for name, node in s.weights.items()}
     zones: list[dict[str, np.ndarray]] = []  # of each size term
     values: list[dict[str, np.ndarray]] = []
     offered = np.zeros(len(names), np.int64)  # to how many choosers each alternative is there
-    done, held_rows, blank = 0, 0, None
+    done, held_rows, said = 0, 0, False
     for k, bound in enumerate(call.design(prepared[todo], at[todo]) if len(todo) else ()):
         rows = todo[done : done + bound.n]
         done += bound.n
@@ -205,8 +209,9 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
         held_rows += len(r)
         for reason, hit in found.items():
             leave_out(reason, rows[hit])
-        if found[BLANK].any() and blank is None:
-            blank = str(bound.stranded_error).splitlines()[0] if bound.stranded_error else None
+        if found[BLANK].any() and not said:
+            said = True
+            blank.append(str(bound.stranded_error).splitlines()[0])
         fixed, X = bound.fixed[r, c], {n: bound.X[r, c, m] for m, n in enumerate(compiled.coef_names) if n in multiply}
         correction = {} if bound.drawn is None else {CORRECTION: bound.sample_correction()[r, c]}
         c = bound._table_rows(r, c)
