@@ -10,7 +10,7 @@ import pytest
 
 from choicegraph.core import runs, seeds
 from choicegraph.spec import SpecError
-from choicegraph.ui.runner import Runner, command, free_name, summarise
+from choicegraph.ui.runner import Runner, _reason, command, free_name, summarise
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city, copy_loop
 
@@ -193,6 +193,46 @@ def test_a_run_from_the_app_says_why_it_failed_and_ignores_the_projects_queue_py
     v = ws.run("two")
     assert v["meta"]["message"] == st["message"] and v["meta"]["flow"] and v["summaries"] == []
     assert v["steps"][-1]["name"] == "accessibility" and v["steps"][-1]["status"] == "stopped"
+
+
+@pytest.mark.parametrize(
+    ("console", "why"),
+    [
+        (["memory: 8 GB", "stopped: 2 problems:", "  one", "", "no step ran, so /p/runs/base is left as it was"],
+         "2 problems:\n  one"),
+        (["stopped: old", "FAILED in the inputs", "  ValueError: no", "Traceback (most recent call last):", "  File a",
+          "ValueError: no", "no step ran, so /p/runs/base is left as it was", "kernels: compiling the 5"],
+         "FAILED in the inputs\n  ValueError: no"),
+        (["choicegraph run: --memory 'lots'", "  is no amount"], "--memory 'lots'\n  is no amount"),
+        (["Traceback (most recent call last):", "  File a", "ImportError: no"], "ImportError: no"),
+        ([], None),
+    ],
+)  # fmt: skip
+def test_the_reason_a_run_failed_is_its_report_and_not_what_is_printed_after_it(console, why):
+    assert _reason(console) == why
+
+
+@pytest.mark.slow
+def test_a_run_that_fails_before_its_first_step_says_why_also_when_it_was_to_replace_another(tmp_path):
+    root = copy_city(tmp_path / "city")
+    ws = Workspace(root)
+
+    def ended(**args):
+        ws.runner.start({"name": "one", **args})
+        until = time.monotonic() + 60
+        while (st := ws.runner.status())["running"]:
+            assert time.monotonic() < until
+            time.sleep(0.1)
+        return st
+
+    assert ended()["status"] == "finished"
+    data, made = root / "data.py", "    n_p = len(member)\n"
+    assert made in data.read_text()
+    data.write_text(data.read_text().replace(made, f"{made}    member[0] = 999999\n"))
+    st = ended(replace="one")
+    assert st["status"] == "failed" and st["shown"] is None and any("no step ran" in line for line in st["console"])
+    assert "999999" in st["message"] and "no step ran" not in st["message"]
+    assert json.loads((root / "runs" / "one" / "run.json").read_text())["status"] == "finished"
 
 
 def test_the_run_screen_reads_the_run_order_of_another_flow(tmp_path):

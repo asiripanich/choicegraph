@@ -273,7 +273,7 @@ terms:
   joint_ASC_auto_sufficient: Joint tour, a car for every worker
   ASC: Constant
   transit_CBD_ASC: Going to the city centre
-  coef_ivt: Travel time and cost
+  coef_ivt: Travel time
   coef_age010_trn_multiplier: Child aged 10 or under
   walk_light_rail_ASC: Light rail, walking to it
   walk_ferry_ASC: Ferry, walking to it

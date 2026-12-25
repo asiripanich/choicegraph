@@ -6,3 +6,6 @@ codes:
     1: Grade school
     2: High school
     3: University
+
+terms:
+  coef_ivt: Travel time and cost  # its ivt attributes hold the cost too, in minutes

@@ -155,7 +155,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .bt { padding-left: 4px; font-size: 14.5px; font-weight: 600; color: var(--ink); }
 .hc { text-align: right; line-height: 1.25; overflow-wrap: anywhere; }
 .hc.mid { text-align: center; padding-left: 0; padding-right: 0; }
-.hb { border: 0; background: transparent; padding: 0; text-align: right; font-size: 12.5px; color: var(--acc); }
+.hb { border: 0; background: transparent; padding: 0; text-align: right; font-size: inherit; color: var(--acc); }
 .rn { color: var(--mut); font-size: 12px; text-align: right; padding: 9px 4px 0 0; font-variant-numeric: tabular-nums; }
 .rh { display: flex; }
 .tb { flex: 1; min-width: 0; border: 0; background: transparent; text-align: left; padding: 5px 10px 6px 8px; display: block; overflow: hidden; }

@@ -91,10 +91,10 @@ export function StepPage({ step, open, edit, stepEdit, undo, changes, showing })
         ${pop === "more" ? html`<div class="pop"><h3>Its place in the run</h3>
           ${list ? html`<div class="row-gap"><button class="btn" disabled=${list.index <= list.first} onClick=${() => move(list.index - 1)}>Move up</button>
               <button class="btn" disabled=${list.index >= list.last} onClick=${() => move(list.index + 1)}>Move down</button>
-              <button class="btn" disabled=${list.first === list.last} title=${list.first === list.last ? `It is the only step of its ${list.scope}` : ""} onClick=${() => { setPop(null); stepEdit(step.id, "take_out_step", { index: list.index }); }}>Take out</button></div>
+              <button class="btn" disabled=${list.first === list.last} title=${list.first === list.last ? `It is the only step of its ${list.scope}` : ""} onClick=${() => { if (!leave()) return; setPop(null); stepEdit(step.id, "take_out_step", { index: list.index }); }}>Take out</button></div>
             <p class="mut sm">${list.owned ? html`Saved in <span class="mono">${list.file}</span>.` : html`Saved as one line of <span class="mono">steps:</span> in project.yaml.`}</p>` : html`<p class="mut sm">It cannot be moved from here.</p>`}
           <h3>Written in</h3><p class="mono sm">${step.declared.file}${step.declared.line ? `, line ${step.declared.line}` : ""}</p>
-          ${model && at !== "settings" && !now.borrowed ? html`<h3>Settings</h3><p><button class="link" onClick=${() => { setPop(null); setTab("settings"); }}>Add a setting</button></p>` : null}</div>` : null}
+          ${model && at !== "settings" && !now.borrowed ? html`<h3>Settings</h3><p><button class="link" onClick=${() => { if (!leave()) return; setPop(null); setTab("settings"); }}>Add a setting</button></p>` : null}</div>` : null}
       </div></div>
     ${!model ? html`<${Flow} step=${step} edit=${edit} open=${open} />` : html`
     <nav class="tabbar" aria-label="Parts of the model">
