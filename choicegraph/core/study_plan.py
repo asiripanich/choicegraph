@@ -21,16 +21,18 @@ from pathlib import Path
 import numpy as np
 
 from ..errors import SpecError
+from .dashboard.kept import checked
 from .launch import NotRun, has_loop
 from .lint.graph import describe
 from .saved import runs, study_runs
 from .saved.results import Results
 from .saved.resume import sha256_of, summaries_digest
 from .saved.study_runs import AGAIN, FIRST
-from .settings import options, studies
+from .settings import options, segments, studies
 from .settings.drawn import Changes, Draws
 from .settings.project_decl import ProjectDecl
 from .settings.ranges import uniforms
+from .settings.segments import Segment
 from .settings.studies import BASE, Study
 from .steps.steps import ModelStep
 from .study_results import runs_needed
@@ -68,6 +70,7 @@ class Plan:
     changes: dict[str, Changes]  # of each scenario, BASE first
     draws: Sequence[Draws]
     skims: dict[str, str | None]  # scenario -> the digest of its skim store
+    segments: dict[str, Segment]  # whose tables every drawn run works out as it ends (core.dashboard.kept)
     tables: dict[Path, str]  # the coefficient files that the draws change rows of, and their digests
 
     @classmethod
@@ -92,7 +95,9 @@ class Plan:
         draws = [dict(zip(study.inputs, row)) for row in zip(*columns)]
         files = [decl.load_package(package).find(file) for package, file in set(changes[BASE].places.values())]
         tables = {f: sha256_of(f) for f in files if f is not None}
-        return cls(study, decl, given, folder_of(decl, name), changes, draws, digests, tables)
+        return cls(
+            study, decl, given, folder_of(decl, name), changes, draws, digests, segments.read(decl.chain), tables
+        )
 
     @cached_property
     def runs(self) -> list[Planned]:
@@ -141,9 +146,13 @@ class Plan:
         return [*out, *(["the summaries"] if read["summaries"] != said["summaries"] else [])]
 
     def lint(self) -> list[str]:
-        """Refuse the study when lint finds a problem in the project, or in a scenario with the first draw. Returns what
-        its author may not have meant: the entries that nothing in the run reads."""
+        """Refuse the study when lint finds a problem in the project, in its segments, or in a scenario with the first
+        draw. Returns what its author may not have meant: the entries that nothing in the run reads."""
         notes: list[str] = []
+        try:
+            checked(self.decl, self.decl.declarations(None))
+        except SpecError as exc:
+            raise NotRun(str(exc)) from None
         with tempfile.TemporaryDirectory(prefix="choicegraph-study-") as scratch:
             for run in [self.runs[0], *(r for r in self.runs if r.draw == 1)]:
                 run.write(Path(scratch))

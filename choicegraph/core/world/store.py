@@ -177,7 +177,7 @@ def _asked_for(only: dict[str, set[str] | None], kind: str, name: str) -> bool:
         return name in only
     source, _, link = name.partition(".")
     wanted = only.get(source, set())
-    return kind == "link" and (name in only or wanted is None or link in wanted)
+    return kind == "link" and (wanted is None or link in wanted)
 
 
 class World:
@@ -659,8 +659,7 @@ class World:
         (the world of a block that starts from a save: core.parallel.blocks); the other tables whole. only: the tables
         to read, each with the columns wanted besides its key and links to one row (None: every column); the other tables
         are left out, as are the other columns of a table (what a step that writes a file reads). A link to many rows is
-        read when `only` names it (tours.participants), or it is among the columns wanted of its table (`depends.stored`
-        names it for a column that counts over it)."""
+        read when it is among the columns wanted (`depends.stored` names it for a column that counts over it)."""
         folder = Path(folder)
         world = cls(decl, skims, streams=streams)
         keep: dict[str, np.ndarray] = {}
