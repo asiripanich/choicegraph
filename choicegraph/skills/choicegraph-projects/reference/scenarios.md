@@ -29,7 +29,7 @@ A scenario file holds any of these keys, and only what it changes:
 | `constants:` | a constant of `constants.yaml` (`c.costPerMile`) | the new value; a table may give only the keys it changes, as `fare_factor: {bus: 0.0}` |
 | `coefficients:` | coefficient rows of a model | `model: file.csv`: a CSV beside the scenario file with only the changed rows |
 | `inputs:` | an input file | an `inputs:` entry, which replaces the base's entry for that table whole |
-| `skims:` | the skims | a `skims:` block, which replaces the base's whole |
+| `skims:` | the skims | a `skims:` block, which replaces the base's whole; or `times:` alone, which [scales some of the base's](#scale-skims) |
 | `options:` | an option the project has (any other name is an error) | the new value |
 | `description:` | nothing | one line saying what the scenario is |
 
@@ -54,6 +54,32 @@ coefficients:
 The rows change the model's CSV itself, so every step that reads it gets them: with a new `coef_ivt` in tour mode
 choice, the logsum that work location takes from tour mode choice changes too. They go over the rows that
 `coefficients:` in project.yaml changes.
+
+### Scale skims
+
+`times:` reads some of the project's skims times a number. No new skim file is needed:
+
+```yaml
+# scenarios/dearer_transit.yaml
+description: transit fares 20% up, and bridge tolls 10%
+skims:
+  times: {"*_FAR": 1.2, "SOV_BTOLL|HOV2_BTOLL": 1.1}
+```
+
+- A pattern is a skim's name without its period: `*` is any text and `a|b` either. The number, 0 or more, goes for every
+  period and for everything that reads the skim: models, derived columns and steps.
+- A pattern that fits no skim is an error, and so are two that fit the same skim. `choicegraph lint . --scenario NAME`
+  finds both once the skim store is made.
+- A skim that a step of the run writes, such as the car times of a [road assignment](loops.md), cannot be scaled:
+  the step would write over it.
+- Every cell is scaled, also one that stands for "no path", such as 999.
+- The store stays the project's, so nothing is written to disk and runs at once still share it. A skim that the store keeps
+  as [codes](https://cg.amarin.dev/stable/skims.html#design-rules), as it does most, costs no memory. One it keeps as float32 is copied by each process that
+  reads it, 4 bytes a cell: 9 MB a matrix for the MTC region.
+
+`times:` beside `store:` scales the store named there. `project.yaml` may hold it too, beside its `store:`; the
+scenario's `skims:` then replaces it. `run.json` and the choice log keep the numbers beside the store's digest, so a scaled run is
+never taken for one that is not.
 
 Settings are read in this order, each over the one before: `project.yaml`, `local.yaml`, the scenario file,
 the command's own flags. A project that `extends:` another can run its parent's scenarios.
@@ -226,7 +252,8 @@ loop: starts from the final road times of runs/base (its skim version 4); --cold
 
 Only the loop starts there: the steps before the loop read the skims the base's read, so the warm start changes
 none of their choices. The version is copied into the scenario's own run folder, so the base can be run again later, and
-`run.json` names it under `warm_start`. Without a base to start from the run says why and starts cold. `--cold`
+`run.json` names it under `warm_start`. A scenario whose `skims:` names another store starts from that store's times
+instead; with `times:` alone it starts from the base's. Without a base to start from the run says why and starts cold. `--cold`
 starts cold anyway, as the base did. A run [carried on from a checkpoint](https://cg.amarin.dev/stable/models/call.html#carrying-on-from-a-checkpoint)
 starts as the checkpoint's run did, and warns when it cannot, because the base was run again since or is gone.
 

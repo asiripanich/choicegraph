@@ -3,6 +3,11 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+- A scenario can read some of the project's skims times a number, `skims: {times: {"*_FAR": 1.2}}`, without another skim file: the store
+  stays shared, and skims kept as codes cost no memory. `choicegraph schema` writes a schema for scenario files too, and `lint` checks them with it.
+
 ## 0.1.1 (2026-12-25)
 
 A review of the whole code: bugs put right, faster start and lookups, and modules in folders. Models choose as they did in 0.1.0,
