@@ -91,7 +91,8 @@ def test_accessibilities_that_the_step_cannot_make_are_a_line_of_the_report(tmp_
     report = import_project([more, extended, asim_configs("prototype_mtc")], tmp_path / "out")
     line = next(m for m in report.models if m.model == "compute_disaggregate_accessibility")
     assert line.note.startswith("not imported: disaggregate_accessibility.yaml: the zones are drawn by weight")
-    assert describe(tmp_path / "out").problems == []
+    (problem,) = describe(tmp_path / "out").problems  # lint fails for the model, and the rest of the project is whole
+    assert problem.startswith("entities.yaml: households: ") and "compute_disaggregate_accessibility: " in problem
 
 
 def test_a_text_of_a_vehicle_type_is_the_columns_of_the_vehicle(imported):

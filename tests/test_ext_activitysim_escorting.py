@@ -13,6 +13,7 @@ from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim import escorting
+from choicegraph.extensions.activitysim.steps import STEPS
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
 
@@ -27,9 +28,9 @@ class World:
         self.links.setdefault(name, {}).update(zip(frm.tolist(), to.tolist(), strict=True))
 
 
-def run(persons):
+def run(persons, **options):
     world = World()
-    ctx = types.SimpleNamespace(table=lambda name: persons, world=world)
+    ctx = types.SimpleNamespace(table=lambda name: persons, world=world, options=options)
     escorting.participants(ctx)
     return world
 
@@ -47,6 +48,20 @@ PERSONS = pl.DataFrame(
         "sex": [1, 2, 1, 2, 1, 2, 1, 1, 1, 2],
     }
 )
+
+
+def test_who_is_escorted_and_by_whom_can_be_set():
+    """ActivitySim's cut-off ages and weights (school_escorting.yaml)."""
+    links = run(PERSONS, escortee_age_cutoff=9, chaperone_age_cutoff=43, person_weight=-1, gender_weight=3).links
+    assert links == {  # 9 and older are too old, and so are 40 and younger; now the retired person comes last
+        "households.child1": {1: 2},
+        "households.child2": {1: 4},
+        "households.chauf1": {1: 7},
+        "households.chauf2": {1: 8},
+    }
+    for given, why in ({"age_wieght": 1}, "unknown: age_wieght"), ({"age_weight": "1"}, "is a number, not '1'"):
+        with pytest.raises(SpecError, match=why):
+            STEPS["school_escort_participants"].options(given, lambda name: None, "here")
 
 
 def test_children_youngest_first_and_chauffeurs_by_type_sex_and_age():

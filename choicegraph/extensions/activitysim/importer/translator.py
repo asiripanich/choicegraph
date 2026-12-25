@@ -66,12 +66,47 @@ SKIM_NS = {
 }
 
 
+# Every call that a translator reads: how many arguments it may have, the least and the most, and its keywords. `parse`
+# refuses a row with any other, so nothing that a call holds goes unread.
+CALLS: dict[str, tuple[int, int, tuple[str, ...]]] = {
+    **dict.fromkeys(("abs", "absolute", "sqrt", "sin", "cos", "log", "log10", "log1p", "exp", "isnan"), (1, 1, ())),
+    **dict.fromkeys(("minimum", "maximum", "fmin", "fmax", "other_than", "replace"), (2, 2, ())),
+    **dict.fromkeys(("isna", "isnull", "notna", "notnull"), (0, 1, ())),
+    **dict.fromkeys(
+        ("astype", "isin", "fillna", "apply", "reverse", "groupby", "set_index", "query", "split"), (1, 1, ())
+    ),
+    **dict.fromkeys(("size", "sum", "mean", "mode", "items"), (0, 0, ())),
+    **dict.fromkeys(("setting", "shift", "skim_time_period_label"), (1, 1, ())),
+    "min": (2, 9, ()),
+    "max": (1, 9, ()),  # od_skims.max('DIST')
+    "where": (2, 3, ()),  # x.where(cond, other)
+    "clip": (0, 3, ("lower", "upper")),
+    "between": (0, 3, ("left", "right", "inclusive")),
+    "get": (1, 2, ("default",)),
+    "map": (1, 1, ("na_action",)),
+    "len": (0, 1, ()),
+    "contains": (1, 1, ("na",)),
+    "reindex": (1, 2, ()),
+    "reindex_i": (2, 2, ()),
+    "lookup": (3, 3, ()),
+    "cut": (1, 1, ("bins", "labels", "right", "include_lowest")),
+    "Series": (1, 2, ("index",)),
+    "zeros": (1, 1, ("dtype",)),
+    "ones": (1, 1, ("dtype",)),
+    "lognormal_for_df": (1, 1, ("mu", "sigma", "broadcast", "scale")),
+    "merge": (2, 2, ("left_on", "right_index", "how")),
+}
+
+
 class ImportError_(ValueError):
     pass
 
 
 # What a config that is not as expected raises on its way to a spec: its rows are any Python, its files any table.
 UNREADABLE = (ValueError, LookupError, AttributeError, TypeError, SyntaxError, NotImplementedError, PolarsError)
+
+
+INFINITE = 1e300  # np.inf, as an end of pd.cut's bins
 
 
 class Translator(ast.NodeTransformer):
@@ -85,7 +120,7 @@ class Translator(ast.NodeTransformer):
                   the text of this one joins ...
     coefficients: a coefficient that an expression may read by name -> what it reads there
 
-    numbers:      the columns known to hold numbers, as 'ns.column'
+    kinds:        a column's name -> what is known of its values (kind_of)
     members:      a condition on persons -> the name of the households column that counts those who meet it
     missing:      a column that the project has in another form, as 'ns.column' -> when ActivitySim's is a blank, or -1
 
@@ -106,13 +141,13 @@ class Translator(ast.NodeTransformer):
         default_ns: str = "chooser",
         flags: Mapping[str, Any] | None = None,
         coefficients: Mapping[str, ast.expr] | None = None,
-        numbers: Collection[str] = (),
+        kinds: Mapping[str, str] | None = None,
         members: Callable[[ast.expr], str] | None = None,
         missing: Mapping[str, ast.expr] | None = None,
     ):
         self.constants, self.names, self.default_ns = constants, names or {}, default_ns
         self.flags, self.coefficients = flags or {}, coefficients or {}
-        self.numbers, self.members, self.missing = numbers, members, missing or {}
+        self.kinds, self.members, self.missing = dict(kinds or {}), members, missing or {}
         self.remark = ""
         self.made: dict[str, ast.expr] = {}
         self.reach: dict[str, str] = {}
@@ -125,6 +160,19 @@ class Translator(ast.NodeTransformer):
             return self.visit(parse(text.removeprefix("@"), python=text.startswith("@")))
         except UNREADABLE as exc:
             raise ImportError_(str(exc)) from exc
+
+    def visit(self, node):
+        """A node in choicegraph's names. A column remembers what is known of its values."""
+        out = super().visit(node)
+        name = out.attr if isinstance(out, ast.Attribute) else out.id if isinstance(out, ast.Name) else None
+        if name in self.kinds and not hasattr(out, "kind"):
+            out.kind = self.kinds[name]
+        return out
+
+    def generic_visit(self, node):
+        if not isinstance(node, (ast.BoolOp, ast.Constant, ast.Tuple, ast.boolop, ast.expr_context)):
+            raise ImportError_(f"{type(node).__name__} in {ast.unparse(node)}")
+        return super().generic_visit(node)
 
     # ---- names
     def _data(self, name: str, *, column: bool = False, code: bool = False) -> ast.expr:
@@ -241,7 +289,7 @@ class Translator(ast.NodeTransformer):
                     return flag if flag.value else other
             return ast.BoolOp(ast.Or(), [left, right])
         if isinstance(node.op, ast.Add) and _is_flag(left) and _is_flag(right):  # numpy adds flags as `or`
-            return ast.BoolOp(ast.Or(), [left, right])
+            return ast.BoolOp(ast.Or(), [_as_and(left), _as_and(right)])
         if type(node.op) not in BINARY:
             raise ImportError_(f"operator in {ast.unparse(node)}")
         return ast.BinOp(left, node.op, right)
@@ -249,6 +297,8 @@ class Translator(ast.NodeTransformer):
     def visit_UnaryOp(self, node):
         operand = self.visit(node.operand)
         if isinstance(node.op, ast.Invert):
+            if kind_of(operand) not in (FLAG, None):
+                raise ImportError_(f"~ of a number works on its bits: {ast.unparse(node)}")
             return ast.UnaryOp(ast.Not(), operand)
         return ast.UnaryOp(node.op, operand)
 
@@ -292,8 +342,8 @@ class Translator(ast.NodeTransformer):
                     raise ImportError_("'in' needs a list")
                 eq = isin(left, c.elts)
                 out.append(ast.UnaryOp(ast.Not(), eq) if isinstance(op, ast.NotIn) else eq)
-            elif isinstance(op, ast.Lt) and _is_zone(left) and isinstance(c, ast.Constant) and c.value == 0:
-                out.append(call("isnull", left))  # ActivitySim's -1 for no zone is a null here
+            elif _is_zone(left) and (no := _NO_ZONE.get(ast.unparse(ast.Compare(_X, [op], [c])))) is not None:
+                out.append(call("isnull", left) if no else _negated(call("isnull", left)))
             else:
                 out.append(self._compared(left, op, c))
             left = c
@@ -302,13 +352,15 @@ class Translator(ast.NodeTransformer):
     def _compared(self, left: ast.expr, op: ast.cmpop, right: ast.expr) -> ast.expr:
         """left op right. A number is equal to no text in pandas: `industry == '20'` of a column of numbers is never
         true, and choicegraph refuses to compare the two."""
+        if isinstance(right, (ast.List, ast.Tuple)):
+            raise ImportError_(f"{ast.unparse(left)} compared with a list")
         if isinstance(op, ast.Eq) and ast.unparse(left) in self.missing and getattr(right, "value", None) == "":
             return ast.Constant(False)  # it is a blank where there is none, and no empty text
         if isinstance(op, (ast.Gt, ast.GtE)) and (gone := self.missing.get(ast.unparse(left))) is not None:
             return ast.BoolOp(ast.And(), [_negated(gone), ast.Compare(left, [op], [right])])
         for number, text in ((left, right), (right, left)):
             if isinstance(op, (ast.Eq, ast.NotEq)) and isinstance(getattr(text, "value", None), str):
-                if _is_number(number) or ast.unparse(number) in self.numbers:
+                if kind_of(number) in (NUMBER, FRACTION):
                     column = ast.unparse(number).split(".")[-1]
                     self.remark = f"`{column}` is a number, and it is compared with a text, which it is never equal to"
                     return ast.Constant(isinstance(op, ast.NotEq))
@@ -374,7 +426,7 @@ class Translator(ast.NodeTransformer):
                 out = _negated(self.blank(self.visit(column)))
             case ast.Attribute(column, name):
                 out = _method(self.visit(column), name, args, options)
-            case ast.Name("abs" | "min" | "max" as name):
+            case ast.Name("abs" | "min" | "max" as name) if len(args) == 1 or name != "abs":
                 out = call(name, *args)
         if out is None:
             raise ImportError_(f"call {ast.unparse(node)}")
@@ -383,7 +435,7 @@ class Translator(ast.NodeTransformer):
     def _special(self, node: ast.Call) -> ast.expr | None:
         """A call that means more than its arguments' values: its own tree says what it reads."""
         match node:
-            case ast.Call(ast.Attribute(ast.Name("df"), "get"), [ast.Constant(str(name)), default, *_]) | ast.Call(
+            case ast.Call(ast.Attribute(ast.Name("df"), "get"), [ast.Constant(str(name)), default]) | ast.Call(
                 ast.Attribute(ast.Name("df"), "get"), [ast.Constant(str(name))], [ast.keyword("default", default)]
             ):  # a column that only a model this project does not import would add: the default stands for it
                 if not self.has_column(name):
@@ -398,31 +450,40 @@ class Translator(ast.NodeTransformer):
             case ast.Call(ast.Attribute(ast.Name("tt"), name), args):
                 return _timetable_call(name, args)
             case ast.Call(ast.Name("setting"), [ast.Constant(str(name))]):
+                if f"setting:{name}" not in self.constants:
+                    raise ImportError_(f"settings.yaml has no {name}")
                 return ast.Constant(self.constants[f"setting:{name}"])
             case ast.Call(ast.Name("reindex"), [source, key]):
                 return self._reindexed(source, key)
-            case ast.Call(ast.Attribute(ast.Name("pd"), "cut"), [x, *_], keywords):
-                options = {k.arg: k.value for k in keywords}
-                bins, labels = self._literal(options["bins"]), self._literal(options["labels"])
-                return _cut(self.visit(x), bins, labels, options)
+            case ast.Call(ast.Attribute(ast.Name("pd"), "cut"), [x], keywords):
+                return self._cut(self.visit(x), {str(k.arg): self._literal(k.value) for k in keywords})
+            case ast.Call(ast.Attribute(ast.Call(ast.Attribute(ast.Name("pd"), "cut"), [x], keywords), "astype")):
+                options = {str(k.arg): self._literal(k.value) for k in keywords}
+                return _as_type(self._cut(self.visit(x), options, blank=False), node)  # which a blank would stop
             case ast.Call(ast.Name("other_than"), [key, cond]):
                 return self.other_than(key, cond)
-            case ast.Call(ast.Attribute(ast.Name("pd"), "Series"), [x, *_]):  # a column with the rows' index
+            case ast.Call(ast.Attribute(ast.Name("pd"), "Series"), [x, *more]):  # a column with the rows' index
+                index = [*more, *(k.value for k in node.keywords)]
+                if not index or not ast.unparse(index[0]).endswith(".index"):
+                    raise ImportError_(f"call {ast.unparse(node)}")
                 return self.visit(x)
             case ast.Call(ast.Attribute(ast.Name("np" | "pd"), "isnan" | "isna" | "isnull"), [x]):
                 return self.blank(self.visit(x))
             case ast.Call(ast.Attribute(ast.Name("pd"), "notna" | "notnull"), [x]):
                 return _negated(self.blank(self.visit(x)))
-            case ast.Call(ast.Attribute(x, "map"), [table, *_]):
+            case ast.Call(ast.Attribute(x, "map"), [table]):  # na_action: a blank is no key of a table either way
                 return self._mapped(x, table)
             case ast.Call(ast.Attribute(ast.Name(skims), "reverse" | "max" as how)) if skims in SKIM_NS:
-                skim = "__".join(skim_of(node))
-                back = attribute("do", skim)
-                return back if how == "reverse" else call("max", attribute("od", skim), back)
+                skim, there = "__".join(skim_of(node)), SKIM_NS[skims]
+                if there not in (ways := {"od": "do", "do": "od"}):
+                    raise ImportError_(f"{skims}.{how}: no name for the way back")
+                back = attribute(ways[there], skim)
+                return back if how == "reverse" else call("max", attribute(there, skim), back)
             case ast.Call(ast.Attribute(_, "lognormal_for_df"), _, keywords):
                 # MTC's TNC/taxi wait-time sd are all zero: the draw is the mean (scale=True), so it is deterministic
-                if self.flags.get("lognormal_sd_zero"):
-                    return self.visit({k.arg: k.value for k in keywords}["mu"])
+                given = {k.arg: k.value for k in keywords}
+                if self.flags.get("lognormal_sd_zero") and ast.unparse(given.get("scale", node)) == "True":
+                    return self.visit(given["mu"])
                 raise ImportError_("random draw in an expression")
             case ast.Call(ast.Attribute(x, "astype")) if ast.unparse(x) != "np":
                 return _as_type(self.visit(x), node)
@@ -453,8 +514,12 @@ class Translator(ast.NodeTransformer):
         of each key, and a blank for a key the table does not have."""
         named = arg
         match arg:
-            case ast.DictComp(generators=[ast.comprehension(iter=ast.Call(ast.Attribute(source, "items")))]):
-                named = source
+            case ast.DictComp(
+                ast.Name(key_), ast.Name(value_), [ast.comprehension(ast.Tuple([ast.Name(k), ast.Name(v)]), items, [])]
+            ) if (key_, value_) == (k, v):
+                match items:
+                    case ast.Call(ast.Attribute(source, "items")):
+                        named = source
         table: Any = None
         match named:
             case ast.Name(name):
@@ -473,6 +538,26 @@ class Translator(ast.NodeTransformer):
             out = call("where", ast.Compare(key, [ast.Eq()], [ast.Constant(k)]), ast.Constant(v), out)
         return out
 
+    def _cut(self, x: ast.expr, options: dict[str, Any], blank: bool = True) -> ast.expr:
+        """pd.cut(x, bins=, labels=): the label of the bin, and a blank outside the bins or where x is one. right=False
+        closes the bins on the left. blank: may x be one."""
+        bins, labels, right = options["bins"], options["labels"], options.get("right", True)
+        if not isinstance(right, bool) or not isinstance(labels, list) or len(labels) != len(bins) - 1:
+            raise ImportError_("pd.cut with these options")
+        ends = [ast.Constant(end) for end in bins]
+        out: ast.expr = ast.Constant(labels[-1])
+        if bins[-1] < INFINITE:
+            out = call("where", ast.Compare(x, [ast.LtE() if right else ast.Lt()], [ends[-1]]), out, self.BLANK)
+        elif blank:
+            out = call("where", ast.Compare(x, [ast.Gt() if right else ast.GtE()], [ends[-2]]), out, self.BLANK)
+        for end, label in reversed(list(zip(ends[1:-1], labels[:-1], strict=True))):
+            test = ast.Compare(x, [ast.LtE() if right else ast.Lt()], [end])
+            out = call("where", test, ast.Constant(label), out)
+        if bins[0] > -INFINITE:
+            closed = not right or options.get("include_lowest")  # is the first bin closed on the left
+            out = call("where", ast.Compare(x, [ast.Lt() if closed else ast.LtE()], [ends[0]]), self.BLANK, out)
+        return out
+
     def _literal(self, node: ast.expr) -> Any:
         """The value of a number, a text, np.inf, a constant's name, or a list of them."""
         match node:
@@ -480,7 +565,7 @@ class Translator(ast.NodeTransformer):
                 return [self._literal(e) for e in elts]
             case ast.Name(name):
                 return plain(self.constants[name])
-        return ast.literal_eval(ast.unparse(node).replace("np.inf", "1e300"))
+        return ast.literal_eval(re.sub(r"\bnp\.inf\b", repr(INFINITE), ast.unparse(node)))
 
     def visit_List(self, node):
         return ast.List([self.visit(e) for e in node.elts], ast.Load())
@@ -521,8 +606,18 @@ def _timetable_call(name: str, args: list[ast.expr]) -> ast.expr:
     return attribute("tt", feature)
 
 
+def _between(x: ast.expr, lower: ast.expr | None, upper: ast.expr | None) -> ast.expr:
+    """x.clip(lower, upper), where None is no end."""
+    for name, end in (("max", lower), ("min", upper)):
+        if end is not None and ast.unparse(end) != "None":
+            x = call(name, x, end)
+    return x
+
+
 def numpy_call(name: str, args: list[ast.expr], options: dict) -> ast.expr:
     """np.name(*args)."""
+    if name == "clip" and len(args) == 3 and "None" in map(ast.unparse, args):
+        return _between(*args)
     if name == "log1p":
         return call("log", ast.BinOp(ast.Constant(1), ast.Add(), args[0]))
     if name == "log10" and len(args) == 1:
@@ -539,7 +634,7 @@ def numpy_call(name: str, args: list[ast.expr], options: dict) -> ast.expr:
             return _filled(args[2], args[1])
         return call(NP_FUNCS[name], *args)
     if re.fullmatch(r"(int|float)\d+", name) and len(args) == 1 and not options:
-        return _truncated(args[0]) if name.startswith("int") else args[0]
+        return _truncated(args[0]) if name.startswith("int") or _is_flag(args[0]) else args[0]
     raise ImportError_(f"np.{name}")
 
 
@@ -557,10 +652,10 @@ def _method(x: ast.expr, name: str, args: list[ast.expr], options: dict) -> ast.
         lower, upper = (ast.LtE() if which in ("both", side) else ast.Lt() for side in ("left", "right"))
         return ast.Compare(ends["left"], [lower, upper], [x, ends["right"]])
     if name == "clip":
+        if len(args) > 2:
+            return None
         ends = {**dict(zip(("lower", "upper"), args, strict=False)), **options}
-        if "lower" in ends:
-            x = call("max", x, ends["lower"])
-        return call("min", x, ends["upper"]) if "upper" in ends else x
+        return _between(x, ends.get("lower"), ends.get("upper"))
     if name == "replace" and len(args) == 2 and all(isinstance(a, ast.Constant) for a in args):
         return call("where", ast.Compare(x, [ast.Eq()], [args[0]]), args[1], x)
     if name == "fillna":
@@ -602,29 +697,74 @@ def _is_zone(x: ast.expr) -> bool:
     return isinstance(x, (ast.Name, ast.Attribute)) and ast.unparse(x).endswith("zone_id")
 
 
+# What is known of an expression's values. A column's is in the `kind` that Translator.visit gives its node.
+FLAG = "flag"  # true or false
+ZERO_ONE = "01"  # a flag as a number: (a > 1).astype(int)
+NUMBER, FRACTION = "number", "fraction"  # a whole number, or any
+CODE = "code"  # a column of the input that is compared with numbers other than 0 and 1 (Configs.codes)
+
+
+def kind_of(x: ast.expr) -> str | None:
+    """What is known of the values of a translated expression; None for a column that can hold anything, which is taken
+    for a flag in `&`, `|` and `~`, for a number in `+`, and for whole in .astype(int)."""
+    if (known := getattr(x, "kind", None)) is not None:
+        return known
+    match x:
+        case (
+            ast.Constant(bool()) | ast.Compare() | ast.BoolOp() | ast.UnaryOp(ast.Not()) | ast.Call(ast.Name("isnull"))
+        ):
+            return FLAG
+        case ast.BinOp(left, ast.Mult(), right) if kind_of(left) == kind_of(right) == FLAG:
+            return FLAG  # numpy multiplies flags as `and`
+        case ast.UnaryOp(ast.USub(), of):
+            return kind_of(of)
+        case ast.Call(ast.Name("where"), [_, *values]) | ast.Call(ast.Name("min" | "max" | "clip"), values):
+            texts = {ast.unparse(v): v for v in values}
+            kinds = {ZERO_ONE if text in ("0", "1") else kind_of(v) for text, v in texts.items() if text not in BLANKS}
+            if kinds & {NUMBER, FRACTION, CODE}:
+                return NUMBER if all(map(_is_whole, values)) else FRACTION
+            return kinds.pop() if len(kinds) == 1 else None
+        case ast.Constant(int() | float()) | ast.BinOp() | ast.Call(ast.Name("count" | "sum" | "mean" | "skim")):
+            return NUMBER if _is_whole(x) else FRACTION
+        case ast.Call(ast.Name("log" | "exp" | "sqrt" | "sin" | "cos")):
+            return FRACTION
+        case ast.Call(ast.Name("to_number")):
+            return NUMBER
+    return NUMBER if ast.unparse(x) in TT_COUNTS else None
+
+
+def note_kind(kinds: dict[str, str], column: str, tree: ast.expr) -> None:
+    """Keep what a row's expression says of the column that it makes; nothing of what another column of that name held."""
+    kinds.pop(column, None)
+    if (kind := kind_of(tree)) is not None:
+        kinds[column] = kind
+
+
+def with_kind(x: ast.expr, kind: str) -> ast.expr:
+    """x, of which this is known."""
+    x = copy.copy(x)
+    x.kind = kind  # type: ignore[attr-defined]
+    return x
+
+
 def _is_flag(x: ast.expr) -> bool:
-    """Is a translated expression true or false by its form."""
-    if isinstance(x, ast.Constant):
-        return isinstance(x.value, bool)
-    return (
-        isinstance(x, (ast.Compare, ast.BoolOp))
-        or (isinstance(x, ast.UnaryOp) and isinstance(x.op, ast.Not))
-        or (isinstance(x, ast.Call) and ast.unparse(x.func) == "isnull")
-    )
+    return kind_of(x) == FLAG
 
 
 def _is_number(x: ast.expr) -> bool:
-    """Is a translated expression a number other than true or false by its form. A column on its own can be either."""
-    if isinstance(x, ast.Constant):
-        return isinstance(x.value, (int, float)) and not isinstance(x.value, bool)
-    return isinstance(x, ast.BinOp) or ast.unparse(x) in TT_COUNTS
+    return kind_of(x) in (NUMBER, FRACTION, CODE)
+
+
+def _as_and(x: ast.expr) -> ast.expr:
+    """A flag, with a product of flags as `and`."""
+    return ast.BoolOp(ast.And(), [_as_and(x.left), _as_and(x.right)]) if isinstance(x, ast.BinOp) else x
 
 
 def _of_bits(op: ast.operator, left: ast.expr, right: ast.expr) -> ast.expr:
     """& or | of a flag and a whole number, which pandas works out bit by bit: `a == 1 & b` is `a == (1 & b)`, and a
     flag & 2 is never true."""
-    flag, number = (left, right) if _is_flag(left) else (right, left)
-    if not (_is_flag(flag) and _is_whole(number)):
+    flag, number = (left, right) if kind_of(left) in (FLAG, ZERO_ONE) else (right, left)
+    if not (kind_of(flag) in (FLAG, ZERO_ONE) and _is_whole(number)):
         raise ImportError_("& and | of numbers work on their bits")
     if isinstance(number, ast.Constant):
         value = int(str(number.value))
@@ -643,7 +783,9 @@ VALUES = {"od", "do", "dp", "ov", "vd", "od_back", "do_out", "logsum", "c"}  # X
 def _is_whole(x: ast.expr) -> bool:
     """Is a translated expression a whole number by its form. A column on its own is taken to be one: a table's
     codes, counts, hours and flags are."""
-    if _is_flag(x):
+    if (known := getattr(x, "kind", None)) is not None:
+        return known != FRACTION
+    if isinstance(x, (ast.Compare, ast.BoolOp)) or ast.unparse(x).startswith("isnull("):
         return True
     if isinstance(x, ast.Constant):
         return x.value is None or (isinstance(x.value, (int, float)) and float(x.value).is_integer())
@@ -666,6 +808,8 @@ def _is_whole(x: ast.expr) -> bool:
 
 def _truncated(x: ast.expr) -> ast.expr:
     """x as a whole number, towards zero, as numpy makes one."""
+    if _is_flag(x):
+        return with_kind(x, ZERO_ONE)
     if _is_whole(x):
         return x
     one = ast.Constant(1)
@@ -680,9 +824,11 @@ def _as_type(x: ast.expr, node: ast.Call) -> ast.expr:
     if re.fullmatch(r"u?int\d*(dtype\(\))?", kind):
         return call("to_number", x) if isinstance(x, ast.Call) and ast.unparse(x.func) == "left" else _truncated(x)
     if re.fullmatch(r"float\d*(dtype\(\))?", kind):
-        return x
+        return with_kind(x, ZERO_ONE) if _is_flag(x) else x
     if kind.startswith("bool"):
-        return x if _is_flag(x) else ast.Compare(x, [ast.NotEq()], [ast.Constant(0)])
+        if kind_of(x) in (FLAG, ZERO_ONE):
+            return with_kind(x, FLAG)
+        return ast.Compare(x, [ast.NotEq()], [ast.Constant(0)])
     if kind.endswith(".dtype"):  # the categories of another column: a value stays itself
         return x
     raise ImportError_(f"astype({text})")
@@ -700,6 +846,9 @@ def _filled(x: ast.expr, value: ast.expr) -> ast.expr:
 
 
 BLANKS = ("None", "0 / 0")
+# Tests of a column of zones for ActivitySim's -1, no zone, which is a blank here: whether they hold for a blank
+_X = ast.Name("x")
+_NO_ZONE = {"x < 0": True, "x <= 0": True, "x < 1": True, "x <= -1": True, "x == -1": True, "x != -1": False}
 
 
 def _with_other(x: ast.expr, value: ast.expr) -> ast.expr | None:
@@ -708,25 +857,12 @@ def _with_other(x: ast.expr, value: ast.expr) -> ast.expr | None:
         return value
     if isinstance(x, ast.Call) and ast.unparse(x.func) == "where":
         other = _with_other(x.args[2], value)
-        if other is value and ast.unparse(x.args[1]) == ast.unparse(value):
+        then = value if ast.unparse(x.args[1]) in BLANKS else x.args[1]
+        if other is value and ast.unparse(then) == ast.unparse(value):
             return value
-        if other is not None and isinstance(x.args[1], ast.Constant):
-            return call("where", x.args[0], x.args[1], other)
+        if other is not None and isinstance(then, ast.Constant):
+            return call("where", x.args[0], then, other)
     return None
-
-
-def _cut(x: ast.expr, bins: list, labels: list, options: dict) -> ast.expr:
-    """pd.cut(x, bins=, labels=): the label of the bin. right=False closes the bins on the left."""
-    if unknown := set(options) - {"bins", "labels", "right", "include_lowest", "x"}:
-        raise ImportError_(f"pd.cut with {', '.join(sorted(unknown))}")
-    right = getattr(options.get("right", ast.Constant(True)), "value", None)
-    if not isinstance(right, bool) or len(labels) != len(bins) - 1:
-        raise ImportError_("pd.cut with these options")
-    out: ast.expr = ast.Constant(labels[-1])
-    for b, label in reversed(list(zip(bins[1:-1], labels[:-1], strict=True))):
-        test = ast.Compare(x, [ast.LtE() if right else ast.Lt()], [ast.Constant(b)])
-        out = call("where", test, ast.Constant(label), out)
-    return out
 
 
 def isin(obj: ast.expr, elts: list[ast.expr]) -> ast.expr:
@@ -784,16 +920,33 @@ def parse(text: str, *, python: bool = False) -> ast.expr:
     if not python and ("&" in text or "|" in text):
         text = _pandas_precedence(text)
     text = re.sub(r"\s*&\s*not\b", " and not", re.sub(r"\s*\|\s*not\b", " or not", text))  # as in `a & not b`
-    return ast.parse(text, mode="eval").body
+    tree = ast.parse(text, mode="eval").body
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+            least, most, keywords = CALLS.get(name, (0, 99, ()))
+            given = len(node.args)
+            odd = [f"{k.arg}=" for k in node.keywords if k.arg not in keywords]
+            if odd or not least <= given <= most:
+                raise ImportError_(
+                    f"{name}(...) with {', '.join(odd) or f'{given} arguments'}, which the import does not read"
+                )
+    return tree
 
 
 class _Settled(ast.NodeTransformer):
     """A comparison with a blank is false in pandas, and != is true; in a column of choicegraph's it is a blank. A test
-    of where() may stay as it is: a blank takes its other branch, unless the test turns it around."""
+    of where() may stay as it is: a blank takes its other branch, unless the test turns it around. blank: whether an
+    expression may be one."""
+
+    def __init__(self, blank: Callable[[ast.AST], bool]):
+        self.blank = blank
 
     def test(self, node: ast.expr) -> ast.expr:
         if isinstance(node, ast.BoolOp):
             return ast.BoolOp(node.op, [self.test(value) for value in node.values])
+        if isinstance(node, ast.BinOp) and kind_of(node) == FLAG:  # (a > 0) * (b > 0)
+            return ast.BinOp(self.test(node.left), node.op, self.test(node.right))
         if isinstance(node, ast.Compare) and not isinstance(node.ops[0], ast.NotEq):
             return node
         return self.visit(node)
@@ -804,21 +957,24 @@ class _Settled(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_BoolOp(self, node):
-        compares = any(
-            isinstance(n, ast.Compare) for value in node.values for n in [value, *getattr(value, "values", [])]
-        )
+        inner = [n for value in node.values for n in [value, *getattr(value, "values", [])]]
+        compares = any(isinstance(n, ast.Compare) and self.blank(n) for n in inner)
         test = self.test(node)
         return call("where", test, ast.Constant(True), ast.Constant(False)) if compares else test
 
     def visit_Compare(self, node):
+        if not self.blank(node):
+            return node
         if isinstance(node.ops[0], ast.NotEq) and len(node.ops) == 1:
             return ast.UnaryOp(ast.Not(), self.visit(ast.Compare(node.left, [ast.Eq()], node.comparators)))
         return call("where", node, ast.Constant(True), ast.Constant(False))
 
 
-def settled(tree: ast.expr) -> ast.expr:
-    """tree as a column that is never a blank for a comparison with one."""
-    return _Settled().visit(copy.deepcopy(tree))
+def settled(tree: ast.expr, blanks: Collection[str] | None = None, *, test: bool = False) -> ast.expr:
+    """tree as a column that is never a blank for a comparison with one. blanks: the columns that may be one; None: any.
+    test: only whether it holds counts, as for a condition of count()."""
+    settle = _Settled(lambda node: blanks is None or may_be_blank(node, blanks))
+    return (settle.test if test else settle.visit)(copy.deepcopy(tree))
 
 
 def guarded(tree: ast.expr, blanks: Collection[str]) -> ast.expr:
@@ -842,21 +998,28 @@ def blank_with(columns: dict[str, str], known: Collection[str]) -> set[str]:
     """`known`, columns of other tables that are a blank for some rows, and those of `columns` that are where one of them
     is."""
     blank = set(known)
-
-    def says(node: ast.AST) -> bool:
-        match node:
-            case ast.Name(name) | ast.Attribute(_, name):
-                return name in blank
-            case ast.Call(ast.Name("where"), [test, value, _]) if "isnull(" in ast.unparse(test):
-                return says(value)  # x.fillna(value)
-            case ast.Call(ast.Name("where"), [_, *values]):
-                return any(map(says, values))
-        return any(map(says, ast.iter_child_nodes(node)))
-
     for name, text in columns.items():
-        if says(ast.parse(f"({text})", mode="eval").body):
+        if may_be_blank(ast.parse(f"({text})", mode="eval").body, blank):
             blank.add(name)
     return blank
+
+
+def may_be_blank(node: ast.AST, blanks: Collection[str]) -> bool:
+    """May a translated expression be a blank, where these columns may."""
+    match node:
+        case ast.Constant(None):
+            return True
+        case ast.Name(name):
+            return name in blanks
+        case ast.Attribute(link, name):  # a column of a zone that is not there for all: workplace_zone_id.area_type
+            return name in blanks or may_be_blank(link, blanks)
+        case ast.Call(ast.Name("isnull" | "count" | "sum")):
+            return False
+        case ast.Call(ast.Name("where"), [test, value, _]) if "isnull(" in ast.unparse(test):
+            return may_be_blank(value, blanks)  # x.fillna(value)
+        case ast.Call(ast.Name("where"), [_, *values]):
+            return any(may_be_blank(value, blanks) for value in values)
+    return any(may_be_blank(part, blanks) for part in ast.iter_child_nodes(node))
 
 
 def inlined(tree: ast.expr, name: str, old: ast.expr) -> ast.expr:

@@ -16,14 +16,13 @@ import ast
 import re
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 import polars as pl
 import yaml
 
 from .coefficients import Coefficients
-from .translator import ImportError_, Translator, guarded, inlined
+from .translator import ImportError_, Translator, guarded, inlined, note_kind
 
 
 @dataclass
@@ -123,6 +122,7 @@ def import_preprocessor(
         except ImportError_ as exc:
             out.skipped.append((target, expr, str(exc)))
             continue
+        note_kind(translator.kinds, target, tree)
         if translator.remark:
             out.remarks.append((target, translator.remark))
         if target in trees:  # x is given again: the rows so far, and f(x) in x = f(x), read the earlier definition
@@ -136,14 +136,6 @@ def import_preprocessor(
         translator.made[target] = ast.Name(target, ast.Load())
     out.attributes = {target: ast.unparse(tree) for target, tree in trees.items()}
     return out
-
-
-def read_spec(path: str | Path) -> pl.DataFrame:
-    """A spec sheet as it is written, all text, without the rows that are commented out (#)."""
-    df = pl.read_csv(path, infer_schema=False, truncate_ragged_lines=True)
-    df = df.rename({c: c.strip() for c in df.columns})
-    lab = df.columns[0]
-    return df.filter(pl.col(lab).is_null() | ~pl.col(lab).str.strip_chars().str.starts_with("#"))
 
 
 def name_cells(sheet: pl.DataFrame, columns: list[str]) -> tuple[pl.DataFrame, dict[str, dict[str, float]]]:
@@ -183,28 +175,27 @@ def import_spec(
     header: str = "",
     derived: dict | None = None,
     flags: dict | None = None,
-    numbers: Collection[str] = (),
+    kinds: Mapping[str, str] | None = None,
     members: Callable[[ast.expr], str] | None = None,
     missing: Mapping[str, ast.expr] | None = None,
     blanks: Collection[str] = (),
 ) -> Imported:
     """Import a simple_simulate (alternatives as columns) or interaction spec (one Coefficient column).
 
-    sheet:     the spec's rows (read_spec)
+    sheet:     the spec's rows (configs.read_table)
     names:     column name -> 'ns.column' (e.g. {'start': 'alt.start', 'size_term': 'dest.size_work'})
     nests:     ActivitySim NESTS block (nested logit)
-    numbers, members, missing: what the translator asks of the tables (Translator)
+    kinds, members, missing: what the translator asks of the tables (Translator)
     blanks:    chooser columns that are a blank for some: a rule that compares one does not hold for them, as in pandas
 
     Each row is one term of `utilities:`. Its cells are one row of the coefficients CSV:
     `value` when every alternative reads the same coefficient, else a column per
     alternative and `p.name[alt]`.
     """
-    label_col, *others = sheet.columns
-    if "Coefficient" in others:
-        column_of = {"alt": "Coefficient"}
-    else:
-        column_of = {a: a for a in alternatives or [c for c in others if c not in ("Description", "Expression")]}
+    label_col = "Label" if "Label" in sheet.columns else sheet.columns[0]
+    columns = [c for c in sheet.columns if c not in (label_col, "Description", "Expression")]
+    one = next((c for c in columns if c.lower() == "coefficient"), None)  # the column of an interaction spec
+    column_of = {"alt": one} if one else {a: a for a in alternatives or columns}
     alts = list(column_of)
     derived = derived or {}
     translator = Translator(
@@ -212,7 +203,7 @@ def import_spec(
         names,
         flags=flags,
         coefficients=coefs.expressions(),
-        numbers=numbers,
+        kinds=kinds,
         members=members,
         missing=missing,
     )
@@ -221,6 +212,8 @@ def import_spec(
     unavailable: list[Unavailable] = []
     skipped = []
     remarks: list[tuple[str, str]] = []
+    if any(a.startswith("Unnamed: ") for a in alts):
+        remarks.append(("the header", "a column without a name is one more alternative, as it is in ActivitySim"))
     rows = 0
     for r in sheet.iter_rows(named=True):
         label, expr = ((r.get(c) or "").strip() for c in (label_col, "Expression"))
@@ -259,7 +252,7 @@ def import_spec(
         if row:
             data.append((label, tree, row))
 
-    listed = alts if not ("Coefficient" in others or alternatives_from) else []
+    listed = alts if not (one or alternatives_from) else []
     key = coefs.segment.split(".")[1] if coefs.segment else None  # the name the coefficients index by
     if key in derived:
         key = coefs.segment
@@ -342,9 +335,10 @@ def _nests(top: dict, coefs: Coefficients) -> tuple[dict[str, list[str]], list[d
 
 
 def _cell(text: str) -> tuple[str | float, float]:
-    """The coefficient, a name or a number, that a spec's cell gives, and the factor in front of it: "2 * coef_x"."""
-    if m := re.match(r"^([-+]?\d*\.?\d+)\s*\*\s*([A-Za-z_]\w*)$", text):
-        factor = float(m[1])
+    """The coefficient, a name or a number, that a spec's cell gives, and the factor in front of it: "2 * coef_x", or
+    "-coef_x"."""
+    if m := re.match(r"^(?:([-+]?\d*\.?\d+)\s*\*|-)\s*([A-Za-z_]\w*)$", text):
+        factor = float(m[1] or -1)
         return m[2], int(factor) if factor.is_integer() else factor
     try:
         return float(text), 1

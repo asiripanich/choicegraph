@@ -54,11 +54,14 @@ can change between releases, and no compatibility shims are kept.
   escorting with its steps, and the disaggregate accessibilities with their templates. SEMCOG's four university models are left out on
   purpose, and the report says what each of them does and which column stays blank without it.
 - `left(x, 2)` and `to_number(x)` in expressions: the first letters of a text code, and the number that it is.
+- `activitysim.school_escort_participants` takes the cut-off ages and the weights of ActivitySim's `school_escorting.yaml` under `with:`,
+  and the import writes them. The other settings of that file that differ from ActivitySim's own numbers are in the report.
 
 Import a folder again to get the changes below: a project that an earlier version imported keeps its old specs.
 
 - The import reads the tour scheduling spec that ActivitySim reads for each kind of tour (ARC's and MWCOG's university tours have one of
-  their own), and a mandatory tour's logsum reads the coefficients of its own purpose.
+  their own), whatever TOUR_SPEC_SEGMENTS calls it and however many tour types share it, and a mandatory tour's logsum reads the
+  coefficients of its own purpose.
 - Terms on hours that overlap a chooser's other tours are counted as ActivitySim counts them, also where a preprocessor divides them
   (MWCOG) or takes `&` of a flag and a count of free hours (PSRC).
 - A count of a household's other persons covers only those that the preprocessor's table holds (ARC, MWCOG).
@@ -66,6 +69,33 @@ Import a folder again to get the changes below: a project that an earlier versio
   the trip's own origin and the half tour's end for both legs.
 - The composition of a joint tour reads its household's columns, not those of the same name of its person (ARC).
 - A person who works from home has no workplace for the models after the one that decides it (MWCOG, SEMCOG).
+- `choicegraph lint` and a run fail for every row that was not converted. A row of an annotate file, of the made-up households, of CDAP's
+  spec or of a preprocessor of the hours was in the report only, and the project ran without it.
+- A row whose call holds a keyword or an argument that the import does not read is left out with that reason. The import dropped it
+  before, and the row ran with another meaning: `.str.contains('van', case=False)`, `.sum(min_count=1)`.
+- Rows that came out different from pandas now give its values: `.fillna(9)` of a household's count of tours, `pd.cut` of a value outside
+  its bins, a comparison with a blank, flags made numbers and added up, and a person's row that counts the tours of the household. `&`,
+  `|` and `~` on numbers are left out with a reason.
+- A row or a file that the import cannot read no longer stops it: the report says why, and lint fails for it. Such are a row of the
+  made-up households that reads land use, a file that a YAML names and no configs folder has, and a table without its columns.
+- `inherit_settings` works in every YAML of the configs, as in ActivitySim. It worked in `settings.yaml` alone, and the rest of another
+  YAML's settings were lost.
+- The CSV files are read as ActivitySim reads them: the byte order mark that Excel writes is no part of the first column's name, a `#`
+  outside quotes ends the row, and a row whose description is in quotes and starts with `#` counts.
+- ARC's and MWCOG's projects run as they are imported, without the edit that each needed. A column that annotate starts at a number and
+  a model writes later (ARC's `auto_ownership` of 0) is `auto_ownership_input` for the models before it, and a new name that
+  `rename_columns` has for a column that the data file beside the configs lacks is left out, as ActivitySim does.
+- A region's configs that say a thing in another way than the examples now convert, or the report says what is left out. The import
+  took the examples' values before, without a word. This holds for the older names of settings (`hours:`, `SPECIFICATION`,
+  `DESTINATION_SPEC`), a list of preprocessors, a `nontour_preprocessor` of its own, the columns that pick a row of a shares file, the
+  segments of a location model, a spec sheet with its columns in another order, and cells such as `NA` and `-coef_x`.
+- Tours are made and numbered in the order of the columns of the alternatives file. A type of tour that the step does not make is in
+  the report, and lint fails for it.
+- An annotate row reads and gives each column as it is when the row runs. A column that a later model writes has its earlier value
+  under another name. A count of all of a person's tours while later models make more, and a column that a later file gives again, are
+  left out with a reason.
+- Settings of `settings.yaml` that a project does another way (`hh_ids`, `disable_destination_sampling`) are in the report, and so is a
+  trip matrix whose name the file uses twice.
 
 ### Windows
 

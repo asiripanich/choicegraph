@@ -42,9 +42,16 @@ class Report:
         """Models whose step has no spec yet, or no step at all."""
         return [m.model for m in self.models if m.note.startswith(("not imported", "no choicegraph step"))]
 
+    def remark(self, file: str, remarks: list[tuple[str, str]]) -> None:
+        """What there is to say of the rows of one file, once for all the rows (their labels) that it is said of."""
+        rows: dict[str, list[str]] = {}
+        for label, remark in remarks:
+            rows.setdefault(remark, []).append(label)
+        self.notes += [f"{file}, {', '.join(labels)}: {remark}" for remark, labels in rows.items()]
+
     @property
     def unfinished(self) -> bool:
-        """Has a step of the project rows that the user must write, so that its spec carries not_imported:."""
+        """Has the project rows that the user must write, which its files name under not_imported:."""
         return bool(self.rows) or any(m.step and m.note.startswith("not imported") for m in self.models)
 
     @property
@@ -76,7 +83,7 @@ class Report:
             out += [f"- {n}" for n in self.outputs]
         out += self.constants.markdown()
         if self.notes:
-            out += ["", "## Notes", ""] + [f"- {n}" for n in self.notes]
+            out += ["", "## Notes", ""] + [f"- {n}" for n in dict.fromkeys(self.notes)]
         if self.unavailable:
             out += [
                 "",
@@ -100,8 +107,9 @@ class Report:
                 "",
                 "## Rows not converted",
                 "",
-                "A step with rows here carries `not_imported:` in its spec, so `choicegraph lint` fails until you",
-                "write these as terms (or derived variables) and delete the key.",
+                "Each is named under `not_imported:`: in the step's spec, or on the table in `entities.yaml` for a row of an",
+                "annotate file. `choicegraph lint` and a run fail until you write them (as terms, or as derived columns) and",
+                "delete the key.",
                 "",
                 "| model | file | label | expression | reason |",
                 "|---|---|---|---|---|",

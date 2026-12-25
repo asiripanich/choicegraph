@@ -1,0 +1,194 @@
+"""The import of configs that are not quite one of ActivitySim's examples, as a real region's are: what it cannot convert
+rightly is in the report."""
+
+import re
+from pathlib import Path
+
+import yaml
+
+from choicegraph.core.lint.graph import describe
+from choicegraph.extensions.activitysim.importer.project import import_project
+from choicegraph.extensions.activitysim.importer.report import Report
+from mtcdata import asim_configs
+
+EXTENDED = ("prototype_mtc_extended", "prototype_mtc")
+
+
+def variant(folder: Path, examples: tuple[str, ...], models: list[str], files: dict[str, str]) -> Report:
+    """The import of the examples' configs with these files in place of theirs, for these models alone, to folder/out."""
+    mine = folder / "configs"
+    mine.mkdir()
+    for name, text in {"settings.yaml": yaml.dump({"inherit_settings": True, "models": models}), **files}.items():
+        (mine / name).write_text(text, encoding="utf-8")
+    return import_project([mine, *map(asim_configs, examples)], folder / "out")
+
+
+def model(folder: Path, name: str) -> dict:
+    """A model's file in the project, the step's settings and the spec in one."""
+    text = (folder / "out/packages/activitysim/models" / f"{name}.yaml").read_text(encoding="utf-8")
+    return {k: v for part in yaml.safe_load_all(text) for k, v in part.items()}
+
+
+def theirs(example: str, name: str) -> str:
+    return (asim_configs(example) / name).read_text(encoding="utf-8")
+
+
+def test_who_escorts_whom_to_school_is_as_the_yaml_says(tmp_path):
+    more = "GENDER_WEIGHT: 50.0\nCHAPERONE_AGE_CUTOFF: 21\nESCORTEE_AGE_CUTOFF: 16\nAGE_COLUMN: years\n"
+    yml = theirs("prototype_mtc_extended", "school_escorting.yaml").replace("NUM_CHAPERONES: 2", "NUM_CHAPERONES: 1")
+    report = variant(tmp_path, EXTENDED, ["school_escorting"], {"school_escorting.yaml": yml + more})
+    assert model(tmp_path, "school_escort_participants") == {
+        "with": {"gender_weight": 50.0, "chaperone_age_cutoff": 21}  # 16 is what the step has
+    }
+    assert "school_escorting: the import does not read `NUM_CHAPERONES: 1`, `AGE_COLUMN: years`" in report.notes
+
+
+def test_lint_names_the_rows_left_in_every_kind_of_file(tmp_path):
+    bad = ",{0},persons.age.rank()\n"
+    names = {
+        "annotate_persons.csv": "prototype_mtc",
+        "cdap_indiv_and_hhsize1.csv": "prototype_mtc",
+        "annotate_proto_households.csv": "prototype_mtc_extended",
+    }
+    files = {name: theirs(example, name).rstrip("\n") + "\n" for name, example in names.items()}
+    files["annotate_persons.csv"] += bad.format("left_a")
+    files["annotate_proto_households.csv"] += bad.format("left_b").replace("persons.age", "households.income")
+    files["cdap_indiv_and_hhsize1.csv"] += "left_c,persons.age.rank(),coef_full_time_worker_asc_M,,\n"
+    models = ["initialize_households", "compute_disaggregate_accessibility", "school_location", "cdap"]
+    report = variant(tmp_path, EXTENDED, models, files)
+    assert len(report.rows) == 3
+    problems = "\n".join(describe(tmp_path / "out").problems)
+    for left in ("persons: the ActivitySim import could not convert left_a of annotate_persons", "left_b of", "left_c"):
+        assert left in problems
+
+
+def test_a_row_or_a_file_that_cannot_be_read_does_not_end_the_import(tmp_path):
+    """A made-up household is in no zone yet, one file is not there, and one has another header."""
+    proto = theirs("prototype_mtc_extended", "annotate_proto_households.csv").rstrip("\n") + "\n"
+    zone = '"reindex(land_use.area_type, households.home_zone_id) < 4"'
+    files = {
+        "annotate_proto_households.csv": proto + f",urban,{zone}\n,rich,households.income > 90000\n",
+        "annotate_landuse.csv": "Description,target,Expression\n,x,land_use.TOTHH\n",
+        "school_location.yaml": theirs("prototype_mtc", "school_location.yaml").replace("_school\n", "_pupils\n"),
+        "school_escorting.yaml": "ALTS: ways.csv\n",
+    }
+    models = ["initialize_landuse", "compute_disaggregate_accessibility", "school_location", "school_escorting"]
+    report = variant(tmp_path, EXTENDED, models, files)
+    assert {(row.model, row.label) for row in report.rows} == {
+        ("annotate_proto_households", "urban"),
+        ("annotate_landuse", "all of it"),
+        ("annotate_persons_pupils", "all of it"),
+        ("school_escorting", "all of it"),
+    }
+    problems = "\n".join(describe(tmp_path / "out").problems)
+    for why in (
+        "urban of annotate_proto_households: it reads home_zone_id.area_type, which a made-up row has only once it is",
+        "annotate_landuse: annotate_landuse.csv has no column Target",
+        "annotate_persons_pupils: annotate_persons_pupils not found in the configs folders",
+        "school_escorting: ways.csv not found in the configs folders",
+    ):
+        assert why in problems
+
+
+def test_a_file_that_excel_saved_reads_the_same(tmp_path):
+    """Excel puts a byte order mark before the first name."""
+    alts = "non_mandatory_tour_frequency_alternatives.csv"
+    variant(tmp_path, EXTENDED, ["non_mandatory_tour_frequency"], {alts: "\ufeff" + theirs("prototype_mtc", alts)})
+    spec = str(model(tmp_path, "non_mandatory_tour_frequency"))
+    assert "alt.escort" in spec and "chooser.escort " not in spec
+
+
+def test_a_setting_is_read_under_its_older_name_and_a_preprocessor_may_be_a_list(tmp_path):
+    def given(name: str) -> str:
+        return theirs("prototype_mtc", name)
+
+    trips = "".join(
+        line
+        for line in given("trip_destination.yaml").splitlines(keepends=True)
+        if not line.startswith(("SPEC:", "SAMPLE_SPEC:"))  # DESTINATION_SPEC and DESTINATION_SAMPLE_SPEC stay
+    )
+    parking = re.sub(
+        r"\npreprocessor:\n(  .*\n)+", "\npreprocessor: [{SPEC: one}, {SPEC: two}]\n", given("free_parking.yaml")
+    )
+    *first, last = given("free_parking_annotate_persons_preprocessor.csv").rstrip("\n").splitlines(keepends=True)
+    files = {
+        "trip_destination.yaml": trips,
+        "free_parking.yaml": parking,
+        "one.csv": "".join(first),
+        "two.csv": first[0] + last + "\n",
+    }
+    models = ["trip_destination", "free_parking"]
+    made = []
+    for folder, changed in ((tmp_path / "plain", {}), (tmp_path / "other", files)):
+        folder.mkdir()
+        assert not variant(folder, ("prototype_mtc",), models, changed).rows
+        made.append([model(folder, name) for name in (*models, "trip_destination_sample")])
+    assert made[0] == made[1]
+
+
+def test_a_setting_that_the_step_does_otherwise_is_in_the_report(tmp_path):
+    files = {
+        "tour_mode_choice.yaml": theirs("prototype_mtc", "tour_mode_choice.yaml")
+        + "nontour_preprocessor: {SPEC: trip_purpose_annotate_trips_preprocessor}\n",
+        "mandatory_tour_scheduling.yaml": theirs("prototype_mtc", "mandatory_tour_scheduling.yaml").replace(
+            "work: workplace_zone_id", "work: home_zone_id"
+        ),
+    }
+    report = variant(tmp_path, ("prototype_mtc",), ["mandatory_tour_scheduling", "tour_mode_choice_simulate"], files)
+    assert [(row.model, row.label) for row in report.rows] == [("tour_mode_choice_simulate", "nontour_preprocessor")]
+    assert any("nontour_preprocessor" in problem for problem in describe(tmp_path / "out").problems)
+    assert any("`DESTINATION_FOR_TOUR_PURPOSE: {'work': 'home_zone_id'" in note for note in report.notes)
+
+
+def test_tours_are_made_and_numbered_as_the_alternatives_file_has_them(tmp_path):
+    """Its columns in another order, and at-work subtours of one type more."""
+    alts = ["joint_tour_frequency_alternatives.csv", "atwork_subtour_frequency_alternatives.csv"]
+    joint, subtours = (theirs("prototype_mtc", name).partition("alt,")[2] for name in alts)
+    rows = subtours.splitlines()
+    files = {
+        alts[0]: "alt," + joint.replace("shopping,othmaint", "othmaint,shopping"),
+        alts[1]: "\n".join([f"alt,{rows[0]},gym", *(f"{row},0" for row in rows[1:])]) + "\n",
+    }
+    report = variant(tmp_path, ("prototype_mtc",), ["joint_tour_frequency", "atwork_subtour_frequency"], files)
+    assert model(tmp_path, "joint_tour_frequency")["with"] == {
+        "order": ["othmaint", "shopping", "eatout", "social", "othdiscr"]
+    }
+    why = "the project's step makes no tours of this type, only eat, business, maint"
+    assert ("gym", why) in [(row.label, row.reason) for row in report.rows]
+
+
+def test_a_count_of_all_the_tours_so_far_is_left_while_later_models_make_more(tmp_path):
+    annotate = theirs("prototype_mtc", "annotate_persons_mtf.csv").rstrip("\n") + "\n"
+    count = "tours.groupby('person_id').size().reindex(persons.index).fillna(0)"
+    models = ["mandatory_tour_frequency", "atwork_subtour_frequency"]
+    files = {"annotate_persons_mtf.csv": f'{annotate},num_all,"{count}"\n'}
+    report = variant(tmp_path, ("prototype_mtc",), models, files)
+    (row,) = (row for row in report.rows if row.model == "annotate_persons_mtf")
+    assert row.label == "num_all" and "atwork_subtour_frequency makes more: test tour_category" in row.reason
+
+
+def test_the_columns_that_pick_a_row_of_the_shares_are_the_yamls(tmp_path):
+    more = "probs_join_cols: [primary_purpose, outbound]\nuse_depart_time: False\n"
+    files = {"trip_purpose.yaml": theirs("prototype_mtc", "trip_purpose.yaml") + more}
+    variant(tmp_path, ("prototype_mtc",), ["trip_purpose"], files)
+    assert model(tmp_path, "trip_purpose")["probabilities"] == {
+        "table": "trip_purpose_probs.csv",
+        "match": ["primary_purpose", "outbound"],
+    }
+
+
+def test_the_segments_of_a_location_model_are_those_with_an_id(tmp_path):
+    sizes = theirs("prototype_mtc", "destination_choice_size_terms.csv")
+    more = {
+        "destination_choice_size_terms.csv": sizes.replace(
+            "school,highschool,", "school,middle,0,1\nschool,highschool,"
+        )
+    }
+    yml = theirs("prototype_mtc", "school_location.yaml")
+    ids = {"school_location.yaml": yml.replace("  gradeschool: 1", "  middle: 4\n  gradeschool: 1")}
+    for folder, files in ((tmp_path / "size", more), (tmp_path / "id", ids)):
+        folder.mkdir()
+        report = variant(folder, ("prototype_mtc",), ["school_location"], files)
+    keys = model(tmp_path / "size", "school_location")["keys"]
+    assert sorted(keys["school_segment"]["values"]) == [1, 2, 3]
+    assert "has nothing for the segment middle" in next(m.note for m in report.models if m.model == "school_location")

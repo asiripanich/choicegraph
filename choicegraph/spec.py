@@ -47,7 +47,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from .data import key_text
-from .errors import SpecError
+from .errors import SpecError, not_imported
 from .labels import check_labels, parse_labels
 from .spec_tree import (
     ALT,
@@ -378,11 +378,8 @@ def parse_spec(raw: dict, find: Callable[[str], Path] = Path) -> ChoiceModel:
     """The spec in raw; find gives the file of a probabilities: table by its name in the spec."""
     lookup = None
     if "not_imported" in raw:
-        rows = raw["not_imported"]
-        shown = "; ".join(rows[:3]) + ("; ..." if len(rows) > 3 else "") if isinstance(rows, list) else rows
         raise SpecError(
-            f"{raw.get('model', 'spec')}: the ActivitySim import could not convert {shown} "
-            f"(import_report.md lists every row); write them as terms and delete not_imported:"
+            f"{raw.get('model', 'spec')}: {not_imported(raw['not_imported'])}; write them as terms and delete not_imported:"
         )
     if "probabilities" in raw:
         raw, lookup = _parse_probabilities(raw, find)

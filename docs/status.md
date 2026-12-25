@@ -53,8 +53,8 @@ region with the road assignment loop.
   `skip_failed_households` is opt-in.
 - **Import ActivitySim configs.** [`choicegraph import activitysim`](import-activitysim.md) converts every spec and
   preprocessor row of six ActivitySim 1.6 examples: prototype_mtc, prototype_mtc_extended, prototype_arc,
-  prototype_mwcog, and placeholder_psrc and production_semcog (two zones). ARC and MWCOG need one edit each that the
-  report names, the others run every step as imported
+  prototype_mwcog, and placeholder_psrc and production_semcog (two zones). Each project runs every step as
+  imported, SEMCOG's without its four university models
   ([which examples import](import-activitysim.md#which-activitysim-examples-import)).
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.

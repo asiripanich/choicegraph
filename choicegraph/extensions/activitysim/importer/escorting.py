@@ -15,7 +15,9 @@ import ast
 import re
 from collections import Counter
 
-from .configs import Configs
+from choicegraph.extensions.activitysim.escorting import WHO as WHO_IS_ESCORTED
+
+from .configs import Configs, header
 from .tables import Tables
 from .translator import ImportError_, inlined
 
@@ -30,17 +32,16 @@ def stages(yml: dict, cfgs: Configs, wired: dict) -> list[tuple[str, dict, dict]
     """(the extension's model, its yaml, what wiring.yaml says of it) for each choice. wired: wiring.yaml's
     school_escorting:."""
     alts = str(yml.get("ALTS"))
-    path = cfgs.path(alts)
-    if path is None:
-        raise ImportError_(f"{alts} is not in the configs folders")
-    columns = [c.strip() for c in path.read_text(encoding="utf-8").splitlines()[0].split(",")]
+    path = cfgs.file(alts)
+    assert path is not None
+    columns = header(path)
     out = []
     before: dict[str, str] = {}
     for stage in STAGES:
         given = {
             **{k: v for k, v in yml.items() if k in ("CONSTANTS", "LOGIT_TYPE")},
-            "SPEC": yml.get(f"{stage.upper()}_SPEC"),
-            "COEFFICIENTS": yml.get(f"{stage.upper()}_COEFFICIENTS"),
+            "SPEC": yml.get(f"{stage.upper()}_SPEC", f"school_escorting_{stage}.csv"),  # ActivitySim's default names
+            "COEFFICIENTS": yml.get(f"{stage.upper()}_COEFFICIENTS", f"school_escorting_coefficients_{stage}.csv"),
             "preprocessor": yml.get(f"preprocessor_{stage}"),
         }
         over = {
@@ -54,6 +55,11 @@ def stages(yml: dict, cfgs: Configs, wired: dict) -> list[tuple[str, dict, dict]
         # ActivitySim puts the alternative chosen at a stage on the households, for the stages after it
         before |= {f"{column}_{stage}": f"school_escorting_{stage}.{column}" for column in columns}
     return out
+
+
+def participants(yml: dict) -> dict[str, float]:
+    """The with: of the step that finds who is escorted and by whom: the numbers of the yaml that are not its own."""
+    return {key: yml[key.upper()] for key, usual in WHO_IS_ESCORTED.items() if yml.get(key.upper(), usual) != usual}
 
 
 def as_columns(rows: list[tuple[str, str]]) -> list[tuple[str, str]]:
