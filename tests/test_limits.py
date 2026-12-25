@@ -1,6 +1,6 @@
 """The open-file limit is raised at run start, and a store that needs more than the hard limit stops early."""
 
-import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -46,7 +46,7 @@ def test_store_within_the_limit_passes(monkeypatch):
 
 
 def test_a_platform_without_the_limit_runs_commands(monkeypatch, capsys):
-    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(limits, "sys", SimpleNamespace(platform="win32"))  # not for a thread that another test left
     assert limits.raise_open_file_limit() is None
     limits.ensure_open_files(10**9, "the skim store x")
     with pytest.raises(SystemExit) as stop:

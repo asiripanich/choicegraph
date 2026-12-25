@@ -109,7 +109,9 @@ jobs:
 
       # A test that takes 5 minutes hangs: its process then says where each thread stands and ends, and pytest names the test.
       - name: Run tests
-        run: uv run pytest -q --runslow -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
+        run: uv run pytest -q --runslow
+        env:
+          PYTEST_ADDOPTS: -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
 
   # Coverage slows every run, so it is not part of the per-PR checks: start this job by
   # hand (Actions > tests > Run workflow) to measure it.
