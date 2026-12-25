@@ -253,9 +253,14 @@ class StepReads:
         return exc
 
 
+# the words that say a column is not there: `unable to find column "x"` and `"x" not found` are Polars', the others ours
+_NOT_THERE = re.compile(r"\b(?:find|no) (?:column|attribute)s? [^;\n]*|.* not found")
+
+
 def lacking(exc: Exception, columns: Iterable[str]) -> str | None:
-    """The first of `columns` that an error says is missing. Polars lists the columns that are there too."""
-    text = re.sub(r"valid columns: \[[^\]]*\]", "", str(exc))
+    """The first of `columns` that an error says is missing. It may name others that are there (Polars lists the table's
+    and shows the formula or the query it was in), or a skim of the same name."""
+    text = "\n".join(_NOT_THERE.findall(str(exc)))
     return next((c for c in columns if re.search(rf"[\"']{re.escape(c)}[\"']", text)), None)
 
 

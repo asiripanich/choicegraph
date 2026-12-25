@@ -36,12 +36,33 @@ def test_a_derived_column_the_step_was_not_given_is_named_with_its_step_and_tabl
     assert cg._step_reads.left_out(pkg.steps[0], other) is other
 
 
-def test_a_column_that_an_error_says_is_there_is_not_the_one_the_step_lacks(tmp_path):
-    """Polars lists the columns of the frame it looked in, and another table can have one of the same name."""
+POLARS_ERRORS = {
+    "eager": lambda df, name: df.select(name),
+    "one column": lambda df, name: df[name],
+    "larger expression": lambda df, name: df.select(x=pl.col("young") & pl.col(name) & pl.col("trip_id")),
+    "lazy": lambda df, name: df.lazy().with_columns(x=pl.col("young")).select(name).collect(),
+}
+
+
+@pytest.mark.parametrize("ask", POLARS_ERRORS.values(), ids=POLARS_ERRORS)
+def test_a_column_that_a_polars_error_says_is_there_is_not_the_one_the_step_lacks(tmp_path, ask):
+    """Polars names the columns of the frame it looked in, those of the formula and those of the query, and another
+    table can have one of the same name."""
     cg = project(tmp_path, ["senior"])
-    with pytest.raises(pl.exceptions.ColumnNotFoundError, match="valid columns.*young") as e:
-        pl.DataFrame({"trip_id": [1], "young": [True]}).select("nobody")
-    assert cg._step_reads.left_out(cg.declarations.packages["p"].steps[0], e.value) is e.value
+    step = cg.declarations.packages["p"].steps[0]
+    frame = pl.DataFrame({"trip_id": [1], "young": [True]})
+    with pytest.raises(pl.exceptions.ColumnNotFoundError) as e:
+        ask(frame, "nobody")
+    assert cg._step_reads.left_out(step, e.value) is e.value
+    with pytest.raises(pl.exceptions.ColumnNotFoundError) as e:
+        ask(frame, "elder")
+    assert "persons.elder is a column the step is not given" in str(cg._step_reads.left_out(step, e.value))
+
+
+def test_a_skim_with_the_name_of_a_column_is_not_the_column_the_step_lacks(tmp_path):
+    cg = project(tmp_path, ["senior"])
+    lost = DataError("m0: data does not meet the spec:\n  od.young: no skim named 'young'")
+    assert cg._step_reads.left_out(cg.declarations.packages["p"].steps[0], lost) is lost
 
 
 def test_a_spec_reads_a_derived_column_of_a_linked_table_by_the_links_name(tmp_path):
