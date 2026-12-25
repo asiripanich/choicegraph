@@ -2,13 +2,13 @@
 in its matrices, and what it cost.
 
 `choicegraph compare` puts two runs' results side by side (core.compare), and a study draws the range of each result
-over many runs (core.study_results). Neither loads a model.
+over many runs (core.saved.study_ranges). Neither loads a model.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cached_property, lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -69,18 +69,11 @@ class Results:
     @cached_property
     def matrices(self) -> dict[tuple[str, str], float]:
         """The total of every matrix in the .omx files the packages wrote: (file, matrix) -> total."""
-        files = sorted((self.folder / "outputs").glob("*/*.omx"))
-        if not files:
-            return {}
-        import h5py
-
         out = {}
-        for path in files:
-            with h5py.File(path, "r") as f:
-                for name, data in f["data"].items():
-                    cells = data[()]
-                    total = float(cells.sum())  # several times faster than nansum, and a run has 100 of them
-                    out[(f"{path.parent.name}/{path.name}", name)] = np.nansum(cells) if np.isnan(total) else total
+        for path in sorted((self.folder / "outputs").glob("*/*.omx")):
+            of = path.stat()
+            totals = _matrix_totals(path, of.st_mtime_ns, of.st_size)
+            out.update({(f"{path.parent.name}/{path.name}", name): total for name, total in totals.items()})
         return out
 
     @cached_property
@@ -165,6 +158,21 @@ class Results:
         if matrices and self.matrices:
             out["trips in the matrices"] = sum(self.matrices.values())
         return out
+
+
+@lru_cache(maxsize=512)
+def _matrix_totals(path: Path, changed: int, size: int) -> dict[str, float]:
+    """The total of every matrix in an .omx file. It takes seconds to read those of a run, and one base stands beside many
+    runs, so they are remembered while the file is as it was: changed and size are its time and size."""
+    import h5py
+
+    out = {}
+    with h5py.File(path, "r") as f:
+        for name, data in f["data"].items():
+            cells = data[()]
+            total = float(cells.sum())  # several times faster than nansum, and a run has 100 of them
+            out[name] = float(np.nansum(cells)) if np.isnan(total) else total
+    return out
 
 
 def key_columns(summary: Summary | None, *tables: pl.DataFrame) -> list[str]:

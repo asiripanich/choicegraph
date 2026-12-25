@@ -614,7 +614,7 @@ class View:
                         new = maker.make(bound, at, j)
                         if s.table == driver.makes:  # each new row stands for its chooser at alternative j
                             cells = new.join(cells.rename({key: "__parent"}), on="__parent").drop("__parent")
-                    rows = summaries._rows(s, table(), skims, self.where, constants)[0]
+                    rows = summaries.counted_rows(s, table(), skims, self.where, constants)[0]
                     rows = rows.join(cells, on=key, how="inner")
                     if maker is not None:
                         maker.drop(new)
@@ -627,10 +627,11 @@ class View:
         def as_is(rows: pl.DataFrame) -> pl.DataFrame:
             return summaries.partial(s, rows, skims, self.where, constants)
 
-        # rows that earlier models decide and no model here is worked out for: as drawn, weighted by those models
+        # rows that earlier models decide and no model here is worked out for: as these, weighted by those models
         weighed = np.setdiff1d(np.concatenate([w[key].to_numpy() for _, w in factors] or [empty]), stood)
         if weighed.size:
-            rows = summaries._rows(s, table().filter(pl.col(key).is_in(weighed)), skims, self.where, constants)[0]
+            these = table().filter(pl.col(key).is_in(weighed))
+            rows, _ = summaries.counted_rows(s, these, skims, self.where, constants)
             rows = rows.with_columns(pl.lit(0, dtype=pl.Int64).alias("__cell"))
             part = self._part(None, [self._entries(rows, keys)], keys, weighted)
             if part is not None:

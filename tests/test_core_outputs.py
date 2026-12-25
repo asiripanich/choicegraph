@@ -14,6 +14,7 @@ from choicegraph.cli import main as cli
 from choicegraph.core.launch import RunRequest
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages.phases import BLOCKS
+from choicegraph.core.panels import kept
 from choicegraph.core.parallel import blocks
 from choicegraph.core.saved import runs
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -232,7 +233,8 @@ def test_a_run_in_blocks_that_keeps_its_results_only_has_no_state_either(tmp_pat
 
 
 def results_only(proj, *flags) -> tuple[dict, dict]:
-    """What is in outputs/ of a run that keeps its state, and of one that keeps its results only."""
+    """What is in outputs/ of a run that keeps its state, and of one that keeps its results only, but for the dashboard's
+    tables that the second leaves (core.panels.kept)."""
     args = ["run", str(proj), "--option", "households=100", "-q", "--no-compile", *flags]
     whole, lean = proj / "runs" / "whole", proj / "runs" / "lean"
     assert cli([*args, "--out", str(whole)]) == cli([*args, "--out", str(lean), "--option", "save.state=false"]) == 0
@@ -240,7 +242,10 @@ def results_only(proj, *flags) -> tuple[dict, dict]:
     assert not (lean / "state").exists()  # the city has no shadow prices
     said = runs.read(lean)
     assert said["status"] == "finished" and said["state"]["skim_versions"] == said["state"]["extra"] == []
-    return files_in(whole / "outputs"), files_in(lean / "outputs")
+    assert kept.left(lean) and not kept.left(whole)  # the dashboard's tables, which it can't work out later
+    results = files_in(lean / "outputs")
+    del results[kept.FILE]
+    return files_in(whole / "outputs"), results
 
 
 def files_in(folder) -> dict[str, bytes]:

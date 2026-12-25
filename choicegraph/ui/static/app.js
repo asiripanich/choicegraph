@@ -1,10 +1,11 @@
 // The choicegraph ui page. Everything it shows comes from the server's JSON; it keeps no model of the project.
 // Left: every step in the order it runs (rail.js). Right: the open step (step.js), as one table, with the bar of what
-// the project changes under it (changes.js). The Run and Results screens are in runs.js. The address says which screen
-// is open and what is picked on it, so that Back, Forward and a reload work.
+// the project changes under it (changes.js). The Run and Results screens are in runs.js, the Compare screen in
+// compare.js. The address says which screen is open and what is picked on it, so that Back, Forward and a reload work.
 import { html, render, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { ChangeBar } from "./changes.js";
 import { api, focusOn, GONE, labelOf, leave, plural, Stopped } from "./common.js";
+import { CompareScreen } from "./compare.js";
 import { ProblemCount } from "./problems.js";
 import { RunOrder } from "./rail.js";
 import { ResultsScreen, RunScreen } from "./runs.js";
@@ -12,18 +13,19 @@ import { StepPage } from "./step.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
-// #run, #results, #results/RUN, #results/RUN/OTHER, or a step: #package.step or #package.step|its file
+// #run, #results, #results/RUN, #compare?... (compare-state.js), or a step: #package.step or #package.step|its file
 function placeFromHash() {
+  if (/^#compare(\?|$)/.test(location.hash)) return { screen: "compare", hash: location.hash };
   let parts;
   try { parts = location.hash.slice(1).split("/").map(decodeURIComponent); } catch (e) { parts = [""]; }  // cut short
-  const [head, run, other] = parts;
+  const [head, run] = parts;
   if (head === "run") return { screen: "run" };
-  if (head === "results") return { screen: "results", picked: { run: run || "", other: other || "" } };
+  if (head === "results") return { screen: "results", picked: run || "" };
   const [id, file] = parts.join("/").split("|");
   return { screen: "models", id: id || null, file: file || null };
 }
 const stepAddress = (id, file) => encodeURIComponent(file ? `${id}|${file}` : id);
-const resultsAddress = ({ run, other }) => ["results", run, run && other].filter(Boolean).map(encodeURIComponent).join("/");
+const resultsAddress = (run) => ["results", run].filter(Boolean).map(encodeURIComponent).join("/");
 
 // what the bar says when nothing is changed: what can be edited in the open tab
 function idleWords(step, tab) {
@@ -65,7 +67,7 @@ function App() {
   };
 
   // ---- the address
-  const last = useRef({ models: "", run: "run", results: "results" });  // where each screen was
+  const last = useRef({ models: "", run: "run", results: "results", compare: "compare" });  // where each screen was
   const entry = useRef(history.state ? history.state.n : 0);  // the browser's entries are numbered, so that a Back can be refused
   const arrive = () => {
     const p = placeFromHash();
@@ -214,9 +216,10 @@ function App() {
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
     ${body}</div><//>`;
   if (place.screen === "results") return frame(html`<${ResultsScreen} open=${open} picked=${place.picked}
-    setPicked=${(p) => visit(resultsAddress(p), !place.picked.run)} />`);
+    setPicked=${(run) => visit(resultsAddress(run))} compare=${(to) => visit(to.slice(1))} />`);
+  if (place.screen === "compare") return frame(html`<${CompareScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature} />`);
   if (place.screen === "run") return frame(html`<${RunScreen} project=${project} order=${order} open=${open} form=${form} setForm=${setForm}
-    seeResults=${(run) => visit(resultsAddress({ run }))} />`);
+    seeResults=${(run) => visit(resultsAddress(run))} />`);
   const unread = project.error;
   return frame(html`<div class="cols">
       <${RunOrder} order=${order} current=${where.id} open=${open} stepEdit=${stepEdit} counts=${changes.counts} />
@@ -236,7 +239,7 @@ function Top({ project, problems, screen, setScreen, open, stopped }) {
   return html`<header class="top">
     <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span>
     <span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
-    <nav class="tabs" aria-label="Screens">${tab("models", "Models")}${tab("run", "Run")}${tab("results", "Results")}</nav>
+    <nav class="tabs" aria-label="Screens">${tab("models", "Models")}${tab("run", "Run")}${tab("results", "Results")}${tab("compare", "Compare")}</nav>
     <span class="right">${stopped ? null : project.error ? html`<span class="nofit">A file does not read</span>` :
       problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ Every step fits</span>`}</span>
   </header>`;

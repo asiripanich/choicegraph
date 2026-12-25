@@ -19,6 +19,7 @@ is a face on it, and nothing can be done only in the app.
     changes.py    what differs between two versions of a file, one number or entry at a time, and taking it back
     history.py    what the project changes in each step: undo one, revert a model or all, bring it back
     runner.py     starting, watching and stopping `choicegraph run` from the app (progress.jsonl, run.json)
-    results.py    one saved run (steps, summaries, what is stale), or two side by side as `choicegraph compare`
+    results.py    one saved run: its steps, its summaries, what is stale
+    dashboard.py  runs beside a base under filters: the numbers of core.dashboard, and the segments it saves
     static/       the page: plain ES modules and vendored Preact + htm, no build step
 """

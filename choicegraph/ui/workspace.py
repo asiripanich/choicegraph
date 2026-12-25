@@ -215,6 +215,12 @@ class Workspace:
             finally:
                 self._answering = False
 
+    @contextmanager
+    def writing(self) -> Iterator[None]:
+        """Held from reading a file to writing it, so two edits at once are both kept."""
+        with self._lock:
+            yield
+
     def _read(self, sig: str) -> _State:
         from ..core.lint.graph import describe
         from ..core.packages.runplan import step_id
@@ -1185,11 +1191,6 @@ class Workspace:
         from .results import run_view
 
         return run_view(self.root, name)
-
-    def compare(self, base: str, scenario: str, save: bool = False, anyway: bool = False) -> dict:
-        from .results import compare_view
-
-        return compare_view(self.root, base, scenario, save, anyway)
 
     def undo(self, args: dict) -> dict:
         """Take changes back: {items: [ids]}, {step: the changes of one step}, {all: true}; made_here: only those the

@@ -160,6 +160,8 @@ body[data-theme="dark"] { --cg-taken: #45c8e6; --cg-other: #e3b341; --cg-more: #
 .cg-chart .cg-i-line.cg-i-other { stroke: var(--cg-other); }
 .cg-chart .cg-i-line.cg-i-far { opacity: 0.45; }
 .cg-chart .cg-i-cross { fill: var(--color-background-primary); stroke: var(--color-foreground-primary); stroke-width: 2.5; }
+.cg-chart .cg-bar-all { fill: var(--color-foreground-muted); }
+.cg-chart .cg-hollow { fill: var(--color-background-primary); stroke: var(--cg-series-1); stroke-width: 2.5; }
 .cg-flow .cg-q-taken { fill: var(--cg-taken); }
 .cg-flow .cg-q-more { fill: var(--cg-more); }
 .cg-flow .cg-q-less { fill: var(--cg-less); }

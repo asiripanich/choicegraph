@@ -11,6 +11,15 @@ The first run after the update compiles the kernels once more.
 
 ### Studies and scenarios
 
+- **The Compare screen** of `choicegraph ui`: any number of saved runs beside a base, a chart for every model and every summary, with
+  the range over seeds. Filters on households, people, tours and trips, also by the county a zone is in or by what a model chose, narrow the
+  whole page, and need no new run. A study is one entry: each number with its range and the input that moves it most.
+- Segments: `segments.yaml` names parts of the population, such as `low_income: {households: income < 50000}`. The Compare screen saves its
+  filters there, `choicegraph compare --segment low_income` prints and writes the same tables, and `lint` checks the filters.
+- `choicegraph compare a,b,c` puts several runs in one table, and `choicegraph compare STUDY` a study's results with their ranges, with what
+  every model chose. `--models` does so for one run.
+- A run that keeps its results only (`save: {state: false}`), and each run of a study, works out these tables as it ends, for everyone and for each
+  segment, and keeps them in `outputs/panels.parquet`.
 - `choicegraph ui PROJECT` (experimental): the project in your browser. Each model is one table, a row for a term and a
   column for an option, with every number to edit in place. Tabs show its nests as a tree, availability and attributes, and a
   **Match by** strip says where the keys of a table of shares come from. Undo one change, revert a model or all of them. It

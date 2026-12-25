@@ -144,6 +144,23 @@ def stored(decl: Declarations, names: Names) -> Names:
     return out
 
 
+def to_load(decl: Declarations, wanted: Mapping[str, Iterable[str] | None]) -> dict[str, set[str] | None]:
+    """The tables, and the columns of each, to read from a saved run (`only` of `World.load`) for these columns of its
+    tables (None: every one): a derived column with all that it is worked out from, and a link path (person.home_zone_id) with
+    every table on its way."""
+    names: Names = set()
+    for table, columns in wanted.items():
+        for column in decl.entities[table].derived if columns is None else columns:
+            names |= read_by(decl, table, cexpr.parse(column, table))
+    out: dict[str, set[str] | None] = {table: None if columns is None else set() for table, columns in wanted.items()}
+    for table, name in sorted(stored(decl, names)):
+        if table in decl.entities:  # not a skim
+            have = out.setdefault(table, set())
+            if have is not None:
+                have.add(name)
+    return out
+
+
 def loops(decl: Declarations) -> list[str]:
     """The derived columns that are worked out from themselves, through other derived columns, link paths or the rows
     they count or sum: a line for each such round, though of rounds that share a column it may name only the first it

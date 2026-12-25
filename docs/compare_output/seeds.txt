@@ -1,0 +1,87 @@
+$ choicegraph compare dearer_seeds --base base_seeds --segment low_income_east_bay
+dearer_seeds beside base_seeds, for low_income_east_bay
+  households: income < 50000 and home_zone_id.county_id in [4, 5]
+  keeps 832 of 5,000 households, 1,725 of 13,074 persons, 1,102 of 8,628 vehicles, 276 of 2,120
+    escort_bundles, 2,308 of 18,842 tours, 5,844 of 47,272 trips, 93 of 773 joint_tour_participants
+
+                                   base_seeds  dearer_seeds              change              range
+vehicles                                1,102         1,102       -0.75 (-0.1%)     -0.2% to +0.1% ?
+escort_bundles                          275.8         275.8                   0     -0.5% to +0.5% ?
+tours                                   2,308         2,307      -0.75 (-0.03%)    -0.1% to +0.00% ?
+trips                                   5,844         5,818       -25.5 (-0.4%)     -0.6% to -0.2%
+person_tours                            2,364         2,364      -0.75 (-0.03%)    -0.1% to +0.00% ?
+person_trips                            5,984         5,959       -25.5 (-0.4%)     -0.6% to -0.2%
+total_vmt                              23,634        20,879     -2,755 (-11.7%)    -13.6% to -9.7%
+vmt_per_capita                           13.7          12.1       -1.6 (-11.7%)    -13.6% to -9.7%
+tours_per_household_count                2.84          2.84  -0.000901 (-0.03%)    -0.1% to +0.00% ?
+trips_per_household_count                7.19          7.16     -0.0306 (-0.4%)     -0.6% to -0.2%
+
+trip_mode_choice (share): 5,844 trips by trip_mode
+  AUTO                                  70.8%         68.1%            -2.7 pts   -2.9 to -2.6 pts
+    DRIVEALONEFREE                      37.5%         36.0%            -1.5 pts   -1.9 to -1.1 pts
+    SHARED2FREE                         18.0%         17.4%            -0.5 pts   -0.8 to -0.3 pts
+    SHARED3FREE                         15.2%         14.5%            -0.7 pts   -1.2 to -0.2 pts
+  NONMOTORIZED                          14.6%         15.9%            +1.3 pts   +1.0 to +1.6 pts
+    WALK                                12.9%         14.0%            +1.1 pts   +0.7 to +1.4 pts
+  TRANSIT                                9.3%         10.3%            +1.0 pts   +0.7 to +1.3 pts
+  RIDEHAIL                               5.3%          5.7%            +0.4 pts  +0.04 to +0.8 pts
+  and 14 alternatives that changed less
+
+tour_mode_choice (share): 2,211 tours by tour_mode
+  AUTO                                  75.7%         73.2%            -2.6 pts   -2.9 to -2.3 pts
+    DRIVEALONEFREE                      30.4%         29.4%            -0.9 pts   -1.1 to -0.7 pts
+    SHARED2FREE                         21.7%         21.0%            -0.7 pts   -1.0 to -0.4 pts
+    SHARED3FREE                         23.5%         22.5%            -1.0 pts   -1.2 to -0.7 pts
+  NONMOTORIZED                          10.2%         11.4%            +1.2 pts   +0.7 to +1.7 pts
+    WALK                                 8.3%          9.3%            +1.0 pts   +0.4 to +1.5 pts
+  TRANSIT                               10.7%         11.8%            +1.1 pts   +0.8 to +1.4 pts
+  RIDEHAIL                               3.4%          3.7%            +0.3 pts   -0.1 to +0.7 pts ?
+  and 14 alternatives that changed less
+
+trip_destination (share): 1,061 trips by distance
+  0 to 1                                21.2%         23.2%            +2.1 pts   +1.3 to +2.8 pts
+  1 to 2                                20.4%         22.2%            +1.8 pts   +1.3 to +2.3 pts
+  2 to 5                                34.7%         34.3%            -0.4 pts   -2.1 to +1.3 pts ?
+  5 to 10                               13.7%         11.9%            -1.8 pts   -2.6 to -1.1 pts
+  10 to 20                               8.4%          7.0%            -1.4 pts   -2.3 to -0.4 pts
+  20 to 50                               1.6%          1.4%            -0.3 pts   -0.4 to -0.2 pts
+  50 and more                            0.0%          0.0%                   0                  -
+
+non_mandatory_tour_destination (share): 1,079 tours by distance
+  0 to 1                                13.6%         14.7%            +1.1 pts   +0.7 to +1.5 pts
+  1 to 2                                24.2%         26.0%            +1.8 pts   +1.4 to +2.3 pts
+  2 to 5                                37.5%         37.5%           +0.04 pts   -0.7 to +0.7 pts ?
+  5 to 10                               13.1%         12.2%            -0.9 pts   -1.3 to -0.5 pts
+  10 to 20                               9.4%          7.9%            -1.5 pts   -1.8 to -1.2 pts
+  20 to 50                               2.3%          1.7%            -0.6 pts   -1.0 to -0.2 pts
+  50 and more                            0.0%          0.0%                   0                  -
+
+stop_frequency (share): 2,308 tours by stop_frequency
+  0out_0in                              65.7%         66.3%            +0.6 pts   +0.3 to +1.0 pts
+  0out_1in                              12.7%         12.5%            -0.2 pts   -0.3 to -0.1 pts
+  0out_2in                               3.1%          3.0%            -0.1 pts   -0.1 to 0.00 pts ?
+  1out_0in                               8.9%          8.8%            -0.2 pts  -0.3 to -0.03 pts
+  1out_1in                               3.4%          3.4%            -0.1 pts   -0.2 to +0.1 pts ?
+  1out_2in                               1.0%          0.9%           -0.04 pts   -0.1 to +0.1 pts ?
+  2out_0in                               1.4%          1.4%           +0.02 pts   -0.1 to +0.1 pts ?
+  2out_1in                               0.6%          0.6%            -0.1 pts  -0.1 to +0.01 pts ?
+  and 8 alternatives that changed less
+
+trip_by_income_category_major_mode (count): 5,844 trips by income_category, major_trip_mode
+  Low Income ($25k-$50k), HOV           981.5           952       -29.5 (-3.0%)     -4.1% to -1.9%
+  Low Income ($25k-$50k), Non-Mo…       353.5         382.5         +29 (+8.2%)    +5.6% to +10.8%
+  Low Income ($25k-$50k), SOV           1,188         1,138         -50 (-4.2%)     -5.9% to -2.5%
+  Low Income ($25k-$50k), Transit       249.2         273.8       +24.5 (+9.8%)    +4.4% to +15.3%
+  Very Low Income ($0-$25k), HOV        959.2           908       -51.2 (-5.3%)     -7.0% to -3.7%
+  Very Low Income ($0-$25k), Non…       499.2         542.2         +43 (+8.6%)    +5.7% to +11.5%
+  Very Low Income ($0-$25k), SOV        1,008         961.2       -46.2 (-4.6%)     -6.5% to -2.7%
+  Very Low Income ($0-$25k), Tra…         295         326.8      +31.8 (+10.8%)    +7.2% to +14.3%
+  and 2 rows that changed less
+
+changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
+means over 4 seeds; ? marks a change that may be chance: the range that holds it 95 times in 100 has
+  0 in it
+36 more tables changed, and 7 did not
+a segment does not reach these, so they are not here: trips in the matrices, roads, transit, time
+  and memory, taz_population_density_quintiles
+every table is in runs/dearer_seeds/compare/low_income_east_bay

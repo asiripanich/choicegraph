@@ -7,8 +7,9 @@ conf.py calls `build()`. It writes into docs/_generated/showcase/:
     workflow.html, loop.html, run-flow.html, choice-log.html and the rest  the diagrams in docs/_static/, as figures
 
 Output that needs a run of examples/mtc_region (its data and a download, about ten minutes) is
-kept in docs/mtc_loop_output/ and made again with docs/capture_mtc_loop.py. The pictures of the explain page are drawn from
-the answers kept there (docs/_explain_figures.py).
+kept in docs/mtc_loop_output/ and made again with docs/capture_mtc_loop.py. Pictures of numbers are drawn from the output
+that a page shows, so the two agree: explain from the answers kept there (docs/_explain_figures.py), scenarios and
+segments from docs/compare_output/ (docs/_compare_figures.py), studies from docs/study_output/ (docs/_study_figures.py).
 
 A diagram takes its colours from CSS variables set in docs/_static/showcase.css, so it
 follows furo's light and dark themes. A page takes one in with `{raw} html` and `:file:`,
@@ -21,7 +22,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-import _explain_figures  # beside this file, which conf.py has on the path
+import _compare_figures  # these are beside this file, which conf.py has on the path
+import _explain_figures
+import _study_figures
+from _svg import figure
 
 SPEC = "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models/auto_ownership.yaml"
 
@@ -36,6 +40,8 @@ def build(docs: Path, root: Path) -> None:
     shown = "$ choicegraph coefficients " + SPEC + " coef_asc\n" + done.stdout.replace(f"{root}/", "")
     (out / "coefficients.txt").write_text(shown.rstrip() + "\n")
     _explain_figures.draw(docs / "mtc_loop_output", out)
+    _compare_figures.draw(docs / "compare_output", out)
+    _study_figures.draw(docs / "study_output", out)
     for diagram in (
         "workflow",
         "loop",
@@ -68,6 +74,8 @@ def build(docs: Path, root: Path) -> None:
         "ui-flow",
         "ui-writes",
         "explain-questions",
+        "segment-reach",
+        "study-flow",
+        "study-shapes",
     ):
-        svg = (docs / "_static" / f"{diagram}.svg").read_text()
-        (out / f"{diagram}.html").write_text(f'<div class="cg-figure">\n{svg}</div>\n')
+        figure(out, diagram, (docs / "_static" / f"{diagram}.svg").read_text())

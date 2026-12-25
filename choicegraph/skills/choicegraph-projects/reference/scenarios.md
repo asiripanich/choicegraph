@@ -178,6 +178,47 @@ Households that either run [skipped](https://cg.amarin.dev/stable/models/spec.ht
 its summaries are worked out afresh, so a skipped household is not counted as a change. The trip matrices, the
 road volumes and the transit riders stay as the runs wrote them.
 
+### Several scenarios at once
+
+Give the runs with commas between them, and each has a column for its change. Dearer driving, faster trains and free transit, side by
+side:
+
+
+```console
+$ choicegraph compare dearer_driving,fast_transit,free_transit
+dearer_driving, fast_transit and free_transit beside base
+
+                              base  dearer_driving  fast_transit  free_transit
+trips in the matrices       35,456          +0.05%        +0.00%         +0.2%
+tours                       18,847          -0.04%        -0.04%         -0.2%
+trips                       47,328           -0.2%         -0.1%         -0.6%
+person_tours                19,286          -0.04%        -0.04%         -0.2%
+person_trips                48,411           -0.2%         -0.1%         -0.6%
+total_vmt                  237,899           -9.0%         -0.8%         -4.2%
+vmt_per_capita                18.2           -9.0%         -0.8%         -4.2%
+tours_per_household_count     3.86          -0.04%        -0.04%         -0.2%
+trips_per_household_count     9.68           -0.2%         -0.1%         -0.6%
+
+trip_mode_choice (share): 47,328 trips by trip_mode
+  AUTO                       73.3%        -2.0 pts      -0.5 pts      -3.1 pts
+    DRIVEALONEFREE           39.1%        -1.1 pts      -0.4 pts      -2.1 pts
+  NONMOTORIZED               12.6%        +1.0 pts     -0.03 pts      -0.9 pts
+    WALK                     11.3%        +0.8 pts     -0.03 pts      -0.7 pts
+  TRANSIT                     8.4%        +0.7 pts      +0.6 pts      +4.1 pts
+    WALK_HVY                  0.9%        +0.1 pts      +0.1 pts      +0.7 pts
+    WALK_LOC                  4.1%        +0.3 pts      +0.3 pts      +1.8 pts
+  RIDEHAIL                    5.8%        +0.4 pts     -0.04 pts      -0.1 pts
+  and 16 alternatives that changed less
+```
+
+The other models and summaries follow. A `(share)` changes in points: from 12% to 13% is `+1.0 pts`. The models are here too, with every alternative in
+`runs/<scenario>/compare/models/<model>.csv` beside the files above. Households that any of the runs skipped are left out of all of
+them. A run that can't stand beside the base is named with the reason, and the command then ends with 1. `--models` prints one run this way,
+with what every model chose.
+
+`--segment low_income` compares the runs for a part of the population: see [Segments](segments.md). The
+[Compare screen](https://cg.amarin.dev/stable/ui.html#compare) of the browser app draws the same numbers.
+
 ## Is the change real, or chance?
 
 One run is one set of random draws. A small change, such as walking up 0.1%, may be only those draws. Run the base
