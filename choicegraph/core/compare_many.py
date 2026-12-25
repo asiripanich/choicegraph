@@ -27,7 +27,7 @@ from .compare import FOLDER, Comparison, clear, read_region, together, totals
 from .dashboard.board import SEEDS, STUDY, Beside, Board, View, written
 from .dashboard.rows import Column, Shown
 from .saved import runs
-from .saved.beside import side_by_side
+from .saved.beside import OtherPeople, side_by_side
 from .saved.results import Results, value_shown
 from .settings import extends, segments
 from .settings.segments import Segment
@@ -53,7 +53,7 @@ def compare_many(
     over = names if anyway is True else anyway or ()
     view = board.look(base, names, asked.filters if asked else {}, over)
     if not view.beside:
-        why = {**view.said["refused"], **view.said["cannot"]}
+        why = {**{n: str(OtherPeople(w)) for n, w in view.said["refused"].items()}, **view.said["cannot"]}
         raise SpecError(next(iter(why.values())) if len(why) == 1 else _each(why))
     out_of_reach = [s.panel.name for s in view.shown if asked and not _narrowed(view, s)]
     each = {name: _tables(view, name, b, asked, out_of_reach) for name, b in view.beside.items() if b.run.kind != STUDY}

@@ -198,6 +198,8 @@ def cmd_compare(args) -> int:
     if args.segment is not None or ("," in args.run and not Path(args.run).exists()):
         return _compare_many(args)
     scenario = runs.resolve_run(args.run, args.project)
+    if study_runs.is_study(scenario):  # several columns, with the ranges of its draws
+        return _compare_many(args)
     base = runs.resolve_run(args.base, args.project) if args.base else _own_base(scenario)
     result = compare.compare(scenario, base, anyway=args.anyway)
     folder = result.write(scenario / compare.FOLDER)

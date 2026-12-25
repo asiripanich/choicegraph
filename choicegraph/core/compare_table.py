@@ -1,8 +1,12 @@
 """What `choicegraph compare` prints of several runs, or of a segment: a column for the base, and one for each run's change.
 
 First the totals, then the models and summaries of which most rows changed, each with the rows that changed most. A change
-is in percent of the base, and that of a share in points (pts): from 12% to 13% is +1.0 pts. Over seeds, and beside a
-study, a ? marks a change that may be chance. One run alone has its own value and the range of its change too.
+is in percent of the base, and that of a share in points (pts): from 12% to 13% is +1.0 pts. Over seeds a ? marks a change
+that may be chance. One run alone has its own value and the range of its change too.
+
+The runs of a study have the same households and random draws, so its ranges say how far its inputs can move a number, and
+nothing of chance. Its project as it is has the range alone, and the input that moves it most; beside a scenario's change a ?
+says that it goes up in some draws and down in others.
 """
 
 from __future__ import annotations
@@ -49,13 +53,25 @@ def lines(found: Compared) -> list[str]:
         if len(columns) > ACROSS:
             last = f"s {first + 1} to {first + len(some)}" if len(some) > 1 else f" {first + 1}"
             out.append(f"run{last} of {len(columns)}")
-        out += _one(body, said["base"], some[0]) if len(columns) == 1 else _several(body, said["base"], some)
+        own = {c["name"]: f"{c['name']}: the project as it is" for c in said["columns"] if _as_it_is(c)}
+        alone = len(columns) == 1 and not own
+        out += _one(body, said["base"], some[0]) if alone else _several(body, said["base"], some, own)
     return [*out, "", *_foot(found, chosen, rest)]
 
 
 # --------------------------------------------------------------------------- what is chosen
+def _as_it_is(column: Mapping) -> bool:
+    """Whether a column is the project of a study as it is, which has a range and mostly no change."""
+    return column["kind"] == STUDY and column["scenario"] is None
+
+
 def _changes(row: Mapping, names: Collection[str]) -> list[float]:
-    return [abs(c["change"]) for n, c in row["changes"].items() if n in names and c["change"] is not None]
+    return [_size(c) for n, c in row["changes"].items() if n in names and c["change"] is not None]
+
+
+def _size(c: Mapping) -> float:
+    """How far a number moves: its change, or how far its range goes where there is none."""
+    return abs(c["change"]) or max(abs(c["low"] or 0), abs(c["high"] or 0))
 
 
 def _moved(panel: Mapping, names: Collection[str]) -> float:
@@ -65,7 +81,7 @@ def _moved(panel: Mapping, names: Collection[str]) -> float:
     for row in panel["alternatives"]:
         for name, c in row["changes"].items():
             if name in each:
-                each[name] += abs(c["change"] or 0)
+                each[name] += 0 if c["change"] is None else _size(c)
     return max(each.values(), default=0.0) / (whole or 1.0) / 2 * (panel["rows"] or FEW)  # Python does not say how many
 
 
@@ -73,13 +89,6 @@ def _like(found: Compared) -> list[str]:
     """The columns that say what changed: not those of other people, which differ in everything, unless there is no other."""
     all_ = [(c["name"], found.view.beside[c["run"]].anyway) for c in found.view.said["columns"]]
     return [name for name, other in all_ if not other] or [name for name, _ in all_]
-
-
-def _numbered(panel: Mapping) -> bool:
-    """Whether a Python summary's rows go by a number, as those by zone do: too many, or too small, to name one."""
-    return panel["kind"] == "python" and all(
-        len(r["key"]) == 1 and isinstance(r["key"][0], int) for r in panel["alternatives"]
-    )
 
 
 def _choose(found: Compared) -> tuple[list[dict], dict[str, list[str]]]:
@@ -101,7 +110,7 @@ def _choose(found: Compared) -> tuple[list[dict], dict[str, list[str]]]:
             rest["nobody"].append(panel["name"])
         elif not any(any(_changes(row, row["changes"])) for row in rows):
             rest["same"].append(panel["name"])
-        elif panel["more"] or len(rows) > MANY or _numbered(panel):
+        elif panel["more"] or len(rows) > MANY or panel["by_zone"]:
             rest["more"].append(panel["name"])
         elif panel["by"] and what in told:
             rest["more"].append(panel["name"])  # a summary that counts what a model's table has already
@@ -187,19 +196,30 @@ def _panel(panel: Mapping, like: Collection[str]) -> Iterator[_Line]:
 
 
 # --------------------------------------------------------------------------- the columns
-def _several(body: Sequence[_Line], base: str, runs: Sequence[str]) -> list[str]:
-    """The base, and each run's change."""
-    marks = any(_mark(line, name) == " ?" for line in body if line.row for name in runs)
+def _several(body: Sequence[_Line], base: str, runs: Sequence[str], own: Mapping[str, str]) -> list[str]:
+    """The base, and each run's change. own: the projects of studies as they are, which have a range and what moves it most, and
+    what each is called."""
+    marks = any(_mark(line, name) == " ?" for line in body if line.row for name in runs if name not in own)
     most = NAMES[len(runs)]
+
+    def cells(line: _Line, name: str) -> list[str]:
+        if name in own:
+            return [_range(line, name), line.row["changes"].get(name, {}).get("moved_by") or "-"]
+        return [_change(line, name) + (_mark(line, name) if marks else "")]
+
+    names = [_folded(base, most)]
+    for name in runs:
+        names += (
+            [_folded(own[name], most), ["moved most by"]]
+            if name in own
+            else [[x + "  " * marks for x in _folded(name, most)]]
+        )
     table = [
-        [_value(line.row["values"][BASE_SIDE], line.share)]
-        + [_change(line, name) + (_mark(line, name) if marks else "") for name in runs]
+        [_value(line.row["values"][BASE_SIDE], line.share), *(c for name in runs for c in cells(line, name))]
         for line in body
         if line.row
     ]
-    return _laid_out(
-        body, [_folded(base, most), *([x + "  " * marks for x in _folded(name, most)] for name in runs)], table
-    )
+    return _laid_out(body, names, table)
 
 
 def _one(body: Sequence[_Line], base: str, name: str) -> list[str]:
@@ -345,8 +365,13 @@ def _foot(found: Compared, chosen: Sequence[Mapping], rest: Mapping[str, Sequenc
         )
     elif many:
         out.append(f"means over {max(many)} seeds; {seeds.FEWEST} or more tell which changes may be chance")
-    if any(kind == STUDY for kind, _ in kinds.values()):
-        out.append("of a study, ? marks a change whose range over its draws (5th to 95th percentile) has 0 in it")
+    for held, runs in _studies(said["columns"]).items():
+        out.append(
+            f"the range of {_and(runs)} is that of {held}: how far the inputs can move a number, and not chance, as all its "
+            "runs have the same households and random draws"
+        )
+    if any(c["kind"] == STUDY and not _as_it_is(c) for c in said["columns"]):
+        out.append("beside a scenario of a study, ? marks a change that goes up in some draws and down in others")
     if any(kind != STUDY and n == 1 for kind, n in kinds.values()):
         out.append("one seed each, so a small change may be chance: run them with --seeds 4 to see which are")
     if any(p["few"] for p in chosen):
@@ -366,6 +391,15 @@ def _foot(found: Compared, chosen: Sequence[Mapping], rest: Mapping[str, Sequenc
     if found.folders:
         out.append(f"every table is in {_places(found)}")
     return [line for text in out for line in _wrapped(text)]
+
+
+def _studies(columns: Sequence[Mapping]) -> dict[str, list[str]]:
+    """What the ranges hold -> the studies whose ranges do: all 8 runs, or 9 in 10 of its 100."""
+    out: dict[str, list[str]] = {}
+    for c in columns:
+        if c["kind"] == STUDY and c["range"] and c["run"] not in out.setdefault(c["range"], []):
+            out[c["range"]].append(c["run"])
+    return out
 
 
 def _places(found: Compared) -> str:

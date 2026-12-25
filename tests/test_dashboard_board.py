@@ -4,6 +4,7 @@ import json
 import math
 import shutil
 import threading
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,6 +12,7 @@ import polars as pl
 import pytest
 
 from choicegraph.core.dashboard import board as boards
+from choicegraph.core.dashboard.about import About
 from choicegraph.core.dashboard.board import Board
 from choicegraph.core.dashboard.rows import MOST, Column, Shown, keys_for, made
 from choicegraph.core.panels.index import Table
@@ -88,6 +90,10 @@ def test_heads_are_figures_and_not_the_rows_of_a_level(two_runs):
     assert each["narrowed"] and each["not_narrowed_by"] == []
     # one that reads a table itself is everyone's, and says so
     assert not panel(view, "oldest")["narrowed"] and panel(view, "oldest")["not_narrowed_by"] == ["persons"]
+    # one that divides says of what it is, whether that is enough, and which filters reach only what it divides
+    assert (each["table"], each["rows"], each["few"], each["divided_by"]["not_narrowed_by"]) == ("tours", of, True, [])
+    mornings = Board(two_runs).view("base", ["short_walks"], {"persons": "age > 30", "tours": "period == 'AM'"})
+    assert panel(mornings, "tours_each")["divided_by"] == {"table": "persons", "not_narrowed_by": ["tours"]}
     # nor does a filter on persons reach the households
     assert panel(view, "cars")["not_narrowed_by"] == ["persons"]
 
@@ -257,7 +263,7 @@ def test_seeds_are_paired_one_with_one(city):
     assert row["changes"]["short_walks"]["low"] is None
     assert view["warned"]["less"].startswith("only seeds 42, 43, 44 are in both many and less")
     assert view["warned"]["short_walks"].startswith("only seed 42 is in both")
-    assert [(c["kind"], c["n"]) for c in view["columns"]] == [("seeds", 3), ("run", 1)]
+    assert [(c["kind"], c["n"], c["range"]) for c in view["columns"]] == [("seeds", 3, "its 3 seeds"), ("run", 1, None)]
 
 
 def test_a_base_of_one_run_beside_several_seeds(city):
@@ -315,7 +321,7 @@ def test_a_study_stands_in_a_column_for_its_project_and_for_each_scenario(city, 
     ]
     sides = [
         Side("how_sure", None, 2, was, ranges[0], "2 draws are few"),
-        Side("how_sure: short", "short", 2, now, ranges[1]),
+        Side("how_sure: short", "short", 100, now, ranges[1]),
     ]
     asked = []
 
@@ -331,7 +337,7 @@ def test_a_study_stands_in_a_column_for_its_project_and_for_each_scenario(city, 
     json.dumps(view, allow_nan=False)
     assert [(c["name"], c["run"], c["scenario"], c["n"]) for c in view["columns"]] == [
         ("how_sure", "how_sure", None, 2),
-        ("how_sure: short", "how_sure", "short", 2),
+        ("how_sure: short", "how_sure", "short", 100),
         ("short_walks", "short_walks", "short_walks", 1),
     ]
     a, b = (shares(tours(runs / name), "mode").get("walk", 0) for name in ("base", "short_walks"))
@@ -347,25 +353,52 @@ def test_a_study_stands_in_a_column_for_its_project_and_for_each_scenario(city, 
     nests = rows(view, "tour_mode", "groups")
     assert nests["auto"]["changes"]["how_sure: short"]["moved_by"] == "fares"
     assert nests["walk"]["changes"]["how_sure: short"]["low"] == -0.4  # in no nest, so its own range is the group's
+    assert [c["range"] for c in view["columns"]] == ["all 2 runs", "9 in 10 of its 100 runs", None]
     assert view["warned"]["how_sure"] == "2 draws are few"
     assert board.view("base", ["how_sure"], LOW)["cannot"] == {"how_sure": "how_sure has no tables for these filters"}
     assert asked[0] == (runs / "how_sure", {}) and {r["kind"] for r in board.runs()} == {"run", "study"}
-    with pytest.raises(SpecError, match="how_sure is a study, which can't be the base"):
-        board.view("how_sure", ["base"])
+
+
+def test_a_study_has_a_base_of_its_own(city, monkeypatch):
+    """Its first run is the project as it is, and keeps its tables, so a project with nothing but a study can be looked at."""
+    folder = study_of(city)
+    shutil.rmtree(city / "runs" / "base")
+    monkeypatch.setattr(
+        boards,
+        "studies",
+        SimpleNamespace(
+            sides=lambda f, asked: [Side("how_sure", None, 2, tables_of(folder / "runs" / "base_000", asked))]
+        ),
+    )
+    board = Board(city)
+    assert [(r["name"], r["study"], r["kind"]) for r in board.runs()] == [
+        ("how_sure", None, "study"),
+        ("how_sure/base_000", "how_sure", "run"),
+        ("short_walks", None, "run"),
+    ]
+    view = board.view("how_sure/base_000", ["how_sure", "short_walks"], LOW)
+    assert [c["name"] for c in view["columns"]] == ["how_sure", "short_walks"]
+    assert view["command"].startswith("choicegraph compare how_sure,short_walks --base how_sure/base_000")
+    with pytest.raises(
+        SpecError, match="how_sure is a study, which can't be the base: .*how_sure/base_000, its run of"
+    ):
+        board.view("how_sure", ["short_walks"])
+    shutil.rmtree(folder / "runs" / "base_000" / "state" / "world")  # a study that kept no tables has no base to give
+    assert [r["name"] for r in Board(city).runs()] == ["how_sure", "short_walks"]
 
 
 # --------------------------------------------------------------------------- the rows of a panel, from hand-made frames
-def _shown(summary: Summary, base: list, columns: list, decl: object, **panel: object) -> Shown:
+def _shown(summary: Summary, base: list, columns: list, about: About, **panel: object) -> Shown:
     p = Panel(summary.name, "travel", summary, **panel)  # type: ignore[arg-type]
     tables = [*base, *(t for c in columns for pair in c.pairs for t in pair if t is not None)]
-    return Shown(p, decl, keys_for(p, tables), base, columns)  # type: ignore[arg-type]
+    return Shown(p, about, keys_for(p, tables), base, columns)
 
 
 @pytest.fixture(scope="module")
-def decl(two_runs):
+def about(two_runs):
     from choicegraph.core.project import Project
 
-    return Project.load(two_runs / "runs" / "base").declarations
+    return About.of(Project.load(two_runs / "runs" / "base").declarations)
 
 
 def _counts(keys: dict, count: list) -> Table:
@@ -373,9 +406,9 @@ def _counts(keys: dict, count: list) -> Table:
     return Table(pl.DataFrame({**keys, "count": count, "share": [c / total if total else None for c in count]}), total)
 
 
-def test_the_labels_of_codes_bins_and_values_that_are_no_text(decl):
+def test_the_labels_of_codes_bins_and_values_that_are_no_text(about):
     def labels(summary: Summary, frame: Table) -> list[str]:
-        found = made(_shown(summary, [frame], [], decl))
+        found = made(_shown(summary, [frame], [], about))
         return [a["label"] for a in found["alternatives"]]
 
     cars = Summary("cars", "share_of", table="households", share_of="cars")
@@ -391,31 +424,31 @@ def test_the_labels_of_codes_bins_and_values_that_are_no_text(decl):
     bins = Summary("ages", "bins", table="persons", value="age", bins=(0.0, 2.5, 5.0, inf), by=("worker",))
     frame = _counts({"worker": [True, True, False], "lo": [5.0, 0.0, 2.5], "hi": [inf, 2.5, 5.0]}, [1.0, 2.0, 1.0])
     assert labels(bins, frame) == ["no, 2.5 to 5", "yes, 0 to 2.5", "yes, 5 and more"]
-    json.dumps(made(_shown(bins, [frame], [], decl)), allow_nan=False)
+    json.dumps(made(_shown(bins, [frame], [], about)), allow_nan=False)
 
 
-def test_a_row_that_a_run_lacks_is_zero_for_a_count_and_empty_for_a_mean(decl):
+def test_a_row_that_a_run_lacks_is_zero_for_a_count_and_empty_for_a_mean(about):
     modes = Summary("modes", "share_of", table="tours", share_of="period")
     beside = Column("b", [(_counts({"period": ["AM"]}, [4.0]), _counts({"period": ["AM", "IP"]}, [1.0, 3.0]))])
-    found = made(_shown(modes, [beside.pairs[0][0]], [beside], decl))
+    found = made(_shown(modes, [beside.pairs[0][0]], [beside], about))
     late = found["alternatives"][1]
     assert late["values"] == {"": 0, "b": 0.75} and late["changes"]["b"]["change"] == 0.75
     ages = Summary("ages", "stat", table="persons", stat="mean", value="age", by=("worker",))
     one, two = (
         Table(pl.DataFrame({"worker": w, "mean": m}), 5) for w, m in (([True], [40.0]), ([True, False], [41.0, 9.0]))
     )
-    found = made(_shown(ages, [one], [Column("b", [(one, two)])], decl))
+    found = made(_shown(ages, [one], [Column("b", [(one, two)])], about))
     assert [a["changes"]["b"]["change"] for a in found["alternatives"]] == [None, 1.0]
     assert found["alternatives"][0]["values"] == {"": None, "b": 9.0}
 
 
-def test_no_values_and_not_a_number_are_none(decl):
+def test_no_values_and_not_a_number_are_none(about):
     ages = Summary("ages", "stat", table="persons", stat="mean", value="age", by=("worker",))
     odd = Table(
         pl.DataFrame({"worker": [True, False], "mean": [float("nan"), None]}, schema_overrides={"mean": pl.Float64}), 2
     )
     well = Table(pl.DataFrame({"worker": [True, False], "mean": [1.0, float("inf")]}), 2)
-    found = made(_shown(ages, [odd], [Column("b", [(odd, well)])], decl))
+    found = made(_shown(ages, [odd], [Column("b", [(odd, well)])], about))
     assert [a["values"] for a in found["alternatives"]] == [{"": None, "b": None}, {"": None, "b": 1.0}]
     assert all(
         a["changes"]["b"] == {"change": None, "low": None, "high": None, "clear": False, "moved_by": None}
@@ -423,7 +456,7 @@ def test_no_values_and_not_a_number_are_none(decl):
     )
 
 
-def test_the_most_changed_of_many_rows_are_given_and_the_biggest_clear_change(decl):
+def test_the_most_changed_of_many_rows_are_given_and_the_biggest_clear_change(about):
     zones = Summary("by_zone", "stat", table="tours", stat="count", by=("dest_zone",))
     n = 100
     base = [Table(pl.DataFrame({"dest_zone": range(n), "count": [10.0] * n}), 1000) for _ in range(3)]
@@ -435,7 +468,7 @@ def test_the_most_changed_of_many_rows_are_given_and_the_biggest_clear_change(de
         return Table(pl.DataFrame({"dest_zone": range(n), "count": now}), 1000)
 
     column = Column("b", [(b, seed(k)) for k, b in enumerate(base)])
-    found = made(_shown(zones, base, [column], decl))
+    found = made(_shown(zones, base, [column], about))
     assert len(found["alternatives"]) == MOST and found["more"] == n - MOST
     assert {"7", "9"} <= {a["label"] for a in found["alternatives"]}
     assert not {a["label"] for a in found["alternatives"]} & {"0", "5"} and found["biggest"]["b"]["label"] == "7"
@@ -444,11 +477,50 @@ def test_the_most_changed_of_many_rows_are_given_and_the_biggest_clear_change(de
     assert nine["changes"]["b"]["change"] == pytest.approx(30) and not nine["changes"]["b"]["clear"]
 
 
-def test_several_groups_of_shares_are_added_up_by_nest_in_each(decl):
+def test_the_biggest_change_may_be_of_a_nest_and_need_not_be_clear(about):
+    modes = Summary("modes", "share_of", table="tours", share_of="mode")
+    was, now = (_counts({"mode": ["bus", "train", "walk"]}, count) for count in ([1.0, 1.0, 8.0], [2.0, 3.0, 5.0]))
+    nests = {"bus": "pt", "train": "pt"}
+    found = made(_shown(modes, [was], [Column("b", [(was, now)])], about, step="mode", groups=nests))
+    assert found["biggest"]["b"] == {
+        "key": ["pt"],
+        "label": "pt",
+        "change": pytest.approx(0.3),
+        "clear": False,
+        "nest": True,
+    }
+    # a swap inside a nest is one too; and a clear change comes before a larger one that may be chance
+    swap = _counts({"mode": ["bus", "train", "walk"]}, [2.0, 0.0, 8.0])
+    found = made(_shown(modes, [was], [Column("b", [(was, swap)])], about, step="mode", groups=nests))
+    assert found["biggest"]["b"]["label"] == "bus" and not found["biggest"]["b"]["nest"]
+    ranges = pl.DataFrame({"mode": ["walk", "train"], "low": [-0.4, 0.1], "high": [0.1, 0.3], "moved_by": ["x", "y"]})
+    found = made(_shown(modes, [was], [Column("b", [(was, now)], ranges, None, True)], about))
+    assert found["biggest"]["b"]["label"] == "train" and found["biggest"]["b"]["clear"]
+    same = made(_shown(modes, [was], [Column("b", [(was, was)])], about))
+    assert same["biggest"] == {}
+
+
+def test_what_the_rows_of_a_panel_are(about):
+    """Zones, and those who have none; whole things; hours of the day, or not."""
+    zones = Summary("zones", "stat", table="tours", stat="count", by=("dest_zone",))
+    found = made(_shown(zones, [Table(pl.DataFrame({"dest_zone": [3, -1], "count": [2, 1]}), 3)], [], about))
+    assert found["by_zone"] and found["whole"] and [a["label"] for a in found["alternatives"]] == ["no work zone", "3"]
+    ranks = Summary("deciles", "python", function="steps.deciles")
+    for n, many in ((10, False), (30, True)):  # a few rows by number may be the size of a household
+        table = Table(pl.DataFrame({"rank": range(n), "miles": [0.5] * n}), None)
+        assert made(_shown(ranks, [table], [], about))["by_zone"] is many
+    hours = Summary("hours", "share_of", table="tours", share_of="depart", by=("mode",))
+    frame = _counts({"mode": ["bus", "bus"], "depart": [7, 24]}, [1.0, 3.0])
+    assert made(_shown(hours, [frame], [], about))["clock"] == []  # no schedule says what its periods are
+    found = made(_shown(hours, [frame], [], replace(about, clock=True)))
+    assert found["clock"] == [1] and not found["by_zone"] and not found["whole"]  # a share
+
+
+def test_several_groups_of_shares_are_added_up_by_nest_in_each(about):
     summary = Summary("mode", "share_of", table="tours", share_of="mode", by=("purpose",))
     frame = _counts(
         {"purpose": ["shop", "work", "work", "work"], "mode": ["bus", "bus", "train", "walk"]}, [1.0, 2.0, 3.0, 4.0]
     )
-    found = made(_shown(summary, [frame], [], decl, step="mode", groups={"bus": "pt", "train": "pt"}))
+    found = made(_shown(summary, [frame], [], about, step="mode", groups={"bus": "pt", "train": "pt"}))
     groups = {g["label"]: g["values"][""] for g in found["groups"]}
     assert groups == pytest.approx({"shop, pt": 0.1, "work, pt": 0.5, "work, walk": 0.4})

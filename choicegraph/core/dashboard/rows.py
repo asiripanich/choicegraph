@@ -4,11 +4,13 @@
      "values": {"": 0.12, "dearer_driving": 0.13},                      # "" is the base, as a run may be called base
      "changes": {"dearer_driving": {"change": 0.01, "low": 0.008, "high": 0.012, "clear": true, "moved_by": null}}}
 
-A row is an alternative of a model, a bin, or a group of one of the project's summaries. Its value is the panel's one
+A row is an alternative of a model, a bin, or a group of one of the project's summaries; a model with nests has a row for
+each of these too (`groups`). Its value is the panel's one
 value to show (core.saved.results.value_shown: a share where there is one), its change that value less the base's. Runs
 of several seeds are paired seed by seed: the change is the mean of the pairs' changes, and low and high the range it
 lies in 95 times in 100 (core.saved.seeds). Beside a study they are the range of its draws. A change is clear when its
-range leaves out zero and it is not zero itself.
+range leaves out zero and it is not zero itself. The biggest change of a column is its largest clear one, of a nest or of an
+alternative, and where none is clear the largest of any.
 
 As in `choicegraph compare`, a row that a run lacks counts 0 where the value is a count, a sum or a share, and has no value
 where it is a mean or a Python summary's. A share of nobody has no value either: a filter may keep nobody.
@@ -20,21 +22,23 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
+from typing import Any
 
 import numpy as np
 import polars as pl
 
 from ...data import key_text
-from ..packages.decl import Declarations
 from ..panels.index import Table
 from ..panels.panels import Panel
 from ..saved import seeds
 from ..saved.results import ZERO_WHEN_MISSING, key_columns, value_shown
+from .about import About
 
 Number = float | None
 BASE_SIDE = ""  # what a row's values call the base
 MOST = 60  # rows of one panel that are given: a table by zone has a thousand
 FEW = 500  # a change of fewer rows than this may well be chance: the screen fades it
+NO_ZONE = -1  # what stands in a column of zones for a row that has none
 SAME = 1e-9  # a difference this small beside the numbers themselves is the rounding of a sum
 
 
@@ -54,7 +58,7 @@ class Shown:
     """A panel and the tables that stand in it."""
 
     panel: Panel
-    decl: Declarations
+    about: About
     keys: list[str]  # the columns that name its rows; []: it is one number, or nothing names its rows
     base: list[Table]  # the base's, one for each seed; []: the base has no such panel
     columns: list[Column]
@@ -113,7 +117,14 @@ def keys_for(panel: Panel, tables: Sequence[Table], whole: pl.DataFrame | None =
 
 
 def made(shown: Shown) -> dict | str:
-    """The panel's rows: {value, alternatives, more, groups, biggest, one}, or why it has none. one: it is one number."""
+    """The panel's rows, or why it has none:
+
+    value, whole      the value shown, and whether it counts whole things: a count, or a sum of whole numbers
+    alternatives      the rows, at most MOST of them, and `more`, the number of the others
+    groups            those of a model's nests
+    biggest           column -> its biggest change: {key, label, change, clear, nest: whether it is one of `groups`}
+    by_zone, clock    what the rows are (core.dashboard.about)
+    one               whether it is one number"""
     panel, keys, base, columns = shown.panel, shown.keys, shown.base, shown.columns
     s, tables = panel.summary, shown.tables
     values = [c for c in tables[0].frame.columns if c not in keys and tables[0].frame[c].dtype.is_numeric()]
@@ -124,34 +135,48 @@ def made(shown: Shown) -> dict | str:
     for t in tables:
         grid.add(t)
     rows = grid.sorted()
-    named = _names(shown.decl, panel, keys)
+    named = _names(shown.about, panel, keys)
 
     def label(at: tuple) -> str:
         return _label(named, keys, s.kind == "bins", at)
 
     own = _mean(grid.lines(base)) if base else np.full(len(rows), np.nan)
     each = [_numbers(c, grid, keys) for c in columns]
-    out = {"value": value, "groups": [], "biggest": {}, "one": not keys and len(rows) == 1}
-    nests = [panel.groups.get(at[-1], at[-1]) for at in rows] if panel.groups and keys else None
     first = _first(own, each)
-    out["alternatives"] = [
-        {**_row(k, rows[k], label(rows[k]), own, each), **({"group": _plain(nests[k])} if nests is not None else {})}
-        for k in first
-    ]
-    out["more"] = len(rows) - len(first)
-    out["biggest"] = {
-        n.name: {
-            "key": [_plain(k) for k in rows[big]],
-            "label": label(rows[big]),
-            "change": float(n.change[big]),
-            "clear": True,
-        }
-        for n in each
-        if n.change is not None and (big := _biggest(n)) is not None
+    nests = [panel.groups.get(at[-1], at[-1]) for at in rows] if panel.groups and keys else None
+    out: dict[str, Any] = {
+        "value": value,
+        "whole": value == "count" or (value == "sum" and grid.whole),
+        "alternatives": [
+            {
+                **_row(k, rows[k], label(rows[k]), own, each),
+                **({"group": _plain(nests[k])} if nests is not None else {}),
+            }
+            for k in first
+        ],
+        "more": len(rows) - len(first),
+        "groups": [],
+        "by_zone": shown.about.by_zone(panel, keys, rows),
+        "clock": shown.about.clocks(keys),
+        "one": not keys and len(rows) == 1,
     }
     if nests is not None:
         out["groups"] = _groups(panel, {at: label(at) for at in rows}, nests, grid, base, columns)
+    out["biggest"] = {n.name: big for n in each if (big := _biggest_of(out["groups"], out["alternatives"], n.name))}
     return out
+
+
+def _biggest_of(nests: Sequence[dict], rows: Sequence[dict], column: str) -> dict | None:
+    """The biggest change of a column among the rows as JSON has them: a clear one before any other, and of a nest and its
+    only alternative the nest."""
+    best = None
+    for row, nest in [*((row, True) for row in nests), *((row, False) for row in rows)]:
+        c = row["changes"].get(column)
+        if not c or not c["change"]:
+            continue
+        if best is None or (c["clear"], abs(c["change"])) > (best["clear"], abs(best["change"]) * (1 + SAME)):
+            best = {"key": row["key"], "label": row["label"], "change": c["change"], "clear": c["clear"], "nest": nest}
+    return best
 
 
 # --------------------------------------------------------------------------- the numbers
@@ -164,6 +189,7 @@ class _Grid:
         self._read: dict[int, tuple[list[tuple], np.ndarray, float]] = {}
         self._at: dict[tuple, int] = {}
         self._several = False  # rows that nothing names, matched by their order
+        self.whole = True  # whether every number is a whole one
 
     def add(self, table: Table) -> None:
         frame = table.frame
@@ -171,6 +197,7 @@ class _Grid:
         rows = frame.select(self.keys).rows() if self.keys else [(k,) for k in range(frame.height)]
         numbers = frame[self.value].cast(pl.Float64).fill_null(math.nan).to_numpy()
         numbers = np.where(np.isfinite(numbers), numbers, math.nan)
+        self.whole = self.whole and bool((numbers[~np.isnan(numbers)] % 1 == 0).all())
         nobody = self.shares and not (frame["count"].sum() or 0) > 0
         self._read[id(table)] = rows, numbers, math.nan if nobody else self.missing
         self._at.update(dict.fromkeys(rows, 0))
@@ -334,12 +361,15 @@ def _row(k: int, key: tuple, label: str, own: np.ndarray, each: Sequence[_Number
     return {"key": [_plain(v) for v in key], "label": label, "values": values, "changes": changes}
 
 
-def _names(decl: Declarations, panel: Panel, keys: list[str]) -> dict[str, Mapping]:
-    """key column -> what its codes mean, as entities.yaml says."""
-    s, out = panel.summary, dict[str, Mapping]()
+def _names(about: About, panel: Panel, keys: list[str]) -> dict[str, Mapping]:
+    """key column -> what its codes mean, as entities.yaml says; of a zone, what a row without one lacks."""
+    s, decl, out = panel.summary, about.decl, dict[str, Mapping]()
     for key in keys:
+        place = about.place(s.table, key)
         if key == s.share_of and panel.text:
             out[key] = panel.text
+        elif place is not None:
+            out[key] = dict.fromkeys((None, NO_ZONE), f"no {place}" if place else _text(None))
         elif s.table is not None and (found := decl.resolve_path(s.table, key)) is not None:
             hops, name = found
             declared = decl.entities[hops[-1].target if hops else s.table].attrs.get(name)
