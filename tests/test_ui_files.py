@@ -112,6 +112,14 @@ def test_an_undo_that_would_leave_a_yaml_line_without_its_parent_is_refused():
     assert files.put_back(before, after, "# mine\n" + after, apart=True) == "# mine\n" + before
 
 
+def test_a_line_that_moved_is_carried_whole_or_not_at_all():
+    was, after = "a\nb\nc\nd\ne\nf\n", "b\nc\nd\na\ne\nf\n"  # the app moved a
+    beside = "b\nd\na\nc\ne\nf\n"  # by hand: c to right after a
+    assert files.carried(was, after, beside, apart=True) == (was, after)
+    apart = "b\nc\nd\na\nf\ne\n"
+    assert files.carried(was, after, apart, apart=False) == ("a\nb\nc\nd\nf\ne\n", apart)
+
+
 def test_a_copy_edited_by_hand_stays_when_the_edit_that_made_it_is_undone(tmp_path):
     copy_city(tmp_path / "city")
     child = tmp_path / "child"

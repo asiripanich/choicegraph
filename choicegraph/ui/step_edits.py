@@ -34,6 +34,7 @@ edit meant.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any
 
 import yaml
@@ -98,6 +99,11 @@ def _lines(text: str) -> list[str]:
     return text.splitlines(keepends=True)
 
 
+def _ended(text: str) -> list[str]:
+    """The lines, the last one ended too."""
+    return _lines(text if text.endswith("\n") else text + "\n")
+
+
 def _join(lines: list[str], original: str) -> str:
     out = "".join(lines)
     if out and not out.endswith("\n") and original.endswith("\n"):
@@ -105,6 +111,7 @@ def _join(lines: list[str], original: str) -> str:
     return out
 
 
+@lru_cache(maxsize=8)
 def _comments(text: str) -> dict[int, tuple[int, str]]:
     """The comments of a YAML text: line (from 0) -> (the column it starts at, the comment). The one after a `>-` is
     part of the text for YAML, and not here."""
@@ -117,6 +124,19 @@ def _comments(text: str) -> dict[int, tuple[int, str]]:
             out[line] = (start - (text.rfind("\n", 0, start) + 1), m.group())
         at = max(at, token.end_mark.index)
     return out
+
+
+def with_comments(text: str, first: int, last: int) -> tuple[int, int]:
+    """The lines of an entry, from `first` to before `last`, with those of the comments that go where it goes: right
+    above it, and at its end where they stand further in than it does."""
+    lines = text.splitlines()
+    alone = {n: at for n, (at, _) in _comments(text).items() if not lines[n][:at].strip()}
+    indent = len(_indent(lines[first]))
+    while alone.get(first - 1, indent + 1) <= indent:
+        first -= 1
+    while alone.get(last, indent) > indent:
+        last += 1
+    return first, last
 
 
 def _is_block(node: object) -> bool:
@@ -219,9 +239,41 @@ def _children(text: str, path: tuple) -> dict[str, tuple[int, int]]:
     return out
 
 
-def set_step_change(text: str, name: str, change: object) -> str:
+def entries_with_comments(text: str) -> dict[str, tuple[int, int]]:
+    """The lines of each entry of steps: in project.yaml, a block, from the first, counted from 0, to before the
+    second, with the comments that go with it."""
+    return {k: with_comments(text, first - 1, last) for k, (first, last) in _children(text, ("steps",)).items()}
+
+
+def put_last(text: str, name: str) -> str:
+    """project.yaml's text with the entry of steps: of this name after the others, as it is written, with the comments
+    that go with it."""
+    text = _steps_as_block(text)
+    spans = entries_with_comments(text)
+    if name not in spans:
+        raise EditError("write steps: in project.yaml as a block, one step to a key, to change it here")
+    first, last = spans[name]
+    end, lines = max(e for _, e in spans.values()), _lines(text)
+    if not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    return "".join([*lines[:first], *lines[last:end], *lines[first:last], *lines[end:]])
+
+
+def _with_place_named(text: str, name: str, held: dict, change: dict) -> tuple[str, dict]:
+    """The text, and what the step's entry, a block, holds then, with the word for its place (after:) the one that
+    change has (before:), so that the comments on that line stay."""
+    was, now = (next((k for k in step_changes.PLACES if k in side), None) for side in (held, change))
+    if was is None or now is None or was == now:
+        return text, held
+    lines, first = _lines(text), _children(text, ("steps", name))[was][0]
+    lines[first - 1] = lines[first - 1].replace(was, now, 1)
+    return "".join(lines), {now if k == was else k: v for k, v in held.items()}
+
+
+def set_step_change(text: str, name: str, change: object, at_end: bool = False) -> str:
     """project.yaml's text with `steps: name:` set to change: a mapping, TAKE_OUT (`name: null`, the step taken out
-    of the run) or None (the entry taken out; steps: goes when it is empty)."""
+    of the run) or None (the entry taken out, with its comments; steps: goes when it is empty). at_end: the entry goes
+    after the others."""
     raw = load_yaml(text) or {}
     if not isinstance(raw, dict):
         raise EditError("project.yaml is not a mapping")
@@ -235,6 +287,8 @@ def set_step_change(text: str, name: str, change: object) -> str:
         want[name] = change
     else:
         want.pop(name, None)
+    if at_end and steps and name in steps:
+        text = put_last(text, name)
     if want == (steps or {}):
         return text
     text = _steps_as_block(text)
@@ -242,7 +296,8 @@ def set_step_change(text: str, name: str, change: object) -> str:
     listed: Any = next((v for k, v in node.value if k.value == "steps"), None) if node is not None else None
     entry = next((v for k, v in listed.value if k.value == name), None) if _is_block(listed) else None
     if isinstance(change, dict) and change and _is_block(entry):
-        return _check(_rewritten(text, ("steps", name), (steps or {})[name], change), raw, "steps", want)
+        text, held = _with_place_named(text, name, (steps or {})[name], change)
+        return _check(_rewritten(text, ("steps", name), held, change), raw, "steps", want)
     lines, comments = _lines(text), _comments(text)
     kids = _children(text, ("steps",)) if steps else {}
     if steps and len(kids) != len(steps):
@@ -258,21 +313,22 @@ def set_step_change(text: str, name: str, change: object) -> str:
     else:
         assert change is None or isinstance(change, dict)
         block = [f"{indent}{name}:\n"] + [f"{indent}  {k}: {flow(v)}\n" for k, v in (change or {}).items()]
-    if name in kids:
+    if name in kids and change:
         first, last = kids[name]
-        if change:
-            end = comments.get(last - 1)
-            if end and first == last:  # the comment at the end of its one line
-                before = lines[last - 1][: end[0]]
-                block[0] = block[0].rstrip("\n") + before[len(before.rstrip()) :] + end[1] + "\n"
-            else:
-                block = [f"{indent}{comments[n][1]}\n" for n in range(first - 1, last) if n in comments] + block
-        lines[first - 1 : last] = block if change else []
+        end = comments.get(last - 1)
+        if end and first == last:  # the comment at the end of its one line
+            before = lines[last - 1][: end[0]]
+            block[0] = block[0].rstrip("\n") + before[len(before.rstrip()) :] + end[1] + "\n"
+        else:
+            block = [f"{indent}{comments[n][1]}\n" for n in range(first - 1, last) if n in comments] + block
+        lines[first - 1 : last] = block
+    elif name in kids:
+        del lines[slice(*entries_with_comments(text)[name])]
         if not want and head:  # the last change went: so does steps:, unless a comment stands there
             lines[head - 1 : head] = [f"steps: {{}}{tail}\n"] if tail else []
     elif change:
         if head:
-            at = max((last for _, last in kids.values()), default=head)
+            at = max((last for _, last in entries_with_comments(text).values()), default=head)
             if not kids:
                 lines[head - 1] = f"steps:{tail}\n"  # it was `steps:` or `steps: {}`
             if not lines[at - 1].endswith("\n"):
@@ -383,29 +439,50 @@ def _starts(item: object) -> bool:
     return isinstance(item, dict) and "stage" in item
 
 
+def _with_comments(text: str, items: list, spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The lines of each item, from 0, with the comments that go with it. One above a `- stage:` line is the stage's, and
+    stays with that line."""
+    out = [with_comments(text, first - 1, last) for first, last in spans]
+    return [(b[0] - 1 if _starts(it) else first, last) for it, b, (first, last) in zip(items, spans, out)]
+
+
 _STAGE = re.compile(r"^(\s*)- stage:\s*(.+?)\s*$")
 
 
+def _top(chunk: list[str], first: int) -> int:
+    """Which of an item's lines is the first from `first` that is no comment."""
+    return next((n for n in range(first, len(chunk)) if not chunk[n].lstrip().startswith("#")), first)
+
+
 def _strip_stage(chunk: list[str]) -> tuple[str, list[str]]:
-    """The item's lines without its `stage:` line, and that line's value text."""
-    m = _STAGE.match(chunk[0].rstrip("\r\n"))
-    if not m or len(chunk) < 2 or _indent(chunk[1]) != m.group(1) + "  ":
+    """The item's lines without its `stage:` line, and that line's value text. The comments under that line go above the
+    item."""
+    m, k = _STAGE.match(chunk[0].rstrip("\r\n")), _top(chunk, 1)
+    if not m or len(chunk) <= k or _indent(chunk[k]) != m.group(1) + "  ":
         raise EditError("the stage's first step must start with its own `- stage: name` line to be moved here")
-    return m.group(2), [m.group(1) + "- " + chunk[1].lstrip(), *chunk[2:]]
+    above = [m.group(1) + s.lstrip() for s in chunk[1:k]]
+    return m.group(2), [*above, m.group(1) + "- " + chunk[k].lstrip(), *chunk[k + 1 :]]
 
 
 def _add_stage(chunk: list[str], stage: str) -> list[str]:
-    m = re.match(r"^(\s*)- (.*)$", chunk[0].rstrip("\r\n"))
+    """The item's lines with a `stage:` line, and the comments above the item under that."""
+    k = _top(chunk, 0)
+    m = re.match(r"^(\s*)- (.*)$", chunk[k].rstrip("\r\n"))
     if not m or m.group(2).startswith("{"):
         raise EditError("write this step in package.yaml as a block (one key to a line) to move it here")
     ind, rest = m.group(1), m.group(2)
     if ":" not in rest.split("#", 1)[0]:  # a bare `- activitysim.x`
         rest = f"use: {rest}"
-    return [f"{ind}- stage: {stage}\n", f"{ind}  {rest}\n", *chunk[1:]]
+    return [
+        f"{ind}- stage: {stage}\n",
+        *(f"{ind}  {s.lstrip()}" for s in chunk[:k]),
+        f"{ind}  {rest}\n",
+        *chunk[k + 1 :],
+    ]
 
 
 def reorder(text: str, index: int, to: int | None) -> str:
-    """package.yaml's text with step `index` moved to place `to` of its stage (None: taken out)."""
+    """package.yaml's text with step `index`, and its comments, moved to place `to` of its stage (None: taken out)."""
     raw, items, spans = _items(text)
     if not 0 <= index < len(items):
         raise EditError(f"the package has no step {index + 1}")
@@ -414,9 +491,9 @@ def reorder(text: str, index: int, to: int | None) -> str:
         raise EditError("a step moves inside its stage; to move it to another stage, edit package.yaml")
     if to is None and lo == hi:
         raise EditError("it is the only step of its stage; take the stage out in package.yaml")
-    lines = _lines(text)
-    chunks = [lines[a - 1 : b] for a, b in spans[lo : hi + 1]]
-    gaps = [lines[spans[k][1] : spans[k + 1][0] - 1] for k in range(lo, hi)]  # comments between items stay put
+    lines, spans = _ended(text), _with_comments(text, items, spans)
+    chunks = [lines[a:b] for a, b in spans[lo : hi + 1]]
+    gaps = [lines[spans[k][1] : spans[k + 1][0]] for k in range(lo, hi)]  # what a blank line sets apart stays put
     order = list(range(lo, hi + 1))
     order.remove(index)
     if to is not None:
@@ -426,7 +503,7 @@ def reorder(text: str, index: int, to: int | None) -> str:
         stage, chunks[0] = _strip_stage(chunks[0])
         chunks[order[0] - lo] = _add_stage(chunks[order[0] - lo], stage)
     body = _laid_out([chunks[k - lo] for k in order], gaps, index - lo if to is None else None)
-    lines[spans[lo][0] - 1 : spans[hi][1]] = body
+    lines[spans[lo][0] : spans[hi][1]] = body
     want_items = [dict(it) if isinstance(it, dict) else it for it in items]
     if stage is not None:
         name = want_items[lo].pop("stage")
@@ -437,7 +514,7 @@ def reorder(text: str, index: int, to: int | None) -> str:
 
 
 def _laid_out(chunks: list[list[str]], gaps: list[list[str]], gone: int | None) -> list[str]:
-    """The items' lines (`chunks`, in their new order) with the comments between them (`gaps`) where they were.
+    """The items' lines (`chunks`, in their new order) with what is between them (`gaps`) where it was.
     gone: the place an item was taken out of, so that there is one gap fewer, and no comment lost."""
     lead: list[str] = []
     trail: list[str] = []
@@ -455,26 +532,40 @@ def _laid_out(chunks: list[list[str]], gaps: list[list[str]], gone: int | None) 
     return body + trail
 
 
-def add_to_stage(text: str, stage: str, name: str, before: list[str]) -> str:
+def _stage_list(text: str, stage: str) -> tuple[Any, list[tuple[int, int]]]:
+    """The list of a stage in a package.yaml whose steps: is by stage, and, when it is written as a block, the lines
+    of each item, from 0, with the comments that go with it."""
+    root: Any = yaml.compose(text)
+    listed = next(v for k, v in next(v for k, v in root.value if k.value == "steps").value if k.value == stage)
+    if listed.flow_style:
+        return listed, []
+    lines, starts = _lines(text), [n.start_mark.line for n in listed.value]
+    ends = [*starts[1:], max(v for k, v in key_lines(text).items() if k[:3] == ("steps", stage, len(starts) - 1))]
+    out = []
+    for first, end in zip(starts, ends):
+        while end - 1 > first and (not lines[end - 1].strip() or lines[end - 1].lstrip().startswith("#")):
+            end -= 1
+        out.append(with_comments(text, first, end))
+    return listed, out
+
+
+def add_to_stage(text: str, stage: str, name: str, before: list[str], source: str | None = None) -> str:
     """package.yaml's text, whose steps: is by stage, with a step put in a stage, after the last of the steps
-    `before` it that are there, or first."""
+    `before` it that are there, or first. source: the file before the step was taken out, for its comments."""
     raw = load_yaml(text) or {}
     items = raw["steps"][stage]
     k = max((n + 1 for n, item in enumerate(items) if label_of(item) in before), default=0)
-    root: Any = yaml.compose(text)
-    listed = next(v for key, v in next(v for key, v in root.value if key.value == "steps").value if key.value == stage)
+    listed, spans = _stage_list(text, stage)
     marks = [(n.start_mark.index, n.end_mark.index) for n in listed.value]
     if listed.flow_style:
         at, said = (marks[k - 1][1], f", {name}") if k else (marks[0][0], f"{name}, ")
         out = text[:at] + said + text[at:]
     else:
-        lines = _lines(text)
-        first = listed.value[k].start_mark.line if k < len(items) else None
-        if first is None:  # after the last, before what follows the list
-            first = _children(text, ("steps",))[stage][1]
-            lines[first - 1] = lines[first - 1].rstrip("\n") + "\n"
-        like = lines[listed.value[0].start_mark.line]
-        lines[first:first] = [f"{_indent(like)}- {name}\n"]
+        lines, at = _ended(text), spans[k][0] if k < len(items) else spans[-1][1]
+        block = [f"{_indent(lines[listed.value[0].start_mark.line])}- {name}\n"]
+        if source and (theirs := _stage_list(source, stage)[1]):
+            block = _ended(source)[slice(*theirs[len(before)])]
+        lines[at:at] = block
         out = _join(lines, text)
     want = {**raw["steps"], stage: [*items[:k], name, *items[k:]]}
     return _check(out, raw, "steps", want)
@@ -492,19 +583,18 @@ def add_from(text: str, source: str, index: int) -> str:
         raise EditError("its stage is gone from package.yaml; put the step back by hand")
     above = [names.index(label_of(theirs[k])) for k in range(lo, index) if label_of(theirs[k]) in names]
     after = max(above) if above else min(rest)
-    lines, source_lines = _lines(text), _lines(source)
-    chunk = source_lines[spans[index][0] - 1 : spans[index][1]]
+    lines, source_lines = _ended(text), _ended(source)
+    here, spans = _with_comments(text, items, here), _with_comments(source, theirs, spans)
+    chunk = source_lines[slice(*spans[index])]
     if _starts(theirs[index]):
         chunk = _strip_stage(chunk)[1]
     at = here[after][1]
-    if above:  # under the comments it stood under
-        for line in source_lines[spans[index - 1][1] : spans[index][0] - 1]:
+    if above:  # under what was between it and the step above
+        for line in source_lines[spans[index - 1][1] : spans[index][0]]:
             if at >= len(lines) or lines[at] != line:
                 break
             at += 1
-    if not lines[at - 1].endswith("\n"):
-        lines[at - 1] += "\n"
-    lines[at:at] = [s if s.endswith("\n") else s + "\n" for s in chunk]
+    lines[at:at] = chunk
     item = (
         {k: v for k, v in theirs[index].items() if k != "stage"} if isinstance(theirs[index], dict) else theirs[index]
     )
@@ -534,9 +624,7 @@ def reorder_stage(text: str, stage: str, index: int, to: int | None) -> str:
     order.remove(index)
     if to is not None:
         order.insert(to, index)
-    root: Any = yaml.compose(text)
-    steps = next(v for k, v in root.value if k.value == "steps")
-    listed = next(v for k, v in steps.value if k.value == stage)
+    listed, spans = _stage_list(text, stage)
     at = [(n.start_mark.index, n.end_mark.index) for n in listed.value]
     if listed.flow_style:  # [a, b, c]: the names change places, whatever is between them stays
         words = [text[a:b] for a, b in at]
@@ -548,22 +636,43 @@ def reorder_stage(text: str, stage: str, index: int, to: int | None) -> str:
             for (a, b), k in reversed(list(zip(at, order))):
                 out = out[:a] + words[k] + out[b:]
     else:
-        lines = _lines(text)
-        last = max(v for k, v in key_lines(text).items() if k[:3] == ("steps", stage, len(items) - 1))
-        starts = [n.start_mark.line for n in listed.value]
-        spans = []
-        for k, first in enumerate(starts):
-            end = starts[k + 1] if k + 1 < len(starts) else last
-            while end - 1 > first and (not lines[end - 1].strip() or lines[end - 1].lstrip().startswith("#")):
-                end -= 1
-            spans.append((first, end))
-        if not lines[spans[-1][1] - 1].endswith("\n"):
-            lines[spans[-1][1] - 1] += "\n"
+        lines = _ended(text)
         chunks = [lines[a:b] for a, b in spans]
         gaps = [lines[spans[k][1] : spans[k + 1][0]] for k in range(len(spans) - 1)]
         lines[spans[0][0] : spans[-1][1]] = _laid_out([chunks[k] for k in order], gaps, index if to is None else None)
         out = _join(lines, text)
     return _check(out, raw, "steps", {**raw["steps"], stage: [items[k] for k in order]})
+
+
+def _listed(text: str, path: tuple) -> list[tuple[Any, tuple[int, int]]]:
+    """Each item of the list of steps at path, `steps:` or a stage of it, with its lines and the comments that go with
+    it; empty for a list on one line."""
+    if len(path) == 2:
+        return list(zip(load_yaml(text)["steps"][path[1]], _stage_list(text, path[1])[1]))
+    _, items, spans = _items(text)
+    return list(zip(items, _with_comments(text, items, spans)))
+
+
+def list_as_it_was(base: str, now: str, path: tuple, other: str) -> str:
+    """package.yaml's text `now` with the list of steps at path as base has it, step by step: one that says the same in
+    both goes as it is written now, comments and all, any other as base writes it. `other`, which has the list too,
+    when that does not come out saying the same."""
+    try:
+        theirs, mine = _listed(base, path), _listed(now, path)
+        lines, was = _ended(now), _ended(base)
+        text, spans = (now, mine) if len(mine) == len(theirs) else (base, theirs)  # what is between the steps
+        ends = [key_lines(text)[path], *(last for _, (_, last) in spans)]
+        body, above, end = [], [], mine[-1][1][1]
+        for (item, at), before, (_, (first, _)) in zip(theirs, ends, spans):
+            same, above = next((m for m in mine if m[0] == item), None), _ended(text)[before:first]
+            body += above + (lines[slice(*same[1])] if same else was[slice(*at)])
+        if text == base and not same and lines[end : end + len(above)] == above:  # left when the last step went
+            end += len(above)
+        lines[key_lines(now)[path] : end] = body
+        out = _join(lines, now)
+        return out if load_yaml(out) == load_yaml(other) else other
+    except (yaml.YAMLError, LookupError, ValueError):
+        return other
 
 
 # ---------------------------------------------------------------------- models/<step>.yaml

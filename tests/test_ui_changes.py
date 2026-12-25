@@ -8,8 +8,9 @@ from pathlib import Path
 import pytest
 
 from choicegraph._yaml import load_yaml
-from choicegraph.ui.changes import changes_between, moved, same, where_it_stood, without
+from choicegraph.ui.changes import changes_between, moved, moved_since, same, steps_carried, where_it_stood, without
 from choicegraph.ui.edits import EditError, edit_terms
+from choicegraph.ui.step_edits import reorder, reorder_stage
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
@@ -805,6 +806,366 @@ def test_two_moves_among_three_steps_at_one_place_are_of_the_steps_that_moved(tm
         ws.undo({"bring_back": True})
     ws.undo({"all": True, "made_here": True})
     assert project.read_text() == was
+
+
+def line_of(name: str) -> str:
+    return f"  travel.{name}: {{python: steps.{name}, after: make_tours, reads: [tours], writes: [tours.{name}]}}  # {name}\n"
+
+
+def order_of(ws: Workspace) -> list[str]:
+    """The entries of steps:, by their last letter."""
+    return [name[-1] for name in load_yaml((ws.root / "project.yaml").read_text())["steps"]]
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_a_move_by_hand_beside_one_of_the_apps_is_of_the_step_that_the_person_moved(tmp_path, ws, own):
+    if own:
+        ws = Workspace(copy_city(tmp_path / "own"))
+    project = ws.root / "project.yaml"
+    project.write_text(project.read_text() + "steps:\n" + "".join(line_of(f"n_{c}") for c in "abcd"))
+    ws.edit("travel.n_b", None, "move_step", {"to": 1})
+    moved = project.read_text()
+    assert order_of(ws) == list("acdb")
+
+    def to_the_top(name: str) -> dict[str, tuple[bool, bool]]:
+        project.write_text(moved.replace(line_of(name), "").replace("steps:\n", "steps:\n" + line_of(name)))
+        return {c["steps"][0][-1]: (c["here"], c["older"]) for c in items_of(ws)}
+
+    assert to_the_top("n_d") == {"b": (True, False), "d": (False, True)} and order_of(ws) == list("dacb")
+    for sid in ("travel.n_a", "travel.n_c"):  # which nobody moved
+        with pytest.raises(EditError, match="not there any more"):
+            ws.undo({"step": sid})
+    for what in ({"step": "travel.n_b"}, {"all": True}):
+        ws.undo({**what, "made_here": True})
+        assert order_of(ws) == list("dabc") and [c["steps"] for c in items_of(ws)] == [["travel.n_d"]]
+        ws.undo({"bring_back": True})
+    ws.undo({"step": "travel.n_d"})
+    assert order_of(ws) == list("acdb") and [(c["steps"], c["here"]) for c in items_of(ws)] == [(["travel.n_b"], True)]
+
+
+def test_a_move_by_hand_of_the_step_that_the_app_moved_is_a_persons(ws):
+    project = ws.root / "project.yaml"
+    project.write_text(project.read_text() + "steps:\n" + "".join(line_of(f"n_{c}") for c in "abcd"))
+    ws.edit("travel.n_b", None, "move_step", {"to": 1})
+    text = project.read_text()
+    project.write_text(text.replace(line_of("n_b"), "").replace("steps:\n", "steps:\n" + line_of("n_b")))
+    (item,) = items_of(ws)
+    assert (item["steps"], item["here"], item["older"]) == (["travel.n_b"], False, True)
+    ws.undo({"items": [item["id"]]})
+    assert order_of(ws) == list("abcd") and items_of(ws) == []
+
+
+def test_who_moved_what_is_told_by_what_the_app_alone_would_have_left():
+    def since(mine: str, now: str) -> tuple[str, str]:
+        late, apps = moved_since(list("abcd"), list(mine), list(now))
+        return "".join(sorted(late)), "".join(sorted(apps))
+
+    assert since("acbd", "acbd") == ("bd", "bd")  # nothing by hand: b and then d
+    assert since("acdb", "dacb") == ("bd", "b") and since("acdb", "bacd") == ("b", "")
+    assert since("acdb", "dabc") == ("d", "")  # b is back where it was
+    assert since("acdb", "adbc") == ("bc", "b")  # and never d alone
+    assert since("acdb", "acd") == ("", "") and since("abcd", "dabc") == ("d", "")
+
+
+def with_four(tmp_path: Path, ws: Workspace, own: bool) -> tuple[Workspace, Path, str]:
+    """A project whose steps: has a, b, c and d, all after make_tours: (it, its project.yaml, the text above them)."""
+    ws = Workspace(copy_city(tmp_path / "own")) if own else ws
+    project = ws.root / "project.yaml"
+    top = project.read_text() + "steps:\n"
+    project.write_text(top + "".join(line_of(f"n_{c}") for c in "abcd"))
+    return ws, project, top
+
+
+@pytest.mark.parametrize("own", [False, True])
+@pytest.mark.parametrize("by_hand", [None, "n_a", "n_b", "n_c", "n_d"])
+def test_two_moves_in_the_app_are_the_apps_whatever_was_typed_between_them(tmp_path, ws, own, by_hand):
+    ws, project, top = with_four(tmp_path, ws, own)
+    ws.edit("travel.n_b", None, "move_step", {"to": 1})
+
+    def typed(text: str) -> str:
+        return text.replace(f"# {by_hand}\n", "# as in 2023\n")
+
+    project.write_text(typed(project.read_text()))
+    ws.edit("travel.n_c", None, "move_step", {"to": 1})
+    text = project.read_text()
+    assert order_of(ws) == list("adbc")
+    assert {c["steps"][0][-1]: (c["here"], c["older"]) for c in items_of(ws)} == dict.fromkeys("bc", (True, False))
+    for sid, order in (("travel.n_c", "acdb"), ("travel.n_b", "abdc")):
+        ws.undo({"step": sid, "made_here": True})
+        assert order_of(ws) == list(order)
+        ws.undo({"bring_back": True})
+        assert project.read_text() == text
+    ws.undo({"all": True, "made_here": True})
+    assert project.read_text() == typed(top + "".join(line_of(f"n_{c}") for c in "abcd")) and items_of(ws) == []
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_a_move_by_hand_past_the_apps_leaves_out_the_steps_nobody_moved(tmp_path, ws, own):
+    ws, project, _ = with_four(tmp_path, ws, own)
+    ws.edit("travel.n_b", None, "move_step", {"to": 1})
+    project.write_text(project.read_text().replace(line_of("n_c"), "") + line_of("n_c"))
+    assert order_of(ws) == list("adbc")
+    said = {c["steps"][0][-1]: (c["here"], c["older"]) for c in items_of(ws)}
+    assert said == {"b": (True, False), "c": (False, True)}  # and not d
+    for what, order in (({"step": "travel.n_c"}, "acdb"), ({"all": True, "made_here": True}, "abdc")):
+        ws.undo(what)
+        assert order_of(ws) == list(order)
+        ws.undo({"bring_back": True})
+    ws.undo({"all": True})
+    assert order_of(ws) == list("abcd") and items_of(ws) == []
+
+
+@pytest.mark.parametrize("own", [False, True])
+@pytest.mark.parametrize("last", [False, True])
+def test_a_step_moved_by_hand_beside_the_apps_is_there_with_its_comment_after_any_revert(tmp_path, ws, own, last):
+    ws, project, top = with_four(tmp_path, ws, own)
+    was = project.read_text()
+    ws.edit("travel.n_a", None, "move_step", {"to": 1})
+    rest = project.read_text().replace(line_of("n_c"), "")
+    project.write_text(rest + line_of("n_c") if last else rest.replace(line_of("n_a"), line_of("n_c") + line_of("n_a")))
+    text, items = project.read_text(), items_of(ws)
+    assert order_of(ws) == list("bdac" if last else "bdca") and all(c["kind"] == "place" for c in items)
+    # c moved up past d is d moved down past c
+    assert len(items) == 2 and {c["steps"][0][-1] for c in items} <= ({"a", "c"} if last else {"a", "c", "d"})
+    for item in items:
+        assert not own or item["was"] == "after make_tours"  # there is no starter to compare with
+        ws.undo({"step": item["steps"][0]})
+        assert sorted(project.read_text().splitlines()) == sorted(was.splitlines())
+        ws.undo({"bring_back": True})
+        assert project.read_text() == text
+    ws.undo({"all": True})
+    assert project.read_text() == was and items_of(ws) == []
+
+
+def test_a_step_moved_by_hand_in_an_owned_package_after_the_app_moved_one_is_there_after_a_revert(tmp_path):
+    root = copy_city(tmp_path / "city")
+    code, listed = root / "packages/travel/steps.py", root / "packages/travel/package.yaml"
+    code.write_text(code.read_text() + "".join(f"\n\ndef {c}(step):\n    pass\n" for c in "abcd"))
+    items = {c: f"  - python: steps.{c}\n    reads: [tours]\n    writes: [tours.n_{c}]\n" for c in "abcd"}
+    listed.write_text(was := listed.read_text() + "".join(items.values()))
+    ws = Workspace(root)
+    ws.edit("travel.a", None, "move_step", {"to": 5})
+    assert labels_of(ws)[3:] == list("bcad")
+    listed.write_text(listed.read_text().replace(items["b"], "") + items["b"])
+    assert labels_of(ws)[3:] == list("cadb")
+    (item,) = items_of(ws)
+    assert item["was"].endswith("a, b, c, d") and item["now"].endswith("c, a, d, b")
+    ws.undo({"all": True})
+    assert listed.read_text() == was and items_of(ws) == []
+
+
+def labels_of(ws: Workspace) -> list[str]:
+    return [s["label"] for s in ws.steps()["steps"]]
+
+
+LOGSUMS = """\
+  # agreed
+  accessibility:
+    # q was 3
+    after: make_tours   # first
+    with:
+      q: 5   # from the survey
+      # and z
+      z: 1
+    # end of it
+"""
+MODES = "  # late\n  tour_mode: {after: make_tours}   # memo 12\n"
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_a_move_takes_the_comments_of_a_steps_entry_with_it_and_back(tmp_path, ws, own):
+    if own:
+        ws = Workspace(copy_city(tmp_path / "own"))
+    project, last = ws.root / "project.yaml", line_of("n_a")
+    top = project.read_text() + "steps:\n"
+    project.write_text(top + LOGSUMS + MODES + last)
+    ws.edit(ACCESS, None, "move_step", {"to": 1})
+    assert project.read_text() == top + MODES + last + LOGSUMS
+    ws.edit(MODE, None, "move_step", {"to": 1})
+    assert project.read_text() == top + last + LOGSUMS + MODES
+
+    ws = Workspace(ws.root)  # which knows of no text before
+    ws.edit(ACCESS, None, "move_step", {"to": 1})
+    assert project.read_text() == top + last + MODES + LOGSUMS
+    ws.edit(ACCESS, None, "set_setting", {"key": "z", "value": "2"})
+    (item,) = [c for c in items_of(ws) if c["here"] and c["kind"] == "place"]
+    ws.undo({"items": [item["id"]], "made_here": True})  # that alone: the setting stays
+    assert project.read_text() == top + last + LOGSUMS.replace("z: 1", "z: 2") + MODES
+
+
+@pytest.mark.parametrize("own", [False, True])
+@pytest.mark.parametrize("back", ["revert", "move"])
+def test_all_of_steps_goes_back_with_a_blank_line_in_it_and_a_comment_typed_since(tmp_path, ws, own, back):
+    ws = Workspace(copy_city(tmp_path / "own")) if own else ws
+    project = ws.root / "project.yaml"
+    top = project.read_text()
+    last = ACCESS if back == "revert" else MODE
+    place = {ACCESS: "make_tours", MODE: "accessibility"}[last]
+    first = "  tour_mode: {after: make_tours}\n\n" if back == "revert" else ""
+    project.write_text(top + f"steps:\n{first}  # for the 2026 survey\n  {last[7:]}: {{after: {place}}}\n")
+    ws.edit(last, None, "move_step", {"to": 0})
+    project.write_text(typed := project.read_text().replace("{first_in: travel}\n", "{first_in: travel}  # memo\n"))
+    assert "# memo" in typed
+    if back == "revert":
+        ws.undo({"all": True})
+        assert load_yaml(project.read_text()).get("steps", {}).keys() == (
+            {"tour_mode", "accessibility"} if own else set()
+        )
+    else:
+        ws.edit(last, None, "move_step", {"to": 1})  # where its package has it
+        assert project.read_text() == top
+    if not own:  # and the app still knows what it does itself
+        ws.edit(ACCESS, None, "move_step", {"to": 0})
+        assert [c["here"] for c in items_of(ws)] == [True]
+
+
+def test_what_is_carried_of_steps_is_an_entry_with_its_comments_or_nothing():
+    a, b = "  a:\n    after: x\n", "  b:\n    after: x\n    # end of b\n"
+    top, q = "name: n\nsteps:\n", "    with: {q: 2}\n"
+    # b is taken out by hand, which the app gave a setting: that is not left to the entry above it
+    out, clear = steps_carried(f"{top}{a}{b}{q}", f"{top}{a}{b}", top + a)
+    assert out == f"{top}{a}{b}{q}" and clear == f"{top}{a}{b}"
+    # a comment typed beside the entry that the app changed is a person's
+    typed = b.replace("end", "the end")
+    out, clear = steps_carried(f"{top}{a}{b}", f"{top}{a}{q}{b}", f"{top}{a}{q}{typed}")
+    assert out == f"{top}{a}{typed}" and clear == f"{top}{a}{q}{typed}"
+    # the key does not go from above an entry that stays, whatever else is there
+    texts = (f"{top}{a}\n\n{b}{q}", f"{top}{a}\n{b}", "name: n\n\n")
+    out, clear = steps_carried(*texts)
+    assert list(load_yaml(out)["steps"]) == ["a", "b"] and clear == texts[1]
+
+
+C_AND_D = """\
+steps:
+  # late
+  accessibility: {after: make_tours}
+  # the mode: memo 13
+  tour_mode:
+    # see memo 14
+    after: make_tours
+    # and 15
+"""
+
+
+def test_the_comments_of_an_entry_that_a_revert_takes_out_go_with_it(ws):
+    project = ws.root / "project.yaml"
+    was = project.read_text() + C_AND_D + line_of("n_a")
+    project.write_text(was)
+    ws.undo({"step": MODE})
+    assert project.read_text() == was.replace(C_AND_D[C_AND_D.index("  # the mode") :], "")
+    ws.undo({"bring_back": True})
+    assert project.read_text() == was
+
+
+def test_the_comments_of_an_entry_that_a_move_takes_out_come_back_with_it(tmp_path):
+    project = copy_city(tmp_path / "own") / "project.yaml"
+    was = project.read_text() + C_AND_D + line_of("n_a")
+    project.write_text(was)
+    ws = Workspace(project.parent)
+    ws.edit(ACCESS, None, "move_step", {"to": 3})  # where its package has it
+    gone = was.replace("  # late\n  accessibility: {after: make_tours}\n", "")
+    assert project.read_text() == gone
+    project.write_text(gone.replace("memo 13", "memo 13, checked"))  # right under where it stood
+    ws.undo({"step": ACCESS})
+    assert project.read_text() == was.replace("memo 13", "memo 13, checked")
+
+
+def test_an_entry_goes_back_under_the_comments_of_the_one_above_whatever_they_say_now(tmp_path):
+    project = copy_city(tmp_path / "own") / "project.yaml"
+    top, mode = project.read_text() + "steps:\n", C_AND_D[C_AND_D.index("  # the mode") :]
+    project.write_text(top + mode + "  accessibility: {after: make_tours}\n")
+    ws = Workspace(project.parent)
+    ws.edit(ACCESS, None, "move_step", {"to": 0})
+    project.write_text(project.read_text().replace("and 15", "and 15, 2026"))
+    ws.undo({"step": ACCESS, "made_here": True})
+    assert (
+        project.read_text() == top + mode.replace("and 15", "and 15, 2026") + "  accessibility: {after: make_tours}\n"
+    )
+
+
+def test_a_comment_in_an_entry_is_there_once_after_a_move_and_an_undo(tmp_path):
+    project = copy_city(tmp_path / "own") / "project.yaml"
+    was = project.read_text() + (
+        "steps:\n  accessibility: {after: make_tours,  # see memo\n    with: {q: 3}}\n"
+        + line_of("n_a")
+        + line_of("n_b")
+    )
+    project.write_text(was)
+    ws = Workspace(project.parent)
+    ws.edit("travel.n_b", None, "move_step", {"to": 0})
+    now = project.read_text()
+    for _ in range(2):
+        ws.edit(ACCESS, None, "move_step", {"to": 0})
+        assert project.read_text().count("# see memo") == 1
+        ws.undo({"step": ACCESS, "made_here": True})
+        assert project.read_text() == now
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "accessibility: {after: make_tours}  # see memo 12\n",
+        "travel.accessibility:  # late\n    # see memo 12\n    after: make_tours  # and 13\n    # and 14\n",
+        "accessibility:\n    with: {q: 3}  # Bo\n    after: make_tours  # see memo 12\n",
+    ],
+)
+def test_a_step_that_passes_the_starters_place_keeps_its_comments(ws, entry):
+    project = ws.root / "project.yaml"
+    was = project.read_text() + "steps:\n  # agreed with Ana\n  " + entry
+    project.write_text(was)
+    ws.edit(ACCESS, None, "move_step", {"to": 2})  # where the starter has it: the line of its place goes
+    assert "make_tours" not in project.read_text()
+    if "with:" in entry:  # what is done between leaves them known
+        ws.edit(ACCESS, None, "set_setting", {"key": "q", "value": "4"})
+        was = was.replace("q: 3", "q: 4")
+    ws.edit(ACCESS, None, "move_step", {"to": 0})
+    assert project.read_text() == was.replace("after: make_tours", "first_in: travel")
+    ws.edit(ACCESS, None, "move_step", {"to": 2})
+    ws.edit(ACCESS, None, "take_out_step", {})
+    ws.edit(ACCESS, None, "put_back_step", {})
+    ws.edit(ACCESS, None, "move_step", {"to": 1})
+    now, before = (Counter(s.replace("{", "").replace("}", "").split()) for s in (project.read_text(), was))
+    assert now == before  # the lines are others: a step out of the run is one line
+
+
+def test_the_comments_a_step_lost_do_not_take_the_place_of_what_a_person_wrote_since(ws):
+    project = ws.root / "project.yaml"
+    top = project.read_text()
+    project.write_text(top + "steps:\n  accessibility: {after: make_tours}  # see memo 12\n")
+    ws.edit(ACCESS, None, "move_step", {"to": 2})
+    project.write_text(top + "steps:\n  travel.accessibility: {before: tour_mode}  # memo 15\n")
+    ws.edit(ACCESS, None, "move_step", {"to": 0})
+    assert project.read_text() == top + "steps:\n  travel.accessibility: {first_in: travel}  # memo 15\n"
+
+
+@pytest.mark.parametrize("stage", [False, True])
+@pytest.mark.parametrize("how", ["move", "out"])
+@pytest.mark.parametrize("name", ["b", "c"])
+def test_the_steps_of_a_list_go_back_each_with_its_own_comments_beside_a_hand_edit(stage, how, name):
+    top, pad = ("steps:\n  s:\n", "    ") if stage else ("steps:\n", "  ")
+    item = {
+        "a": "- a\n",
+        "b": "# b: the survey\n- b  # b: 2023\n  # b: end\n",
+        "c": "\n# apart\n\n- c\n  # c: end\n",
+    }
+    text = top + "".join(pad + s if s.strip() else s for s in "".join(item.values()).splitlines(keepends=True))
+    text += "\n# the end\n"
+    k, to = "abc".index(name), 0 if how == "move" else None
+    now = (reorder_stage(text, "s", k, to) if stage else reorder(text, k, to)).replace("- a\n", "- a  # by hand\n")
+    (change,) = changes_between(text, now, ".yaml")
+    assert without(text, now, ".yaml", [change.id]) == text.replace("- a\n", "- a  # by hand\n")
+
+
+def test_a_step_that_goes_back_last_has_its_comments(ws):
+    """The step that it ran after is added further down now."""
+    project = ws.root / "project.yaml"
+    top = project.read_text() + "steps:\n"
+    logsums = LOGSUMS.replace("after: make_tours", "after: n_a")
+    project.write_text(top + line_of("n_a") + logsums)
+    ws.edit(ACCESS, None, "take_out_step", {})
+    project.write_text(project.read_text().replace(line_of("n_a"), "") + line_of("n_a"))
+    ws.edit(ACCESS, None, "put_back_step", {})
+    assert project.read_text() == top + line_of("n_a") + logsums
 
 
 def test_entries_of_steps_go_back_beside_the_ones_that_have_not_moved():

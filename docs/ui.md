@@ -132,7 +132,8 @@ starter, also one made by hand or before the app started. In
 a project that owns its files, it is any difference from what the file held before the app first wrote it, for as long as the app runs.
 That is so too for a step that `steps:` in project.yaml adds, with `use:`, `python:` or `model:` or by its place alone (`{after: cdap}`): that the step is there is no change, and a setting,
 a move or a take out of it that you make in the app is one. So is a move that changes only the order of the lines of `steps:`,
-as of two steps that both go `after: free_parking`. The order of the terms does not change the utility, so a
+as of two steps that both go `after: free_parking`: it is listed at the step that was moved, whoever moved the others. In a
+project that owns its files, a line of `steps:` moved by hand is listed too while a move made in the app is, and goes back to where it stood. The order of the terms does not change the utility, so a
 term deleted and typed again elsewhere is no change. **Revert this model** and **Revert all** put what the list leaves out back as well:
 the term where it stood, with the comment that names it. **Revert this model** leaves the lines of other steps in project.yaml as they are.
 
@@ -142,7 +143,7 @@ before goes back with them or without. What you had already put back as the star
 one it cannot do exactly, or that would leave a project that does not load, is refused with the reason.
 
 Each edit changes only its own lines: a term is the lines from its `- ` to the next item, a coefficient row is
-one line of the CSV, and comments, line ends and every other line stay as they were. An edit that would not read back as
+one line of the CSV, and line ends and every other line, comments too, stay as they were. An edit that would not read back as
 meant, a term that is two terms, a value that is not a number, or a change the project would not load with is refused with the
 reason, and nothing is written. So is a change of a file that is read only. An edit shows at once, and lint checks
 the project again when you pause.
@@ -178,9 +179,14 @@ Where it writes:
 - A move or a take out in a starter's package is one line of `steps:` in project.yaml
   ([changing one step](concepts/packages.md#changing-one-step)): `after:` the step before it, `first_in:` its stage when it is
   first, or `null` to take it out. The starter's `package.yaml` is not copied, so its later changes still reach
-  the project. A step moved back to where the starter has it loses its line.
+  the project. A step moved back to where the starter has it loses its line. A line that has to apply after the others goes below them.
+  A move that would need the line of another step is refused, and says which step to move instead.
 - In a package.yaml the project owns (and whose steps project.yaml does not move), a move or take out edits
   that file in place: the step's name moves in its stage's list. Such moves stay inside a stage.
+
+In both files a step's comments are those on its lines and those right above it. They go where the step's lines go: along with a move, out when
+the lines go, and back with **Put back**, **Undo** and **Bring my changes back**. The app remembers those of a line that went, for as long as it runs: a step that you
+move past the starter's place, where it needs no line, has them again on its next line. A comment that a blank line sets apart stays where it is, as does one right above a `- stage:` line.
 
 ## Running
 

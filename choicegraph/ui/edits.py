@@ -32,6 +32,7 @@ import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 
 import yaml
@@ -79,6 +80,8 @@ class Session:
     known_then: dict[Path, _File] = field(default_factory=dict)  # what was known of the files before that revert
     taken_out: dict[str, str] = field(default_factory=dict)  # a step -> its package.yaml just before it was taken out
     nulled: dict[str, Change] = field(default_factory=dict)  # a step -> the edit of project.yaml that took it out
+    # a step whose entry in steps: lost a comment -> (the entry's key, project.yaml with the comment, and without)
+    lost: dict[str, tuple[str, str, str]] = field(default_factory=dict)
 
     def original(self, path: Path) -> str | None:
         """The file as it was before the app's edits, with the changes made outside the app since; None for a file
@@ -102,9 +105,8 @@ class Session:
         if now == held.after or now is not None and not _reads(path, now):  # half written, by hand
             return held
         if now is not None and held.after is not None:
-            apart = path.suffix != ".csv"
-            original, clear = files.carried(held.original, held.after, now, apart)
-            mine = files.carried(held.mine, held.after, clear, apart)[0]
+            original, clear = _carried(path, held.original, held.after, now)
+            mine = _carried(path, held.mine, held.after, clear)[0]
             if _reads(path, original) and _reads(path, mine):
                 held.mine = mine
                 held.original = original
@@ -115,7 +117,7 @@ class Session:
 
     def write(self, changes: list[Change]) -> None:
         """Write one edit: every file of it, or none."""
-        self._put(changes)
+        self._put(changes, back=False)
         self.reverted = []
 
     def revert(self, changes: list[Change]) -> None:
@@ -123,7 +125,7 @@ class Session:
         for c in changes:
             self._look(c.path)
         known = {c.path: replace(self.files[c.path]) for c in changes if c.path in self.files}
-        self._put(changes)
+        self._put(changes, back=True)
         self.known_then = known
         self.reverted = [(c.path, c.before, c.after) for c in changes if c.before is not None]
 
@@ -159,7 +161,10 @@ class Session:
             self.files, self.reverted, self.known_then = known, reverted, known_then
             raise
 
-    def _put(self, changes: list[Change]) -> None:
+    def _put(self, changes: list[Change], back: bool) -> None:
+        """back: the changes are a revert."""
+        from .changes import sent_back, sent_last
+
         changes = [c for c in changes if c.after != c.before]
         with self.all_or_nothing(changes):
             for c in changes:
@@ -169,11 +174,22 @@ class Session:
                     held = self.files[c.path] = _File(start, c.before, start)
                 _store(c.path, c.after)
                 if c.after is not None and c.before is not None:
-                    mine = files.carried(held.mine, c.before, c.after, c.path.suffix != ".csv")[0]
+                    moves = partial(sent_back, held.original) if back else sent_last
+                    mine = _carried(c.path, held.mine, c.before, c.after, moves)[0]
                     held.mine = mine if _reads(c.path, mine) else held.mine
                 if c.after is not None and (c.before is None or c.after == held.original):
                     held.mine = c.after
                 held.after = c.after
+
+
+def _carried(path: Path, other: str, after: str, now: str, moves: Callable | None = None) -> tuple[str, str]:
+    """What changed from `after` to `now` put onto another text of the file, and onto `after`, where it is clear of what
+    they differ in (`files.carried`, and `steps_carried` for the entries of steps:)."""
+    from .changes import steps_carried
+
+    if path.name == "project.yaml":
+        return steps_carried(other, after, now, moves)
+    return files.carried(other, after, now, path.suffix != ".csv")
 
 
 def _store(path: Path, text: str | None) -> None:

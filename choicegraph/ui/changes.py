@@ -18,7 +18,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, NamedTuple
@@ -28,8 +28,17 @@ import yaml
 from .._yaml import load_yaml
 from ..yaml_lines import key_lines
 from .edits import EditError, _written
-from .files import header_at
+from .files import carried, header_at, plain
 from .model import NOTE, TERM_KEYS, _term_spans
+from .step_edits import (
+    TAKE_OUT,
+    _steps_as_block,
+    entries_with_comments,
+    flow,
+    list_as_it_was,
+    set_step_change,
+    with_comments,
+)
 
 Path_ = tuple  # the keys to an entry: ("prepare", "derived", "tour_hour")
 Edit = tuple[int, int, list[str]]  # the lines from the first number to before the second become these
@@ -493,8 +502,6 @@ def _dotted(path: Path_) -> str:
 
 
 def _flow(entry: _Entry | None) -> str | None:
-    from .step_edits import flow
-
     if entry is None:
         return None
     return " ".join(entry.value.split()) if isinstance(entry.value, str) else flow(entry.value)
@@ -514,7 +521,8 @@ def _yaml_without(base: str, now: str, back: list[Difference], through: str | No
         terms = [held[s][k].value for s, k in at.items() if k is not None]
     for c in back:
         if not isinstance(c.where, _Slot):
-            text = _entry_without(base, text, c.where)
+            other = _entry_without(base, text, c.where)
+            text = list_as_it_was(base, text, c.where, other) if c.where[0] == "steps" else other
             was = theirs.entries.get(c.where)
             want = _with(want, c.where, was is not None, _by_name(was.value) if was is not None else None)
     got = _entries(text)
@@ -561,9 +569,12 @@ def _indented(block: list[str], like: str) -> list[str]:
     return [" " * want + s[had:] if s.strip() else s for s in block]
 
 
-def _entry_without(base: str, now: str, path: Path_, written: list[str] | None = None) -> str:
+def _entry_without(
+    base: str, now: str, path: Path_, written: list[str] | None = None, late: set[str] | None = None
+) -> str:
     """The text with the entry at path as base has it, or taken out when base has none, with the mappings above it
-    that hold nothing else. written: the entry's lines, when they are not to be those of base."""
+    that hold nothing else. written: the lines to put in for an entry that is not there, its comments and all. late:
+    which of the entries beside it have moved, when that is known."""
     a, b = _entries(base).entries, _entries(now).entries
     theirs, lines = base.splitlines(keepends=True), now.splitlines(keepends=True)
     was, new = a.get(path), b.get(path)
@@ -584,44 +595,199 @@ def _entry_without(base: str, now: str, path: Path_, written: list[str] | None =
         depth -= 1
     parent, top = path[:depth], path[: depth + 1]
     beside = _inside(a, parent)
-    late = moved(beside, _inside(b, parent))
-    above = next((p for p in reversed(beside[: beside.index(top)]) if p in b and p not in late), None)
+    mine = _inside(b, parent)
+    gone_from = {p for p in beside if p[-1] in late} if late is not None else shifted(beside, mine)
+    above = next((p for p in reversed(beside[: beside.index(top)]) if p in b and p not in gone_from), None)
     if above is not None:
-        at, start = b[above].last, a[above].last
+        at, start = _whole(now, b[above])[1], _whole(base, a[above])[1]
     else:
         at, start = (b[parent].first + 1, a[parent].first + 1) if parent else (0, 0)
     gone = {n for p in beside if p not in b for n in range(a[p].first, a[p].last)}
-    at = _under(theirs, a[top].first, start, gone, lines, at)
-    mine = _inside(b, parent)
-    return _applied(lines, [(at, at, _indented(block, lines[b[mine[0]].first]) if mine else block)])
+    gone |= {n for p in gone_from for n in range(*_whole(base, a[p]))}
+    first = _whole(base, was)[0] if written and top == path else a[top].first
+    at = _under(theirs, first, start, gone, lines, at)
+    return _applied(lines, [(at, at, _indented(block, lines[b[mine[0]].first]) if mine and not written else block)])
 
 
-def as_it_stood(base: str, now: str, path: Path_, other: str) -> str:
-    """`now` with the entry at path as base writes it, and where it stands there when now lacks it; `other`, which has
-    the entry too, when that does not come out saying the same."""
+def _whole(text: str, entry: _Entry) -> tuple[int, int]:
+    """The lines of an entry with the comments that go with it."""
+    return with_comments(text, entry.first, entry.last)
+
+
+def as_it_stood(base: str, now: str, path: Path_, other: str, late: set[str] | None = None, back: bool = False) -> str:
+    """`now` with the entry at path as base writes it, comments and all, and where it stands there when now lacks it or
+    it is to go back there; `other`, which has the entry too, when that does not come out saying the same."""
     try:
-        text = _entry_without(base, now, path)
+        written = base.splitlines(keepends=True)[slice(*_whole(base, _entries(base).entries[path]))]
+        there = _entries(now).entries.get(path)
+        if back or there is None:
+            text = _in_place(base, now, path, late, written)
+        else:
+            text = _applied(now.splitlines(keepends=True), [(*_whole(now, there), written)])
         return text if load_yaml(text) == load_yaml(other) else other
     except (yaml.YAMLError, LookupError, ValueError, _Unlike):
         return other
 
 
-def where_it_stood(base: str, now: str, path: Path_) -> str:
+def with_its_comments(text: str, name: str, key: str, fuller: str, left: str) -> tuple[str, str]:
+    """(the entry's key, project.yaml's text) with the entry of steps: named so as `fuller` writes it under that key,
+    comments and all, when the text has it as `left` does: as the edit left it that a comment was lost to."""
+    now, then = (_steps_as_block(t) for t in (text, left))
+    at, was = (_spans(now) or {}).get(name, (0, 0)), (_spans(then) or {}).get(key, (0, 0))
+    if now.splitlines()[slice(*at)] != then.splitlines()[slice(*was)]:
+        return name, text
+    fuller = _steps_as_block(fuller)
+    said = load_yaml(fuller)["steps"][key]
+    there = set_step_change(text, key, TAKE_OUT if said is None else said)
+    return key, as_it_stood(fuller, there, ("steps", key), there)
+
+
+def where_it_stood(base: str, now: str, path: Path_, late: set[str] | None = None) -> str:
     """`now` with the entry at path, as it is written there, in the place that it has in base."""
     try:
-        lines, e = now.splitlines(keepends=True), _entries(now).entries[path]
-        return _entry_without(base, _applied(lines, [(e.first, e.last, [])]), path, lines[e.first : e.last])
+        return _in_place(base, now, path, late)
     except (yaml.YAMLError, LookupError, ValueError, _Unlike):
         raise EditError(f"{path[-1]} could not be put back where it was; put it right in the file by hand") from None
 
 
+def _in_place(base: str, now: str, path: Path_, late: set[str] | None, written: list[str] | None = None) -> str:
+    there = _entries(now).entries.get(path)
+    if there is not None:
+        lines, (first, last) = now.splitlines(keepends=True), _whole(now, there)
+        written, now = written or lines[first:last], _applied(lines, [(first, last, [])])
+    return _entry_without(base, now, path, written, late)
+
+
 def moved(then: list, now: list) -> set:
-    """What stands in another order now, of what is in both. The app writes the entry of a step that it moves after the
-    others, so those that have not moved come first, in the order they had, and the rest have moved."""
+    """What the app has moved, of what is in both. It writes the entry of a step that it moves after the others, so
+    those that have not moved come first, in the order they had, and the rest have moved."""
     place = {x: k for k, x in enumerate(then) if x in now}
     rest = [x for x in now if x in place]
     kept = next((k for k in range(1, len(rest)) if place[rest[k]] < place[rest[k - 1]]), len(rest))
     return set(rest[kept:])
+
+
+def shifted(then: list, now: list, light: Collection = ()) -> set:
+    """What stands in another order now, of what is in both, when anyone may have moved it: all but the most that kept
+    their order. light: those that stay out of that row before the others do. Of two that changed places it is the
+    last."""
+    place = {x: k for k, x in enumerate(then) if x in now}
+    rows: list[tuple[int, int, list]] = [(0, 0, [])]  # the best row that is in order and ends with each, with its worth
+    for x in (x for x in now if x in place):
+        n, m, row = max((r for r in rows if not r[2] or place[r[2][-1]] < place[x]), key=lambda r: r[:2])
+        rows.append((n + (x not in light), m + 1, [*row, x]))
+    return place.keys() - set(max(rows, key=lambda r: r[:2])[2])
+
+
+def moved_since(then: list, mine: list, now: list) -> tuple[set, set]:
+    """(what stands in another order now than then, which of it the app alone has moved), where `mine` is what the app
+    alone would have left, and the rest was done by hand. What nobody moved is never of these: it kept its order."""
+    apps = moved(then, mine) & set(now)
+    by_hand = shifted(mine, now, apps) | {x for x in now if x in then and x not in mine}
+    return (shifted(then, now, apps | by_hand) if by_hand else apps), apps - by_hand
+
+
+def _joined(order: list, others: list, loose: Collection = ()) -> list:
+    """The order with what only `others` has put in, each after what it follows there. loose: those of the others that
+    say nothing of a place, as they have moved."""
+    out = list(order)
+    for k, x in enumerate(others):
+        if x not in order:
+            above = next((y for y in reversed(others[:k]) if y in out and y not in loose), None)
+            out.insert(0 if above is None else out.index(above) + 1, x)
+    return out
+
+
+def step_names(text: str) -> list[str]:
+    """The names in steps: of a project.yaml, as written, in order."""
+    return [str(name) for name in (load_yaml(text) or {}).get("steps") or {}]
+
+
+def _spans(text: str) -> dict[str, tuple[int, int]] | None:
+    """The lines of each entry of steps: in a project.yaml, with its comments; None when it is not written as a block."""
+    node: Any = yaml.compose(text)
+    steps = next((v for k, v in node.value if k.value == "steps"), None) if isinstance(node, yaml.MappingNode) else None
+    if steps is None or isinstance(steps, yaml.ScalarNode) and not steps.value:
+        return {}
+    if not isinstance(steps, yaml.MappingNode) or steps.flow_style:
+        return None
+    return entries_with_comments(text)
+
+
+def _in_order(text: str, order: list[str], out: Collection[str] = ()) -> str:
+    """project.yaml's text with the entries of steps: in this order, and some left out; what is between them stays."""
+    spans, lines = _spans(text) or {}, text.splitlines(keepends=True)
+    names, said, at = _joined([x for x in order if x in spans], list(spans)), [], 0
+    for (first, last), name in zip(spans.values(), names):
+        said += [*lines[at:first], *(lines[slice(*spans[name])] if name not in out else [])]
+        at = last
+    return "".join([*said, *lines[at:]])
+
+
+def steps_carried(
+    other: str, after: str, now: str, moves: Callable[[list, list, list], list] | None = None
+) -> tuple[str, str]:
+    """`files.carried` for a project.yaml: what each entry of steps: says is carried on its own, wherever it stands, and
+    so is the order of them, so that an entry that moved is never half gone. The order that a person gave them is carried
+    when the two texts have them in one order; else it stays in `now` alone, as does an entry that is new below one that
+    moved. moves: the order of `other` when the app wrote `now`, from the orders of the three. Nothing is carried when
+    what comes out is no project.yaml, or lacks an entry."""
+    if other == after:
+        return now, now
+    ended = [t if not t or t.endswith("\n") else t + ("\r\n" if "\r\n" in t else "\n") for t in (other, after, now)]
+    spans = [_spans(t) for t in ended]
+    if None in spans:
+        return carried(other, after, now, apart=True)
+    had, was, new = (list(s or {}) for s in spans)
+    late = moved(had, was) if moves is None else set()
+    under = next((k for k, x in enumerate(new) if x in late), len(new))
+    alone = {x for x in new[under:] if x not in was} if late else set()
+    out, clear = _entries_carried([_in_order(t, new, alone) for t in ended], by_hand=moves is None)
+    try:
+        if not (set(step_names(out)) >= set(had) & set(new) and set(step_names(clear)) >= set(was) & set(new)):
+            return other, after
+    except yaml.YAMLError:
+        return other, after
+    if moves is not None:
+        out = _in_order(out, moves(had, was, new))
+    elif late:
+        loose = late | shifted(was, new, late)
+        out, clear = _in_order(out, _joined(had, new, loose)), _in_order(clear, _joined(was, new, loose))
+    if not (other if after.endswith("\n") == now.endswith("\n") else now).endswith("\n"):
+        out = out.rstrip("\r\n")
+    return out, clear if now.endswith("\n") else clear.rstrip("\r\n")
+
+
+def _entries_carried(texts: list[str], by_hand: bool) -> tuple[str, str]:
+    """`files.carried` for three texts with the entries of steps: in one order: the lines of each entry on their own,
+    and then those around them, where one line stands for an entry. by_hand: one that the first text has otherwise than
+    the second is not taken out."""
+    spans, lines = [_spans(t) or {} for t in texts], [t.splitlines(keepends=True) for t in texts]
+    said = [{k: "".join(ls[slice(*at)]) for k, at in side.items()} for side, ls in zip(spans, lines)]
+    for n, side in enumerate(spans):
+        for k, at in reversed(side.items()):
+            stays = by_hand and n == 0 and said[0][k] != said[1].get(k)
+            lines[n][slice(*at)] = [f"\0{k}\0{'stays' if stays else ''}\n"]
+    out, clear = carried("".join(lines[0]), "".join(lines[1]), "".join(lines[2]), apart=False)
+    for k in {k for side in said for k in side}:
+        its, its_clear = carried(said[0].get(k, ""), said[1].get(k, ""), said[2].get(k, ""), apart=True)
+        out = out.replace(f"\0{k}\0stays\n", its).replace(f"\0{k}\0\n", its)
+        clear = clear.replace(f"\0{k}\0\n", its_clear)
+    return out, clear
+
+
+def sent_last(had: list, was: list, new: list) -> list:
+    """The order `had` once the app has made `new` of `was`: what it moves or adds it writes after the others."""
+    late = moved(was, new) | set(new).difference(was)
+    return [*(x for x in had if x not in late), *(x for x in new if x in late)]
+
+
+def sent_back(original: str, had: list, was: list, new: list) -> list:
+    """The order `had` once a revert has made `new` of `was`: what went back stands where it stood in `original`."""
+    then = step_names(plain(original))
+    apps = moved(then, had)
+    back = shifted(was, new, apps)
+    return _joined(_joined([x for x in had if x not in back], [x for x in then if x in new], apps - back), new)
 
 
 def _inside(entries: dict[Path_, _Entry], parent: Path_) -> list[Path_]:
