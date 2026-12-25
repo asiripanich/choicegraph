@@ -37,6 +37,10 @@ class Source(Protocol):
         """The columns that steps made beside those of entities.yaml, which `stored` gives too. A derived column does not see them."""
         ...
 
+    def filled(self, table: str) -> set[str]:
+        """The columns that `stored` gives with a value in some row."""
+        ...
+
     def worked_out(self, table: str, name: str) -> pl.Series | None:
         """The column as the project gives it to a step; None when it has none of this name."""
         ...
@@ -63,6 +67,10 @@ class OfProject:
 
     def made(self, table: str) -> set[str]:
         return self._project._held.columns(table)
+
+    def filled(self, table: str) -> set[str]:
+        df = self._project.view(table, set(), wide=False)
+        return {c for c in df.columns if df[c].null_count() < df.height}
 
     def worked_out(self, table: str, name: str) -> pl.Series | None:
         df = self._project._following(table, {name}, wide=False)
@@ -136,6 +144,14 @@ class OfFolder:
         beside = self._beside(table)
         its = set() if beside is None else set(beside[1]) - {self._project.declarations.entities[table].key}
         return its | self._project._held.columns(table)
+
+    def filled(self, table: str) -> set[str]:
+        out: set[str] = set()
+        for file in (self._rows(table), self._beside(table)):
+            if file is not None and file[1]:
+                found = self._read(file, *(pl.col(c).is_not_null().any() for c in sorted(file[1])))
+                out |= {c for c in found.columns if found[c][0]}
+        return out
 
     def worked_out(self, table: str, name: str) -> pl.Series | None:
         decl = self._project.declarations

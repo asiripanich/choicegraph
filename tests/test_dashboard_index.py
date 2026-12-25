@@ -461,6 +461,57 @@ def test_a_filter_that_cannot_be_says_what_is_wrong(run, table, text, error, say
         Index.open(run).masks({table: text})
 
 
+# ---------------------------------------------------------------- what a filter can be on
+def test_the_columns_a_person_looks_for_come_first(run, plain):
+    index = Index.open(run)
+    found = {table: index.columns(table) for table in index.tree}
+    assert found == {table: Index(plain.project).columns(table) for table in index.tree}
+    names = {t: [c["name"] for c in columns if not c["more"]] for t, columns in found.items()}
+    assert names["households"] == ["income", "size", "income_group", "cars", "home_zone.county", "home_zone.jobs"]
+    assert names["trips"] == ["miles", "number", "purpose", "how"]
+    at = {f"{table}.{c['name']}": c for table, columns in found.items() for c in columns}
+    assert at["households.income"] == {
+        "name": "income", "group": "inputs", "says": "", "unit": "dollars a year", "codes": [], "formula": None,
+        "step": None, "steps": [], "zone": None, "more": False,
+    }  # fmt: skip
+    cars = at["households.cars"]
+    assert (cars["group"], cars["step"], cars["says"]) == ("models", "cars", "how many cars the household has")
+    # worked out from what a model made, so it may differ between runs too
+    assert (at["households.has_car"]["step"], at["households.has_car"]["formula"]) == ("cars", "cars != 'none'")
+    assert at["households.num_workers"]["group"] == "inputs"
+    county = at["persons.work_zone.county"]
+    assert (county["group"], county["zone"]) == ("areas", "work")
+    assert county["codes"] == [{"value": 1, "label": "North"}, {"value": 2, "label": "South"}]
+    # a number that names a row, and formulas that no summary reads, are for who asks for more
+    for name in ("households.household_id", "persons.household", "households.home_zone", "households.has_car"):
+        assert at[name]["more"], name
+    for name in at:  # each can be asked for
+        table, _, column = name.partition(".")
+        assert index.values(table, column, {}), name
+
+
+def test_the_values_of_a_column(run, plain, monkeypatch):
+    index, masks = Index.open(run), {"households": "income < 60000"}
+    kept = plain.project._following("persons", {"ptype"}).join(plain.kept(masks)["persons"], on="person_id")
+    want = kept["ptype"].value_counts().sort("ptype")
+    values = index.values("persons", "ptype", index.masks(masks))
+    text = {1: "works", 2: "studies", 3: "at home"}
+    assert values == {"values": [{"value": v, "label": text[v], "rows": n} for v, n in want.iter_rows()], "more": 0}
+    how = index.values("trips", "how", {})["values"]
+    assert [v["rows"] for v in how] == sorted((v["rows"] for v in how), reverse=True) and how[0]["label"] == how[0][
+        "value"
+    ]
+    assert [v["label"] for v in index.values("households", "home_zone.county", {})["values"]] == ["North", "South"]
+    ends = plain.project.view("trips")["miles"].drop_nulls()
+    assert index.values("trips", "miles", {}) == {"low": ends.min(), "high": ends.max()}
+    monkeypatch.setattr(columns, "MOST", 5)
+    for each in (index, Index(plain.project)):  # the second holds the values, and not numbers of them
+        assert each.values("trips", "miles", {}) == {"low": ends.min(), "high": ends.max()}
+        assert each.values("trips", "miles", each.masks({"trips": "miles < 0"})) == {"values": [], "more": 0}
+    with pytest.raises(SpecError, match="households has no column 'incme'"):
+        index.values("households", "incme", {})
+
+
 # ---------------------------------------------------------------- a whole region's models
 @pytest.mark.slow
 def test_every_panel_of_the_mtc_starter(tmp_path):
