@@ -90,35 +90,43 @@ def write(
     out already, of which the Python ones are not worked out again."""
     shown = panels(project.declarations, project.packages).shown
     parts = parts or {}
-    everyone = _worked_out(project, shown, EVERYONE, {}, parts.get(EVERYONE, {}), done or {})
-    sets: list[tuple[str, Filters, Mapping[str, Table | None]]] = [(EVERYONE, {}, everyone)]
-    for name, segment in segments.items():
-        sets.append(
-            (name, segment.filters, _worked_out(project, shown, name, segment.filters, parts.get(name, {}), {}))
-        )
+    every = Index(project, Panels(shown, {}))
+    reached = {name for name, p in shown.items() if every.reached(p)}
+    # what the blocks did not count, in one index: it reads each table once for all the segments
+    rest = {n for n in shown if any(n not in parts.get(name, {}) for name, _ in _sets(segments))}
+    index = Index(project, Panels({n: p for n, p in shown.items() if n in rest and p.summary.kind != "python"}, {}))
+    sets: list[tuple[str, Filters, Mapping[str, Table | None]]] = []
+    for name, filters in _sets(segments):
+        given = {} if name else done or {}
+        some = {n: p if not filters or n in reached else None for n, p in shown.items()}
+        tables = _worked_out(project, index, some, name, filters, parts.get(name, {}), given)
+        if tables is not None:
+            sets.append((name, filters, tables))
     write_sets(Layout(folder).outputs / FILE, sets)
 
 
 def _worked_out(
     project: Project,
-    shown: Mapping[str, Panel],
+    index: Index,
+    shown: Mapping[str, Panel | None],
     segment: str,
     filters: Filters,
     parts: Mapping[str, list[Table]],
     done: Mapping[str, Mapping[str, pl.DataFrame]],
-) -> dict[str, Table | None]:
-    """panel -> its table of the rows the filters keep, in the order of `shown`; None for one the filters do not reach,
-    which is everyone's. One that cannot be worked out is not there, and the log says so."""
+) -> dict[str, Table | None] | None:
+    """panel -> its table of the rows the filters keep, in the order of `shown`, where a panel that the filters do not
+    reach is None; None for one that is everyone's, also when a summary's Python code cannot do with the rows they keep.
+    One that cannot be worked out is not there. The log says of each why, and None is for filters that fail.
+    index: of the panels that the parts do not have."""
     lost: dict[str, str] = {}
-    index = Index(project, Panels(dict(shown), {}))
-    reached = {name: p for name, p in shown.items() if not filters or index.reached(p)}
-    rest = {name: p for name, p in reached.items() if p.summary.kind != "python" and name not in parts}
+    reached = {name: p for name, p in shown.items() if p is not None}
+    rest = [name for name, p in reached.items() if p.summary.kind != "python" and name not in parts]
     try:
         masks: Masks = index.masks(filters) if filters and rest else {}
     except Exception as exc:  # whatever it is, the run has ended well
         runlog.say(f"dashboard: no tables of the segment {segment}: {_first_line(exc)}", show=False)
-        return {}
-    counted = {**parts, **{name: [t] for name, t in _partial(project, rest, masks, lost).items()}}
+        return None
+    counted = {**parts, **{name: [t] for name, t in _partial(index, rest, masks, lost).items()}}
     found: dict[str, Table] = {}
 
     def one(panel: Panel) -> pl.DataFrame:
@@ -134,7 +142,7 @@ def _worked_out(
         elif (given := done.get(panel.package, {}).get(s.name)) is not None:
             frame, rows = given, None
         else:
-            made = {name: one(_summary(shown, panel.package, name)) for name in s.summaries}
+            made = {name: one(_summary(reached, panel.package, name)) for name in s.summaries}
             declarations = project.declarations
             package, skims = declarations.packages[panel.package], project.world.current_skims()
             frame, rows = compute(s, package, project._summary_table, skims, made, declarations.constants), None
@@ -143,7 +151,7 @@ def _worked_out(
 
     out: dict[str, Table | None] = {}
     for name, panel in shown.items():
-        if name not in reached:
+        if panel is None:
             out[name] = None
             continue
         try:
@@ -152,21 +160,26 @@ def _worked_out(
         except Exception as exc:  # also the errors of a summary's own Python
             of = f" of the segment {segment}" if segment else ""
             runlog.say(f"dashboard: no table {name}{of}: {_first_line(exc)}", show=False)
+            if segment and panel.summary.kind == "python":
+                out[name] = None
     return out
 
 
-def _partial(project: Project, shown: Mapping[str, Panel], masks: Masks, lost: dict[str, str]) -> dict[str, Table]:
+def _partial(index: Index, names: Sequence[str], masks: Masks, lost: dict[str, str]) -> dict[str, Table]:
     """panel -> its counts and sums over the rows the masks keep (Index.partial): all at once or, when one of them
     fails, one by one, so that only that one is lost. lost: panel -> why, filled here."""
-    if not shown:
+    if not names:
         return {}
     try:
-        return Index(project, Panels(dict(shown), {})).partial(masks)
+        found = index.partial(masks)
+        lost.update(index.shown.left_out)
+        return {name: found[name] for name in names if name in found}
     except Exception as exc:  # whatever it is, the run has ended well
-        if len(shown) == 1:
-            lost[next(iter(shown))] = _first_line(exc)
+        if len(names) == 1 == len(index.shown.shown):
+            lost[names[0]] = _first_line(exc)
             return {}
-    return {n: t for name, p in shown.items() for n, t in _partial(project, {name: p}, masks, lost).items()}
+    each = ((Index(index.project, Panels({n: index.shown.shown[n]}, {})), n) for n in names)
+    return {name: t for alone, n in each for name, t in _partial(alone, [n], masks, lost).items()}
 
 
 def _summary(shown: Mapping[str, Panel], package: str, name: str) -> Panel:
@@ -185,15 +198,16 @@ def write_part(project: Project, segments: Mapping[str, Segment], save: str | Pa
     shown = {
         name: p for name, p in panels(decl, project.packages).shown.items() if _by_blocks(p.summary, decl, divided)
     }
+    index = Index(project, Panels(shown, {}))
     sets: list[tuple[str, Filters, Mapping[str, Table | None]]] = []
     for name, filters in _sets(segments):
         if not all(_by_blocks(_filter(t, text), decl, divided) for t, text in filters.items()):
             continue
         try:
-            masks: Masks = Index(project, Panels(shown, {})).masks(filters) if filters else {}
+            masks: Masks = index.masks(filters) if filters else {}
         except Exception:  # it fails in the combine phase too, which says why
             continue
-        sets.append((name, filters, dict(_partial(project, shown, masks, {}))))
+        sets.append((name, filters, dict(_partial(index, list(shown), masks, {}))))
     write_sets(_part_file(save), sets)
 
 
@@ -314,7 +328,7 @@ def write_sets(path: Path, sets: Sets, about: Mapping[str, Any] | None = None) -
     frames: list[pl.DataFrame] = []
     columns: dict[tuple[str, pl.DataType], int] = {}
     for name, filters, tables in sets:
-        listed = []
+        listed: list[list] = []
         for panel, table in tables.items():
             if table is None:
                 listed.append([panel, None, None, None])

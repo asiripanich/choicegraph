@@ -86,12 +86,11 @@ def needed(
     steps: Sequence[StepDecl] = (),
     more: Sequence[tuple[str, set[str]]] = (),
 ) -> dict[str, set[str] | None]:
-    """The tables and columns the combine phase reads, and the links to many rows, under their own names
-    (tours.participants). A summary names the columns it reads (and, of a derived column, the
-    columns that is worked out from) or a link path leads to; a python summary that names a table alone reads it whole, with the columns every
-    derived column of it is worked out from. done: the summaries the blocks added up
-    (`read_sums`), which read nothing here. steps: those put off to this phase, which read each of their tables whole.
-    more: (table, columns) that the dashboard's tables read (core.dashboard.kept.reads)."""
+    """The tables and columns the combine phase reads (`only` of World.load). A summary names the columns it reads (and, of a
+    derived column, the columns that is worked out from; of a link path, those on its way); a python summary that names a
+    table alone reads it whole, with the columns every derived column of it is worked out from. done: the summaries the
+    blocks added up (`read_sums`), which read nothing here. steps: those put off to this phase, which read each of their
+    tables whole. more: (table, columns) that the dashboard's tables read (core.dashboard.kept.reads)."""
     want: dict[str, set[str] | None] = {}
 
     def add(entity: str, columns: set[str] | None) -> None:
@@ -103,10 +102,8 @@ def needed(
         read = [read_by(decl, entity, cexpr.parse(c)) if "." in c else {(entity, c)} for c in columns]
         for table, name in stored(decl, set().union(*read)):  # and what the derived ones are worked out from
             if table in decl.entities:  # not a skim
-                have, link = want.setdefault(table, set()), decl.link(table, name)
-                if link is not None and link.many:
-                    want[f"{table}.{name}"] = None
-                elif have is not None and name not in decl.entities[table].derived:
+                have = want.setdefault(table, set())
+                if have is not None and name not in decl.entities[table].derived:
                     have.add(name)
 
     for step in steps:

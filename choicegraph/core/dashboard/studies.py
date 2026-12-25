@@ -82,6 +82,20 @@ def _digest(what: object) -> str:
     return hashlib.sha256(json.dumps(what).encode()).hexdigest()[:16]
 
 
+def segments_of(folder: str | Path, meta: dict | None = None) -> list[dict]:
+    """The segments that the runs of a study left tables for: name, filters, and runs, how many of them did. A name whose
+    filters changed while the study went on is there for each of its meanings. meta: its study.json."""
+    out: list[dict] = []
+    for run in study_runs.finished(meta or study_runs.read(folder)):
+        for name, filters in kept.filters_of(study_runs.run_folder(folder, run)).items():
+            known = next((s for s in out if s["name"] == name and kept.same(s["filters"], filters)), None)
+            if known is None:
+                out.append({"name": name, "filters": filters, "runs": 1})
+            else:
+                known["runs"] += 1
+    return out
+
+
 # --------------------------------------------------------------------------- the runs' tables
 Tables = dict[str, Table]  # panel -> table, of one run
 Run = tuple[str, int]  # its scenario and its draw
@@ -236,29 +250,28 @@ def _ranges(
 ) -> dict[str, dict[str, pl.DataFrame]]:
     """scenario -> panel -> its key columns, low, high and moved_by (see Side.ranges)."""
     order: list[Run] = [(scenario, k) for scenario, of in runs.items() for k in sorted(of)]
-    each = {name: _together(panels[name], name, runs, order) for name in runs[BASE][0] if name in panels}
-    rows_of = {name: rows for name, rows in each.items() if rows is not None}
+    found = {name: _together(panels[name], name, runs, order) for name in runs[BASE][0] if name in panels}
+    each = {name: rows for name, rows in found.items() if rows is not None}
     alike: dict[bytes, list[str]] = {}  # the panels that the same runs have, whose ranges are found at once
-    for name, rows in rows_of.items():
+    for name, rows in each.items():
         alike.setdefault(rows.has.tobytes(), []).append(name)
     out: dict[str, dict[str, pl.DataFrame]] = {scenario: {} for scenario in runs}
     for names in alike.values():
-        has = rows_of[names[0]].has
-        rows = pl.concat(
-            pl.DataFrame({"row": np.arange(rows_of[n].keys.height)}).select(
-                pl.lit(n).alias("table"), pl.col("row").cast(pl.String), pl.lit(rows_of[n].value).alias("value")
+        places = pl.concat(
+            pl.DataFrame({"row": np.arange(each[n].keys.height)}).select(
+                pl.lit(n).alias("table"), pl.col("row").cast(pl.String), pl.lit(each[n].value).alias("value")
             )
             for n in names
         )
-        number = np.concatenate([rows_of[n].number for n in names])
+        number, has = np.concatenate([each[n].number for n in names]), each[names[0]].has
         grids: dict[str, Grid] = {}
         for scenario in runs:
             at = [i for i, (s, _) in enumerate(order) if s == scenario and has[i]]
-            grids[scenario] = Grid(rows, [order[i][1] for i in at], number[:, at])
+            grids[scenario] = Grid(places, [order[i][1] for i in at], number[:, at])
         for scenario, grid in grids.items():
             both = grid if scenario == BASE else changes(grid, grids[BASE])
             if drawn := [k for k in both.runs if k]:
-                out[scenario].update(_by_panel(ranges(both, _given(inputs, drawn)), rows_of))
+                out[scenario].update(_by_panel(ranges(both, _given(inputs, drawn)), each))
     return out
 
 
@@ -267,14 +280,12 @@ def _together(panel: Panel, name: str, runs: Mapping[str, Mapping[int, Tables]],
     tables = [runs[scenario][k].get(name) for scenario, k in order]
     first = [t.frame for t, (_, k) in zip(tables, order, strict=True) if t is not None and not k]
     s = panel.summary
-    if name.endswith(f"/{GROUPS}"):
-        keys, stat = ["group"], "share"
-    else:
-        keys, stat = key_columns(None if s.kind == "python" else s, *first), s.stat
+    nests = name.endswith(f"/{GROUPS}")
+    keys = ["group"] if nests else key_columns(None if s.kind == "python" else s, *first)
     values = [c for c in first[0].columns if c not in keys and first[0][c].dtype.is_numeric()]
     if not values:
         return None
-    value = value_shown(values, stat)
+    value = value_shown(values, s.stat)
     frames = [None if t is None or not {*keys, value} <= set(t.frame.columns) else t.frame for t in tables]
     have = [(i, df) for i, df in enumerate(frames) if df is not None]
     heights = [df.height for _, df in have]
