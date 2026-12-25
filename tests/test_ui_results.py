@@ -1,7 +1,6 @@
-"""`choicegraph ui` results: one saved run read from its folder, and two side by side as `choicegraph compare`."""
+"""`choicegraph ui` results: one saved run read from its folder."""
 
 import json
-import shutil
 
 import pytest
 
@@ -41,31 +40,6 @@ def test_one_run_has_its_steps_summaries_and_what_an_edit_made_stale(two):
         two.run("nothing")
 
 
-def test_two_runs_side_by_side_rank_the_summaries_that_moved_first(two):
-    v = two.compare("base", "dearer")
-    assert v["summaries"][0]["moved"] is not None and v["summaries"][0]["name"].startswith("mode_share")
-    assert "runs" in v["tables"] and v["saved"] is None
-    json.dumps(v, allow_nan=False)
-    assert two.compare("base", "dearer", save=True)["saved"] == "runs/dearer/compare"
-
-
-def test_runs_with_different_seeds_are_compared_only_when_asked_anyway(two):
-    project = two.root / "project.yaml"
-    was = project.read_text()
-    project.write_text(was.replace("seed: 42", "seed: 8"))
-    assert main(["run", str(two.root), "--name", "reseeded", *OPT]) == 0
-    project.write_text(was)
-    v = two.compare("base", "reseeded")
-    assert "seed 8" in v["refused"] and "--anyway" not in v["refused"] and "summaries" not in v
-    v = two.compare("base", "reseeded", anyway=True)
-    assert v["anyway"] and "seed 8" in v["told"][0] and v["summaries"]
-
-
-def test_an_edit_between_two_runs_is_told_apart_from_other_differences(two):
-    v = two.compare("base", "dearer")
-    assert "tour_mode.csv" in v["edited"] and v["told"] == []
-
-
 def test_a_run_that_was_killed_can_be_opened(two):
     folder = two.root / "runs" / "killed"
     folder.mkdir()
@@ -90,18 +64,6 @@ def test_a_run_of_several_seeds_lists_each_seeds_run(two):
     assert (rows["often"]["outcome"], rows["often"]["opens"]) == ("finished", False) and rows["often/seed_42"]["opens"]
     assert rows["often"]["status"] == "2 seeds finished" and rows["often/seed_43"]["status"] == "finished"
     assert two.run("often/seed_43")["meta"]["seed"] == 43
-    v = two.compare("often/seed_42", "often/seed_43", anyway=True)
-    assert (v["base"], v["scenario"]) == ("often/seed_42", "often/seed_43") and v["summaries"][0]["moved"]
     for name in ("often/seed_9", "often", "often/../base"):
         with pytest.raises(SpecError, match="no saved run"):
             two.run(name)
-
-
-def test_a_comparison_is_saved_with_the_run_when_runs_are_kept_outside_the_project(two, tmp_path):
-    shutil.copytree(two.root / "runs", tmp_path / "kept")
-    local = two.root / "local.yaml"
-    local.write_text(f"runs_dir: {tmp_path / 'kept'}\n")
-    try:
-        assert two.compare("base", "dearer", save=True)["saved"] == str(tmp_path / "kept" / "dearer" / "compare")
-    finally:
-        local.unlink()

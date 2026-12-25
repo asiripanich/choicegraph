@@ -140,6 +140,12 @@ def resolve_run(text: str | Path, project: str | Path | None = None) -> Path:
     return folder
 
 
+def called(folder: Path) -> str:
+    """What a run's folder is called in its project: NAME, or NAME/seed_K for one of several seeds."""
+    whole = any((folder.parent / marker).exists() for marker in MARKERS)
+    return f"{folder.parent.name}/{folder.name}" if whole else folder.name
+
+
 def _disk(folder: Path) -> int:
     """The bytes of a run's files. A run that is going may take a file or a folder away while they are counted."""
     size = 0

@@ -5,7 +5,7 @@ import os
 import pytest
 
 from blockdata import empty_job
-from choicegraph import engine
+from choicegraph import engine, spec_files
 from choicegraph.engine import compile_model
 from choicegraph.errors import SpecError
 from choicegraph.spec_files import load_spec, reuse_loaded_specs
@@ -55,6 +55,22 @@ def test_an_edited_spec_or_coefficient_is_read_again(spec):
     assert compile_model(load_spec(spec)).parameter("b", ()) == 2.5
     spec.write_text(SPEC.replace("[walk, car]", "[walk, car, bus]"))
     assert load_spec(spec).alternatives[-1].name == "bus"
+
+
+def test_a_copy_of_a_spec_is_not_parsed_again_and_reads_the_files_beside_it(spec, monkeypatch):
+    """Every saved run has a copy of the project's specs, so whoever compares runs reads each of them once for each run."""
+    there = compile_model(load_spec(spec))
+    parse, parsed = spec_files.parse_spec, []
+    monkeypatch.setattr(spec_files, "parse_spec", lambda *a: parsed.append(1) or parse(*a))
+    copy = spec.parent / "run" / spec.name
+    copy.parent.mkdir()
+    copy.write_text(SPEC)
+    (copy.parent / "c.csv").write_text("name,value\nb,3.0\n")
+    here = compile_model(load_spec(copy))
+    assert (there.parameter("b", ()), here.parameter("b", ())) == (1.0, 3.0) and not parsed
+    assert load_spec(copy, name="other").name == "other" and load_spec(copy).name == "mode"
+    copy.write_text(SPEC.replace("[walk, car]", "[walk, car, bus]"))
+    assert [len(load_spec(f).alternatives) for f in (spec, copy)] == [2, 3]
 
 
 def _rewrite_keeping_time(path, text):

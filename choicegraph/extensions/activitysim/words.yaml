@@ -68,7 +68,7 @@ names:
   school1: 1 school tour
   school2: 2 school tours
   work_and_school: Work and school
-  no_subtours: None
+  no_subtours: No tour from work
   business1: 1 business
   business2: 2 business
   maint: Errand
@@ -179,7 +179,33 @@ codes:
     3: 3 cars
     4: 4+ cars
   joint_tour_frequency:
-    0_tours: None
+    0_tours: No joint tour
+    1_Shop: 1 shopping
+    1_Main: 1 errand
+    1_Eat: 1 eating out
+    1_Visit: 1 social
+    1_Disc: 1 leisure
+    2_SS: 2 shopping
+    2_SM: Shopping and errands
+    2_SE: Shopping and eating out
+    2_SV: Shopping and social
+    2_SD: Shopping and leisure
+    2_MM: 2 errands
+    2_ME: Errands and eating out
+    2_MV: Errands and social
+    2_MD: Errands and leisure
+    2_EE: 2 eating out
+    2_EV: Eating out and social
+    2_ED: Eating out and leisure
+    2_VV: 2 social
+    2_VD: Social and leisure
+    2_DD: 2 leisure
+  major_trip_mode:
+    SOV: Drive alone
+    HOV: Share a car
+    Transit: Transit
+    Non-Motorized: Walk or bike
+    Ride Hail: Taxi, ride-hail
   party:
     indiv: Alone
     joint: Together
@@ -491,6 +517,38 @@ columns:
   trips.origin: the zone it leaves from
   trips.school_escort: true on a trip made only to escort
   trips.trip_mode: the mode it uses
+
+# What each summary holds.
+tables:
+  households_count: Households
+  persons_count: People
+  tours_count: Tours
+  trips_count: Trips
+  person_tours: Person tours
+  person_trips: Person trips
+  total_vmt: Vehicle miles
+  vmt_per_capita: Vehicle miles per person
+  tours_per_household_count: Tours per household
+  trips_per_household_count: Trips per household
+  trips_by_mode_count: Trips by mode.
+  trips_by_purpose_count: Trips by purpose.
+  trip_purpose_by_time_of_day: Trips by the hour they leave and their purpose.
+  tour_mode_to_trip_mode: Trips by the mode of their tour and their own.
+  trip_by_income_category_major_mode: Trips by household income and mode.
+  work_tours_tod_count: Work tours by the hour they leave home.
+  school_tours_tod_count: School tours by the hour they leave home.
+  non_mandatory_tours_tod_count: Other tours by the hour they leave home.
+  non_motorized_trip_distance_bins: Trips on foot or by bike, by their miles.
+  vmt_by_home_zone: Vehicle miles by the zone people live in.
+  vmt_by_work_zone: Vehicle miles by the zone people work in.
+  persons_by_home_zone: People by the zone they live in.
+  persons_by_work_zone: People by the zone they work in.
+  low_income_persons_by_home_zone: People of low-income households by the zone they live in.
+  vmt_per_capita_by_home_taz: Vehicle miles per person by the zone people live in.
+  vmt_per_capita_by_work_taz: Vehicle miles per person by the zone people work in.
+  vmt_per_capita_by_home_taz_quintiles: Which fifth each home zone is in, by vehicle miles per person.
+  taz_population_density_quintiles: Which fifth each zone is in, by residents per acre.
+  low_income_share_by_taz_deciles: Which tenth each zone is in, by its share of low-income people.
 
 # What the settings of a step do.
 settings:

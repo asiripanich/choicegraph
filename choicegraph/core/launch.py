@@ -21,6 +21,7 @@ from ..machine.memory import memory, parse_memory
 from .calibration.calibrate import killed_trial
 from .lint.graph import SystemGraph, describe
 from .packages.runplan import LoopEntry
+from .panels.kept import left_to_combine, to_keep
 from .parallel import blocks, budget
 from .parallel.block_plan import Plan, make_plan
 from .project import Project
@@ -29,8 +30,8 @@ from .reporting.board import Board
 from .reporting.progress import FILE as EVENTS, parse_heartbeat, rows_to, working
 from .reporting.screen import wanted
 from .saved import checkpoints, runs, seeds, warm
-from .settings import calibration, coefficient_rows, extends, local
-from .settings.options import given as given_options
+from .settings import calibration, coefficient_rows, extends, local, segments
+from .settings.options import STATE_OPTION, given as given_options
 from .settings.project_decl import ProjectDecl
 from .settings.save import Checkpoint, parse_checkpoints
 from .status import checkpoint_before_stale, format_text, status
@@ -196,6 +197,7 @@ def execute(request: RunRequest) -> RunResult:
         request, checkpoint = found
         return _carry_out(request, partial(_resumed, checkpoint=checkpoint), (Path(source),))
     request, graph = _lint(request)
+    _check_segments(request)
     split = _split(request, memory, workers, graph)
     if split is not None:
         return _carry_out(request, partial(_in_blocks, split=split))
@@ -220,8 +222,11 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
     assert request.project is not None
     options = None if request.resume_from else request.options  # a checkpoint's were checked when it ran
     graph = describe(request.project, request.packages, options, flow=request.flow, scenario=request.scenario)
-    if graph.problems:
+    aside = [] if _leaves_tables(request) else [p for p in graph.problems if Path(p.file or "").name == segments.FILE]
+    if len(aside) < len(graph.problems):
         raise NotRun("lint found problems, so nothing was run:", graph.problems)
+    for problem in aside:
+        runlog.say(f"note: {problem}; the run goes on, as it does not read that file")
     decl = request.decl() if request.scenario and not request.resume_from else None
     if decl is not None and decl.scenario is not None and calibration.ours(decl.scenario.file):
         # a calibration's scenario that a killed pass left as its trial
@@ -233,6 +238,23 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
         for name, why in names.items():
             runlog.say(f"summaries: {package}.{name}, from the project this one extends, is left out: it {why}")
     return replace(request, dropped=graph.dropped), graph
+
+
+def _leaves_tables(request: RunRequest) -> bool:
+    """Whether the run works out its tables as it ends, for everyone and each segment (core.panels.kept)."""
+    return request.save and not request.decl().save.keeps_state(request.options.get(STATE_OPTION))
+
+
+def _check_segments(request: RunRequest) -> None:
+    """The segments of a run that leaves its tables are right, also when it runs some of the packages, which lint does not
+    check the segments of."""
+    if not _leaves_tables(request):
+        return
+    try:
+        decl = request.decl()
+        to_keep(decl, decl.declarations(request.packages), request.options)
+    except SpecError as exc:
+        raise NotRun(str(exc)) from None
 
 
 def _check_steps(request: RunRequest, graph: SystemGraph) -> None:
@@ -533,11 +555,15 @@ def _divide(
     """How many blocks, and how many at once: as --workers or --blocks asks, else as the budget picks. None: blocks
     cannot split the plan, or would not help, so the run goes on in one piece."""
     try:
-        plan = make_plan(Project(decl, request.packages, request.options, build=False, graph=graph), graph)
+        project = Project(decl, request.packages, request.options, build=False, graph=graph)
+        plan = make_plan(project, graph)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         raise NotRun(str(exc)) from None
     if plan.problems and (request.blocks is not None or workers is not None):
         raise NotRun("blocks cannot run this project, so nothing was run:", plan.problems)
+    asked = to_keep(decl, project.declarations, request.options) if request.save else None
+    if asked is not None and (n := left_to_combine(project.declarations, project.packages, asked)):
+        plan.whole_summaries["the dashboard"] = f"{n} of the tables it keeps read skims or whole columns"
     if workers is not None:
         return _by_workers(request, plan, workers, households, limit)
     picked = None  # what the budget says of the plan, when the households and the budget are known

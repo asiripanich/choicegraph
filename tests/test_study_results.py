@@ -10,7 +10,8 @@ import pytest
 from rich.cells import cell_len
 
 from choicegraph.cli import main
-from choicegraph.core.study_results import Grid, beside, changes, lines, numbers, ranges, report, runs_needed, write
+from choicegraph.core.saved.study_ranges import Grid, beside, changes, numbers, ranges, runs_needed
+from choicegraph.core.study_results import lines, report, write
 from choicegraph.errors import SpecError
 from citydata import copy_city
 
@@ -156,6 +157,19 @@ def test_a_mean_that_only_the_scenario_has_is_no_change_of_0():
         {"table": "transit", "row": '{"mode": "ferry"}', "value": "boardings", "number": [40.0]}
     )  # a sum, though it isn't called one
     assert cells(changes(Grid.of({0: pl.concat([free[0], riders])}), Grid.of(base)))["transit", "ferry"] == [40]
+
+
+def test_a_share_of_nobody_is_left_out_of_a_run_and_does_not_count_0():
+    def shares(**of):
+        rows = [("modes", json.dumps({"mode": k}), "share", v) for k, v in of.items()]
+        return pl.DataFrame(rows, schema=["table", "row", "value", "number"], orient="row")
+
+    grid = Grid.of({0: shares(car=0.5, walk=0.5), 1: shares(car=1.0), 2: shares().cast(shares(car=1.0).schema)})
+    got = cells(grid)
+    assert got["modes", "car"] == pytest.approx([0.5, 1, np.nan], nan_ok=True)
+    assert got["modes", "walk"] == pytest.approx([0.5, 0, np.nan], nan_ok=True)
+    change = cells(changes(Grid.of(dict.fromkeys(range(3), shares(car=1.0))), grid))
+    assert change["modes", "walk"] == pytest.approx([-0.5, 0, np.nan], nan_ok=True)
 
 
 def test_the_grid_of_runs_read_from_their_files_one_by_one(tmp_path):

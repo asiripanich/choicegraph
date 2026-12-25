@@ -5,6 +5,7 @@
       report.html      the results as a page, with ranges/ and effects.csv behind it (core.study_results)
       inputs.csv       what each draw gave every input
       values.parquet   every number of every run
+      panels/          what the dashboard worked out of the runs (core.dashboard.studies)
       changes/         the scenario file of each run, and its coefficient CSVs
       runs/
         base_000/      an ordinary run folder (core.saved.runs): the project as it is
@@ -14,6 +15,7 @@
 
 A run is named by its scenario, `base` for the project without one, and its draw, 0 where nothing is drawn. Once its
 numbers are read (`numbers.parquet`), what takes room in its folder goes (`thin`), unless the study says keep: runs.
+Its tables for everyone and for each segment stay (`outputs/panels.parquet`, core.panels.kept).
 base_000 stays whole: the others start from its road times and shadow prices, and `choicegraph status` tells from it
 whether the project changed since.
 """
@@ -26,6 +28,7 @@ from pathlib import Path
 
 from ...errors import SpecError
 from ..reporting.progress import FILE as EVENTS
+from ..settings.studies import BASE
 from ..world.layout import OUTPUTS, STATE
 from . import runs
 
@@ -55,6 +58,10 @@ def run_name(scenario: str, draw: int) -> str:
     return f"{scenario}_{draw:03d}"
 
 
+FIRST = run_name(BASE, 0)  # the project as it is, made before the others and kept whole
+AGAIN = f"{BASE}_again"  # the project as it is once more, from where the first run ended (core.study_plan)
+
+
 def run_folder(folder: str | Path, name: str) -> Path:
     return Path(folder) / FOLDER / name
 
@@ -74,6 +81,19 @@ def run_of(folder: Path, name: str) -> Path:
 def finished(meta: dict) -> list[str]:
     """The names of the runs that finished."""
     return [name for name, run in meta["runs"].items() if run["status"] == "finished"]
+
+
+def by_draw(meta: dict) -> dict[str, dict[int, str]]:
+    """scenario -> draw -> its run, of those the study wants that finished. Draw 0 has nothing drawn: for the project it
+    is base_again when there is one, which starts where the others do."""
+    done, wanted = set(finished(meta)), meta.get("wanted") or []
+    out: dict[str, dict[int, str]] = {}
+    for scenario in (BASE, *(meta.get("scenarios") or ())):
+        names = {k: run_name(scenario, k) for k in range(len(wanted))}
+        if scenario == BASE and AGAIN in wanted:
+            names[0] = AGAIN
+        out[scenario] = {k: name for k, name in names.items() if name in done and name in wanted}
+    return out
 
 
 def has_numbers(run: Path) -> bool:

@@ -31,6 +31,7 @@ NAMED = {
     "entities.yaml": "entities",
     "models.yaml": "extension_models",
     "summaries.yaml": "summaries",
+    "segments.yaml": "segments",
     "constants.yaml": "constants",
 }
 

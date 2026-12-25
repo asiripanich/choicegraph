@@ -106,6 +106,17 @@ def rows(kinds: str, numbers=NUMBERS) -> pl.DataFrame:
     return pl.DataFrame({NAMES[i]: [c[i] for c in combos] for i in range(len(kinds))})
 
 
+def test_isnull_of_a_column_that_holds_no_numbers():
+    df = pl.DataFrame(
+        {"text": ["a", None, "nan"], "flag": [True, None, False], "x": [1.0, None, NAN], "none": [None] * 3}
+    )
+    empty = {"text": [False, True, False], "flag": [False, True, False], "x": [False, True, True], "none": [True] * 3}
+    df = df.with_columns(kind=df["text"].cast(pl.Enum(["a", "nan"])))
+    for name, want in {**empty, "kind": empty["text"]}.items():
+        got = df.select(expr.to_polars(expr.parse(f"isnull({name})"), None, df.schema)).to_series()
+        assert got.to_list() == want, name
+
+
 def expression(template: str, n: int) -> str:
     return template.format(*NAMES[:n])
 
