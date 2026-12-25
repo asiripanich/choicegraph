@@ -29,21 +29,24 @@ def browser(request):
 
     name = request.config.getoption("--browser")
     with sync_playwright() as p:
-        kind = getattr(p, name, p.chromium)  # chrome and msedge are Chromium, as this machine has them
-        opened = kind.launch(channel=name if name in ("chrome", "msedge") else None)
+        if name in ("firefox", "webkit"):
+            opened = getattr(p, name).launch()
+        else:
+            opened = p.chromium.launch(channel=name)  # chrome and msedge as this machine has them, or Playwright's own
         yield opened
         opened.close()
 
 
 @pytest.fixture
 def page(browser):
-    """A new window. The test fails if the page had an error, or asked anything of another machine."""
+    """A new window. The test fails if the page had an error, or asked anything of another machine. Name it after the app,
+    so that it closes first: an open page keeps asking a server that has gone."""
     window = browser.new_context(viewport={"width": 1440, "height": 900})
     page = window.new_page()
     page.set_default_timeout(10 * SECONDS)
     wrong: list[str] = []
     page.on("pageerror", lambda e: wrong.append(f"error: {e}"))
-    page.on("console", lambda m: wrong.append(f"console: {m.text}") if m.type == "error" else None)
+    page.on("console", lambda m: wrong.append(f"console: {m.text} {m.location}") if m.type == "error" else None)
     page.on("request", lambda r: wrong.append(f"asked {r.url}") if urlsplit(r.url).hostname != "127.0.0.1" else None)
     yield page
     print(page.url, page.inner_text("body"), sep="\n")  # pytest shows it when the test failed
@@ -97,7 +100,7 @@ def sees(page, text: str, within: str = "body") -> None:
     page.locator(within).get_by_text(text).first.wait_for()
 
 
-def test_every_screen_opens_and_the_address_keeps_the_place(page, app):
+def test_every_screen_opens_and_the_address_keeps_the_place(app, page):
     go(page, app)
     sees(page, "Every step fits", "header")
     assert words(page, "main h1") == "tour_mode"  # the first model, when the address names no step
@@ -111,7 +114,7 @@ def test_every_screen_opens_and_the_address_keeps_the_place(page, app):
     page.get_by_role("heading", name="Time per step").wait_for()
 
 
-def test_a_number_that_is_typed_is_in_the_file_until_it_is_undone(page, app, city):
+def test_a_number_that_is_typed_is_in_the_file_until_it_is_undone(app, page, city):
     csv = city / CSV
     was = csv.read_bytes()
     go(page, app, "travel.tour_mode")
@@ -130,7 +133,7 @@ def test_a_number_that_is_typed_is_in_the_file_until_it_is_undone(page, app, cit
     assert csv.read_bytes() == was
 
 
-def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(page, app, city):
+def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, city):
     spec = city / "packages/travel/models/tour_mode.yaml"
     was = spec.read_bytes()
     go(page, app, "travel.tour_mode")
@@ -147,7 +150,7 @@ def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(page, app, cit
     assert spec.read_bytes() == was
 
 
-def test_a_run_is_started_followed_and_opened(page, app, city):
+def test_a_run_is_started_followed_and_opened(app, page, city):
     go(page, app, "run")
     page.get_by_label("Name").fill("from_the_app")
     sees(page, "choicegraph run . --name from_the_app")
@@ -163,7 +166,7 @@ def test_a_run_is_started_followed_and_opened(page, app, city):
     assert json.loads((city / "runs/from_the_app/run.json").read_text(encoding="utf-8"))["status"] == "finished"
 
 
-def test_two_runs_are_compared_for_everyone_and_for_a_part(page, app, city):
+def test_two_runs_are_compared_for_everyone_and_for_a_part(app, page, city):
     go(page, app, "compare?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
     sees(page, "Only tables of fewer than 500 rows changed")
@@ -182,7 +185,7 @@ def test_two_runs_are_compared_for_everyone_and_for_a_part(page, app, city):
     assert "f.households=income" in page.url
 
 
-def test_every_step_and_tab_of_the_mtc_starter_opens(page, starter):
+def test_every_step_and_tab_of_the_mtc_starter_opens(starter, page):
     go(page, starter)
     steps = page.locator("aside .list button.step")
     steps.first.wait_for()
