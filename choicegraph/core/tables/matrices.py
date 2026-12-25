@@ -13,7 +13,8 @@ Each class sums the rows whose mode it lists, each row counting its weight (a
 fractional run's chooser weight x the mode's probability) divided by the mode's
 occupancy, so a class counts vehicles where occupancy is given and people where
 not. A class with no modes counts every row of its own table (trucks), and a class
-with `where:` only the rows whose named column is true. `mode_column:` reads the
+with `where:` only the rows whose named column is true. In a file that the assignment shares, a class with
+only `trips:` (matrices the assignment reads) is not summed. `mode_column:` reads the
 mode from a column instead of the model's choices, and `weight:` names a column
 that multiplies each row's count (the people on a joint tour). When the run uses a
 random sample of households, the rows linked to them are divided by the sampled share,
@@ -148,6 +149,8 @@ def _classes(body: dict, where: str, find: Callable[[str], Path | None]) -> dict
             # an assignment step reads the shared file too, with keys of its own: only a misspelt one is refused here
             if k not in _CLASS_KEYS and (meant or not shared):
                 raise SpecError(f"{at} has an unknown key {k!r}{meant or f'; it takes {sorted(_CLASS_KEYS)}'}")
+        if "trips" in c and not {"modes", "where", "from"} & set(c):
+            continue  # its trips are a file's, which the assignment reads
         if c.get("from", table) == table:  # any other is summed by the od_matrices step that reads its table
             out[str(name)] = _class(c, at, body)
     if not out:

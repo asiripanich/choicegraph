@@ -170,6 +170,7 @@ UNTIL = "      until: {demand_change: 0.01}\n"
 SUPPLY = """classes:
   car: {modes: [drive_alone, shared_ride], occupancy: {shared_ride: 2}, pce: 1}
   truck: {from: trucks, pce: 2.5}
+  outside: {trips: OUTSIDE_CARS, pce: 1}
 """
 
 ASSIGN = """

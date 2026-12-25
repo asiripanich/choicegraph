@@ -16,6 +16,7 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.core.steps.steps import ShippedStep
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, check, equilibrium, skim
+from choicegraph.skimstore import SkimStoreWriter
 from citydata import copy_city
 
 # skipped on a Mac only: on Linux a missing AequilibraE must fail, not skip
@@ -147,6 +148,7 @@ def settings(**changes) -> dict:
         ({"classes": {"car": {}}}, "class car needs skims:"),
         ({"classes": {"car": {"toll": 1, "skims": {"time": "T"}}}}, r"unknown keys \['toll'\]"),
         ({"classes": {"a": {"skims": {"time": "T"}}, "b": {"skims": {"time": "T"}}}}, r"two classes write the skims"),
+        ({"classes": {"truck": {"skims": {"time": "T"}, "trips": []}}}, "class truck: trips: names a matrix"),
         ({"classes": {f"c{i}": {"skims": {"time": f"T{i}"}} for i in range(53)}}, "takes 52 at most"),
     ],
 )
@@ -179,6 +181,9 @@ steps:
       classes: supply.yaml#classes
   - use: aequilibrae.assign
     with:{WITH}"""
+
+
+TRUCK = "              truck: {trips: [SMALL, LARGE], pce: 2}"
 
 
 def project(tmp_path, capacity: float, loop: str = LOOP) -> Path:
@@ -261,6 +266,44 @@ def test_a_loop_with_road_assignment_settles(tmp_path):
 
 @needs_aequilibrae
 @pytest.mark.slow
+def test_trips_from_a_file_join_the_traffic(tmp_path):
+    """Trucks of a file of their own, laid over the skims, and cars from outside added to the run's: neither is
+    scaled, and a class with no skims writes none."""
+    with_trips = LOOP.replace("skims: {time: car_time}}", "skims: {time: car_time}, trips: OUTSIDE}\n" + TRUCK).replace(
+        "cores: 1", "cores: 1\n            scale: 2"
+    )
+    proj = project(tmp_path, capacity=10.0, loop=with_trips)
+    base = choicegraph.open(proj, options={"households": 1}).world.current_skims()
+    n = len(base.zone_ids)
+    (proj / "inputs").mkdir(exist_ok=True)
+    with SkimStoreWriter(proj / "inputs" / "city", base.zone_ids) as w:
+        for name in base.names():
+            for period in base.periods():
+                w.add(name, period, base.matrix(name, period))
+    with SkimStoreWriter(proj / "inputs" / "traffic", base.zone_ids) as w:
+        for period in ("AM", "IP"):
+            w.add("OUTSIDE", period, np.full((n, n), 0.25))
+            w.add("SMALL", period, np.full((n, n), 0.5))
+            w.add("LARGE", period, np.full((n, n), 1.0))
+    (proj / "project.yaml").write_text((proj / "project.yaml").read_text() + "skims: [city, traffic]\n")
+    assert not describe(proj).problems
+    cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 100})
+    cg.simulate()
+    links = pl.read_parquet(tmp_path / "run" / "outputs" / "aequilibrae" / "links.parquet")
+    leaving = links.filter(pl.col("from_node").is_in(base.zone_ids.tolist()))
+    pairs = n * (n - 1) * 2  # and two periods
+    cars = cg.log.demand.filter(pl.col("origin") != pl.col("destination"))["trips"].sum()
+    assert leaving["volume_car"].sum() == pytest.approx(2 * cars + 0.25 * pairs, rel=1e-5)
+    assert leaving["volume_truck"].sum() == pytest.approx(1.5 * pairs, rel=1e-5)
+    # volume counts vehicles, and volume over capacity the room they take: a truck that of two cars
+    hours = pl.when(pl.col("period") == "AM").then(1).otherwise(2)
+    assert np.allclose(links["volume"], links["volume_car"] + links["volume_truck"])
+    room = links.select((pl.col("volume_car") + 2 * pl.col("volume_truck")) / (10.0 * hours)).to_series()
+    assert np.allclose(links["volume_to_capacity"], room)
+
+
+@needs_aequilibrae
+@pytest.mark.slow
 def test_a_class_the_matrices_do_not_have_is_refused(tmp_path):
     proj = project(tmp_path, capacity=15.0, loop=LOOP.replace("              car: {cost", "              cars: {cost"))
     cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 50})
@@ -280,7 +323,8 @@ def test_a_links_file_without_a_declared_column_is_refused(tmp_path):
 
 CLASSES = """classes:
   car: {modes: [drive_alone], cost: "toll_{period}", skims: {time: car_time, distance: car_dist}}
-  van: {modes: [van], skims: {time: van_time}}
+  van: {modes: [van], skims: {time: van_time}, trips: VANS}
+  truck: {trips: [TRUCKS, VANS]}
 """
 
 
@@ -309,6 +353,7 @@ def test_a_use_step_reads_and_writes_what_its_settings_say(tmp_path):
     expected = ["skims.car_time", "skims.car_dist", "skims.van_time"]
     assert free.options["writes"] == assign.options["writes"] == expected
     assert assign.options["with"]["classes"]["car"]["modes"] == ["drive_alone"]  # the file, loaded
+    assert assign.options["skims"] == ["VANS", "TRUCKS"] and "skims" not in free.options
 
 
 def test_free_flow_assigns_no_trips_and_assign_needs_them(tmp_path):

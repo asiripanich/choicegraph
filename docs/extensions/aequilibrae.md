@@ -105,7 +105,8 @@ so a package with both steps writes the settings once and has the other step sta
 | `matrices` | the `od_matrices` step to assign (`aequilibrae.assign` needs it; `aequilibrae.free_flow` takes none and writes the skims of the empty network) |
 | `classes` | the matrices' classes that drive. A class may also have `closed` (a column, true on links it can't use) and `pce` (how many cars its vehicles count as). Other classes are ignored |
 | `skims` | for each class, the skims it writes: `time`, or a column of links added up along the path |
-| `scale` | multiplies the trips, for traffic the model doesn't make. A random sample of households is scaled up before this, by `od_matrices` |
+| `trips` | for a class, matrices of vehicles to add to its own: [traffic the models don't make](#traffic-the-models-dont-make) |
+| `scale` | multiplies the trips the run made, when its households stand for more than themselves. A random sample of households is scaled up before this, by `od_matrices` |
 
 There are no defaults for the delay curve, gap, iterations or cores: each changes the
 result or the run time, so the project states them.
@@ -124,6 +125,34 @@ that switch.
 Sum only the trips the step assigns in the loop's `od_matrices`, and sum the others after
 the loop. `until:` counts every trip the loop sums, so walking and transit trips in it
 can hide car trips that still move.
+
+## Traffic the models don't make
+
+Trucks, and cars that come from outside the region, take room on the roads too. Give their trips as matrices, one per
+name and period, in an OMX file with the zones of the skims (`SMALL_TRUCKS__AM`, `SMALL_TRUCKS__PM`, ...), in vehicles.
+List the file after the skims, and name its matrices under `trips:`:
+
+```yaml
+# project.yaml
+skims: [skims.omx, other_traffic.omx]
+```
+
+```yaml
+# packages/aequilibrae/models/classes.yaml
+classes:
+  car:
+    modes: [drive_alone]
+    trips: OUTSIDE_CARS                  # added to the cars that the households drive
+    cost: "toll_{period}"
+    skims: {time: CAR_TIME, distance: CAR_DIST}
+  truck: {trips: [SMALL_TRUCKS, LARGE_TRUCKS], cost: "truck_toll_{period}", pce: 2}   # no trips of the models, and no skims
+```
+
+- They are the same in every pass of a loop, and `demand_change` doesn't count them.
+- They are for the whole region: `scale:`, and the share of households in a sample, leave them alone.
+- Traffic that uses the same roads at the same cost belongs in one class: each class costs a path search per iteration.
+- A [scenario](../scenarios.md) with other trucks names another small file, `skims: [skims.omx, more_trucks.omx]`, and
+  shares the skims with the base run.
 
 ## Transit skims
 
@@ -256,8 +285,8 @@ so a sample's trips cost less than a full matrix. `benchmarks/aequilibrae/transi
 - `log.loops` gets the assignment's `gap`, `assignment_iterations` (the worst period's)
   and `vehicle_hours` for each iteration of the loop.
 - The run's `outputs/aequilibrae/links.parquet` holds the last assignment: each link's
-  time, volume and volume over capacity by period, its volume by class, and its distance when
-  `links:` names a `distance` column. [`choicegraph compare`](../scenarios.md) sums vehicle
+  time, volume (vehicles) and volume over capacity (each vehicle counted by its `pce`) by period, its volume by class,
+  and its distance when `links:` names a `distance` column. [`choicegraph compare`](../scenarios.md) sums vehicle
   distance and vehicle hours from it.
 - `outputs/aequilibrae/transit.parquet` holds the transit assignment: for each piece of a line and period it runs
   in, its minutes (and `distance` when `transit_segments` has one), the riders who board at its first node
