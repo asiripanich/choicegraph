@@ -42,26 +42,24 @@ def inside():
     """In a console of its own: run, look at the screen, press Ctrl-C when the run is in its blocks, and wait."""
     out, after, args = Path(sys.argv[3]), sys.argv[4], sys.argv[5:]
     k.SetConsoleCtrlHandler(None, False)  # Ctrl-C may be off in what started this
-    with open("CONIN$", "r+") as i, open("CONOUT$", "w") as o:
-        p = subprocess.Popen([CG, *args], stdin=i, stdout=o, stderr=o, cwd=work)
-        handler = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.DWORD)(lambda _: True)
-        k.SetConsoleCtrlHandler(handler, True)  # this process goes on
-        said, seen, pressed = [], "", None
-        t0 = time.monotonic()
-        while p.poll() is None and time.monotonic() - t0 < 300:
-            time.sleep(0.3)
-            now = screen()
-            seen = max(seen, now, key=len)
-            if after != "never" and pressed is None and after in now:
-                time.sleep(3)
-                said.append(f"processes before: {len(pythons())}")
-                pressed = time.monotonic()
-                said.append(f"pressed: {k.GenerateConsoleCtrlEvent(0, 0)}")
-        if pressed:
-            said.append(f"ended {time.monotonic() - pressed:.1f} s after Ctrl-C")
-        time.sleep(1)
-        said.append(f"exit code {p.poll()}; processes after: {len(pythons())} (this one is of them)")
-        said += ["---- the fullest screen", seen, "---- the last screen", screen()]
+    said, seen, pressed = [], "", None
+    p = subprocess.Popen([CG, *args], cwd=work)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)  # this process goes on
+    t0 = time.monotonic()
+    while p.poll() is None and time.monotonic() - t0 < 200:
+        time.sleep(0.3)
+        now = screen()
+        seen = max(seen, now, key=len)
+        if after != "never" and pressed is None and after in now:
+            time.sleep(2)
+            said.append(f"pythons before: {len(pythons())}")
+            pressed = time.monotonic()
+            said.append(f"pressed: {k.GenerateConsoleCtrlEvent(0, 0)}")
+    if pressed:
+        said.append(f"ended {time.monotonic() - pressed:.1f} s after Ctrl-C")
+    time.sleep(1)
+    said.append(f"exit code {p.poll()}; pythons after: {len(pythons())} (this one is of them)")
+    said += ["---- the fullest screen", seen, "---- the last screen", screen()]
     out.write_text("\n".join(map(str, said)), encoding="utf-8")
 
 
@@ -88,20 +86,25 @@ def cg(*args, cwd=work, show=6):
 
 
 if sys.argv[1] == "inside":
-    inside()
+    try:
+        inside()
+    except BaseException:
+        Path(sys.argv[3]).write_text(traceback.format_exc(), encoding="utf-8")
     sys.exit()
 
 sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
 console("a run in its console", "never", "run", "trial", "--name", "seen")
 console("a run in blocks in its console", "never", "run", "trial", "--name", "seen2", "--workers", "2")
-console("Ctrl-C in one process", "tour", "run", "trial", "--name", "c1")
-console("Ctrl-C in blocks", "blocks", "run", "trial", "--name", "c2", "--workers", "2")
-console("Ctrl-C in blocks with --cores", "blocks", "run", "trial", "--name", "c3", "--workers", "2", "--cores", "2")
+console("Ctrl-C in one process", "of 45 steps", "run", "trial", "--name", "c1")
+console("Ctrl-C in blocks", "of 2 done", "run", "trial", "--name", "c2", "--workers", "2")
+console("Ctrl-C in blocks with --cores", "of 2 done", "run", "trial", "--name", "c3", "--workers", "2", "--cores", "2")
 print(sorted(p.name for p in (work / "trial/runs").iterdir()))
 cg("list", "trial", show=20)
 cg("run", "trial", "--name", "c2", show=2)  # over the interrupted one
 
+console("Ctrl-C in two scenarios at once", "== run 2", "run", "trial", "--scenario", "base,dear", "--at-once", "2")
 print("\n======== a file of the run is open in another program")
+cg("run", "trial", "--name", "seen", show=1)
 for name in ("run.log", "outputs"):
     file = next(p for p in [work / "trial/runs/seen" / name] if p.exists())
     file = file if file.is_file() else next(file.rglob("*.parquet"))
