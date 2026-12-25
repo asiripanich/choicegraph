@@ -14,7 +14,7 @@ def test_members_choose_and_the_pattern_lands_on_persons(tmp_path):
     cg.simulate()
     log = cg.log.frame.filter(pl.col("model") == "cdap")
     assert sorted(log["key"]) == list(range(1, 10))
-    assert "(cdap does not record reasons)" in cg.log.where(model="cdap").explain().text
+    assert "this kind of model keeps no reasons" in cg.log.where(model="cdap").explain().text
     assert log["prob"].is_between(0, 1).all() and (log["prob"] > 0).all()
     persons = cg.view("persons")
     assert set(persons["cdap_activity"]) <= {"M", "N", "H"} and persons["cdap_activity"].null_count() == 0

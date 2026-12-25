@@ -1,0 +1,127 @@
+"""A choice set beside its best rivals: what each label of the utility adds to the option a chooser is asked about and to
+the likeliest of the others. It is what `choicegraph explain` puts into words (core.saved.why)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import polars as pl
+
+from ...engine import BoundModel
+from ...labels import labelled
+from ...rng import StepStream, alt_keys, error_terms
+
+PARTS = {"key": pl.Int64, "place": pl.Int64, "label": pl.String, "value": pl.Float64}
+SAME_MARGIN = 1e-6  # draws made again are the run's when the choice wins by the margin the run logged
+
+
+@dataclass(frozen=True)
+class Weighed:
+    """Some choosers of a model, each with one option and its rivals, by place: 0 is the option, 1 the likeliest of the
+    others, 2 the next. Options are as the log stores them."""
+
+    # key; taken: the probability of its logged choice (null: not an option it has now); inside: that of the options asked
+    # about; options: how many it has; without: the option it would take with no random draw; drawn: whether the draws
+    # made again are the run's
+    choosers: pl.DataFrame
+    places: pl.DataFrame  # key, place, option, prob, utility, draw
+    parts: pl.DataFrame  # key, place, label, value
+    shares: pl.DataFrame  # option, expected: the weighted probabilities of these choosers added up
+
+    @classmethod
+    def together(cls, found: list[Weighed]) -> Weighed:
+        shares = (
+            pl.concat([w.shares for w in found]).group_by("option", maintain_order=True).agg(pl.col("expected").sum())
+        )
+        choosers, places, parts = (
+            pl.concat([getattr(w, name) for w in found]) for name in ("choosers", "places", "parts")
+        )
+        return cls(choosers, places, parts, shares)
+
+
+def weigh(
+    b: BoundModel,
+    asked: pl.DataFrame,
+    inside: np.ndarray | None = None,
+    rivals: int = 1,
+    stream: StepStream | None = None,
+) -> Weighed:
+    """The logged choices in asked (key, option, margin, weight) that `b` holds, each with as many `rivals`.
+
+    inside: the options asked about, when they are not each chooser's own choice: a chooser that took none of them gets
+    its likeliest one as place 0. stream: the draws of a run with explicit error terms, to make again."""
+    ids = b.ids.astype(np.int64)
+    logged = pl.DataFrame({"key": ids}).join(asked, on="key", how="left", maintain_order="left")
+    rows = np.arange(b.n)
+    U, P = b.utilities(), b.probabilities()
+    names = b.alt_ids.astype(np.int64) if b.spec.alternatives_from else np.arange(b.J)
+    named = np.broadcast_to(names, U.shape)
+    has = np.isfinite(U)
+    took = has & (named == logged["option"].fill_null(-1).to_numpy()[:, None])
+    of = took if inside is None else has & np.isin(named, inside)
+
+    def likeliest(among: np.ndarray) -> np.ndarray:
+        """Each chooser's column with the highest probability among these, -1 where there is none."""
+        p = np.where(among, P, -1.0)
+        at = p.argmax(axis=1) if b.J else np.zeros(b.n, dtype=int)
+        return np.where(among.any(axis=1), at, -1)
+
+    own = took & of
+    cols = [np.where(own.any(axis=1), own.argmax(axis=1), likeliest(of))]
+    left = has & ~of
+    for _ in range(rivals):
+        cols.append(likeliest(left))
+        left[rows, cols[-1]] &= cols[-1] < 0
+    at = np.stack(cols, axis=1)
+    draws, same = None, np.zeros(b.n, dtype=bool)
+    if stream is not None:
+        draws = error_terms(
+            ids, alt_keys(b.alt_ids if b.spec.alternatives_from else b.alt_names), stream, b._nest_keys()
+        )
+        total = np.where(has, U + draws, -np.inf)
+        best = total.argmax(axis=1)
+        second = np.where(np.arange(b.J) == best[:, None], -np.inf, total).max(axis=1, initial=-np.inf)
+        margin = logged["margin"].fill_null(np.nan).to_numpy()
+        won_by = total[rows, best] - second
+        same = took[rows, best] & ((won_by == margin) | (np.abs(won_by - margin) < SAME_MARGIN))
+    ask = logged["option"].is_not_null()
+    choosers = pl.DataFrame(
+        {
+            "key": ids,
+            "taken": np.where(took.any(axis=1), np.where(took, P, 0.0).sum(axis=1), np.nan),
+            "inside": np.where(of, P, 0.0).sum(axis=1),
+            "options": has.sum(axis=1),
+            "without": named[rows, np.where(has, U, -np.inf).argmax(axis=1)],
+            "drawn": same,
+        }
+    ).with_columns(pl.col("taken").fill_nan(None))
+    k = at.shape[1]
+    keep = (np.repeat(ask.to_numpy(), k)) & (at.ravel() >= 0)
+    pick = lambda a: a[rows[:, None], at].ravel()
+    places = pl.DataFrame(
+        {
+            "key": np.repeat(ids, k),
+            "place": np.tile(np.arange(k), b.n),
+            "option": pick(named),
+            "prob": pick(P),
+            "utility": pick(U),
+            "draw": pl.repeat(None, b.n * k, dtype=pl.Float64, eager=True) if draws is None else pick(draws),
+        }
+    )
+    parts = [
+        places.select("key", "place").with_columns(label=pl.lit(label), value=pl.Series(v.ravel())).filter(keep)
+        for label, v in labelled(b, at).items()
+    ]
+    weight = logged["weight"].fill_null(0.0).to_numpy()
+    if names.ndim == 1:
+        options, expected = names, weight @ P
+    else:  # a sample: each chooser's columns hold options of its own
+        options, at_ = np.unique(names, return_inverse=True)
+        expected = np.bincount(at_.ravel(), weights=(P * weight[:, None]).ravel(), minlength=len(options))
+    return Weighed(
+        choosers.filter(ask),
+        places.filter(keep),
+        pl.concat([pl.DataFrame(schema=PARTS), *parts]),
+        pl.DataFrame({"option": options, "expected": expected}, schema_overrides={"option": pl.Int64}),
+    )
