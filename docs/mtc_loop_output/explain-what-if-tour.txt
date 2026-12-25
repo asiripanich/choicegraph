@@ -1,0 +1,12 @@
+$ choicegraph explain WORK/run tour_mode_choice --where key=480412317 --what-if
+Tour 480412317 took DRIVEALONEFREE, as the model expected.
+The model gave it 70%. Next was SHARED2FREE, at 14%.
+
+With the same random draw, it would have taken
+  DRIVE_HVY   if travel time counted 72% less
+  WALK        if walking and access counted 93% less
+
+No other part changes it alone, from nothing to 3 times as much: parking, fare, tolls, running cost,
+taxi or ride-hail fare, cycling, waiting, transfers, density and terrain.
+
+Only this model is made again, not the steps after it.

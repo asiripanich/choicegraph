@@ -43,6 +43,7 @@ one changes ([the walkthrough](../../docs/mtc-loop.md#6-see-the-loop-settle) sho
 | `project.yaml` | `run:`: the empty roads, then a `loop:` over every stage of activitysim but its outputs, then the assignment; after the loop the transit assignment, then the outputs. `inputs:` adds the two transit tables |
 | `project.yaml` | `steps:` takes the shadow pricing out of the two location models (it needs more choosers per zone than a sample has); every other step is the starter's, with no copy of its `package.yaml` |
 | `scenarios/dearer_driving.yaml` | a [scenario](../../docs/scenarios.md): driving at 25 cents a mile instead of 18.29; run it with `--scenario dearer_driving` |
+| `studies/fares_and_fuel.yaml` | a [study](../../docs/studies.md): fares, the cost of driving and the coefficient of travel time are uncertain; `choicegraph study fares_and_fuel` |
 
 ## The traffic is scaled by 120
 

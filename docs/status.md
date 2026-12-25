@@ -28,8 +28,10 @@ region with the road assignment loop.
 - **Scenarios.** [`run --scenario NAME`](scenarios.md) runs `scenarios/NAME.yaml` (constants, coefficient rows,
   inputs, skims, options) with the base's seed. Several run at once when they fit in memory, and a loop starts
   from the base run's road times. `compare NAME` puts its summaries, trips, VMT, VHT, time and memory beside
-  the base's. `--seeds N` runs each with N seeds, and `compare` gives the range of each change. Draws of the
-  coefficients themselves come later.
+  the base's. `--seeds N` runs each with N seeds, and `compare` gives the range of each change.
+- **Studies of uncertainty.** [`choicegraph study`](studies.md) runs a project many times with uncertain constants, skims,
+  coefficients and options drawn, and says how far each result can move and what moves it most. Each input is drawn by
+  itself: draws from the covariance of estimated coefficients come later.
 - **Changed coefficients.** `coefficients:` in project.yaml or a scenario changes rows of a model's CSV without
   copying it ([how](concepts/packages.md#changing-a-few-coefficients)).
 - **`inputs:` in project.yaml.** Which file fills which table, with Python only as a per-table adapter
@@ -38,7 +40,8 @@ region with the road assignment loop.
   never in a kernel ([constants](models/inputs.md#constants)). The importer keeps an ActivitySim model yaml's
   numbers named, and the starters read theirs as `c.name`.
 - **Ask why.** [`explain`](concepts/choice-log.md#explain) says in plain sentences why a choice of any saved run was made, beside its
-  best rival, or in a table with `--detail`. Joint tour participation and trip destination need reasons kept
+  best rival, or in a table with `--detail`, and [`--what-if`](concepts/choice-log.md#what-would-have-changed-it) what would
+  have changed it. Joint tour participation and trip destination need reasons kept
   during the run, and CDAP [keeps none](concepts/choice-log.md#what-explain-cannot-say).
 - **Start a run from Python.** [`choicegraph.run(folder)`](mtc-loop.md#the-same-in-python) does what
   `choicegraph run` does.

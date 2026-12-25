@@ -67,6 +67,12 @@ the extension package or parent project it overlays, by name: a summary of a nam
 that one, a new name is added, and `name: null` takes the parent's away. `targets:` merges the same way, so a
 project can give a target to a summary its parent declares.
 
+```text
+the parent's summaries.yaml      your summaries.yaml              what your runs work out
+  mode_shares                      total_vmt: null           ──>    mode_shares
+  total_vmt                        my_modes: {from: tours, ...}     my_modes
+```
+
 ```yaml
 # a project's models/summaries.yaml
 summaries:
@@ -85,7 +91,16 @@ summary that one of the parent's Python summaries takes, since that summary then
 
 ## Targets
 
-A target says what a summary should be. It belongs to the summary of the same name:
+A target says what a summary should be. Every run sets the summary beside it, row by row:
+
+```text
+models/summaries.yaml                   every run                        outputs/<package>/targets/work_tour_modes.csv
+  summaries: work_tour_modes  ──┐                                          tour_mode       model  target  gap     inside
+  targets:   work_tour_modes  ──┼──>    works out the summary      ──>     DRIVEALONEFREE  0.472  0.378   +0.094  false
+models/targets/work_tour_modes.csv ─┘   and sets it beside the target      WALK_LOC        0.061  0.060   +0.001  true
+```
+
+A target belongs to the summary of the same name:
 
 ```yaml
 # models/summaries.yaml

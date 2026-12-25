@@ -40,6 +40,30 @@ def noted() -> Iterator[None]:
         _asked = False
 
 
+class Ended(KeyboardInterrupt):
+    """The process was told to end (`kill`, a closed terminal), which its child processes may not know."""
+
+
+@contextmanager
+def when_ended() -> Iterator[None]:
+    """In the block, a signal to end this process stops the work as Ctrl-C does, so that what is done is kept."""
+
+    def end(number: int, frame: FrameType | None) -> None:
+        raise Ended
+
+    before = {}
+    if threading.current_thread() is threading.main_thread():
+        for name in ("SIGTERM", "SIGHUP"):  # Windows has no SIGHUP
+            number = getattr(signal, name, None)
+            if number is not None and signal.getsignal(number) is signal.SIG_DFL:  # nohup ignores SIGHUP
+                before[number] = signal.signal(number, end)
+    try:
+        yield
+    finally:
+        for number, was in before.items():
+            signal.signal(number, was)
+
+
 def asked() -> bool:
     """Whether Ctrl-C was pressed since the command started."""
     return _asked

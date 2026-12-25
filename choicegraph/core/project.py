@@ -228,7 +228,7 @@ class Project:
         }
         if graph is not None:
             self._leave_out(graph)
-        self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
+        self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options, decl.scaling)
         if build:
             if team.alone:  # a run of its own, starting: its skims are those of the OMX files as they are now
                 self.world.skim_catalog.refresh()
@@ -282,7 +282,7 @@ class Project:
                 {k: v for k, v in self.options.items() if k in self._data_options},
                 config=self.decl.config,
                 flow=self.decl.flow,
-                scenario=self.decl.scenario.name if self.decl.scenario else None,
+                scenario=self.decl.scenario.ref if self.decl.scenario else None,
             )
             self._leave_out(self._graph)
         return self._graph
@@ -462,11 +462,15 @@ class Project:
         self._still_there()
         return open_call(self, name, sample, shadow)
 
-    def explain(self, model: str, top: int = 3, detail: bool = False, **where) -> "Explanation":
+    def explain(
+        self, model: str, top: int = 3, detail: bool = False, what_if: bool | dict[str, float] = False, **where
+    ) -> "Explanation":
         """Why the choosers of a model chose what they chose: `project.explain("tour_mode_choice", option="BIKE")`,
         or `key=584` for one of them. where filters as `project.log.where` does; top: how many reasons to name for
-        and against; detail: a table of every term instead (core.saved.why)."""
-        return explain(self, model, top, detail, **where)
+        and against; detail: a table of every term instead (core.saved.why). what_if: what would have changed the choices,
+        with the same random draws: True for every amount in the utility by itself, or how many times as much some count,
+        `what_if={"parking": 2}` (core.saved.what_if)."""
+        return explain(self, model, top, detail, what_if, **where)
 
     # ---------------------------------------------------------------- running
     def _write_to_scratch(self, folder: Path) -> None:
@@ -988,8 +992,8 @@ class Project:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
         summaries as outputs/<package>/summaries/<name>.csv, each step's time and memory as steps.csv,
-        and graph.html. With save: {state: false}, the world and
-        the choices are left out. Shadow prices always go in
+        and graph.html. With save: {state: false}, a finished run has
+        nothing in state/ but the shadow prices, which always go in
         state/shadow_prices/<model>.parquet, for a later run to start from.
         reuse: what core.saved.checkpoints keeps of the checkpoint before, so tables a step did not
         change are linked to its files and not written again.
@@ -1092,7 +1096,7 @@ class Project:
             self.world.save(where.world, reuse)
             self.log._save(where.log, link=reuse is not None, record=where.record)
         else:
-            self.log._save_record(where.log, record=where.record)
+            self.log._save_record(where.record)
         self._skip.flush(where)  # skipped_households.parquet
         if (steps := self.progress.frame()).height:  # none when no step ran
             steps.write_csv(where.steps)
@@ -1112,7 +1116,7 @@ class Project:
             "peak_gb": None if (peak := memory().peak) is None else round(peak / 1e9, 3),
             "packages": self.packages,
             "flow": self.decl.flow,  # the flow of run: the run ran (resume and status read it back)
-            "scenario": self.decl.scenario.name if self.decl.scenario else None,  # --scenario
+            **runs.scenario_record(self.decl),
             **self.warm.record(),
             "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
             "saved_run": kept,
@@ -1125,7 +1129,7 @@ class Project:
             # a run read back is the run it was, but for how it ended and where its files are
             **{k: v for k, v in (self._read_back or {}).items() if k not in ("status", "message")},
             "project": runs.project_ref(self.decl.root, folder),
-            "state": saved_state.write(self, folder, part=not final),
+            "state": saved_state.write(self, folder, part=not final, kept=kept),
         }
         if whole:  # a checkpoint has no summaries, which need a finished run
             if not (folder / runs.CONFIG).exists():  # the command writes it as the run starts
@@ -1133,6 +1137,8 @@ class Project:
             # everything but the summaries is there: when one of them stops the run, it can be read back
             runs.write(folder, {**meta, "status": "running"})
             self._write_results(folder)
+            if not kept:  # the summaries read the last road times
+                saved_state.drop(folder)
         runs.write(folder, meta)  # last: until here run.json says the run is being written
         return folder
 
@@ -1306,18 +1312,20 @@ class Project:
             raise DataError(f"the run in {folder} {state}, so it cannot be read back (see {folder / 'run.log'})")
         if not meta["saved_run"]:
             raise DataError(
-                f"{folder} was run with save: {{state: false}}, so it has no world or choices to read; "
-                f"its tables, summaries and matrices are in the folder"
+                f"{folder} was run with save: {{state: false}}, so it kept its results only: its tables, summaries and "
+                f"matrices are in {Layout(folder).outputs}, and the choices and the state that load, explain and --from "
+                "read are gone. Run it again with --option save.state=true to keep them"
             )
         kept = folder / runs.CONFIG  # a checkpoint is read against the live project, whose edits resume checks
         use = kept if kept.is_dir() and not Layout.of(folder).flat else None
         saved = meta.get("state")  # None: a run saved before state was kept, which can be read but not resumed
+        root = Path(inputs) if inputs else runs.project_of(folder, meta)
         project = cls(
             ProjectDecl.load(
-                Path(inputs) if inputs else runs.project_of(folder, meta),
+                root,
                 use,
                 flow=meta.get("flow"),
-                scenario=scenario or meta.get("scenario"),
+                scenario=scenario or (meta.get("scenario") if use else runs.scenario_of(folder, meta, root)),
                 seed=meta.get("seed"),  # the run may have been given --seed
             ),
             meta["packages"],
@@ -1375,7 +1383,7 @@ def open(
     project: str | Path,
     *,
     packages: str | list[str] | None = None,
-    scenario: str | None = None,
+    scenario: str | Path | None = None,
     flow: str | None = None,
     seed: int | None = None,
     sample: int | str | Path | list[int] | None = None,
@@ -1387,7 +1395,7 @@ def open(
     """Load a project folder: its packages, its data and an empty log.
 
     packages: the packages to load; every one by default.
-    scenario: a file of scenarios/ to apply (core.settings.scenarios), as `run --scenario` does.
+    scenario: the name of a file of scenarios/, or the path of a scenario file (.yaml), as `run --scenario` takes it.
     flow: which flow of run: to take, as `run --flow` does.
     seed: the seed of the random draws, instead of project.yaml's.
     sample: the households to use, as `run --sample` takes them: a number, a share ("10%"), ids or a file of ids.

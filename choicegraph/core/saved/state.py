@@ -17,6 +17,9 @@ part that is small and not tables in run.json under "state":
     run.json state.skim_versions             their folders, relative to the save's own
     run.json state.reads, state.steps        what the steps run so far read (core.saved.resume), checked on resume
 
+A finished run with save: {state: false} has none of these files: its steps left the skim versions in state/skims, which
+`drop` takes out with all else that only a loaded, explained or resumed run reads, and run.json lists nothing (`NOTHING`).
+
 Not saved: what a loop's earlier iterations left (a checkpoint inside a loop cannot be carried on from) and random
 streams (a draw depends only on the seed, the step and the chooser).
 
@@ -49,6 +52,9 @@ if TYPE_CHECKING:
     from ..project import Project
 
 Keys = Callable[[str], pl.Series | None]  # a table -> the keys of some of its rows; None: every row
+
+# what run.json's state says of the files beside it when a run keeps its results only
+NOTHING: dict[str, list] = {"extra": [], "timetables": [], "chains": [], "matrices": [], "skim_versions": []}
 
 _TIMETABLE_ARRAYS = ("owners", "alt_ids", "starts", "ends", "periods", "windows")
 
@@ -264,25 +270,46 @@ def _sort_of(dtype: pl.DataType) -> str:
     return names.get(base) or f"{base.__name__.lower()}s"  # lists, dates
 
 
-def write(project: Project, folder: Path, part: bool) -> dict:
+def write(project: Project, folder: Path, part: bool, kept: bool = True) -> dict:
     """Write the state files under folder/state and return what run.json keeps of it. part: this is a part of a run in
-    blocks, whose skim versions stay in the run's folder (core.steps.team.Carried lists them)."""
+    blocks, whose skim versions stay in the run's folder (core.steps.team.Carried lists them). kept: False for a run that
+    keeps its results only, which writes none."""
+    said = {
+        **resume.record(project),
+        "given": project._given,
+        "mode": project._mode,
+        "upto": project._upto,
+        "ran": list(project._ran),
+        "skims": project.world.skim_catalog.digest(),
+    }
+    if not kept:
+        return {**said, **NOTHING}
     versions = project.world.skim_catalog.version_records()
     matrices = {} if part or project._upto is None else project._matrices
     for name, summed in matrices.items():
         (folder / "state" / "matrices").mkdir(parents=True, exist_ok=True)
         summed.save(folder / "state" / "matrices" / f"{name}.npz")
     return {
-        **resume.record(project),
-        "given": project._given,
-        "mode": project._mode,
-        "upto": project._upto,
-        "ran": list(project._ran),
+        **said,
         **project._held.write(folder / "state"),
         "matrices": list(matrices),
-        "skims": project.world.skim_catalog.digest(),
         "skim_versions": rebase(versions if part else _link_skims(versions, folder), folder, folder),
     }
+
+
+def drop(folder: Path) -> None:
+    """Take out of a finished run what only a loaded, explained or resumed run reads: all of state/ but the shadow
+    prices, which a later run starts from, and checkpoints, which are saved runs of their own."""
+    here = Layout(folder)
+    for path in list(here.state.iterdir()) if here.state.is_dir() else ():
+        if path in (here.shadow, here.checkpoints):
+            continue
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
+    if here.state.is_dir() and not any(here.state.iterdir()):
+        here.state.rmdir()
 
 
 def merge(saves: list[Path], states: list[dict], out: Path, partitioned: frozenset[str]) -> dict:

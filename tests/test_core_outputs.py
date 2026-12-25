@@ -15,7 +15,9 @@ from choicegraph.core.launch import RunRequest
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages.phases import BLOCKS
 from choicegraph.core.parallel import blocks
+from choicegraph.core.saved import runs
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.status import status
 from choicegraph.core.steps.outputs import parse_tables
 from citydata import copy_loop
 
@@ -208,23 +210,52 @@ def test_csv_tables(tmp_path):
     assert not (out / "outputs" / "travel" / "tours.parquet").exists()
 
 
-def test_a_run_without_the_world_and_the_choices(tmp_path, capsys):
-    out = tmp_path / "out"
-    proj = loop_project(tmp_path, TABLES.replace("    - mode_logsum: logsum(tour_mode)\n", ""))
-    run(proj, out)  # a whole run, which the next one replaces
-    assert (out / "state" / "world").exists() and (out / "state" / "log" / "choices").exists()
-    run(proj, out, **{"save.state": False})
-    assert not (out / "state" / "world").exists()
-    assert {p.name for p in (out / "state" / "log").iterdir()} == {"skims.parquet", "demand.parquet"}
-    assert (
-        pl.read_parquet(out / "outputs" / "loop.parquet").height > 1
-        and (out / "state" / "log" / "demand.parquet").exists()
-    )
-    assert read(out, "tours").height > 0 and (out / "outputs" / "travel" / "summaries").exists()
-    with pytest.raises(DataError, match="state: false"):
+def test_a_run_that_keeps_its_results_only_has_the_outputs_of_a_whole_one_and_no_state(tmp_path, capsys):
+    proj = loop_project(tmp_path)
+    whole, lean = results_only(proj)
+    assert {"loop.parquet", "travel/tours.parquet", "travel/summaries/mode_share.csv"} <= whole.keys() and whole == lean
+    out = proj / "runs" / "lean"
+    assert not status(out).stale and [r["name"] for r in runs.list_runs(proj)] == ["lean", "whole"]
+    with pytest.raises(DataError, match="so it kept its results only.*Run it again with --option save.state=true"):
         choicegraph.load(out)
+    capsys.readouterr()
     assert cli(["explain", str(out), "tour_mode"]) == 2
-    assert "state: false" in capsys.readouterr().err
+    assert "save: {state: false}, so it kept its results only" in capsys.readouterr().err
+    assert cli(["run", "--from", str(out), "--no-save"]) == 1
+    assert "save: {state: false}, so it kept its results only" in capsys.readouterr().err
+
+
+@pytest.mark.slow
+def test_a_run_in_blocks_that_keeps_its_results_only_has_no_state_either(tmp_path):
+    whole, lean = results_only(loop_project(tmp_path), "--blocks", "3")
+    assert "travel/tours.parquet" in whole and whole == lean
+
+
+def results_only(proj, *flags) -> tuple[dict, dict]:
+    """What is in outputs/ of a run that keeps its state, and of one that keeps its results only."""
+    args = ["run", str(proj), "--option", "households=100", "-q", "--no-compile", *flags]
+    whole, lean = proj / "runs" / "whole", proj / "runs" / "lean"
+    assert cli([*args, "--out", str(whole)]) == cli([*args, "--out", str(lean), "--option", "save.state=false"]) == 0
+    assert {p.name for p in (whole / "state").iterdir()} >= {"world", "log", "skims"}
+    assert not (lean / "state").exists()  # the city has no shadow prices
+    said = runs.read(lean)
+    assert said["status"] == "finished" and said["state"]["skim_versions"] == said["state"]["extra"] == []
+    return files_in(whole / "outputs"), files_in(lean / "outputs")
+
+
+def files_in(folder) -> dict[str, bytes]:
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+
+def test_a_project_that_keeps_its_results_only_runs_and_saves_again(tmp_path):
+    """Its own save took the road times away that the loop would delete as it goes on."""
+    cg = run(loop_project(tmp_path), tmp_path / "out", **{"save.state": False})
+    assert cg.model("tour_mode").probabilities().height > 0  # the open files stay readable
+    cg.simulate()
+    cg.save()
+    cg.save(tmp_path / "copy")
+    for name in ("out", "copy"):
+        assert read(tmp_path / name, "tours").height > 0 and not (tmp_path / name / "state").exists()
 
 
 def test_the_command_line_says_how_many_tables_it_saved(tmp_path, capsys):

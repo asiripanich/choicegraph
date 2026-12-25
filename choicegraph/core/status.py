@@ -64,11 +64,12 @@ class Status:
 
 @no_garbage_collection()  # it keeps nearly all it makes: the models of the lint and its own
 def status(
-    run: str | Path, project: str | Path | None = None, flow: str | None = None, scenario: str | None = None
+    run: str | Path, project: str | Path | None = None, flow: str | None = None, scenario: str | Path | None = None
 ) -> Status:
     """Compare a saved run with the project as it is now. flow: the flow of run: to compare with (None: the flow
     the run ran, so an edit that moves a stage to another flow shows as a changed run order). scenario: the
-    scenario to compare with (None: the one the run ran, if any)."""
+    scenario to compare with (None: the one the run ran, if any; of a file given by its path, that file, or the run's own
+    copy once it is gone)."""
     from .lint.graph import describe
     from .settings.project_decl import ProjectDecl
 
@@ -83,7 +84,7 @@ def status(
     root = Path(project) if project else runs.project_of(folder, meta)
     packages = list(meta["packages"])
     flow = flow or meta.get("flow")  # a run from before flows ran the first one
-    scenario = scenario or meta.get("scenario")
+    scenario = scenario or runs.scenario_of(folder, meta, root)
     decl = ProjectDecl.load(root, None, flow, scenario)
     models = Models(decl, decl.declarations(packages))
     graph = describe(root, packages, flow=flow, scenario=scenario)

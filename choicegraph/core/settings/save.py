@@ -3,11 +3,12 @@
     save:
       reasons: 1%              # whose reasons the choice log keeps, for `choicegraph explain` (core.choices.reasons)
       checkpoints: all         # checkpoints to carry on from: all, none, or a list of steps (core.saved.checkpoints)
-      state: false             # leave out the tables and the choices, which explain and resume read
+      state: false             # keep the results only: leave out what explain, load and a warm start read
 
-Every key may be left out: a run then keeps no reasons and no checkpoints, and keeps its state. The world and the
-choice log (the state) are most of a run's disk use, so a project that compares many scenarios can drop them.
-Summaries, matrices, the loop's record and shadow prices are always kept.
+Every key may be left out: a run then keeps no reasons and no checkpoints, and keeps its state: the tables, the
+choices and the road times its loops wrote. They are nearly all of a run's disk use, so a project that compares many
+scenarios can drop them once each run has finished (core.saved.state `drop`). What is in outputs/ (tables, summaries,
+matrices, the loop's record) and the shadow prices are always kept.
 """
 
 from __future__ import annotations
@@ -64,7 +65,7 @@ def parse_checkpoints(raw: object, where: str) -> Checkpoint:
 @dataclass(frozen=True)
 class Save:
     reasons: Reasons = NONE  # whose reasons the choice log keeps
-    state: bool = True  # keep the world and the choice log
+    state: bool = True  # keep the world, the choice log and the loops' road times
     checkpoints: Checkpoint = field(default_factory=Checkpoint)  # the checkpoints written as the run goes
 
     def keeps_state(self, option: object) -> bool:
