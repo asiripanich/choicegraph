@@ -273,7 +273,7 @@ class Model:
     def _name_columns(self) -> None:
         """What the spec's plain column names read, where that is not the chooser's own column."""
         cfgs, yml, over = self.cfgs, self.yml, self.over
-        names = {**self.tables.names_for(self.unit), **(over.get("names") or {})}
+        names = {**self.tables.names_for(self.unit, over.get("merged")), **(over.get("names") or {})}
         if yml.get("ALT_DEST_COL_NAME"):  # a destination choice's spec reads the alternative zone by this column name
             names.setdefault(str(yml["ALT_DEST_COL_NAME"]), "alt.zone_id")
         if over.get("mode"):

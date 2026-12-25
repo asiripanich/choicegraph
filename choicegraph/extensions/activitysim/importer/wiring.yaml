@@ -139,6 +139,7 @@ models:
         "reindex(_P_OVERLAPS.ac, participants.person_id)": time_window_overlap_adult_child
       skip: [_P_OVERLAPS]
   joint_tour_composition:
+    merged: [households]   # ActivitySim merges the household onto the joint tour, and not its person
     windows: {python: windows.tour_overlaps, gives: *household_overlaps, skip: [_HH_OVERLAPS]}
     spec: {filter: "chooser.tour_category == 'joint'"}
   atwork_subtour_frequency:

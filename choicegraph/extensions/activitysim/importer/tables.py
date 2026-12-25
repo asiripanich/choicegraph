@@ -62,9 +62,10 @@ class Tables:
             *(have.get(table, ()) for have in (self.known, self.columns, self.done, self.needed, self.stored)),
         )
 
-    def names_for(self, unit: str) -> dict[str, str]:
+    def names_for(self, unit: str, merged: list[str] | None = None) -> dict[str, str]:
         """Plain column name -> `namespace.column`, for the columns a chooser of this table does not hold
-        itself: its parent tables by link name (household.income, tour.tour_type) and the zones (orig.TOTHH)."""
+        itself: its parent tables by link name (household.income, tour.tour_type) and the zones (orig.TOTHH).
+        merged: the only parents that ActivitySim merges onto the model's choosers, where it leaves some out."""
 
         def have(table: str) -> set[str]:  # with what the models before this one wrote to it
             made = (self.columns, self.stored, self.done)
@@ -77,7 +78,7 @@ class Tables:
         names = {column: f"orig.{column}" for column in self.columns.get("zones", ()) if column not in own}
         for table, link in reversed(LINKS.get(unit, {}).items()):  # of two parents' columns, the nearest one's
             # a participant's person and tour are merged onto it: a spec reads their columns as its own
-            if "." not in link and unit != "joint_tour_participants":
+            if "." not in link and unit != "joint_tour_participants" and table in (merged or LINKS[unit]):
                 names |= {column: f"{link}.{column}" for column in sorted(have(table) - own)}
         return names
 
