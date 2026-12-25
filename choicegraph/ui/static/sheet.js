@@ -77,15 +77,16 @@ export function useNumbers(model, changes) {
 }
 
 // One number that can be edited, in every cell it stands for. Enter saves it and goes to the number below. A number typed
-// while the one before is on its way to the file waits for the answer, and is then an edit of what the file holds.
+// while the one before is on its way to the file waits for the answer, and is then an edit of what the file holds. It is
+// sent wherever the keyboard is by then: only what is typed since it came back to the cell waits, or goes with Escape.
 export function Num({ cells, label, edit, locked: fixed, narrow, box, kind }) {
-  const [text, setText] = useState(null);  // what is typed and not sent yet; null when nothing is
-  const [sent, setSent] = useState(null);  // what is on its way
+  const [text, setText] = useState(null);  // what is typed and not confirmed yet; null when nothing is
+  const [sent, setSent] = useState(null);  // what is confirmed and not in the file yet
   const [inside, setInside] = useState(false);
   const own = useRef(null);
-  // the same for the code that waits for an answer. saw: the cells as they were when the typing began: the server
-  // refuses if the file has moved on
-  const live = useRef({ text: null, saw: cells, inside: false, sending: false }).current;
+  // the same for the code that waits for an answer. next: what is confirmed and waits for it. saw: the cells as they
+  // were when the typing began: the server refuses if the file has moved on
+  const live = useRef({ text: null, next: null, saw: cells, inside: false, sending: false }).current;
   const locked = useContext(Stopped) || fixed;
   const now = sent === null ? cells[0].text : sent;
   const changed = cells.some((c) => c.was !== undefined);
@@ -95,14 +96,18 @@ export function Num({ cells, label, edit, locked: fixed, narrow, box, kind }) {
   const type = (e) => { if (live.text === null) live.saw = cells; put(e.target.value); };
   const save = async () => {
     focused(false);
+    if (live.text !== null) {
+      live.next = live.text.trim().replace(/^\u2212/, "-");
+      put(null);
+      setSent(live.next);
+    }
     if (live.sending) return;  // the loop below takes it
     live.sending = true;
-    while (live.text !== null && !live.inside) {
-      const to = live.text.trim().replace(/^\u2212/, "-");
+    while (live.next !== null) {
+      const to = live.next;
       const saw = live.saw;
-      put(null);
-      if (to === saw[0].text.trim()) break;
-      setSent(to);
+      live.next = null;
+      if (to === saw[0].text.trim()) continue;
       const each = new Map(saw.map((c) => [c.cell, { line: c.row.line, expect: c.row.key, column: c.column, was: c.text, value: to }]));
       const done = await edit("set_cells", { cells: [...each.values()] });
       live.saw = done ? saw.map((c) => ({ ...c, text: to })) : saw;
