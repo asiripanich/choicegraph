@@ -32,13 +32,20 @@ def _imports(path: Path) -> list[tuple[str, bool]]:
     }
     out = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.level and id(node) not in typing:
-            base = [*package[: len(package) - node.level + 1], *(node.module or "").split(".")]
-            base = [part for part in base if part]
-            for name in node.names:
-                here = ROOT.joinpath(*base, name.name)
-                is_module = here.with_suffix(".py").is_file() or here.is_dir()
-                out.append((".".join([*base, name.name] if is_module else base), node in tree.body))
+        if id(node) in typing or not isinstance(node, ast.Import | ast.ImportFrom):
+            continue
+        if isinstance(node, ast.Import):  # import choicegraph.core.world.store
+            names = [name.name.split(".") for name in node.names]
+        else:  # from ..world.store import World, or the same with choicegraph.core in place of the dots
+            above = ["choicegraph", *package[: len(package) - node.level + 1]] if node.level else []
+            names = [[*above, *(node.module or "").split("."), name.name] for name in node.names]
+        for parts in names:
+            top, *rest = [part for part in parts if part]
+            here = ROOT.joinpath(*rest)
+            if isinstance(node, ast.ImportFrom) and not (here.with_suffix(".py").is_file() or here.is_dir()):
+                rest = rest[:-1]  # a name of the module, not a module
+            if top == "choicegraph":
+                out.append((".".join(rest), node in tree.body))
     return out
 
 
