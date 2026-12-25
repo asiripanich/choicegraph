@@ -97,11 +97,15 @@ class Dashboard:
         return out
 
     def rows(self, run: str, table: str, filters: Mapping[str, str]) -> dict:
-        """How many rows of a table these filters keep in the run, and how many it has."""
+        """How many rows of a table these filters keep in the run, and how many it has; `error` where a filter can't be read,
+        which is an answer to a person who is typing it."""
         with self._lock:
             index = self._index(run)
             _known(index, table)
-            kept, rows = index.rows(index.masks(filters))[table]
+            try:
+                kept, rows = index.rows(index.masks(filters))[table]
+            except SpecError as exc:
+                return {"error": str(exc)}
         return {"kept": kept, "rows": rows}
 
     def beside(self, base: str, run: str, anyway: bool = False) -> dict:

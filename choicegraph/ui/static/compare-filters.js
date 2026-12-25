@@ -55,6 +55,7 @@ export function Who({ run, levels, filters, segments, fresh, setFilters, saving,
   const { main, others } = line(levels);
   const hidden = others.filter((l) => !filters[l.table]);
   const rest = more ? others : others.filter((l) => filters[l.table]);
+  const longest = Math.max(...main.map((l) => levelName(l.table).length + 2 * whole(l.rows).length + 4));  // a head's letters
   const box = (l, i) => html`<${Level} key=${l.table} level=${l} run=${run} filters=${filters} arrow=${i > 0} fresh=${fresh}
     open=${edit && edit.table === l.table ? edit : null} start=${start} drop=${(at) => set(l.table, chips(filters[l.table]).filter((_, k) => k !== at))} />`;
   return html`<section class="ccard cwho" aria-label="Who and what to count">
@@ -68,7 +69,7 @@ export function Who({ run, levels, filters, segments, fresh, setFilters, saving,
       ${some ? html`<button class="link" onClick=${() => change({})}>Clear filters</button>` : null}
       <span class="mut sm right">A filter narrows its own level and the ones after it.</span>
     </div>
-    <div class="clevels" style=${{ "--n": main.length }}>${main.map(box)}</div>
+    <div class=${`clevels${longest > 24 ? " long" : ""}`} style=${{ "--n": main.length }}>${main.map(box)}</div>
     ${rest.length ? html`<div class="clevels small" aria-label="More tables">${rest.map((l) => box(l, 0))}</div>` : null}
     ${hidden.length ? html`<button class="link sm cmoretables" aria-expanded=${more} onClick=${() => setMore(!more)}>${more ? "Fewer tables" : `More tables: ${hidden.map((l) => rowsOf(l.table)).join(", ")}`}</button>` : null}
     ${edit ? html`<${Editor} key=${`${edit.table}|${edit.at}`} run=${run} table=${edit.table} at=${edit.at} filters=${filters} set=${set} close=${close} />` : null}
@@ -115,6 +116,7 @@ function Editor({ run, table, at, filters, set, close }) {
   const [count, setCount] = useState(null);  // {text, kept} or {text, error}: what the server says of the expression
   const search = useRef(null);
   const box = useRef(null);
+  const cols = useRef(null);
   const others = { ...filters };  // the other filters, under which the values are counted
   if (rest.length) others[table] = joined(rest); else delete others[table];
   const name = rowsOf(table);
@@ -124,6 +126,10 @@ function Editor({ run, table, at, filters, set, close }) {
     if (search.current) search.current.focus();
     if (box.current) box.current.scrollIntoView({ block: "nearest" });
   }, []);
+  useEffect(() => {  // the column of the filter that is changed, where the list of them starts
+    const now = cols.current.querySelector("[aria-pressed=true]");
+    if (now) cols.current.scrollTop = now.offsetTop - cols.current.offsetTop - 30;
+  }, [columns]);
   useEffect(() => {  // how many rows the expression keeps, once the typing rests
     if (!text.trim()) { setCount(null); return; }
     let stop = false;
@@ -146,7 +152,7 @@ function Editor({ run, table, at, filters, set, close }) {
   return html`<div class="ceditor" ref=${box} role="group" aria-label=${was ? `Change a filter on ${name}` : `Filter ${name}`} onKeyDown=${(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
     <div class="ccols">
       <input ref=${search} class="find" type="search" placeholder="Find a column" aria-label=${`Find a column of ${name}`} value=${find} onInput=${(e) => setFind(e.target.value)} />
-      <div class="ccols-list">
+      <div class="ccols-list" ref=${cols}>
         ${error ? html`<p class="error sm">${error}</p>` : !columns ? html`<p class="mut sm">Reading the columns…</p>` : null}
         ${Object.entries(GROUPS).map(([g, title]) => {
           const of = found.filter((c) => c.group === g);
@@ -225,7 +231,7 @@ function Choices({ run, table, column, others, was, write }) {
     ${data.more ? html`<p class="mut sm">${whole(data.more)} rarer values are not listed. Write the expression yourself to use one.</p>` : null}
   </div>`;
 }
-const number = (v) => typeof v === "number" ? v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 3 }) : String(v);
+const number = (v) => typeof v === "number" ? v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 3 }).replace("-", "\u2212") : String(v);
 
 // ---------------------------------------------------------------------- a name for the filters, in segments.yaml
 function SaveSegment({ filters, close, onSaved }) {

@@ -2,11 +2,11 @@
 // are on the left; the filters (compare-filters.js), the headline figures and a panel for each decision
 // (compare-panels.js) on the right. What is asked stands in the address, so a reload and the back button show the same.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api, plural, soft, stageName } from "./common.js";
+import { api, first, plural, soft, stageName } from "./common.js";
 import { Who } from "./compare-filters.js";
 import { largest, Mark } from "./compare-numbers.js";
 import { byChange, Heads, Legend, Panel, Tip } from "./compare-panels.js";
-import { first, put, readHash, take, VIEWS, withSlots, writeHash } from "./compare-state.js";
+import { put, readHash, start, take, VIEWS, withSlots, writeHash } from "./compare-state.js";
 import { Table } from "./runs.js";
 
 const PAGE = Math.random().toString(36).slice(2);  // this page, so that the server can drop its older questions
@@ -31,7 +31,7 @@ export function CompareScreen({ hash, signature }) {
     return () => document.removeEventListener("visibilitychange", on);
   }, []);
   useEffect(() => {  // the first time there is nothing in the address: show what is most likely wanted
-    if (runs && runs.length && !state.base) location.replace(writeHash({ ...state, ...first(runs) }));
+    if (runs && runs.length && !state.base) location.replace(writeHash({ ...state, ...start(runs) }));
   }, [runs, hash]);
 
   const known = new Set((runs || []).map((r) => r.name));
@@ -82,12 +82,12 @@ export function CompareScreen({ hash, signature }) {
     </aside>
     <main class="main" aria-busy=${wait}>
       <${Title} state=${state} view=${fresh ? view : null} columns=${columns} here=${here} some=${some} askSave=${() => setSaving(true)} />
-      ${fresh ? Object.entries(view.warned).map(([name, why]) => html`<div class="cwarned" role="note"><span><span class="mono">${name}</span> is shown all the same. ${sentence(why)}</span>
-        <button class="btn" onClick=${() => go({ places: take(state.places, name) })}>Leave it out</button></div>`) : null}
+      ${fresh ? Object.entries(view.warned).map(([name, why]) => html`<div class="cwarned" role="note"><span><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${sentence(why, [...known])}</span>
+        ${name === state.base ? null : html`<button class="btn" onClick=${() => go({ places: take(state.places, name) })}>Leave it out</button>`}</div>`) : null}
       ${view ? html`<${Who} run=${state.base} levels=${view.levels} filters=${state.filters} segments=${view.segments} fresh=${fresh}
         setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} />` : null}
       ${!ready ? html`<section class="ccard cstate"><h2>${state.base} is gone</h2><p class="mut">There is no saved run of this name any more. Pick another base on the left.</p></section>` : null}
-      ${failed ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed)}</p>
+      ${failed ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed, [...known])}</p>
         <div class="row-gap">${some ? html`<button class="btn" onClick=${() => go({ filters: {} })}>Clear filters</button>` : null}<button class="btn" onClick=${() => { setError(null); setAgain((n) => n + 1); }}>Try again</button></div></section>` : null}
       ${wait ? html`<${Waiting} first=${!view} />` : null}
       ${view && !failed && ready ? html`<div class=${fresh ? "cresult" : "cresult old"} inert=${!fresh}>
@@ -98,7 +98,12 @@ export function CompareScreen({ hash, signature }) {
   </div>`;
 }
 
-const sentence = (text) => { const t = text.trim(); return t[0].toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? "" : "."); };
+// what the server says, as a sentence; a run's name at its start stays as it is
+const sentence = (text, names = []) => {
+  const t = text.trim();
+  const named = names.some((n) => t.startsWith(n) && !/\w/.test(t[n.length] || " "));
+  return (named ? t : first(t)) + (/[.!?]$/.test(t) ? "" : ".");
+};
 
 // ---------------------------------------------------------------------- what is beside what, and the command that prints it
 function Title({ state, view, columns, here, some, askSave }) {
@@ -131,6 +136,7 @@ function Title({ state, view, columns, here, some, askSave }) {
 function Runs({ runs, state, view, columns, gone, toggle, rebase, anyway, drop }) {
   const slot = (name) => { const c = columns.find((x) => x.name === name); return state.places.includes(name) ? state.places.indexOf(name) : c ? c.slot : null; };
   const bases = runs.filter((r) => r.kind !== "study");
+  const names = runs.map((r) => r.name);
   const why = (of, name) => view && view[of] && view[of][name];
   return html`<section class="cruns" aria-label="Runs">
     <h2>Runs</h2>
@@ -143,8 +149,8 @@ function Runs({ runs, state, view, columns, gone, toggle, rebase, anyway, drop }
       return html`<div key=${r.name}><label class="crun"><input type="checkbox" checked=${on} onChange=${() => toggle(r.name)} />
           ${on ? html`<${Mark} slot=${slot(r.name)} />` : html`<span class="cmark"></span>`}<span><span class="mono">${soft(r.name)}</span><br /><span class="mut csmall">${r.kind === "study" ? "a study: " : ""}${r.about}</span></span></label>
         ${parts.map((c) => html`<p class="cpart"><${Mark} slot=${c.slot} /><span class="mono">${soft(c.scenario || c.name)}</span></p>`)}
-        ${on && why("refused", r.name) ? html`<div class="crefused" role="note"><p>${sentence(why("refused", r.name))}</p><button class="btn" onClick=${() => anyway(r.name)}>Compare anyway</button></div>` : null}
-        ${on && why("cannot", r.name) ? html`<div class="ccannot" role="note"><p>${sentence(why("cannot", r.name))}</p></div>` : null}</div>`;
+        ${on && why("refused", r.name) ? html`<div class="crefused" role="note"><p>${sentence(why("refused", r.name), names)}</p><button class="btn" onClick=${() => anyway(r.name)}>Compare anyway</button></div>` : null}
+        ${on && why("cannot", r.name) ? html`<div class="ccannot" role="note"><p>${sentence(why("cannot", r.name), names)}</p></div>` : null}</div>`;
     })}</div>`}
     ${gone.filter((n) => n !== state.base).map((n) => html`<div class="ccannot" role="note"><p><span class="mono">${n}</span> is gone: there is no saved run of this name any more.</p><button class="btn" onClick=${() => drop(n)}>Take it off the list</button></div>`)}
   </section>`;
@@ -252,7 +258,7 @@ function Beside({ base, columns, anyway, filtered }) {
   return html`<details class="ccard cbeside" open=${open} onToggle=${(e) => setOpen(e.currentTarget.open)}>
     <summary><h2>Roads, transit, time and memory</h2><span class="mut sm">For everyone. ${filtered ? "The filters above do not reach these." : "Filters do not reach these."}</span></summary>
     ${runs.length > 1 ? html`<div class="cviews" role="group" aria-label="Which run">${runs.map((r) => html`<button class="mono" aria-pressed=${r === run} onClick=${() => setPick(r)}>${r}</button>`)}</div>` : null}
-    ${!open ? null : !v ? html`<p class="mut">Reading ${run} and ${base}…</p>` : v.error || v.refused ? html`<p class="error">${sentence(v.error || v.refused)}</p>` : html`
+    ${!open ? null : !v ? html`<p class="mut">Reading ${run} and ${base}…</p>` : v.error || v.refused ? html`<p class="error">${sentence(v.error || v.refused, [run, base])}</p>` : html`
       ${v.told.length ? html`<div class="fit bad">${run} and ${base} were told different things, so not every change is the scenario's:<ul>${v.told.map((t) => html`<li>${t}</li>`)}</ul></div>` : null}
       ${out.length ? html`<div class="fit bad">Households that a run skipped are left out of both: ${out.map(([k, n]) => `${n} by ${k}`).join(", ")}.</div>` : null}
       ${Object.entries(v.tables).map(([k, t]) => html`<h3>${TABLES[k] || k}</h3><${Table} t=${t} changes=${true} />`)}`}

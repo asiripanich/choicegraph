@@ -37,7 +37,7 @@ export const put = (places, name, taken = new Set()) => { const at = free(places
 export const take = (places, name) => places.map((r) => r === name ? "" : r);
 
 // what to show first: the base, and beside it the runs of scenarios on the same households and seeds
-export function first(runs) {
+export function start(runs) {
   const plain = runs.filter((r) => r.kind !== "study");
   const base = plain.find((r) => r.name === "base") || plain.find((r) => !r.scenario) || plain[0];
   const beside = base ? plain.filter((r) => r !== base && r.scenario && r.kind === base.kind && r.about === base.about).slice(0, 3) : [];

@@ -32,7 +32,10 @@ export function Heads({ heads, columns, base }) {
   </section>`;
 }
 
-const notNarrowed = (panel) => `Not narrowed by the ${panel.not_narrowed_by.length === 1 ? "filter" : "filters"} on ${panel.not_narrowed_by.map(rowsOf).join(" and ")}.`;
+function notNarrowed(panel) {
+  const on = panel.not_narrowed_by.map(rowsOf);
+  return `Not narrowed by the ${on.length === 1 ? "filter" : "filters"} on ${[on.slice(0, -1).join(", "), on[on.length - 1]].filter(Boolean).join(" and ")}.`;
+}
 
 // ---------------------------------------------------------------------- the tooltip
 // It is drawn on its own, so that moving over the rows does not draw the panels again.
@@ -114,7 +117,8 @@ export function Panel({ panel, columns, base, view, open, onOpen }) {
   </article>`;
 }
 
-const head = (panel) => soft(panel.by.join(", "));
+// the columns that the names are the values of, where the panel's own name does not say it
+const head = (panel) => panel.by.every((c) => c.startsWith(panel.name) || panel.name.startsWith(c)) ? "" : soft(panel.by.join(", "));
 // a column for the names as wide as they need, up to a point
 function nameWidth(panel, rows, open) {
   const longest = Math.max(...rows.map(({ row, under }) => rowName(panel, row).length + (under ? 2 : 0)));
@@ -211,9 +215,9 @@ export function Legend({ columns, base, view }) {
   const over = study && seeds ? "seeds or the runs of a study" : study ? "the runs of the study" : "seeds";
   return html`<div class="clegend">
     <span><${Mark} slot=${-1} /><span class="mono">${base}</span></span>${columns.map((c) => html`<span key=${c.name}><${Mark} slot=${c.slot} /><span class="mono">${c.name}</span></span>`)}
-    ${view === "change" ? html`<span class="mut"><svg width="28" height="10" aria-hidden="true"><path d="M1 5h26" stroke=${BASE} stroke-width="2" stroke-opacity=".6" /><circle cx="14" cy="5" r="4" fill=${BASE} /></svg>a clear change, with its range over ${over}</span>
-      <span class="mut"><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="#fff" stroke=${BASE} stroke-width="2" /></svg>could be chance, or no range to tell</span>
+    ${view === "change" && columns.length ? html`${ranged ? html`<span class="mut"><svg width="28" height="10" aria-hidden="true"><path d="M1 5h26" stroke=${BASE} stroke-width="2" stroke-opacity=".6" /><circle cx="14" cy="5" r="4" fill=${BASE} /></svg>a clear change, with its range over ${over}</span>` : null}
+      <span class="mut"><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="#fff" stroke=${BASE} stroke-width="2" /></svg>${ranged ? "could be chance, or no range to tell" : "a change without a range, which could be chance"}</span>
       <span class="mut cnote">${seeds ? "With a 95% range, about 1 change in 20 looks clear by chance. " : ""}${study ? "The range of a study holds 9 in 10 of its runs." : ""}
-        ${ranged ? "" : html`No run here has a range. Run the base and the others with <span class="mono">--seeds 4</span> to see which changes are clear.`}</span>` : null}
+        ${ranged ? "" : html`Run the base and the others with <span class="mono">--seeds 4</span> to see which changes are clear.`}</span>` : null}
   </div>`;
 }

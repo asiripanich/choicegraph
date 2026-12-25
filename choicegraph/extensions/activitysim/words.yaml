@@ -489,8 +489,8 @@ tables:
   persons_count: People
   tours_count: Tours
   trips_count: Trips
-  person_tours: Tours, one for each person on them
-  person_trips: Trips, one for each person on them
+  person_tours: Person tours
+  person_trips: Person trips
   total_vmt: Vehicle miles
   vmt_per_capita: Vehicle miles per person
   tours_per_household_count: Tours per household

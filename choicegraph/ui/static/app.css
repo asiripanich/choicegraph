@@ -433,13 +433,14 @@ details.summary summary { cursor: pointer; }
 .cwho-head h2 { font-size: 16px; }
 .clevels { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 24px; }
 .clevels.small { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
-.clevel { position: relative; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px 11px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.clevel { position: relative; border: 1px solid var(--line); border-radius: 9px; padding: 10px 11px 11px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .clevel.open { border-color: var(--ink); }
 .clevel .btn { margin-top: auto; align-self: flex-start; }
 .btn.small { padding: 3px 10px; }
-.clevel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.clevel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }
+.long .clevel-head h3 { flex-basis: 100%; }
 .clevel-head h3 { flex: 1; font-size: 14px; }
-.clevel-head strong { font-size: 16px; }
+.clevel-head strong { font-size: 15.5px; }
 .clevel-head .mut { font-size: 12px; }
 .ctrack { height: 4px; border-radius: 2px; background: var(--thin); overflow: hidden; }
 .ctrack i { display: block; height: 4px; border-radius: 2px; background: #1f5fb0; }
