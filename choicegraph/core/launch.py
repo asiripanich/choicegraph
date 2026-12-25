@@ -480,69 +480,75 @@ def _divide(
     households: int | None,
     limit: budget.Budget | None,
 ) -> _Split | None:
-    """How many blocks, and how many at once. None: the plan cannot split (or blocks would not help), so the run goes
-    on in one piece."""
-
-    def say_plan(plan: Plan) -> None:
-        for line in plan.lines():  # what each phase runs is a detail
-            runlog.say(line, request.verbose or plan.split is None or line in plan.notes)
-
-    def say_pick(picked: budget.Pick) -> None:
-        for line in picked.lines():  # what each phase should take is a detail
-            runlog.say(line, request.verbose or not line.startswith(picked.ESTIMATE))
-
+    """How many blocks, and how many at once: as --workers or --blocks asks, else as the budget picks. None: blocks
+    cannot split the plan, or would not help, so the run goes on in one piece."""
     graph = _lint(request)
     try:
         plan = make_plan(Project(decl, request.packages, request.options, build=False), graph)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         raise NotRun(str(exc)) from None
-    count = request.blocks
-    auto = count is None and workers is None  # the budget picks the blocks
-    if plan.problems and not auto:
+    if plan.problems and (request.blocks is not None or workers is not None):
         raise NotRun("blocks cannot run this project, so nothing was run:", plan.problems)
-    estimate = None  # what the budget says of the plan, when the households and the budget are known
-    if households is not None and limit is not None:
-        estimate = partial(budget.pick, households, limit, plan=plan)
-    picked = None
     if workers is not None:
-        if plan.split is None:
-            say_plan(plan)
-            print(
-                f"--workers {workers}: every step of this project has households meet, so blocks cannot split it; "
-                "the run goes in one piece",
-                flush=True,
-            )
+        return _by_workers(request, plan, workers, households, limit)
+    picked = None  # what the budget says of the plan, when the households and the budget are known
+    if households is not None and limit is not None:
+        picked = budget.pick(households, limit, plan=plan, blocks=request.blocks)
+    if request.blocks is not None:
+        _say_plan(request, plan)
+        if plan.split is None:  # every step meets: one piece, as without the flag
             return None
-        # --workers auto: what the budget picks, when one piece does not fit
-        by_budget = estimate() if workers == "auto" and estimate is not None and households else None
-        notes: list[str] = []
-        if by_budget is not None and by_budget.blocks is not None:
-            count, at_once = by_budget.blocks, by_budget.at_once
-        else:  # a number of workers, or auto with one piece that fits: as many as the cores
-            want = workers if isinstance(workers, int) else budget.cores_at_once()
-            count, at_once, notes = budget.for_workers(households, limit, want, count, shared=not plan.shared_alone)
-        if estimate is not None:
-            picked = estimate(blocks=count, at_once=at_once)
-            picked.notes += notes
-            say_pick(picked)
-        else:
-            for line in notes:
-                runlog.say(line)
-        say_plan(plan)
-        return _Split(plan, count, min(at_once, count), picked)
-    if estimate is not None:
-        picked = estimate(blocks=count)
-        if auto:
-            say_pick(picked)
-            count = picked.blocks
-    if count is None:
+        if picked is not None:
+            _say_pick(request, picked)
+        return _Split(plan, request.blocks, picked.at_once if picked else 1, picked)
+    if picked is None:
         return None
-    say_plan(plan)
-    if plan.split is None:  # every step meets: one piece, as without the flag
+    _say_pick(request, picked)
+    if picked.blocks is None:
         return None
-    if picked is not None and not auto:
-        say_pick(picked)
-    return _Split(plan, count, min(picked.at_once if picked else 1, count), picked)
+    _say_plan(request, plan)
+    return _Split(plan, picked.blocks, picked.at_once, picked)
+
+
+def _by_workers(
+    request: RunRequest, plan: Plan, workers: int | str, households: int | None, limit: budget.Budget | None
+) -> _Split | None:
+    """`--workers N`: N blocks at once, even when one piece would fit. `--workers auto`: what the budget picks, and as
+    many as the cores when one piece fits."""
+    if plan.split is None:
+        _say_plan(request, plan)
+        print(
+            f"--workers {workers}: every step of this project has households meet, so blocks cannot split it; "
+            "the run goes in one piece",
+            flush=True,
+        )
+        return None
+    picked = None
+    notes: list[str] = []
+    if households is not None and limit is not None and workers == "auto":
+        picked = budget.pick(households, limit, plan=plan)
+    if picked is not None and picked.blocks is not None:
+        blocks, at_once = picked.blocks, picked.at_once
+    else:
+        want = workers if isinstance(workers, int) else budget.cores_at_once()
+        shared = not plan.shared_alone
+        blocks, at_once, notes = budget.for_workers(households, limit, want, request.blocks, shared=shared)
+    if households is not None and limit is not None:
+        picked = budget.pick(households, limit, plan=plan, blocks=blocks, at_once=at_once)
+        picked.notes += notes
+        _say_pick(request, picked)
+    _say_plan(request, plan)
+    return _Split(plan, blocks, at_once, picked)
+
+
+def _say_plan(request: RunRequest, plan: Plan) -> None:
+    for line in plan.lines():  # what each phase runs is a detail
+        runlog.say(line, request.verbose or plan.split is None or line in plan.notes)
+
+
+def _say_pick(request: RunRequest, picked: budget.Pick) -> None:
+    for line in picked.lines():  # what each phase should take is a detail
+        runlog.say(line, request.verbose or not line.startswith(picked.ESTIMATE))
 
 
 def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, split: _Split) -> _Done:
