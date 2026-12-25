@@ -26,8 +26,13 @@ can change between releases, and no compatibility shims are kept.
 - The children that one car picks up at school are ordered by the evening's car times, as in ActivitySim, not by the morning's.
   `activitysim.school_escort_tours` takes `with: {drop_off_order: ..., pick_up_order: ...}` instead of `with: {order: ...}`.
 
-- It ends with 0 when nothing differs but by rounding or by a fault of ActivitySim's own that it recognises, so a script can check an
-  import after each change.
+- It ends with 0 only when nothing is left to look into: all that was compared is the same, but for rounding and faults of ActivitySim's
+  own, and the first lines say how many models were not compared. So a script can check an import after each change.
+- It ends with 1 also for a model that the project lacks, a step of the project's own that changes ActivitySim's columns, steps in another
+  order, a chooser that only one side has, and a home, household or other link that differs. It refuses persons or zones that only one
+  side has.
+- It names a fault of ActivitySim's own only where ActivitySim's value is the one that the fault gives and the project's is the right one,
+  and it names the models with too few choices to be sure of.
 
 ### Shadow prices
 
