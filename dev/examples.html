@@ -390,7 +390,7 @@ scaled up by 120 to load the sample's roads, so the run shows that the parts fit
 </div>
 <p>On a Mac, run <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">libomp</span></code> first. The <code class="docutils literal notranslate"><span class="pre">curl</span></code> line downloads the example's data (4.7 MB), and the two scripts
 make its roads and its transit lines.</p>
-<p><strong>Expected output.</strong> Three passes, about 3 minutes on a 4-core cloud machine, <code class="docutils literal notranslate"><span class="pre">done</span> <span class="pre">in</span> <span class="pre">169.0</span> <span class="pre">s:</span> <span class="pre">162,011</span> <span class="pre">choice</span> <span class="pre">rows,</span> <span class="pre">1.01</span> <span class="pre">GB</span> <span class="pre">peak</span></code>. <code class="docutils literal notranslate"><span class="pre">demand_change</span></code> (the share of car trips that moved) is 2.23% after pass 2, then 0.29% after
+<p><strong>Expected output.</strong> Three passes, a little over a minute on a 4-core cloud machine, <code class="docutils literal notranslate"><span class="pre">done</span> <span class="pre">in</span> <span class="pre">71.4</span> <span class="pre">s:</span> <span class="pre">161,990</span> <span class="pre">choice</span> <span class="pre">rows,</span> <span class="pre">0.81</span> <span class="pre">GB</span> <span class="pre">peak</span></code>. <code class="docutils literal notranslate"><span class="pre">demand_change</span></code> (the share of car trips that moved) is 2.34% after pass 2, then 0.29% after
 pass 3, which stops the loop. <a class="reference internal" href="mtc-loop.html"><span class="std std-doc">The walkthrough</span></a> shows every command's real output, from a run of the region version.</p>
 </section>
 <section id="mtc-region">
@@ -401,7 +401,7 @@ region. It is the example <a class="reference internal" href="mtc-loop.html"><sp
 <p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">build.py</span></code>, which downloads and checks the data, draws the households and writes
 <code class="docutils literal notranslate"><span class="pre">WORK/project</span></code>, a project that extends <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code>. The folder's <code class="docutils literal notranslate"><span class="pre">README.md</span></code> lists what differs
 (the data paths, the assignment's <code class="docutils literal notranslate"><span class="pre">scale:</span></code>, the household to explain and the loop's passes). Transit is opt-in
-here: <code class="docutils literal notranslate"><span class="pre">--transit</span></code> skims the lines each pass and assigns the riders after the loop, which adds close to 4 minutes a
+here: <code class="docutils literal notranslate"><span class="pre">--transit</span></code> skims the lines each pass and assigns the riders after the loop, which adds 2 to 5 minutes a
 pass on 4 cores; without it the models read the input transit skims. Shadow pricing is opt-in too:
 <code class="docutils literal notranslate"><span class="pre">--shadow-pricing</span> <span class="pre">[METHOD]</span></code> holds each zone's workers and pupils to its jobs and school places, and the README compares
 the methods.</p>
@@ -412,10 +412,11 @@ the methods.</p>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">WORK</span></code> is a folder of your choosing. The first <code class="docutils literal notranslate"><span class="pre">build.py</span></code> downloads 1.0 GB into it.</p>
-<p><strong>Expected output.</strong> On a Mac laptop in Docker (8 cores, 30 GB) with warm kernels and skim store, the loop settles in
-four passes (4.48%, 1.11% and 0.67% of car trips moved after passes 2, 3 and 4) in 254 seconds, with a 3.5 GB
+<p><strong>Expected output.</strong> On a cloud machine with 4 cores and 16 GB, with warm kernels and skim store, the loop settles in
+four passes (4.49%, 1.13% and 0.66% of car trips moved after passes 2, 3 and 4) in 405 seconds, with a 1.5 GB
 peak by the run's own count. The first run also compiles the kernels and converts the skims into a 3.0 GB store, which
-later runs share: 316 seconds. Nothing larger than 50,000 households has been run with the loop.</p>
+later runs share. The <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region">whole region</a> has been
+run too, in blocks.</p>
 </section>
 <section id="mtc-estimation">
 <span id="mtc_estimation"></span><h2>mtc_estimation<a class="headerlink" href="#mtc-estimation" title="Link to this heading">¶</a></h2>

@@ -382,129 +382,123 @@ after <code class="docutils literal notranslate"><span class="pre">max_iteration
 households, as <a class="reference internal" href="../mtc-loop.html"><span class="std std-doc">Run an example</span></a> does). It stops when under 1% of its car trips moved,
 after four passes:</p>
 <div class="cg-tall highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>WORK/project<span class="w"> </span>--out<span class="w"> </span>WORK/run
-<span class="go">memory: 14.6 GB (16.3 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 50,000 households fit in one piece (about 2.0 GB)</span>
+<span class="go">memory: 14.1 GB (15.8 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 50,000 households fit in one piece (about 2.0 GB)</span>
 <span class="go">local.yaml sets inputs_dir=WORK/data, skims_dir=WORK</span>
 <span class="go">running mtc_region (micro)</span>
 <span class="go">run order: aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs</span>
 <span class="go">aequilibrae, 3 steps</span>
 <span class="go">    time      step                         seconds       rows    memory      peak  engine  chunks</span>
-<span class="go">    08:56:00    1  free_flow               running</span>
-<span class="go">    08:56:23    1  free_flow                  33.2              0.44 GB   0.44 GB                </span>
+<span class="go">    16:54:38    1  free_flow               running</span>
+<span class="go">    16:54:45    1  free_flow                  16.7              0.47 GB   0.50 GB                </span>
 <span class="go">  demand_supply, pass 1 of at most 10</span>
 <span class="go">activitysim, 45 steps</span>
 <span class="go">    time      step                                   seconds       rows    memory      peak  engine  chunks</span>
-<span class="go">    08:56:24    1  accessibility_peak                    1.2              0.42 GB   0.60 GB  numpy        4</span>
-<span class="go">    08:56:26    2  accessibility_offpeak                 2.0              0.45 GB   0.60 GB  numpy        4</span>
-<span class="go">    08:56:29    3  school_location                       2.6     37,187   0.55 GB   0.60 GB  kernel       2</span>
-<span class="go">    08:56:32    4  workplace_location                    3.4     69,795   0.55 GB   0.77 GB  kernel       2</span>
-<span class="go">    08:56:33    5  auto_ownership                        1.1     50,000   0.61 GB   0.77 GB                </span>
-<span class="go">    08:56:34    6  free_parking                          0.1     69,795   0.61 GB   0.77 GB                </span>
-<span class="go">    08:56:34    7  initialize_vehicles                   0.1              0.61 GB   0.77 GB                </span>
-<span class="go">    08:56:44    8  vehicle_type_choice               running, chunk 1 of 2</span>
-<span class="go">    08:56:46    8  vehicle_type_choice                  12.3     87,014   0.61 GB   0.77 GB  kernel      17</span>
-<span class="go">    08:56:48    9  cdap                                  1.7    131,787   0.64 GB   0.77 GB               3</span>
-<span class="go">    08:56:48   10  mandatory_tour_frequency              0.6     78,718   0.64 GB   0.77 GB                </span>
-<span class="go">    08:56:56   11  mandatory_tour_scheduling_work        7.6     55,966   0.60 GB   0.77 GB  kernel       6</span>
-<span class="go">    08:57:02   12  mandatory_tour_scheduling_school      6.1     25,817   0.58 GB   0.77 GB  kernel       9</span>
-<span class="go">    08:57:02   13  school_escort_participants            0.1              0.59 GB   0.77 GB                </span>
-<span class="go">    08:57:04   14  school_escorting_outbound             1.8     11,431   0.62 GB   0.77 GB  kernel       3</span>
-<span class="go">    08:57:06   15  school_escorting_inbound              2.3     11,431   0.63 GB   0.77 GB  kernel       3</span>
-<span class="go">    08:57:08   16  school_escorting_outbound_cond        2.0     11,431   0.59 GB   0.77 GB  kernel       3</span>
-<span class="go">    08:57:09   17  school_escort_tours                   0.5              0.65 GB   0.77 GB                </span>
-<span class="go">    08:57:09   18  joint_tour_frequency                  0.6     32,583   0.68 GB   0.77 GB                </span>
-<span class="go">    08:57:10   19  joint_tour_composition                0.6      3,070   0.67 GB   0.77 GB                </span>
-<span class="go">    08:57:10   20  joint_tour_participation              0.6     11,002   0.71 GB   0.77 GB  numpy         </span>
-<span class="go">    08:57:11   21  joint_tour_destination                0.4      3,070   0.67 GB   0.77 GB  kernel       2</span>
-<span class="go">    08:57:12   22  joint_tour_scheduling                 0.9      3,070   0.66 GB   0.77 GB  kernel       7</span>
-<span class="go">    08:57:19   23  non_mandatory_tour_frequency          7.2    116,853   0.70 GB   0.77 GB  kernel       7</span>
-<span class="go">    08:57:20   24  renumber_tours                        0.7              0.72 GB   0.77 GB                </span>
-<span class="go">    08:57:24   25  non_mandatory_tour_destination        4.8     75,421   0.62 GB   1.16 GB  kernel       2</span>
-<span class="go">    08:57:34   26  non_mandatory_tour_scheduling     running</span>
-<span class="go">    08:57:36   26  non_mandatory_tour_scheduling        11.3     91,429   0.66 GB   1.16 GB  kernel      11</span>
-<span class="go">    08:57:38   27  vehicle_allocation                    2.3              0.70 GB   1.16 GB  numpy        2</span>
-<span class="go">    08:57:43   28  tour_mode_choice                      4.8    176,282   0.68 GB   1.16 GB  kernel       7</span>
-<span class="go">    08:57:43   29  school_escort_tour_modes              0.1              0.68 GB   1.16 GB                </span>
-<span class="go">    08:57:44   30  atwork_subtour_frequency              1.0     55,966   0.75 GB   1.16 GB                </span>
-<span class="go">    08:57:45   31  atwork_subtour_destination            1.0     14,551   0.71 GB   1.16 GB  kernel       3</span>
-<span class="go">    08:57:46   32  atwork_subtour_scheduling             1.6     14,551   0.73 GB   1.16 GB  kernel      12</span>
-<span class="go">    08:57:47   33  atwork_subtour_mode_choice            0.6     14,551   0.78 GB   1.16 GB  kernel       2</span>
-<span class="go">    08:57:52   34  stop_frequency                        4.7    190,833   0.81 GB   1.16 GB  kernel      13</span>
-<span class="go">    08:57:53   35  school_escort_trips                   0.9              0.79 GB   1.16 GB                </span>
-<span class="go">    08:57:53   36  trip_purpose                          0.7     84,466   0.79 GB   1.16 GB  numpy        2</span>
-<span class="go">    08:58:03   37  trip_destination                  running</span>
-<span class="go">    08:58:06   37  trip_destination                     12.7     84,463   0.92 GB   1.16 GB  kernel       5</span>
-<span class="go">    08:58:07   38  trip_purpose_and_destination          1.0              0.87 GB   1.16 GB  numpy         </span>
-<span class="go">    08:58:11   39  trip_scheduling                       4.4    418,962   0.92 GB   1.16 GB               4</span>
-<span class="go">    08:58:21   40  trip_mode_choice                  running, chunk 15 of 20</span>
-<span class="go">    08:58:24   40  trip_mode_choice                     12.2    478,681   0.89 GB   1.16 GB  kernel      20</span>
-<span class="go">    08:58:24   41  school_escort_trip_modes              0.1              0.90 GB   1.16 GB                </span>
+<span class="go">    16:54:45    1  accessibility_peak                    0.6              0.43 GB   0.57 GB  numpy        4</span>
+<span class="go">    16:54:46    2  accessibility_offpeak                 0.7              0.43 GB   0.58 GB  numpy        4</span>
+<span class="go">    16:54:47    3  school_location                       1.1     37,187   0.52 GB   0.58 GB  kernel       2</span>
+<span class="go">    16:54:49    4  workplace_location                    1.8     69,795   0.51 GB   0.75 GB  kernel       2</span>
+<span class="go">    16:54:49    5  auto_ownership                        0.2     50,000   0.56 GB   0.75 GB                </span>
+<span class="go">    16:54:49    6  free_parking                          0.1     69,795   0.56 GB   0.75 GB                </span>
+<span class="go">    16:54:49    7  initialize_vehicles                   0.0              0.56 GB   0.75 GB                </span>
+<span class="go">    16:54:54    8  vehicle_type_choice                   5.5     87,014   0.59 GB   0.75 GB  kernel      17</span>
+<span class="go">    16:54:55    9  cdap                                  0.7    131,787   0.62 GB   0.75 GB               3</span>
+<span class="go">    16:54:55   10  mandatory_tour_frequency              0.3     78,718   0.63 GB   0.75 GB                </span>
+<span class="go">    16:54:59   11  mandatory_tour_scheduling_work        3.8     55,966   0.59 GB   0.75 GB  kernel       6</span>
+<span class="go">    16:55:03   12  mandatory_tour_scheduling_school      3.6     25,817   0.58 GB   0.75 GB  kernel       9</span>
+<span class="go">    16:55:03   13  school_escort_participants            0.0              0.58 GB   0.75 GB                </span>
+<span class="go">    16:55:04   14  school_escorting_outbound             1.2     11,431   0.60 GB   0.75 GB  kernel       3</span>
+<span class="go">    16:55:05   15  school_escorting_inbound              1.2     11,431   0.62 GB   0.75 GB  kernel       3</span>
+<span class="go">    16:55:06   16  school_escorting_outbound_cond        0.9     11,431   0.59 GB   0.75 GB  kernel       3</span>
+<span class="go">    16:55:06   17  school_escort_tours                   0.2              0.63 GB   0.75 GB                </span>
+<span class="go">    16:55:07   18  joint_tour_frequency                  0.3     32,583   0.66 GB   0.75 GB                </span>
+<span class="go">    16:55:07   19  joint_tour_composition                0.3      3,070   0.65 GB   0.75 GB                </span>
+<span class="go">    16:55:07   20  joint_tour_participation              0.3     11,002   0.70 GB   0.75 GB  numpy         </span>
+<span class="go">    16:55:07   21  joint_tour_destination                0.2      3,070   0.66 GB   0.75 GB  kernel       2</span>
+<span class="go">    16:55:08   22  joint_tour_scheduling                 0.4      3,070   0.65 GB   0.75 GB  kernel       7</span>
+<span class="go">    16:55:10   23  non_mandatory_tour_frequency          2.4    116,853   0.67 GB   0.75 GB  kernel       7</span>
+<span class="go">    16:55:11   24  renumber_tours                        0.3              0.69 GB   0.75 GB                </span>
+<span class="go">    16:55:12   25  non_mandatory_tour_destination        1.9     75,421   0.60 GB   1.15 GB  kernel       2</span>
+<span class="go">    16:55:17   26  non_mandatory_tour_scheduling         4.8     91,429   0.63 GB   1.15 GB  kernel      11</span>
+<span class="go">    16:55:18   27  vehicle_allocation                    0.9              0.68 GB   1.15 GB  numpy        2</span>
+<span class="go">    16:55:21   28  tour_mode_choice                      2.6    176,282   0.65 GB   1.15 GB  kernel       7</span>
+<span class="go">    16:55:21   29  school_escort_tour_modes              0.0              0.66 GB   1.15 GB                </span>
+<span class="go">    16:55:21   30  atwork_subtour_frequency              0.4     55,966   0.74 GB   1.15 GB                </span>
+<span class="go">    16:55:22   31  atwork_subtour_destination            0.4     14,551   0.71 GB   1.15 GB  kernel       3</span>
+<span class="go">    16:55:22   32  atwork_subtour_scheduling             0.5     14,551   0.69 GB   1.15 GB  kernel      12</span>
+<span class="go">    16:55:22   33  atwork_subtour_mode_choice            0.4     14,551   0.69 GB   1.15 GB  kernel       2</span>
+<span class="go">    16:55:24   34  stop_frequency                        1.4    190,833   0.73 GB   1.15 GB  kernel      13</span>
+<span class="go">    16:55:24   35  school_escort_trips                   0.3              0.79 GB   1.15 GB                </span>
+<span class="go">    16:55:24   36  trip_purpose                          0.3     84,466   0.79 GB   1.15 GB  numpy        2</span>
+<span class="go">    16:55:31   37  trip_destination                      6.2     84,463   0.85 GB   1.15 GB  kernel       5</span>
+<span class="go">    16:55:31   38  trip_purpose_and_destination          0.5              0.85 GB   1.15 GB  numpy         </span>
+<span class="go">    16:55:33   39  trip_scheduling                       1.8    418,962   0.81 GB   1.15 GB               4</span>
+<span class="go">    16:55:39   40  trip_mode_choice                      6.3    478,681   0.81 GB   1.15 GB  kernel      20</span>
+<span class="go">    16:55:39   41  school_escort_trip_modes              0.0              0.82 GB   1.15 GB                </span>
 <span class="go">aequilibrae, 3 steps</span>
 <span class="go">    time      step                         seconds       rows    memory      peak  engine  chunks</span>
-<span class="go">    08:58:24    2  od_matrices.road_trips      0.3              0.94 GB   1.16 GB                </span>
-<span class="go">    08:58:34    3  assign                  running</span>
-<span class="go">    09:00:26    3  assign                    122.0              1.79 GB   1.89 GB                </span>
-<span class="go">  pass 1 done in 242.9 s</span>
+<span class="go">    16:55:39    2  od_matrices.road_trips      0.2              0.87 GB   1.15 GB                </span>
+<span class="go">    16:55:49    3  assign                  running</span>
+<span class="go">    16:56:18    3  assign                     38.5              1.06 GB   1.15 GB                </span>
+<span class="go">  pass 1 done in 93.4 s</span>
 <span class="go">  ...</span>
 <span class="go">  demand_supply, pass 4 of at most 10</span>
 <span class="go">activitysim, 45 steps</span>
 <span class="go">    time      step                                   seconds       rows    memory      peak  engine  chunks</span>
-<span class="go">    09:07:52    1  accessibility_peak                    1.1              1.38 GB   1.90 GB  numpy        4</span>
-<span class="go">    09:07:54    2  accessibility_offpeak                 1.3              1.33 GB   1.90 GB  numpy        4</span>
-<span class="go">    09:07:55    3  school_location                       1.4     37,187   1.36 GB   1.90 GB  kernel       2</span>
-<span class="go">    09:07:58    4  workplace_location                    2.9     69,795   1.40 GB   1.90 GB  kernel       2</span>
-<span class="go">    09:07:59    5  auto_ownership                        1.5     50,000   1.43 GB   1.90 GB                </span>
-<span class="go">    09:08:00    6  free_parking                          0.1     69,795   1.44 GB   1.90 GB                </span>
-<span class="go">    09:08:00    7  initialize_vehicles                   0.1              1.43 GB   1.90 GB                </span>
-<span class="go">    09:08:10    8  vehicle_type_choice               running, chunk 1 of 2</span>
-<span class="go">    09:08:12    8  vehicle_type_choice                  12.2     86,983   1.42 GB   1.90 GB  kernel      17</span>
-<span class="go">    09:08:13    9  cdap                                  1.6    131,787   1.44 GB   1.90 GB               3</span>
-<span class="go">    09:08:14   10  mandatory_tour_frequency              0.7     78,412   1.45 GB   1.90 GB                </span>
-<span class="go">    09:08:22   11  mandatory_tour_scheduling_work        7.4     55,708   1.41 GB   1.90 GB  kernel       6</span>
-<span class="go">    09:08:27   12  mandatory_tour_scheduling_school      5.5     25,761   1.40 GB   1.90 GB  kernel       9</span>
-<span class="go">    09:08:27   13  school_escort_participants            0.1              1.40 GB   1.90 GB                </span>
-<span class="go">    09:08:30   14  school_escorting_outbound             2.6     11,405   1.43 GB   1.90 GB  kernel       3</span>
-<span class="go">    09:08:33   15  school_escorting_inbound              2.8     11,405   1.44 GB   1.90 GB  kernel       3</span>
-<span class="go">    09:08:35   16  school_escorting_outbound_cond        2.6     11,405   1.40 GB   1.90 GB  kernel       3</span>
-<span class="go">    09:08:36   17  school_escort_tours                   0.4              1.46 GB   1.90 GB                </span>
-<span class="go">    09:08:36   18  joint_tour_frequency                  0.7     32,539   1.48 GB   1.90 GB                </span>
-<span class="go">    09:08:37   19  joint_tour_composition                0.6      3,073   1.47 GB   1.90 GB                </span>
-<span class="go">    09:08:38   20  joint_tour_participation              0.9     11,002   1.51 GB   1.90 GB  numpy         </span>
-<span class="go">    09:08:38   21  joint_tour_destination                0.4      3,073   1.49 GB   1.90 GB  kernel       2</span>
-<span class="go">    09:08:39   22  joint_tour_scheduling                 0.9      3,073   1.50 GB   1.90 GB  kernel       7</span>
-<span class="go">    09:08:46   23  non_mandatory_tour_frequency          6.4    116,708   1.51 GB   1.90 GB  kernel       7</span>
-<span class="go">    09:08:46   24  renumber_tours                        0.5              1.51 GB   1.90 GB                </span>
-<span class="go">    09:08:50   25  non_mandatory_tour_destination        3.5     75,547   1.42 GB   1.90 GB  kernel       2</span>
-<span class="go">    09:08:59   26  non_mandatory_tour_scheduling         9.2     91,613   1.44 GB   1.90 GB  kernel      11</span>
-<span class="go">    09:09:01   27  vehicle_allocation                    1.9              1.49 GB   1.90 GB  numpy        2</span>
-<span class="go">    09:09:06   28  tour_mode_choice                      4.9    176,155   1.44 GB   1.90 GB  kernel       7</span>
-<span class="go">    09:09:06   29  school_escort_tour_modes              0.0              1.44 GB   1.90 GB                </span>
-<span class="go">    09:09:06   30  atwork_subtour_frequency              0.8     55,708   1.52 GB   1.90 GB                </span>
-<span class="go">    09:09:07   31  atwork_subtour_destination            0.7     14,512   1.45 GB   1.90 GB  kernel       3</span>
-<span class="go">    09:09:08   32  atwork_subtour_scheduling             1.0     14,512   1.46 GB   1.90 GB  kernel      12</span>
-<span class="go">    09:09:09   33  atwork_subtour_mode_choice            0.5     14,512   1.46 GB   1.90 GB  kernel       2</span>
-<span class="go">    09:09:12   34  stop_frequency                        2.8    190,667   1.59 GB   1.90 GB  kernel      13</span>
-<span class="go">    09:09:12   35  school_escort_trips                   0.5              1.57 GB   1.90 GB                </span>
-<span class="go">    09:09:12   36  trip_purpose                          0.4     84,494   1.56 GB   1.90 GB  numpy        2</span>
-<span class="go">    09:09:22   37  trip_destination                  running</span>
-<span class="go">    09:09:24   37  trip_destination                     11.7     84,491   1.57 GB   1.90 GB  kernel       5</span>
-<span class="go">    09:09:25   38  trip_purpose_and_destination          1.0              1.51 GB   1.90 GB  numpy         </span>
-<span class="go">    09:09:29   39  trip_scheduling                       4.0    418,883   1.57 GB   1.90 GB               4</span>
-<span class="go">    09:09:39   40  trip_mode_choice                      9.8    478,209   1.54 GB   1.90 GB  kernel      20</span>
-<span class="go">    09:09:39   41  school_escort_trip_modes              0.1              1.55 GB   1.90 GB                </span>
+<span class="go">    16:59:42    1  accessibility_peak                    0.6              1.08 GB   1.30 GB  numpy        4</span>
+<span class="go">    16:59:43    2  accessibility_offpeak                 0.7              0.97 GB   1.30 GB  numpy        4</span>
+<span class="go">    16:59:44    3  school_location                       0.7     37,187   1.00 GB   1.30 GB  kernel       2</span>
+<span class="go">    16:59:45    4  workplace_location                    1.5     69,795   1.00 GB   1.30 GB  kernel       2</span>
+<span class="go">    16:59:46    5  auto_ownership                        0.2     50,000   1.03 GB   1.30 GB                </span>
+<span class="go">    16:59:46    6  free_parking                          0.1     69,795   1.03 GB   1.30 GB                </span>
+<span class="go">    16:59:46    7  initialize_vehicles                   0.0              1.03 GB   1.30 GB                </span>
+<span class="go">    16:59:51    8  vehicle_type_choice                   4.9     86,983   1.04 GB   1.30 GB  kernel      17</span>
+<span class="go">    16:59:51    9  cdap                                  0.6    131,787   1.07 GB   1.30 GB               3</span>
+<span class="go">    16:59:51   10  mandatory_tour_frequency              0.3     78,411   1.08 GB   1.30 GB                </span>
+<span class="go">    16:59:55   11  mandatory_tour_scheduling_work        3.7     55,707   1.03 GB   1.30 GB  kernel       6</span>
+<span class="go">    16:59:58   12  mandatory_tour_scheduling_school      3.0     25,761   1.02 GB   1.30 GB  kernel       9</span>
+<span class="go">    16:59:58   13  school_escort_participants            0.1              1.04 GB   1.30 GB                </span>
+<span class="go">    16:59:59   14  school_escorting_outbound             1.0     11,405   1.06 GB   1.30 GB  kernel       3</span>
+<span class="go">    17:00:00   15  school_escorting_inbound              1.2     11,405   1.06 GB   1.30 GB  kernel       3</span>
+<span class="go">    17:00:01   16  school_escorting_outbound_cond        0.8     11,405   1.04 GB   1.30 GB  kernel       3</span>
+<span class="go">    17:00:01   17  school_escort_tours                   0.2              1.08 GB   1.30 GB                </span>
+<span class="go">    17:00:02   18  joint_tour_frequency                  0.3     32,539   1.10 GB   1.30 GB                </span>
+<span class="go">    17:00:02   19  joint_tour_composition                0.2      3,072   1.11 GB   1.30 GB                </span>
+<span class="go">    17:00:02   20  joint_tour_participation              0.3     10,999   1.14 GB   1.30 GB  numpy         </span>
+<span class="go">    17:00:02   21  joint_tour_destination                0.2      3,072   1.12 GB   1.30 GB  kernel       2</span>
+<span class="go">    17:00:03   22  joint_tour_scheduling                 0.3      3,072   1.11 GB   1.30 GB  kernel       7</span>
+<span class="go">    17:00:05   23  non_mandatory_tour_frequency          2.5    116,707   1.11 GB   1.30 GB  kernel       7</span>
+<span class="go">    17:00:05   24  renumber_tours                        0.2              1.12 GB   1.30 GB                </span>
+<span class="go">    17:00:07   25  non_mandatory_tour_destination        1.8     75,549   1.03 GB   1.30 GB  kernel       2</span>
+<span class="go">    17:00:12   26  non_mandatory_tour_scheduling         4.9     91,624   1.06 GB   1.30 GB  kernel      11</span>
+<span class="go">    17:00:13   27  vehicle_allocation                    0.9              1.11 GB   1.30 GB  numpy        2</span>
+<span class="go">    17:00:15   28  tour_mode_choice                      2.3    176,164   1.03 GB   1.30 GB  kernel       7</span>
+<span class="go">    17:00:15   29  school_escort_tour_modes              0.0              1.04 GB   1.30 GB                </span>
+<span class="go">    17:00:16   30  atwork_subtour_frequency              0.3     55,707   1.14 GB   1.30 GB                </span>
+<span class="go">    17:00:16   31  atwork_subtour_destination            0.3     14,511   1.12 GB   1.30 GB  kernel       3</span>
+<span class="go">    17:00:17   32  atwork_subtour_scheduling             0.5     14,511   1.08 GB   1.30 GB  kernel      12</span>
+<span class="go">    17:00:17   33  atwork_subtour_mode_choice            0.4     14,511   1.06 GB   1.30 GB  kernel       2</span>
+<span class="go">    17:00:18   34  stop_frequency                        1.2    190,675   1.14 GB   1.30 GB  kernel      13</span>
+<span class="go">    17:00:18   35  school_escort_trips                   0.3              1.19 GB   1.30 GB                </span>
+<span class="go">    17:00:19   36  trip_purpose                          0.3     84,479   1.20 GB   1.30 GB  numpy        2</span>
+<span class="go">    17:00:24   37  trip_destination                      5.6     84,476   1.14 GB   1.30 GB  kernel       5</span>
+<span class="go">    17:00:25   38  trip_purpose_and_destination          0.5              1.14 GB   1.30 GB  numpy         </span>
+<span class="go">    17:00:27   39  trip_scheduling                       1.8    418,876   1.11 GB   1.30 GB               4</span>
+<span class="go">    17:00:32   40  trip_mode_choice                      5.4    478,209   1.11 GB   1.30 GB  kernel      20</span>
+<span class="go">    17:00:32   41  school_escort_trip_modes              0.0              1.12 GB   1.30 GB                </span>
 <span class="go">aequilibrae, 3 steps</span>
 <span class="go">    time      step                         seconds       rows    memory      peak  engine  chunks</span>
-<span class="go">    09:09:39    2  od_matrices.road_trips      0.4              1.53 GB   1.90 GB                </span>
-<span class="go">    09:09:50    3  assign                  running</span>
-<span class="go">    09:11:14    3  assign                     95.0              1.60 GB   1.90 GB                </span>
-<span class="go">  pass 4 done in 203.1 s, demand changed 0.66%</span>
+<span class="go">    17:00:32    2  od_matrices.road_trips      0.2              1.17 GB   1.30 GB                </span>
+<span class="go">    17:00:42    3  assign                  running</span>
+<span class="go">    17:01:08    3  assign                     35.6              1.09 GB   1.30 GB                </span>
+<span class="go">  pass 4 done in 86.1 s, demand changed 0.66%</span>
 <span class="go">activitysim, 45 steps</span>
 <span class="go">    time      step                                   seconds       rows    memory      peak  engine  chunks</span>
-<span class="go">    09:11:15   42  od_matrices.trip_matrices             0.5              1.63 GB   1.90 GB                </span>
-<span class="go">    09:11:24   43  write_trip_matrices                   8.9              1.54 GB   1.90 GB                </span>
-<span class="go">    09:11:25   44  trip_distances                        1.2              1.58 GB   1.90 GB                </span>
-<span class="go">    09:11:30   45  write_tables                          4.3              1.82 GB   1.98 GB               2</span>
-<span class="go">done in 944.3 s: 3,036,894 choice rows, 1.98 GB peak</span>
-<span class="go">slowest: assign 418.7 s, trip_destination 51.4 s, vehicle_type_choice 50.5 s</span>
+<span class="go">    17:01:08   42  od_matrices.trip_matrices             0.2              1.15 GB   1.30 GB                </span>
+<span class="go">    17:01:09   43  write_trip_matrices                   1.1              1.06 GB   1.30 GB                </span>
+<span class="go">    17:01:10   44  trip_distances                        0.2              1.09 GB   1.30 GB                </span>
+<span class="go">    17:01:12   45  write_tables                          2.1              1.35 GB   1.45 GB               2</span>
+<span class="go">done in 404.9 s: 3,036,901 choice rows, 1.45 GB peak</span>
+<span class="go">slowest: assign 168.9 s, trip_destination 23.1 s, trip_mode_choice 22.8 s</span>
 <span class="go">saved the world and the choice log and 10 tables, with steps.csv, to run</span>
 </pre></div>
 </div>
@@ -516,10 +510,10 @@ after four passes:</p>
 <span class="go">│ ---       ┆ ---           ┆ ---           ┆ ---         ┆ ---      ┆ ---       │</span>
 <span class="go">│ i32       ┆ f64           ┆ f64           ┆ f64         ┆ f64      ┆ bool      │</span>
 <span class="go">╞═══════════╪═══════════════╪═══════════════╪═════════════╪══════════╪═══════════╡</span>
-<span class="go">│ 1         ┆ null          ┆ 259436.399399 ┆ 41.544091   ┆ 0.000098 ┆ false     │</span>
-<span class="go">│ 2         ┆ 0.04478       ┆ 258510.60961  ┆ 25.881721   ┆ 0.000097 ┆ false     │</span>
-<span class="go">│ 3         ┆ 0.011105      ┆ 258632.906156 ┆ 23.09775    ┆ 0.000099 ┆ false     │</span>
-<span class="go">│ 4         ┆ 0.006703      ┆ 258667.370871 ┆ 18.097286   ┆ 0.000095 ┆ true      │</span>
+<span class="go">│ 1         ┆ null          ┆ 259636.148649 ┆ 40.091596   ┆ 0.000948 ┆ false     │</span>
+<span class="go">│ 2         ┆ 0.044887      ┆ 258757.558559 ┆ 26.11629    ┆ 0.000096 ┆ false     │</span>
+<span class="go">│ 3         ┆ 0.011259      ┆ 258844.454204 ┆ 23.85363    ┆ 0.000091 ┆ false     │</span>
+<span class="go">│ 4         ┆ 0.006583      ┆ 258867.617618 ┆ 19.179905   ┆ 0.000099 ┆ true      │</span>
 <span class="go">└───────────┴───────────────┴───────────────┴─────────────┴──────────┴───────────┘</span>
 </pre></div>
 </div>
@@ -531,7 +525,9 @@ included, and a person may make fewer tours in a later iteration. What carries o
 <ul class="simple">
 <li><p>the skims the loop's steps wrote,</p></li>
 <li><p>the measures they published, which a step early in the loop reads from the iteration before,</p></li>
-<li><p>the averaged matrices.</p></li>
+<li><p>the averaged matrices,</p></li>
+<li><p>what a Python step or an extension's step keeps for itself (<code class="docutils literal notranslate"><span class="pre">step.keep</span></code>, <a class="reference internal" href="#a-python-step-in-a-loop">below</a>), such as an
+assignment's volumes to start from.</p></li>
 </ul>
 <p>A column does not carry over: to pass a value to the next iteration, publish it as a
 measure.</p>
@@ -637,6 +633,39 @@ return period. Without <code class="docutils literal notranslate"><span class="p
 column such as <code class="docutils literal notranslate"><span class="pre">person.household.home_zone</span></code> counts). A zone that isn't in the
 skims, or a missing one, stops the run with the count of rows affected.</p></li>
 </ul>
+<section id="a-python-step-in-a-loop">
+<h3>A Python step in a loop<a class="headerlink" href="#a-python-step-in-a-loop" title="Link to this heading">¶</a></h3>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 200" role="img" aria-label="What a step keeps from pass to pass. In pass 1 step.kept() is None and step.goes_on is True, and the step calls step.keep with its result, A. In pass 2 step.kept() is A and the step keeps B. In pass 3 step.kept() is B.">
+  <defs><marker id="cg-skeephead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="10" y="16" width="250" height="128" rx="10"/>
+  <text class="cg-name" x="26" y="42">Pass 1</text>
+  <text class="cg-mono" x="26" y="70">step.kept()</text>
+  <text class="cg-sub" x="244" y="70" text-anchor="end">None</text>
+  <text class="cg-mono" x="26" y="97">step.goes_on</text>
+  <text class="cg-sub" x="244" y="97" text-anchor="end">True</text>
+  <text class="cg-mono" x="26" y="124">step.keep(A)</text>
+  <rect class="cg-cmd" x="305" y="16" width="250" height="128" rx="10"/>
+  <text class="cg-name" x="321" y="42">Pass 2</text>
+  <text class="cg-mono" x="321" y="70">step.kept()</text>
+  <text class="cg-sub" x="539" y="70" text-anchor="end">A</text>
+  <text class="cg-mono" x="321" y="97">step.goes_on</text>
+  <text class="cg-sub" x="539" y="97" text-anchor="end">False</text>
+  <text class="cg-mono" x="321" y="124">step.keep(B)</text>
+  <rect class="cg-cmd" x="600" y="16" width="250" height="128" rx="10"/>
+  <text class="cg-name" x="616" y="42">Pass 3</text>
+  <text class="cg-mono" x="616" y="70">step.kept()</text>
+  <text class="cg-sub" x="834" y="70" text-anchor="end">B</text>
+  <text class="cg-mono" x="616" y="97">step.goes_on</text>
+  <text class="cg-sub" x="834" y="97" text-anchor="end">False</text>
+  <text class="cg-mono" x="616" y="124">step.keep(C)</text>
+  <path class="cg-arrow" d="M260,118 L275,118 Q282,118 282,111 L282,73 Q282,66 289,66 L303,66" marker-end="url(#cg-skeephead)"/>
+  <text class="cg-sub cg-strong" x="290" y="98">A</text>
+  <path class="cg-arrow" d="M555,118 L570,118 Q577,118 577,111 L577,73 Q577,66 584,66 L598,66" marker-end="url(#cg-skeephead)"/>
+  <text class="cg-sub cg-strong" x="585" y="98">B</text>
+  <text class="cg-sub" x="430" y="172" text-anchor="middle">What the step keeps in one pass, it is given in the next. Every run of the loop starts with nothing kept.</text>
+</svg>
+</div>
 <p>A python step reads the matrices with <code class="docutils literal notranslate"><span class="pre">step.matrices(&quot;demand&quot;)</span></code>, naming
 <code class="docutils literal notranslate"><span class="pre">od_matrices.demand</span></code> under <code class="docutils literal notranslate"><span class="pre">reads:</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">roads</span><span class="p">(</span><span class="n">step</span><span class="p">):</span>
@@ -647,6 +676,11 @@ skims, or a missing one, stops the run with the count of rows affected.</p></li>
     <span class="n">step</span><span class="o">.</span><span class="n">report</span><span class="p">(</span><span class="n">gap</span><span class="o">=</span><span class="n">final_gap</span><span class="p">,</span> <span class="n">vehicle_hours</span><span class="o">=</span><span class="n">vht</span><span class="p">)</span>  <span class="c1"># adds columns to log.loops</span>
 </pre></div>
 </div>
+<p>A step can start from where it ended in the last pass: what it gives to <code class="docutils literal notranslate"><span class="pre">step.keep(...)</span></code> is what <code class="docutils literal notranslate"><span class="pre">step.kept()</span></code> hands it in
+the next pass (<code class="docutils literal notranslate"><span class="pre">None</span></code> in the first). <code class="docutils literal notranslate"><span class="pre">step.goes_on</span></code> is true in the first pass of a loop that may run more: the next pass
+replaces what the step finds there, so a rougher answer will do. <code class="docutils literal notranslate"><span class="pre">keep</span></code> is for a step that one process runs in each pass, as
+a step that reads the loop's matrices is; a step that several processes share the households of is refused.</p>
+</section>
 </section>
 <section id="averaging">
 <h2>Averaging<a class="headerlink" href="#averaging" title="Link to this heading">¶</a></h2>
@@ -764,7 +798,10 @@ the loop keeps every version of that run, as the step read an earlier one than t
             <ul>
 <li><a class="reference internal" href="#">Demand and supply loops</a><ul>
 <li><a class="reference internal" href="#in-project-yaml">In project.yaml</a></li>
-<li><a class="reference internal" href="#od-matrices">od_matrices</a></li>
+<li><a class="reference internal" href="#od-matrices">od_matrices</a><ul>
+<li><a class="reference internal" href="#a-python-step-in-a-loop">A Python step in a loop</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#averaging">Averaging</a></li>
 <li><a class="reference internal" href="#when-it-stops">When it stops</a></li>
 <li><a class="reference internal" href="#what-a-run-keeps">What a run keeps</a></li>

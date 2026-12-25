@@ -43,7 +43,9 @@ included, and a person may make fewer tours in a later iteration. What carries o
 
 - the skims the loop's steps wrote,
 - the measures they published, which a step early in the loop reads from the iteration before,
-- the averaged matrices.
+- the averaged matrices,
+- what a Python step or an extension's step keeps for itself (`step.keep`, [below](#a-python-step-in-a-loop)), such as an
+  assignment's volumes to start from.
 
 A column does not carry over: to pass a value to the next iteration, publish it as a
 measure.
@@ -158,6 +160,12 @@ classes:
   column such as `person.household.home_zone` counts). A zone that isn't in the
   skims, or a missing one, stops the run with the count of rows affected.
 
+### A Python step in a loop
+
+```{raw} html
+:file: ../_generated/showcase/step-keep.html
+```
+
 A python step reads the matrices with `step.matrices("demand")`, naming
 `od_matrices.demand` under `reads:`:
 
@@ -169,6 +177,11 @@ def roads(step):
             w.add("CAR_TIME", period, congested(m.dense((cls, period))))
     step.report(gap=final_gap, vehicle_hours=vht)  # adds columns to log.loops
 ```
+
+A step can start from where it ended in the last pass: what it gives to `step.keep(...)` is what `step.kept()` hands it in
+the next pass (`None` in the first). `step.goes_on` is true in the first pass of a loop that may run more: the next pass
+replaces what the step finds there, so a rougher answer will do. `keep` is for a step that one process runs in each pass, as
+a step that reads the loop's matrices is; a step that several processes share the households of is refused.
 
 ## Averaging
 

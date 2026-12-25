@@ -516,12 +516,12 @@ ownership models have them. A part without a label goes by its coefficient.</p>
 <span id="who-chooses-this-and-who-doesnt"></span><h2>Who chooses this, and who doesn't?<a class="headerlink" href="#who-chooses-this-and-who-doesn-t" title="Link to this heading">¶</a></h2>
 <p>Ask about an option, and <code class="docutils literal notranslate"><span class="pre">explain</span></code> compares those that took it with those that could have and did not:</p>
 <div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --where option=WALK</span>
-12,062 tours took <span class="cg-t-taken">WALK</span>. The model expected 12,108.
-Another 65,263 tours could have taken it and did not.
+12,060 tours took <span class="cg-t-taken">WALK</span>. The model expected 12,109.
+Another 65,272 tours could have taken it and did not.
 
   <span class="cg-t-strong">The difference</span>   <span class="cg-t-more">walking and access.</span> It counts 4 times as much against it for the others.
   Next             <span class="cg-t-more">cars owned</span>, a fifth as much
-  <span class="cg-t-chance">Chance</span>           decided 5,528 of the 12,062: the model&#x27;s favourite for them was another, mostly <span class="cg-t-other">DRIVEALONEFREE</span>
+  <span class="cg-t-chance">Chance</span>           decided 5,528 of the 12,060: the model&#x27;s favourite for them was another, mostly <span class="cg-t-other">DRIVEALONEFREE</span>
 </pre></div></div>
 </section>
 <section id="what-would-have-changed-it">
@@ -576,79 +576,79 @@ With the same random draw, it would have taken
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">--what-if</span> <span class="pre">parking=2</span></code> makes one change for everyone, and says who switches:</p>
 <div class="cg-figure">
-<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 306" role="img" aria-label="The change in tours by mode if parking counted double: WALK_LOC +285, DRIVE_HVY +243, WALK_HVY +146, WALK_LRF +137, WALK +120, BIKE +104, TNC_SINGLE +44, SHARED3FREE −132, SHARED2FREE −312, DRIVEALONEFREE −806">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 306" role="img" aria-label="The change in tours by mode if parking counted double: WALK_LOC +285, DRIVE_HVY +242, WALK_HVY +146, WALK_LRF +137, WALK +120, BIKE +105, TNC_SINGLE +44, SHARED3FREE −132, SHARED2FREE −312, DRIVEALONEFREE −808">
 <text class="cg-title" x="0.0" y="16.0" text-anchor="start">If parking counted double: more and fewer tours by mode</text>
 <text class="cg-label" x="0.0" y="53.0" text-anchor="start">WALK_LOC</text>
-<rect class="cg-i-more" x="420.0" y="40.0" width="81.3" height="18" rx="2"/>
-<text class="cg-value" x="509.3" y="53.0" text-anchor="start">+285</text>
+<rect class="cg-i-more" x="420.0" y="40.0" width="81.1" height="18" rx="2"/>
+<text class="cg-value" x="509.1" y="53.0" text-anchor="start">+285</text>
 <text class="cg-label" x="0.0" y="79.0" text-anchor="start">DRIVE_HVY</text>
-<rect class="cg-i-more" x="420.0" y="66.0" width="69.3" height="18" rx="2"/>
-<text class="cg-value" x="497.3" y="79.0" text-anchor="start">+243</text>
+<rect class="cg-i-more" x="420.0" y="66.0" width="68.9" height="18" rx="2"/>
+<text class="cg-value" x="496.9" y="79.0" text-anchor="start">+242</text>
 <text class="cg-label" x="0.0" y="105.0" text-anchor="start">WALK_HVY</text>
-<rect class="cg-i-more" x="420.0" y="92.0" width="41.7" height="18" rx="2"/>
-<text class="cg-value" x="469.7" y="105.0" text-anchor="start">+146</text>
+<rect class="cg-i-more" x="420.0" y="92.0" width="41.6" height="18" rx="2"/>
+<text class="cg-value" x="469.6" y="105.0" text-anchor="start">+146</text>
 <text class="cg-label" x="0.0" y="131.0" text-anchor="start">WALK_LRF</text>
-<rect class="cg-i-more" x="420.0" y="118.0" width="39.1" height="18" rx="2"/>
-<text class="cg-value" x="467.1" y="131.0" text-anchor="start">+137</text>
+<rect class="cg-i-more" x="420.0" y="118.0" width="39.0" height="18" rx="2"/>
+<text class="cg-value" x="467.0" y="131.0" text-anchor="start">+137</text>
 <text class="cg-label" x="0.0" y="157.0" text-anchor="start">WALK</text>
 <rect class="cg-i-more" x="420.0" y="144.0" width="34.2" height="18" rx="2"/>
 <text class="cg-value" x="462.2" y="157.0" text-anchor="start">+120</text>
 <text class="cg-label" x="0.0" y="183.0" text-anchor="start">BIKE</text>
-<rect class="cg-i-more" x="420.0" y="170.0" width="29.7" height="18" rx="2"/>
-<text class="cg-value" x="457.7" y="183.0" text-anchor="start">+104</text>
+<rect class="cg-i-more" x="420.0" y="170.0" width="29.9" height="18" rx="2"/>
+<text class="cg-value" x="457.9" y="183.0" text-anchor="start">+105</text>
 <text class="cg-label" x="0.0" y="209.0" text-anchor="start">TNC_SINGLE</text>
-<rect class="cg-i-more" x="420.0" y="196.0" width="12.6" height="18" rx="2"/>
-<text class="cg-value" x="440.6" y="209.0" text-anchor="start">+44</text>
+<rect class="cg-i-more" x="420.0" y="196.0" width="12.5" height="18" rx="2"/>
+<text class="cg-value" x="440.5" y="209.0" text-anchor="start">+44</text>
 <text class="cg-label" x="0.0" y="235.0" text-anchor="start">SHARED3FREE</text>
-<rect class="cg-i-less" x="382.3" y="222.0" width="37.7" height="18" rx="2"/>
-<text class="cg-value" x="374.3" y="235.0" text-anchor="end">−132</text>
+<rect class="cg-i-less" x="382.4" y="222.0" width="37.6" height="18" rx="2"/>
+<text class="cg-value" x="374.4" y="235.0" text-anchor="end">−132</text>
 <text class="cg-label" x="0.0" y="261.0" text-anchor="start">SHARED2FREE</text>
-<rect class="cg-i-less" x="331.0" y="248.0" width="89.0" height="18" rx="2"/>
-<text class="cg-value" x="323.0" y="261.0" text-anchor="end">−312</text>
+<rect class="cg-i-less" x="331.2" y="248.0" width="88.8" height="18" rx="2"/>
+<text class="cg-value" x="323.2" y="261.0" text-anchor="end">−312</text>
 <text class="cg-label" x="0.0" y="287.0" text-anchor="start">DRIVEALONEFREE</text>
 <rect class="cg-i-less" x="190.0" y="274.0" width="230.0" height="18" rx="2"/>
-<text class="cg-value" x="182.0" y="287.0" text-anchor="end">−806</text>
+<text class="cg-value" x="182.0" y="287.0" text-anchor="end">−808</text>
 <line class="cg-axis" x1="420.0" y1="34.0" x2="420.0" y2="300.0"/>
 </svg>
 </div>
 <details>
 <summary>The answers behind it, for the whole model and for one option</summary>
 <div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --what-if parking=2</span>
-If <span class="cg-t-strong">parking</span> counted double, <span class="cg-t-strong">1,610</span> of the 176,155 tours would have taken another option,
+If <span class="cg-t-strong">parking</span> counted double, <span class="cg-t-strong">1,612</span> of the 176,164 tours would have taken another option,
 with the same random draws.
 
                    <span class="cg-t-quiet">took it</span>   <span class="cg-t-quiet">would have</span>   <span class="cg-t-quiet">difference</span>
 
-  DRIVEALONEFREE    56,701       55,895         <span class="cg-t-less">-806</span>
-  SHARED2FREE       40,226       39,914         <span class="cg-t-less">-312</span>
+  DRIVEALONEFREE    56,701       55,893         <span class="cg-t-less">-808</span>
+  SHARED2FREE       40,233       39,921         <span class="cg-t-less">-312</span>
   WALK_LOC           5,884        6,169         <span class="cg-t-more">+285</span>
-  DRIVE_HVY          2,641        2,884         <span class="cg-t-more">+243</span>
-  WALK_HVY           2,409        2,555         <span class="cg-t-more">+146</span>
-  WALK_LRF           3,048        3,185         <span class="cg-t-more">+137</span>
-  SHARED3FREE       41,325       41,193         <span class="cg-t-less">-132</span>
-  WALK              12,062       12,182         <span class="cg-t-more">+120</span>
-  BIKE               2,647        2,751         <span class="cg-t-more">+104</span>
-  TNC_SINGLE         4,985        5,029          <span class="cg-t-more">+44</span>
+  DRIVE_HVY          2,643        2,885         <span class="cg-t-more">+242</span>
+  WALK_HVY           2,411        2,557         <span class="cg-t-more">+146</span>
+  WALK_LRF           3,049        3,186         <span class="cg-t-more">+137</span>
+  SHARED3FREE       41,322       41,190         <span class="cg-t-less">-132</span>
+  WALK              12,060       12,180         <span class="cg-t-more">+120</span>
+  BIKE               2,646        2,751         <span class="cg-t-more">+105</span>
+  TNC_SINGLE         4,984        5,028          <span class="cg-t-more">+44</span>
 
 <span class="cg-t-quiet">Only this model is made again, not the steps after it.</span>
 </pre></div></div>
 <p>With no change named, it tries each part by itself:</p>
 <div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --where option=WALK --what-if</span>
-12,062 tours took <span class="cg-t-taken">WALK</span>.
+12,060 tours took <span class="cg-t-taken">WALK</span>.
 This many would have, with the same random draws, if one part of the utility counted
 
                            <span class="cg-t-quiet">for nothing</span>     <span class="cg-t-quiet">half</span>   <span class="cg-t-quiet">double</span>
 
-  walking and access            <span class="cg-t-more">44,709</span>   <span class="cg-t-more">19,474</span>    <span class="cg-t-less">5,748</span>
-  density and terrain           <span class="cg-t-more">15,850</span>   <span class="cg-t-more">13,839</span>    <span class="cg-t-less">9,009</span>
-  taxi or ride-hail fare        <span class="cg-t-less">10,286</span>   <span class="cg-t-less">11,583</span>   <span class="cg-t-more">12,486</span>
-  travel time                   <span class="cg-t-less">10,965</span>   <span class="cg-t-less">11,626</span>   <span class="cg-t-more">12,857</span>
-  running cost                  <span class="cg-t-less">11,406</span>   <span class="cg-t-less">11,709</span>   <span class="cg-t-more">12,799</span>
-  fare                          <span class="cg-t-less">11,413</span>   <span class="cg-t-less">11,796</span>   <span class="cg-t-more">12,400</span>
-  cycling                       <span class="cg-t-less">11,476</span>   <span class="cg-t-less">11,817</span>   <span class="cg-t-more">12,321</span>
-  parking                       <span class="cg-t-less">11,667</span>   <span class="cg-t-less">11,925</span>   <span class="cg-t-more">12,182</span>
-  waiting                       <span class="cg-t-less">11,805</span>   <span class="cg-t-less">11,942</span>   <span class="cg-t-more">12,268</span>
-  tolls                         <span class="cg-t-less">12,020</span>   <span class="cg-t-less">12,039</span>   <span class="cg-t-more">12,094</span>
+  walking and access            <span class="cg-t-more">44,704</span>   <span class="cg-t-more">19,472</span>    <span class="cg-t-less">5,746</span>
+  density and terrain           <span class="cg-t-more">15,848</span>   <span class="cg-t-more">13,836</span>    <span class="cg-t-less">9,007</span>
+  taxi or ride-hail fare        <span class="cg-t-less">10,286</span>   <span class="cg-t-less">11,581</span>   <span class="cg-t-more">12,484</span>
+  travel time                   <span class="cg-t-less">10,962</span>   <span class="cg-t-less">11,622</span>   <span class="cg-t-more">12,852</span>
+  running cost                  <span class="cg-t-less">11,402</span>   <span class="cg-t-less">11,706</span>   <span class="cg-t-more">12,796</span>
+  fare                          <span class="cg-t-less">11,411</span>   <span class="cg-t-less">11,794</span>   <span class="cg-t-more">12,398</span>
+  cycling                       <span class="cg-t-less">11,474</span>   <span class="cg-t-less">11,815</span>   <span class="cg-t-more">12,319</span>
+  parking                       <span class="cg-t-less">11,665</span>   <span class="cg-t-less">11,923</span>   <span class="cg-t-more">12,180</span>
+  waiting                       <span class="cg-t-less">11,803</span>   <span class="cg-t-less">11,940</span>   <span class="cg-t-more">12,266</span>
+  tolls                         <span class="cg-t-less">12,017</span>   <span class="cg-t-less">12,039</span>   <span class="cg-t-more">12,092</span>
 
 1 more part changes fewer choices.
 
@@ -704,21 +704,21 @@ tables can't make again are left as they were and counted in a note.</p></li>
   tour 480414317 took <span class="cg-t-taken">DRIVEALONEFREE</span> (73%); next <span class="cg-t-other">SHARED2FREE</span> (15%)
   tour 480414333 took <span class="cg-t-taken">SHARED2FREE</span> (22%); its favourite was <span class="cg-t-other">DRIVEALONEFREE</span> (60%)
 </pre></div></div>
-<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice </span>
-176,155 tours chose. <span class="cg-t-strong">58%</span> of them took the model&#x27;s favourite.
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice</span>
+176,164 tours chose. <span class="cg-t-strong">58%</span> of them took the model&#x27;s favourite.
 
                    <span class="cg-t-quiet">took it</span>   <span class="cg-t-quiet">share</span>   <span class="cg-t-quiet">expected</span>
 
   DRIVEALONEFREE    <span class="cg-t-taken">56,701</span>     32%     <span class="cg-t-quiet">56,764</span>
-  SHARED3FREE       <span class="cg-t-taken">41,325</span>     23%     <span class="cg-t-quiet">41,542</span>
-  SHARED2FREE       <span class="cg-t-taken">40,226</span>     23%     <span class="cg-t-quiet">40,009</span>
-  WALK              <span class="cg-t-taken">12,062</span>    6.8%     <span class="cg-t-quiet">12,108</span>
+  SHARED3FREE       <span class="cg-t-taken">41,322</span>     23%     <span class="cg-t-quiet">41,546</span>
+  SHARED2FREE       <span class="cg-t-taken">40,233</span>     23%     <span class="cg-t-quiet">40,011</span>
+  WALK              <span class="cg-t-taken">12,060</span>    6.8%     <span class="cg-t-quiet">12,109</span>
   WALK_LOC           <span class="cg-t-taken">5,884</span>    3.3%      <span class="cg-t-quiet">5,906</span>
-  TNC_SINGLE         <span class="cg-t-taken">4,985</span>    2.8%      <span class="cg-t-quiet">5,051</span>
-  WALK_LRF           <span class="cg-t-taken">3,048</span>    1.7%      <span class="cg-t-quiet">3,035</span>
-  BIKE               <span class="cg-t-taken">2,647</span>    1.5%      <span class="cg-t-quiet">2,597</span>
-  DRIVE_HVY          <span class="cg-t-taken">2,641</span>    1.5%      <span class="cg-t-quiet">2,621</span>
-  WALK_HVY           <span class="cg-t-taken">2,409</span>    1.4%      <span class="cg-t-quiet">2,359</span>
+  TNC_SINGLE         <span class="cg-t-taken">4,984</span>    2.8%      <span class="cg-t-quiet">5,051</span>
+  WALK_LRF           <span class="cg-t-taken">3,049</span>    1.7%      <span class="cg-t-quiet">3,035</span>
+  BIKE               <span class="cg-t-taken">2,646</span>    1.5%      <span class="cg-t-quiet">2,597</span>
+  DRIVE_HVY          <span class="cg-t-taken">2,643</span>    1.5%      <span class="cg-t-quiet">2,622</span>
+  WALK_HVY           <span class="cg-t-taken">2,411</span>    1.4%      <span class="cg-t-quiet">2,360</span>
 
 <span class="cg-t-quiet">10 more options were taken less often.</span>
 

@@ -516,6 +516,7 @@ from one (<code class="docutils literal notranslate"><span class="pre">docs/capt
 <section id="lint">
 <h2>lint<a class="headerlink" href="#lint" title="Link to this heading">¶</a></h2>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>WORK/project
+<span class="go">local.yaml sets inputs_dir=WORK/data, skims_dir=WORK</span>
 <span class="go">extends examples/mtc_small -&gt; activitysim/mtc</span>
 <span class="go">mtc_region: runs aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs</span>
 <span class="go">mtc_region: no problems in 2 packages and 33 models (names and links checked; data is not loaded)</span>
@@ -1163,12 +1164,12 @@ too small to need a kernel. A blank <code class="docutils literal notranslate"><
 </ul>
 <p>The same rows go to the run's <code class="docutils literal notranslate"><span class="pre">steps.csv</span></code>, <code class="docutils literal notranslate"><span class="pre">-q</span></code> or not, so you can compare time and
 memory between scenarios:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ head -5 WORK/project/runs/base/steps.csv
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ head -5 WORK/run/steps.csv
 package,step,name,loop,iteration,ended,seconds,rows,chunks,engine,kernel_pairs,numpy_pairs,kernel_note,all_at_once,memory_gb,memory_with_files_gb,peak_gb
-activitysim,1,accessibility_peak,,,2026-12-22T00:26:14.166,0.864,,4,numpy,0,8468096,,,0.205,0.366,0.205
-activitysim,2,accessibility_offpeak,,,2026-12-22T00:26:15.284,1.117,,4,numpy,0,12702144,,,0.188,0.382,0.513
-activitysim,3,school_location,,,2026-12-22T00:26:18.781,3.496,37187,2,kernel,19358916,152122,school_location: given logsum.tour_mode_choice,,0.428,1.428,0.513
-activitysim,4,workplace_location,,,2026-12-22T00:26:22.582,3.8,69795,2,kernel,24907465,132467,workplace_location: given logsum.tour_mode_choice,,0.473,1.865,0.544
+aequilibrae,1,free_flow,,,2026-12-25T16:54:45.101,16.718,,,,,,,,0.465,0.637,0.5
+activitysim,1,accessibility_peak,demand_supply,1,2026-12-25T16:54:45.682,0.581,,4,numpy,0,8468096,,,0.432,0.67,0.57
+activitysim,2,accessibility_offpeak,demand_supply,1,2026-12-25T16:54:46.396,0.713,,4,numpy,0,12702144,,,0.43,0.706,0.577
+activitysim,3,school_location,demand_supply,1,2026-12-25T16:54:47.458,1.061,37187,2,kernel,10833073,1230336,school_location: given logsum.tour_mode_choice,,0.518,1.6,0.577
 </pre></div>
 </div>
 <p>A project that Python opened and runs (<code class="docutils literal notranslate"><span class="pre">project.simulate()</span></code>) prints nothing by default. To see the same rows, turn
@@ -1300,28 +1301,28 @@ Compared with <span class="cg-t-other">DRIVEALONEFREE</span>:
 </pre></div></div>
 <p><code class="docutils literal notranslate"><span class="pre">--shares</span></code> gives the shares alone, one row for every option chosen:</p>
 <div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --shares</span>
-176,155 tours chose.
+176,164 tours chose.
 
                    <span class="cg-t-quiet">took it</span>    <span class="cg-t-quiet">share</span>
 
   DRIVEALONEFREE    <span class="cg-t-taken">56,701</span>      32%
-  SHARED3FREE       <span class="cg-t-taken">41,325</span>      23%
-  SHARED2FREE       <span class="cg-t-taken">40,226</span>      23%
-  WALK              <span class="cg-t-taken">12,062</span>     6.8%
+  SHARED3FREE       <span class="cg-t-taken">41,322</span>      23%
+  SHARED2FREE       <span class="cg-t-taken">40,233</span>      23%
+  WALK              <span class="cg-t-taken">12,060</span>     6.8%
   WALK_LOC           <span class="cg-t-taken">5,884</span>     3.3%
-  TNC_SINGLE         <span class="cg-t-taken">4,985</span>     2.8%
-  WALK_LRF           <span class="cg-t-taken">3,048</span>     1.7%
-  BIKE               <span class="cg-t-taken">2,647</span>     1.5%
-  DRIVE_HVY          <span class="cg-t-taken">2,641</span>     1.5%
-  WALK_HVY           <span class="cg-t-taken">2,409</span>     1.4%
-  TNC_SHARED         <span class="cg-t-taken">1,259</span>    0.71%
+  TNC_SINGLE         <span class="cg-t-taken">4,984</span>     2.8%
+  WALK_LRF           <span class="cg-t-taken">3,049</span>     1.7%
+  BIKE               <span class="cg-t-taken">2,646</span>     1.5%
+  DRIVE_HVY          <span class="cg-t-taken">2,643</span>     1.5%
+  WALK_HVY           <span class="cg-t-taken">2,411</span>     1.4%
+  TNC_SHARED         <span class="cg-t-taken">1,262</span>    0.72%
   TAXI                 <span class="cg-t-taken">661</span>    0.38%
-  DRIVE_LRF            <span class="cg-t-taken">649</span>    0.37%
-  WALK_EXP             <span class="cg-t-taken">583</span>    0.33%
-  DRIVEALONEPAY        <span class="cg-t-taken">250</span>    0.14%
+  DRIVE_LRF            <span class="cg-t-taken">650</span>    0.37%
+  WALK_EXP             <span class="cg-t-taken">584</span>    0.33%
+  DRIVEALONEPAY        <span class="cg-t-taken">251</span>    0.14%
   DRIVE_LOC            <span class="cg-t-taken">214</span>    0.12%
   DRIVE_COM            <span class="cg-t-taken">174</span>   0.099%
-  SHARED2PAY           <span class="cg-t-taken">174</span>   0.099%
+  SHARED2PAY           <span class="cg-t-taken">172</span>   0.098%
   DRIVE_EXP            <span class="cg-t-taken">136</span>   0.077%
   WALK_COM             <span class="cg-t-taken">127</span>   0.072%
 </pre></div></div>

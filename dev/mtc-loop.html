@@ -333,8 +333,8 @@
 <p><strong>This walkthrough runs the MTC models on the whole Bay Area, with demand and supply repeated until they
 agree.</strong> The models make the day's trips, AequilibraE assigns the car trips to MTC's own 2015 road network, and
 the congested times go back to the models, until under 1% of the car trips move. The run below simulates 50,000
-households and settled in four passes: <strong>4 minutes 14 seconds, with a peak of 3.5 GB</strong> for the run itself, on a
-laptop in Docker.</p>
+households and settled in four passes: <strong>6 minutes 45 seconds, with a peak of 1.5 GB</strong> for the run itself, on a cloud machine with
+4 cores and 16 GB.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/loop.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/bdca33e900be98d4af864529a8670a51545407b2/videos/loop.mp4" aria-label="Video: Demand and roads in a loop, 1:53"></video>
@@ -348,33 +348,33 @@ people work and study and how many cars they own are chosen again in every pass,
 folders are not in the pip package. To run the MTC models alone, from <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">choicegraph</span></code>, use the
 <a class="reference internal" href="quickstart.html"><span class="std std-doc">quickstart</span></a>.</p>
 <div class="cg-figure">
-<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 238" role="img" aria-label="Where 254 seconds went: Set-up 12 s; Pass 1 62 s; Pass 2 58 s; Pass 3 59 s; Pass 4 59 s; Outputs 4 s">
-<text class="cg-title" x="0" y="16">Where 254 seconds went</text>
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 238" role="img" aria-label="Where 405 seconds went: Set-up 18 s; Pass 1 93 s; Pass 2 110 s; Pass 3 93 s; Pass 4 86 s; Outputs 4 s">
+<text class="cg-title" x="0" y="16">Where 405 seconds went</text>
 <rect class="cg-f1" x="0" y="27" width="12" height="12"/><text class="cg-tick" x="18" y="37">models</text>
 <rect class="cg-f2" x="86" y="27" width="12" height="12"/><text class="cg-tick" x="104" y="37">road assignment</text>
 <rect class="cg-f3" x="222" y="27" width="12" height="12"/><text class="cg-tick" x="240" y="37">set-up and outputs</text>
 <text class="cg-label" x="80" y="71" text-anchor="end">Set-up</text>
-<rect class="cg-f3" x="90.0" y="58" width="95.0" height="18"><title>set-up: 12 s</title></rect>
-<text class="cg-value" x="193.0" y="71">12 s</text>
+<rect class="cg-f3" x="90.0" y="58" width="78.2" height="18"><title>set-up: 18 s</title></rect>
+<text class="cg-value" x="176.2" y="71">18 s</text>
 <text class="cg-label" x="80" y="101" text-anchor="end">Pass 1</text>
-<rect class="cg-f1" x="90.0" y="88" width="234.1" height="18"><title>models: 30 s</title></rect>
-<rect class="cg-f2" x="324.1" y="88" width="245.9" height="18"><title>road assignment: 32 s</title></rect>
-<text class="cg-value" x="578.0" y="101">62 s</text>
+<rect class="cg-f1" x="90.0" y="88" width="237.3" height="18"><title>models: 55 s</title></rect>
+<rect class="cg-f2" x="327.3" y="88" width="168.4" height="18"><title>road assignment: 39 s</title></rect>
+<text class="cg-value" x="503.7" y="101">93 s</text>
 <text class="cg-label" x="80" y="131" text-anchor="end">Pass 2</text>
-<rect class="cg-f1" x="90.0" y="118" width="222.0" height="18"><title>models: 29 s</title></rect>
-<rect class="cg-f2" x="312.0" y="118" width="226.5" height="18"><title>road assignment: 29 s</title></rect>
-<text class="cg-value" x="546.5" y="131">58 s</text>
+<rect class="cg-f1" x="90.0" y="118" width="230.0" height="18"><title>models: 53 s</title></rect>
+<rect class="cg-f2" x="320.0" y="118" width="250.0" height="18"><title>road assignment: 58 s</title></rect>
+<text class="cg-value" x="578.0" y="131">110 s</text>
 <text class="cg-label" x="80" y="161" text-anchor="end">Pass 3</text>
-<rect class="cg-f1" x="90.0" y="148" width="220.1" height="18"><title>models: 29 s</title></rect>
-<rect class="cg-f2" x="310.1" y="148" width="232.1" height="18"><title>road assignment: 30 s</title></rect>
-<text class="cg-value" x="550.3" y="161">59 s</text>
+<rect class="cg-f1" x="90.0" y="148" width="242.1" height="18"><title>models: 56 s</title></rect>
+<rect class="cg-f2" x="332.1" y="148" width="164.0" height="18"><title>road assignment: 38 s</title></rect>
+<text class="cg-value" x="504.0" y="161">93 s</text>
 <text class="cg-label" x="80" y="191" text-anchor="end">Pass 4</text>
-<rect class="cg-f1" x="90.0" y="178" width="225.4" height="18"><title>models: 29 s</title></rect>
-<rect class="cg-f2" x="315.4" y="178" width="228.0" height="18"><title>road assignment: 30 s</title></rect>
-<text class="cg-value" x="551.4" y="191">59 s</text>
+<rect class="cg-f1" x="90.0" y="178" width="218.5" height="18"><title>models: 50 s</title></rect>
+<rect class="cg-f2" x="308.5" y="178" width="155.7" height="18"><title>road assignment: 36 s</title></rect>
+<text class="cg-value" x="472.2" y="191">86 s</text>
 <text class="cg-label" x="80" y="221" text-anchor="end">Outputs</text>
-<rect class="cg-f3" x="90.0" y="208" width="28.8" height="18"><title>outputs: 4 s</title></rect>
-<text class="cg-value" x="126.8" y="221">4 s</text>
+<rect class="cg-f3" x="90.0" y="208" width="15.9" height="18"><title>outputs: 4 s</title></rect>
+<text class="cg-value" x="113.9" y="221">4 s</text>
 <line class="cg-axis" x1="90" y1="52" x2="90" y2="232"/>
 </svg>
 </div>
@@ -387,27 +387,26 @@ folders are not in the pip package. To run the MTC models alone, from <code clas
 </thead>
 <tbody>
 <tr class="row-even"><td><p>run time</p></td>
-<td><p>254 s: 12 s of set-up, four passes of about 60 s (29 s of models, 30 s of road assignment), 4 s of outputs</p></td>
+<td><p>405 s: 18 s of set-up, passes of 93, 110, 93 and 86 s (about 53 s of models, the rest road assignment), 4 s of outputs</p></td>
 </tr>
 <tr class="row-odd"><td><p>memory</p></td>
-<td><p>peak 3.5 GB by the run's own count; the 3.0 GB skim store is mapped from disk and shared with every other run on the machine</p></td>
+<td><p>peak 1.5 GB by the run's own count; the 3.0 GB skim store is mapped from disk and shared with every other run on the machine</p></td>
 </tr>
 <tr class="row-even"><td><p>passes</p></td>
-<td><p>4: 4.48%, 1.11% and 0.67% of the car trips moved after passes 2, 3 and 4, under the 1% that stops the loop</p></td>
+<td><p>4: 4.49%, 1.13% and 0.66% of the car trips moved after passes 2, 3 and 4, under the 1% that stops the loop</p></td>
 </tr>
-<tr class="row-odd"><td><p>every assignment</p></td>
-<td><p>settled (gap under 1e-4, 45 to 54 AequilibraE iterations of the busiest period)</p></td>
+<tr class="row-odd"><td><p>road assignment</p></td>
+<td><p>settled in every pass (gap under 1e-4; under 1e-3 in the first, whose trips the second replaces), in 20, 45, 17 and 8 AequilibraE iterations of the busiest period: <a class="reference internal" href="extensions/aequilibrae.html#in-a-loop"><span class="std std-ref">a pass goes on from the last one's roads</span></a></p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <details>
 <summary>How it was measured</summary>
-<p>Measured on 2026-12-18 in a Docker container limited to 8 cores and 30 GB on a Mac laptop (arm64, Linux, Python 3.11),
-with warm kernels and a warm skim store. The first run on a machine also compiles the kernels and turns the 734 MB
-skims file into the 3.0 GB store: it took 316 s, with a 2.9 GB peak. The run's own count was 2.9 to 3.5 GB across three
-runs; the container as a whole peaked at 8 to 9 GB, which includes the operating system's file cache for the skims and
-the tables.</p>
+<p>Measured on 2026-12-25 on a cloud machine with 4 cores and 16 GB (Linux, Python 3.13), with warm kernels and a warm skim store.
+The first run on a machine also compiles the kernels and turns the 734 MB skims file into the 3.0 GB store, which adds a minute or
+two. The machine's own figure for memory is higher, because it counts the operating system's file cache for the skims and the
+tables.</p>
 </details>
 <p>Four commands take you from the project folder to an answer.</p>
 <div class="cg-figure">
@@ -641,6 +640,7 @@ writes one skim for each name a class gives. Between the two, in the <code class
 <span class="w">    </span><span class="c1"># after the first like 5 more (TransitSkims.job's comment; its walk-walk token says 20, but 5 gives</span>
 <span class="w">    </span><span class="c1"># MTC's own boardings, 1.20 vs 1.19 a local bus trip); each class adds how its other lines feel</span>
 <span class="w">    </span><span class="nt">perceived</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">walk</span><span class="p">:</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="nt"> wait</span><span class="p">:</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="nt"> transfer</span><span class="p">:</span><span class="w"> </span><span class="nv">5</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">skim_again</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">        </span><span class="c1"># a period keeps its skims while no line has become more than a minute slower or faster</span>
 </pre></div>
 </div>
 </div>
@@ -663,6 +663,7 @@ assignment does with it: its cost, the links closed to it and the skims it write
 <p><code class="docutils literal notranslate"><span class="pre">lint</span></code> reads the project's YAML and checks names, links, models and measures
 without loading any data:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>WORK/project
+<span class="go">local.yaml sets inputs_dir=WORK/data, skims_dir=WORK</span>
 <span class="go">extends examples/mtc_small -&gt; activitysim/mtc</span>
 <span class="go">mtc_region: runs aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs</span>
 <span class="go">mtc_region: no problems in 2 packages and 33 models (names and links checked; data is not loaded)</span>
@@ -687,7 +688,7 @@ is the same graph).</p>
 </section>
 <section id="one-pass-of-the-loop">
 <span id="4-one-pass-of-the-loop"></span><h2>4. One pass of the loop<a class="headerlink" href="#one-pass-of-the-loop" title="Link to this heading">¶</a></h2>
-<p>Each pass goes round four stops. A pass takes about a minute for 50,000 households, half of it the assignment.</p>
+<p>Each pass goes round four stops. A pass takes about a minute and a half for 50,000 households, a little under half of it the assignment.</p>
 <div class="cg-figure">
 <svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 200" role="img" aria-label="One pass of the MTC loop: the MTC models run on the skims and make the day's trips; od_matrices.road_trips sums the drivers' trips into a matrix for each class and period; the assign step has AequilibraE load them onto the roads; the congested times become new skims, which the models read in the next pass.">
   <defs><marker id="cg-mtchead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -732,8 +733,8 @@ drives into a matrix for each class and period (EA, AM, MD, PM, EV), counting pe
 vehicles where occupancy is given. The loop averages them with the earlier passes' (the first pass, on empty
 roads, is left out of the average) and <code class="docutils literal notranslate"><span class="pre">scale</span></code> scales them up to the region's households.</p></li>
 <li><p><strong>They pass to AequilibraE.</strong> <code class="docutils literal notranslate"><span class="pre">aequilibrae.assign</span></code> loads each period's matrices onto the
-roads with the Frank-Wolfe variant <code class="docutils literal notranslate"><span class="pre">bfw</span></code>, until the gap is under 1e-4: 45 to 54 of its
-own iterations in the busiest period, in each of the four passes.</p></li>
+roads with the Frank-Wolfe variant <code class="docutils literal notranslate"><span class="pre">bfw</span></code>, until the gap is under 1e-4. It starts from the roads of the pass before, so
+the last pass takes 8 of its own iterations in the busiest period where empty roads would take 48.</p></li>
 <li><p><strong>AequilibraE feeds the skims back.</strong> The congested times and distances between the
 zones become a new version of the skims (<code class="docutils literal notranslate"><span class="pre">SOV_TIME</span></code>, <code class="docutils literal notranslate"><span class="pre">HOV2_TIME</span></code> and the rest), and
 the next pass's models read them.</p></li>
@@ -745,139 +746,133 @@ the next pass's models read them.</p></li>
 </pre></div>
 </div>
 <div class="cg-tall highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>WORK/project<span class="w"> </span>--out<span class="w"> </span>WORK/run
-<span class="go">memory: 14.6 GB (16.3 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 50,000 households fit in one piece (about 2.0 GB)</span>
+<span class="go">memory: 14.1 GB (15.8 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 50,000 households fit in one piece (about 2.0 GB)</span>
 <span class="go">local.yaml sets inputs_dir=WORK/data, skims_dir=WORK</span>
 <span class="go">running mtc_region (micro)</span>
 <span class="go">run order: aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs</span>
 <span class="go">aequilibrae, 3 steps</span>
 <span class="go">    time      step                         seconds       rows    memory      peak  engine  chunks</span>
-<span class="go">    08:56:00    1  free_flow               running</span>
-<span class="go">    08:56:23    1  free_flow                  33.2              0.44 GB   0.44 GB                </span>
+<span class="go">    16:54:38    1  free_flow               running</span>
+<span class="go">    16:54:45    1  free_flow                  16.7              0.47 GB   0.50 GB                </span>
 <span class="go">  demand_supply, pass 1 of at most 10</span>
 <span class="go">activitysim, 45 steps</span>
 <span class="go">    time      step                                   seconds       rows    memory      peak  engine  chunks</span>
-<span class="go">    08:56:24    1  accessibility_peak                    1.2              0.42 GB   0.60 GB  numpy        4</span>
-<span class="go">    08:56:26    2  accessibility_offpeak                 2.0              0.45 GB   0.60 GB  numpy        4</span>
-<span class="go">    08:56:29    3  school_location                       2.6     37,187   0.55 GB   0.60 GB  kernel       2</span>
-<span class="go">    08:56:32    4  workplace_location                    3.4     69,795   0.55 GB   0.77 GB  kernel       2</span>
-<span class="go">    08:56:33    5  auto_ownership                        1.1     50,000   0.61 GB   0.77 GB                </span>
-<span class="go">    08:56:34    6  free_parking                          0.1     69,795   0.61 GB   0.77 GB                </span>
-<span class="go">    08:56:34    7  initialize_vehicles                   0.1              0.61 GB   0.77 GB                </span>
-<span class="go">    08:56:44    8  vehicle_type_choice               running, chunk 1 of 2</span>
-<span class="go">    08:56:46    8  vehicle_type_choice                  12.3     87,014   0.61 GB   0.77 GB  kernel      17</span>
-<span class="go">    08:56:48    9  cdap                                  1.7    131,787   0.64 GB   0.77 GB               3</span>
-<span class="go">    08:56:48   10  mandatory_tour_frequency              0.6     78,718   0.64 GB   0.77 GB                </span>
-<span class="go">    08:56:56   11  mandatory_tour_scheduling_work        7.6     55,966   0.60 GB   0.77 GB  kernel       6</span>
-<span class="go">    08:57:02   12  mandatory_tour_scheduling_school      6.1     25,817   0.58 GB   0.77 GB  kernel       9</span>
-<span class="go">    08:57:02   13  school_escort_participants            0.1              0.59 GB   0.77 GB                </span>
-<span class="go">    08:57:04   14  school_escorting_outbound             1.8     11,431   0.62 GB   0.77 GB  kernel       3</span>
-<span class="go">    08:57:06   15  school_escorting_inbound              2.3     11,431   0.63 GB   0.77 GB  kernel       3</span>
-<span class="go">    08:57:08   16  school_escorting_outbound_cond        2.0     11,431   0.59 GB   0.77 GB  kernel       3</span>
-<span class="go">    08:57:09   17  school_escort_tours                   0.5              0.65 GB   0.77 GB                </span>
-<span class="go">    08:57:09   18  joint_tour_frequency                  0.6     32,583   0.68 GB   0.77 GB                </span>
-<span class="go">    08:57:10   19  joint_tour_composition                0.6      3,070   0.67 GB   0.77 GB                </span>
-<span class="go">    08:57:10   20  joint_tour_participation              0.6     11,002   0.71 GB   0.77 GB  numpy         </span>
-<span class="go">    08:57:11   21  joint_tour_destination                0.4      3,070   0.67 GB   0.77 GB  kernel       2</span>
-<span class="go">    08:57:12   22  joint_tour_scheduling                 0.9      3,070   0.66 GB   0.77 GB  kernel       7</span>
-<span class="go">    08:57:19   23  non_mandatory_tour_frequency          7.2    116,853   0.70 GB   0.77 GB  kernel       7</span>
-<span class="go">    08:57:20   24  renumber_tours                        0.7              0.72 GB   0.77 GB                </span>
-<span class="go">    08:57:24   25  non_mandatory_tour_destination        4.8     75,421   0.62 GB   1.16 GB  kernel       2</span>
-<span class="go">    08:57:34   26  non_mandatory_tour_scheduling     running</span>
-<span class="go">    08:57:36   26  non_mandatory_tour_scheduling        11.3     91,429   0.66 GB   1.16 GB  kernel      11</span>
-<span class="go">    08:57:38   27  vehicle_allocation                    2.3              0.70 GB   1.16 GB  numpy        2</span>
-<span class="go">    08:57:43   28  tour_mode_choice                      4.8    176,282   0.68 GB   1.16 GB  kernel       7</span>
-<span class="go">    08:57:43   29  school_escort_tour_modes              0.1              0.68 GB   1.16 GB                </span>
-<span class="go">    08:57:44   30  atwork_subtour_frequency              1.0     55,966   0.75 GB   1.16 GB                </span>
-<span class="go">    08:57:45   31  atwork_subtour_destination            1.0     14,551   0.71 GB   1.16 GB  kernel       3</span>
-<span class="go">    08:57:46   32  atwork_subtour_scheduling             1.6     14,551   0.73 GB   1.16 GB  kernel      12</span>
-<span class="go">    08:57:47   33  atwork_subtour_mode_choice            0.6     14,551   0.78 GB   1.16 GB  kernel       2</span>
-<span class="go">    08:57:52   34  stop_frequency                        4.7    190,833   0.81 GB   1.16 GB  kernel      13</span>
-<span class="go">    08:57:53   35  school_escort_trips                   0.9              0.79 GB   1.16 GB                </span>
-<span class="go">    08:57:53   36  trip_purpose                          0.7     84,466   0.79 GB   1.16 GB  numpy        2</span>
-<span class="go">    08:58:03   37  trip_destination                  running</span>
-<span class="go">    08:58:06   37  trip_destination                     12.7     84,463   0.92 GB   1.16 GB  kernel       5</span>
-<span class="go">    08:58:07   38  trip_purpose_and_destination          1.0              0.87 GB   1.16 GB  numpy         </span>
-<span class="go">    08:58:11   39  trip_scheduling                       4.4    418,962   0.92 GB   1.16 GB               4</span>
-<span class="go">    08:58:21   40  trip_mode_choice                  running, chunk 15 of 20</span>
-<span class="go">    08:58:24   40  trip_mode_choice                     12.2    478,681   0.89 GB   1.16 GB  kernel      20</span>
-<span class="go">    08:58:24   41  school_escort_trip_modes              0.1              0.90 GB   1.16 GB                </span>
+<span class="go">    16:54:45    1  accessibility_peak                    0.6              0.43 GB   0.57 GB  numpy        4</span>
+<span class="go">    16:54:46    2  accessibility_offpeak                 0.7              0.43 GB   0.58 GB  numpy        4</span>
+<span class="go">    16:54:47    3  school_location                       1.1     37,187   0.52 GB   0.58 GB  kernel       2</span>
+<span class="go">    16:54:49    4  workplace_location                    1.8     69,795   0.51 GB   0.75 GB  kernel       2</span>
+<span class="go">    16:54:49    5  auto_ownership                        0.2     50,000   0.56 GB   0.75 GB                </span>
+<span class="go">    16:54:49    6  free_parking                          0.1     69,795   0.56 GB   0.75 GB                </span>
+<span class="go">    16:54:49    7  initialize_vehicles                   0.0              0.56 GB   0.75 GB                </span>
+<span class="go">    16:54:54    8  vehicle_type_choice                   5.5     87,014   0.59 GB   0.75 GB  kernel      17</span>
+<span class="go">    16:54:55    9  cdap                                  0.7    131,787   0.62 GB   0.75 GB               3</span>
+<span class="go">    16:54:55   10  mandatory_tour_frequency              0.3     78,718   0.63 GB   0.75 GB                </span>
+<span class="go">    16:54:59   11  mandatory_tour_scheduling_work        3.8     55,966   0.59 GB   0.75 GB  kernel       6</span>
+<span class="go">    16:55:03   12  mandatory_tour_scheduling_school      3.6     25,817   0.58 GB   0.75 GB  kernel       9</span>
+<span class="go">    16:55:03   13  school_escort_participants            0.0              0.58 GB   0.75 GB                </span>
+<span class="go">    16:55:04   14  school_escorting_outbound             1.2     11,431   0.60 GB   0.75 GB  kernel       3</span>
+<span class="go">    16:55:05   15  school_escorting_inbound              1.2     11,431   0.62 GB   0.75 GB  kernel       3</span>
+<span class="go">    16:55:06   16  school_escorting_outbound_cond        0.9     11,431   0.59 GB   0.75 GB  kernel       3</span>
+<span class="go">    16:55:06   17  school_escort_tours                   0.2              0.63 GB   0.75 GB                </span>
+<span class="go">    16:55:07   18  joint_tour_frequency                  0.3     32,583   0.66 GB   0.75 GB                </span>
+<span class="go">    16:55:07   19  joint_tour_composition                0.3      3,070   0.65 GB   0.75 GB                </span>
+<span class="go">    16:55:07   20  joint_tour_participation              0.3     11,002   0.70 GB   0.75 GB  numpy         </span>
+<span class="go">    16:55:07   21  joint_tour_destination                0.2      3,070   0.66 GB   0.75 GB  kernel       2</span>
+<span class="go">    16:55:08   22  joint_tour_scheduling                 0.4      3,070   0.65 GB   0.75 GB  kernel       7</span>
+<span class="go">    16:55:10   23  non_mandatory_tour_frequency          2.4    116,853   0.67 GB   0.75 GB  kernel       7</span>
+<span class="go">    16:55:11   24  renumber_tours                        0.3              0.69 GB   0.75 GB                </span>
+<span class="go">    16:55:12   25  non_mandatory_tour_destination        1.9     75,421   0.60 GB   1.15 GB  kernel       2</span>
+<span class="go">    16:55:17   26  non_mandatory_tour_scheduling         4.8     91,429   0.63 GB   1.15 GB  kernel      11</span>
+<span class="go">    16:55:18   27  vehicle_allocation                    0.9              0.68 GB   1.15 GB  numpy        2</span>
+<span class="go">    16:55:21   28  tour_mode_choice                      2.6    176,282   0.65 GB   1.15 GB  kernel       7</span>
+<span class="go">    16:55:21   29  school_escort_tour_modes              0.0              0.66 GB   1.15 GB                </span>
+<span class="go">    16:55:21   30  atwork_subtour_frequency              0.4     55,966   0.74 GB   1.15 GB                </span>
+<span class="go">    16:55:22   31  atwork_subtour_destination            0.4     14,551   0.71 GB   1.15 GB  kernel       3</span>
+<span class="go">    16:55:22   32  atwork_subtour_scheduling             0.5     14,551   0.69 GB   1.15 GB  kernel      12</span>
+<span class="go">    16:55:22   33  atwork_subtour_mode_choice            0.4     14,551   0.69 GB   1.15 GB  kernel       2</span>
+<span class="go">    16:55:24   34  stop_frequency                        1.4    190,833   0.73 GB   1.15 GB  kernel      13</span>
+<span class="go">    16:55:24   35  school_escort_trips                   0.3              0.79 GB   1.15 GB                </span>
+<span class="go">    16:55:24   36  trip_purpose                          0.3     84,466   0.79 GB   1.15 GB  numpy        2</span>
+<span class="go">    16:55:31   37  trip_destination                      6.2     84,463   0.85 GB   1.15 GB  kernel       5</span>
+<span class="go">    16:55:31   38  trip_purpose_and_destination          0.5              0.85 GB   1.15 GB  numpy         </span>
+<span class="go">    16:55:33   39  trip_scheduling                       1.8    418,962   0.81 GB   1.15 GB               4</span>
+<span class="go">    16:55:39   40  trip_mode_choice                      6.3    478,681   0.81 GB   1.15 GB  kernel      20</span>
+<span class="go">    16:55:39   41  school_escort_trip_modes              0.0              0.82 GB   1.15 GB                </span>
 <span class="go">aequilibrae, 3 steps</span>
 <span class="go">    time      step                         seconds       rows    memory      peak  engine  chunks</span>
-<span class="go">    08:58:24    2  od_matrices.road_trips      0.3              0.94 GB   1.16 GB                </span>
-<span class="go">    08:58:34    3  assign                  running</span>
-<span class="go">    09:00:26    3  assign                    122.0              1.79 GB   1.89 GB                </span>
-<span class="go">  pass 1 done in 242.9 s</span>
+<span class="go">    16:55:39    2  od_matrices.road_trips      0.2              0.87 GB   1.15 GB                </span>
+<span class="go">    16:55:49    3  assign                  running</span>
+<span class="go">    16:56:18    3  assign                     38.5              1.06 GB   1.15 GB                </span>
+<span class="go">  pass 1 done in 93.4 s</span>
 <span class="go">  ...</span>
 <span class="go">  demand_supply, pass 4 of at most 10</span>
 <span class="go">activitysim, 45 steps</span>
 <span class="go">    time      step                                   seconds       rows    memory      peak  engine  chunks</span>
-<span class="go">    09:07:52    1  accessibility_peak                    1.1              1.38 GB   1.90 GB  numpy        4</span>
-<span class="go">    09:07:54    2  accessibility_offpeak                 1.3              1.33 GB   1.90 GB  numpy        4</span>
-<span class="go">    09:07:55    3  school_location                       1.4     37,187   1.36 GB   1.90 GB  kernel       2</span>
-<span class="go">    09:07:58    4  workplace_location                    2.9     69,795   1.40 GB   1.90 GB  kernel       2</span>
-<span class="go">    09:07:59    5  auto_ownership                        1.5     50,000   1.43 GB   1.90 GB                </span>
-<span class="go">    09:08:00    6  free_parking                          0.1     69,795   1.44 GB   1.90 GB                </span>
-<span class="go">    09:08:00    7  initialize_vehicles                   0.1              1.43 GB   1.90 GB                </span>
-<span class="go">    09:08:10    8  vehicle_type_choice               running, chunk 1 of 2</span>
-<span class="go">    09:08:12    8  vehicle_type_choice                  12.2     86,983   1.42 GB   1.90 GB  kernel      17</span>
-<span class="go">    09:08:13    9  cdap                                  1.6    131,787   1.44 GB   1.90 GB               3</span>
-<span class="go">    09:08:14   10  mandatory_tour_frequency              0.7     78,412   1.45 GB   1.90 GB                </span>
-<span class="go">    09:08:22   11  mandatory_tour_scheduling_work        7.4     55,708   1.41 GB   1.90 GB  kernel       6</span>
-<span class="go">    09:08:27   12  mandatory_tour_scheduling_school      5.5     25,761   1.40 GB   1.90 GB  kernel       9</span>
-<span class="go">    09:08:27   13  school_escort_participants            0.1              1.40 GB   1.90 GB                </span>
-<span class="go">    09:08:30   14  school_escorting_outbound             2.6     11,405   1.43 GB   1.90 GB  kernel       3</span>
-<span class="go">    09:08:33   15  school_escorting_inbound              2.8     11,405   1.44 GB   1.90 GB  kernel       3</span>
-<span class="go">    09:08:35   16  school_escorting_outbound_cond        2.6     11,405   1.40 GB   1.90 GB  kernel       3</span>
-<span class="go">    09:08:36   17  school_escort_tours                   0.4              1.46 GB   1.90 GB                </span>
-<span class="go">    09:08:36   18  joint_tour_frequency                  0.7     32,539   1.48 GB   1.90 GB                </span>
-<span class="go">    09:08:37   19  joint_tour_composition                0.6      3,073   1.47 GB   1.90 GB                </span>
-<span class="go">    09:08:38   20  joint_tour_participation              0.9     11,002   1.51 GB   1.90 GB  numpy         </span>
-<span class="go">    09:08:38   21  joint_tour_destination                0.4      3,073   1.49 GB   1.90 GB  kernel       2</span>
-<span class="go">    09:08:39   22  joint_tour_scheduling                 0.9      3,073   1.50 GB   1.90 GB  kernel       7</span>
-<span class="go">    09:08:46   23  non_mandatory_tour_frequency          6.4    116,708   1.51 GB   1.90 GB  kernel       7</span>
-<span class="go">    09:08:46   24  renumber_tours                        0.5              1.51 GB   1.90 GB                </span>
-<span class="go">    09:08:50   25  non_mandatory_tour_destination        3.5     75,547   1.42 GB   1.90 GB  kernel       2</span>
-<span class="go">    09:08:59   26  non_mandatory_tour_scheduling         9.2     91,613   1.44 GB   1.90 GB  kernel      11</span>
-<span class="go">    09:09:01   27  vehicle_allocation                    1.9              1.49 GB   1.90 GB  numpy        2</span>
-<span class="go">    09:09:06   28  tour_mode_choice                      4.9    176,155   1.44 GB   1.90 GB  kernel       7</span>
-<span class="go">    09:09:06   29  school_escort_tour_modes              0.0              1.44 GB   1.90 GB                </span>
-<span class="go">    09:09:06   30  atwork_subtour_frequency              0.8     55,708   1.52 GB   1.90 GB                </span>
-<span class="go">    09:09:07   31  atwork_subtour_destination            0.7     14,512   1.45 GB   1.90 GB  kernel       3</span>
-<span class="go">    09:09:08   32  atwork_subtour_scheduling             1.0     14,512   1.46 GB   1.90 GB  kernel      12</span>
-<span class="go">    09:09:09   33  atwork_subtour_mode_choice            0.5     14,512   1.46 GB   1.90 GB  kernel       2</span>
-<span class="go">    09:09:12   34  stop_frequency                        2.8    190,667   1.59 GB   1.90 GB  kernel      13</span>
-<span class="go">    09:09:12   35  school_escort_trips                   0.5              1.57 GB   1.90 GB                </span>
-<span class="go">    09:09:12   36  trip_purpose                          0.4     84,494   1.56 GB   1.90 GB  numpy        2</span>
-<span class="go">    09:09:22   37  trip_destination                  running</span>
-<span class="go">    09:09:24   37  trip_destination                     11.7     84,491   1.57 GB   1.90 GB  kernel       5</span>
-<span class="go">    09:09:25   38  trip_purpose_and_destination          1.0              1.51 GB   1.90 GB  numpy         </span>
-<span class="go">    09:09:29   39  trip_scheduling                       4.0    418,883   1.57 GB   1.90 GB               4</span>
-<span class="go">    09:09:39   40  trip_mode_choice                      9.8    478,209   1.54 GB   1.90 GB  kernel      20</span>
-<span class="go">    09:09:39   41  school_escort_trip_modes              0.1              1.55 GB   1.90 GB                </span>
+<span class="go">    16:59:42    1  accessibility_peak                    0.6              1.08 GB   1.30 GB  numpy        4</span>
+<span class="go">    16:59:43    2  accessibility_offpeak                 0.7              0.97 GB   1.30 GB  numpy        4</span>
+<span class="go">    16:59:44    3  school_location                       0.7     37,187   1.00 GB   1.30 GB  kernel       2</span>
+<span class="go">    16:59:45    4  workplace_location                    1.5     69,795   1.00 GB   1.30 GB  kernel       2</span>
+<span class="go">    16:59:46    5  auto_ownership                        0.2     50,000   1.03 GB   1.30 GB                </span>
+<span class="go">    16:59:46    6  free_parking                          0.1     69,795   1.03 GB   1.30 GB                </span>
+<span class="go">    16:59:46    7  initialize_vehicles                   0.0              1.03 GB   1.30 GB                </span>
+<span class="go">    16:59:51    8  vehicle_type_choice                   4.9     86,983   1.04 GB   1.30 GB  kernel      17</span>
+<span class="go">    16:59:51    9  cdap                                  0.6    131,787   1.07 GB   1.30 GB               3</span>
+<span class="go">    16:59:51   10  mandatory_tour_frequency              0.3     78,411   1.08 GB   1.30 GB                </span>
+<span class="go">    16:59:55   11  mandatory_tour_scheduling_work        3.7     55,707   1.03 GB   1.30 GB  kernel       6</span>
+<span class="go">    16:59:58   12  mandatory_tour_scheduling_school      3.0     25,761   1.02 GB   1.30 GB  kernel       9</span>
+<span class="go">    16:59:58   13  school_escort_participants            0.1              1.04 GB   1.30 GB                </span>
+<span class="go">    16:59:59   14  school_escorting_outbound             1.0     11,405   1.06 GB   1.30 GB  kernel       3</span>
+<span class="go">    17:00:00   15  school_escorting_inbound              1.2     11,405   1.06 GB   1.30 GB  kernel       3</span>
+<span class="go">    17:00:01   16  school_escorting_outbound_cond        0.8     11,405   1.04 GB   1.30 GB  kernel       3</span>
+<span class="go">    17:00:01   17  school_escort_tours                   0.2              1.08 GB   1.30 GB                </span>
+<span class="go">    17:00:02   18  joint_tour_frequency                  0.3     32,539   1.10 GB   1.30 GB                </span>
+<span class="go">    17:00:02   19  joint_tour_composition                0.2      3,072   1.11 GB   1.30 GB                </span>
+<span class="go">    17:00:02   20  joint_tour_participation              0.3     10,999   1.14 GB   1.30 GB  numpy         </span>
+<span class="go">    17:00:02   21  joint_tour_destination                0.2      3,072   1.12 GB   1.30 GB  kernel       2</span>
+<span class="go">    17:00:03   22  joint_tour_scheduling                 0.3      3,072   1.11 GB   1.30 GB  kernel       7</span>
+<span class="go">    17:00:05   23  non_mandatory_tour_frequency          2.5    116,707   1.11 GB   1.30 GB  kernel       7</span>
+<span class="go">    17:00:05   24  renumber_tours                        0.2              1.12 GB   1.30 GB                </span>
+<span class="go">    17:00:07   25  non_mandatory_tour_destination        1.8     75,549   1.03 GB   1.30 GB  kernel       2</span>
+<span class="go">    17:00:12   26  non_mandatory_tour_scheduling         4.9     91,624   1.06 GB   1.30 GB  kernel      11</span>
+<span class="go">    17:00:13   27  vehicle_allocation                    0.9              1.11 GB   1.30 GB  numpy        2</span>
+<span class="go">    17:00:15   28  tour_mode_choice                      2.3    176,164   1.03 GB   1.30 GB  kernel       7</span>
+<span class="go">    17:00:15   29  school_escort_tour_modes              0.0              1.04 GB   1.30 GB                </span>
+<span class="go">    17:00:16   30  atwork_subtour_frequency              0.3     55,707   1.14 GB   1.30 GB                </span>
+<span class="go">    17:00:16   31  atwork_subtour_destination            0.3     14,511   1.12 GB   1.30 GB  kernel       3</span>
+<span class="go">    17:00:17   32  atwork_subtour_scheduling             0.5     14,511   1.08 GB   1.30 GB  kernel      12</span>
+<span class="go">    17:00:17   33  atwork_subtour_mode_choice            0.4     14,511   1.06 GB   1.30 GB  kernel       2</span>
+<span class="go">    17:00:18   34  stop_frequency                        1.2    190,675   1.14 GB   1.30 GB  kernel      13</span>
+<span class="go">    17:00:18   35  school_escort_trips                   0.3              1.19 GB   1.30 GB                </span>
+<span class="go">    17:00:19   36  trip_purpose                          0.3     84,479   1.20 GB   1.30 GB  numpy        2</span>
+<span class="go">    17:00:24   37  trip_destination                      5.6     84,476   1.14 GB   1.30 GB  kernel       5</span>
+<span class="go">    17:00:25   38  trip_purpose_and_destination          0.5              1.14 GB   1.30 GB  numpy         </span>
+<span class="go">    17:00:27   39  trip_scheduling                       1.8    418,876   1.11 GB   1.30 GB               4</span>
+<span class="go">    17:00:32   40  trip_mode_choice                      5.4    478,209   1.11 GB   1.30 GB  kernel      20</span>
+<span class="go">    17:00:32   41  school_escort_trip_modes              0.0              1.12 GB   1.30 GB                </span>
 <span class="go">aequilibrae, 3 steps</span>
 <span class="go">    time      step                         seconds       rows    memory      peak  engine  chunks</span>
-<span class="go">    09:09:39    2  od_matrices.road_trips      0.4              1.53 GB   1.90 GB                </span>
-<span class="go">    09:09:50    3  assign                  running</span>
-<span class="go">    09:11:14    3  assign                     95.0              1.60 GB   1.90 GB                </span>
-<span class="go">  pass 4 done in 203.1 s, demand changed 0.66%</span>
+<span class="go">    17:00:32    2  od_matrices.road_trips      0.2              1.17 GB   1.30 GB                </span>
+<span class="go">    17:00:42    3  assign                  running</span>
+<span class="go">    17:01:08    3  assign                     35.6              1.09 GB   1.30 GB                </span>
+<span class="go">  pass 4 done in 86.1 s, demand changed 0.66%</span>
 <span class="go">activitysim, 45 steps</span>
 <span class="go">    time      step                                   seconds       rows    memory      peak  engine  chunks</span>
-<span class="go">    09:11:15   42  od_matrices.trip_matrices             0.5              1.63 GB   1.90 GB                </span>
-<span class="go">    09:11:24   43  write_trip_matrices                   8.9              1.54 GB   1.90 GB                </span>
-<span class="go">    09:11:25   44  trip_distances                        1.2              1.58 GB   1.90 GB                </span>
-<span class="go">    09:11:30   45  write_tables                          4.3              1.82 GB   1.98 GB               2</span>
-<span class="go">done in 944.3 s: 3,036,894 choice rows, 1.98 GB peak</span>
-<span class="go">slowest: assign 418.7 s, trip_destination 51.4 s, vehicle_type_choice 50.5 s</span>
+<span class="go">    17:01:08   42  od_matrices.trip_matrices             0.2              1.15 GB   1.30 GB                </span>
+<span class="go">    17:01:09   43  write_trip_matrices                   1.1              1.06 GB   1.30 GB                </span>
+<span class="go">    17:01:10   44  trip_distances                        0.2              1.09 GB   1.30 GB                </span>
+<span class="go">    17:01:12   45  write_tables                          2.1              1.35 GB   1.45 GB               2</span>
+<span class="go">done in 404.9 s: 3,036,901 choice rows, 1.45 GB peak</span>
+<span class="go">slowest: assign 168.9 s, trip_destination 23.1 s, trip_mode_choice 22.8 s</span>
 <span class="go">saved the world and the choice log and 10 tables, with steps.csv, to run</span>
 </pre></div>
 </div>
 <p>This is what a file or a pipe gets: each step's time and memory as it ends (the middle passes are left out
-here). It is from a later run than the figures at the top, on 22 December 2026 on a 4-core cloud machine with 16 GB, which is much
-slower than the laptop. On a terminal you see <a class="reference internal" href="cli.html#run"><span class="std std-ref">one screen</span></a> instead, and these rows go to <code class="docutils literal notranslate"><span class="pre">run.log</span></code>. <code class="docutils literal notranslate"><span class="pre">run</span></code> lints first and stops if lint finds a problem. <code class="docutils literal notranslate"><span class="pre">--out</span></code> saves the run
+here). On a terminal you see <a class="reference internal" href="cli.html#run"><span class="std std-ref">one screen</span></a> instead, and these rows go to <code class="docutils literal notranslate"><span class="pre">run.log</span></code>. <code class="docutils literal notranslate"><span class="pre">run</span></code> lints first and stops if lint finds a problem. <code class="docutils literal notranslate"><span class="pre">--out</span></code> saves the run
 to that folder (<code class="docutils literal notranslate"><span class="pre">--name</span></code> saves it to <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code> in the project instead, <code class="docutils literal notranslate"><span class="pre">--no-save</span></code> keeps nothing): the world, the
 choice log and the project's <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summaries</span></a>, so you can query them later.</p>
-<p>The time chart above is made from the run's <code class="docutils literal notranslate"><span class="pre">steps.csv</span></code>. The assignment is a little over half of every pass, and the
-models for 50,000 households do not change much between passes, which is why every pass costs the same.</p>
+<p>The time chart above is made from the run's <code class="docutils literal notranslate"><span class="pre">steps.csv</span></code>. The models cost the same in every pass. The assignment costs the most in
+the second: the first pass's trips are made on empty roads and don't count, so the second works its roads out afresh, and the third
+and fourth go on from the last ones.</p>
 </section>
 <section id="see-the-loop-settle">
 <span id="6-see-the-loop-settle"></span><h2>6. See the loop settle<a class="headerlink" href="#see-the-loop-settle" title="Link to this heading">¶</a></h2>
@@ -890,22 +885,22 @@ models for 50,000 households do not change much between passes, which is why eve
 <span class="go">│ ---       ┆ ---           ┆ ---           ┆ ---         ┆ ---      ┆ ---       │</span>
 <span class="go">│ i32       ┆ f64           ┆ f64           ┆ f64         ┆ f64      ┆ bool      │</span>
 <span class="go">╞═══════════╪═══════════════╪═══════════════╪═════════════╪══════════╪═══════════╡</span>
-<span class="go">│ 1         ┆ null          ┆ 259436.399399 ┆ 41.544091   ┆ 0.000098 ┆ false     │</span>
-<span class="go">│ 2         ┆ 0.04478       ┆ 258510.60961  ┆ 25.881721   ┆ 0.000097 ┆ false     │</span>
-<span class="go">│ 3         ┆ 0.011105      ┆ 258632.906156 ┆ 23.09775    ┆ 0.000099 ┆ false     │</span>
-<span class="go">│ 4         ┆ 0.006703      ┆ 258667.370871 ┆ 18.097286   ┆ 0.000095 ┆ true      │</span>
+<span class="go">│ 1         ┆ null          ┆ 259636.148649 ┆ 40.091596   ┆ 0.000948 ┆ false     │</span>
+<span class="go">│ 2         ┆ 0.044887      ┆ 258757.558559 ┆ 26.11629    ┆ 0.000096 ┆ false     │</span>
+<span class="go">│ 3         ┆ 0.011259      ┆ 258844.454204 ┆ 23.85363    ┆ 0.000091 ┆ false     │</span>
+<span class="go">│ 4         ┆ 0.006583      ┆ 258867.617618 ┆ 19.179905   ┆ 0.000099 ┆ true      │</span>
 <span class="go">└───────────┴───────────────┴───────────────┴─────────────┴──────────┴───────────┘</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">demand_change</span></code> is the share of car trips that moved since the average of the passes
 before. The loop stops when it falls under the <code class="docutils literal notranslate"><span class="pre">until:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>'s <code class="docutils literal notranslate"><span class="pre">run:</span></code>: here it takes
-four passes: 4.5% of the car trips move after the second, 1.1% after the third and 0.67% after the fourth.
+four passes: 4.5% of the car trips move after the second, 1.1% after the third and 0.66% after the fourth.
 <code class="docutils literal notranslate"><span class="pre">skim_change</span></code> is the most minutes any skim cell moved (one of the 1,454 by 1,454 origin and destination pairs in one
 of the five periods, so a single route that flips counts), and <code class="docutils literal notranslate"><span class="pre">gap</span></code> is AequilibraE's own gap in the last
 assignment (the target is 1e-4). <code class="docutils literal notranslate"><span class="pre">trips</span></code> counts the sample's car trips a day, before the scaling: about 259,000, so a
 single trip is 0.0004% of them.</p>
 <div class="cg-figure">
-<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 262" role="img" aria-label="Two charts by iteration. Car trips that moved: none for iteration 1, which has no earlier pass, then 4.5% in iteration 2, 1.1% in iteration 3, 0.7% in iteration 4; the loop stops under 1%. Most a skim cell moved: 41.54 minutes in iteration 1, 25.88 minutes in iteration 2, 23.10 minutes in iteration 3, 18.10 minutes in iteration 4.">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 262" role="img" aria-label="Two charts by iteration. Car trips that moved: none for iteration 1, which has no earlier pass, then 4.5% in iteration 2, 1.1% in iteration 3, 0.7% in iteration 4; the loop stops under 1%. Most a skim cell moved: 40.09 minutes in iteration 1, 26.12 minutes in iteration 2, 23.85 minutes in iteration 3, 19.18 minutes in iteration 4.">
 <text class="cg-title" x="0" y="16">How the loop settles, by iteration</text>
 <text class="cg-label" x="0" y="42">Share of car trips that moved</text>
 <line class="cg-grid" x1="52" y1="232.0" x2="276.0" y2="232.0"/>
@@ -927,13 +922,13 @@ single trip is 0.0004% of them.</p>
 <line class="cg-rule" x1="52" y1="198.4" x2="276.0" y2="198.4"/>
 <text class="cg-tick" x="58.0" y="192.4">until: 1%</text>
 <text class="cg-tick" x="60.0" y="224.0">no earlier pass</text>
-<path class="cg-line cg-s1" d="M126.7,81.5 L201.3,194.6 L276.0,209.5"/>
-<circle class="cg-point cg-s1" cx="126.7" cy="81.5" r="4"><title>iteration 2: 4.5%</title></circle>
-<text class="cg-value" x="134.7" y="73.5" text-anchor="start">4.5%</text>
-<circle class="cg-point cg-s1" cx="201.3" cy="194.6" r="4"><title>iteration 3: 1.1%</title></circle>
-<text class="cg-value" x="209.3" y="186.6" text-anchor="start">1.1%</text>
-<circle class="cg-point cg-s1" cx="276.0" cy="209.5" r="4"><title>iteration 4: 0.7%</title></circle>
-<text class="cg-value" x="268.0" y="227.5" text-anchor="end">0.7%</text>
+<path class="cg-line cg-s1" d="M126.7,81.2 L201.3,194.2 L276.0,209.9"/>
+<circle class="cg-point cg-s1" cx="126.7" cy="81.2" r="4"><title>iteration 2: 4.5%</title></circle>
+<text class="cg-value" x="134.7" y="73.2" text-anchor="start">4.5%</text>
+<circle class="cg-point cg-s1" cx="201.3" cy="194.2" r="4"><title>iteration 3: 1.1%</title></circle>
+<text class="cg-value" x="209.3" y="186.2" text-anchor="start">1.1%</text>
+<circle class="cg-point cg-s1" cx="276.0" cy="209.9" r="4"><title>iteration 4: 0.7%</title></circle>
+<text class="cg-value" x="268.0" y="227.9" text-anchor="end">0.7%</text>
 <text class="cg-label" x="348.0" y="42">Most a skim cell moved (minutes)</text>
 <line class="cg-grid" x1="400.0" y1="232.0" x2="624.0" y2="232.0"/>
 <text class="cg-tick" x="392.0" y="236.0" text-anchor="end">0</text>
@@ -951,24 +946,24 @@ single trip is 0.0004% of them.</p>
 <text class="cg-tick" x="474.7" y="254" text-anchor="middle">2</text>
 <text class="cg-tick" x="549.3" y="254" text-anchor="middle">3</text>
 <text class="cg-tick" x="624.0" y="254" text-anchor="middle">4</text>
-<path class="cg-line cg-s1" d="M400.0,92.4 L474.7,145.0 L549.3,154.4 L624.0,171.2"/>
-<circle class="cg-point cg-s1" cx="400.0" cy="92.4" r="4"><title>iteration 1: 41.54</title></circle>
-<text class="cg-value" x="408.0" y="84.4" text-anchor="start">41.54</text>
-<circle class="cg-point cg-s1" cx="474.7" cy="145.0" r="4"><title>iteration 2: 25.88</title></circle>
-<text class="cg-value" x="482.7" y="137.0" text-anchor="start">25.88</text>
-<circle class="cg-point cg-s1" cx="549.3" cy="154.4" r="4"><title>iteration 3: 23.10</title></circle>
-<text class="cg-value" x="557.3" y="146.4" text-anchor="start">23.10</text>
-<circle class="cg-point cg-s1" cx="624.0" cy="171.2" r="4"><title>iteration 4: 18.10</title></circle>
-<text class="cg-value" x="616.0" y="189.2" text-anchor="end">18.10</text>
+<path class="cg-line cg-s1" d="M400.0,97.3 L474.7,144.2 L549.3,151.9 L624.0,167.6"/>
+<circle class="cg-point cg-s1" cx="400.0" cy="97.3" r="4"><title>iteration 1: 40.09</title></circle>
+<text class="cg-value" x="408.0" y="89.3" text-anchor="start">40.09</text>
+<circle class="cg-point cg-s1" cx="474.7" cy="144.2" r="4"><title>iteration 2: 26.12</title></circle>
+<text class="cg-value" x="482.7" y="136.2" text-anchor="start">26.12</text>
+<circle class="cg-point cg-s1" cx="549.3" cy="151.9" r="4"><title>iteration 3: 23.85</title></circle>
+<text class="cg-value" x="557.3" y="143.9" text-anchor="start">23.85</text>
+<circle class="cg-point cg-s1" cx="624.0" cy="167.6" r="4"><title>iteration 4: 19.18</title></circle>
+<text class="cg-value" x="616.0" y="185.6" text-anchor="end">19.18</text>
 </svg>
 </div>
 <p>The roads show the same thing. The maps are the PM peak, on the region's whole network
-(33,815 links, 26,902 of which carry cars in some pass). The first three show how much each link's time moved: from
+(33,815 links, 26,979 of which carry cars in some pass). The first three show how much each link's time moved: from
 empty roads to the first pass, from the first pass to the second, and from the third to the fourth. Each map has its
 own colour scale, given under it, and a link that moved by less than a sixth of the scale keeps its grey: the biggest
-move is 8.1 minutes on one link in the first, 3.6 in the second and 0.19 in the last, with a mean of 0.001 minutes. The
+move is 8.2 minutes on one link in the first, 3.6 in the second and 0.25 in the last, with a mean of 0.0004 minutes. The
 last map shows where the roads end up, in the last pass: each link's width is its flow and its colour how full it is
-(volume over capacity). The busiest link carries 41,683 vehicles in the PM period (four hours), and 85 are over
+(volume over capacity). The busiest link carries 41,903 vehicles in the PM period (four hours), and 84 are over
 capacity.</p>
 <a class="reference internal image-reference" href="_images/network.svg"><img alt="Four maps of the Bay Area's roads. The first three colour the change in each link's PM time: from empty roads to pass 1, from pass 1 to pass 2 and from pass 3 to pass 4, each on its own scale, shrinking from nearly half a minute to a hundredth of a minute. The last colours the roads by volume over capacity in the PM peak after pass 4, with the width of each link showing its flow, and shows the freeways and bridges carrying the most." src="_images/network.svg" style="width: 100%;" />
 </a>
@@ -995,29 +990,29 @@ runs stopped after one, two, three and four passes):</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>1 to 2</p></td>
-<td><p>538 of 69,795 (0.77%)</p></td>
-<td><p>107 of 37,187 (0.29%)</p></td>
-<td><p>31 of 50,000 (0.06%)</p></td>
-<td><p>7 of 86,975</p></td>
+<td><p>531 of 69,795 (0.76%)</p></td>
+<td><p>103 of 37,187 (0.28%)</p></td>
+<td><p>30 of 50,000 (0.06%)</p></td>
+<td><p>9 of 86,976</p></td>
 </tr>
 <tr class="row-odd"><td><p>2 to 3</p></td>
-<td><p>165 (0.24%)</p></td>
-<td><p>26 (0.07%)</p></td>
-<td><p>8 (0.02%)</p></td>
+<td><p>157 (0.22%)</p></td>
+<td><p>27 (0.07%)</p></td>
+<td><p>10 (0.02%)</p></td>
 <td><p>4</p></td>
 </tr>
 <tr class="row-even"><td><p>3 to 4</p></td>
-<td><p>38 (0.05%)</p></td>
-<td><p>10 (0.03%)</p></td>
-<td><p>2</p></td>
+<td><p>37 (0.05%)</p></td>
+<td><p>9 (0.02%)</p></td>
+<td><p>1</p></td>
 <td><p>0</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <p>Most people stay where they are, but some people's best option changes with the roads, and fewer do in every pass as the
-roads settle. Choosing them again costs about 5 seconds of a
-pass of about a minute (8%), with the same peak memory. A project that keeps them fixed puts their stages before the
+roads settle. Choosing them again costs about 7 seconds of a
+pass of about a minute and a half (8%), with the same peak memory. A project that keeps them fixed puts their stages before the
 loop.</p>
 <p><a class="reference internal" href="models/loops.html"><span class="std std-doc">Demand and supply loops</span></a> has the details.</p>
 </section>
@@ -1059,76 +1054,76 @@ the loop's record. <code class="docutils literal notranslate"><span class="pre">
 summaries, under its names:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>cat<span class="w"> </span>WORK/run/outputs/activitysim/summaries/trips_by_mode_count.csv
 <span class="go">trip_mode,count,sum</span>
-<span class="go">BIKE,6208.0,6252.0</span>
-<span class="go">DRIVEALONEFREE,188838.0,188838.0</span>
-<span class="go">DRIVEALONEPAY,349.0,349.0</span>
+<span class="go">BIKE,6206.0,6250.0</span>
+<span class="go">DRIVEALONEFREE,188848.0,188848.0</span>
+<span class="go">DRIVEALONEPAY,351.0,351.0</span>
 <span class="go">DRIVE_COM,243.0,243.0</span>
-<span class="go">DRIVE_EXP,705.0,706.0</span>
-<span class="go">DRIVE_HVY,4757.0,4758.0</span>
+<span class="go">DRIVE_EXP,706.0,707.0</span>
+<span class="go">DRIVE_HVY,4768.0,4769.0</span>
 <span class="go">DRIVE_LOC,1304.0,1304.0</span>
-<span class="go">DRIVE_LRF,1497.0,1497.0</span>
-<span class="go">SHARED2FREE,90778.0,93186.0</span>
+<span class="go">DRIVE_LRF,1495.0,1495.0</span>
+<span class="go">SHARED2FREE,90822.0,93229.0</span>
 <span class="go">SHARED2PAY,111.0,112.0</span>
-<span class="go">SHARED3FREE,70599.0,76258.0</span>
-<span class="go">TAXI,2414.0,2867.0</span>
-<span class="go">TNC_SHARED,7498.0,9010.0</span>
-<span class="go">TNC_SINGLE,19207.0,20576.0</span>
-<span class="go">WALK,53174.0,53910.0</span>
-<span class="go">WALK_COM,156.0,156.0</span>
-<span class="go">WALK_EXP,1912.0,1914.0</span>
-<span class="go">WALK_HVY,4123.0,4135.0</span>
-<span class="go">WALK_LOC,18612.0,18640.0</span>
-<span class="go">WALK_LRF,5736.0,5744.0</span>
+<span class="go">SHARED3FREE,71080.0,76738.0</span>
+<span class="go">TAXI,2410.0,2866.0</span>
+<span class="go">TNC_SHARED,7414.0,8926.0</span>
+<span class="go">TNC_SINGLE,19073.0,20439.0</span>
+<span class="go">WALK,52866.0,53604.0</span>
+<span class="go">WALK_COM,158.0,158.0</span>
+<span class="go">WALK_EXP,1917.0,1919.0</span>
+<span class="go">WALK_HVY,4120.0,4132.0</span>
+<span class="go">WALK_LOC,18576.0,18604.0</span>
+<span class="go">WALK_LRF,5741.0,5749.0</span>
 </pre></div>
 </div>
 <p>The shares of the tours' modes come from the log:</p>
 <div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --shares</span>
-176,155 tours chose.
+176,164 tours chose.
 
                    <span class="cg-t-quiet">took it</span>    <span class="cg-t-quiet">share</span>
 
   DRIVEALONEFREE    <span class="cg-t-taken">56,701</span>      32%
-  SHARED3FREE       <span class="cg-t-taken">41,325</span>      23%
-  SHARED2FREE       <span class="cg-t-taken">40,226</span>      23%
-  WALK              <span class="cg-t-taken">12,062</span>     6.8%
+  SHARED3FREE       <span class="cg-t-taken">41,322</span>      23%
+  SHARED2FREE       <span class="cg-t-taken">40,233</span>      23%
+  WALK              <span class="cg-t-taken">12,060</span>     6.8%
   WALK_LOC           <span class="cg-t-taken">5,884</span>     3.3%
-  TNC_SINGLE         <span class="cg-t-taken">4,985</span>     2.8%
-  WALK_LRF           <span class="cg-t-taken">3,048</span>     1.7%
-  BIKE               <span class="cg-t-taken">2,647</span>     1.5%
-  DRIVE_HVY          <span class="cg-t-taken">2,641</span>     1.5%
-  WALK_HVY           <span class="cg-t-taken">2,409</span>     1.4%
-  TNC_SHARED         <span class="cg-t-taken">1,259</span>    0.71%
+  TNC_SINGLE         <span class="cg-t-taken">4,984</span>     2.8%
+  WALK_LRF           <span class="cg-t-taken">3,049</span>     1.7%
+  BIKE               <span class="cg-t-taken">2,646</span>     1.5%
+  DRIVE_HVY          <span class="cg-t-taken">2,643</span>     1.5%
+  WALK_HVY           <span class="cg-t-taken">2,411</span>     1.4%
+  TNC_SHARED         <span class="cg-t-taken">1,262</span>    0.72%
   TAXI                 <span class="cg-t-taken">661</span>    0.38%
-  DRIVE_LRF            <span class="cg-t-taken">649</span>    0.37%
-  WALK_EXP             <span class="cg-t-taken">583</span>    0.33%
-  DRIVEALONEPAY        <span class="cg-t-taken">250</span>    0.14%
+  DRIVE_LRF            <span class="cg-t-taken">650</span>    0.37%
+  WALK_EXP             <span class="cg-t-taken">584</span>    0.33%
+  DRIVEALONEPAY        <span class="cg-t-taken">251</span>    0.14%
   DRIVE_LOC            <span class="cg-t-taken">214</span>    0.12%
   DRIVE_COM            <span class="cg-t-taken">174</span>   0.099%
-  SHARED2PAY           <span class="cg-t-taken">174</span>   0.099%
+  SHARED2PAY           <span class="cg-t-taken">172</span>   0.098%
   DRIVE_EXP            <span class="cg-t-taken">136</span>   0.077%
   WALK_COM             <span class="cg-t-taken">127</span>   0.072%
 </pre></div></div>
 <div class="cg-figure">
-<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 634" role="img" aria-label="Tours by mode: DRIVEALONEFREE 32%, SHARED3FREE 23%, SHARED2FREE 23%, WALK 7%, WALK_LOC 3%, TNC_SINGLE 3%, WALK_LRF 2%, BIKE 2%, DRIVE_HVY 1%, WALK_HVY 1%, TNC_SHARED 1%, TAXI 0%, DRIVE_LRF 0%, WALK_EXP 0%, DRIVEALONEPAY 0%, DRIVE_LOC 0%, DRIVE_COM 0%, SHARED2PAY 0%, DRIVE_EXP 0%, WALK_COM 0%">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 634" role="img" aria-label="Tours by mode: DRIVEALONEFREE 32%, SHARED3FREE 23%, SHARED2FREE 23%, WALK 7%, WALK_LOC 3%, TNC_SINGLE 3%, WALK_LRF 2%, BIKE 2%, DRIVE_HVY 2%, WALK_HVY 1%, TNC_SHARED 1%, TAXI 0%, DRIVE_LRF 0%, WALK_EXP 0%, DRIVEALONEPAY 0%, DRIVE_LOC 0%, DRIVE_COM 0%, SHARED2PAY 0%, DRIVE_EXP 0%, WALK_COM 0%">
 <text class="cg-title" x="0" y="16">Tours by mode</text>
 <text class="cg-label" x="100" y="47" text-anchor="end">DRIVEALONEFREE</text>
 <path class="cg-bar" d="M110,34 h466.0 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-466.0 z"><title>DRIVEALONEFREE: 32.2% of tours</title></path>
 <text class="cg-value" x="588.0" y="47">32.2%</text>
 <text class="cg-label" x="100" y="77" text-anchor="end">SHARED3FREE</text>
-<path class="cg-bar" d="M110,64 h337.8 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-337.8 z"><title>SHARED3FREE: 23.4% of tours</title></path>
-<text class="cg-value" x="459.8" y="77">23.4%</text>
+<path class="cg-bar" d="M110,64 h338.5 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-338.5 z"><title>SHARED3FREE: 23.5% of tours</title></path>
+<text class="cg-value" x="460.5" y="77">23.5%</text>
 <text class="cg-label" x="100" y="107" text-anchor="end">SHARED2FREE</text>
 <path class="cg-bar" d="M110,94 h329.5 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-329.5 z"><title>SHARED2FREE: 22.8% of tours</title></path>
 <text class="cg-value" x="451.5" y="107">22.8%</text>
 <text class="cg-label" x="100" y="137" text-anchor="end">WALK</text>
-<path class="cg-bar" d="M110,124 h96.5 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-96.5 z"><title>WALK: 6.9% of tours</title></path>
-<text class="cg-value" x="218.5" y="137">6.9%</text>
+<path class="cg-bar" d="M110,124 h96.0 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-96.0 z"><title>WALK: 6.8% of tours</title></path>
+<text class="cg-value" x="218.0" y="137">6.8%</text>
 <text class="cg-label" x="100" y="167" text-anchor="end">WALK_LOC</text>
 <path class="cg-bar" d="M110,154 h44.8 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-44.8 z"><title>WALK_LOC: 3.3% of tours</title></path>
 <text class="cg-value" x="166.8" y="167">3.3%</text>
 <text class="cg-label" x="100" y="197" text-anchor="end">TNC_SINGLE</text>
-<path class="cg-bar" d="M110,184 h37.5 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-37.5 z"><title>TNC_SINGLE: 2.8% of tours</title></path>
-<text class="cg-value" x="159.5" y="197">2.8%</text>
+<path class="cg-bar" d="M110,184 h37.3 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-37.3 z"><title>TNC_SINGLE: 2.8% of tours</title></path>
+<text class="cg-value" x="159.3" y="197">2.8%</text>
 <text class="cg-label" x="100" y="227" text-anchor="end">WALK_LRF</text>
 <path class="cg-bar" d="M110,214 h21.3 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-21.3 z"><title>WALK_LRF: 1.7% of tours</title></path>
 <text class="cg-value" x="143.3" y="227">1.7%</text>
@@ -1142,11 +1137,11 @@ summaries, under its names:</p>
 <path class="cg-bar" d="M110,304 h16.0 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-16.0 z"><title>WALK_HVY: 1.4% of tours</title></path>
 <text class="cg-value" x="138.0" y="317">1.4%</text>
 <text class="cg-label" x="100" y="347" text-anchor="end">TNC_SHARED</text>
-<path class="cg-bar" d="M110,334 h6.4 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-6.4 z"><title>TNC_SHARED: 0.7% of tours</title></path>
-<text class="cg-value" x="128.4" y="347">0.7%</text>
+<path class="cg-bar" d="M110,334 h6.5 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-6.5 z"><title>TNC_SHARED: 0.7% of tours</title></path>
+<text class="cg-value" x="128.5" y="347">0.7%</text>
 <text class="cg-label" x="100" y="377" text-anchor="end">TAXI</text>
-<path class="cg-bar" d="M110,364 h1.6 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-1.6 z"><title>TAXI: 0.4% of tours</title></path>
-<text class="cg-value" x="123.6" y="377">0.4%</text>
+<path class="cg-bar" d="M110,364 h1.5 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-1.5 z"><title>TAXI: 0.4% of tours</title></path>
+<text class="cg-value" x="123.5" y="377">0.4%</text>
 <text class="cg-label" x="100" y="407" text-anchor="end">DRIVE_LRF</text>
 <path class="cg-bar" d="M110,394 h1.4 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-1.4 z"><title>DRIVE_LRF: 0.4% of tours</title></path>
 <text class="cg-value" x="123.4" y="407">0.4%</text>
@@ -1233,8 +1228,8 @@ network with one <code class="docutils literal notranslate"><span class="pre">bp
 <h2>The small version<a class="headerlink" href="#the-small-version" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
 5,000 households, with the traffic scaled up by 120 to load its roads. It downloads ActivitySim's own
-4.7 MB of data and 14 MB for the roads and transit lines, takes about three minutes on 4 cores once its kernels are
-compiled, peaks just over 1 GB, and settles in three passes. Unlike the region's run it also assigns transit riders. It
+4.7 MB of data and 14 MB for the roads and transit lines, takes a little over a minute on 4 cores once its kernels are
+compiled, peaks near 1 GB, and settles in three passes. Unlike the region's run it also assigns transit riders. It
 shows that the parts fit and that times and trips answer each other; it says nothing about San Francisco. Its
 <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_small">README</a> has the commands, and
 <a class="reference internal" href="examples.html#mtc-small"><span class="std std-ref">Examples</span></a> its expected output. <code class="docutils literal notranslate"><span class="pre">examples/mtc_region</span></code> extends it, so a change to the loop

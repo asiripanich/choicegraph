@@ -719,6 +719,39 @@ the first iteration and outside a loop.</p>
 </dl>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.goes_on">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">goes_on</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.goes_on" title="Link to this definition">¶</a></dt>
+<dd><p>Whether this is the first pass of a loop that may run more. Another is then sure to follow, so what the step
+finds is only for its models, and may be rougher than what the loop ends with.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.keep">
+<span class="sig-name descname"><span class="pre">keep</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.keep"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.keep" title="Link to this definition">¶</a></dt>
+<dd><p>Keep something of this step's own for the loop's next pass, such as a solution to start from: kept() has it
+there. In a run in blocks it goes from process to process, so keep plain values, arrays and tables.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>value</strong> (<em>Any</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.kept">
+<span class="sig-name descname"><span class="pre">kept</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.kept"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.kept" title="Link to this definition">¶</a></dt>
+<dd><p>What this step kept in the loop's last pass; None in the first pass, and outside a loop.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>Any</em></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.core.steps.step_context.StepContext.record">
 <span class="sig-name descname"><span class="pre">record</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/step_context.html#StepContext.record"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.record" title="Link to this definition">¶</a></dt>
@@ -1402,6 +1435,9 @@ share one (the chunks of a step) work out the positions in a related table once.
 <li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.write_skims"><code class="docutils literal notranslate"><span class="pre">StepContext.write_skims()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.matrices"><code class="docutils literal notranslate"><span class="pre">StepContext.matrices()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.iteration_before"><code class="docutils literal notranslate"><span class="pre">StepContext.iteration_before()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.goes_on"><code class="docutils literal notranslate"><span class="pre">StepContext.goes_on</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.keep"><code class="docutils literal notranslate"><span class="pre">StepContext.keep()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.kept"><code class="docutils literal notranslate"><span class="pre">StepContext.kept()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.record"><code class="docutils literal notranslate"><span class="pre">StepContext.record()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.record_shadow"><code class="docutils literal notranslate"><span class="pre">StepContext.record_shadow()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.steps.step_context.StepContext.report"><code class="docutils literal notranslate"><span class="pre">StepContext.report()</span></code></a></li>

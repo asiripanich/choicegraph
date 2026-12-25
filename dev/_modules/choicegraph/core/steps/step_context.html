@@ -347,6 +347,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">..world.layout</span><span class="w"> </span><span class="kn">import</span> <span class="n">Layout</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..world.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">LOOP_COLUMNS</span><span class="p">,</span> <span class="n">ChoiceLog</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..world.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">World</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.loop</span><span class="w"> </span><span class="kn">import</span> <span class="n">LoopState</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.steps</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelStep</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.team</span><span class="w"> </span><span class="kn">import</span> <span class="n">BlockTeam</span><span class="p">,</span> <span class="n">Team</span>
 
@@ -961,6 +962,42 @@
             <span class="k">return</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">results</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">model</span><span class="p">)</span></div>
 
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">goes_on</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether this is the first pass of a loop that may run more. Another is then sure to follow, so what the step</span>
+<span class="sd">        finds is only for its models, and may be rougher than what the loop ends with."""</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">_loop</span>
+        <span class="k">return</span> <span class="n">state</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">state</span><span class="o">.</span><span class="n">goes_on</span>
+
+<div class="viewcode-block" id="StepContext.keep">
+<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.steps.step_context.StepContext.keep">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">keep</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Keep something of this step's own for the loop's next pass, such as a solution to start from: kept() has it</span>
+<span class="sd">        there. In a run in blocks it goes from process to process, so keep plain values, arrays and tables."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_passes</span><span class="p">(</span><span class="s2">"keep()"</span><span class="p">)</span><span class="o">.</span><span class="n">kept</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">package</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">step</span><span class="o">.</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span></div>
+
+
+<div class="viewcode-block" id="StepContext.kept">
+<a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.steps.step_context.StepContext.kept">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">kept</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""What this step kept in the loop's last pass; None in the first pass, and outside a loop."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">_loop</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_passes</span><span class="p">(</span><span class="s2">"kept()"</span><span class="p">)</span><span class="o">.</span><span class="n">kept</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">package</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">step</span><span class="o">.</span><span class="n">label</span><span class="p">))</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_passes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LoopState</span><span class="p">:</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">_loop</span>
+        <span class="k">if</span> <span class="n">state</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">state</span><span class="o">.</span><span class="n">block</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">team</span><span class="o">.</span><span class="n">alone</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">state</span>
+        <span class="k">if</span> <span class="n">state</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">why</span> <span class="o">=</span> <span class="s2">"has no other pass"</span>
+        <span class="k">elif</span> <span class="n">state</span><span class="o">.</span><span class="n">block</span><span class="p">:</span>
+            <span class="n">why</span> <span class="o">=</span> <span class="s2">"holds no more than this pass, in a block of households"</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">why</span> <span class="o">=</span> <span class="s2">"is one of the processes that share the step's households"</span>
+        <span class="k">raise</span> <span class="n">SpecError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">package</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">step</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> is for the passes of a loop:, and this </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="StepContext.record">
 <a class="viewcode-back" href="../../../../api/step.html#choicegraph.core.steps.step_context.StepContext.record">[docs]</a>

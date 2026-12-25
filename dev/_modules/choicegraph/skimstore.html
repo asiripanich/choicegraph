@@ -383,6 +383,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.machine.limits</span><span class="w"> </span><span class="kn">import</span> <span class="n">ensure_open_files</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.machine.locks</span><span class="w"> </span><span class="kn">import</span> <span class="n">lock_file</span>
 
+<span class="n">FILES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"manifest.json"</span><span class="p">,</span> <span class="s2">"zones.npy"</span><span class="p">,</span> <span class="s2">"skims.bin"</span><span class="p">,</span> <span class="s2">"transposed"</span><span class="p">}</span>  <span class="c1"># a store's own; a step may keep others beside them</span>
 <span class="n">ALIGN</span> <span class="o">=</span> <span class="mi">16384</span>  <span class="c1"># each matrix starts at a multiple of this many bytes in skims.bin</span>
 <span class="n">VALUES_ALIGN</span> <span class="o">=</span> <span class="mi">64</span>  <span class="c1"># and each table of values at a multiple of this</span>
 <span class="n">MAX_CODES</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="mi">16</span>  <span class="c1"># distinct values a matrix may have to be kept as codes</span>
