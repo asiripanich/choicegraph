@@ -12,6 +12,7 @@ terms are written once for every row of an alternatives table. Such a value has 
 from __future__ import annotations
 
 import ast
+from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -21,6 +22,7 @@ from .data import DataContext, PeriodGroups, Skims, factorise
 from .errors import DataError, SpecError
 from .expressions import apply_numpy
 from .kernels.report import computed
+from .no_alternative import BlankUtilities
 from .shadow import ALL, ShadowPrices
 from .spec import ChoiceModel
 from .spec_tree import (
@@ -28,6 +30,7 @@ from .spec_tree import (
     LEGS,
     SKIM_NS,
     VIA_NS,
+    ParamRead,
     Ref,
     attribute_key,
     is_param_leaf,
@@ -126,11 +129,14 @@ class Evaluator:
                 self.alt_names = tuple(range(drawn.shape[-1]))  # a column holds other rows for each chooser
         self.J = len(self.alt_names)
         self.drawn = None if drawn is None else np.broadcast_to(drawn, (self.n, self.J))
+        self.past_blanks = False  # a blank value in a model whose logsum this one reads does not stop it
 
     def take(self, at: slice | np.ndarray) -> Evaluator:
         """The same for some of the choosers (their positions), with values of its own: these are not kept here."""
         cut = lambda a: None if a is None else a[at]
-        return Evaluator(self.compiled, self.ctx, self.choosers[at], self.unit, cut(self.drawn), cut(self.picks))
+        out = Evaluator(self.compiled, self.ctx, self.choosers[at], self.unit, cut(self.drawn), cut(self.picks))
+        out.past_blanks = self.past_blanks
+        return out
 
     def _per_row(self, values: np.ndarray) -> np.ndarray:
         """Values per alternative as (1, J), or the (n, J) of a model that holds only drawn ones."""
@@ -267,6 +273,16 @@ class Evaluator:
         """The alternative's id in each (row, column)."""
         return self.every_alt_id[self._table_rows(rows, cols)]
 
+    @property
+    def _logsum_stop(self) -> Callable[[DataError], None] | None:
+        """What is done with the stop of a model whose logsum this one reads: None raises it."""
+        return self._stop_in_logsum if self.past_blanks else None
+
+    def _stop_in_logsum(self, error: DataError) -> None:
+        """Go on past the choosers whom a missing value keeps from having the logsum."""
+        if not isinstance(error, BlankUtilities):
+            raise error
+
     def submodel_logsum(self, name: str, template: bool) -> np.ndarray:
         """The logsum of sub-model `name` for each chooser, or for each of their alternatives: the sub-model's
         destination is then the alternative, or what logsum_inputs: sets is read from it."""
@@ -277,7 +293,7 @@ class Evaluator:
         choosers = self.choosers.with_columns(pl.lit(v).alias(col) for col, v in fixed.items())
         if not template:
             computed(sub.spec.name, choosers.height, kernel=False)
-            return sub.bind(self.ctx, choosers, apply_filter=False, unit=self.spec.choosers).logsums()
+            return sub.numpy_logsums(self.ctx, choosers, self.spec.choosers, self._logsum_stop)
         if inputs:  # logsum per alternative attributes
             return self._submodel_logsum_by_inputs(sub, inputs, choosers)
         dest = sub.spec.od.get("dest")
@@ -287,7 +303,13 @@ class Evaluator:
         pairs = np.divmod(np.arange(self.n * self.J), self.J) if self.picks is None else np.nonzero(self.picks)
         out = np.zeros((self.n, self.J))
         out[pairs] = sub.pair_logsums(
-            self.ctx, choosers, pairs[0], self.every_alt_id, self._table_rows(*pairs), self.spec.choosers
+            self.ctx,
+            choosers,
+            pairs[0],
+            self.every_alt_id,
+            self._table_rows(*pairs),
+            self.spec.choosers,
+            stop=self._logsum_stop,
         )
         return out
 
@@ -304,14 +326,21 @@ class Evaluator:
             if varies_for(sub.spec, inputs, self.ctx.id_column(self.spec.alternatives_from)):
                 # the zone is the sub-model's origin
                 out[pairs] = sub.pair_logsums(
-                    self.ctx, choosers, rows, self.every_alt_id, at, self.spec.choosers, varies="orig"
+                    self.ctx,
+                    choosers,
+                    rows,
+                    self.every_alt_id,
+                    at,
+                    self.spec.choosers,
+                    varies="orig",
+                    stop=self._logsum_stop,
                 )
                 return out
             base = choosers.drop([c for c in inputs if c in choosers.columns])
             drawn = lambda s: base[rows[s]].with_columns(
                 pl.Series(c, alts[ref.name].to_numpy()[at[s]]) for c, ref in inputs.items()
             )
-            out[pairs] = sub.row_logsums(self.ctx, rows.size, drawn, self.spec.choosers)
+            out[pairs] = sub.row_logsums(self.ctx, rows.size, drawn, self.spec.choosers, self._logsum_stop)
             return out
         keys = pl.DataFrame({col: alts[ref.name] for col, ref in inputs.items()})
         uniq = keys.unique(maintain_order=True)
@@ -328,7 +357,7 @@ class Evaluator:
             pair = np.arange(s.start, s.stop)
             return base[pair // K].with_columns([pl.Series(c, uniq[c].to_numpy()[pair % K]) for c in uniq.columns])
 
-        return sub.row_logsums(self.ctx, self.n * K, each).reshape(self.n, K)[:, inverse]
+        return sub.row_logsums(self.ctx, self.n * K, each, stop=self._logsum_stop).reshape(self.n, K)[:, inverse]
 
     def eval(self, node: ast.AST, template: bool) -> Any:
         """The value of an expression."""
@@ -359,39 +388,47 @@ class Evaluator:
         """Parameter values per chooser: p.name, or p.name[i, ...] indexed by
         alternatives (constants) and data (looked up per chooser)."""
         read = param_read(node)
-        name = read.name
         cache_key = ("param", read.text)
         if cache_key not in self._cache:
-            idx = [
-                self.factor(k) if isinstance(k, Ref) else (np.array([str(k)]), np.zeros(self.n, dtype=np.int64))
-                for k in read.index
-            ]
-            if not idx:
-                values = np.broadcast_to(self.compiled.parameter(name, ()), (self.n,))
-            else:
-                # tuned: mixed-radix integer code per chooser, one parameter lookup per distinct key
-                code = np.zeros(self.n, dtype=np.int64)
-                for labels, inv in idx:
-                    code = code * len(labels) + inv
-                size = int(np.prod([len(labels) for labels, _ in idx], dtype=float))
-                if size <= max(self.n, 1024):  # few possible keys: index a table of them, no sort
-                    uniq, inverse = np.flatnonzero(np.bincount(code, minlength=size)), code
-                    lookup = np.empty(size)
-                    at = uniq
-                else:
-                    uniq, inverse = np.unique(code, return_inverse=True)
-                    lookup = np.empty(len(uniq))
-                    at = np.arange(len(uniq))
-                for i, c in zip(at.tolist(), uniq.tolist()):
-                    key = []
-                    for labels, _ in reversed(idx):
-                        c, r = divmod(int(c), len(labels))
-                        key.append(str(labels[r]))
-                    lookup[i] = self.compiled.parameter(name, tuple(reversed(key)))
-                values = lookup[inverse.ravel()] if self.n else np.empty(0)
-            self._cache[cache_key] = values
+            self._cache[cache_key] = self._per_key(read, self.compiled.parameter, float)
         values = self._cache[cache_key]
         return values[:, None] if template else values
+
+    def value_rows(self, more: Iterable[ParamRead] = ()) -> dict[str, np.ndarray]:
+        """For estimation: each parameter the effective coefficients read, as the spec writes it, and the row of
+        `CompiledModel.values` that gives each chooser its value. more: other parameters of the spec to say it of."""
+        reads = [r for key in self.compiled.coef_names for r in self.spec.effective[key].param_reads]
+        found = {r.text: r for r in (*reads, *more)}
+        return {text: self._per_key(r, self.compiled.value_row, np.int64) for text, r in found.items()}
+
+    def _per_key(self, read: ParamRead, value: Callable[[str, tuple], float], dtype: Any) -> np.ndarray:
+        """value(name, key) of a parameter, at the key each chooser has."""
+        idx = [
+            self.factor(k) if isinstance(k, Ref) else (np.array([str(k)]), np.zeros(self.n, dtype=np.int64))
+            for k in read.index
+        ]
+        if not idx:
+            return np.broadcast_to(np.asarray(value(read.name, ()), dtype), (self.n,))
+        # tuned: mixed-radix integer code per chooser, one parameter lookup per distinct key
+        code = np.zeros(self.n, dtype=np.int64)
+        for labels, inv in idx:
+            code = code * len(labels) + inv
+        size = int(np.prod([len(labels) for labels, _ in idx], dtype=float))
+        if size <= max(self.n, 1024):  # few possible keys: index a table of them, no sort
+            uniq, inverse = np.flatnonzero(np.bincount(code, minlength=size)), code
+            lookup = np.empty(size, dtype)
+            at = uniq
+        else:
+            uniq, inverse = np.unique(code, return_inverse=True)
+            lookup = np.empty(len(uniq), dtype)
+            at = np.arange(len(uniq))
+        for i, c in zip(at.tolist(), uniq.tolist()):
+            key = []
+            for labels, _ in reversed(idx):
+                c, r = divmod(int(c), len(labels))
+                key.append(str(labels[r]))
+            lookup[i] = value(read.name, tuple(reversed(key)))
+        return lookup[inverse.ravel()] if self.n else np.empty(0, dtype)
 
     def factor(self, ref: Ref) -> tuple[np.ndarray, np.ndarray]:
         """(labels, codes) for a data reference, computed once per bind (tuned)."""

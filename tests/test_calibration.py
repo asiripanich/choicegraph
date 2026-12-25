@@ -16,7 +16,7 @@ from choicegraph.core.calibration import calibrate
 from choicegraph.core.calibration.solve import SpsaState, log_ratio, loss, solve, spsa
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import Project
-from choicegraph.core.settings import calibration, coefficient_rows
+from choicegraph.core.settings import calibration, coefficient_rows, parameters
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.tables import summaries
 from choicegraph.core.tables.summaries import _parse, merge_files, parse_summaries
@@ -281,13 +281,13 @@ def test_a_calibration_file_is_read_and_its_mistakes_named(city):
     assert (run.through, run.flow) == ("tour_mode", "once")
 
 
-def _shifts(city, parameters):
+def _shifts(city, entries):
     cal = calibration.parse(
-        {"targets": ["mode_shares"], "parameters": parameters}, "x", city / "calibrations" / "x" / "calibration.yaml"
+        {"targets": ["mode_shares"], "parameters": entries}, "x", city / "calibrations" / "x" / "calibration.yaml"
     )
     light = Project(ProjectDecl.load(city), None, build=False)
     table = light._compiled(light._step("tour_mode")[1])[1].coefficients
-    return calibration.shifts(cal, {"tour_mode": table})
+    return parameters.groups(cal.parameters, {"tour_mode": table})
 
 
 def test_row_patterns_pick_cells_of_the_csv_and_group_splits_them_into_shifts(city):
@@ -300,19 +300,19 @@ def test_row_patterns_pick_cells_of_the_csv_and_group_splits_them_into_shifts(ci
     assert len(one) == 1 and [c.name for c in one[0].cells] == ["b_cost", "wtp_ivt"]
     each, _ = _shifts(city, [{"rows": {"tour_mode": "asc[*/train|bike]"}, "group": "each", "name": "asc"}])
     assert [len(s.cells) for s in each] == [1, 1, 1, 1]  # a shift for every cell
-    rows = calibration.rows(found, [0.5, 0.0])["tour_mode"]  # a shift at 0 changes nothing
+    rows = parameters.rows(found, [0.5, 0.0])["tour_mode"]  # a shift at 0 changes nothing
     assert rows.to_dicts() == [
         {"name": "asc", "index": "low/train", "value": 0.6},
         {"name": "asc", "index": "*/train", "value": 0.3},
     ]
-    for parameters, problem in [
+    for entries, problem in [
         ([{"rows": {"tour_mode": "asc[*/tram]"}}], "is no cell of its coefficients file"),
         ([{"rows": {"tour_mode": {"re": "^asc.*tram"}}}], "An expression is searched for in a cell written"),
         ([{"rows": {"tour_mod": "asc"}}], "the run has no model tour_mod .*closest: tour_mode"),
-        ([{"rows": {"tour_mode": "asc"}}, {"rows": {"tour_mode": "asc[low/bus]"}, "name": "b"}], "moved by two shifts"),
+        ([{"rows": {"tour_mode": "asc"}}, {"rows": {"tour_mode": "asc[low/bus]"}, "name": "b"}], "is in two groups"),
     ]:
         with pytest.raises(SpecError, match=problem):
-            _shifts(city, parameters)
+            _shifts(city, entries)
 
 
 def test_a_regular_expression_picks_cells_as_the_spec_reads_them(city):
@@ -564,6 +564,9 @@ def test_a_shift_stops_at_its_limit_and_the_report_says_so(city, capsys):
     file = city / "calibrations" / "modes" / "calibration.yaml"
     file.write_text(file.read_text().replace("move: [-2, 2]", "move: [-0.2, 0.2]"))
     assert main(["calibrate", "modes", str(city), *OPT, "--passes", "3"]) == 0
+    lines = [json.loads(line) for line in (city / "runs" / "modes" / "progress.jsonl").read_text().splitlines()]
+    assert {e["where"] for e in lines} >= {"calibration pass 1", "calibration pass 2"}  # for programs that follow it
+    assert sum(e["event"] == "start" for e in lines) == sum(e["event"] == "end" for e in lines) > 0
     out = capsys.readouterr().out
     assert "(at its limit)" in out and "7 of 7 target rows inside" not in out
     shifts = pl.read_csv(city / "runs" / "modes" / "calibration" / "shifts.csv")
@@ -744,6 +747,9 @@ def test_an_earlier_pass_that_was_nearer_is_run_again_from_its_shifts(city, caps
 
     monkeypatch.setattr(calibrate, "solve", worse_the_second_time)
     assert main(["calibrate", "modes", str(city), *OPT, "--passes", "3"]) == 0
+    lines = [json.loads(line) for line in (city / "runs" / "modes" / "progress.jsonl").read_text().splitlines()]
+    assert {e["where"] for e in lines} >= {"calibration pass 1", "calibration pass 2"}  # for programs that follow it
+    assert sum(e["event"] == "start" for e in lines) == sum(e["event"] == "end" for e in lines) > 0
     out = capsys.readouterr().out
     assert "pass 2 is kept and run to the end" in out
     run = city / "runs" / "modes"
@@ -1090,14 +1096,14 @@ def test_a_link_names_the_target_rows_a_shift_follows_under_log_ratio(city, caps
     assert at.link_shown["asc"].endswith(", down, damping 0.5")
     table = calibration.table(at.shifts, lambda c: "", at.linked, at.link_shown)
     assert table.columns[-1] == "link" and set(table["link"]) == {at.link_shown["asc"]}
-    for parameters, problem in [
+    for entries, problem in [
         ([{**rows, "group": "alt"}], "method: log_ratio moves a shift by the target rows it is linked to"),
         ([{**rows, "link": "mode_share"}], "has no target mode_share; did you mean 'mode_shares'"),
         ([{**rows, "link": {"target": "mode_shares", "where": {"mode": "train"}}}], "mode is no column of mode_shares"),
         ([{**rows, "link": {"target": "mode_shares", "where": {"tour_mode": "tram"}}}], "is linked to no row"),
         ([{"rows": {"tour_mode": "b_cost"}, "link": "mode_shares"}], "would follow all"),
     ]:
-        assert problem in plan(parameters)[1][0]
+        assert problem in plan(entries)[1][0]
     # another method reads no link, but a link that is written is checked
     assert plan([{**rows, "group": "alt"}], "newton")[0].links is None
     assert "has no target mode_share" in plan([{**rows, "link": "mode_share"}], "newton")[1][0]

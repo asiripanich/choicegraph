@@ -1,0 +1,780 @@
+"""Several runs beside a base, under one set of filters: what the Compare screen shows and `choicegraph compare A,B` prints.
+
+`Board.view` answers one question at a time, as plain values for JSON:
+
+    base, columns         what is beside each other: the base's name, and each run beside it, in the order they were asked for;
+                          `range` of a column says what the ranges of its changes hold, None where they have none
+    refused, cannot       run -> why it is not there: it is of other people (ask for it `anyway`), or it can't be shown at all
+    warned                run -> what to know of one that is there all the same
+    filters, segment      the filters it is under, table -> expression, and the saved segment they are, if they are one
+    segments              the saved ones
+    levels                a table of households each, from the top: its rows, how many the filters keep in the base, its own
+                          filter, and how many they keep in each column (values and changes, as a panel's row has them).
+                          Not in the column of a run that keeps no tables, or of a study: a summary that counts the
+                          table's rows is among the heads then
+    heads, panels         the tables of one number, and the others: `_what` here, and their rows in core.dashboard.rows
+    left_out              model or summary -> why it has no panel
+    command               the command that prints the same; None when the filters have no name yet
+
+A run is one of three kinds: one run, a folder of seeds (`run --seeds`), taken seed by seed, or a study (`choicegraph
+study`), which stands in several columns: the project as it is, and each scenario it ran, with the ranges of its draws. A run
+that keeps no tables (`save: {state: false}`) has the panels it worked out as it ended: for everyone, and for each segment
+saved then. A study can't be the base; its own run of the project as it is, which keeps its tables, can (NAME/base_000).
+
+Households that any of the runs skipped are left out of all of them, so that every column is of the same people.
+"""
+
+from __future__ import annotations
+
+import threading
+from collections import OrderedDict
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, field
+from functools import partial
+from pathlib import Path
+from typing import TypeVar
+
+import polars as pl
+
+from ...errors import DataError, SpecError
+from ..packages.decl import Declarations
+from ..panels import kept
+from ..panels.arrays import FolderGone
+from ..panels.index import Index, Table
+from ..panels.levels import Level, above, levels
+from ..panels.panels import Panel, Panels, panels
+from ..saved import runs as saved_runs, seeds, study_runs
+from ..saved.beside import other_people, told_differently
+from ..saved.results import Results
+from ..saved.study_ranges import FEW as FEW_DRAWS
+from ..settings import extends, segments
+from ..settings.local import runs_folder
+from ..settings.project_decl import ProjectDecl
+from ..world.layout import Layout
+from . import studies
+from .about import About, ratio
+from .opened import opened
+from .rows import FEW, Column, Shown, alike, keys_for, made, one_row, usable
+
+OPEN = 24  # runs that stay open for the next question
+KEPT = 96  # answers of single runs (their tables under some filters) kept for the next question
+RUN, SEEDS, STUDY = "run", "seeds", "study"  # the kinds
+WRONG = (SpecError, DataError, OSError, pl.exceptions.PolarsError)  # what reading a run that is not whole raises
+
+T = TypeVar("T")
+Counts = Mapping[str, tuple[int, int]]  # table -> how many of its rows the filters keep, and all
+
+
+@dataclass(frozen=True)
+class Run:
+    """A run by the name a person gave: its folder, or the folder of each of its seeds."""
+
+    name: str
+    kind: str
+    folder: Path
+    each: dict[int, Results]  # seed -> that run; of a study, the run of the project as it is
+
+    @property
+    def first(self) -> Results:
+        return next(iter(self.each.values()))
+
+
+@dataclass(frozen=True)
+class _Seen:
+    """What one run says under some filters."""
+
+    panels: Panels
+    decl: Declarations
+    tables: dict[str, Table]
+    folder: Path
+    tree: dict[str, Level]
+    rows: Counts = field(default_factory=dict)  # {}: not known, of a run that keeps no tables
+    no_skims: str = ""  # why panels that read skims are missing (Index.no_skims): asked again, they may be there
+
+    @property
+    def note(self) -> str:
+        """What to know of its tables."""
+        names = [n for n, why in self.panels.left_out.items() if why == self.no_skims]
+        return f"no {', '.join(names)}: {self.no_skims}" if names else ""
+
+
+@dataclass
+class Beside:
+    """A run beside the base: the base's run and its own, for each seed."""
+
+    run: Run
+    pairs: list[tuple[Results, Results]]
+    notes: list[str]
+    anyway: bool = False  # it is of other people, and was asked for all the same
+
+
+@dataclass(frozen=True)
+class View:
+    """An answer: what `Board.view` gives (`said`), the runs behind it, and the tables that stand in its panels."""
+
+    said: dict
+    base: Run
+    beside: dict[str, Beside]
+    without: frozenset[int]  # the households left out of every run
+    notes: dict[str, list[str]]  # run -> what to know of it (said["warned"], one by one)
+    shown: list[Shown]
+    panels: dict[
+        str, dict
+    ]  # each of `shown` as said["heads"] and said["panels"] have it, and those that they leave out
+
+
+class _Refused(SpecError):
+    """The run is of other people than the base's."""
+
+
+class Board:
+    """The runs of one project. It keeps what it has read, so a second question about them is quick, and several threads may
+    ask at once.
+
+    folders: runs that are not in the project's runs folder, by the name they are asked for."""
+
+    def __init__(self, root: str | Path, folders: Mapping[str, Path] | None = None) -> None:
+        self.root = Path(root)
+        self._elsewhere = dict(folders or {})
+        self._reading: Path | None = None  # the run whose tables are being worked out
+        self._runs: dict[Path, bool] = {}  # the runs of the question being answered -> whether it came to them yet
+        self._lock = threading.RLock()  # one thread at a time reads runs: an open run is not made to be shared
+        self._open: OrderedDict[tuple, Index] = OrderedDict()
+        self._seen: OrderedDict[tuple, _Seen] = OrderedDict()
+        self._told: OrderedDict[tuple, list[str]] = OrderedDict()
+        self._abouts: OrderedDict[tuple, About] = OrderedDict()
+
+    # ---------------------------------------------------------------- questions
+    def runs(self) -> list[dict]:
+        """Every finished run of the project: its name, its kind (run, seeds or study), its scenario and what it is of. After
+        a study stands its run of the project as it is, whose `study` names it: a base for what stands beside it."""
+        folder = runs_folder(self.root)
+        out = []
+        for name in sorted(p.name for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else []:
+            try:
+                run = self._run(name)
+                out.append({**self._about(run), "study": None})
+                if run.kind == STUDY and Layout(run.first.folder).world.is_dir():
+                    own = self._about(self._run(f"{name}/{study_runs.FIRST}"))
+                    out.append({**own, "study": name})
+            except (*WRONG, ValueError, KeyError):
+                continue  # it is not finished, or not a run
+        return out
+
+    def view(
+        self,
+        base: str,
+        runs: Sequence[str],
+        filters: Mapping[str, str] | None = None,
+        anyway: Collection[str] = (),
+    ) -> dict:
+        """These runs beside the base, under the filters (table -> expression)."""
+        return self.look(base, runs, filters, anyway).said
+
+    def look(
+        self,
+        base: str,
+        runs: Sequence[str],
+        filters: Mapping[str, str] | None = None,
+        anyway: Collection[str] = (),
+    ) -> View:
+        """`view`, with the runs and the tables that it is made from."""
+        asked = segments.parse("filter", dict(filters)).filters if filters else {}
+        first = self._run(base)
+        if first.kind == STUDY:
+            raise SpecError(
+                f"{base} is a study, which can't be the base: pick a run or a folder of seeds, or {base}/"
+                f"{study_runs.FIRST}, its run of the project as it is"
+            )
+        beside: dict[str, Beside] = {}
+        refused: dict[str, str] = {}
+        cannot: dict[str, str] = {}
+        for name in dict.fromkeys(runs):
+            if name == base:
+                continue
+            try:
+                beside[name] = self._pair(first, self._run(name), name in anyway)
+            except _Refused as exc:
+                refused[name] = str(exc)
+            except WRONG as exc:
+                cannot[name] = _said(exc)
+        folders = [a.folder for b in beside.values() for a, _ in b.pairs] or [r.folder for r in first.each.values()]
+        for b in beside.values():
+            folders += [b.run.folder] if b.run.kind == STUDY else [r.folder for _, r in b.pairs]
+        self._runs = dict.fromkeys(folders, False)
+        without = self._agree(first, beside, asked, cannot)
+
+        used = {str(a.folder) for b in beside.values() for a, _ in b.pairs}
+        ours = [r for r in first.each.values() if str(r.folder) in used] or list(first.each.values())
+        own = {str(r.folder): self._see(r, asked, without) for r in ours}
+        warned = {n: notes for n, b in beside.items() if (notes := self._notes(first, b, without, len(ours)))}
+        top = own[str(ours[0].folder)]
+        if not top.rows:
+            warned[base] = ["it keeps no tables (save: {state: false}), so the rows of each table are not known"]
+        elif asked:
+            with self._lock:
+                if meant := self._ask(ours[0], lambda index: index.notes(asked)):
+                    warned[base] = meant
+        if top.note:
+            warned.setdefault(base, []).append(top.note)
+        columns, sides = self._columns(beside, own, asked, without)
+        shown, left_out, unlike = _panels(base, list(own.values()), sides, self._about_rows)
+        for name, note in dict.fromkeys([*((s.run, s.note) for s in sides if s.note), *unlike]):
+            warned.setdefault(name, []).append(note)
+
+        try:
+            have = segments.read(extends.chain_of(self.root)[0])
+        except SpecError as exc:  # what is wrong in the project now is no reason not to look at its runs
+            have = {}
+            warned.setdefault(base, []).append(f"{_said(exc)}, so no segment is listed")
+        named = next((n for n, s in have.items() if segments.same(s.filters, asked)), None) if asked else None
+        rows = _rows(shown, top, asked, left_out)
+        heads, others = _heads(rows, shown, list(own.values()), sides)
+        said = {
+            "base": base,
+            "columns": columns,
+            "refused": refused,
+            "cannot": cannot,
+            "warned": {name: "; ".join(notes) for name, notes in warned.items()},
+            "filters": asked,
+            "segment": named,
+            "segments": [{"name": n, "description": s.description, "filters": s.filters} for n, s in have.items()],
+            "levels": _levels(list(own.values()), sides, asked),
+            "heads": heads,
+            "panels": others,
+            "left_out": left_out,
+            "command": _command(base, beside, asked, named),
+        }
+        return View(said, first, beside, without, warned, shown, rows)
+
+    def folder(self, name: str) -> Path:
+        """Where the finished run of this name is, as `view` finds it."""
+        return self._run(name).folder
+
+    def reading(self) -> tuple[Path | None, int, int]:
+        """The run whose tables are being worked out, for a page that waits to say so, and how many of the question's runs it
+        came to, of how many."""
+        return self._reading, sum(self._runs.values()), len(self._runs)
+
+    def columns(self, run: str, table: str) -> list[dict]:
+        """What a filter on this table can be on, as the run has it: `Index.columns`."""
+        return self._of_table(run, table, lambda index: index.columns(table))
+
+    def values(self, run: str, table: str, column: str, filters: Mapping[str, str] | None = None) -> dict:
+        """What the column holds in the rows the filters keep: `Index.values`."""
+        return self._of_table(run, table, lambda i: i.values(table, column, i.masks(dict(filters or {}))))
+
+    def rows(self, run: str, table: str, filters: Mapping[str, str] | None = None) -> tuple[int, int]:
+        """How many rows of the table the filters keep in the run, and how many it has."""
+        return self._of_table(run, table, lambda i: i.rows(i.masks(dict(filters or {})))[table])
+
+    def notes(self, run: str, filters: Mapping[str, str]) -> list[str]:
+        """What a person may not have meant in filters that can be read, as the run has it: `Index.notes`."""
+        with self._lock:
+            return self._ask(self._run(run).first, lambda index: index.notes(filters))
+
+    def _of_table(self, run: str, table: str, question: Callable[[Index], T]) -> T:
+        """What the run (of several seeds, the first) answers about a table that filters reach."""
+
+        def ask(index: Index) -> T:
+            if table not in index.tree:
+                raise SpecError(f"no filter reaches {table!r}: it belongs to no household; try {', '.join(index.tree)}")
+            return question(index)
+
+        with self._lock:
+            return self._ask(self._run(run).first, ask)
+
+    # ---------------------------------------------------------------- which runs, and whether they can stand together
+    def _run(self, name: str) -> Run:
+        """The finished run or runs of this name: runs/NAME, or runs/NAME/seed_K for one seed."""
+        head, _, seed = name.partition("/")
+        folder = self._elsewhere.get(name) or saved_runs.run_folder(self.root, head)
+        if seed and name not in self._elsewhere:
+            saved_runs.check_name(seed)
+            folder = study_runs.run_folder(folder, seed) if study_runs.is_study(folder) else folder / seed
+        if study_runs.is_study(folder):
+            own = study_runs.run_of(folder, study_runs.run_name("base", 0))
+            return Run(name, STUDY, folder, {0: self._results(own, name)})
+        if seeds.is_seeds(folder):
+            done = {k: self._results(f, name) for k, f in seeds.finished(folder).items()}
+            if not done:
+                raise SpecError(f"no seed of {name} has finished yet")
+            return Run(name, SEEDS, folder, done)
+        if not saved_runs.is_run(folder):
+            raise SpecError(f"there is no saved run {name!r}")
+        run = self._results(folder, name)
+        return Run(name, RUN, folder, {int(run.meta.get("seed") or 0): run})
+
+    @staticmethod
+    def _results(folder: Path, name: str) -> Results:
+        """A finished run, called as it was asked for."""
+        run = Results.of(folder, "the dashboard")
+        return Results(run.folder, {**run.meta, "name": name})
+
+    def _about(self, run: Run) -> dict:
+        meta = run.first.meta
+        rates = {t: r for t, r in (meta.get("sample_rates") or {}).items() if r != 1}
+        whole = ", ".join(f"{100 * r:.3g}% of {t}" for t, r in rates.items()) or "all households"
+        luck, reached = f"seed {meta.get('seed')}", all(r.meta.get("saved_run", True) for r in run.each.values())
+        if run.kind == SEEDS:
+            luck = f"{len(run.each)} seeds"
+        if run.kind == STUDY:
+            study = study_runs.read(run.folder)
+            luck, reached = _several(_draws(study), "draw"), False
+            meta = {**meta, "scenario": None, "ended": study.get("ended")}
+        return {
+            "name": run.name,
+            "kind": run.kind,
+            "scenario": meta.get("scenario"),
+            "ended": meta.get("ended"),
+            "about": f"{whole}, {luck}",
+            "filters": reached,  # whether any filter reaches it; else only the segments worked out as it ended
+        }
+
+    def _pair(self, base: Run, run: Run, anyway: bool) -> Beside:
+        """Each of the run's seeds with the base's run of that seed. Runs without a common seed are of other people, and
+        stand in their order when they are asked for anyway."""
+        both = [k for k in base.each if k in run.each]
+        notes = []
+        if both:
+            pairs = [(base.each[k], run.each[k]) for k in both]
+            if len(both) < max(len(base.each), len(run.each)):
+                which = f"seed {both[0]} is" if len(both) == 1 else f"seeds {', '.join(map(str, both))} are"
+                notes.append(
+                    f"only {which} in both {base.name} and {run.name}, so the change is of {_these(both, 'it')} alone"
+                )
+        else:
+            pairs = list(zip(base.each.values(), run.each.values()))
+        why = next((said for a, b in pairs if (said := other_people(a, b))), "")
+        if why and not anyway:
+            raise _Refused(why)
+        return Beside(run, pairs, [why, *notes] if why else notes, bool(why))
+
+    def _agree(
+        self, base: Run, beside: dict[str, Beside], asked: Mapping[str, str], cannot: dict[str, str]
+    ) -> frozenset[int]:
+        """The households to leave out of every run: those that any of them skipped. A run that can't be shown without them,
+        or under these filters, goes from `beside` to `cannot`, and its own skipped households then count for nothing."""
+        while True:
+            pairs = [pair for b in beside.values() for pair in b.pairs]
+            of = {str(r.folder): r for pair in pairs for r in pair} or {str(r.folder): r for r in base.each.values()}
+            skipped = {name: r.skipped() for name, r in of.items()}
+            without = frozenset().union(*skipped.values()) if pairs else frozenset()
+            gone: dict[str, str] = {}
+            for name, b in beside.items():
+                for a, r in b.pairs:
+                    if _stateless(a) and (extra := skipped[str(r.folder)] - skipped[str(a.folder)]):
+                        gone[name] = f"{_cannot_leave_out(a, len(extra))} that {name} skipped"
+                    elif b.run.kind != STUDY:
+                        try:
+                            self._see(r, asked, without)
+                        except WRONG as exc:
+                            gone[name] = _said(exc)
+                if b.run.kind == STUDY and name not in gone:
+                    try:
+                        self._sides(b.run, asked)
+                    except WRONG as exc:
+                        gone[name] = _said(exc)
+            if not gone:
+                return without
+            cannot.update(gone)
+            for name in gone:
+                del beside[name]
+
+    def _notes(self, base: Run, b: Beside, without: frozenset[int], used: int) -> list[str]:
+        """What to know of a run that is shown: that it is of other people, that some seeds or households are left out of
+        it, and what it was told differently than the base."""
+        out = list(b.notes)
+        if not out and len(b.pairs) < used:
+            out.append(f"{b.run.name} is beside {len(b.pairs)} of the {used} seeds of {base.name} here")
+        skipped = {r.name: len(r.skipped()) for pair in b.pairs for r in pair}
+        by = [f"{n} by {name}" for name, n in skipped.items() if n]
+        if by and b.run.kind == STUDY:
+            out.append(f"some runs skipped households ({', '.join(by)}), and the study's own numbers are with them")
+        elif by:
+            out.append(f"the households that a run skipped are left out of all ({', '.join(by)})")
+        for a, r in b.pairs:
+            with self._lock:
+                told = _keep(self._told, (_key(a), _key(r)), KEPT, partial(told_differently, a, r))
+            out += told
+        return list(dict.fromkeys(out))
+
+    # ---------------------------------------------------------------- what the runs say
+    def _ask(self, run: Results, question: Callable[[Index], T]) -> T:
+        """What the open run answers. A run that was made again since is another run; one whose index lost its files, or that
+        can have more than when it was opened, is opened again."""
+        key = _key(run)
+        if key in self._open and self._open[key].outdated:
+            del self._open[key]
+        try:
+            return question(_keep(self._open, key, OPEN, lambda: opened(run.folder)))
+        except FolderGone:
+            self._open.pop(key, None)
+            return question(_keep(self._open, key, OPEN, lambda: opened(run.folder)))
+
+    def _see(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
+        """The run's tables under the filters."""
+        key = (_key(run), tuple(sorted(asked.items())), without)
+
+        self._comes_to(run.folder)
+
+        def look() -> _Seen:
+            self._reading = run.folder
+            still = saved_runs.claim(run.folder)
+            try:
+                found = self._look(run, asked, without)
+            except Exception:
+                still()  # the files are another run's by now, or gone: that says more than what could not be read
+                raise
+            finally:
+                self._reading = None
+            still()
+            return found
+
+        with self._lock:
+            found = _keep(self._seen, key, KEPT, look)
+            if found.no_skims:
+                self._seen.pop(key, None)
+            return found
+
+    def _look(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
+        if _stateless(run):
+            return self._look_kept(run, asked, without)
+
+        def seen(index: Index) -> _Seen:
+            masks = index.masks(asked, without)
+            tables, rows = index.tables(masks), index.rows(masks)
+            return _Seen(index.shown, index.decl, tables, run.folder, index.tree, rows, no_skims=index.no_skims)
+
+        return self._ask(run, seen)
+
+    def _look_kept(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
+        """What a run that keeps no tables worked out as it ended."""
+        extra = without - run.skipped()
+        if extra:
+            raise SpecError(f"{_cannot_leave_out(run, len(extra))} that other runs skipped")
+        have = kept.read(run.folder)
+        tables = (
+            have.everyone
+            if not asked
+            else next((t for f, t in have.segments.values() if segments.same(f, asked)), None)
+        )
+        if tables is None:
+            raise SpecError(
+                f"{run.name} keeps no tables (save: {{state: false}}), so a filter reaches it only as a segment that was "
+                "saved before it ran: save this filter as a segment, and run it again"
+            )
+        shown, decl = _declared(run)
+        return _Seen(shown, decl, tables, run.folder, levels(decl))
+
+    def _sides(self, study: Run, asked: Mapping[str, str]) -> list:
+        """The study's columns: the project as it is, then each scenario it ran."""
+        with self._lock:
+            self._comes_to(study.folder)
+            self._reading = study.folder
+            try:
+                return studies.sides(study.folder, dict(asked))
+            finally:
+                self._reading = None
+
+    def _comes_to(self, folder: Path) -> None:
+        if folder in self._runs:
+            self._runs[folder] = True
+
+    def _about_rows(self, decl: Declarations) -> About:
+        with self._lock:  # an About holds its declarations, so no others have their id while it is here
+            return _keep(self._abouts, (id(decl),), OPEN, lambda: About.of(decl))
+
+    def _columns(
+        self,
+        beside: Mapping[str, Beside],
+        own: Mapping[str, _Seen],
+        asked: Mapping[str, str],
+        without: frozenset[int],
+    ) -> tuple[list[dict], list["_Side"]]:
+        """What stands beside the base: a column for each run, and several for a study, as JSON says them and with their
+        tables."""
+        columns, sides = [], []
+        for name, b in beside.items():
+            about = self._about(b.run)
+            said = {"run": name, "kind": b.run.kind, "scenario": about["scenario"], "about": about["about"]}
+            if b.run.kind != STUDY:
+                seen = [(own[str(a.folder)], self._see(r, asked, without)) for a, r in b.pairs]
+                n = len(b.pairs)
+                columns.append({"name": name, **said, "n": n, "range": f"its {n} seeds" if n >= seeds.FEWEST else None})
+                tables, rows = [(a.tables, r.tables) for a, r in seen], [(a.rows, r.rows) for a, r in seen]
+                one = seen[0][1]
+                sides.append(_Side(name, name, one.panels, one.decl, tables, rows, note=one.note))
+                continue
+            shown, decl = _declared(b.run.first)
+            found = self._sides(b.run, asked)
+            for side in found:
+                drawn = {"n": side.draws, "range": _held(side.draws) if side.ranges else None}
+                columns.append({"name": side.name, **said, "scenario": side.scenario, **drawn})
+                before = own[str(b.pairs[0][0].folder)].tables if side is found[0] else found[0].tables
+                pair = [(before, side.tables)]
+                sides.append(
+                    _Side(side.name, name, shown, decl, pair, [], side.ranges, side is not found[0], side.note)
+                )
+        return columns, sides
+
+
+@dataclass(frozen=True)
+class _Side:
+    """One column's tables."""
+
+    name: str
+    run: str  # the name it was asked for
+    panels: Panels
+    decl: Declarations
+    pairs: Sequence[
+        tuple[Mapping[str, Table], Mapping[str, Table]]
+    ]  # what the change is from, and its own: name -> table
+    rows: Sequence[tuple[Counts, Counts]]  # table -> its rows, as _Seen has them
+    ranges: Mapping[str, pl.DataFrame] = field(default_factory=dict)  # of a study, also of a model's nests
+    of_change: bool = False
+    note: str = ""  # what to know of its tables
+
+    def counted(self, table: str) -> bool:
+        """Whether it is known how many of the table's rows the filters keep, in every run of the column. Not of a run
+        that keeps no tables, nor of a study."""
+        return bool(self.rows) and all(table in rows for pair in self.rows for rows in pair)
+
+
+def _panels(
+    called: str, own: list[_Seen], sides: list[_Side], about: Callable[[Declarations], About]
+) -> tuple[list[Shown], dict[str, str], list[tuple[str, str]]]:
+    """The panels of the base and of the runs beside it, the models first; model or summary -> why it has none; and (run,
+    what to say of it) of its panels that count something else than the base's of the same name, or that it lacks."""
+    top = own[0]
+    left_out = dict(top.panels.left_out)
+    found: dict[str, tuple[Panel, Declarations]] = {n: (p, top.decl) for n, p in top.panels.shown.items()}
+    for side in sides:
+        left_out = {**side.panels.left_out, **left_out}
+        for name, panel in side.panels.shown.items():
+            found.setdefault(name, (panel, side.decl))
+    shown: list[Shown] = []
+    unlike: dict[str, list[str]] = {}
+    lacks: dict[tuple[str, str], list[str]] = {}  # (run, why) -> the panels it has not, though others do
+    for name, (panel, decl) in sorted(found.items(), key=lambda f: f[1][0].step is None):
+        every = [seen.tables.get(name) for seen in own]
+        every += [tables.get(name) for side in sides for pair in side.pairs for tables in pair]
+        narrowed = any(t is not None and t.narrowed for t in every)
+        base = [t for seen in own if (t := usable(seen.tables.get(name), narrowed)) is not None]
+        columns = []
+        gone = {} if base else {called: _why(name, [seen.tables for seen in own])}
+        for side in sides:
+            theirs = side.panels.shown.get(name)
+            pairs = [(usable(a.get(name), narrowed), usable(b.get(name), narrowed)) for a, b in side.pairs]
+            if theirs is None or all(b is None for _, b in pairs):
+                gone[side.run] = _why(name, [b for _, b in side.pairs])
+                continue
+            same = _same_columns([*base, *(t for pair in pairs for t in pair if t is not None)])
+            if same and alike(panel, theirs):
+                nests = side.ranges.get(f"{name}/groups")
+                columns.append(Column(side.name, pairs, side.ranges.get(name), nests, side.of_change))
+            elif name not in unlike.setdefault(side.run, []):
+                unlike[side.run].append(name)
+        tables = base or [b for c in columns for _, b in c.pairs if b is not None]
+        if not tables:
+            none = "it can't be worked out for the rows that the filters keep"
+            left_out.setdefault(name, next(filter(None, gone.values()), none))
+            continue
+        left_out.pop(name, None)
+        for run, why in gone.items():
+            if why:
+                lacks.setdefault((run, why), []).append(name)
+        whole = written(top.folder, panel) if panel.summary.kind == "python" else None
+        shown.append(Shown(panel, about(decl), keys_for(panel, tables, whole), base, columns))
+    notes = [(run, f"no {', '.join(names)}: {why}") for (run, why), names in lacks.items()]
+    for run, names in unlike.items():
+        if names:
+            them = "it is" if len(names) == 1 else "they are"
+            notes.append(
+                (run, f"it works out {', '.join(names)} in another way than {called}, so {them} not beside it")
+            )
+    return shown, left_out, notes
+
+
+def _why(name: str, tables: Sequence[Mapping[str, Table]]) -> str:
+    """Why a run has no table of this panel for the rows that the filters keep, when it says so."""
+    return next((t[name].why for t in tables if name in t and t[name].why), "")
+
+
+def _rows(shown: list[Shown], top: _Seen, asked: Mapping[str, str], left_out: dict[str, str]) -> dict[str, dict]:
+    """name -> the panel as JSON has it."""
+    out = {}
+    for s in shown:
+        rows = made(s)
+        if isinstance(rows, str):
+            left_out[s.panel.name] = rows
+        else:
+            out[s.panel.name] = {**_what(s, top, asked), **rows}
+    named = {(s.panel.package, s.panel.summary.name): s.panel.name for s in shown if s.panel.step is None}
+    for s in shown:
+        if s.panel.summary.kind == "python" and (panel := out.get(s.panel.name)) and panel["one"]:
+            parts = [named.get((s.panel.package, name), "") for name in s.panel.summary.summaries]
+            panel.update(ratio([out[name] for name in parts if name in out], top.tree, asked))
+    return out
+
+
+def _heads(
+    rows: Mapping[str, dict], shown: list[Shown], own: list[_Seen], sides: list["_Side"]
+) -> tuple[list[dict], list[dict]]:
+    """The panels of one number, and the others. How many rows a table of households has is not among them where the levels
+    say it of the base and of every column, unless there is nothing else."""
+    known = [t for t in own[0].tree if all(seen.rows for seen in own) and all(side.counted(t) for side in sides)]
+    plain = {s.panel.name for s in shown if counts_a_level(s.panel, known)}
+    one = {s.panel.name for s in shown if s.panel.name in rows and rows[s.panel.name].pop("one")}
+    heads = [p for name, p in rows.items() if name in one]
+    return [h for h in heads if h["name"] not in plain] or heads, [p for name, p in rows.items() if name not in one]
+
+
+def _what(shown: Shown, top: _Seen, asked: Mapping[str, str]) -> dict:
+    """What a panel is: its name, what it counts, and how many rows are behind it."""
+    panel = shown.panel
+    s, tables = panel.summary, shown.base or [b for c in shown.columns for _, b in c.pairs if b is not None]
+    counts = [t.rows for t in tables if t.rows is not None]
+    rows = round(sum(counts) / len(counts)) if counts else None
+    return {
+        "name": panel.name,
+        "package": panel.package,
+        "step": panel.step,
+        "stage": panel.stage,
+        "table": s.table,
+        "kind": s.kind,
+        "by": [*s.by, *([s.share_of] if s.share_of else [])],
+        "rows": rows,
+        "few": rows is not None and rows < FEW,
+        "bins": shown.about.measured(panel),
+        "divided_by": None,  # of a ratio: core.dashboard.about.ratio
+        "narrowed": all(t.narrowed for t in tables),
+        "not_narrowed_by": _not_by(panel, top, asked) if any(t.narrowed for t in tables) else list(asked),
+    }
+
+
+def _not_by(panel: Panel, seen: _Seen, asked: Mapping[str, str]) -> list[str]:
+    """The tables whose filters do not reach the panel. A Python summary is reached by those that reach a summary it is
+    worked out from, and by none when it reads tables itself."""
+
+    def counted(p: Panel) -> set[str] | None:
+        """The tables whose rows it counts; None when that can't be told."""
+        s = p.summary
+        if s.kind != "python":
+            return {str(s.table)}
+        if s.reads:
+            return None
+        own = {q.summary.name: q for q in seen.panels.shown.values() if q.step is None and q.package == p.package}
+        found = [counted(own[name]) if name in own else None for name in s.summaries]
+        return None if None in found else set().union(*(f for f in found if f is not None))
+
+    reached = {up for t in counted(panel) or () if t in seen.tree for up in above(seen.tree, t)}
+    return [t for t in asked if t not in reached]
+
+
+def counts_a_level(panel: Panel, tree: Collection[str]) -> bool:
+    """Whether the panel is how many rows a table of households has, and nothing else."""
+    s = panel.summary
+    return s.kind == "stat" and s.stat == "count" and s.where is None and not s.by and s.table in tree
+
+
+def _levels(own: list[_Seen], sides: list[_Side], asked: Mapping[str, str]) -> list[dict]:
+    """The tables that belong to households, and how many of their rows the filters keep: the mean over the base's seeds."""
+    own = [seen for seen in own if seen.rows]  # a run that keeps no tables does not say
+    if not own:
+        return []
+    top, out = own[0], []
+    for table, level in top.tree.items():
+        each = {side.name: [(a[table][0], b[table][0]) for a, b in side.rows] for side in sides if side.counted(table)}
+        kept = [seen.rows[table][0] for seen in own]
+        out.append(
+            {
+                "table": table,
+                "parent": level.parent,
+                "kept": round(sum(kept) / len(own)),
+                "rows": round(sum(seen.rows[table][1] for seen in own) / len(own)),
+                "filter": asked.get(table),
+                "narrowed_by": [t for t in above(top.tree, table)[1:] if t in asked],
+                **one_row(kept, each),
+            }
+        )
+    return out
+
+
+def _command(base: str, beside: Mapping[str, Beside], asked: Mapping[str, str], segment: str | None) -> str | None:
+    if not beside or (asked and segment is None):
+        return None
+    flags = [f"--segment {segment}"] if asked else []
+    if not asked and len(beside) == 1 and next(iter(beside.values())).run.kind != STUDY:
+        flags.append("--models")  # which several runs, a segment and a study have by themselves
+    flags += ["--anyway"] if any(b.anyway for b in beside.values()) else []
+    return " ".join([f"choicegraph compare {','.join(beside)} --base {base}", *flags])
+
+
+# --------------------------------------------------------------------------- small things
+def written(folder: Path, panel: Panel) -> pl.DataFrame | None:
+    """The table for everyone of one of the project's summaries, as the run in `folder` wrote it. None for a model."""
+    path = Layout(folder).summaries(panel.package) / f"{panel.summary.name}.csv"
+    return pl.read_csv(path, infer_schema_length=None) if panel.step is None and path.is_file() else None
+
+
+def _keep(held: "OrderedDict[tuple, T]", key: tuple, most: int, make: Callable[[], T]) -> T:
+    """What was made for this key before, or made now. The `most` asked for last are held."""
+    if key not in held:
+        held[key] = make()
+    held.move_to_end(key)
+    while len(held) > most:
+        held.popitem(last=False)
+    return held[key]
+
+
+def _key(run: Results) -> tuple:
+    """What tells a run from another in its folder: each has a key of its own (core.saved.runs)."""
+    return str(run.folder), run.meta.get("key"), run.meta.get("ended")
+
+
+def _stateless(run: Results) -> bool:
+    return not run.meta.get("saved_run", True)
+
+
+def _cannot_leave_out(run: Results, n: int) -> str:
+    return f"{run.name} keeps no tables (save: {{state: false}}), so it can't be shown without the {_several(n, 'household')}"
+
+
+def _declared(run: Results) -> tuple[Panels, Declarations]:
+    """The panels of a run, from its own copy of the project."""
+    config = run.folder / saved_runs.CONFIG
+    root, meta = saved_runs.project_of(run.folder, run.meta), run.meta
+    use = config if config.is_dir() else None
+    scenario = meta.get("scenario") if use else saved_runs.scenario_of(run.folder, meta, root)
+    decl = ProjectDecl.load(root, use, flow=meta.get("flow"), scenario=scenario).declarations(meta["packages"])
+    return panels(decl, meta["packages"]), decl
+
+
+def _same_columns(tables: list[Table]) -> bool:
+    return len({frozenset(t.frame.columns) for t in tables}) == 1
+
+
+def _draws(study: dict) -> int:
+    """How many draws of a study have finished."""
+    return sum(
+        name.startswith("base_") and name[5:].isdigit() and int(name[5:]) > 0 for name in study_runs.finished(study)
+    )
+
+
+def _held(draws: int) -> str:
+    """How many of a study's runs lie in a range (core.saved.study_ranges)."""
+    return f"all {_several(draws, 'run')}" if draws < FEW_DRAWS else f"9 in 10 of its {_several(draws, 'run')}"
+
+
+def _several(n: int, what: str) -> str:
+    return f"{n:,} {what}{'' if n == 1 else 's'}"
+
+
+def _these(names: Collection, one: str = "it is") -> str:
+    return one if len(names) == 1 else {"it": "them"}.get(one, "they are")
+
+
+def _said(error: BaseException) -> str:
+    """The first line of what went wrong."""
+    return str(error.args[0] if error.args else error).splitlines()[0]

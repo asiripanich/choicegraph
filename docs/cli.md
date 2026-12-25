@@ -16,13 +16,15 @@ $ choicegraph --help
 | [`lint`](#lint) | YAML only | checks declarations, models, links and measures; loads no data |
 | [`config`](#config) | YAML only | prints what project.yaml resolves to and which file each value came from |
 | [`graph`](#graph) | YAML only | draws the model system |
+| [`ui`](ui.md) | YAML only | opens the project in a local browser app: the run order, each model's utilities and coefficients |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`study`](#study) | everything | runs the project many times with uncertain numbers drawn, and says how far its results can move and why |
 | [`new`](#new) | a starter | makes a project folder that extends a starter (or copies it) |
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
 | [`list`](#list) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
-| [`compare`](#compare) | two saved runs | puts a scenario's results beside its base run's |
+| [`compare`](#compare) | saved runs | puts the results of scenarios beside their base run's |
+| [`estimate`](#estimate) | a survey project | experimental: fits the models' coefficients to what its people chose |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML only | builds the kernels the project's models need, so that runs start warm |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
@@ -62,7 +64,7 @@ Checks each YAML file against its [schema](#schema) (a key that no loader reads,
 such as a misspelt `nestz:`, is a problem, and so is a key written twice), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by `link:`, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
-finds any. `--packages activitysim` checks a subset, and `--flow NAME` one flow of `run:`. `--calibration NAME`
+finds any. `--packages activitysim` checks a subset, `--estimation NAME` an [estimation](estimation.md) and its survey project, and `--flow NAME` one flow of `run:`. `--calibration NAME`
 also checks `calibrations/NAME/calibration.yaml` against the project, prints what it will do and writes
 `calibrations/NAME/parameters.csv`, a row for every cell that may move ([calibration](calibration.md#2-check-it)). A note names the coefficients the specs use that are
 -999 or lower, which `availability:` says better (see [the spec](models/spec.md)).
@@ -181,11 +183,21 @@ says what becomes what.
 $ choicegraph compare dearer_driving
 $ choicegraph compare dearer_driving --base b2
 $ choicegraph compare seed7 --anyway
+$ choicegraph compare dearer_driving,fast_transit
+$ choicegraph compare dearer_driving,fast_transit --segment low_income
 ```
 
-The first compares `runs/dearer_driving` with `runs/base`, or with the run
-that `run --base` gave it, and the second with `runs/b2`. `--anyway` compares two runs of
-different households or seeds.
+| | |
+| --- | --- |
+| `compare dearer_driving` | with `runs/base`, or the run that `run --base` gave it |
+| `--base b2` | with `runs/b2`. `--base STUDY/base_000` is a study's own run of the project as it is |
+| `compare a,b,c` | [several runs](scenarios.md#several-scenarios-at-once) in one table, a column each |
+| `compare STUDY` | a [study](studies.md): its own runs of the project and of its scenarios, each result with its range |
+| `--segment low_income` | for a [segment](segments.md) of the project's `segments.yaml` |
+| `--models` | what every model chose too, of one run; several runs, a segment and a study have it anyway |
+| `--anyway` | also runs of different households or seeds |
+
+With several runs, the command exits with 1 when one of them can't be shown.
 
 Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: every summary, the
 trip matrix totals, vehicle distance and hours on the roads, and each run's time, peak memory and loop passes.
@@ -194,6 +206,21 @@ Households that either run skipped are left out of both. It loads no model; it e
 missing or did not finish, and when the runs are of different household samples or seeds (`--anyway` compares
 those too). A `note:` line names each other thing the runs were told differently, such as an option, a file edited
 between the two runs that the scenario does not change itself, or another version of choicegraph.
+
+## estimate
+
+```console
+$ choicegraph estimate modes my_project
+$ choicegraph estimate modes my_project --accept
+```
+
+Experimental. Fits the coefficients that `estimations/modes/estimation.yaml` names to what a survey's people chose
+([estimation](estimation.md)). It writes what each model computes on the survey's tables and a `report.md` to
+`runs/modes/estimation/`, and the new values as the scenario `modes_estimated`. `--accept` makes the values of the last fit the
+project's own, without fitting again. `--bundle-only` writes the data and fits nothing.
+
+It exits with 1 when the check finds a problem, a model has no chooser it can use or a fit does not settle.
+`choicegraph lint my_project --estimation modes` checks the estimation without data.
 
 ## list
 
@@ -419,7 +446,7 @@ and with `--verbose`, a run in one piece prints that table instead:
 | `-q`, `--quiet` | no row per step, only the start and the result |
 | `--no-compile` | do not compile the kernels the cache lacks before the steps start; they compile when a step first needs them. For tests and quick runs on small data. Not with `--from`, which never compiles ahead |
 
-The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `run.log` (what the run printed, every step of every block, and the traceback when it failed), the world, the choice log and each package's
+The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `run.log` (what the run printed, every step of every block, and the traceback when it failed), `progress.jsonl` (a JSON line as each step starts and ends, written while the run goes, for programs that follow it: `core/reporting/progress.py` lists the fields), the world, the choice log and each package's
 [summaries](models/summaries.md), in two folders by who reads them (a few folders are shown collapsed):
 
 ```{literalinclude} mtc_loop_output/run-folder.txt
@@ -657,17 +684,19 @@ that reads each first. Without `--out` the text goes to the terminal.
 
 ```console
 $ choicegraph schema examples/mtc_small --vscode
-wrote 8 schemas to examples/mtc_small/.choicegraph/schemas
+wrote 12 schemas to examples/mtc_small/.choicegraph/schemas
 set yaml.schemas in examples/mtc_small/.vscode/settings.json
 ```
 
 Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or
 `--out FOLDER`): `project.yaml`, `package.yaml`, `entities.yaml`,
-`summaries.yaml`, `constants.yaml`, `scenarios/*.yaml`, model specs, and an extension's `models.yaml`. With `--vscode` it also adds the files to VS Code's
+`summaries.yaml`, `constants.yaml`, `segments.yaml`, `scenarios/*.yaml`, `studies/*.yaml`, model specs, an extension's `models.yaml`, and for
+[estimation](estimation.md) `estimation.yaml` and `<spec>.parameters.yaml`. With `--vscode` it also adds the files to VS Code's
 `yaml.schemas` setting (for the YAML extension), keeping the settings already there;
 without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
 shapes as you type, completes key names, and shows each key's description on hover.
-Model specs are matched as any YAML under a `models/` folder.
+Model specs are matched as any YAML under a `models/` folder, but for the few files there that are no spec, such as
+`<spec>.parameters.yaml`.
 
 The schemas come from `choicegraph/schema.py`, which `lint` and the loaders check with too, so run
 the command again after upgrading choicegraph. A schema checks the shape of a file:

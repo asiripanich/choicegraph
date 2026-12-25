@@ -5,7 +5,7 @@ import pytest
 
 import choicegraph
 from choicegraph import coef_edit
-from choicegraph.engine import compile_model, load_coefficients
+from choicegraph.engine import _normalise_coefs, compile_model, load_coefficients
 from choicegraph.errors import SpecError
 from choicegraph.evaluator import Evaluator
 from choicegraph.spec import parse_spec
@@ -123,6 +123,37 @@ def test_a_row_of_several_keys_is_split_so_one_key_changes(tmp_path):
     assert rows["index"].to_list().index("high") < rows["index"].to_list().index("*")
     assert base.with_coefficients(added).parameter("asc", ("high", "train")) == 7.0
     assert base.with_coefficients(added).parameter("asc", ("low", "train")) == base.parameter("asc", ("low", "train"))
+
+
+def test_a_change_of_several_keys_is_one_row_over_the_rows_that_had_them():
+    table = _normalise_coefs(
+        pl.DataFrame({"name": ["a"] * 4, "index": ["low|mid", "high", "none", "*"], "value": [1.0, 2.0, 3.0, 4.0]})
+    )
+
+    def after(index: str) -> list[tuple]:
+        changes = pl.DataFrame({"name": ["a"], "index": [index], "value": [9.0]})
+        return coef_edit.override_table("m", table, {"a": (False, {1})}, [], changes).select("index", "value").rows()
+
+    assert after("mid | low") == [("low|mid", 9.0), ("high", 2.0), ("none", 3.0), ("*", 4.0)]  # as the file has it
+    assert after("mid|high") == [("mid|high", 9.0), ("low", 1.0), ("none", 3.0), ("*", 4.0)]
+    assert after("high|none") == [("low|mid", 1.0), ("high|none", 9.0), ("*", 4.0)]
+    both = pl.DataFrame({"name": ["a", "a"], "index": ["mid", "low|mid"], "value": [8.0, 9.0]})
+    with pytest.raises(SpecError, match=r"changed twice: a\[mid\]"):
+        coef_edit.override_table("m", table, {}, [], both)
+
+
+def test_a_lone_star_row_is_changed_as_the_file_has_it():
+    """It matches an index of any number of keys, also where the coefficient is read with two of them."""
+    table = _normalise_coefs(
+        pl.DataFrame(
+            {"name": ["a", "a", "b"], "index": ["*", "x/y", "*"], "value": [1.0, 2.0, None], "bus": [None, None, 3.0]}
+        )
+    )
+    reads: coef_edit.Reads = {"a": (False, {2}), "b": (True, {3})}
+    new = coef_edit.override_table("m", table, reads, ["bus"], {"a[*]": 5.0, "b[*/bus]": 6.0})
+    assert new.rows() == [("a", "*", 5.0, ""), ("a", "x/y", 2.0, ""), ("b", "*", 6.0, "bus")]
+    with pytest.raises(SpecError, match="a is read with 2 keys, not 1"):
+        coef_edit.override_table("m", table, reads, ["bus"], {"a[x]": 5.0})
 
 
 @pytest.mark.parametrize("changed", ["1", "1.0"])

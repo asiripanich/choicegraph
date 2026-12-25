@@ -1,0 +1,199 @@
+"""`choicegraph ui`: the model reader, the workspace the screens read, and the server's token and host checks."""
+
+import hashlib
+import json
+import re
+import threading
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+from choicegraph.errors import SpecError
+from choicegraph.ui import model as ui_model
+from choicegraph.ui.server import STATIC, App, serve
+from choicegraph.ui.workspace import Workspace
+from citydata import copy_city
+
+
+@pytest.fixture(scope="module")
+def city(tmp_path_factory):
+    return copy_city(tmp_path_factory.mktemp("ui") / "city")
+
+
+@pytest.fixture(scope="module")
+def ws(city):
+    return Workspace(city)
+
+
+def kinds(text):
+    return [(t.kind, t.text) for t in ui_model.tokens(text) if t.kind != "space"]
+
+
+def test_tokens_tell_coefficients_constants_data_and_functions_apart():
+    got = kinds("p.b_cost[alt] * clip(od.DIST - 1, 0, c.cap) + where(x, 'a', 2.5e-3)")
+    assert got == [
+        ("coefficient", "p.b_cost"), ("op", "["), ("keyword", "alt"), ("op", "]"), ("op", "*"),
+        ("function", "clip"), ("op", "("), ("data", "od.DIST"), ("op", "-"), ("number", "1"), ("op", ","),
+        ("number", "0"), ("op", ","), ("constant", "c.cap"), ("op", ")"), ("op", "+"), ("function", "where"),
+        ("op", "("), ("name", "x"), ("op", ","), ("text", "'a'"), ("op", ","), ("number", "2.5e-3"), ("op", ")"),
+    ]  # fmt: skip
+    assert [t.name for t in ui_model.tokens("p.asc[alt] * c.k") if t.name] == ["asc", "k"]
+
+
+def test_a_term_runs_from_its_item_to_the_next_without_the_comments_between(city):
+    spec = city / "packages" / "travel" / "models" / "tour_mode.yaml"
+    view = ui_model.read_model(spec, lambda name: spec.parent / name, "tour_mode.yaml")
+    lines = spec.read_text().splitlines()
+    first, second = view.terms[0], view.terms[1]
+    assert lines[first.lines[0] - 1].strip() == "- p.asc[income_group, alt]" and first.lines[0] == first.lines[1]
+    assert (
+        lines[second.lines[0] - 1].strip() == "- >-" and second.lines[1] == second.lines[0] + 2
+    )  # a >- block is one term
+    assert second.text.startswith("p.b_cost * (cost + p.wtp_auto_time") and "\n" not in second.text
+    assert second.coefficients == ["b_cost", "wtp_auto_time", "wtp_ivt", "wtp_wait", "wtp_xfer"]
+
+
+def test_rows_know_the_terms_that_use_them_and_terms_know_their_missing_rows(tmp_path):
+    (tmp_path / "m.csv").write_text(
+        "name,index,value,a,b,note\n# a comment\nasc,,,,1.0,\nb_x,,-0.5,,,per x\nunused,,1,,,\n"
+    )
+    (tmp_path / "m.yaml").write_text(
+        "model: m\nunit: persons\ncoefficients: m.csv\nalternatives: [a, b]\nutilities:\n"
+        "  - p.asc[alt]\n  - p.b_x * chooser.x\n  - p.b_y * chooser.y\n"
+    )
+    view = ui_model.read_model(tmp_path / "m.yaml", lambda name: tmp_path / name, "m.yaml")
+    rows = {r.key: r for r in view.rows}
+    assert view.columns == ["value", "a", "b"] and list(rows) == ["asc", "b_x", "unused"]
+    assert rows["asc"].used_by == [0] and rows["b_x"].used_by == [1] and rows["unused"].used_by == []
+    assert (
+        rows["asc"].line == 3
+        and rows["b_x"].note == "per x"
+        and rows["asc"].values == {"value": "", "a": "", "b": "1.0"}
+    )
+    assert view.terms[2].missing == ["b_y"] and not view.terms[0].missing
+
+
+def test_the_run_order_is_lints_plan(ws):
+    from choicegraph.core.lint.graph import describe
+
+    got = ws.steps()
+    plan = describe(ws.root).plan
+    assert [s["position"] for s in got["steps"]] == list(range(len(plan)))
+    assert [s["label"] for s in got["steps"]] == ["make_tours", "tour_mode", "accessibility"]
+    assert [s["kind"] for s in got["steps"]] == ["own code", "model", "own code"]
+
+
+def test_a_model_step_has_its_spec_coefficients_and_who_reads_it(ws):
+    step = ws.step("travel.tour_mode")
+    assert step["error"] is None and step["kind"] == "model" and step["problems"] == []
+    model = step["model"]
+    assert model["file"] == "packages/travel/models/tour_mode.yaml" and model["owned"]
+    assert model["coefficients_shown"] == "packages/travel/models/tour_mode.csv"
+    assert {r["name"] for r in model["rows"]} >= {"asc", "b_cost"}
+    assert any(d["step"] == "travel.make_tours" for d in step["reads_from"])
+    assert ws.step("travel.nothing")["error"] == "the run has no step travel.nothing"
+
+
+def test_a_problem_shows_at_the_step_it_is_about_and_no_other(tmp_path):
+    root = copy_city(tmp_path / "city")
+    spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
+    spec.write_text(spec.read_text().replace("p.asc[income_group, alt]", "p.asc[income_group, alt] + make_tours"))
+    ws = Workspace(root)
+    assert {s["label"]: bool(s["problems"]) for s in ws.steps()["steps"]} == {
+        "make_tours": False, "tour_mode": True, "accessibility": False,
+    }  # fmt: skip
+    assert all("tour_mode.yaml" in p for p in ws.step("travel.tour_mode")["problems"])
+
+
+def test_the_projects_problems_name_their_step_and_the_file_without_its_folder(tmp_path):
+    root = copy_city(tmp_path / "city")
+    spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
+    spec.write_text(spec.read_text().replace("p.b_pass * transit_pass", "p.b_pass * transit_past"))
+    ws = Workspace(root)
+    (problem,) = ws.project()["problems"]
+    assert problem["steps"] == ["travel.tour_mode"] and problem["text"] == ws.step("travel.tour_mode")["problems"][0]
+    assert "(packages/travel/models/tour_mode.yaml" in problem["text"] and str(root) not in problem["text"]
+
+
+@pytest.mark.slow  # reads the whole MTC starter
+def test_a_problem_of_a_spec_that_several_steps_read_is_listed_once_at_the_steps_whose_spec_it_is(tmp_path):
+    (tmp_path / "project.yaml").write_text("name: kid\nextends: activitysim/mtc\n")
+    ws = Workspace(tmp_path)
+    modes = ["activitysim.tour_mode_choice", "activitysim.atwork_subtour_mode_choice"]
+    row = next(r for r in ws.step(modes[0])["model"]["rows"] if r["key"] == "mu/SHAREDRIDE2")
+    ws.edit(
+        modes[0], None, "set_cells",
+        {"cells": [{"line": row["line"], "expect": row["key"], "column": "value", "value": "0.9"}]},
+    )  # fmt: skip
+    (problem,) = ws.project()["problems"]
+    assert problem["steps"] == modes and "SHAREDRIDE2" in problem["text"] and str(tmp_path) not in problem["text"]
+    assert [s["id"] for s in ws.steps()["steps"] if s["problems"]] == modes
+    reader = ws.step("activitysim.workplace_location")  # it takes a logsum from that spec
+    assert reader["problems"] == [] and reader["reads_unfit"] == modes
+
+
+def test_an_edit_to_a_file_is_read_on_the_next_request(tmp_path):
+    root = copy_city(tmp_path / "city")
+    ws = Workspace(root)
+    assert len(ws.step("travel.tour_mode")["model"]["terms"]) == 6
+    before = ws.signature()
+    spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
+    spec.write_text(spec.read_text().replace("  - p.b_bike_dist[alt] * od.dist\n", ""))
+    assert ws.signature() != before
+    assert len(ws.step("travel.tour_mode")["model"]["terms"]) == 5
+
+
+@pytest.fixture(scope="module")
+def app(ws):
+    server = App(ws, 0, token="t0ken")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+def get(app, path, token=True, host=None):
+    req = urllib.request.Request(f"http://127.0.0.1:{app.port}{path}")
+    if token:
+        req.add_header("X-Token", app.token)
+    if host:
+        req.add_header("Host", host)
+    try:
+        with urllib.request.urlopen(req) as res:
+            return res.status, res.read()
+    except urllib.error.HTTPError as err:
+        return err.code, err.read()
+
+
+def test_the_page_and_the_api_need_the_token(app):
+    assert get(app, "/")[0] == 403
+    status, body = get(app, f"/?token={app.token}")
+    assert status == 200 and b"/static/app.js" in body
+    assert get(app, "/api/steps", token=False)[0] == 403
+    status, body = get(app, "/api/steps")
+    assert status == 200 and [s["label"] for s in json.loads(body)["steps"]][1] == "tour_mode"
+
+
+def test_another_host_name_and_paths_outside_static_are_refused(app):
+    assert get(app, "/api/steps", host="evil.example:80")[0] == 403  # a name that points here
+    assert get(app, "/static/../server.py")[0] == 404
+    assert get(app, "/static/app.js")[0] == 200
+
+
+def test_the_vendored_library_is_the_one_its_readme_names():
+    readme = (STATIC / "vendor" / "README.md").read_text()
+    want = re.search(r"SHA-256 `([0-9a-f]{64})`", readme).group(1)
+    assert hashlib.sha256((STATIC / "vendor" / "preact-htm.js").read_bytes()).hexdigest() == want
+
+
+def test_the_page_imports_only_files_that_ship():
+    for js in Path(STATIC).glob("*.js"):
+        for ref in re.findall(r'from "(\./[^"]+)"', js.read_text()):
+            assert (STATIC / ref).exists(), f"{js.name} imports {ref}"
+
+
+def test_a_port_that_is_taken_is_a_plain_message(ws, app):
+    with pytest.raises(SpecError, match="leave --port out for a free one"):
+        serve(ws.root, port=app.server_address[1], open_browser=False)

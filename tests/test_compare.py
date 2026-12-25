@@ -187,14 +187,15 @@ def test_compare_stops_when_the_runs_are_of_different_people(city, capsys):
     meta.write_text(json.dumps({**was, "sample_rates": {"households": 0.2}}))
     with pytest.raises(SpecError, match="base ran all households and short_walks 20% of households, .*--anyway"):
         compare(scen, base)
-    meta.write_text(json.dumps({**was, "seed": 7, "options": {**was["options"], "households": 60}}))
+    meta.write_text(json.dumps({**was, "seed": 7, "options": {**was["options"], "households": 60, "sample": 9}}))
     assert main(["compare", "short_walks", str(city)]) == 2
     capsys.readouterr()
     assert main(["compare", "short_walks", str(city), "--anyway"]) == 0
     out = capsys.readouterr().out
     assert "note: base ran with seed 42 and short_walks with seed 7" in out
     assert "note: option households: base 30, short_walks 60" in out
-    assert len(json.loads((scen / "compare" / "compare.json").read_text())["told_differently"]) == 2
+    assert "note: option sample: base has none, short_walks 9" in out
+    assert len(json.loads((scen / "compare" / "compare.json").read_text())["told_differently"]) == 3
 
 
 def test_compare_names_what_was_edited_between_the_two_runs(city, capsys):
@@ -205,6 +206,16 @@ def test_compare_names_what_was_edited_between_the_two_runs(city, capsys):
     assert main(["run", str(city), "--scenario", "short_walks", *OPT]) == 0
     base, scen = city / "runs" / "base", city / "runs" / "short_walks"
     assert compare(scen, base).told == []
+    # nor of another step that reads the logsum of tour_mode, and its coefficients with it
+    kept = {run: (run / "run.json").read_text() for run in (base, scen)}
+    for run, text in kept.items():
+        meta = json.loads(text)
+        reads = meta["state"]["reads"]
+        reads["travel.make_tours"].update({f: d for f, d in reads["travel.tour_mode"].items() if f.endswith(".csv")})
+        (run / "run.json").write_text(json.dumps(meta))
+    assert compare(scen, base).told == []
+    for run, text in kept.items():
+        (run / "run.json").write_text(text)
     project, steps = city / "project.yaml", city / "packages" / "travel" / "steps.py"
     project.write_text(project.read_text() + "method: monte_carlo\n")
     steps.write_text(steps.read_text() + "\n# edited\n")

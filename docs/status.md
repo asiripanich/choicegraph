@@ -66,6 +66,16 @@ run side by side on one machine when they fit in memory. The whole region with t
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
 
+## Experimental
+
+- **Browser app.** [`choicegraph ui`](ui.md) reads and edits models, settings and the run order, starts and follows
+  runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). Tried in
+  Chromium only.
+- **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
+  to a survey, with their nest scales and size terms, and destinations over every zone or a sample. Models in
+  rounds are not fitted yet. It is checked on ActivitySim's [example survey](examples.md#mtc_estimation), which a model
+  run made; no real survey has been fitted.
+
 ## Not yet
 
 - **The rest of the ActivitySim import.**

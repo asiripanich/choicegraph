@@ -15,6 +15,7 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/packages.md`: every key of `project.yaml`, `extends:`, changing one step or a few coefficients, what a run keeps, `package.yaml` and step files.
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
 - `reference/scenarios.md`: write a scenario, run it with several seeds, compare it with the base, warm starts.
+- `reference/segments.md`: name a part of the population, and compare runs for it.
 - `reference/studies.md`: how sure a result is: run the project many times with uncertain numbers drawn.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
@@ -113,7 +114,8 @@ says to delete it.
   resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole.
 - **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a
   project that extends another overrides one value by listing it alone. A
-  coefficient is an estimated value; a constant is not.
+  coefficient is an estimated value; a constant is not. `choicegraph estimate NAME` fits coefficients to a survey
+  (experimental): `estimations/NAME/estimation.yaml` names the survey project and the models.
 - **Options** of the project's own are `options:` of `project.yaml`, each changed for one run with `--option name=value`
   (repeat the flag). They fill `{name}` in `inputs:` and reach a `data:` function.
 
@@ -138,7 +140,10 @@ also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
    to report a change.
 3. `choicegraph compare NAME` prints the change of every total and summary, and with 3 seeds or more its 95% range.
    **A line marked `?` may be chance: never report it as an effect of the scenario.** The tables are in
-   `runs/NAME/compare/`. It stops when the two runs are of different households or seeds.
+   `runs/NAME/compare/`. It stops when the two runs are of different households or seeds. `--models` adds what every model
+   chose, and `choicegraph compare A,B,C` puts several scenarios side by side.
+4. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add
+   `--segment low_income`: no run is made again (`reference/segments.md`).
 
 A scenario's loop and shadow prices start from those of `runs/base` when that run matches, and the run says so;
 `--base RUN` names another base run, which `compare` then uses too, and `--cold` starts afresh.

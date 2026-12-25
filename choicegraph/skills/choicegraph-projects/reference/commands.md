@@ -8,20 +8,23 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,lint,config,list,compare,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
+                   {graph,ui,lint,estimate,config,list,compare,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,lint,config,list,compare,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,lint,estimate,config,list,compare,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
+    ui                  open the project in a local browser app: the run order, each model's
+                        utilities and coefficients
     lint                check declarations, models, links and measures without loading data
+    estimate            experimental: fit a model's coefficients to what a survey's people chose
     config              print what project.yaml resolves to, each value with the file it came from
                         (no run)
     list                list the project's saved runs: name, status, time, memory, households,
                         disk
-    compare             a scenario's run beside its base run: summaries, trips, roads, time and
+    compare             scenarios' runs beside their base run: summaries, trips, roads, time and
                         memory
     calibrate           move coefficients until summaries meet their targets: calibrate NAME reads
                         calibrations/NAME/calibration.yaml
@@ -73,12 +76,28 @@ options:
                         chooses from and writes
 ```
 
+### choicegraph ui
+
+```text
+usage: choicegraph ui [-h] [--port PORT] [--no-open] [--flow FLOW] [project]
+
+positional arguments:
+  project      project folder (default: the project this folder is in)
+
+options:
+  -h, --help   show this help message and exit
+  --port PORT  the port on 127.0.0.1 (default: a free one)
+  --no-open    print the address but do not open a browser
+  --flow FLOW  the flow of run: to show, by name (default: the first one in project.yaml)
+```
+
 ### choicegraph lint
 
 ```text
 usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME|FILE]
                         [--calibration NAME] [--option OPTION] [--sample N|PERCENT|IDS]
                         [--inputs-dir FOLDER] [--skims-dir FOLDER] [--blocks] [-v]
+                        [--estimation NAME]
                         [project]
 
 positional arguments:
@@ -109,6 +128,26 @@ options:
                         blocks start, which steps are put off, and what a run in blocks cannot do
   -v, --verbose         also list the files the project replaces and adds, what the kernels are
                         given from NumPy, and what the inputs must hold
+  --estimation NAME     check estimations/NAME/estimation.yaml and its survey project instead:
+                        that each model can be computed alone, that the survey's files hold what
+                        was observed, and which coefficients would be fitted
+```
+
+### choicegraph estimate
+
+```text
+usage: choicegraph estimate [-h] [--bundle-only | --accept] name [project]
+
+positional arguments:
+  name           the estimation: estimations/NAME/estimation.yaml
+  project        project folder (default: the project this folder is in)
+
+options:
+  -h, --help     show this help message and exit
+  --bundle-only  write what each model computes from the survey to runs/NAME/estimation/ and stop,
+                 with nothing fitted
+  --accept       make the values of the last fit the project's own: its rows go under
+                 coefficients: in project.yaml
 ```
 
 ### choicegraph config
@@ -151,18 +190,25 @@ options:
 ### choicegraph compare
 
 ```text
-usage: choicegraph compare [-h] [--base RUN] [--anyway] run [project]
+usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--models] [--anyway]
+                           run[,run...] [project]
 
 positional arguments:
-  run         the scenario's run: its folder or its name, such as dearer_driving
-  project     the project folder (default: the one this folder is in)
+  run[,run...]    the scenario's run: its folder or its name, such as dearer_driving; several are
+                  printed in one table, a column each
+  project         the project folder (default: the one this folder is in)
 
 options:
-  -h, --help  show this help message and exit
-  --base RUN  the run to compare it with (default: the one that run --base gave, else the run of
-              its flow without a scenario, base)
-  --anyway    compare runs of different households or seeds too; much of the change is then the
-              sample or the random draws
+  -h, --help      show this help message and exit
+  --base RUN      the run to compare it with (default: the one that run --base gave, else the run
+                  of its flow without a scenario, base)
+  --segment NAME  compare a part of the population: a segment of the project's segments.yaml, such
+                  as low_income; the tables have every model's choices too, and go to
+                  runs/NAME/compare/SEGMENT
+  --models        of one run, what every model chose too, as for several: the shares of its
+                  alternatives, or of its bins of distance and time
+  --anyway        compare runs of different households or seeds too; much of the change is then
+                  the sample or the random draws
 ```
 
 ### choicegraph calibrate
