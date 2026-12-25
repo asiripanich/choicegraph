@@ -59,4 +59,4 @@ def test_input_files_and_a_skim_store_that_are_not_there_are_notes(tmp_path):
     assert "inputs: not there, so their columns were not checked: inputs/persons.csv (persons)" in g.notes
     assert "skims: there is no skim store at inputs/skims yet, so skim names were not checked" in g.notes
     elsewhere = describe(city, options={"inputs_dir": str(tmp_path)})  # the run's own options say where to look
-    assert any(f"{tmp_path}/households.csv (households)" in n for n in elsewhere.notes)
+    assert any(f"{tmp_path / 'households.csv'} (households)" in n for n in elsewhere.notes)

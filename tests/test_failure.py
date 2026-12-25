@@ -43,8 +43,11 @@ def test_an_error_in_the_projects_own_step_names_the_step_the_file_and_the_line(
     assert main(["run", str(city), *OPT]) == 1
     said = capsys.readouterr().err.splitlines()
     assert re.fullmatch(r"FAILED in step \d+ of \d+: travel.accessibility", said[0])
-    file = os.path.join("packages", "travel", "steps.py")
-    assert said[1:4] == [f"  {file}, line {n}, in accessibility", '    {}["zone"]', "  KeyError: 'zone'"]
+    assert said[1:4] == [
+        f"  packages/travel/steps.py, line {n}, in accessibility",
+        '    {}["zone"]',
+        "  KeyError: 'zone'",
+    ]
     base = city / "runs" / "base"
     assert said[4:] == [f"full traceback: {base / 'run.log'}"]  # and not on the console
     assert "Traceback" in (base / "run.log").read_text()
