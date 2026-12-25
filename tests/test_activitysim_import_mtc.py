@@ -257,6 +257,10 @@ def test_mwcog_imports_whole_and_lints_clean(tmp_path, capsys):
     assert _ties_of_two_values(tmp_path / "mwcog") == []
     cli(["lint", str(tmp_path / "mwcog")])
     assert "no problems" in capsys.readouterr().out
+    # its tour mode choice has a cost coefficient beside the time's; its trip mode choice multiplies cost by the time's
+    said = yaml.safe_load((tmp_path / "mwcog/packages/activitysim/words.yaml").read_text())["terms"]
+    assert said["tour_mode_choice.coef_ivt"] == "Travel time" and said["tour_mode_choice.coef_ivt_2"] == "Travel time 2"
+    assert not [name for name in said if not name.startswith("tour_mode_choice.")]
 
 
 def test_mwcog_does_not_ask_the_input_file_for_columns_a_python_hook_makes(tmp_path):

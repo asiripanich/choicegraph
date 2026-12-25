@@ -1,0 +1,11 @@
+"""What each model and each summary of a run shows as a table, for everyone or under any filter.
+
+    panels.py    what is shown: a table for every model that chooses, and every summary of the project
+    levels.py    whom a filter reaches: a household's persons, tours and trips, and never the other way
+    index.py     a run's rows, ready to be counted under any filter; arrays.py keeps them in the run's folder
+    kept.py      the tables that a run leaves when it keeps no rows, for everyone and for each saved segment
+
+The numbers are those of core.tables.summaries. How index.py gets them fast: source.py and columns.py read a run's columns,
+coded.py makes a code for each row of a panel, and counting.py (with kernel.py) adds them up. offered.py and meaning.py say what a filter
+can be on, and what the codes stand for. core.dashboard puts many runs beside a base with these.
+"""

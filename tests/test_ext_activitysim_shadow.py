@@ -2,6 +2,8 @@
 methods) on a tiny project: 1000 workers in two segments, five zones, and a pull
 toward zone 5 that the targets don't share."""
 
+import re
+
 import numpy as np
 import polars as pl
 import pytest
@@ -75,11 +77,21 @@ def test_ctramp_term_is_the_size_factor():
         ("", "{keep: {reach: mode}}", "not one of the spec's logsums"),
         ("method: ctramp, damping: 2", None, "damping"),
         ("method: ctramp, scale_targets: 2", None, "scale_targets"),
+        ("method: simulation, max_iterations: banana", None, "max_iterations: expected a number"),
+        ("method: ctramp, max_iterations: 2.5", None, "max_iterations is a whole number"),
+        ("method: ctramp, max_iterations_saved: -1", None, "max_iterations_saved is a whole number"),
+        ("method: simulation, fail_threshold: few", None, "fail_threshold: expected a number"),
+        ("method: ctramp, fail_threshold: -1", None, "fail_threshold is a number, 0 or more, not -1"),
+        ("method: expected, damping: some", None, "damping: expected a number"),
+        ("method: expected, max_iterations: banana", None, "max_iterations: expected a number"),
+        ("", "{keep: mode}", "keep: says which of the spec's logsums"),
     ],
 )
 def test_option_errors(tmp_path, solve, with_, msg):
+    project = make(tmp_path, solve, with_)
     with pytest.raises(SpecError, match=msg):
-        choicegraph.open(make(tmp_path, solve, with_)).simulate()
+        choicegraph.open(project).simulate()
+    assert any(re.search(msg, p) for p in describe(project).problems)  # lint says so before the run
 
 
 MODE = """

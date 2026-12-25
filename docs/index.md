@@ -20,6 +20,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
 | see a demand and supply loop on the whole Bay Area | [Run the MTC loop example](mtc-loop.md) |
 | change a model | [Writing a model](models/index.md) |
+| read and edit a project in the browser (experimental) | [The browser app](ui.md) |
 | fit coefficients to observed targets | [Calibration](calibration.md) |
 | run a big region, or many scenarios | [Workers, memory and chunks](workers-memory-chunks.md), [Scenarios](scenarios.md) |
 | know why someone chose what they chose | [Explain a choice](explain.md) |
@@ -160,6 +161,7 @@ examples
 import-activitysim
 models/index
 estimation
+ui
 ```
 
 ```{toctree}
@@ -170,6 +172,7 @@ concepts/packages
 models/inputs
 explain
 scenarios
+segments
 calibration
 studies
 models/loops

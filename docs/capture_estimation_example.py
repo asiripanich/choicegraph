@@ -105,12 +105,12 @@ def _chart(same: Pairs, sampled: Pairs) -> str:
         + ". ".join(said)
     )
     head = f'<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 {height}" role="img" aria-label="{escape(label)}">'
-    print(label, f"; left out as they move with one that ran away: {apart['coefficient'].to_list()}", sep="")
+    print(label, f"; left out as only sums of them count: {apart['coefficient'].to_list()}", sep="")
     return "\n".join([head, *body, "</svg>"]) + "\n"
 
 
 def _apart(same: Pairs) -> Pairs:
-    """The coefficients of a number of cars for which a published one ran away, where the two do not agree: they move with it."""
+    """The coefficients of which only sums count, which the two tools split differently (the example's README)."""
     far = (pl.col("value") - pl.col("published")).abs() > pl.col("standard_error") / 10
     return same.filter(far)
 

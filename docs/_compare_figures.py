@@ -1,0 +1,126 @@
+"""The pictures of docs/scenarios.md and docs/segments.md, drawn from what `choicegraph compare` printed (docs/compare_output/), so
+that a picture and the table beside it have the same numbers. docs/_showcase.py calls `draw`."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from _svg import WIDE, bar, figure, rule, svg, text  # beside this file
+
+NESTS = ("AUTO", "NONMOTORIZED", "TRANSIT", "RIDEHAIL")
+
+
+def draw(printed: Path, out: Path) -> None:
+    """Every picture, from the folder of the printed tables into the folder a page takes them from."""
+    everyone, segment = (_Table(printed / f"{name}.txt", "trip_mode_choice") for name in ("runs", "segment"))
+    figure(out, "compare-runs", _runs(everyone))
+    figure(out, "compare-segment", _segment(everyone, segment))
+    figure(out, "compare-seeds", _seeds(_Table(printed / "seeds.txt", "tour_mode_choice")))
+
+
+class _Table:
+    """One model's table of a printed comparison: the cells of each row, by its name, under the names of the columns."""
+
+    def __init__(self, file: Path, model: str):
+        lines = file.read_text().splitlines()
+        heads = next(line for line in lines[2:] if line.startswith("   ") and "base" in line)
+        self.columns = re.split(r"\s{2,}", heads.strip())
+        at = next(i for i, line in enumerate(lines) if line.startswith(f"{model} ("))
+        rows = [re.split(r"\s{2,}", line.strip()) for line in lines[at + 1 : lines.index("", at)]]
+        self.rows = {row[0]: dict(zip(self.columns, row[1:])) for row in rows}
+        self.unsure = {row[0] for row in rows if row[-1].endswith("?")}
+
+    def points(self, row: str, column: str) -> float:
+        return float(self.rows[row][column].removesuffix(" pts"))
+
+
+def _swatches(x: float, y: float, names: list[tuple[str, str]]) -> list[str]:
+    """What each colour is: (class, name)."""
+    body = []
+    for style, name in names:
+        body += [f'<rect class="{style}" x="{x}" y="{y - 10}" width="12" height="12" rx="2"/>', text(x + 18, y, name)]
+        x += 34 + 7.2 * len(name)
+    return body
+
+
+def _bars(title: str, names: list[tuple[str, str]], values: dict[str, list[float]], label: str) -> str:
+    """Bars to both sides of zero, a group for each nest and a colour for each name."""
+    left, middle, top, thick = 130, 400.0, 66, 16
+    scale = 290 / max(abs(v) for row in values.values() for v in row)
+    body = [text(0, 16, title, "cg-title"), *_swatches(0, 42, names)]
+    y = float(top)
+    for row, each in values.items():
+        body.append(text(0, y + thick * len(each) / 2 + 4, row))
+        for (style, _), v in zip(names, each):
+            body += [
+                bar(middle, middle + v * scale, y, style, thick - 3),
+                text(
+                    middle + v * scale + (7 if v >= 0 else -7),
+                    y + 11,
+                    _points(v),
+                    "cg-value",
+                    "start" if v >= 0 else "end",
+                ),
+            ]
+            y += thick
+        y += 12
+        body.append(rule(left, y - 7, WIDE, y - 7))
+    body.append(rule(middle, top - 6, middle, y - 7, "cg-axis"))
+    body.append(text(middle, y + 10, "points of the share of trips, beside the base", "cg-tick", "middle"))
+    return svg(y + 16, label, body)
+
+
+def _points(v: float) -> str:
+    return "0" if v == 0 else f"{v:+.1f}".replace("-", "−") if abs(v) >= 0.05 else f"{v:+.2f}".replace("-", "−")
+
+
+def _runs(table: _Table) -> str:
+    runs = table.columns[1:]
+    values = {row: [table.points(row, run) for run in runs] for row in NESTS}
+    said = "; ".join(f"{row}: " + ", ".join(f"{r} {_points(v)}" for r, v in zip(runs, values[row])) for row in values)
+    names = [(f"cg-f{i}", run) for i, run in enumerate(runs, 1)]
+    title = "Three scenarios, and where each one moves the trips"
+    return _bars(title, names, values, f"The change of each mode's share of trips, in points. {said}")
+
+
+def _segment(everyone: _Table, segment: _Table) -> str:
+    run = "free_transit"
+    values = {row: [t.points(row, run) for t in (everyone, segment)] for row in NESTS}
+    said = "; ".join(
+        f"{row}: {_points(a)} for everyone, {_points(b)} for the segment" for row, (a, b) in values.items()
+    )
+    names = [("cg-bar-all", "everyone"), ("cg-f3", "low_income_east_bay")]
+    title = "Free transit moves poorer households of the East Bay more than the average one"
+    return _bars(title, names, values, f"The change of each mode's share of trips with free transit, in points. {said}")
+
+
+def _seeds(table: _Table) -> str:
+    """The change of each nest with its range over the seeds: filled where the range leaves out zero, else hollow."""
+    left, right, top, row = 150, WIDE - 190, 62, 34
+    ranges = {}
+    for name in NESTS:
+        low, high = re.findall(r"[+-]?\d+\.\d+", table.rows[name]["range"])
+        ranges[name] = (float(low), table.points(name, "change"), float(high))
+    most = max(abs(v) for each in ranges.values() for v in each) * 1.08
+    x = lambda v: left + (right - left) * (v + most) / (2 * most)
+    bottom = top + len(ranges) * row
+    body = [
+        text(0, 16, "Four seeds: which changes could be chance?", "cg-title"),
+        rule(x(0), top - 12, x(0), bottom - 6, "cg-axis"),
+        text(x(0), top - 18, "no change", "cg-tick", "middle"),
+    ]
+    for i, (name, (low, change, high)) in enumerate(ranges.items()):
+        y, hollow = top + i * row + 10, name in table.unsure
+        body += [
+            text(0, y + 4, name),
+            f'<path class="cg-line cg-s1" d="M{x(low):.1f},{y} L{x(high):.1f},{y}"/>',
+            f'<circle class="{"cg-hollow" if hollow else "cg-s1"}" cx="{x(change):.1f}" cy="{y}" r="6"/>',
+            text(right + 24, y + 4, "may be chance  ?" if hollow else "clear", "cg-label" if hollow else "cg-value"),
+        ]
+    body.append(text((left + right) / 2, bottom + 12, "points of the share of tours", "cg-tick", "middle"))
+    said = "; ".join(
+        f"{name} {_points(c)}, from {_points(a)} to {_points(b)}{', may be chance' if name in table.unsure else ''}"
+        for name, (a, c, b) in ranges.items()
+    )
+    return svg(bottom + 18, f"The change of each mode's share of tours with its range over four seeds. {said}", body)

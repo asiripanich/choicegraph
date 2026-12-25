@@ -23,6 +23,7 @@ from ..choices.choice import ChoiceSummary
 from ..packages.decl import HOUSEHOLDS
 from ..packages.depends import node_id
 from ..packages.phases import BLOCKS, ONCE
+from ..panels import kept
 from ..project import Project
 from ..saved.resume import Made
 from ..steps.team import Carried, Team
@@ -162,7 +163,7 @@ class Block:
     keep_log: bool = False  # its log goes on from the save's, for steps that read the choices made before
     # the saves of the phases before the one it goes on from, whose choices neither log has (a table's logsum column reads them)
     earlier: tuple[list[Path], ...] = ()
-    sums: bool = True  # leave its share of the summaries that the combine phase adds up
+    sums: bool = True  # leave its share of the summaries, and of the dashboard's tables, that the combine phase adds up
 
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
         where = block_saves(job.base, size)[rank]
@@ -174,5 +175,7 @@ class Block:
         project._run_to(len(project.plan) if self.stop is None else self.stop, loops=False)
         if self.sums:
             write_sums(project, where)
+            if job.segments is not None:
+                kept.write_part(project, job.segments, where)
         project.save(where, final=False)
         return _result(project, logged)

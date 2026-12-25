@@ -12,15 +12,18 @@ Every run is `choicegraph run` with a scenario file of its own (core.settings.dr
 the same luck, and differ by what was drawn. The draws of a study with N runs are the first N of those with more, so
 `--runs` adds runs to the ones there.
 
-runs/NAME/ keeps the runs that finished (core.saved.study_runs), and the command given again makes the others. Runs of two
-different projects never mix: it carries on only while the kept runs are what the study and the project say now
+runs/NAME/ keeps the runs that finished (core.saved.study_runs), and the command given again makes the others. Runs of
+two different projects never mix: it carries on only while the kept runs are what the study and the project say now
 (`_changed`), and a run that read another file than base_000, as the project was edited meanwhile, stops the study
-(`_use`). One command at a time writes a study (`_alone`); the runs that a killed one left behind end first (`_going`).
+(`_use`). segments.yaml may change: what a run left for a segment is found by its filters (core.dashboard.studies), so
+the runs that lack one are counted and said, and stay. One command at a time writes a study (`_alone`); the runs that a
+killed one left behind end first (`_going`).
 """
 
 from __future__ import annotations
 
 import contextlib
+import shutil
 import sys
 import time
 from collections.abc import Callable, Iterator
@@ -30,22 +33,27 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ..errors import SpecError
+from ..errors import DataError, SpecError
 from ..machine import interrupt
 from ..machine.locks import lock_file
 from . import side_by_side, study_results
 from .compare import edited_since
+from .dashboard.opened import opened
+from .dashboard.studies import FOLDER as PANELS, segments_of
 from .launch import NotRun, option_pairs
+from .panels.kept import filters_of
 from .saved import runs, study_runs
 from .saved.results import Results
-from .settings import scenarios, studies
+from .saved.study_ranges import Found, Grid, beside, changes, numbers, ranges
+from .saved.study_runs import FIRST
+from .settings import scenarios, segments, studies
 from .settings.options import STATE_OPTION
 from .settings.project_decl import ProjectDecl
 from .settings.ranges import Value
 from .settings.studies import BASE
 from .status import status
-from .study_plan import FIRST, Plan, Planned, folder_of
-from .study_results import Found, Grid, beside, changes, numbers, ranges
+from .study_plan import Plan, Planned, folder_of
+from .world.layout import Layout
 
 FAILED_FIRST = 3  # when this many drawn runs end and none ever finished, the others would fail too
 SAID_EVERY = 30.0  # seconds between two lines that say how far the study is
@@ -60,7 +68,7 @@ def run_study(args) -> int:
     for line in plan.lines():
         print(line, flush=True)
     if args.plan:
-        for note in plan.lint():
+        for note in [*plan.lint(), *_without_segments(plan, _kept(plan, args.again))]:
             print(f"note: {note}")
         if any(plan.skims[s] is None and c.skims for s, c in plan.changes.items()):
             print("note: the skim store is not made yet, so the names under skims: are not checked; the study makes it")
@@ -80,6 +88,8 @@ def _go(plan: Plan, args) -> int:
     kept = _kept(plan, args.again)
     if kept is not None and kept["keep"] != plan.study.keep:
         print(f"note: the runs that are there were made with keep: {kept['keep']}, and stay as they are", flush=True)
+    for note in _without_segments(plan, kept):
+        print(f"note: {note}", flush=True)
     if len(_finished(plan, kept)) < len(plan.runs):
         for note in plan.lint():
             print(f"note: {note}")
@@ -92,6 +102,7 @@ def _go(plan: Plan, args) -> int:
             ended = _make(plan, record, args)
         finally:
             with contextlib.suppress(OSError):
+                record.meta["segments"] = segments_of(plan.folder, record.meta)
                 record.end(ended)
             _settle(plan, record)
         kept = record.meta
@@ -211,6 +222,24 @@ def _finished(plan: Plan, kept: dict | None, same: bool = True) -> list[Planned]
             continue
         if study_runs.has_numbers(study_runs.run_folder(plan.folder, run.name)):
             out.append(run)
+    return out
+
+
+def _without_segments(plan: Plan, kept: dict | None) -> list[str]:
+    """The segments that runs which are there have no tables for, as these ended before the segment was saved or changed.
+    That makes no other result of theirs wrong, so it is said and the study goes on."""
+    if kept is None:
+        return []
+    folders = [study_runs.run_folder(plan.folder, name) for name in study_runs.finished(kept)]
+    ended = [filters_of(f).values() for f in folders if not Layout(f).world.is_dir()]  # one that keeps its rows has any
+    out = []
+    for name, segment in plan.segments.items():
+        lack = sum(not any(segments.same(filters, segment.filters) for filters in of) for of in ended)
+        if lack:
+            out.append(
+                f"{lack} of the {len(ended)} drawn runs that are there have no tables for the segment {name}, which was "
+                "saved or changed since; --again makes them again"
+            )
     return out
 
 
@@ -341,6 +370,8 @@ def _make(plan: Plan, record: study_runs.Record, args) -> str:
             print(f"{len(there)} of {len(plan.runs)} runs are there already; {len(todo)} to go", flush=True)
         for run in plan.runs:
             run.write(plan.folder / study_runs.CHANGES)
+        _write_inputs(plan)
+        shutil.rmtree(plan.folder / PANELS, ignore_errors=True)  # of the runs that were there
         machine = side_by_side.machine_for([plan.decl], plan.given, args.memory, args.at_once)
         argv = _argv(plan, args)
         if todo and todo[0].name == FIRST:
@@ -352,6 +383,8 @@ def _make(plan: Plan, record: study_runs.Record, args) -> str:
             if one["status"] != "finished":
                 raise _Stop(f"{FIRST}, the project as it is, failed, so the study stops here")
             print(f"{FIRST}: finished in {_time(one['seconds'])}, {one['peak_gb'] or 0:.1f} GB", flush=True)
+        if todo:
+            _try_segments(plan)
         peaks = [run.get("peak_gb") or 0 for run in record.meta["runs"].values()]
         machine.estimate_gb = max(peaks) or machine.estimate_gb
         failed = {name for name, run in record.meta["runs"].items() if run["status"] == "failed"}
@@ -365,6 +398,23 @@ def _make(plan: Plan, record: study_runs.Record, args) -> str:
         print(f"\nstopped; {done} of {len(plan.runs)} runs are kept, and {_carries_on(args)} carries on from them")
         raise
     return "failed" if any(run["status"] == "failed" for run in record.meta["runs"].values()) else "finished"
+
+
+def _try_segments(plan: Plan) -> None:
+    """Stop at a segment whose filters do not work on the rows of the project's own run, as a word for a column of
+    numbers: every drawn run would end without its tables."""
+    if not plan.segments or plan.study.keep == studies.RUNS:
+        return
+    index = opened(study_runs.run_folder(plan.folder, FIRST))
+    for name, segment in plan.segments.items():
+        try:
+            index.masks(segment.filters)
+        except (SpecError, DataError, pl.exceptions.PolarsError) as exc:
+            said = str(exc).splitlines()[0]
+            raise _Stop(
+                f"{segment.at}: {name}: {said}. No run could work out this segment, so the study stops here: put it right "
+                "and give the same command"
+            ) from None
 
 
 def _take_up(plan: Plan, record: study_runs.Record) -> None:
@@ -449,8 +499,7 @@ def results(plan: Plan, there: list[Planned]) -> dict[str, Found]:
         path = study_runs.run_folder(plan.folder, run.name) / study_runs.NUMBERS
         files.setdefault(run.scenario, {})[run.draw] = path
     each = {scenario: Grid.of(of) for scenario, of in files.items()}
-    base = plan.changes[BASE]
-    seen = [{i: base.seen(i, drawn) for i, drawn in draw.items()} for draw in plan.draws]
+    base, seen = plan.changes[BASE], _write_inputs(plan)
 
     def inputs(of: Grid) -> dict[str, np.ndarray]:
         return {i: np.asarray([seen[k - 1][i] for k in of.runs if k]) for i in plan.study.inputs}
@@ -471,7 +520,6 @@ def results(plan: Plan, there: list[Planned]) -> dict[str, Found]:
         "own": {i: _own(v) for i, v in own.items() if v is not None},
     }
     study_results.report(found, inputs(each[BASE]), about, plan.folder)
-    _write_inputs(plan, seen, own)
     every = [
         pl.scan_parquet(path).select(pl.lit(scenario).alias("scenario"), pl.lit(draw).alias("draw"), pl.all())
         for scenario, of in files.items()
@@ -485,15 +533,18 @@ def _own(value: object) -> float | str:
     return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else str(value)
 
 
-def _write_inputs(plan: Plan, seen: list[dict[str, Value]], own: dict[str, Value | None]) -> None:
+def _write_inputs(plan: Plan) -> list[dict[str, Value]]:
     """inputs.csv: what every input is in each draw, and in draw 0, the project as it is: 1 where the input is how many
-    times as large its numbers are."""
-    as_it_is = {
-        i: v if v is not None else 1.0 if r.percent else None
-        for (i, r), v in zip(plan.study.inputs.items(), own.values())
-    }
+    times as large its numbers are. Returns what each draw gave them, without draw 0."""
+    base = plan.changes[BASE]
+    seen = [{i: base.seen(i, drawn) for i, drawn in draw.items()} for draw in plan.draws]
+    as_it_is = {}
+    for i, r in plan.study.inputs.items():
+        own = base.own(i)
+        as_it_is[i] = own if own is not None else 1.0 if r.percent else None
     rows = [{"draw": 0, **as_it_is}, *({"draw": k, **draw} for k, draw in enumerate(seen, 1))]
     pl.DataFrame(rows, infer_schema_length=None, strict=False).write_csv(plan.folder / study_runs.INPUTS)
+    return seen
 
 
 def format_studies(project: str, flow: str | None) -> list[str]:

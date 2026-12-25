@@ -564,6 +564,9 @@ def test_a_shift_stops_at_its_limit_and_the_report_says_so(city, capsys):
     file = city / "calibrations" / "modes" / "calibration.yaml"
     file.write_text(file.read_text().replace("move: [-2, 2]", "move: [-0.2, 0.2]"))
     assert main(["calibrate", "modes", str(city), *OPT, "--passes", "3"]) == 0
+    lines = [json.loads(line) for line in (city / "runs" / "modes" / "progress.jsonl").read_text().splitlines()]
+    assert {e["where"] for e in lines} >= {"calibration pass 1", "calibration pass 2"}  # for programs that follow it
+    assert sum(e["event"] == "start" for e in lines) == sum(e["event"] == "end" for e in lines) > 0
     out = capsys.readouterr().out
     assert "(at its limit)" in out and "7 of 7 target rows inside" not in out
     shifts = pl.read_csv(city / "runs" / "modes" / "calibration" / "shifts.csv")
@@ -744,6 +747,9 @@ def test_an_earlier_pass_that_was_nearer_is_run_again_from_its_shifts(city, caps
 
     monkeypatch.setattr(calibrate, "solve", worse_the_second_time)
     assert main(["calibrate", "modes", str(city), *OPT, "--passes", "3"]) == 0
+    lines = [json.loads(line) for line in (city / "runs" / "modes" / "progress.jsonl").read_text().splitlines()]
+    assert {e["where"] for e in lines} >= {"calibration pass 1", "calibration pass 2"}  # for programs that follow it
+    assert sum(e["event"] == "start" for e in lines) == sum(e["event"] == "end" for e in lines) > 0
     out = capsys.readouterr().out
     assert "pass 2 is kept and run to the end" in out
     run = city / "runs" / "modes"

@@ -1,7 +1,7 @@
 """JSON Schemas for choicegraph's YAML files, and the checks of a file that lint and the loaders run with them.
 
-Eleven kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
-``summaries.yaml``, ``constants.yaml``, a scenario (``scenarios/*.yaml``), a study (``studies/*.yaml``),
+Twelve kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
+``summaries.yaml``, ``constants.yaml``, ``segments.yaml``, a scenario (``scenarios/*.yaml``), a study (``studies/*.yaml``),
 a model spec (any YAML a step names with ``model:`` or ``spec:``), an extension's
 ``models.yaml``, an ``estimation.yaml`` and the ``<spec>.parameters.yaml`` beside a spec. Editors that read JSON Schema check and complete these files as you
 type; ``choicegraph schema PROJECT`` writes the schemas and points VS Code at them.
@@ -41,6 +41,7 @@ KINDS = (
     "extension_models",
     "summaries",
     "constants",
+    "segments",
     "scenario",
     "study",
     "estimation",
@@ -666,6 +667,19 @@ CONSTANTS = {
     "additionalProperties": {"anyOf": [NUM, {"type": "object", "additionalProperties": NUM}]},
 }
 
+# segments.yaml: the filters of each segment, by table (core.settings.segments)
+SEGMENTS = {
+    "type": "object",
+    "description": "parts of the population, by name, which `choicegraph compare RUN --segment NAME` looks at",
+    "additionalProperties": {
+        "type": "object",
+        "description": "a segment: a filter for each table it narrows, as households: income < 50000",
+        "properties": {"description": described(STR, "one line saying who is in the segment")},
+        "additionalProperties": described(STR, "which rows of the table to keep, as income < 50000"),
+        "minProperties": 1,
+    },
+}
+
 # scenarios/<name>.yaml (core.settings.scenarios)
 SCENARIO = obj(
     {
@@ -828,6 +842,7 @@ _BODIES = {
     "extension_models": EXTENSION_MODELS,
     "summaries": SUMMARIES,
     "constants": CONSTANTS,
+    "segments": SEGMENTS,
     "scenario": SCENARIO,
     "study": STUDY,
     "estimation": ESTIMATION,
@@ -841,6 +856,7 @@ TITLES = {
     "extension_models": "choicegraph extension models.yaml",
     "summaries": "choicegraph summaries.yaml",
     "constants": "choicegraph constants.yaml",
+    "segments": "choicegraph segments.yaml",
     "scenario": "choicegraph scenario: scenarios/<name>.yaml",
     "study": "choicegraph study: studies/<name>.yaml",
     "estimation": "choicegraph estimation.yaml",
@@ -1035,6 +1051,7 @@ GLOBS = {
     "extension_models": [],
     "summaries": ["**/models/summaries.yaml"],
     "constants": ["**/constants.yaml"],
+    "segments": ["**/segments.yaml"],
     "scenario": ["**/scenarios/*.yaml"],
     "study": ["**/studies/*.yaml"],
     "estimation": ["**/estimations/*/estimation.yaml"],

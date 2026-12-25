@@ -101,7 +101,7 @@ $ uv run choicegraph estimate frequencies WORK/project
 `WORK` is a folder of your choosing. `build.py` downloads 97 MB into it, imports ActivitySim's configs as `WORK/project`
 and puts the survey beside it.
 
-**Expected output.** The three take 18, 10 and 4 seconds on 4 cores. The first one's last model:
+**Expected output.** The three take 18, 10 and 4 seconds on 4 cores, and the first run about 40 seconds more to compile. The first one's last model:
 
 ```text
 trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers

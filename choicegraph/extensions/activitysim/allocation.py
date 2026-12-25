@@ -39,7 +39,11 @@ def options(model, given, decl) -> dict:
     settings.takes(given, _OPTS, says, needs=("levels",))
     opts = {**_OPTS, **given}
     levels, keep = opts["levels"], opts["keep"]
-    if not levels or not isinstance(levels, list) or not all(isinstance(n, int | float) for n in levels):
+    if (
+        not levels
+        or not isinstance(levels, list)
+        or not all(isinstance(n, int | float) and not isinstance(n, bool) for n in levels)
+    ):
         raise SpecError(f"with: levels: lists the occupancy levels to run, e.g. [1, 2, 3.5], not {levels!r}")
     if not isinstance(keep, list | tuple) or not all(isinstance(c, str) for c in keep):
         raise SpecError(f"with: keep: lists vehicles columns, e.g. [auto_operating_cost], not {keep!r}")

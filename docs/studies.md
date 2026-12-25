@@ -4,10 +4,8 @@ A forecast rests on numbers nobody knows exactly: the price of fuel, next year's
 survey. A study says how uncertain they are, runs the project many times with other values of them, and tells you how
 far each result can move and **which number moves it most**:
 
-```text
-studies/fares_and_fuel.yaml        choicegraph study fares_and_fuel        runs/fares_and_fuel/
-which numbers, how uncertain  ──>  the project as it is, then 100 times ──>  report.html: how far each result
-                                   with other values drawn                   can move, and what moves it
+```{raw} html
+:file: _generated/showcase/study-flow.html
 ```
 
 ## Write one
@@ -37,6 +35,10 @@ vary:
 | `description:` | the question the study answers |
 
 ### The range of a number
+
+```{raw} html
+:file: _generated/showcase/study-shapes.html
+```
 
 | Write | The number is |
 | --- | --- |
@@ -96,6 +98,12 @@ draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory
 
 ## Read the results
 
+```{raw} html
+:file: _generated/showcase/study-ranges.html
+```
+
+The command prints the same, and more results:
+
 ```{literalinclude} study_output/results.txt
 :language: text
 :class: cg-wide
@@ -119,7 +127,11 @@ What a scenario changes is taken draw by draw, each run of the scenario beside t
 :end-before: "  and 14 more"
 ```
 
-That range is often much narrower than the results' own, as most of what is uncertain moves both sides alike.
+That range is often much narrower than the results' own, as most of what is uncertain moves both sides alike:
+
+```{raw} html
+:file: _generated/showcase/study-pairs.html
+```
 
 The study's folder holds the rest:
 
@@ -131,13 +143,44 @@ The study's folder holds the rest:
 | `inputs.csv` | what each draw gave every input |
 | `values.parquet` | every number of every run, to look further yourself |
 | `runs/base_007/` | the project with draw 7; `base_000` is the project as it is, kept whole. `choicegraph compare NAME/free_transit_007 --base NAME/base_007` compares the summaries of one pair |
+| `runs/base_007/outputs/panels.parquet` | the tables of that run, for everyone and for [each segment](#for-a-part-of-the-population) |
 | `changes/base_007.yaml` | the scenario file of that run |
+| `panels/` | what the Compare screen worked out of the runs, for the next time you open the study |
 
 To look into one draw, make its run again and keep all of it, with the `--option` and `--sample` that the study had:
 
 ```console
 $ choicegraph run . --scenario runs/NAME/changes/base_007.yaml --base NAME/base_000 --name draw_7
 ```
+
+### For a part of the population
+
+How far could fuel prices move the trips of poorer households, or of commuters? Save each part as a [segment](segments.md), in
+`segments.yaml` at the top of the project, before the study runs:
+
+```yaml
+low_income:
+  households: income < 50000
+commuters:
+  persons: ptype == 1
+  tours: tour_type == 'work'
+```
+
+As each run of the study ends, it works out its tables for everyone and for every segment. The [Compare screen](ui.md#compare)
+then shows the study as one entry: the project's own value in every table, its range, and what moves it most.
+`choicegraph compare NAME --segment low_income` prints it.
+
+- **Saved or changed a segment since?** The study goes on, and says how many of its runs have no tables for it.
+  `--again` makes them again. New runs have it, so after `--runs 200` the ranges are of the runs that do, and the screen
+  says how many.
+- **Two meanings are never put together.** Tables are found by the filters of the segment, not by its name, so a segment
+  that changed has none until runs were made with its new filters.
+- **Filters that are not saved** can't reach a run that is over, as its households are gone. Save them as a segment, or
+  let the study say `keep: runs`: it then answers any filter, for the disk that whole runs take, and takes longer the
+  first time.
+- **A mistake in `segments.yaml`** stops the study before its first run, or after it when only the data can show it.
+- **A study from before segments** has the project's summaries for everyone, but no table of a model. `--again` gives it
+  all of them.
 
 ### The columns of the files
 
@@ -150,7 +193,7 @@ $ choicegraph run . --scenario runs/NAME/changes/base_007.yaml --base NAME/base_
 | `mean`, `sd` | the mean and the standard deviation of the drawn runs |
 | `moved_by`, `share` | the input that moves it most, and its share of the ups and downs (0 to 1); empty when no one input can be said to |
 | `explained` | the share that all inputs explain one by one, less what chance would give; under 0.5 is the `?` |
-| `runs` | how many drawn runs the figures are of: all of them for a count, a sum or a share, where a run without the row counts as 0; for a mean, those that have the row |
+| `runs` | how many drawn runs the figures are of: all of them for a count, a sum or a share, where a run without the row counts as 0; for a mean, those that have the row, and for the shares of a table, those in which it counts anyone |
 
 In `effects.csv`, `effect` is what the result changes by, in its own unit, when the input goes from its 5th percentile
 to its 95th and the others stay. `share` is that input's part of the ups and downs, and `chance` the share that an
@@ -177,4 +220,4 @@ start as the others, and the results are set beside that run. A run that finishe
 project's own run is kept whole.
 
 The study above, of 5,000 Bay Area households without a road loop, made its 203 runs in 20 minutes on a machine with four
-cores: four at once, 0.5 GB each. It left 124 MB.
+cores: four at once, 0.5 GB each. It left 124 MB. The tables for everyone add 14 MB, and a segment 4 to 8 MB.

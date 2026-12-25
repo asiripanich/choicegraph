@@ -56,7 +56,8 @@ from .core.parallel import budget
 from .core.parallel.block_plan import make_plan
 from .core.project import Project
 from .core.reporting import colour
-from .core.saved import runs, seeds, why, why_words
+from .core.reporting.progress import FILE as EVENTS, working
+from .core.saved import runs, seeds, study_runs, why, why_words
 from .core.saved.warm import base_name
 from .core.settings import calibration, extends
 from .core.settings.options import check as check_options
@@ -160,15 +161,32 @@ def cmd_graph(args) -> int:
 
 def add_compare(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
-        "compare", help="a scenario's run beside its base run: summaries, trips, roads, time and memory"
+        "compare", help="scenarios' runs beside their base run: summaries, trips, roads, time and memory"
     )
-    p.add_argument("run", help="the scenario's run: its folder or its name, such as dearer_driving")
+    p.add_argument(
+        "run",
+        metavar="run[,run...]",
+        help="the scenario's run: its folder or its name, such as dearer_driving; several are printed in one table, a "
+        "column each",
+    )
     p.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
     p.add_argument(
         "--base",
         metavar="RUN",
         help="the run to compare it with (default: the one that run --base gave, else the run of its flow without a "
         "scenario, base)",
+    )
+    p.add_argument(
+        "--segment",
+        metavar="NAME",
+        help="compare a part of the population: a segment of the project's segments.yaml, such as low_income; the "
+        "tables have every model's choices too, and go to runs/NAME/compare/SEGMENT",
+    )
+    p.add_argument(
+        "--models",
+        action="store_true",
+        help="of one run, what every model chose too, as for several: the shares of its alternatives, or of its bins of "
+        "distance and time",
     )
     p.add_argument(
         "--anyway",
@@ -183,18 +201,16 @@ def cmd_compare(args) -> int:
         root = runs.find_project()  # compare A B: B is a run, not a project
         places = [Path(args.project), *([] if root is None else [root / runs.RUNS / args.project])]
         if any(runs.is_run(p) or seeds.is_seeds(p) for p in places):
-            raise SpecError(f"to compare two runs, use choicegraph compare {args.run} --base {args.project}")
+            raise SpecError(
+                f"to compare two runs, use choicegraph compare {args.run} --base {args.project}; for two beside their "
+                f"base, choicegraph compare {args.run},{args.project}"
+            )
+    if args.segment is not None or args.models or ("," in args.run and not Path(args.run).exists()):
+        return _compare_many(args)
     scenario = runs.resolve_run(args.run, args.project)
-    if args.base:
-        base = runs.resolve_run(args.base, args.project)
-    else:
-        home = seeds.set_of(scenario) or scenario  # runs/NAME, of runs/NAME/seed_K too
-        run = seeds.folder_of(home, seeds.read(home)["seeds"][0]) if seeds.is_seeds(home) else scenario
-        meta = runs.read(run)
-        decl = ProjectDecl.load(runs.project_of(run, meta), flow=meta.get("flow"))
-        base = decl.root / meta["base_run"] if meta.get("base_run") else home.parent / base_name(decl)
-        if not any((base / marker).exists() for marker in runs.MARKERS):
-            raise SpecError(f"there is no base run at {base} to compare {scenario.name} with: run it, or give --base")
+    if study_runs.is_study(scenario):  # several columns, with the ranges of its draws
+        return _compare_many(args)
+    base = runs.resolve_run(args.base, args.project) if args.base else _own_base(scenario)
     result = compare.compare(scenario, base, anyway=args.anyway)
     folder = result.write(scenario / compare.FOLDER)
     print(f"{result.scenario.name} beside {result.base.name} ({result.base.folder}); the tables are in {folder}")
@@ -208,7 +224,54 @@ def cmd_compare(args) -> int:
         )
     for line in result.lines():
         print(line)
+    print("\nwhat every model chose too: add --models")
     return 0
+
+
+def _own_base(scenario: Path) -> Path:
+    """The run that a run is compared with when nobody says which: the one that run --base gave, else its flow's own."""
+    home = seeds.set_of(scenario) or scenario  # runs/NAME, of runs/NAME/seed_K too
+    run = seeds.folder_of(home, seeds.read(home)["seeds"][0]) if seeds.is_seeds(home) else scenario
+    meta = study_runs.read(run) if study_runs.is_study(run) else runs.read(run)
+    decl = ProjectDecl.load(runs.project_of(run, meta), flow=meta.get("flow"))
+    base = decl.root / meta["base_run"] if meta.get("base_run") else home.parent / base_name(decl)
+    if not any((base / marker).exists() for marker in runs.MARKERS):
+        raise SpecError(f"there is no base run at {base} to compare {scenario.name} with: run it, or give --base")
+    return base
+
+
+def _compare_many(args) -> int:
+    """Several runs, or a segment (core.compare_many). Returns 1 when one of the runs could not be shown."""
+    from .core.compare_many import compare_many, write
+    from .core.compare_table import lines
+    from .core.dashboard.board import Board
+
+    folders: dict[Path, str] = {}
+    for text in filter(None, (t.strip() for t in args.run.split(","))):
+        folders.setdefault(runs.resolve_run(text, args.project).resolve(), text)
+    if not folders:
+        raise SpecError("name the runs to compare, such as dearer_driving,fast_transit")
+    if args.base:
+        base = runs.resolve_run(args.base, args.project).resolve()
+    else:
+        bases = {_own_base(folder).resolve(): name for folder, name in folders.items()}
+        if len(bases) > 1:
+            each = ", ".join(f"{folder.name} of {name}" for folder, name in bases.items())
+            raise SpecError(f"these runs have different base runs ({each}): say which with --base")
+        base = next(iter(bases))
+    if base in folders:
+        raise SpecError(f"{base} is the run itself; give --base another run, or leave {folders[base]} out")
+    names = {folder: runs.called(folder) for folder in (base, *folders)}
+    if len(set(names.values())) < len(names):  # runs of two projects may have one name
+        names = {folder: str(folder) for folder in names}
+    first = next(iter(seeds.finished(base).values()), base) if seeds.is_seeds(base) else base
+    root = args.project or runs.project_of(first, runs.read(first))
+    board = Board(root, {name: folder for folder, name in names.items()})
+    found = compare_many(board, names[base], [names[f] for f in folders], args.segment, args.anyway)
+    write(found)
+    for line in lines(found):
+        print(line)
+    return 1 if found.view.said["refused"] or found.view.said["cannot"] else 0
 
 
 def add_list(commands: argparse._SubParsersAction) -> None:
@@ -288,7 +351,8 @@ def cmd_calibrate(args) -> int:
     work = saved.folder / calibrate.FOLDER / "work"
     t = time.perf_counter()
     try:
-        result = calibrate.run(decl, cal, work, passes=args.passes, run_id=name, into=saved.folder, **options)
+        with working(None, events=saved.folder / EVENTS):  # its passes' steps, for programs that follow the run
+            result = calibrate.run(decl, cal, work, passes=args.passes, run_id=name, into=saved.folder, **options)
         project = result.project
         project.name = saved.name
         shutil.rmtree(saved.folder / runs.CONFIG, ignore_errors=True)  # save writes the calibrated project's own
@@ -515,6 +579,23 @@ def _say_skills(project) -> None:
     line = agent_skills.warn(project)
     if line:
         print(line, file=sys.stderr)
+
+
+def add_ui(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "ui", help="open the project in a local browser app: the run order, each model's utilities and coefficients"
+    )
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--port", type=int, default=0, help="the port on 127.0.0.1 (default: a free one)")
+    p.add_argument("--no-open", action="store_true", help="print the address but do not open a browser")
+    p.add_argument("--flow", help="the flow of run: to show, by name (default: the first one in project.yaml)")
+    p.set_defaults(fn=cmd_ui)
+
+
+def cmd_ui(args) -> int:
+    from .ui.server import serve  # here: the other commands do without the server
+
+    return serve(args.project, port=args.port, open_browser=not args.no_open, flow=args.flow)
 
 
 def add_lint(commands: argparse._SubParsersAction) -> None:
@@ -1309,6 +1390,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     for add in (
         add_graph,
+        add_ui,
         add_lint,
         add_estimate,
         add_config,

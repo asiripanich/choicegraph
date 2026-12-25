@@ -62,6 +62,7 @@ from .packages.contract import Contract
 from .packages.decl import HOUSEHOLDS, PackageDecl, StepDecl
 from .packages.depends import StepReads
 from .packages.runplan import PlanLoop, Ref, RunPlan, make_run_plan
+from .panels import kept as panels_kept
 from .reporting.progress import Progress, saved_steps
 from .saved import checkpoints, resume as saved_resume, runs, state as saved_state, warm
 from .saved.why import explain
@@ -222,6 +223,8 @@ class Project:
             self, decl.skip_failed_households if skip is None else parse_skip_limit(skip, f"--option {SKIP_OPTION}")
         )
         self._save_state = decl.save.keeps_state(self._given.get(STATE_OPTION))  # --option save.state=false
+        # the segments whose tables the run works out as it ends, as segments.yaml has them now; None: none are needed
+        self._segments = panels_kept.to_keep(decl, self.declarations, self._given) if build and team.alone else None
         self.options = {**decl.options, **data_options}
         self._data_options = frozenset(data_options)  # the options this run was given, over the files'
         self._option_sources = {
@@ -958,7 +961,15 @@ class Project:
         """Table `name` as summary `s` is given it: the columns it names, and of the derived ones only those. A python
         summary that names a table alone gets every column."""
         wanted = s.wanted(name) if s.kind == "python" else set(s.columns())
-        return self.view(name, columns=None if wanted is None else frozenset(wanted))
+        return self.view(name) if wanted is None else self._following(name, wanted)
+
+    def _following(self, entity: str, names: set[str], wide: bool = True) -> pl.DataFrame:
+        """The entity with these columns, of which some are at the end of links (person.home_zone_id). wide: as `view`."""
+        df = self.view(entity, columns=frozenset(names), wide=False)
+        paths = sorted(n for n in names if "." in n)
+        if paths:
+            df = df.with_columns(self.world.snapshot().path_values(entity, df, paths, self.view).values())
+        return handed(df) if wide else df
 
     # ---------------------------------------------------------------- for a run in blocks (core.parallel.blocks)
     def _run_once(self, package: str, index: int) -> None:
@@ -1137,20 +1148,25 @@ class Project:
                 runs.write_config(self.decl, folder)
             # everything but the summaries is there: when one of them stops the run, it can be read back
             runs.write(folder, {**meta, "status": "running"})
-            self._write_results(folder)
+            summaries = self._write_results(folder)
             if not kept:  # the summaries read the last road times
+                panels_kept.write(self, self._segments or {}, folder, done=summaries)
                 saved_state.drop(folder)
         runs.write(folder, meta)  # last: until here run.json says the run is being written
         return folder
 
-    def _write_results(self, folder: Path, merged: dict[str, dict[str, pl.DataFrame]] | None = None) -> None:
+    def _write_results(
+        self, folder: Path, merged: dict[str, dict[str, pl.DataFrame]] | None = None
+    ) -> dict[str, dict[str, pl.DataFrame]]:
         """The summaries (in outputs/<package>/summaries/) and graph.html (the run's step graph, at the top, to open beside what
         `choicegraph status` says), from the run as it stands. The tables are a step's (core.steps.outputs).
-        merged: the summaries a run in blocks added up from its blocks (core.parallel.combine)."""
+        merged: the summaries a run in blocks added up from its blocks (core.parallel.combine). Returns the summaries of
+        each package."""
         from .lint.render import to_html  # here to avoid an import cycle
 
         (Path(folder) / "graph.html").write_text(to_html(self.graph), encoding="utf-8")
-        for package, tables in self._summaries_by_package(merged).items():
+        written = self._summaries_by_package(merged)
+        for package, tables in written.items():
             summaries = Layout(folder).summaries(package)
             summaries.mkdir(parents=True, exist_ok=True)
             for name, df in tables.items():
@@ -1161,6 +1177,7 @@ class Project:
                 beside = against(s, target, tables[name], scale=self._target_scale(s, target))
                 Layout(folder).targets(package).mkdir(parents=True, exist_ok=True)
                 beside.write_csv(Layout(folder).targets(package) / f"{name}.csv")
+        return written
 
     def _targets(self) -> dict[str, pl.DataFrame]:
         """Each summary that has a target beside it, over the packages that ran: name -> its group columns, model,
@@ -1189,16 +1206,19 @@ class Project:
         project: str | Path | None = None,
         *,
         only: dict[str, set[str] | None] | None = None,
+        links: bool = True,
         run_dir: str | Path | None = None,
         carried: Carried | None = None,
     ) -> "Project":
-        """load, for a run in blocks.
+        """load, for a run in blocks and for the dashboard.
 
         only: the tables to read and the columns of each besides its key and links (None: every column); the
         other tables are left out (what the summaries and tables of a run in blocks read, core.parallel.combine).
+        links: False leaves out the links that are not among these columns (World.load).
         run_dir: where the project writes files; the saved run's own folder by default.
         carried: what the phases before this one leave besides their saves (core.steps.team)."""
-        return cls._open(Path(folder), Path(run_dir or folder), None, project, only=only, carried=carried)[0]
+        to = Path(run_dir or folder)
+        return cls._open(Path(folder), to, None, project, only=only, links=links, carried=carried)[0]
 
     @classmethod
     def resume(cls, folder: str | Path, into: str | Path | None = None) -> "Project":
@@ -1289,6 +1309,7 @@ class Project:
             project._write_to_scratch(into)
         project._carried = Layout.of(folder)
         if carried is None:  # a run of its own from here on: what the steps before the checkpoint left is its own too
+            project._segments = panels_kept.to_keep(project.decl, project.declarations, project._given)
             checkpoints.copy_outputs(folder, into)
             project.warm = warm.find(project, project._mode, cold=cold, into=into, ran=meta)
         return project
@@ -1302,6 +1323,7 @@ class Project:
         inputs: str | Path | None = None,
         team: Team = ALONE,
         only: dict[str, set[str] | None] | None = None,
+        links: bool = True,
         shared: bool = False,
         keep_log: bool = False,
         carried: Carried | None = None,
@@ -1345,7 +1367,9 @@ class Project:
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         here = Layout.of(folder)
         share = project.world._slice  # a block's share of the households, as the team made it
-        project.world = World.load(here.world, project.declarations, slice=share, streams=project.streams, only=only)
+        project.world = World.load(
+            here.world, project.declarations, slice=share, streams=project.streams, only=only, links=links
+        )
         project.world.skim_catalog, project.world.zones = catalog, zones
         if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
             scratch = World(project.declarations, streams=project.streams)

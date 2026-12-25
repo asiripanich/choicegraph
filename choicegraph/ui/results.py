@@ -1,0 +1,118 @@
+"""What the Results screen shows of a saved run, read from its folder.
+
+It is its run.json, its steps.csv (one row per step; a step that ran in several blocks is one row, with its
+rows summed and its longest time), the summaries it wrote (outputs/<package>/summaries/*.csv), and which of its
+steps an edit since made stale (`choicegraph status`, core/status.py).
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import math
+from pathlib import Path
+
+from ..errors import SpecError
+from .runner import summarise
+
+ROWS = 300  # rows of a table sent to the page
+
+
+def _cell(x: object) -> object:
+    if isinstance(x, float) and (math.isnan(x) or math.isinf(x)):
+        return None
+    return x
+
+
+def frame(df, limit: int = ROWS) -> dict:
+    """A polars table as {columns, rows, height}, its first `limit` rows."""
+    return {
+        "columns": list(df.columns),
+        "rows": [[_cell(v) for v in row] for row in df.head(limit).iter_rows()],
+        "height": df.height,
+    }
+
+
+def _number(text: str) -> object:
+    try:
+        x = float(text)
+    except ValueError:
+        return text
+    if not math.isfinite(x):
+        return text  # inf, the open end of a histogram's last bin
+    return int(x) if x.is_integer() and "." not in text and "e" not in text.lower() else x
+
+
+def read_csv(path: Path, limit: int = ROWS) -> dict:
+    """A small CSV as {columns, rows, height}, numbers as numbers (without loading polars for a summary)."""
+    rows = list(csv.reader(io.StringIO(path.read_text(encoding="utf-8"))))
+    head, body = (rows[0], rows[1:]) if rows else ([], [])
+    return {"columns": head, "rows": [[_number(c) for c in r] for r in body[:limit]], "height": len(body)}
+
+
+def _folder(root: Path, name: str) -> Path:
+    """A saved run's folder, by its name: base, or base/seed_0 for one run of several seeds."""
+    from ..core.saved import runs, seeds
+
+    of, _, seed = name.partition("/")
+    folder = runs.run_folder(root, of)
+    if seed:
+        folder /= seed if seed in {f"{seeds.PREFIX}{k}" for k in seeds.run_metas(folder)} else "nothing"
+    if not (folder / "run.json").exists():
+        raise SpecError(f"there is no saved run {name!r}")
+    return folder
+
+
+def _steps(folder: Path) -> list[dict]:
+    path = folder / "steps.csv"
+    if not path.exists():  # it stopped before the end, where steps.csv is written: the steps it had begun
+        begun = summarise(folder / "progress.jsonl", going=False)["steps"]
+        return [{**s, "parts": s["ended"]} for s in begun]
+    out: dict[tuple, dict] = {}
+    for r in csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))):
+        key = (r.get("package"), r.get("name"), r.get("loop"), r.get("iteration"))
+        s = out.setdefault(
+            key,
+            {"package": r.get("package"), "name": r.get("name"), "loop": r.get("loop") or None,
+             "iteration": r.get("iteration") or None, "seconds": 0.0, "rows": 0, "peak_gb": None, "parts": 0},
+        )  # fmt: skip
+        s["parts"] += 1
+        s["seconds"] = max(s["seconds"], float(r.get("seconds") or 0))
+        s["rows"] += int(float(r.get("rows") or 0))
+        if r.get("peak_gb"):
+            s["peak_gb"] = max(s["peak_gb"] or 0.0, float(r["peak_gb"]))
+    return list(out.values())
+
+
+def run_view(root: Path, name: str) -> dict:
+    """One saved run: what run.json says, its steps, its summaries, and what an edit made stale."""
+    from ..core.saved import runs
+    from ..core.world.layout import Layout
+
+    folder = _folder(root, name)
+    meta = runs.read(folder)
+    meta["status"] = runs.status(meta)  # stopped, when its process is gone and wrote no end
+    summaries = []
+    outputs = Layout(folder).outputs
+    for path in sorted(outputs.glob("*/summaries/*.csv")):
+        summaries.append({"name": path.stem, "package": path.parent.parent.name, **read_csv(path)})
+    stale: dict = {"stale": [], "gone": [], "error": None}
+    if meta.get("status") == "finished":
+        try:
+            from ..core.status import status
+
+            s = status(folder, root)
+            stale = {"stale": [x.to_json() for x in s.stale], "gone": list(s.gone), "error": None}
+        except (SpecError, OSError, KeyError, ValueError) as exc:
+            stale["error"] = str(exc)
+    keep = ("status", "started", "ended", "seconds", "peak_gb", "message", "seed", "flow", "choicegraph")
+    return {
+        "name": name,
+        "meta": {k: meta.get(k) for k in keep if meta.get(k) is not None},
+        "scenario": (meta.get("scenario") or {}).get("name")
+        if isinstance(meta.get("scenario"), dict)
+        else meta.get("scenario"),
+        "steps": _steps(folder),
+        "summaries": summaries,
+        **stale,
+    }

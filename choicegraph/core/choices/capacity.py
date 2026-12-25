@@ -91,8 +91,11 @@ class Solve:
                     else ""
                 )
             )
-        if not (isinstance(out.max_iterations, int) and out.max_iterations >= 0):
+        if isinstance(out.max_iterations, bool) or not isinstance(out.max_iterations, int) or out.max_iterations < 0:
             raise SpecError(f"{where}.max_iterations must be a whole number >= 0")
+        for name, value in (("damping", out.damping), ("tolerance", out.tolerance)):
+            if isinstance(value, bool) or not isinstance(value, int | float):
+                raise SpecError(f"{where}: {name} is a number above 0, not {value!r}")
         if not out.damping > 0 or not out.tolerance > 0:
             raise SpecError(f"{where}: damping and tolerance must be > 0")
         return cls(out.method, int(out.max_iterations), float(out.damping), float(out.tolerance))

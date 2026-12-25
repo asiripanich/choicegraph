@@ -38,10 +38,12 @@ a minute.
 
 - **The utilities are ActivitySim's**: for every tour and trip by every mode, and every zone its destination models sample,
   the largest difference is 0.000004.
-- **Cars and free parking**: 49 of 55 coefficients are within a tenth of a standard error. The other six are not shown.
-  They are the constants and two terms of four cars, where the published answer runs off (one is 568, ours is 10) as
-  nobody's choice says how far to go. We hold the coefficients that [too few choices tell](#what-is-held).
+- **Cars and free parking**: 49 of 55 coefficients are within a tenth of a standard error. The other six are not shown, as
+  only sums of them count: everyone in the survey lives in San Francisco, so a constant and its San Francisco one move together. The
+  sums agree. We [hold one of the two](#what-is-held); ActivitySim moves both, and some run off (one is 568, ours is 10).
 - **Where people go**: all 39 are within 1.1 standard errors. They need not be equal, as ActivitySim fits to a sample of zones.
+  The survey's destinations look almost random: even fitted, these models are less likely than an equal chance for every zone.
+  So they check the tool, and say nothing about how far people travel.
 - **Tour and trip modes** are not in the chart. ActivitySim's tool fits them a little differently from how ActivitySim runs them.
   With the same model and the same coefficients the two agree within 0.005 standard errors. The example's `README.md` says what differs.
 - ActivitySim made this survey with a model run. It checks the tool, not how San Francisco travels.

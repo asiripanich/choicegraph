@@ -101,11 +101,24 @@ _SP = {
     "daysim_absolute_tolerance": 50,
     "daysim_percent_tolerance": 10,
 }
+_AMOUNTS = (
+    "size_threshold",
+    "target_threshold",
+    "percent_tolerance",
+    "fail_threshold",
+    "daysim_absolute_tolerance",
+    "daysim_percent_tolerance",
+)
 
 
 def options(model, given, decl) -> dict:
     settings.takes(given, ("keep", "logsum_as", "shadow_pricing"), "keep: and logsum_as: only")
     keep = given.get("keep") or {}
+    if not isinstance(keep, dict):
+        raise SpecError(
+            f"with: keep: says which of the spec's logsums goes in which column, e.g. "
+            f"{{workplace_modechoice_logsum: tour_mode_choice}}, not {keep!r}"
+        )
     for name in keep.values():
         if name not in model.logsums:
             raise SpecError(f"keep: {name!r} is not one of the spec's logsums: {sorted(model.logsums)}")
@@ -128,10 +141,19 @@ def _solve_options(model, given: dict) -> Solve | dict:
         raise SpecError(f"shadow_pricing: takes {sorted(_SP)}; unknown: {unknown}")
     if sp["method"] not in METHODS:
         raise SpecError(f"shadow_pricing.method is one of {(*METHODS, expected.METHOD)}, not {sp['method']!r}")
-    if not 0 < float(sp["damping"]) <= 1:
-        raise SpecError("shadow_pricing.damping must be above 0 and at most 1")
+    damping = sp["damping"]
+    if isinstance(damping, bool) or not isinstance(damping, int | float) or not 0 < damping <= 1:
+        raise SpecError(f"shadow_pricing.damping must be above 0 and at most 1, not {damping!r}")
     if not isinstance(sp["scale_targets"], bool):
         raise SpecError(f"shadow_pricing.scale_targets is true or false, not {sp['scale_targets']!r}")
+    for key in ("max_iterations", "max_iterations_saved"):
+        n = sp[key]
+        if (isinstance(n, bool) or not isinstance(n, int) or n < 0) and not (n is None and _SP[key] is None):
+            raise SpecError(f"shadow_pricing.{key} is a whole number, 0 or more, not {n!r}")
+    for key in _AMOUNTS:
+        x = sp[key]
+        if isinstance(x, bool) or not isinstance(x, int | float) or not x >= 0:
+            raise SpecError(f"shadow_pricing.{key} is a number, 0 or more, not {x!r}")
     return sp
 
 
