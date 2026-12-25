@@ -201,13 +201,14 @@ def test_the_likelihood_with_sizes_and_its_derivatives(tmp_path, monkeypatch, bl
     np.testing.assert_allclose(at.gradient, slopes, rtol=1e-5, atol=1e-5)
     second = np.stack([(data.evaluate(HERE + h).gradient - data.evaluate(HERE - h).gradient) / 2e-5 for h in steps])
     np.testing.assert_allclose(at.curvature, -second, rtol=1e-5, atol=1e-4)
-    # the units: those that make up most of the size of the zones chosen, by each group's size and by the other
+    # the units: those that make up most of the size of the zones chosen, one for both groups' sizes, which share w_shops,
+    # and one for the other
     of = [[(7, 0.3), (9, 1.0)], [(8, 0.6), (9, 1.0)], [(10, 0.5), (11, 2.0)]]
     assert data.size_weights() == of
     part = np.array([0] * 7 + [5, 1, 3, 2, 2])
     held: list = [None] * len(HERE)
     estimate._units([data], part, held)
-    assert [g for g, why in enumerate(held) if why == estimate.UNIT] == [7, 9, 10]  # of two alike the first
+    assert [g for g, why in enumerate(held) if why == estimate.UNIT] == [7, 10]  # of two alike the first
     held = [None] * 9 + [estimate.UNIT, None, None]  # shops: in both of the first two
     estimate._units([data], part, held)
     assert [g for g, why in enumerate(held) if why] == [9, 10]
@@ -230,6 +231,24 @@ def test_weights_of_a_size_are_found(tmp_path):
     assert found.converged and not found.at_limit.any() and found.x[[10, 11]].tolist() == [1.0, 0.5]
     z = np.where(weights, found.x * np.log(found.x / truth), found.x - truth)[free] / found.se[free]
     assert np.abs(z).max() < 3 and (found.se / found.x)[weights & free].max() < 0.2
+
+
+def test_sizes_that_share_a_weight_have_one_unit(tmp_path, monkeypatch):
+    """w_shops is in the sizes of both groups, whose w_jobs are ten times apart: holding both would keep them alike."""
+    truth = np.concatenate([VALUES, [0.8, 3.0, 0.3, 0.2, 0.5, 2.0]])
+    monkeypatch.setattr(sys.modules[__name__], "SIZE_VALUES", truth[7:])
+    b = write(tmp_path / "b", n=3000, sizes=True)
+    weights = np.arange(len(truth)) >= 8
+    start = np.where(weights, 1.0, truth)
+    start[10] = 0.2  # a small part of the size, so w_jobs is the unit
+    data = fit_zones.open_data(b, np.arange(len(truth)), len(truth))
+    why: list = [None] * 5 + ["held"] + [None] * (len(truth) - 6)
+    estimate._units([data], data.support(start).chosen * start, why)
+    free = np.array([w is None for w in why])
+    assert why[8:11].count(estimate.UNIT) == 1 and why[11:].count(estimate.UNIT) == 1
+    lo = np.where(weights, 1e-3, -np.inf)
+    found = fit.fit([data], start, lo, np.full(len(truth), np.inf), free, weights & free)
+    assert found.converged and 4 < found.x[8] / found.x[9] < 25
 
 
 @pytest.mark.parametrize("start", [1e-8, 0.001, 0.01, 1e4])

@@ -723,6 +723,19 @@ def run(found: Survey, root: str | Path, say: Callable[[str], None] = print, fit
     return done
 
 
+def now_and_then(say: Callable[[str], None], every: float = 5.0) -> Callable[[str], None]:
+    """Says a line only when `every` seconds have gone by since the last one, or since now: of a quick fit nothing."""
+    last = time.monotonic()
+
+    def maybe(text: str) -> None:
+        nonlocal last
+        if time.monotonic() - last >= every:
+            say(text)
+            last = time.monotonic()
+
+    return maybe
+
+
 def _fit_in_order(found: Survey, project: Project, folder: Path, done: Done, say: Callable[[str], None]) -> None:
     """Write the bundles of a lot of models and fit them, then those of the next, with what was fitted before in the
     logsums they read. A lot that reads a model whose fit failed is not fitted."""
@@ -743,8 +756,9 @@ def _fit_in_order(found: Survey, project: Project, folder: Path, done: Done, say
             after = [n for n in needs if n in moved]
             done.written += [_write(found, project, listed[m], folder, after, say) for m in models]
             bundles = {m: bundle.Bundle(folder / m) for m in models}
+            steps = now_and_then(lambda text: say(f"  fit: {text}"))
             lot = estimate.fit_lot(
-                bundles, plan.home, groups, est.min_choosers, budget_gb=budget_gb, hold_unit=est.hold_size_unit
+                bundles, plan.home, groups, est.min_choosers, steps, budget_gb, hold_unit=est.hold_size_unit
             )
             lot.after = after
         for line in lot.lines():
@@ -789,6 +803,7 @@ def _write(
             f"{m.model}: {call.choosers.height:,} choosers over {len(call.alternatives):,} zones are {rows / 1e6:,.0f} "
             f"million rows to write and to read at each step of the fit; sample: 200 under it fits it to a sample"
         )
+    say(f"{m.model}: writing the bundle")
     written = replace(bundle.write(folder / m.model, call, _observed(project, m), m.flag, says), model=m.model)
     for line in written.lines():
         say(line)

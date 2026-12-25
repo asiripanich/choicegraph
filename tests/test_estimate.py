@@ -179,6 +179,74 @@ def test_a_row_of_several_keys_or_of_a_lone_star_stays_one_coefficient(city, cap
     np.testing.assert_allclose(again["value"], first["value"], rtol=1e-4)
 
 
+WTP = "  - {rows: {tour_mode: [wtp_ivt, wtp_wait, wtp_xfer]}, group: name}\n"
+
+
+def fitted(city: Path, parameters: str, say=lambda line: None) -> estimate.Lot:
+    ask(city, HEAD + "parameters:\n" + parameters)
+    (lot,) = estimation.run(estimation.survey(city, "modes"), city, say).lots
+    return lot
+
+
+def test_a_cost_that_starts_at_0(city):
+    """There the values of time change no one's choice; where the fit takes the cost they do."""
+    parameters = "  - {rows: {tour_mode: b_cost}}\n" + WTP
+    usual = fitted(city, parameters)
+    text = (city / CSV).read_text()
+    (city / CSV).write_text(text.replace("b_cost,,-0.15", "b_cost,,0"))
+    lot = fitted(city, parameters)
+    assert lot.converged and [r.why for r in lot.rows] == [None] * 4 and all(r.support[0] > 9 for r in lot.rows)
+    assert lot.final == pytest.approx(usual.final, abs=1e-4)
+    # nothing takes this one away from 0, so nothing else can be told
+    lot = fitted(city, WTP + "fixed: {tour_mode: b_cost}\n")
+    assert [r.why for r in lot.rows] == [estimate.NOTHING] * 3
+
+
+def test_a_tie_of_cells_that_differ(city):
+    """The report says what they were, and that one value fits worse than theirs."""
+    (city / CSV).write_text((city / CSV).read_text().replace("b_cost,,-0.15", "b_cost,,-0.35"))
+    lines: list[str] = []
+    lot = fitted(city, "  - {rows: {tour_mode: 'asc[*/*]'}, name: asc}\n", lines.append)
+    assert lot.final < lot.now and any("is below the" in line and "cells of asc" in line for line in lines)
+    report = (city / "runs/modes/estimation/report.md").read_text()
+    assert "| `asc` | -3 to 0.9 | " in report
+    got = table(city).row(0, named=True)
+    assert (got["before_lowest"], got["before_highest"]) == (-3.0, 0.9) and got["value"] is not None
+    # held, its cells keep their own values, and no one number is theirs
+    (city / CSV).write_text((city / CSV).read_text().replace("b_cost,,-0.35", "b_cost,,0"))
+    fitted(city, WTP + "fixed: {tour_mode: b_cost}\n")
+    got = {r["cells"]: r for r in table(city).iter_rows(named=True)}
+    assert got[3]["status"] == got[1]["status"] == "held"
+    assert got[3]["value"] is None and got[1]["value"] == got[1]["before"]
+    report = (city / "runs/modes/estimation/report.md").read_text()
+    assert "{wtp_ivt}` | 0.12 to 0.2 | 0 | 0 |" in report
+
+
+def test_the_shares_of_the_modes(city, tours):
+    lot = fitted(city, "  - {rows: {tour_mode: 'asc[*/*]'}, group: each, name: asc}\n")
+    shares = {r["alternative"]: r for r in lot.shares["tour_mode"].iter_rows(named=True)}
+    said = dict(tours[1]["said"].value_counts().iter_rows())
+    assert {a: r["chosen"] for a, r in shares.items()} == {a: said.get(a, 0) for a in shares}
+    assert sum(r["fitted"] for r in shares.values()) == pytest.approx(1)
+    row = shares["walk"]
+    assert abs(row["fitted"] - row["observed"]) < 0.002 < abs(row["now"] - row["observed"])
+    report = (city / "runs/modes/estimation/report.md").read_text()
+    percent = " | ".join(f"{100 * row[k]:.1f}" for k in ("observed", "now", "fitted"))
+    assert "### Shares of tour_mode" in report and f"| walk | {row['chosen']} | {percent} |" in report
+
+
+def test_a_long_fit_says_how_far_it_is(city, monkeypatch):
+    now_and_then = estimation.now_and_then
+    monkeypatch.setattr(estimation, "now_and_then", lambda say: now_and_then(say, every=0))
+    lines: list[str] = []
+    fitted(city, "  - {rows: {tour_mode: b_cost}}\n", lines.append)
+    steps = [line for line in lines if line.startswith("  fit: step ")]
+    assert "tour_mode: writing the bundle" in lines and steps and "log-likelihood" in steps[0]
+    quick: list[str] = []
+    now_and_then(quick.append)("step 1")
+    assert not quick
+
+
 def test_accept_refuses_what_is_no_longer_true(city, capsys):
     ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
     assert main(["estimate", "modes", str(city)]) == 0
@@ -509,6 +577,8 @@ def test_what_the_fit_warns_of():
     said = estimate._warnings(rows, done)
     assert said[0] == "b has no standard error: only moves together with others where the fit ended: a[x]"
     assert "a[x], a[y] nearly only move together" in said[1] and said[2].startswith("c: it went on growing")
+    done = Fitted(np.zeros(4), 0.0, 0.0, False, 1, nan, nan > 0, beyond=[2])
+    assert estimate._warnings(rows, done) == [f"b: {estimate.BEYOND}"]
 
 
 @pytest.mark.parametrize(

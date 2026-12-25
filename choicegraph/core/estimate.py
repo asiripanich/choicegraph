@@ -18,8 +18,10 @@ The weights of a zone's size are fitted by their logs. Only their ratios say muc
 the unit the others are told in (`_units`); a weight of 0 stays 0. A nest's scale is fitted between 0 and the scale of
 the nest around its own.
 
-A number the survey cannot tell is held at its value and the report names it and why. Which are held is settled
-once, at the values the fit starts from. The bundles are fitted by core.fit.
+A number the survey cannot tell is held at its value and the report names it and why. Which are held is settled at the
+values the fit starts from, and those that told nothing there are judged again where it ends: the values of time of a cost
+that starts at 0 change no one's choice. If some can be told by then, the fit goes on with them. The bundles are fitted
+by core.fit.
 
 Models are fitted in the order of `models:`. One that reads the logsum of another (a destination reads tour mode's) must
 come after it, and its bundle is written once the other is fitted, with the new values in its logsum (`Plan.wrong`,
@@ -58,7 +60,7 @@ from .bundle import Bundle
 from .choice import EntityChoice
 from .decl import step_names
 from .extensions import package_roots
-from .fit import Choosers, Fitted, ScaleOrder, Support, dependent, evaluate, fit
+from .fit import Choosers, Data, Fitted, ScaleOrder, Support, dependent, evaluate, fit
 from .fit_zones import open_data
 from .steps import ModelStep, StepDecl
 
@@ -83,6 +85,8 @@ NOTHING = "changes no one's choice"
 TOO_FEW = "too few choices tell"
 TOGETHER = "only moves together with others"
 NOT_FITTED = "its model was not fitted"
+# what to know of one that is fitted
+BEYOND = "the choices want it on the other side of 0, which keep_sign: or bounds: does not let it reach"
 # what a number is, besides one that multiplies a term
 SIZE, NEST = "size", "nest"
 LEAST_WEIGHT = 1e-3  # of what it starts from: a weight of a size that falls to this goes to 0
@@ -447,6 +451,18 @@ class Row:
             return self.group.cells[0].written
         return self.group.name
 
+    @property
+    def cells(self) -> tuple[float, float]:
+        """The lowest and the highest value its cells have now."""
+        values = [c.value for c in self.group.cells]
+        return min(values), max(values)
+
+    @property
+    def was(self) -> str:
+        """The value now, or the range of a tie whose cells differ."""
+        low, high = self.cells
+        return _number(self.before) if low == high else f"{_number(low)} to {_number(high)}"
+
 
 @dataclass
 class Lot:
@@ -464,6 +480,7 @@ class Lot:
     skipped: str | None = None  # why it was not fitted at all
     after: list[str] = field(default_factory=list)  # the models fitted before, whose new values its logsums have
     worth: float = 0.0  # the choosers of equal weight that would say as much
+    shares: dict[str, pl.DataFrame] = field(default_factory=dict)  # by model, of its alternatives (`_shares`)
 
     @property
     def converged(self) -> bool:
@@ -523,7 +540,8 @@ def fit_lot(
     lo = np.where(sizes, np.maximum(lo, LEAST_WEIGHT * x), lo)
     data = [open_data(b, np.full(b.coefficients.height, -1), N, budget_gb) for b in bundles.values()]
     equal = sum(d.equal_shares() for d in data)
-    now = evaluate(data, x).value
+    start = evaluate(data, x)
+    now = start.value
 
     def free() -> np.ndarray:
         """Which are fitted; the others are taken out of the data, so that their cells keep their own values."""
@@ -547,23 +565,51 @@ def fit_lot(
         for g, those in flat.items():
             why[g] = f"{TOGETHER}: {_names(groups, those)}" if those else f"{NOTHING}, where the fit starts"
         left = free()
-    rows = [
-        Row(g, float(b), None, None, (int(u), int(d)), w, k)
-        for g, b, u, d, w, k in zip(groups, x, support.up, support.down, why, kinds)
-    ]
+
+    def judge_again(at: np.ndarray, left: np.ndarray) -> np.ndarray:
+        """Which are fitted, with those that told nothing where the fit started and can be told at `at`, where it ended."""
+        again = [g for g, w in enumerate(why) if w is not None and w.startswith((NOTHING, TOGETHER))]
+        if not again:
+            return left
+        for g in again:
+            why[g] = None
+        free()
+        there = sum((d.support(at) for d in data[1:]), data[0].support(at))
+        for g in again:
+            why[g] = _too_few(there, g, least)
+            support.up[g], support.down[g] = there.up[g], there.down[g]
+        # the fitted ones first: those that move together with them are the ones to hold
+        order = np.argsort(~left, kind="stable")
+        told = dependent(evaluate(data, at).information[np.ix_(order, order)], free()[order])
+        for i, those in told.items():
+            if (g := int(order[i])) in again:
+                why[g] = f"{TOGETHER}: {_names(groups, order[those])}" if those else NOTHING
+        return free()
+
     weighted = any(b.about["weight"] for b in bundles.values())
-    lot = Lot(models, sum(d.n for d in data), rows, weighted, equal, now, None, [])
+    lot = Lot(models, sum(d.n for d in data), [], weighted, equal, now, None, [])
     weight = np.concatenate([d.weight for d in data])
     lot.worth = float(weight.sum() ** 2 / (weight**2).sum())
     if left.any():
         try:
-            lot.fitted = done = fit(data, x, lo, hi, left, sizes, say=say)
+            done = fit(data, x, lo, hi, left, sizes, say=say)
+            while done.converged and ((more := judge_again(done.x, left)) & ~left).any():
+                left, steps = more, done.steps
+                done = fit(data, done.x, lo, hi, left, sizes, say=say)
+                done.steps += steps
+            lot.fitted = done
         except ScaleOrder as exc:
             why_not = (
-                f"{rows[exc.parameter].name} starts at {x[exc.parameter]:g}, and a nest's scale lies between 0 and that "
-                f"of the nest around its own: give the scales one entry each, or hold them with fixed:"
+                f"{_names(groups, [exc.parameter])} starts at {x[exc.parameter]:g}, and a nest's scale lies between 0 "
+                f"and that of the nest around its own: give the scales one entry each, or hold them with fixed:"
             )
             return skipped(models, groups, why_not)
+    rows = lot.rows = [
+        Row(g, float(b), None, None, (int(u), int(d)), w, k)
+        for g, b, u, d, w, k in zip(groups, x, support.up, support.down, why, kinds)
+    ]
+    if lot.fitted is not None:
+        done = lot.fitted
         for g in np.flatnonzero(left).tolist():
             row = rows[g]
             row.estimate = float(done.x[g])
@@ -574,7 +620,8 @@ def fit_lot(
             if not kinds[g] and row.se:
                 row.t = row.estimate / row.se
         _against_parents(data, done, rows)
-        lot.warnings = _warnings(rows, done)
+        lot.warnings = _worse(rows, done, now) + _warnings(rows, done)
+    lot.shares = _shares(bundles, data, start.shares, start.shares if lot.fitted is None else lot.fitted.shares)
     lot.seconds = time.perf_counter() - t0
     return lot
 
@@ -647,11 +694,39 @@ def _kinds(
 
 def _units(data: list[Choosers], part: np.ndarray, why: list[str | None]) -> None:
     """Hold one weight of each size term as the unit of the others, if none of it keeps its value: the one that makes up
-    most of the size of the zones that were chosen (part)."""
-    for weights in (w for d in data for w in d.size_weights()):
-        moving = [g for g, _ in weights if g >= 0]
+    most of the size of the zones that were chosen (part). The sizes of several segments that share a weight have one
+    unit in all: it ties their scales together."""
+    joined: list[set[tuple[int, float]]] = []  # the weights that one unit serves
+    for weights in (set(w) for d in data for w in d.size_weights()):
+        fitted = {g for g, _ in weights if g >= 0}
+        for other in [o for o in joined if fitted & {g for g, _ in o}]:
+            joined.remove(other)
+            weights |= other
+        joined.append(weights)
+    for weights in joined:
+        moving = sorted({g for g, _ in weights if g >= 0})
         if moving and not any(g < 0 and value > 0 for g, value in weights) and not any(why[g] for g in moving):
             why[max(moving, key=lambda g: part[g])] = UNIT
+
+
+def _shares(
+    bundles: dict[str, Bundle], data: list[Choosers], now: list[np.ndarray], fitted: list[np.ndarray]
+) -> dict[str, pl.DataFrame]:
+    """Of each model whose alternatives are listed, not zones: how many chose each, and its share of the weight as
+    observed, with the project's values and with the fitted ones."""
+    return {
+        model: pl.DataFrame(
+            {
+                "alternative": [str(a) for a in d.alternatives],
+                "chosen": np.bincount(d.chosen, minlength=d.J),
+                "observed": d.observed / d.weight.sum(),
+                "now": a / d.weight.sum(),
+                "fitted": b / d.weight.sum(),
+            }
+        )
+        for (model, bundle), d, a, b in zip(bundles.items(), data, now, fitted)
+        if isinstance(d, Data) and isinstance(bundle.about["alternatives"], list)
+    }
 
 
 def _against_parents(data: list[Choosers], done: Fitted, rows: list[Row]) -> None:
@@ -695,6 +770,9 @@ def _names(groups: list[parameters.Group], which: Iterable[int], show: int = 4) 
 def _warnings(rows: list[Row], done: Fitted) -> list[str]:
     out = []
     groups = [r.group for r in rows]
+    for g in done.beyond:
+        rows[g].why = BEYOND
+        out.append(f"{rows[g].name}: {BEYOND}")
     for g, those in done.flat.items():
         rows[g].why = f"{TOGETHER} where the fit ended" + (f": {_names(groups, those)}" if those else "")
         out.append(f"{rows[g].name} has no standard error: {rows[g].why}")
@@ -704,6 +782,17 @@ def _warnings(rows: list[Row], done: Fitted) -> list[str]:
         rows[g].why = "it went on growing: the choices say it is far off, not how far"
         out.append(f"{rows[g].name}: {rows[g].why}")
     return out
+
+
+def _worse(rows: list[Row], done: Fitted, now: float) -> list[str]:
+    """What to know when the project's own values, whose log-likelihood is `now`, fit better than the fitted ones."""
+    if not done.converged or done.value >= now - 1e-6 * abs(now):
+        return []
+    ties = [r.name for r in rows if r.estimate is not None and r.cells[0] < r.cells[1]]
+    return [
+        f"the fitted log-likelihood, {done.value:,.1f}, is below the {now:,.1f} of the project's own values"
+        + (f": one value for the cells of {', '.join(ties)} fits worse than their own" if ties else "")
+    ]
 
 
 # ---------------------------------------------------------------- the whole estimation
@@ -735,6 +824,12 @@ def new_rows(lot: Lot, folder: Path) -> dict[str, Path]:
     return out
 
 
+def _value(r: Row) -> float | None:
+    """The value its cells have after the fit, None for a tie that is held and whose cells differ."""
+    low, high = r.cells
+    return r.estimate if r.estimate is not None else r.before if low == high else None
+
+
 def _write_tables(
     folder: Path, name: str, lots: list[Lot], scenario: Path | None, began: dict[str, dict[str, str]]
 ) -> None:
@@ -743,13 +838,13 @@ def _write_tables(
         [
             (
                 r.name, r.group.cells[0].model, len(r.group.cells), "held" if r.estimate is None else "fitted",
-                r.before, r.before if r.estimate is None else r.estimate, r.se, r.t, *r.support, r.why,
+                r.before, *r.cells, _value(r), r.se, r.t, *r.support, r.why,
             )
             for _, r in rows
         ],
         schema={
             "coefficient": pl.String, "model": pl.String, "cells": pl.Int64, "status": pl.String,
-            "before": pl.Float64, "value": pl.Float64, "standard_error": pl.Float64, "t": pl.Float64,
+            "before": pl.Float64, "before_lowest": pl.Float64, "before_highest": pl.Float64, "value": pl.Float64, "standard_error": pl.Float64, "t": pl.Float64,
             "choices_for_higher": pl.Int64, "choices_for_lower": pl.Int64, "why": pl.String,
         },
         orient="row",
@@ -895,7 +990,7 @@ def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, fol
                 "| --- | --- | --- | --- | --- | --- |",
             ]
             lines += [
-                f"| `{_cell(r.name)}` | {_number(r.before)} | {_number(r.estimate)} | {_number(r.se)} | "
+                f"| `{_cell(r.name)}` | {r.was} | {_number(r.estimate)} | {_number(r.se)} | "
                 f"{'' if r.t is None else f'{r.t:.1f}'} | {_cell(r.why)} |"
                 for r in lot.told
             ]
@@ -913,8 +1008,19 @@ def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, fol
                 "| --- | --- | --- | --- | --- |",
             ]
             lines += [
-                f"| `{_cell(r.name)}` | {_number(r.before)} | {r.support[0]:,} | {r.support[1]:,} | {_cell(r.why)} |"
-                for r in held
+                f"| `{_cell(r.name)}` | {r.was} | {r.support[0]:,} | {r.support[1]:,} | {_cell(r.why)} |" for r in held
+            ]
+            lines.append("")
+        for model, table in lot.shares.items():
+            lines += [
+                f"### Shares of {model}",
+                "",
+                "| Alternative | Observed | Observed % | Now % | Fitted % |",
+                "| --- | --- | --- | --- | --- |",
+            ]
+            lines += [
+                f"| {_cell(name)} | {n:,} | {100 * seen:.1f} | {100 * now:.1f} | {100 * fitted:.1f} |"
+                for name, n, seen, now, fitted in table.iter_rows()
             ]
             lines.append("")
     return "\n".join(lines)

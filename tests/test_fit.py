@@ -315,6 +315,9 @@ def test_the_shares_of_the_alternatives(nests):
     want = weight @ np.exp(log_probabilities(V, nests, 0.8, 0.5))
     np.testing.assert_allclose(data.evaluate(TRUTH).shares[0], want[by_name], rtol=1e-9)
     np.testing.assert_allclose(data.observed, np.bincount(chosen, weight, 4)[by_name])
+    if not nests:  # with every constant fitted, a plain logit gives the shares there are
+        fitted = solve(b, x=TRUTH).shares[0]
+        np.testing.assert_allclose(fitted, data.observed, rtol=1e-5)
     both = fit.evaluate([data, data], TRUTH).shares
     assert len(both) == 2 and both[0].sum() == pytest.approx(weight.sum())
 
