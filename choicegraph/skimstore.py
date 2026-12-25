@@ -141,9 +141,16 @@ class SkimStore(Skims):
 
     def _view(self, offset: int, dtype: np.dtype, shape: tuple[int, ...]) -> np.ndarray:
         """A read-only array over the data file's map: no read, no copy, no new file handle."""
+        return np.frombuffer(self._data(), dtype=dtype, count=int(np.prod(shape)), offset=offset).reshape(shape)
+
+    def _data(self) -> mmap.mmap:
+        """The data file's map, which a released store has no more."""
         if self._map is None:
-            raise DataError(f"{self._data_path} holds no matrices")
-        return np.frombuffer(self._map, dtype=dtype, count=int(np.prod(shape)), offset=offset).reshape(shape)
+            raise DataError(
+                f"{self.folder}: this skim version was deleted when a newer one was written: a run keeps the newest "
+                "few (keep_versions: of its loop, 2 when left out)"
+            )
+        return self._map
 
     def transposed(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         """The matrix with its zone axes swapped (`Skims.transposed`), kept in its own file in
@@ -221,6 +228,8 @@ class SkimStore(Skims):
         ranges that touch (or sit a padding apart), so the pages are in the shared cache."""
         t = time.perf_counter()
         ranges = []
+        if keys:
+            self._data()  # a released store's file is gone
         for key in keys:
             e = self._entries[key]
             ranges.append((e["offset"], e["offset"] + int(np.prod(self.shape)) * np.dtype(e["dtype"]).itemsize))
@@ -246,14 +255,14 @@ class SkimStore(Skims):
         return time.perf_counter() - t
 
     def release(self) -> None:
-        """Drop the matrices and close the map (pages stay in the shared cache for other processes).
-        A view still held elsewhere keeps the map open until it is let go."""
+        """Drop the matrices and close the map, for a skim version whose files are about to be deleted: a matrix asked
+        for afterwards is an error that says so. One still held elsewhere keeps the map open until it is let go."""
         self._open.clear()
         self._transposed.clear()
-        if self._map is not None:
+        data, self._map = self._map, None
+        if data is not None:
             try:
-                self._map.close()
-                self._map = None
+                data.close()
             except BufferError:
                 pass  # an array over it is still in use; the map closes when the last one goes
 

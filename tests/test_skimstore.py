@@ -518,8 +518,13 @@ def test_a_version_over_a_packed_store_reads_its_own_matrices_and_the_stores_oth
     assert stack.warm({"S0", "S1"}, ["AM"]) >= 0
 
 
-def test_release_unmaps_so_that_a_deleted_version_frees_its_space(tmp_path):
-    store, _ = _packed(tmp_path, n=2)
-    store.matrix("S1", "AM")
+@pytest.mark.parametrize("in_use", [False, True])
+def test_release_unmaps_so_that_a_deleted_version_frees_its_space(tmp_path, in_use):
+    store, mats = _packed(tmp_path, n=2)
+    held = store.matrix("S1", "AM") if in_use else store.matrix("S1", "AM").copy()
     store.release()
     assert store._map is None and store._open == {}
+    assert np.array_equal(held, mats["S1", "AM"])  # an array in use stays good
+    for read in (store.matrix, store.transposed, lambda name, period: store.warm({name}, [period])):
+        with pytest.raises(DataError, match="this skim version was deleted .*keep_versions"):
+            read("S1", "AM")  # for a snapshot from before the version that replaced it
