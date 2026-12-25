@@ -63,9 +63,8 @@ class Contract:
         return bool(self.rows or self.columns or self.links or self.measures or self.log)
 
     def written(self) -> list[str]:
-        """The tables it writes, whole or in part (rows, columns or links)."""
-        names = [*self.rows, *self.columns, *(link.partition(".")[0] for link in self.links)]
-        return list(dict.fromkeys(names))
+        """The tables it writes, whole or in part (rows, columns or links), by name."""
+        return sorted({*self.rows, *self.columns, *(link.partition(".")[0] for link in self.links)})
 
     def may_write_columns(self, table: str, columns) -> list[str]:
         """The columns of `columns` it may not write (none when the table is written whole)."""

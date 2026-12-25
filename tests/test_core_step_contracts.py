@@ -5,6 +5,7 @@ import pytest
 
 import choicegraph
 from citydata import CITY, add_step, copy_city
+from choicegraph.core.packages.contract import Contract
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.steps.steps import PythonStep
@@ -106,6 +107,12 @@ def test_a_measure_of_another_package_is_not_written(tmp_path):
     step = PythonStep("landuse", "steps.f", {"reads": [], "writes": ["travel.logsum"]})
     _, problems = step.contract(decl, "x")
     assert any("publishes only its own" in p for p in problems)
+
+
+def test_the_tables_a_step_writes_are_named_in_the_same_order_in_every_run():
+    links = frozenset({"gold.mine", "lead.pipe"})
+    says = Contract("s", rows=frozenset({"zinc", "tin"}), columns={"iron": frozenset({"ore"})}, links=links)
+    assert says.written() == ["gold", "iron", "lead", "tin", "zinc"]
 
 
 # ---------------------------------------------------------------- while it runs

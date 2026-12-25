@@ -395,10 +395,11 @@ class ModelStep(StepDecl):
             detail.append("keeps " + ", ".join(seq.keep))
             t.write(chooser, seq.keep)
         columns = checks.known(chooser) if chooser in decl.entities else None
-        for col in {seq.rounds, seq.previous_by} - {seq.timetable, None}:
-            if columns is not None and col not in columns:
+        named = [c for c in dict.fromkeys((seq.rounds, seq.previous_by, seq.timetable)) if c is not None]
+        for col in named:
+            if columns is not None and col not in columns and col != seq.timetable:  # a timetable is checked below
                 checks.report(f"{where} {model.name}: sequence reads {chooser}.{col}, which {chooser} does not declare")
-        t.read(chooser, [c for c in (seq.rounds, seq.previous_by, seq.timetable) if c is not None])
+        t.read(chooser, named)
         if alts in decl.entities:  # the alternatives' windows, what the next round sees and what is kept
             t.read(alts, {*(("start", "end") if seq.timetable else ()), *seq.carry, *seq.keep})
         if seq.timetable:

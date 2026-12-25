@@ -95,6 +95,15 @@ def test_sequence_lints_clean(tmp_path):
     assert any("in rounds by tour_num" in d for n in g.nodes.values() for d in n.detail)
 
 
+@pytest.mark.parametrize("rounds, before", [("zinc", "iron"), ("iron", "zinc")])
+def test_the_columns_a_sequence_lacks_are_named_in_the_order_it_names_them(tmp_path, rounds, before):
+    root = make(tmp_path, kinds=("work",))
+    spec = root / "packages" / "travel" / "models" / "work_schedule.yaml"
+    spec.write_text(spec.read_text().replace("rounds: tour_num", f"rounds: {rounds}, previous_by: {before}"))
+    found = [p for p in describe(root).problems if "sequence reads" in p]
+    assert [p.split("tours.")[1].split(",")[0] for p in found] == [rounds, before]
+
+
 def test_sequence_is_micro_only(tmp_path):
     cg = choicegraph.open(make(tmp_path, kinds=("work",)))
     with pytest.raises(SpecError, match="micro mode"):

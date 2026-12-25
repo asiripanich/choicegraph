@@ -341,8 +341,8 @@ def make_run_plan(
             if r.stage in named.setdefault(r.package, set()):
                 raise SpecError(f"run: {r.package}.{r.stage} is named twice; a stage runs once")
             named[r.package].add(r.stage)
-    for p in bare & set(named):
-        if not [s for s in declarations.packages[p].stage_ids if s not in named[p]]:
+    for p, stages in named.items():
+        if p in bare and stages.issuperset(declarations.packages[p].stage_ids):
             raise SpecError(
                 f"run: {p} stands for the rest of its stages, and every stage of {p} is named elsewhere in run:; "
                 f"delete the bare {p}"

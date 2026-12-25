@@ -8,7 +8,7 @@ from polars.testing import assert_frame_equal
 
 import choicegraph
 from citydata import copy_city, copy_loop
-from choicegraph.core.packages.decl import Declarations
+from choicegraph.core.packages.decl import Declarations, PackageDecl, StepDecl
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.packages.runplan import make_run_plan, parse_run
 from choicegraph.core.lint.graph import describe
@@ -453,6 +453,16 @@ def test_the_rest_of_a_package_runs_where_the_bare_name_stands(tmp_path):
     assert whole.steps == [("p", 0), ("p", 1), ("p", 2)]
     with pytest.raises(SpecError, match="every stage of p is named elsewhere"):
         plan_of(tmp_path, "- p.p\n- p.l\n- p\n")
+
+
+def test_of_two_packages_with_no_stage_left_the_first_that_run_names_is_told():
+    decl = Declarations()
+    for name in ("zinc", "iron"):
+        decl.add(PackageDecl(name, [], {}, {}, [StepDecl(name, "steps.go", stage="only")]))
+    for first, second in (("zinc", "iron"), ("iron", "zinc")):
+        run = [f"{first}.only", first, f"{second}.only", second]
+        with pytest.raises(SpecError, match=f"every stage of {first} is named elsewhere"):
+            make_run_plan(decl, parse_run(run))
 
 
 def test_a_streamed_loop_keeps_the_final_iteration_on_disk(tmp_path):
