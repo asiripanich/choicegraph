@@ -387,6 +387,9 @@ class Names:
                 only = set(declared.codes) if declared.codes else {declared.min, declared.max}
                 if declared.type == "bool" or declared.type == "int" and only <= {0, 1}:
                     return True
+        made = [self.parts[i] for i in found.parts if self.parts[i].section == PREPARE]
+        if any(p.text.strip() in ("0", "1") for p in made):  # `occup: 1` holds the place of a value the step fills in
+            return False
         inside: list[tuple[str, Part | str | None]] = [
             (p.text, p if p.section == PREPARE else None) for p in (self.parts[i] for i in found.parts)
         ]

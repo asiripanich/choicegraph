@@ -1,5 +1,7 @@
 """The parts of a spec beside its terms, and what the app says a name in an expression is."""
 
+import ast
+
 import pytest
 import yaml
 
@@ -158,3 +160,20 @@ def test_a_prepared_column_of_the_same_name_reads_the_tables_own(tmp_path):
     # as another step's logsum spec, its own prepare: is not used
     names = ask({"old": "False"})
     assert not names["chooser.old"]["parts"] and names["chooser.old"]["formula"][0]["text"] == "False"
+
+
+def test_a_prepared_1_that_a_step_fills_in_is_an_amount_and_a_yes_or_no_is_not(tmp_path):
+    from choicegraph.core.decl import Declarations, EntityDecl
+    from choicegraph.ui.parts import Names
+
+    prepare = '    occup: 1   # set by the step\n    joint: "False"\n    old: age >= 65\n'
+    (tmp_path / "m.yaml").write_text(SPEC.replace("    old: age >= 65\n", prepare))
+    view = read_model(tmp_path / "m.yaml", lambda name: None, "m.yaml")
+    declared = Declarations(entities={"persons": EntityDecl("persons", "person_id", {}, {})})
+    names = Names(view.raw, view.parts, tokens, declared, {}, {}, {}, "persons", None)
+
+    def yes_no(text):
+        return names.yes_no(ast.parse(text, mode="eval").body)
+
+    assert not yes_no("chooser.occup") and not yes_no("chooser.occup * (chooser.old == 1)")
+    assert yes_no("chooser.joint") and yes_no("chooser.old") and yes_no("1")
