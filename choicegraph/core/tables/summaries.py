@@ -243,7 +243,7 @@ def compute(
         if not isinstance(out, pl.DataFrame):
             raise SpecError(f"{where}: {s.function} must return one table (a polars DataFrame)")
         return out
-    df, by = _rows(s, table(s, s.table), skims, where, constants)
+    df, by = counted_rows(s, table(s, s.table), skims, where, constants)
     if s.kind == "share_of":
         keys = [*by, str(s.share_of)]
         return _shares(df.group_by(keys).agg(count=pl.col("__w").sum()), keys, by)
@@ -291,7 +291,7 @@ def partial(
     """What one block adds to a summary of the first three kinds, from its own rows of `from:`: weighted counts and sums
     by group (a mean as its sum and count, a histogram's values by bin, its largest value beside them). `merged` puts
     the blocks' tables together into what compute gives for all the rows."""
-    rows, by = _rows(s, df, skims, where or s.name, constants)
+    rows, by = counted_rows(s, df, skims, where or s.name, constants)
     if s.kind == "share_of":
         return rows.group_by([*by, s.share_of]).agg(count=pl.col("__w").sum())
     if s.kind == "stat":
@@ -317,7 +317,7 @@ def merged(s: Summary, parts: list[pl.DataFrame]) -> pl.DataFrame:
     return _histogram(s, df, by)
 
 
-def _rows(
+def counted_rows(
     s: Summary, df: pl.DataFrame, skims, where: str, constants: "Constants | None"
 ) -> tuple[pl.DataFrame, list[str]]:
     """The rows of `from:` the summary counts: `__w` their weight, `__v` the value (where it is a number)."""
@@ -365,16 +365,18 @@ def _edges(s: Summary, top: float | None) -> np.ndarray:
     if not s.width:
         return np.asarray(s.bins)
     start, width = s.bins
-    top = start if top is None else max(float(top), start)
-    n = max(int(np.ceil((top - start) / width - 1e-9)), 1)
-    return start + width * np.arange(n + 1)
+    return start + width * np.arange(int(equal_bins(s, start if top is None else top)) + 1)
 
 
-def _binned(s: Summary, df: pl.DataFrame, by: list[str], where: str) -> pl.DataFrame:
-    """Weighted counts by group and bin (`__bin`), and the largest value of each (`__max`). Bins hold values in
-    (lo, hi]; the first also holds its lower edge. Equal bins are numbered from the edges these rows reach, and not cut
-    at the last of them, so that the bins of several blocks' rows line up (merged cuts them at the edges of all the rows)."""
-    v = df["__v"].to_numpy()
+def equal_bins(s: Summary, value: float | np.ndarray) -> np.ndarray:
+    """How many equal bins (width:) it takes to reach the value, or each of them: at least one."""
+    start, width = s.bins
+    return np.maximum(np.ceil((np.maximum(value, start) - start) / width - 1e-9), 1).astype(np.int64)
+
+
+def bin_of(s: Summary, v: np.ndarray, where: str) -> np.ndarray:
+    """The bin of each value, from 0. Bins hold values in (lo, hi]; the first also holds its lower edge. Equal bins are
+    numbered from the edges these values reach, and not cut at the last of them: the bins of several blocks' rows line up."""
     edges = _edges(s, float(v.max()) if len(v) else None)
     outside = (v < edges[0]) | (v > edges[-1] + 1e-9)
     if outside.any():
@@ -383,7 +385,13 @@ def _binned(s: Summary, df: pl.DataFrame, by: list[str], where: str) -> pl.DataF
             f"{v[outside][0]:g}; widen bins: (an edge may be .inf)"
         )
     index = np.searchsorted(edges, v, side="left") - 1
-    index = np.clip(index, 0, None if s.width else len(edges) - 2)
+    return np.clip(index, 0, None if s.width else len(edges) - 2)
+
+
+def _binned(s: Summary, df: pl.DataFrame, by: list[str], where: str) -> pl.DataFrame:
+    """Weighted counts by group and bin (`__bin`, see `bin_of`), and the largest value of each (`__max`). `merged` cuts equal
+    bins at the edges of all the rows."""
+    index = bin_of(s, df["__v"].to_numpy(), where)
     return (
         df.with_columns(pl.Series("__bin", index, dtype=pl.Int64))
         .group_by([*by, "__bin"])

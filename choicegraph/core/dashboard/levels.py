@@ -15,20 +15,23 @@ participants is.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
 
+from ...data import RowIndex
 from ..packages.decl import HOUSEHOLDS, Declarations
 from ..world.links import partitioned_entities
+from .counting import led
 
 if TYPE_CHECKING:
     from ..world.store import World
 
 NONE = -1  # the row of a parent that a row does not have
+ROWS = 1 << 20  # rows looked up at a time
 
 
 @dataclass(frozen=True)
@@ -80,50 +83,55 @@ class Hung:
     other: np.ndarray | None = None
 
 
-def hung(world: World, tree: Mapping[str, Level]) -> dict[str, Hung]:
-    """entity -> where its rows hang, for every level but households, in the order the tables hold them."""
-    snap = world.snapshot()
-    keys = {e: snap.columns(e, set())[world.decl.entities[e].key] for e in tree}
-    out: dict[str, Hung] = {}
-    for e, level in tree.items():
-        if level.parent is None or level.link is None:
-            continue
-        parent = rows_of(snap.columns(e, set())[level.link], keys[level.parent])
-        row = other = None
-        if level.any_of is not None:
-            pairs = snap.links(f"{e}.{level.any_of}")
-            row, other = rows_of(pairs["source"], keys[e]), rows_of(pairs["target"], keys[level.parent])
-            found = (row != NONE) & (other != NONE)
-            row, other = row[found], other[found]
-        out[e] = Hung(parent, row, other)
+def hung(world: World, level: Level) -> Hung:
+    """Where the rows of a level that has a parent hang, in the order the tables hold them."""
+    assert level.parent is not None and level.link is not None
+    snap, entities = world.snapshot(), world.decl.entities
+    mine = snap.columns(level.entity, set())
+    above = RowIndex(_ids(snap.columns(level.parent, set())[entities[level.parent].key]))
+    parent = _rows_of(mine[level.link], above)
+    if level.any_of is None:
+        return Hung(parent)
+    pairs = snap.links(f"{level.entity}.{level.any_of}")
+    row = _rows_of(pairs["source"], RowIndex(_ids(mine[entities[level.entity].key])))
+    other = _rows_of(pairs["target"], above)
+    found = (row != NONE) & (other != NONE)
+    return Hung(parent, row[found], other[found])
+
+
+def _ids(keys: pl.Series) -> np.ndarray:
+    return keys.cast(pl.Int64).to_numpy()
+
+
+def _rows_of(keys: pl.Series, among: RowIndex) -> np.ndarray:
+    """The row of each key, as int32 (NONE where there is none, or no key)."""
+    out = np.empty(len(keys), np.int32)
+    for first in range(0, len(keys), ROWS):
+        some = keys.slice(first, ROWS)
+        found = among.find(some.cast(pl.Int64).fill_null(0).to_numpy())
+        out[first : first + ROWS] = np.where(some.is_null().to_numpy(), NONE, found)
     return out
 
 
-def rows_of(keys: pl.Series, among: pl.Series) -> np.ndarray:
-    """The row of `among` that holds each key, as int32 (NONE where there is none, or no key)."""
-    table = pl.DataFrame({"key": among.cast(pl.Int64)}).with_row_index("row")
-    found = pl.DataFrame({"key": keys.cast(pl.Int64)}).join(table, on="key", how="left", maintain_order="left")
-    return found["row"].cast(pl.Int32).fill_null(NONE).to_numpy()
-
-
 def narrow(
-    tree: Mapping[str, Level], hangs: Mapping[str, Hung], own: Mapping[str, np.ndarray]
+    tree: Mapping[str, Level], hang: Callable[[str], Hung], own: Mapping[str, np.ndarray]
 ) -> dict[str, np.ndarray | None]:
-    """entity -> which of its rows the filters keep (None: all of them). own: the rows that the filters on each level
-    itself keep, for the levels that have one."""
+    """entity -> which of its rows the filters keep (None: all of them). hang: where the rows of a level hang. own: the rows
+    that the filters on each level itself keep, for the levels that have one."""
     out: dict[str, np.ndarray | None] = {}
     for e, level in tree.items():
         mask = own.get(e)
         above = None if level.parent is None else out[level.parent]
         if above is not None:
-            at = hangs[e]
-            kept = np.where(at.parent == NONE, False, above[at.parent])
-            if at.row is not None and at.other is not None:
-                has = np.zeros(len(kept), bool)
+            at = hang(e)
+            if at.row is None or at.other is None or not len(at.row):
+                mask = led(at.parent, above, mask)
+            else:
+                kept = led(at.parent, above)
+                has, some = np.zeros(len(kept), bool), np.zeros(len(kept), bool)
                 has[at.row] = True
-                some = np.zeros(len(kept), bool)
                 some[at.row[above[at.other]]] = True
                 kept = np.where(has, some, kept)
-            mask = kept if mask is None else mask & kept
+                mask = kept if mask is None else mask & kept
         out[e] = mask
     return out
