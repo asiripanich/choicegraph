@@ -63,6 +63,23 @@ def try_out(step):
     assert sandbox.view("persons").height == 1 and sandbox.view("tours").height == 0 and not sandbox.log.models
 
 
+def try_out_typed(step):
+    sandbox: object = step.sandbox()
+    sandbox.world.remove("persons", [])
+
+
+def try_out_in_a_test(step):
+    if (sandbox := step.sandbox()) is not None:
+        sandbox.world.remove("persons", [])
+
+
+def try_out_under_an_if(step):
+    if step.mode:
+        sandbox = step.sandbox()
+    world = sandbox.world
+    world.remove("persons", [])
+
+
 def try_out_and_write(step):
     step.sandbox().world.remove("persons", [])
     step.world.add("tours", step.table("tours").head(0))
@@ -176,6 +193,11 @@ def test_lint_compares_the_code_with_the_names(tmp_path):
     for k, reads in enumerate(("[]", "[log]")):
         problems = describe(project(tmp_path / f"h{k}", "record_on_the_log", reads, "[log]")).problems
         assert len(problems) == 1 and problems[0].endswith("; step.record(result, name) logs choices")
+
+
+@pytest.mark.parametrize("bound", ["typed", "in_a_test", "under_an_if"])
+def test_a_sandbox_is_known_however_its_name_is_given(tmp_path, bound):
+    assert not describe(project(tmp_path, f"try_out_{bound}", "[persons]", "[]")).problems
 
 
 def test_what_a_step_does_in_its_sandbox_needs_no_name(tmp_path):

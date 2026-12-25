@@ -98,7 +98,7 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     }
     apart: set[str] = set()  # names bound to a sandbox, or to a part of one: made = step.sandbox().world
 
-    def in_sandbox(node: ast.AST) -> bool:
+    def in_sandbox(node: ast.AST | None) -> bool:
         """Whether a chain such as sandbox.world.add(...) starts from a step.sandbox(): what it does is not done to the
         run."""
         while isinstance(node, (ast.Attribute, ast.Call)):
@@ -107,9 +107,16 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
             node = node.value if isinstance(node, ast.Attribute) else node.func
         return isinstance(node, ast.Name) and node.id in apart
 
-    for node in ast.walk(func):
-        if isinstance(node, ast.Assign) and in_sandbox(node.value):
-            apart |= {name.id for name in node.targets if isinstance(name, ast.Name)}
+    bound = [  # name = value, name: type = value and (name := value)
+        (name.id, node.value)
+        for node in ast.walk(func)
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr))
+        for name in (node.targets if isinstance(node, ast.Assign) else [node.target])
+        if isinstance(name, ast.Name)
+    ]
+    # again until no name is new: the walk may meet world = sandbox.world before sandbox = step.sandbox()
+    while found := {name for name, value in bound if in_sandbox(value)} - apart:
+        apart |= found
     for node in ast.walk(func):
         if in_sandbox(node):
             continue
