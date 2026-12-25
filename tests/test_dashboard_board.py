@@ -226,6 +226,18 @@ def test_requests_at_once_have_the_answers_they_have_one_by_one(city, monkeypatc
     assert len(board._seen) <= 3
 
 
+def test_a_page_that_waits_hears_which_run_is_read_and_how_many_there_are(city, monkeypatch):
+    board, heard = Board(city), []
+    look = board._look
+    monkeypatch.setattr(board, "_look", lambda *asked: (heard.append(board.reading()), look(*asked))[1])
+    assert board.reading() == (None, 0, 0)
+    board.view("base", ["short_walks"])
+    assert sorted(run.name for run, _, _ in heard) == ["base", "short_walks"] and board.reading()[0] is None
+    assert [(at, of) for _, at, of in heard] == [(1, 2), (2, 2)]
+    board.view("base", ["short_walks"])
+    assert len(heard) == 2  # both are kept
+
+
 # --------------------------------------------------------------------------- several seeds
 def test_seeds_are_paired_one_with_one(city):
     """Seed k of the run beside seed k of the base, whose tours are changed here so that every pair differs."""
@@ -498,6 +510,17 @@ def test_the_biggest_change_may_be_of_a_nest_and_need_not_be_clear(about):
     assert found["biggest"]["b"]["label"] == "train" and found["biggest"]["b"]["clear"]
     same = made(_shown(modes, [was], [Column("b", [(was, was)])], about))
     assert same["biggest"] == {}
+    # a study's project as it is does not change, and its draws do: how far they go
+    found = made(_shown(modes, [was], [Column("b", [(was, was)], ranges, None, True)], about))
+    assert (found["biggest"]["b"]["label"], found["biggest"]["b"]["change"]) == ("walk", -0.4)
+
+
+def test_bins_stay_in_order_however_many_they_are(about):
+    far = Summary("far", "bins", table="persons", value="age", bins=tuple(float(k) for k in range(101)))
+    table = _counts({"lo": [float(k) for k in range(100)], "hi": [k + 1.0 for k in range(100)]}, list(range(100)))
+    found = made(_shown(far, [table], [], about))
+    assert len(found["alternatives"]) == MOST and found["more"] == 100 - MOST
+    assert [a["key"][0] for a in found["alternatives"]] == list(range(100 - MOST, 100))
 
 
 def test_what_the_rows_of_a_panel_are(about):

@@ -67,7 +67,7 @@ names:
   school1: 1 school tour
   school2: 2 school tours
   work_and_school: Work and school
-  no_subtours: None
+  no_subtours: No tour from work
   business1: 1 business
   business2: 2 business
   maint: Errand
@@ -182,7 +182,33 @@ codes:
     3: 3 cars
     4: 4+ cars
   joint_tour_frequency:
-    0_tours: None
+    0_tours: No joint tour
+    1_Shop: 1 shopping
+    1_Main: 1 errand
+    1_Eat: 1 eating out
+    1_Visit: 1 social
+    1_Disc: 1 leisure
+    2_SS: 2 shopping
+    2_SM: Shopping and errands
+    2_SE: Shopping and eating out
+    2_SV: Shopping and social
+    2_SD: Shopping and leisure
+    2_MM: 2 errands
+    2_ME: Errands and eating out
+    2_MV: Errands and social
+    2_MD: Errands and leisure
+    2_EE: 2 eating out
+    2_EV: Eating out and social
+    2_ED: Eating out and leisure
+    2_VV: 2 social
+    2_VD: Social and leisure
+    2_DD: 2 leisure
+  major_trip_mode:
+    SOV: Drive alone
+    HOV: Share a car
+    Transit: Transit
+    Non-Motorized: Walk or bike
+    Ride Hail: Taxi, ride-hail
 
 # Alternatives under the name of their nest.
 short:

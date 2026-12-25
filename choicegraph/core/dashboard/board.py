@@ -128,7 +128,8 @@ class Board:
     def __init__(self, root: str | Path, folders: Mapping[str, Path] | None = None) -> None:
         self.root = Path(root)
         self._elsewhere = dict(folders or {})
-        self.reading: Path | None = None  # the run whose tables are being worked out, for a page that waits to say so
+        self._reading: Path | None = None  # the run whose tables are being worked out
+        self._runs: dict[Path, bool] = {}  # the runs of the question being answered -> whether it came to them yet
         self._lock = threading.RLock()  # one thread at a time reads runs: an open run is not made to be shared
         self._open: OrderedDict[tuple, Index] = OrderedDict()
         self._seen: OrderedDict[tuple, _Seen] = OrderedDict()
@@ -189,6 +190,10 @@ class Board:
                 refused[name] = str(exc)
             except WRONG as exc:
                 cannot[name] = _said(exc)
+        folders = [a.folder for b in beside.values() for a, _ in b.pairs] or [r.folder for r in first.each.values()]
+        for b in beside.values():
+            folders += [b.run.folder] if b.run.kind == STUDY else [r.folder for _, r in b.pairs]
+        self._runs = dict.fromkeys(folders, False)
         without = self._agree(first, beside, asked, cannot)
 
         used = {str(a.folder) for b in beside.values() for a, _ in b.pairs}
@@ -227,6 +232,15 @@ class Board:
             "command": _command(base, beside, asked, named),
         }
         return View(said, first, beside, without, warned, shown, rows)
+
+    def folder(self, name: str) -> Path:
+        """Where the finished run of this name is, as `view` finds it."""
+        return self._run(name).folder
+
+    def reading(self) -> tuple[Path | None, int, int]:
+        """The run whose tables are being worked out, for a page that waits to say so, and how many of the question's runs it
+        came to, of how many."""
+        return self._reading, sum(self._runs.values()), len(self._runs)
 
     def columns(self, run: str, table: str) -> list[dict]:
         """What a filter on this table can be on, as the run has it: `Index.columns`."""
@@ -376,8 +390,10 @@ class Board:
         """The run's tables under the filters."""
         key = (_key(run), tuple(sorted(asked.items())), without)
 
+        self._comes_to(run.folder)
+
         def look() -> _Seen:
-            self.reading = run.folder
+            self._reading = run.folder
             still = saved_runs.claim(run.folder)
             try:
                 found = self._look(run, asked, without)
@@ -385,7 +401,7 @@ class Board:
                 still()  # the files are another run's by now, or gone: that says more than what could not be read
                 raise
             finally:
-                self.reading = None
+                self._reading = None
             still()
             return found
 
@@ -421,7 +437,16 @@ class Board:
     def _sides(self, study: Run, asked: Mapping[str, str]) -> list:
         """The study's columns: the project as it is, then each scenario it ran."""
         with self._lock:
-            return studies.sides(study.folder, dict(asked))
+            self._comes_to(study.folder)
+            self._reading = study.folder
+            try:
+                return studies.sides(study.folder, dict(asked))
+            finally:
+                self._reading = None
+
+    def _comes_to(self, folder: Path) -> None:
+        if folder in self._runs:
+            self._runs[folder] = True
 
     def _about_rows(self, decl: Declarations) -> About:
         with self._lock:  # an About holds its declarations, so no others have their id while it is here

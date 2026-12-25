@@ -5,13 +5,16 @@ import shutil
 import threading
 import urllib.error
 import urllib.request
+from types import SimpleNamespace
 from urllib.parse import urlencode
 
+import numpy as np
 import pytest
 
 from choicegraph.cli import main
 from choicegraph.core.dashboard.board import Board
-from choicegraph.ui.dashboard import SUPERSEDED, Dashboard, _row
+from choicegraph.omx import write_omx
+from choicegraph.ui.dashboard import SUPERSEDED, Dashboard, _bins, _name_rows
 from choicegraph.ui.server import App
 from choicegraph.ui.words import Words
 from choicegraph.ui.workspace import Workspace
@@ -118,18 +121,32 @@ def test_what_a_filter_can_be_on_and_how_many_rows_it_keeps(app):
     status, wrong = ask(app, "/rows", run="base", table="households", filters={"households": "incme < 5"})
     assert status == 200 and "incme" in wrong["error"]  # a person is still typing it
     assert "error" in ask(app, "/rows", run="base", table="households", filters={"households": "income <"})[1]
+    both = {"households": "income < 5 & income > 1"}
+    assert ask(app, "/rows", run="base", table="households", filters=both)[1]["error"] == "households: write and, not &"
 
 
 def test_a_question_that_can_not_be_answered_says_why(app):
     for query, why in [
         ({"base": "nothing"}, "no saved run"),
-        ({"base": "base", "filters": {"households": "incme < 5"}}, "incme"),
         ({"base": "base", "filters": "[1]"}, "an expression for each table"),
+        ({"base": "base", "asked": "x"}, "asked is the number of a page's question, a whole number, and not 'x'"),
+        ({"base": "base", "asked": "-1"}, "and not '-1'"),
+        ({"base": "base", "asked": "9" * 5000}, "a whole number"),
     ]:
         status, said = ask(app, "", **query)
         assert status == 409 and why in said["error"]
     status, said = ask(app, "/columns", run="base", table="zones")
     assert status == 409 and "belongs to no household" in said["error"]
+
+
+def test_one_filter_with_a_mistake_leaves_the_others_as_they_are(app):
+    """The page shows them all, with what is wrong beside the one it is about; nothing stands beside the base meanwhile."""
+    filters = {**POOR, "tours": "dest_zne > 3", "nothing": "x > 1", "persons": "worker & worker"}
+    status, view = ask(app, "", base="base", runs="dearer", filters=filters)
+    assert status == 200 and set(view["wrong"]) == {"tours", "nothing", "persons"} and view["columns"] == []
+    assert "dest_zne" in view["wrong"]["tours"] and "nothing" in view["wrong"]["nothing"]
+    good = ask(app, "", base="base", filters=POOR)[1]
+    assert view["levels"] == good["levels"] and view["segments"] == good["segments"] and good["wrong"] == {}
 
 
 def test_two_questions_at_once_each_get_their_own_answer(app):
@@ -182,20 +199,73 @@ def test_of_one_pages_waiting_questions_only_the_newest_is_worked_out():
 
 
 def test_a_row_is_said_in_words():
-    words = Words(names={"SHARED2FREE": "Share, 2"}, codes={"ptype": {"1": "full-time worker"}})
-    assert _row(words, {"key": ["SHARED2FREE"], "label": "SHARED2FREE"}, ["mode"], "") == "Share, 2"
-    assert _row(words, {"key": [True], "label": "True"}, ["has_car"], "") == "Yes"
-    assert _row(words, {"key": [1], "label": "1"}, ["ptype"], "") == "full-time worker"
-    assert _row(words, {"key": [1], "label": "In the city"}, ["ptype"], "") == "In the city"  # the project's own word
-    assert _row(words, {"key": [0.0, 5.0], "label": "0 to 5"}, [], "") == "0 to 5"
-    assert _row(words, {"key": [1, "SHARED2FREE"], "label": "1, SHARED2FREE"}, ["ptype", "mode"], "") == (
-        "full-time worker, Share, 2"
+    names = {"SHARED2FREE": "Share, 2", "othdiscr": "Leisure", "shopping": "Shopping"}
+    words = Words(names=names, codes={"ptype": {"1": "full-time worker"}})
+
+    def said(by, *rows, kind="share_of", clock=()):
+        made = [{"key": key, "parts": parts} for key, *parts in rows]
+        panel = {"alternatives": made, "groups": [], "by": by, "step": None, "kind": kind, "clock": clock}
+        _name_rows(words, panel)
+        return [row["said"] for row in made]
+
+    assert said(["mode"], (["SHARED2FREE"], "SHARED2FREE"), ([None], "none")) == ["Share, 2", "none"]
+    assert said(["has_car"], ([True], "yes")) == ["Yes"]
+    assert said(["ptype"], ([1], "1"), ([2], "In the city")) == ["full-time worker", "In the city"]  # the project's own
+    assert said([], ([0.0, 5.0], "0 to 5"), kind="bins") == ["0 to 5"]
+    # a name with a comma in it would read as two
+    two = said(["ptype", "mode"], ([1, "SHARED2FREE"], "1", "SHARED2FREE"), ([2, "SHARED2FREE"], "2", "SHARED2FREE"))
+    assert two == ["full-time worker / Share, 2", "2 / Share, 2"]
+    assert said(["zone", "purpose"], ([-1, "othdiscr"], "no workplace", "othdiscr")) == ["no workplace, Leisure"]
+    # hours, where the server says that they are
+    hours = [([h, "shopping"], str(h), "shopping") for h in (0, 7, 12, 23)]
+    assert said(["start", "purpose"], *hours, clock=[0]) == [
+        "midnight, Shopping",
+        "7 am, Shopping",
+        "noon, Shopping",
+        "11 pm, Shopping",
+    ]
+    assert said(["start", "purpose"], hours[1]) == ["7, Shopping"]
+    # how many of each thing
+    assert said(["tours"], ([17], "shopping 1, othdiscr 2"), ([3], "zone 1")) == ["1 shopping, 2 leisure", "zone 1"]
+
+
+def test_the_values_of_a_column_have_its_unit():
+    dashboard = Dashboard(None)
+    dashboard._words = Words
+    dashboard._board = SimpleNamespace(
+        values=lambda *asked: {"rows": 2, "low": 1, "high": 9},
+        columns=lambda run, table: [{"name": "age", "unit": ""}, {"name": "income", "unit": "$"}],
     )
+    assert dashboard.values("base", "households", "income", {}) == {"rows": 2, "low": 1, "high": 9, "unit": "$"}
+    assert [dashboard.values("base", "households", c, {})["unit"] for c in ("age", "gone")] == ["", ""]
 
 
-def test_what_no_filter_reaches_is_there_for_everyone(app):
+def test_bins_have_a_unit_only_where_something_says_it():
+    words = Words(data={"od.DIST": "Miles to the zone"}, columns={"trips.far": "how far it goes"})
+    assert _bins(words, "od.DIST", "") == {"of": "DIST", "unit": "miles"}
+    assert _bins(words, "od.DIST", "km") == {"of": "DIST", "unit": "km"}  # the project's own word comes first
+    assert _bins(words, "trips.far", "") == {"of": "far", "unit": ""} == _bins(Words(), "trips.far", "")
+
+
+def test_what_no_filter_reaches_is_there_for_everyone(app, city):
     got = ask(app, "/beside", base="base", run="dearer")[1]
     assert got["told"] and "runs" in got["tables"]  # the coefficient that was edited between them; time and memory
+    assert "trips" not in got["tables"]
+    small = [("base", {"car": 1.2}), ("dearer", {"car": 1.0, "bus": 2.0})]
+    for name, matrices in small:
+        named = [(m, np.full((2, 2), trips)) for m, trips in matrices.items()]
+        out = city / "runs" / name / "outputs" / "roads"
+        out.mkdir()
+        write_omx(out / "trips_am.omx", np.array([1, 2]), named)
+    trips = ask(app, "/beside", base="base", run="dearer")[1]["tables"]["trips"]
+    assert trips["total"] == {"base": 5, "scenario": 12, "change": 7} and len(trips["rows"]) == 2
+    for name, _ in small:
+        shutil.rmtree(city / "runs" / name / "outputs" / "roads")
+    study = city / "runs" / "how_sure"  # the study's own run of the project as it is, by the name it has on the page
+    shutil.copytree(city / "runs" / "base", study / "runs" / "base_000")
+    (study / "study.json").write_text(json.dumps({"status": "finished", "runs": {"base_000": {"status": "finished"}}}))
+    assert ask(app, "/beside", base="how_sure/base_000", run="dearer")[1]["tables"].keys() == got["tables"].keys()
+    shutil.rmtree(study)
     assert "seed 8" in ask(app, "/beside", base="base", run="other")[1]["refused"]
     assert ask(app, "/beside", base="base", run="other", anyway="1")[1]["tables"]
 

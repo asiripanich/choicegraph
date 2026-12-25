@@ -74,7 +74,8 @@ def told_differently(a: Results, b: Results) -> list[str]:
     for k in sorted({*was, *now}):
         by_scenario = any(str(source.get(k, "")).startswith("scenarios/") for source in sources)
         if was.get(k) != now.get(k) and not by_scenario:
-            out.append(f"option {k}: {a.name} {was.get(k)}, {b.name} {now.get(k)}")
+            a_has, b_has = ("has none" if o.get(k) is None else o[k] for o in (was, now))
+            out.append(f"option {k}: {a.name} {a_has}, {b.name} {b_has}")
     edits = edited_between(a, b)
     if edits:
         more = f" and {len(edits) - SHOWN} more" if len(edits) > SHOWN else ""

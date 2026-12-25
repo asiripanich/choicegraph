@@ -1,16 +1,16 @@
 """One panel of the dashboard: a base and the runs beside it, row by row.
 
-    {"key": ["WALK"], "label": "Walk", "group": "NONMOTORIZED",
+    {"key": ["WALK"], "parts": ["Walk"], "label": "Walk", "group": "NONMOTORIZED",
      "values": {"": 0.12, "dearer_driving": 0.13},                      # "" is the base, as a run may be called base
      "changes": {"dearer_driving": {"change": 0.01, "low": 0.008, "high": 0.012, "clear": true, "moved_by": null}}}
 
 A row is an alternative of a model, a bin, or a group of one of the project's summaries; a model with nests has a row for
-each of these too (`groups`). Its value is the panel's one
-value to show (core.saved.results.value_shown: a share where there is one), its change that value less the base's. Runs
-of several seeds are paired seed by seed: the change is the mean of the pairs' changes, and low and high the range it
-lies in 95 times in 100 (core.saved.seeds). Beside a study they are the range of its draws. A change is clear when its
-range leaves out zero and it is not zero itself. The biggest change of a column is its largest clear one, of a nest or of an
-alternative, and where none is clear the largest of any.
+each of these too (`groups`). Its parts are what the columns that name it hold, and its label is these in one. Its value is
+the panel's one value to show (core.saved.results.value_shown: a share where there is one), its change that value less the
+base's. Runs of several seeds are paired seed by seed: the change is the mean of the pairs' changes, and low and high the
+range it lies in 95 times in 100 (core.saved.seeds). Beside a study they are the range of its draws. A change is clear when
+its range leaves out zero and it is not zero itself. The biggest change of a column is its largest clear one, of a nest or of
+an alternative, and where none is clear the largest of any.
 
 As in `choicegraph compare`, a row that a run lacks counts 0 where the value is a count, a sum or a share, and has no value
 where it is a mean or a Python summary's. A share of nobody has no value either: a filter may keep nobody.
@@ -137,19 +137,21 @@ def made(shown: Shown) -> dict | str:
     rows = grid.sorted()
     named = _names(shown.about, panel, keys)
 
-    def label(at: tuple) -> str:
-        return _label(named, keys, s.kind == "bins", at)
+    def parts(at: tuple) -> list[str]:
+        return _parts(named, keys, s.kind == "bins", at)
 
     own = _mean(grid.lines(base)) if base else np.full(len(rows), np.nan)
     each = [_numbers(c, grid, keys) for c in columns]
     first = _first(own, each)
+    if s.kind == "bins":
+        first.sort()  # a gap in them is easier to read than bins out of order
     nests = [panel.groups.get(at[-1], at[-1]) for at in rows] if panel.groups and keys else None
     out: dict[str, Any] = {
         "value": value,
         "whole": value == "count" or (value == "sum" and grid.whole),
         "alternatives": [
             {
-                **_row(k, rows[k], label(rows[k]), own, each),
+                **_row(k, rows[k], parts(rows[k]), own, each),
                 **({"group": _plain(nests[k])} if nests is not None else {}),
             }
             for k in first
@@ -161,7 +163,7 @@ def made(shown: Shown) -> dict | str:
         "one": not keys and len(rows) == 1,
     }
     if nests is not None:
-        out["groups"] = _groups(panel, {at: label(at) for at in rows}, nests, grid, base, columns)
+        out["groups"] = _groups(panel, {at: parts(at) for at in rows}, nests, grid, base, columns)
     out["biggest"] = {n.name: big for n in each if (big := _biggest_of(out["groups"], out["alternatives"], n.name))}
     return out
 
@@ -172,11 +174,16 @@ def _biggest_of(nests: Sequence[dict], rows: Sequence[dict], column: str) -> dic
     best = None
     for row, nest in [*((row, True) for row in nests), *((row, False) for row in rows)]:
         c = row["changes"].get(column)
-        if not c or not c["change"]:
-            continue
-        if best is None or (c["clear"], abs(c["change"])) > (best["clear"], abs(best["change"]) * (1 + SAME)):
-            best = {"key": row["key"], "label": row["label"], "change": c["change"], "clear": c["clear"], "nest": nest}
+        change = _reach(c) if c else 0.0
+        if change and (best is None or (c["clear"], abs(change)) > (best["clear"], abs(best["change"]) * (1 + SAME))):
+            best = {"key": row["key"], "label": row["label"], "change": change, "clear": c["clear"], "nest": nest}
     return best
+
+
+def _reach(c: Mapping) -> float:
+    """A change; where there is none, the end of its range that is farther from zero: a study's project as it is does not
+    change, and its draws do."""
+    return c["change"] or max(c["low"] or 0.0, c["high"] or 0.0, key=abs)
 
 
 # --------------------------------------------------------------------------- the numbers
@@ -271,7 +278,7 @@ def one_row(own: Sequence[Number], each: Mapping[str, Sequence[tuple[Number, Num
         return np.array([[math.nan if n is None else n] for n in numbers], dtype=float)
 
     columns = [_beside(name, line([a for a, _ in p]), line([b for _, b in p])) for name, p in each.items()]
-    row = _row(0, (), "", _mean(line(own)), columns)
+    row = _row(0, (), [], _mean(line(own)), columns)
     return {"values": row["values"], "changes": row["changes"]}
 
 
@@ -305,15 +312,15 @@ def _biggest(n: _Numbers) -> int | None:
 
 def _groups(
     panel: Panel,
-    labels: Mapping[tuple, str],
+    parts: Mapping[tuple, list[str]],
     nests: list,
     grid: _Grid,
     base: Sequence[Table],
     columns: Sequence[Column],
 ) -> list[dict]:
     """A row for each nest: the shares of its alternatives added up in every run, and those put beside each other as any
-    row is. An alternative in no nest is a group of its own. labels: of the panel's rows; nests: the nest of each."""
-    rows = list(labels)
+    row is. An alternative in no nest is a group of its own. parts: of the panel's rows; nests: the nest of each."""
+    rows = list(parts)
     order = {nest: k for k, nest in enumerate(dict.fromkeys(panel.groups.values()))}
     groups = list(dict.fromkeys((*at[:-1], nest) for at, nest in zip(rows, nests, strict=True)))
     groups.sort(key=lambda g: order.get(g[-1], len(order)))
@@ -321,7 +328,7 @@ def _groups(
     inside = np.zeros((len(rows), len(groups)))
     for k, (at, nest) in enumerate(zip(rows, nests, strict=True)):
         inside[k, place[(*at[:-1], nest)]] = 1.0
-    alone = {at: text for at, text in labels.items() if at[-1] not in panel.groups}
+    alone = {at: said for at, said in parts.items() if at[-1] not in panel.groups}
 
     def added(tables: Sequence[Table | None]) -> np.ndarray:
         return grid.lines(tables) @ inside
@@ -340,11 +347,11 @@ def _groups(
                 found, _mean(added(was)), {place.get(g): r for g, r in {**ranges, **nested}.items()}, c.of_change
             )
         each.append(found)
-    return [_row(k, g, alone.get(g, ", ".join(map(_text, g))), own, each) for k, g in enumerate(groups)]
+    return [_row(k, g, alone.get(g) or [_text(x) for x in g], own, each) for k, g in enumerate(groups)]
 
 
 # --------------------------------------------------------------------------- a row as JSON
-def _row(k: int, key: tuple, label: str, own: np.ndarray, each: Sequence[_Numbers]) -> dict:
+def _row(k: int, key: tuple, parts: list[str], own: np.ndarray, each: Sequence[_Numbers]) -> dict:
     values = {BASE_SIDE: _number(own[k]), **{n.name: _number(n.value[k]) for n in each}}
     changes = {}
     for n in each:
@@ -358,7 +365,8 @@ def _row(k: int, key: tuple, label: str, own: np.ndarray, each: Sequence[_Number
             "clear": bool(n.clear[k]),
             "moved_by": None if n.moved_by is None else n.moved_by[k],
         }
-    return {"key": [_plain(v) for v in key], "label": label, "values": values, "changes": changes}
+    said = {"parts": parts, "label": ", ".join(parts)}
+    return {"key": [_plain(v) for v in key], **said, "values": values, "changes": changes}
 
 
 def _names(about: About, panel: Panel, keys: list[str]) -> dict[str, Mapping]:
@@ -377,14 +385,14 @@ def _names(about: About, panel: Panel, keys: list[str]) -> dict[str, Mapping]:
     return out
 
 
-def _label(named: Mapping[str, Mapping], keys: list[str], bins: bool, at: tuple) -> str:
-    """What a row is called: its alternative, or from where to where a bin goes."""
+def _parts(named: Mapping[str, Mapping], keys: list[str], bins: bool, at: tuple) -> list[str]:
+    """What a row is called: what each of its columns says of it, such as its alternative, or from where to where a bin goes."""
     if len(at) != len(keys):  # a row that nothing names
-        return f"row {at[0] + 1}" if at else ""
+        return [f"row {at[0] + 1}"] if at else []
     said = [named.get(k, {}).get(v) or _text(v) for k, v in zip(keys, at, strict=True)]
     if bins and keys[-2:] == ["lo", "hi"]:
         said[-2:] = [_between(*at[-2:])]
-    return ", ".join(said)
+    return said
 
 
 def _between(lo: float | None, hi: float | None) -> str:
