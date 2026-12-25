@@ -90,7 +90,7 @@ export function CompareScreen({ hash, signature }) {
     </aside>
     <main class="main" aria-busy=${wait}>
       <${Title} state=${state} view=${fresh ? view : null} columns=${columns} here=${here} some=${some} askSave=${() => setSaving(true)} />
-      ${fresh ? Object.entries(view.warned).map(([name, why]) => html`<div class="cwarned" role="note"><span><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${sentence(why, [...known])}</span>
+      ${fresh ? Object.entries(view.warned).map(([name, why]) => html`<div class="cwarned" role="note"><span><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${ticked(sentence(why, [...known]))}</span>
         ${name === state.base ? null : html`<button class="btn" onClick=${() => go({ places: take(state.places, name) })}>Leave it out</button>`}</div>`) : null}
       ${view ? html`<${Who} run=${state.base} levels=${view.levels} filters=${state.filters} segments=${view.segments} fresh=${fresh}
         setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} />` : null}
@@ -113,11 +113,14 @@ const sentence = (text, names = []) => {
   return (named ? t : first(t)) + (/[.!?]$/.test(t) ? "" : ".");
 };
 
+// a sentence with its `commands` set as such
+const ticked = (text) => text.split("`").map((part, i) => i % 2 ? html`<span class="mono">${part}</span>` : part);
+
 // ---------------------------------------------------------------------- what is beside what, and the command that prints it
 function Title({ state, view, columns, here, some, askSave }) {
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(null);
-  const names = view ? columns.map((c) => c.name) : here;
+  const names = view ? [...new Set(columns.map((c) => c.run))] : here;
   useEffect(() => { setSaved(null); setCopied(false); }, [view]);
   const copy = async () => {
     try { await navigator.clipboard.writeText(view.command); setCopied(true); } catch (e) { setCopied(false); }
@@ -131,7 +134,7 @@ function Title({ state, view, columns, here, some, askSave }) {
   };
   const unnamed = view && some && !view.segment;
   return html`<header class="ctitle">
-    <div><h1>${names.length === 0 ? "Nothing" : names.length === 1 ? names[0] : `${names.length} runs`} <span>beside</span> ${state.base}${view && view.segment ? html` <span>for</span> ${view.segment}` : null}</h1>
+    <div><h1>${names.length === 0 ? "Nothing" : names.length < 3 ? names.join(" and ") : `${names.length} runs`} <span>beside</span> ${state.base}${view && view.segment ? html` <span>for</span> ${view.segment}` : null}</h1>
       ${unnamed ? html`<p class="sm cwarn">These filters have no name yet. <button class="link" onClick=${askSave}>Save these filters as a segment</button> to use them on the command line.</p>`
         : view && view.command ? html`<p class="mut sm ccommand"><span>The same numbers on the command line: <span class="mono">${view.command}</span></span>
           <button class="link sm" onClick=${copy}>${copied ? "Copied" : "Copy"}</button></p>` : null}
@@ -157,8 +160,8 @@ function Runs({ runs, state, view, columns, gone, toggle, rebase, anyway, drop }
       return html`<div key=${r.name}><label class="crun"><input type="checkbox" checked=${on} onChange=${() => toggle(r.name)} />
           ${on ? html`<${Mark} slot=${slot(r.name)} />` : html`<span class="cmark"></span>`}<span><span class="mono">${soft(r.name)}</span><br /><span class="mut csmall">${r.kind === "study" ? "a study: " : ""}${r.about}</span></span></label>
         ${parts.map((c) => html`<p class="cpart"><${Mark} slot=${c.slot} /><span class="mono">${soft(c.scenario || c.name)}</span></p>`)}
-        ${on && why("refused", r.name) ? html`<div class="crefused" role="note"><p>${sentence(why("refused", r.name), names)}</p><button class="btn" onClick=${() => anyway(r.name)}>Compare anyway</button></div>` : null}
-        ${on && why("cannot", r.name) ? html`<div class="ccannot" role="note"><p>${sentence(why("cannot", r.name), names)}</p></div>` : null}</div>`;
+        ${on && why("refused", r.name) ? html`<div class="crefused" role="note"><p>${ticked(sentence(why("refused", r.name), names))}</p><button class="btn" onClick=${() => anyway(r.name)}>Compare anyway</button></div>` : null}
+        ${on && why("cannot", r.name) ? html`<div class="ccannot" role="note"><p>${ticked(sentence(why("cannot", r.name), names))}</p></div>` : null}</div>`;
     })}</div>`}
     ${gone.filter((n) => n !== state.base).map((n) => html`<div class="ccannot" role="note"><p><span class="mono">${n}</span> is gone: there is no saved run of this name any more.</p><button class="btn" onClick=${() => drop(n)}>Take it off the list</button></div>`)}
   </section>`;

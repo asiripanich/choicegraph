@@ -12,6 +12,9 @@ const MORE = 20;  // the rows that "Show more" adds
 const NAMED = 12;  // the empty rows that are named
 
 // ---------------------------------------------------------------------- the headline figures
+// how many of n figures stand in a row of up to `most`, so that none is left alone in the last
+const inRow = (n, most) => n <= most ? n : Math.min(most, Math.ceil(n / 2));
+
 export function Heads({ heads, columns, base }) {
   if (!heads.length) return null;
   const still = (h) => columns.length > 0 && columns.every((c) => { const d = h.alternatives[0].changes[c.name]; return d && d.change === 0; });
@@ -19,7 +22,7 @@ export function Heads({ heads, columns, base }) {
   const rest = heads.filter((h) => !same.includes(h));
   const value = (h) => shown(h.alternatives[0].values[""], h.value);
   return html`<section aria-label="Headline figures">
-    ${rest.length ? html`<div class="cheads">${rest.map((h) => html`<div class="ccard chead" key=${h.name}>
+    ${rest.length ? html`<div class="cheads" style=${{ "--wide": inRow(rest.length, 6), "--narrow": inRow(rest.length, 4) }}>${rest.map((h) => html`<div class="ccard chead" key=${h.name}>
       <h2 class="mut sm" title=${h.name}>${h.said}</h2>
       <p class="cbig"><strong>${value(h)}</strong> <span class="mono mut">${base}</span></p>
       ${columns.map((c) => {
@@ -100,8 +103,10 @@ function useRows(panel, open) {
   return { rows: picked.map((row) => ({ row })), gone, more };
 }
 
-export function Panel({ panel, columns, base, view, open, onOpen }) {
+export function Panel({ panel, columns: all, base, view, open, onOpen }) {
   const { rows, gone, more } = useRows(panel, open);
+  const columns = all.filter((c) => [...panel.alternatives, ...panel.groups].some((r) => c.name in r.changes || c.name in r.values));
+  const without = [...new Set(all.filter((c) => !columns.includes(c)).map((c) => c.run))];
   const step = panel.step !== null;
   const says = [panel.said && (step && panel.kind === "bins" ? panel.said.replace(/\.$/, ", shown by how far away it is.") : panel.said),
     panel.rows === null ? "" : panel.rows === 0 ? "" : `${whole(panel.rows)} ${rowsOf(panel.table)} in ${base}.`].filter(Boolean).join(" ");
@@ -114,6 +119,7 @@ export function Panel({ panel, columns, base, view, open, onOpen }) {
       ${open ? null : html`<button class="btn" onClick=${onOpen} aria-label=${`Open ${panel.name}`}>Open</button>`}</div>
     ${panel.few && !none ? html`<p class="sm cwarn">Fewer than 500 rows, so the changes are faded. They may be chance.</p>` : null}
     ${panel.not_narrowed_by.length ? html`<p class="sm mut">${notNarrowed(panel)}</p>` : null}
+    ${without.length && !none ? html`<p class="sm mut">Without <span class="mono">${without.join(", ")}</span>, which ${without.length === 1 ? "has" : "have"} no such table.</p>` : null}
     ${none ? html`<p class="mut cnone">No rows of this kind pass the filters.</p>` : html`<${Body} panel=${panel} rows=${rows} columns=${columns} base=${base} open=${open} />`}
     ${!none && more ? html`<p class="sm cmore">${more}</p>` : null}
     ${!none && gone.length ? html`<p class="mut csmall">Not shown, as no run has any: ${gone.slice(0, NAMED).map((r) => rowName(panel, r)).join(", ")}${gone.length > NAMED ? ` and ${whole(gone.length - NAMED)} more` : ""}.</p>` : null}
