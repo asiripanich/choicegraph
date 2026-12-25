@@ -29,7 +29,7 @@ folders are not in the pip package. To run the MTC models alone, from `pip insta
 
 Measured on 2026-12-25 on a cloud machine with 4 cores and 16 GB (Linux, Python 3.13), with warm kernels and a warm skim
 store. The first run on a machine also compiles the kernels and turns the 734 MB skims file into the 3.0 GB store, which
-FIRSTRUN. This run keeps the reasons of one household for `explain`, about 13 s of each pass. Without them
+adds a bit over two minutes. This run keeps the reasons of one household for `explain`, about 13 s of each pass. Without them
 (`save: reasons: none`) the same run took 199 and 209 s.
 
 </details>

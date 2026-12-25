@@ -33,7 +33,7 @@ it did not reach:
 
 | | |
 | --- | --- |
-| run time | 296 s with warm kernels and skim store: 6 s of set-up, four passes of about 71 s (61 s of models, 10 s of road assignment) and 5 s of outputs. Without the reasons of one household for `choicegraph explain` (`save: reasons: none`) 199 s, where it took 384 s with AequilibraE. The first run on a machine also compiles the kernels and converts the skims |
+| run time | 296 s with warm kernels and skim store: 6 s of set-up, four passes of about 71 s (61 s of models, 10 s of road assignment) and 5 s of outputs. Without the reasons of one household for `choicegraph explain` (`save: reasons: none`) 199 s, where it took 384 s with AequilibraE. The first run on a machine also compiles the kernels and converts the skims, which adds a bit over two minutes |
 | memory | peak 1.4 GB by the run's own count; the 3.0 GB skim store is mapped from disk |
 | passes | four: 4.45%, 1.13% and 0.65% of the car trips moved after passes 2, 3 and 4, so the loop stopped on its own at the 1% rule |
 | every assignment | settled (gap under 1e-3 in the first pass and 1e-4 after it), in 18, 40, 7 and 2 iterations |
