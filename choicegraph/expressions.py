@@ -74,6 +74,17 @@ def _boxcox(x: Any, lam: Any) -> Any:
         return np.where(np.abs(lam) < 1e-12, np.log(x), (np.power(x, lam) - 1.0) / safe)
 
 
+def _left(text: Any, n: Any) -> Any:
+    """The first n letters of a text. A missing one reads as '', as every text does in an array."""
+    letters = pl.Series(np.atleast_1d(np.asarray(text))).cast(pl.String).fill_null("").str.head(int(np.max(n)))
+    return letters.to_numpy().astype(str).reshape(np.shape(text))
+
+
+def _to_number(text: Any) -> Any:
+    numbers = pl.Series(np.atleast_1d(np.asarray(text))).cast(pl.Float64, strict=False)
+    return numbers.to_numpy().reshape(np.shape(text))
+
+
 def _of_any(op: np.ufunc) -> Callable[..., Any]:
     """min and max of any number of values. numpy's take two: a third would be the array
     they write their result to, so it would be left out of the result and overwritten."""
@@ -176,6 +187,9 @@ FUNCTIONS: dict[str, Op] = {
             lambda x: x.cast(pl.Float64).is_null() | x.cast(pl.Float64).is_nan(),
             _t("np.float64({0} != {0})"),
         ),
+        # of text codes ('5617'): the first letters, and the number a text is (missing when it is none)
+        Op("left", (2, 2), _left, lambda x, n: x.cast(pl.String).str.head(n)),
+        Op("to_number", (1, 1), _to_number, lambda x: x.cast(pl.Float64, strict=False)),
         # numpy's minimum and maximum: a NaN on either side gives NaN
         Op(
             "min",
