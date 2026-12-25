@@ -5,6 +5,7 @@
       report.html      the results as a page, with ranges/ and effects.csv behind it (core.study_results)
       inputs.csv       what each draw gave every input
       values.parquet   every number of every run
+      panels/          what the dashboard worked out of the runs (core.dashboard.studies)
       changes/         the scenario file of each run, and its coefficient CSVs
       runs/
         base_000/      an ordinary run folder (core.saved.runs): the project as it is
@@ -14,6 +15,7 @@
 
 A run is named by its scenario, `base` for the project without one, and its draw, 0 where nothing is drawn. Once its
 numbers are read (`numbers.parquet`), what takes room in its folder goes (`thin`), unless the study says keep: runs.
+Its tables for everyone and for each segment stay (`outputs/panels.parquet`, core.dashboard.kept).
 base_000 stays whole: the others start from its road times and shadow prices, and `choicegraph status` tells from it
 whether the project changed since.
 """

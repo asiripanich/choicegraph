@@ -12,10 +12,12 @@ Every run is `choicegraph run` with a scenario file of its own (core.settings.dr
 the same luck, and differ by what was drawn. The draws of a study with N runs are the first N of those with more, so
 `--runs` adds runs to the ones there.
 
-runs/NAME/ keeps the runs that finished (core.saved.study_runs), and the command given again makes the others. Runs of two
-different projects never mix: it carries on only while the kept runs are what the study and the project say now
+runs/NAME/ keeps the runs that finished (core.saved.study_runs), and the command given again makes the others. Runs of
+two different projects never mix: it carries on only while the kept runs are what the study and the project say now
 (`_changed`), and a run that read another file than base_000, as the project was edited meanwhile, stops the study
-(`_use`). One command at a time writes a study (`_alone`); the runs that a killed one left behind end first (`_going`).
+(`_use`). segments.yaml may change: what a run left for a segment is found by its filters (core.dashboard.studies), so
+the runs that lack one are counted and said, and stay. One command at a time writes a study (`_alone`); the runs that a
+killed one left behind end first (`_going`).
 """
 
 from __future__ import annotations

@@ -18,7 +18,7 @@ from typing import Any, TextIO
 from ..errors import DataError, SpecError
 from ..machine import cores as _cores, interrupt
 from ..machine.memory import memory, parse_memory
-from .dashboard.kept import to_keep
+from .dashboard.kept import left_to_combine, to_keep
 from .lint.graph import SystemGraph, describe
 from .packages.runplan import LoopEntry
 from .parallel import blocks, budget
@@ -522,11 +522,15 @@ def _divide(
     cannot split the plan, or would not help, so the run goes on in one piece."""
     graph = _lint(request)
     try:
-        plan = make_plan(Project(decl, request.packages, request.options, build=False), graph)
+        project = Project(decl, request.packages, request.options, build=False)
+        plan = make_plan(project, graph)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         raise NotRun(str(exc)) from None
     if plan.problems and (request.blocks is not None or workers is not None):
         raise NotRun("blocks cannot run this project, so nothing was run:", plan.problems)
+    segments = to_keep(decl, project.declarations, request.options) if request.save else None
+    if segments is not None and (n := left_to_combine(project.declarations, project.packages, segments)):
+        plan.whole_summaries["the dashboard"] = f"{n} of the tables it keeps read skims or whole columns"
     if workers is not None:
         return _by_workers(request, plan, workers, households, limit)
     picked = None  # what the budget says of the plan, when the households and the budget are known
