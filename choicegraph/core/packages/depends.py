@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -237,31 +237,37 @@ class StepReads:
     def left_out(self, step: StepDecl, exc: Exception) -> Exception:
         """A model step is given the columns describe lists for it (stored and derived) and no others.
         When it then lacks one, say so, naming the step, the table and the column, instead of a bare
-        missing column: a column that describe does not list is a gap in what the spec, kind or hook
-        declares."""
+        missing column: a column that describe does not list is a gap in what the spec or the kind declares."""
+        not_given: dict[str, list[str]] = {}
         for entity, e in self._decl.entities.items():
             _, given = self.given(step, entity)
-            if given is None:
-                continue
-            c = lacking(exc, [c for c in (*e.attrs, *e.derived) if c not in given])
-            if c is not None:
-                return DataError(
-                    f"{step.package}.{step.label}: {entity}.{c} is a column the step is not given, because "
-                    f"nothing declares that it reads it (the spec, or the kind's reads); "
-                    f"declare the read so lint, the run order and the tables agree ({exc})"
-                )
-        return exc
+            if given is not None:
+                not_given[entity] = [c for c in (*e.attrs, *e.derived) if c not in given]
+        lost = lacking(exc, not_given)
+        if not lost:
+            return exc
+        return DataError(
+            f"{step.package}.{step.label}: {' or '.join(lost)} is a column the step is not given, because "
+            f"nothing declares that it reads it (the spec, or the kind's reads); "
+            f"declare the read so lint, the run order and the tables agree ({exc})"
+        )
 
 
 # the words that say a column is not there: `unable to find column "x"` and `"x" not found` are Polars', the others ours
-_NOT_THERE = re.compile(r"\b(?:find|no) (?:column|attribute)s? [^;\n]*|.* not found")
+_NOT_THERE = re.compile(r"\b(?:find|no) (?:column|attribute)s? [^;\n]*|^.* (?:not found|missing)$", re.MULTILINE)
 
 
-def lacking(exc: Exception, columns: Iterable[str]) -> str | None:
-    """The first of `columns` that an error says is missing. It may name others that are there (Polars lists the table's
-    and shows the formula or the query it was in), or a skim of the same name."""
+def lacking(exc: Exception, tables: Mapping[str, Iterable[str]]) -> list[str]:
+    """The table.column that an error says is missing, out of `tables`: table -> columns. An error seldom says which
+    table it looked in, so there is one for each table that has such a column. It may name columns that are there
+    (Polars lists the table's and shows the formula or the query it was in), or a skim of the same name."""
     text = "\n".join(_NOT_THERE.findall(str(exc)))
-    return next((c for c in columns if re.search(rf"[\"']{re.escape(c)}[\"']", text)), None)
+    lost = []
+    for table, columns in tables.items():
+        column = next((c for c in columns if re.search(rf"[\"']{re.escape(c)}[\"']", text)), None)
+        if column is not None:
+            lost.append(f"{table}.{column}")
+    return lost
 
 
 def later_writes(decl: Declarations, steps: list[Touched], at: int) -> dict[str, list[str]]:

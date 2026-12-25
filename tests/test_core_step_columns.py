@@ -1,6 +1,7 @@
 """A model step is given the derived columns its spec reads, and no others; describe lists them."""
 
 import sys
+import time
 from dataclasses import replace
 
 import numpy as np
@@ -10,9 +11,10 @@ import pytest
 import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages.contract import Contract
+from choicegraph.core.packages.depends import lacking
 from choicegraph.core.steps.step_context import StepContext
 from choicegraph.errors import DataError, SpecError
-from derived_project import project
+from derived_project import MODEL, project
 from projects import write_project
 
 
@@ -109,6 +111,74 @@ def test_a_python_step_that_uses_a_column_it_did_not_name_fails_naming_it(tmp_pa
     cg = project(tmp_path, ["python:too_much:persons.senior"])
     with pytest.raises(Exception, match=r"persons\.young is a column the step is not given.*reads:"):
         cg.run_package("p")
+
+
+DISTANCES = """
+import polars as pl
+
+def build(world, **_):
+    world.add("persons", pl.DataFrame({"person_id": [1, 2], "age": [10, 25], "income": [0.0, 9.0]}))
+    world.add("tours", pl.DataFrame({"tour_id": [1, 2], "mode": [1, 2], "distance": [3.0, 4.0]}))
+    world.link("tours.person", [1, 2], [1, 2])
+    world.add("trips", pl.DataFrame({"trip_id": [1, 2], "distance": [1.5, 2.5]}))
+"""
+DISTANCES_ENTITIES = """
+entities:
+  persons: {key: person_id, attrs: [age, income]}
+  tours: {key: tour_id, attrs: [mode, distance], links: {person: {to: persons}}}
+  trips: {key: trip_id, attrs: [distance]}
+"""
+LACKS = {  # what a step does, what it says it reads, and what the error then says (None: the error as it was)
+    "a column of one of the tables it reads": (
+        "step.table('trips').select('distance')",
+        "[persons.age, trips.trip_id]",
+        "trips.distance is a column the step is not given, because reads: names trips.trip_id and not trips.distance",
+    ),
+    "a column of two of the tables it reads": (
+        "step.table('trips').select('distance')",
+        "[tours.mode, trips.trip_id]",
+        "tours.distance or trips.distance is a column the step is not given, because reads: names tours.mode, "
+        "trips.trip_id and not tours.distance or trips.distance",
+    ),
+    "a table added again": (
+        "step.world.add('persons', step.table('persons'))",
+        "[persons.age]",
+        "persons.income is a column the step is not given, because reads: names persons.age and not persons.income",
+    ),
+    "a link, which it is given": ("step.table('tours').select('mode').select('person')", "[tours.mode]", None),
+}
+
+
+@pytest.mark.parametrize("hook", [False, True], ids=["python step", "hook"])
+@pytest.mark.parametrize(("does", "reads", "says"), LACKS.values(), ids=LACKS)
+def test_the_error_of_a_step_that_lacks_a_column_names_each_table_it_may_be_of(tmp_path, does, reads, says, hook):
+    step = "  - model: models/m.yaml\n    then: steps.act\n" if hook else "  - python: steps.act\n"
+    models = {"m.yaml": MODEL.format(name="m", column="age > 0"), "coef.csv": "name,value\nasc,0\n"}
+    code = f"def act(step, result=None):\n    {does}\n"
+    steps = f"{step}    reads: {reads}\n    writes: [persons]\n"
+    root = write_project(tmp_path, DISTANCES, DISTANCES_ENTITIES, steps, models, code=code)
+    with pytest.raises((DataError, pl.exceptions.ColumnNotFoundError)) as e:
+        choicegraph.open(root).run_package("travel")
+    if says is None:
+        assert isinstance(e.value, pl.exceptions.ColumnNotFoundError)
+    else:
+        where = "m then steps.act" if hook else "act"
+        assert str(e.value).startswith(f"travel.steps[0] {where}: {says}; add ")
+
+
+def test_a_kinds_undeclared_read_is_named_of_each_table_that_has_the_column(tmp_path):
+    models = {"m.yaml": MODEL.format(name="m", column="age > 0"), "coef.csv": "name,value\nasc,0\n"}
+    cg = choicegraph.open(write_project(tmp_path, DISTANCES, DISTANCES_ENTITIES, "  - model: models/m.yaml\n", models))
+    step = cg.declarations.packages["travel"].steps[0]
+    left = cg._step_reads.left_out(step, DataError("no column 'distance'"))
+    assert str(left).startswith("travel.m: tours.distance or trips.distance is a column the step is not given")
+
+
+def test_a_long_error_is_searched_for_a_missing_column_at_once():
+    long = DataError("these keys are wrong: " + ", ".join(map(str, range(10_000))))
+    start = time.perf_counter()
+    assert lacking(long, {"persons": ["age"]}) == []
+    assert time.perf_counter() - start < 1  # 0.002 s; 6 s when each character starts the search again
 
 
 def test_a_table_step_is_given_only_the_columns_its_reads_name(tmp_path):

@@ -407,6 +407,7 @@ class ModelStep(StepDecl):
     def run(self, ctx: StepContext) -> ChoiceResult | None:
         """Choose, log the choices, and do with them what as:, link: and then: say."""
         project = ctx.project
+        hook: Contract | None = None  # what the then: hook may touch, once it runs
         with (
             chunked(project._step_chunk_mb(self)),  # a step's own budget wins
             gated(f"{ctx.package.name}.{self.label}"),  # and its kind binds models through the chunker only
@@ -418,9 +419,14 @@ class ModelStep(StepDecl):
                 result = self._choose(ctx)
                 if result is not None:
                     self._keep(ctx, result)
+                    if "then" in self.options:
+                        hook = project._contract(self)
+                        ctx.package.function(self.options["then"])(replace(ctx, contract=hook), result)
             except NoAlternative as exc:
                 raise project._explain_stop(exc) from None
             except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
+                if hook is not None:
+                    raise _not_under_reads(project, hook, exc) from exc
                 raise project._step_reads.left_out(self, exc) from exc
             finally:
                 project._skip.flush()
@@ -450,7 +456,7 @@ class ModelStep(StepDecl):
         return ctx.run(model, compiled)
 
     def _keep(self, ctx: StepContext, result: ChoiceResult) -> None:
-        """Log what was chosen, then as:, link: and then:."""
+        """Log what was chosen, then as: and link:."""
         project = ctx.project
         ctx.record(result)
         project.results[result.model] = result.summary()
@@ -458,8 +464,6 @@ class ModelStep(StepDecl):
             self._keep_column(ctx, result, *self.as_column)
         if "link" in self.options:
             self._move(ctx, result)
-        if "then" in self.options:
-            ctx.package.function(self.options["then"])(replace(ctx, contract=project._contract(self)), result)
 
     def _keep_column(self, ctx: StepContext, result: ChoiceResult, column: str, label: str | None) -> None:
         """as: makes the choice a column of its choosers."""
@@ -515,6 +519,26 @@ def _columns_now(project: Project, entity: str) -> set[str]:
     e = project.declarations.entities[entity]
     links = (link.name for link in project.declarations.one_links(entity))
     return {*e.attrs, *e.derived, *links, *project._held.columns(entity)}
+
+
+def _not_under_reads(project: Project, c: Contract, exc: Exception) -> Exception:
+    """A python step or hook that reads a table by column (reads: [persons.age]) is given those columns, the links and
+    no others. When it then lacks one, say so, naming the step, the table and the column, instead of a bare missing
+    column: name it under reads:, or read the table whole."""
+    not_given = {}
+    for entity, named in c.read_columns.items():
+        links = {link.name for link in project.declarations.one_links(entity)}
+        not_given[entity] = sorted(_columns_now(project, entity) - named - links)
+    lost = lacking(exc, not_given)
+    if not lost:
+        return exc
+    tables = [name.partition(".")[0] for name in lost]
+    names = ", ".join(f"{table}.{n}" for table in tables for n in sorted(c.read_columns[table]))
+    column = " or ".join(lost)
+    return DataError(
+        f"{c.where}: {column} is a column the step is not given, because reads: names {names} and not {column}; "
+        f"add {column} to reads:, or read {' or '.join(tables)} whole ({exc})"
+    )
 
 
 @dataclass
@@ -625,21 +649,7 @@ class PythonStep(StepDecl):
             else:
                 ctx.team.once(f"step {ctx.package.name}.{self.label}", lambda: self.call(ctx))
         except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
-            raise self._left_out(ctx.project, c, exc) from exc
-
-    def _left_out(self, project: Project, c: Contract, exc: Exception) -> Exception:
-        """A step that reads a table by column (reads: [persons.age]) is given those columns and no
-        others. When it then lacks one, say so, naming the step, the table and the column, instead of a bare
-        missing column: name it under reads:, or read the table whole."""
-        for entity, named in c.read_columns.items():
-            col = lacking(exc, sorted(_columns_now(project, entity) - named))
-            if col is not None:
-                return DataError(
-                    f"{c.where}: {entity}.{col} is a column the step is not given, because reads: names "
-                    f"{', '.join(f'{entity}.{n}' for n in sorted(named))} and not {entity}.{col}; "
-                    f"add {entity}.{col} to reads:, or read {entity} whole ({exc})"
-                )
-        return exc
+            raise _not_under_reads(ctx.project, c, exc) from exc
 
     def _after_every_block(self, c: Contract) -> bool:
         """Whether a block of a run in blocks puts the step off until every block has finished: one that writes skims
