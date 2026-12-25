@@ -150,6 +150,7 @@ status
 
 mtc-loop
 bay-area-counts
+bay-area-fit
 examples
 ```
 

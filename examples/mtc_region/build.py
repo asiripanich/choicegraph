@@ -1,7 +1,7 @@
 """Build the full-region MTC example: its data, its road network and its project folder.
 
     python examples/mtc_region/build.py WORK [--households 50000] [--transit] [--shadow-pricing [METHOD]]
-                                             [--other-traffic] [--cache DIR]
+                                             [--other-traffic] [--fitted] [--cache DIR]
     choicegraph run WORK/project --out WORK/run
 
 The data are ActivitySim's prototype_mtc_full example (1,454 zones, 2.8 million households,
@@ -15,7 +15,8 @@ so that the models and the loop stay the ones mtc_small has. Transit is opt-in (
 road assignments skim no transit lines (the models read the input transit skims) and no riders are put on the lines.
 Shadow pricing is opt-in too (--shadow-pricing, or --shadow-pricing METHOD): without it school and work place location
 send people to zones whatever their school places and jobs, as mtc_small does. --other-traffic adds the traffic that the
-households' own cars leave out: trucks, cars from outside the region, and ride hail and taxis.
+households' own cars leave out: trucks, cars from outside the region, and ride hail and taxis. --fitted takes the
+coefficients that were fitted to MTC's 2015 targets (fitted/), and sets the project up to be fitted again (targets.py).
 """
 
 from __future__ import annotations
@@ -32,6 +33,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 LOOP = ROOT / "examples" / "mtc_small"
 BENCH = ROOT / "benchmarks" / "aequilibrae"
+MODELS = ROOT / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"  # the starter's
+FITTED = HERE / "fitted"
 DEFAULT_HOUSEHOLDS = 50_000
 LOCATIONS = ("activitysim.school_location", "activitysim.workplace_location")
 # How school and work place location find their shadow prices, by method: what each says of the MTC starter's
@@ -41,6 +44,15 @@ SHADOW_PRICING: dict[str, dict] = {
     "expected": {"method": "expected", "max_iterations": None, "fail_threshold": None},
     "simulation": {"method": "simulation"},
     "daysim": {"method": "daysim"},
+}
+# A term of work place location for each part of the region that a job is in, by the part its worker lives in
+# (persons.home_area of fitted/entities.yaml), so that the commutes between them can be fitted
+WORK_AREAS = {
+    "san_francisco": "dest.county_id == 1",
+    "san_mateo": "dest.county_id == 2",
+    "santa_clara": "dest.county_id == 3",
+    "east_bay": "(dest.county_id == 4 or dest.county_id == 5)",
+    "north_bay": "dest.county_id >= 6",
 }
 DEFAULT_PASSES = 10  # the loop example's own limit: it stops sooner when the car trips settle
 
@@ -58,6 +70,7 @@ def make_project(
     transit: bool = False,
     shadow_pricing: str | None = None,
     other_traffic: bool = False,
+    fitted: bool = False,
 ) -> Path:
     """A project in `out` that extends the loop example: local.yaml names the folders of the data and the
     skims, and project.yaml names the network's files, scales the trips the roads take by `scale` (steps:), and has the loop's run:, stopping at
@@ -68,7 +81,9 @@ def make_project(
     `transit`: the skims of the lines each pass add close to 4 minutes a pass on 4 cores, so by default the
     models read the input transit skims and no riders are put on the lines. `shadow_pricing` is the method (one of
     SHADOW_PRICING) that school and work place location find their prices with; None runs them without.
-    `other_traffic` puts the matrices of other_traffic.omx, in `data`, on the roads, and the ride hail and taxi trips."""
+    `other_traffic` puts the matrices of other_traffic.omx, in `data`, on the roads, and the ride hail and taxi trips.
+    `fitted` takes the coefficients in fitted/, and adds what fitting them again needs: the columns that the targets are
+    written by, the commute terms, and a second flow, `demand`, of the models alone."""
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     top = {
@@ -114,10 +129,35 @@ def make_project(
         road_trips = (shipped / "road_trips.yaml").read_text()
         (models / "road_trips.yaml").write_text(road_trips.replace("classes.yaml#classes", "all_traffic.yaml#classes"))
         top["steps"]["aequilibrae.assign"]["with"]["classes"] = "all_traffic.yaml#classes"
+    if fitted:
+        add_commute_terms(out / "packages" / "activitysim" / "models")
+        shutil.copyfile(FITTED / "entities.yaml", out / "packages" / "activitysim" / "entities.yaml")
+        shutil.copyfile(FITTED / "summaries.yaml", out / "packages" / "activitysim" / "models" / "summaries.yaml")
+        shutil.copytree(FITTED / "calibrations", out / "calibrations")
+        shutil.copytree(FITTED / "coefficients", out / "coefficients")
+        top["coefficients"] = {f.stem: f"coefficients/{f.name}" for f in sorted((out / "coefficients").glob("*.csv"))}
+        top["run"] = {"full": run, "demand": ["activitysim"]}  # a calibration's models are not in a loop
     (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
     here = {"inputs_dir": str(data), "skims_dir": str(skims.parent)}  # skims.omx's store is the folder skims/ there
     (out / "local.yaml").write_text(yaml.safe_dump(here, sort_keys=False))
     return out
+
+
+def add_commute_terms(models: Path) -> None:
+    """Work place location, and the sample of zones it draws from, with the terms of WORK_AREAS: the starter's own files
+    with a few lines more, and a row of 0 for each new coefficient."""
+    models.mkdir(parents=True)
+    key = f"  home_area: {{from: chooser.home_area, values: [{', '.join(WORK_AREAS)}]}}\n"
+    terms = "".join(f"  - p.commute_to_{to}[home_area] * ({where})\n" for to, where in WORK_AREAS.items())
+    label = f"  home and work area: [{', '.join(f'commute_to_{to}' for to in WORK_AREAS)}]\n"
+    for name in ("workplace_location.yaml", "workplace_location_sample.yaml"):
+        spec = (MODELS / name).read_text()
+        for heading, lines in (("keys:\n", key), ("utilities:\n", terms), ("labels:\n", label)):
+            spec = spec.replace(f"\n{heading}", f"\n{heading}{lines}")
+        (models / name).write_text(spec)
+    rows = "".join(f"commute_to_{to},{home},0\n" for to in WORK_AREAS for home in WORK_AREAS)
+    shipped = (MODELS / "workplace_location.csv").read_text()
+    (models / "workplace_location.csv").write_text(f"{shipped.rstrip()}\n{rows}")
 
 
 def example_household(data: Path) -> int | None:
@@ -164,6 +204,11 @@ def main() -> None:
         help="put trucks, cars from outside the region, ride hail and taxis on the roads too, for a run to set beside "
         "traffic counts",
     )
+    cli.add_argument(
+        "--fitted",
+        action="store_true",
+        help="use the coefficients that were fitted to MTC's 2015 targets (README.md), and be ready to fit them again",
+    )
     cli.add_argument("--cache", type=Path, help="where the downloads go and stay (default WORK/cache)")
     args = cli.parse_args()
     work = args.work.resolve()
@@ -203,6 +248,7 @@ def main() -> None:
         transit=args.transit,
         shadow_pricing=args.shadow_pricing,
         other_traffic=args.other_traffic,
+        fitted=args.fitted,
     )
     print(f"{n_households:,} households with {n_persons:,} people; their trips are scaled by {scale:.4g}")
     print(f"the run keeps the reasons of household {explain} (`choicegraph explain`)")

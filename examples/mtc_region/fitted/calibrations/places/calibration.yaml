@@ -1,0 +1,15 @@
+# Where people work and study, fitted to the census and the household survey. After targets.py:
+#   choicegraph calibrate places WORK/project
+description: commutes between parts of the region, and the way to school, to surveys of 2011 to 2015
+run: {flow: demand}
+targets: [commutes, distance_to_school]  # summaries.yaml says what they count
+parameters:
+  # from each part of the region to each other one; within a part nothing moves
+  - {name: to San Francisco, rows: {workplace_location: "commute_to_san_francisco[san_mateo|santa_clara|east_bay|north_bay]"}, group: index}
+  - {name: to San Mateo, rows: {workplace_location: "commute_to_san_mateo[san_francisco|santa_clara|east_bay|north_bay]"}, group: index}
+  - {name: to Santa Clara, rows: {workplace_location: "commute_to_santa_clara[san_francisco|san_mateo|east_bay|north_bay]"}, group: index}
+  - {name: to the East Bay, rows: {workplace_location: "commute_to_east_bay[san_francisco|san_mateo|santa_clara|north_bay]"}, group: index}
+  - {name: to the North Bay, rows: {workplace_location: "commute_to_north_bay[san_francisco|san_mateo|santa_clara|east_bay]"}, group: index}
+  # each mile to school beyond the second: grade and high schools together; to university, those from the second to the 15th
+  - {name: a mile to school, rows: {school_location: "dist_2_5|dist_5_15|dist_15_up[1|2]"}, move: [-0.4, 0.4]}
+  - {name: a mile to university, rows: {school_location: "dist_2_5|dist_5_15[3]"}, move: [-0.4, 0.4]}

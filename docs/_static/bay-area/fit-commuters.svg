@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 513" width="720" height="513" role="img" aria-label="Share of the region's workers who live in one place and work in the other, observed and modelled" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#666666">
+<rect width="720" height="513" rx="6" fill="#ffffff"/>
+<text x="16" y="24" font-weight="600" fill="#191919">Share of the region's workers who live in one place and work in the other</text>
+
+<rect x="16" y="38" width="11" height="11" rx="2" fill="#9a9a9a"/><text x="33" y="48">Observed, 2012 to 2015</text>
+<rect x="202" y="38" width="11" height="11" rx="2" fill="#b5a6f0"/><text x="219" y="48">Model, As shipped</text>
+<rect x="353" y="38" width="11" height="11" rx="2" fill="#6a4ce2"/><text x="370" y="48">Model, Fitted</text>
+<text x="288" y="88" text-anchor="end" fill="#191919">San Francisco and San Mateo or Santa Clara</text>
+<path d="M300,66h320.2q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="630.2" y="75" font-size="10">4.9%</text>
+<path d="M300,79h234.7q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="544.7" y="88" font-size="10">3.6%</text>
+<path d="M300,92h317.8q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="627.8" y="101" font-size="10">4.9%</text>
+<text x="288" y="138" text-anchor="end" fill="#191919">San Mateo and Santa Clara</text>
+<path d="M300,115h193.4q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="503.4" y="124" font-size="10">3.0%</text>
+<path d="M300,128h217.4q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="527.4" y="137" font-size="10">3.4%</text>
+<path d="M300,141h180.1q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="490.1" y="150" font-size="10">2.8%</text>
+<text x="288" y="186" text-anchor="end" fill="#191919">Alameda and Contra Costa</text>
+<path d="M300,164h262.0q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="572.0" y="173" font-size="10">4.0%</text>
+<path d="M300,177h336.7q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="646.7" y="186" font-size="10">5.2%</text>
+<path d="M300,190h352.0q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="662.0" y="199" font-size="10">5.4%</text>
+<text x="288" y="236" text-anchor="end" fill="#191919">East Bay and San Francisco</text>
+<path d="M300,213h327.7q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="637.7" y="222" font-size="10">5.0%</text>
+<path d="M300,226h356.0q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="666.0" y="235" font-size="10">5.5%</text>
+<path d="M300,239h319.1q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="629.1" y="248" font-size="10">4.9%</text>
+<text x="288" y="284" text-anchor="end" fill="#191919">East Bay and San Mateo</text>
+<path d="M300,262h110.6q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="420.6" y="271" font-size="10">1.7%</text>
+<path d="M300,275h167.6q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="477.6" y="284" font-size="10">2.6%</text>
+<path d="M300,288h110.2q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="420.2" y="297" font-size="10">1.7%</text>
+<text x="288" y="334" text-anchor="end" fill="#191919">East Bay and Santa Clara</text>
+<path d="M300,311h233.7q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="543.7" y="320" font-size="10">3.6%</text>
+<path d="M300,324h328.8q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="638.8" y="333" font-size="10">5.0%</text>
+<path d="M300,337h243.1q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="553.1" y="346" font-size="10">3.7%</text>
+<text x="288" y="382" text-anchor="end" fill="#191919">North Bay and San Francisco</text>
+<path d="M300,360h97.6q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="407.6" y="369" font-size="10">1.5%</text>
+<path d="M300,373h114.8q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="424.8" y="382" font-size="10">1.8%</text>
+<path d="M300,386h121.5q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="431.5" y="395" font-size="10">1.9%</text>
+<text x="288" y="432" text-anchor="end" fill="#191919">North Bay and the rest</text>
+<path d="M300,409h151.1q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="461.1" y="418" font-size="10">2.3%</text>
+<path d="M300,422h260.2q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="570.2" y="431" font-size="10">4.0%</text>
+<path d="M300,435h179.1q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="489.1" y="444" font-size="10">2.8%</text>
+<text x="288" y="480" text-anchor="end" fill="#191919">Between North Bay counties</text>
+<path d="M300,458h99.1q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="409.1" y="467" font-size="10">1.6%</text>
+<path d="M300,471h133.4q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="443.4" y="480" font-size="10">2.1%</text>
+<path d="M300,484h144.5q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="454.5" y="493" font-size="10">2.2%</text>
+</svg>

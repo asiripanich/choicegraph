@@ -173,6 +173,24 @@ def test_a_runs_trips_and_riders_beside_the_observed_ones():
     said = compare.riders(counted, operators, {"run": lines})
     assert said == {"BART": [100, 80], "SF Muni": [50, 75], compare.SMALL: [5, 0], "**All**": [155, 155]}
 
+    head = [(None,) * 11, (None, "Line Haul Mode", "Boardings", "Linked Trips", "Percent", *["x"] * 6)]
+    of = lambda code, boardings, walk, parked, dropped: (None, code, boardings, walk, 1, parked, 1, dropped, 1, None, 1)
+    kinds = [
+        row
+        for code in ("LB", "EB", "FR", "LR", "HR", "CR")
+        for row in (of(code, 1, 6, 1, 0), of(None, 2, 2, 0, 1), of(None, "Total", 8, 1, 1))
+    ]
+    surveyed, each = compare.surveyed_riders([*head, *kinds, of("Total", 1, 36, 6, 0)])
+    assert (
+        surveyed == dict.fromkeys(compare.WALK_TO, 8) | {"Light rail and ferry": 16, compare.DRIVE_TO: 12}
+        and each == 1.25
+    )
+    trips = pl.DataFrame(
+        {"trip_mode": ["WALK_HVY", "DRIVE_HVY", "DRIVE_LOC", "DRIVEALONEFREE"], "number_of_participants": [1, 2, 1, 1]}
+    )
+    said = compare.transit_trips(trips, 10.0)
+    assert said == dict.fromkeys(compare.WALK_TO, 0) | {"BART": 10, compare.DRIVE_TO: 30}
+
     sheet = [("ACS 2009-2013",), (None, "Residence"), ("ACS 2011-2015 B08301",)]
     sheet += [(None, "Residence", *(f"{c:02d} A county" for c in range(1, 10)))]
     sheet += [
@@ -185,5 +203,8 @@ def test_a_runs_trips_and_riders_beside_the_observed_ones():
     assert said["Home and work in one county"] == [0.25, 0.25]
     assert said["East Bay and San Francisco"] == [0.25, 0.75]
     assert said["Between North Bay counties"] == [0.25, 0]
-    drawn = compare.pairs("Share", said, "{:.0%}".format)
-    assert ElementTree.fromstring(drawn) is not None and ">75%</text>" in drawn
+    drawn = compare.bars("Share", ["run"], said, "{:.0%}".format)
+    assert ElementTree.fromstring(drawn) is not None and ">75%</text>" in drawn and "Model<" in drawn
+    twice = compare.bars("Share", ["shipped", "fitted"], {k: [*v, 0.99] for k, v in said.items()}, "{:.0%}".format)
+    assert ElementTree.fromstring(twice) is not None
+    assert twice.count(">99%</text>") == len(said) and "Model, shipped<" in twice and "Model, fitted<" in twice

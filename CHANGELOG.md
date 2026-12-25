@@ -55,6 +55,10 @@ The first run after the update compiles the kernels once more.
   region. The `volume` of links.parquet now counts vehicles in every class; `volume_to_capacity` still uses `pce:`.
 - `examples/mtc_region/build.py --other-traffic` puts trucks, commercial vehicles, cars from outside the region, ride hail and taxis on
   the roads, and [a new page](docs/bay-area-counts.md) sets the whole Bay Area beside the traffic counts of 2015.
+- `examples/mtc_region/build.py --fitted` makes the region's project with models fitted to the targets of its surveys, and
+  [a page](docs/bay-area-fit.md) shows the roads, the transit riders and the commuters before and after. The two calibrations are in the
+  example, and `examples/mtc_region/targets.py` fetches the targets of the Metropolitan Transportation Commission for them.
+- `choicegraph study` says again that a project without `skims:` has none to vary; it complained about the skim's name instead.
 
 ### Added
 
