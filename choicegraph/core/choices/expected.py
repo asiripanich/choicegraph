@@ -172,8 +172,9 @@ def _hold(ctx, compiled, prepared) -> tuple[list[_Held], ShadowTargets]:
 def _demand(held: list[_Held], values: np.ndarray, of: Callable[[np.ndarray], np.ndarray] = softmax) -> np.ndarray:
     """The expected choices by segment and zone with these prices: each chooser's probabilities, weighted. of: what to
     add up from the utilities instead of the probabilities. Each chunk's demand is rounded to a multiple of GRAIN before
-    it is added, so the sum is exact in any order: a run in blocks, or in other chunks, adds up the same demand, finds
-    the same prices and makes the same choices."""
+    it is added, so the same chunks add up to the same in any order, whichever process holds them. Other chunks, as those
+    of a run in blocks, are rounded elsewhere: their prices differ by less than a millionth, too little to move a chooser
+    whose choice was not a tie."""
     S, Z = values.shape
     out = np.zeros(S * Z)
     for part in held:
