@@ -95,7 +95,23 @@ class Tables:
             else:
                 new = [c for c in df.columns if c not in found.columns]
                 found = found.join(df.select(key, *new), on=key, how="left", maintain_order="left")
-        return None if found is None else self.run.with_own_zones(found, self._zone_links(name, found))
+        if found is None:
+            return None
+        return self._with_rows(name, self.run.with_own_zones(found, self._zone_links(name, found)))
+
+    def _with_rows(self, name: str, df: pl.DataFrame) -> pl.DataFrame:
+        """The table with a column of the row for each link of ours to a table of alternatives whose columns ActivitySim
+        writes instead: a tour's hours of stops out and back."""
+        for link in self.decl.one_links(name):
+            row = self.decl.entities[link.target]
+            if column_of(link, df.columns) is not None or not row.attrs or not set(row.attrs) <= set(df.columns):
+                continue
+            rows = self.project.view(link.target, set(row.attrs)).select(*row.attrs, pl.col(row.key).alias(link.name))
+            if rows.select(*row.attrs).is_unique().all():
+                same = [pl.col(c).cast(rows[c].dtype, strict=False) for c in row.attrs]
+                of = df.select(*same).join(rows, on=list(row.attrs), how="left", maintain_order="left")
+                df = df.with_columns(of[link.name])
+        return df
 
     def _zone_links(self, name: str, df: pl.DataFrame) -> list[str]:
         """The columns behind links to zones that their names did not give away."""

@@ -96,7 +96,7 @@ def _hold(found: Comparison, checker: Checker, columns: Columns, name: str, step
     if not shown:
         return ""
     if model.untold:
-        return "the run's tables do not say what was chosen"
+        return model.untold
     if not (model.choices or model.rows_alone or model.columns):
         return "nobody had this choice to make in the run"
     found.models.append(model)

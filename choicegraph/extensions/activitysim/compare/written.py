@@ -59,8 +59,8 @@ class Written:
 
         chosen: the columns that hold choices, which ActivitySim fills for those who had none to make. unseen: those of
         models that showed no probabilities, whose choices are compared here. own: those that hold the steps' own
-        choices, compared already. follows: the steps went on with choices
-        that differ, so that what else they wrote follows from those and is not compared."""
+        choices, compared already. follows: the steps went on with choices that differ, or that could not be compared,
+        so that what else they wrote follows from those and is not compared."""
         after, later = self.tables.at + 1, self._after(steps)
         by_id = {column for _, step in steps for column in BY_ID.get(step.label, ())}
         written: dict[str, set[str]] = {}

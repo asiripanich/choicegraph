@@ -18,7 +18,7 @@ import polars as pl
 from .found import CHOICE_SCHEMA, ColumnFound, Comparison, ModelFound
 
 FOLDER = "compare-activitysim"
-VALUES = 3  # differing rows of a column that the screen shows
+COLUMNS, VALUES = 10, 3  # columns that the screen shows, and differing rows of each
 TERM = 60  # characters of a term that the utilities of --model show
 
 
@@ -37,7 +37,7 @@ def lines(found: Comparison, folder: Path) -> list[str]:
     for name, why in found.failed.items():
         out += ["", f"{name} could not run from ActivitySim's tables: {why}"]
     if found.columns:
-        out += ["", "Columns that differ:", *(f"  {_column(c)}" for c in found.columns)]
+        out += ["", "Columns that differ:", *_columns(found.columns)]
     for step, who, terms in found.explained:
         out += ["", *_utilities(next(m for m in found.models if m.step == step), who, terms)]
     if found.left_out:
@@ -144,13 +144,22 @@ def _who(row: dict) -> str:
     return f"{row['table'].removesuffix('s')} {row['id']}"
 
 
-def _column(c: ColumnFound) -> str:
-    rows = c.differ.head(VALUES).rows()
-    who = c.table.removesuffix("s")
-    shown = "; ".join(f"{who} {i} has {_value(theirs)} in ActivitySim, {_value(ours)} here" for i, theirs, ours in rows)
-    more = "; ..." if c.differ.height > VALUES else ""
-    more += f". {c.known_fault}" if c.known_fault else ""
-    return f"{c.table}.{c.column} ({c.differ.height:,} of {c.rows:,}, after {c.step}): {shown}{more}"
+def _columns(found: list[ColumnFound]) -> list[str]:
+    """The first of them with their first rows; those of one known cause together."""
+    causes: dict[tuple[str, str | None], list[ColumnFound]] = {}
+    for c in found:
+        causes.setdefault((c.step, c.known_fault or f"{c.table}.{c.column}"), []).append(c)
+    out = []
+    for c, *others in list(causes.values())[:COLUMNS]:
+        rows, who = c.differ.head(VALUES).rows(), c.table.removesuffix("s")
+        shown = "; ".join(f"{who} {i} has {_value(a)} in ActivitySim, {_value(b)} here" for i, a, b in rows)
+        out.append(f"  {c.table}.{c.column} ({c.differ.height:,} of {c.rows:,}, after {c.step}): {shown}")
+        if c.known_fault:
+            out.append(f"    {c.known_fault}")
+        if others:
+            out.append(f"    and so do {', '.join(f'{o.table}.{o.column}' for o in others)}")
+    left = sum(len(columns) for columns in list(causes.values())[COLUMNS:])
+    return out + ([f"  and {left} more, in columns.csv"] if left else [])
 
 
 def _value(value: object) -> str:

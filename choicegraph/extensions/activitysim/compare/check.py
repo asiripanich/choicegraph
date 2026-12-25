@@ -7,7 +7,7 @@ ActivitySim's tables from just after it. What is special about one ActivitySim s
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -46,7 +46,14 @@ class Special:
     does: tuple[str, ...] = ()  # the extension's steps that do its work besides the model of its name
     stay: str = ""  # the setting that names the alternative of the choosers whom ActivitySim's table keeps: they are
     # drawn until they fit each other, so the step goes on with its own choices
-    order: tuple[tuple[str, tuple], ...] = ()  # its order of the alternatives: by these columns, their values in turn
+    order: tuple[pl.Expr, ...] = ()  # its order of the alternatives: by these, of the columns of their table
+    rows: tuple[str, Callable] | None = None  # the table whose rows draw, where it is not the choosers' own, and their
+    # ids there, of the ids that the project's step draws with
+
+
+def _in_turn(column: str, *values: Any) -> pl.Expr:
+    """An order of a column's values: these, then the others."""
+    return pl.col(column).replace_strict(list(values), list(range(len(values))), default=len(values))
 
 
 SPECIAL = {
@@ -54,9 +61,9 @@ SPECIAL = {
     "vehicle_type_choice": Special(
         does=("initialize_vehicles",),
         order=(  # combinatorial_alts of vehicle_type_choice.yaml in prototype_mtc_extended
-            ("body_type", ("Car", "Van", "SUV", "Pickup", "Motorcycle")),
-            ("age", tuple(range(1, 21))),
-            ("fuel_type", ("Gas", "Diesel", "Hybrid", "PEV", "BEV")),
+            _in_turn("body_type", "Car", "Van", "SUV", "Pickup", "Motorcycle"),
+            _in_turn("age", *range(1, 21)),
+            _in_turn("fuel_type", "Gas", "Diesel", "Hybrid", "PEV", "BEV"),
         ),
     ),
     "school_escorting": Special(
@@ -72,6 +79,10 @@ SPECIAL = {
     "non_mandatory_tour_frequency": Special(does=("renumber_tours",)),
     "tour_mode_choice_simulate": Special(does=("school_escort_tour_modes",)),
     "stop_frequency": Special(does=("school_escort_trips",)),
+    "trip_scheduling_choice": Special(  # the shortest main leg first, then the fewest hours out
+        order=(-pl.sum_horizontal("outbound_duration", "inbound_duration"), pl.col("outbound_duration"))
+    ),
+    "trip_departure_choice": Special(rows=("tour_legs", lambda leg: leg // 2 + (1 + leg % 2) * 10**9)),
     "trip_mode_choice": Special(does=("school_escort_trip_modes",)),
 }
 
@@ -125,7 +136,12 @@ class Checker:
         project, after = self.project, self.tables.at + 1
         special, fault = SPECIAL.get(found.step, Special()), CHOICES.get(found.step)
         chooser = {"": ""}  # the table of the model that draws now
-        project.streams = draws = Draws(self.base_seed, found.step, lambda stream: _table_of(stream, chooser[""]))
+        if special.rows is None:
+            draws = Draws(self.base_seed, found.step, lambda stream: _table_of(stream, chooser[""]))
+        else:
+            table, id_of = special.rows
+            draws = Draws(self.base_seed, found.step, lambda stream: table, id_of)
+        project.streams = draws
         chosen: set[tuple[str, str]] = set()  # the columns that hold ActivitySim's choices, taken by the steps
         own: set[tuple[str, str]] = set()  # those that hold the steps' own choices, which are compared already
         unseen: set[tuple[str, str]] = set()  # those of models that showed none
@@ -163,17 +179,16 @@ class Checker:
                 chosen |= columns if watch.took_theirs else set()
                 own |= set() if watch.took_theirs else columns
             elif any(len(ids) for ids, _ in watch.logsums):
-                found.untold = True
+                found.untold = watch.untold or "the run's tables do not say what was chosen"
+                follows |= bool(watch.untold)
             else:
                 unseen |= {w for w in self.written.by(step) if w[1] != "*"}
             self._hold_logsums(found, model, watch, after)
         self.written.hold(found, steps, chosen, unseen, own, follows)
 
-    def _order(self, entity: str, by: tuple[tuple[str, tuple], ...]) -> np.ndarray:
+    def _order(self, entity: str, by: tuple[pl.Expr, ...]) -> np.ndarray:
         """The rows of an alternatives' table in ActivitySim's order; as they are where it holds other values."""
-        table = self.project.view(entity)
-        places = [table[c].replace_strict(list(v), list(range(len(v))), default=len(v)).alias(c) for c, v in by]
-        return pl.DataFrame(places).with_row_index("_at").sort(*(c for c, _ in by), "_at")["_at"].to_numpy()
+        return self.project.view(entity).with_row_index("_at").sort(*by, "_at")["_at"].to_numpy()
 
     def _taken_over(self, step: ModelStep, model: Any, later: Steps) -> np.ndarray:
         """The choosers whose choice a later step of the same ActivitySim step replaces by another's (a child in a car

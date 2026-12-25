@@ -34,7 +34,7 @@ class ModelFound:
     logsums_differ: int = 0
     rows_alone: dict[str, pl.DataFrame] = field(default_factory=dict)  # table -> the rows that one side alone made
     columns: int = 0  # compared after it
-    untold: bool = False  # it had choosers, and ActivitySim's tables do not say what they chose
+    untold: str = ""  # it had choosers, and why their choices could not be compared
     gain: float = 0.0  # how well ActivitySim's random numbers explain its choices
 
     @property

@@ -20,6 +20,7 @@ import polars as pl
 
 from choicegraph.data import RowIndex
 from choicegraph.rng import pick
+from choicegraph.twozone import TwoZoneSkims
 
 from ..joint import BoundJoint
 from .draws import AHEAD, Draws
@@ -76,6 +77,7 @@ class Watch:
     explain: int = 0
     explained: list[tuple[int, pl.DataFrame]] = field(default_factory=list)  # chooser, BoundModel.explain's rows
     logsums: list[tuple[np.ndarray, np.ndarray]] = field(default_factory=list)
+    untold: str = ""  # why its choices cannot be compared, though ActivitySim's tables say them
     _seen: list[_Seen] = field(default_factory=list)
     _chosen: list[Choices] = field(default_factory=list)
 
@@ -87,7 +89,9 @@ class Watch:
         P, LS = bound.probabilities_and_logsums()
         options = bound.alt_ids.astype(np.int64) if self.by_key else np.arange(bound.J)
         self.logsums.append((ids, LS))
-        if not len(ids) or self.theirs is None:
+        if bound.picks is not None and isinstance(bound.ctx.skims, TwoZoneSkims):
+            self.untold = "ActivitySim draws a sample of small zones in two steps, choicegraph in one: other zones"
+        if not len(ids) or self.theirs is None or self.untold:
             return
         if bound.picks is not None:  # its zones were drawn first: one number for each that it may choose, 30 at most
             sampled = self.draws.first(f"{self.stream}.sample", ids) + bound.picks.sum(axis=1).astype(np.int64)

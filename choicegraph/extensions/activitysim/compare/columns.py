@@ -29,6 +29,7 @@ class Columns:
         self.found: list[ColumnFound] = []
         self.at_fault: set[tuple[str, str]] = set()
         self.left_out: set[tuple[str, str]] = set()  # columns that number rows by their ids
+        self._made_after: dict[tuple[str, str], str] = {}  # the step that last made each derived column's namesake
 
     def check_inputs(self) -> None:
         """The columns the project reads from its input files, before any table is set."""
@@ -58,6 +59,7 @@ class Columns:
                     rows = _made(theirs, before, column)
                     if rows.height:
                         new[name, column] = rows
+                        self._made_after[name, column] = t.run.steps[at]
         while new:  # a column that reads one at fault is compared again, given ActivitySim's values of that one
             differ = {}
             for (name, column), rows in new.items():
@@ -72,6 +74,31 @@ class Columns:
                 self._compare(t.run.steps[at], name, column, new.pop((name, column)), ours)
             self.at_fault |= first
             self.hold()
+        self._check_kept(at)
+
+    def _check_kept(self, at: int) -> None:
+        """The derived columns that the step made anew only here: ActivitySim works a column out once, so one that reads
+        a column the step wrote (the zone of work, of a person who now works from home) is what it was before."""
+        t, step = self.tables, self.tables.run.steps[at]
+        wrote, kept = set(), []
+        for name in t.decl.entities:
+            theirs, before = t.theirs(name, at), t.theirs(name, at - 1)
+            if theirs is None or before is None or before.height != theirs.height:
+                continue
+            same = {c for c in theirs.columns if c in before.columns and theirs[c].equals(before[c])}
+            wrote |= {(name, c) for c in theirs.columns if c not in same}
+            kept += [(name, c) for c in same if (name, c) in self._made_after]
+        for name, column in kept:
+            if (name, column) in self.at_fault or not stored(t.decl, {(name, column)}) & wrote:
+                continue
+            theirs, ours = t.theirs(name), t.project.world.snapshot().columns(name, {column})
+            assert theirs is not None
+            n = len(self.found)
+            self._compare(step, name, column, theirs, ours)
+            for found in self.found[n:]:
+                found.known_fault = f"ActivitySim worked it out after {self._made_after[name, column]} and keeps it"
+                self.at_fault.add((name, column))
+        self.hold()
 
     def hold(self) -> None:
         """Give the columns found at fault ActivitySim's values, where its tables have them now."""

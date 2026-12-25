@@ -85,18 +85,18 @@ class _Rows:
 
 class Draws(RandomStreams):
     """The random numbers of one ActivitySim step. table_of: the ActivitySim table whose rows a stream's keys are, by
-    the stream's name."""
+    the stream's name; id_of: the ids those rows have there."""
 
-    def __init__(self, base: int, step: str, table_of: Callable[[str], str]):
+    def __init__(self, base: int, step: str, table_of: Callable[[str], str], id_of: Callable = lambda ids: ids):
         super().__init__(base)
-        self.base, self.step_name, self._table_of = base, step, table_of
+        self.base, self.step_name, self._table_of, self._id_of = base, step, table_of, id_of
         self._rows: dict[str, _Rows] = {}
         self._first: dict[str, dict[int, int]] = {}  # stream -> row id -> the place of its first number
 
     def _of(self, stream: str) -> _Rows:
         table = self._table_of(stream)
         if table not in self._rows:
-            self._rows[table] = _Rows(lambda ids, n: uniforms(self.base, table, self.step_name, ids, n))
+            self._rows[table] = _Rows(lambda ids, n: uniforms(self.base, table, self.step_name, self._id_of(ids), n))
         return self._rows[table]
 
     def step(self, name: str) -> StepStream:
