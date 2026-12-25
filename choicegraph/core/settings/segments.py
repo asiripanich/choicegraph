@@ -33,6 +33,8 @@ from ...errors import SpecError
 from ...expressions import FUNCTIONS, NODES
 from ...narrow import WEIGHT
 from ...yaml_lines import at_file, key_lines, shown
+from ..steps.step_checks import BAD_SPEC, Code, read_code
+from ..steps.steps import ModelStep, PythonStep, ShippedStep
 from ..tables import expr as cexpr
 from ..world.links import partitioned_entities
 
@@ -190,8 +192,10 @@ def constants_read(chain: list[Layer]) -> set[str]:
 def problems(segment: Segment, decl: Declarations, made: Mapping[str, set[str]] | None = None) -> list[str]:
     """What is wrong with the segment for this project: a table that belongs to no household, a column or a constant it does
     not have, a value that is not one of a column's codes, a filter that is not true or false.
-    made: the columns that steps make, by table, as lint finds them. Without it a column that the project does not declare
-    is let by, since a step may make it."""
+    made: the columns that steps make, by table, as lint finds them; without it the steps are asked (`made_by_steps`)."""
+    if made is None:
+        wrong = problems(segment, decl, {})
+        return problems(segment, decl, made_by_steps(decl)) if wrong else wrong  # it takes reading the steps' files
     divided = partitioned_entities(decl)
     known = [e for e in decl.entities if e in divided]
     out = []
@@ -204,13 +208,10 @@ def problems(segment: Segment, decl: Declarations, made: Mapping[str, set[str]] 
         tree = cexpr.parse(text, where.removesuffix(":"))
         e = decl.entities[table]
         have = {e.key, *e.attrs, *e.derived, *(link.name for link in decl.one_links(table)), WEIGHT}
-        have |= {column for name in (table, "*") for column in (made or {}).get(name, ())}
-        unknown = sorted(cexpr.names(tree) - have) if made is not None else []
-        out += [f"{where} {table} has no column {n!r}{near(n, have)}" for n in unknown]
-        made_there = {name: set(columns) for name, columns in (made or {}).items()}
+        have |= {column for name in (table, "*") for column in made.get(name, ())}
+        out += [f"{where} {table} has no column {n!r}{near(n, have)}" for n in sorted(cexpr.names(tree) - have)]
+        made_there = {name: set(columns) for name, columns in made.items()}
         paths = [p for p in sorted(cexpr.paths(tree)) if decl.resolve_path(table, p, made_there) is None]
-        if made is None:  # only those whose links lead nowhere
-            paths = [p for p in paths if decl.resolve_path(table, p.rpartition(".")[0]) is None]
         out += [f"{where} {p} leads to no column{_end_of(decl, table, p)}" for p in paths]
         out += [
             f"{where} constants.yaml has no {n!r}{decl.constants.near(n)}"
@@ -222,6 +223,33 @@ def problems(segment: Segment, decl: Declarations, made: Mapping[str, set[str]] 
         out += [f"{where} a filter can't count other rows; make {a} a derived column in entities.yaml" for a in rows]
         if not rows and _is_flag(decl, table, tree) is False:
             out.append(f"{where} {text} is not true or false; say which rows to keep, such as income < 50000")
+    return out
+
+
+def made_by_steps(decl: Declarations) -> dict[str, set[str]]:
+    """The columns that the project's steps make, by table, `*` for any table: what a step or its kind says it writes, a
+    model's as:, the times that a sequence keeps, and the names in the code of a step that attaches columns. Lint finds
+    the same as it goes through the steps; this is for a question about a segment alone."""
+    out: dict[str, set[str]] = {}
+    for package in decl.packages.values():
+        for step in package.steps:
+            says = [step.contract(decl)[0].columns]
+            if step.as_column is not None:
+                says.append({"*": frozenset({step.as_column[0]})})
+            function = step.options.get("then")
+            try:
+                if isinstance(step, ModelStep):
+                    sequence = getattr(model := step.load(), "sequence", None)
+                    says += [{model.choosers: frozenset(sequence.keep)}] if sequence else []
+                    says += [step.of_kind(decl)[0].columns] if "kind" in step.options else []
+                elif isinstance(step, PythonStep) and not isinstance(step, ShippedStep):
+                    function = step.target
+            except BAD_SPEC:
+                pass  # `lint` says what is wrong with it
+            code = read_code(package, function) if function else Code()
+            says += [{table: frozenset(code.strings)} for table, verb in code.writes if verb == "attach"]
+            for table, columns in ((t, c) for each in says for t, c in each.items()):
+                out.setdefault(table, set()).update(columns)
     return out
 
 
