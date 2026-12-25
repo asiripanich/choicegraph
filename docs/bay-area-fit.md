@@ -95,7 +95,7 @@ You need a clone of the repository (`uv sync --extra aequilibrae`), about 10 GB 
 fitted models at once:
 
 ```console
-$ uv run python examples/mtc_region/build.py WORK --shadow-pricing --other-traffic --transit --fitted
+$ uv run python examples/mtc_region/build.py WORK --fitted --shadow-pricing --other-traffic --transit
 $ uv run choicegraph run WORK/project --name fitted
 ```
 
