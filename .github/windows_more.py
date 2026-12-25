@@ -104,7 +104,8 @@ print(sorted(p.name for p in (work / "trial/runs").iterdir()))
 cg("list", "trial", show=20)
 cg("run", "trial", "--name", "c2", show=2)  # over the interrupted one
 
-console("Ctrl-C in two scenarios at once", "== run 2", "run", "trial", "--scenario", "base,dear", "--at-once", "2")
+(work / "trial/scenarios/cheap.yaml").write_text("constants: {costPerMile: 4.0}\n")
+console("Ctrl-C in two scenarios at once", "== run 2", "run", "trial", "--scenario", "dear,cheap", "--at-once", "2")
 print("\n======== a file of the run is open in another program")
 cg("run", "trial", "--name", "seen", show=1)
 for name in ("run.log", "outputs"):
@@ -121,7 +122,7 @@ print("\n======== long paths")
 key = r"HKLM\SYSTEM\CurrentControlSet\Control\FileSystem"
 for on in ("1", "0"):
     subprocess.run(["reg", "add", key, "/v", "LongPathsEnabled", "/t", "REG_DWORD", "/d", on, "/f"], check=True)
-    for n in (60, 140, 200):  # characters of the project's folder before trial\
+    for n in (60, 140, 170, 200):  # characters of the project's folder before trial\
         deep = Path(f"C:\\long{on}" + ("\\" + "x" * 48) * 5)
         root = Path(str(deep)[:n].rstrip("\\"))
         if on == "0" and n == 200:
@@ -136,6 +137,6 @@ for on in ("1", "0"):
         if made.returncode:
             print(made.stderr.decode(errors="replace")[-600:])
             continue
-        if cg("run", root / "trial", "--workers", "2", show=5) == 0:
+        if cg("run", root / "trial", "--workers", "2", show=5 if on == "1" else 30) == 0:
             longest = max((len(str(p)) for p in root.rglob("*")), default=0)
             print("longest path of the project and the run:", longest)

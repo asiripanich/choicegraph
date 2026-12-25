@@ -25,7 +25,19 @@ jobs:
           python-version: "3.11"
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run python .github/windows_trial.py ../work reference
+      - run: uv run python .github/windows_trial.py ../work reference/small
+      - name: The README on Linux
+        run: |
+          source .venv/bin/activate
+          here=$PWD
+          cd ..
+          choicegraph new myregion --from mtc
+          cd myregion/inputs
+          curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
+          cd ..
+          choicegraph run . --sample 1000
+          cd $here
+          python .github/windows_full.py ../myregion reference/full
       - uses: actions/upload-artifact@v4
         with:
           name: reference
@@ -54,7 +66,7 @@ jobs:
           uv venv C:\user\venv
           uv pip install --python C:\user\venv (Get-Item dist\*.whl).FullName
       - name: Every command, output to a file
-        run: C:\user\venv\Scripts\python .github\windows_trial.py C:\user\work C:\user\outputs reference
+        run: C:\user\venv\Scripts\python .github\windows_trial.py C:\user\work C:\user\outputs reference\small
       - name: In the console of a user
         if: always()
         run: |
@@ -65,6 +77,19 @@ jobs:
           choicegraph run trial --workers 2 > run.txt
           Get-Content run.txt -Tail 3
           choicegraph list trial
+      - name: The README on Windows
+        if: always()
+        run: |
+          C:\user\venv\Scripts\Activate.ps1
+          $here=$PWD
+          cd C:\user
+          choicegraph new myregion --from mtc
+          cd myregion/inputs
+          curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
+          cd ..
+          choicegraph run . --sample 1000
+          cd $here
+          python .github\windows_full.py C:\user\myregion C:\user\full reference\full
       - name: Screen, Ctrl-C, open files and long paths
         if: always()
         run: C:\user\venv\Scripts\python .github\windows_more.py C:\user\work
