@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from .workspace import Workspace
 
 SUPERSEDED = {"superseded": True}
+UNITS = ("miles", "km", "kilometres", "kilometers", "minutes", "dollars")  # what a text of words.yaml may start with
 _NAME = re.compile(r"[A-Za-z0-9]*[a-z0-9_][A-Za-z0-9_]*|[A-Z0-9_]+")  # a name as a file has it, not a text for people
 
 
@@ -62,21 +63,33 @@ class Dashboard:
         asked: int = 0,
     ) -> dict:
         """These runs beside the base, as Board.view says it, with plain words for what it names. page, asked: the page
-        that asks, and the number of its question."""
+        that asks, and the number of its question.
+
+        Where a filter has a mistake: `wrong`, table -> what is wrong with its filter, and the base alone under the others,
+        so that the page can show the filters and have this one mended."""
         self._newest[page] = max(asked, self._newest.get(page, 0))
         with self._asked:
             if asked < self._newest[page]:
                 return SUPERSEDED
-            return self._said(self.board.view(base, runs, filters, anyway=anyway))
+            try:
+                return {**self._said(self.board.view(base, runs, filters, anyway=anyway)), "wrong": {}}
+            except (SpecError, DataError):
+                each = {table: self.rows(base, table, {table: text}) for table, text in filters.items()}
+                wrong = {table: answer["error"] for table, answer in each.items() if "error" in answer}
+                if not wrong:
+                    raise
+            others = {table: text for table, text in filters.items() if table not in wrong}
+            return {**self._said(self.board.view(base, [], others)), "wrong": wrong}
 
     def reading(self) -> dict:
-        """The run that is being read, as runs/ has it, for a page that waits; None when none is."""
-        run = self.board.reading
+        """The run that is being read, as runs/ has it, for a page that waits (None when none is), and the how-manieth it is
+        of the runs that are asked for."""
+        run, at, of = self.board.reading()
         if run is None:
             return {"reading": None}
         from ..core.saved.seeds import is_seeds
 
-        return {"reading": f"{run.parent.name}/{run.name}" if is_seeds(run.parent) else run.name}
+        return {"reading": f"{run.parent.name}/{run.name}" if is_seeds(run.parent) else run.name, "at": at, "of": of}
 
     def columns(self, run: str, table: str) -> dict:
         """What a filter on this table can be on."""
@@ -86,40 +99,50 @@ class Dashboard:
         return {"table": table, "columns": columns}
 
     def values(self, run: str, table: str, column: str, filters: Mapping[str, str]) -> dict:
-        """What a column holds in the rows of the run that these filters keep."""
+        """What a column holds in the rows of the run that these filters keep, and its unit."""
         out, words = self.board.values(run, table, column, filters), self._words()
         for v in out.get("values", ()):
             v["said"] = _plain(words, v["value"], v["label"], column)
-        return out
+        about = (c for c in self.board.columns(run, table) if c["name"] == column)
+        return {**out, "unit": next(about, {"unit": ""})["unit"]}
 
     def rows(self, run: str, table: str, filters: Mapping[str, str]) -> dict:
         """How many rows of a table these filters keep in the run, and how many it has; `error` where a filter can't be
         read, which is an answer to a person who is still typing it."""
+        from ..core.settings import segments
+
         try:
-            kept, rows = self.board.rows(run, table, filters)
+            asked = segments.parse("filter", dict(filters)).filters if filters else {}
+            kept, rows = self.board.rows(run, table, asked)
+            notes = self.board.notes(run, {table: asked[table]}) if table in asked else []
         except (SpecError, DataError) as exc:
-            return {"error": str(exc)}
-        return {"kept": kept, "rows": rows}
+            return {"error": str(exc).removeprefix("filter: ")}
+        return {"kept": kept, "rows": rows, "notes": notes}
 
     def beside(self, base: str, run: str, anyway: bool = False) -> dict:
         """What no filter reaches, of one run beside the base: roads, transit, trips in the matrices, time and memory, and
         what else the two were told differently."""
         from ..core.compare import OtherPeople, compare
-        from ..core.saved.runs import run_folder
         from .results import frame
 
-        root = self.workspace.root
         try:
-            found = compare(run_folder(root, run), run_folder(root, base), anyway=anyway)
+            found = compare(self.board.folder(run), self.board.folder(base), anyway=anyway)
         except OtherPeople as exc:
             return {"base": base, "run": run, "refused": exc.why}
         tables = {"roads": found.roads, "transit": found.transit, "trips": found.trips, "runs": found.costs}
+        said = {name: frame(df) for name, df in tables.items() if df is not None and df.height}
+        if (
+            "trips" in said
+        ):  # a row for each matrix, of each mode and period: the page shows their sum, and them on asking
+            assert found.trips is not None
+            was, now = (float(found.trips[c].sum()) for c in ("base", "scenario"))  # a matrix may be in one run only
+            said["trips"]["total"] = {"base": round(was), "scenario": round(now), "change": round(now - was)}
         return {
             "base": base,
             "run": run,
             "told": found.told,
             "left_out": found.left_out,
-            "tables": {name: frame(df) for name, df in tables.items() if df is not None and df.height},
+            "tables": said,
         }
 
     # ------------------------------------------------------------------ segments.yaml
@@ -185,13 +208,14 @@ class Dashboard:
         return state.loaded.declarations, made
 
     def _said(self, view: dict) -> dict:
-        """The view with plain words: `said` of a panel (what its model chooses) and of each of its rows."""
+        """The view with plain words: `said` of a panel (what its model chooses) and of each of its rows, and the unit of what
+        its bins are of."""
         words = self._words()
         for panel in [*view["heads"], *view["panels"]]:
-            step = panel["step"] or ""
-            panel["said"] = words.steps.get(step) or words.tables.get(panel["name"], "")
-            for row in [*panel["alternatives"], *panel["groups"]]:
-                row["said"] = _row(words, row, panel["by"], step)
+            panel["said"] = words.steps.get(panel["step"] or "") or words.tables.get(panel["name"], "")
+            _name_rows(words, panel)
+            if panel["bins"]:
+                panel["bins"] = _bins(words, **panel["bins"])
         for head in view["heads"]:
             head["said"] = head["said"] or plain_name(head["name"])
         return view
@@ -203,15 +227,41 @@ def _changed(before: str, after: str) -> list[str]:
     return [line for line in lines if line[:2] in ("- ", "+ ") and line[2:].strip()]
 
 
-def _row(words: Words, row: dict, by: Sequence[str], step: str) -> str:
-    """A row's plain name: each of its values in words, joined as the label is; the label where that says more already."""
-    key, label = row["key"], row["label"]
-    if len(key) == 1:
-        return _plain(words, key[0], label, *by, step)
-    if label != ", ".join(str(k) for k in key):  # a bin, or codes with a meaning of their own
-        return label
-    under = by if len(by) == len(key) else [""] * len(key)
-    return ", ".join(_plain(words, k, str(k), column) for k, column in zip(key, under, strict=True))
+def _name_rows(words: Words, panel: dict) -> None:
+    """Give each row its plain name: what each of its columns holds, in words. They are joined by a comma, or by a slash in a
+    panel where one of them has a comma in it."""
+    rows = [*panel["alternatives"], *panel["groups"]]
+    named = [_named(words, panel, row["key"], row.pop("parts")) for row in rows]
+    slash = any(len(parts) > 1 and any("," in x for x in parts) for parts in named)
+    for row, parts in zip(rows, named, strict=True):
+        row["said"] = (" / " if slash else ", ").join(parts)
+
+
+def _named(words: Words, panel: Mapping, key: Sequence[object], parts: Sequence[str]) -> list[str]:
+    step = panel["step"] or ""
+    out = []
+    for k, text in enumerate(parts):
+        under = panel["by"][k] if k < len(panel["by"]) else ""
+        if panel["kind"] == "bins" and k == len(parts) - 1:
+            out.append(text)
+        elif k in panel["clock"] and isinstance(hour := key[k], int):
+            out.append(_hour(hour))
+        else:
+            out.append(_plain(words, key[k], text, under, step))
+    return out
+
+
+def _hour(hour: int) -> str:
+    at = hour % 24
+    return {0: "midnight", 12: "noon"}.get(at) or f"{at % 12} {'am' if at < 12 else 'pm'}"
+
+
+def _bins(words: Words, of: str, unit: str) -> dict:
+    """What bins are of, by its short name, and its unit: the one that the project declares, or the one that words.yaml's text
+    for it starts with ("Miles to the zone"). "" where neither says one, which is not guessed."""
+    said = words.data.get(of) or words.columns.get(of) or ""
+    first = said.partition(" ")[0].lower()
+    return {"of": of.rpartition(".")[2], "unit": unit or (first if first in UNITS else "")}
 
 
 def _plain(words: Words, value: object, label: str, *under: str) -> str:
@@ -219,16 +269,22 @@ def _plain(words: Words, value: object, label: str, *under: str) -> str:
     else its name tidied."""
     if isinstance(value, bool):
         return "Yes" if value else "No"
-    if value is None:
-        return "None of them"
     text = str(value)
-    if label != text:
-        return label
+    if value is None or label != text:
+        return _counted(words, label or "none")
     known = (words.codes.get(name.rpartition(".")[2], {}).get(text) for name in under)
     said = next((k for k in known if k), None) or words.names.get(text)
     if said:
         return str(said)
     return plain_name(text) if isinstance(value, str) and _NAME.fullmatch(text) and not _is_number(text) else text
+
+
+def _counted(words: Words, label: str) -> str:
+    """A label; one that counts things by their names, as "shopping 1, othdiscr 2" does, in words: "1 shopping, 2 leisure"."""
+    counts = [part.rpartition(" ") for part in label.split(", ")]
+    if all(name in words.names and n.isdigit() for name, _, n in counts):
+        return ", ".join(f"{n} {words.names[name].lower()}" for name, _, n in counts)
+    return label
 
 
 def _is_number(text: str) -> bool:
@@ -248,7 +304,7 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
             _filters(query.get("filters", "")),
             _names(query.get("anyway", "")),
             query.get("page", ""),
-            int(query.get("asked") or 0),
+            _count(query.get("asked") or "0"),
         )
     run, table = query.get("run", ""), query.get("table", "")
     if route == "runs":
@@ -289,6 +345,12 @@ def do(dashboard: Dashboard, route: str, body: Mapping[str, object]) -> dict | N
 
 def _names(text: str) -> list[str]:
     return [name for name in text.split(",") if name]
+
+
+def _count(text: str) -> int:
+    if not re.fullmatch(r"[0-9]{1,15}", text):
+        raise SpecError(f"asked is the number of a page's question, a whole number, and not {text[:40]!r}")
+    return int(text)
 
 
 def _filters(given: object) -> dict[str, str]:

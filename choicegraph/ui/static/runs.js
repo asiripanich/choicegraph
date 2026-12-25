@@ -1,7 +1,7 @@
 // The Run screen, which starts `choicegraph run` and follows it, and the Results screen, which opens a saved run.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, labelOf, stageName } from "./common.js";
-import { writeHash } from "./compare-state.js";
+import { likely, start, writeHash } from "./compare-state.js";
 
 // "finished" and "running"; of a study or several seeds "9 runs finished", "study running, 4 of 9 runs"
 const chipOf = (status) => `chip ${/finished$/.test(status) ? "good" : /running/.test(status) ? "" : "bad"}`;
@@ -147,7 +147,8 @@ function RunNow({ run }) {
 }
 
 // ---------------------------------------------------------------------- the Results screen
-// One saved run: its steps, its summaries, what an edit made stale. "Compare" goes to the Compare screen with it as the base.
+// One saved run: its steps, its summaries, what an edit made stale. "Compare" goes to the Compare screen with it as the base,
+// and offers first what that screen would show first.
 function num(x) {
   if (x === null || x === undefined || x === "") return "";
   if (typeof x !== "number") return String(x);
@@ -176,6 +177,7 @@ export function Table({ t, changes }) {
 
 export function ResultsScreen({ open }) {
   const [list, setList] = useState(null);
+  const [whole, setWhole] = useState([]);  // the finished runs as the Compare screen has them
   const [run, setRun] = useState("");
   const [other, setOther] = useState("");
   const [view, setView] = useState(null);
@@ -187,6 +189,7 @@ export function ResultsScreen({ open }) {
       const done = d.runs.filter((r) => r.status === "finished");
       if (done.length) setRun((r) => r || (done.find((x) => x.name === "base") || done[0]).name);
     }, (e) => setError(String(e.message || e)));
+    api("dashboard/runs").then((d) => setWhole(d.runs), () => {});
   }, []);
   useEffect(() => {
     if (!run) return;
@@ -198,25 +201,31 @@ export function ResultsScreen({ open }) {
     return () => { stop = true; };
   }, [run]);
   const done = (list || []).filter((r) => r.status === "finished");
-  const whole = run.split("/")[0];  // seeds are compared as a whole: base/seed_1 is a part of base
-  const others = (list || []).filter((r) => /finished$/.test(r.status) && !r.name.includes("/") && r.name !== whole);
-  const beside = others.some((r) => r.name === other) ? other : others.length ? others[0].name : "";
+  const name = run.split("/")[0];  // seeds are compared as a whole: base/seed_1 is a part of base
+  const others = (list || []).filter((r) => /finished$/.test(r.status) && !r.name.includes("/") && r.name !== name);
+  const picked = whole.find((r) => r.name === name);
+  const first = picked && (likely(whole, picked).find((r) => others.some((x) => x.name === r.name)) || {}).name;
+  const study = start(whole);  // where there is nothing to open: a study beside its own run
+  const beside = others.some((r) => r.name === other) ? other : first || (others.length ? others[0].name : "");
   return html`<div class="cols results-cols">
     <aside class="rail" aria-label="Saved runs">
       <h2>Saved runs</h2>
       <p class="hint">Open a run, or compare it with another.</p>
-      ${!list ? html`<p class="mut">Reading…</p>` : !done.length ? html`<p class="mut">No finished runs yet: start one on the Run screen.</p>` : html`
+      ${!list ? html`<p class="mut">Reading…</p>` : html`${done.length ? html`
         <label class="pick">Run <select value=${run} onChange=${(e) => setRun(e.target.value)}>
           ${done.map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select></label>
         ${others.length ? html`<label class="pick">Beside it <select value=${beside} onChange=${(e) => setOther(e.target.value)}>
           ${others.map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select></label>
-        <p class="pick"><button class="btn" onClick=${() => { location.hash = writeHash({ base: whole, places: [beside] }); }}>Compare</button></p>` : null}
+        <p class="pick"><button class="btn" onClick=${() => { location.hash = writeHash({ base: name, places: [beside] }); }}>Compare</button></p>` : null}` : null}
         <ul class="saved">${list.map((r) => html`<li class=${r.name === run ? "picked" : ""}>
           <span class="mono">${r.name}</span> <span class=${chipOf(r.status)}>${r.status}</span>
           <div class="mut sm">${[r.started && r.started.replace("T", " ").slice(0, 16), r.seconds != null && fmtSeconds(r.seconds)].filter(Boolean).join(" · ")}</div></li>`)}</ul>`}
     </aside>
     <main class="main">
       ${error ? html`<div class="notice" role="alert"><span>${error}</span><button class="btn" onClick=${() => setError(null)}>Close</button></div>` : null}
+      ${list && !done.length ? html`<section class="card"><h2>${others.length ? "No run to open here yet" : "No finished runs yet"}</h2>
+        <p class="mut">Make a base run on the Run screen, or in a shell:</p><pre class="ccode">choicegraph run . --name base</pre>
+        ${study.places.length ? html`<p><button class="btn" onClick=${() => { location.hash = writeHash(study); }}>Compare ${study.places.join(", ")}</button> <span class="mut">puts the study beside its own run of the project as it is.</span></p>` : null}</section>` : null}
       ${busy ? html`<p class="mut">Reading the run…</p>` : view ? html`<${OneRun} v=${view} open=${open} />` : null}
     </main>
   </div>`;

@@ -128,22 +128,47 @@ def test_a_study_is_printed_and_written_with_its_ranges(city, monkeypatch):
     study_of(city)
     ranges = {"tour_mode": pl.DataFrame({"mode": ["walk"], "low": [-0.4], "high": [-0.01], "moved_by": ["fuel"]})}
     n = tours(runs / "base").height
-    own = Side("how_sure", None, 2, tables_of(runs / "base", {}))
+    of_own = {"tour_mode": pl.DataFrame({"mode": ["walk"], "low": [0.0], "high": [0.9], "moved_by": ["walk_limit"]})}
+    own = Side("how_sure", None, 2, tables_of(runs / "base", {}), of_own)
     fewer = {**tables_of(runs / "short_walks", {}), "tour_count": Table(pl.DataFrame({"count": [n - 7]}), n - 7)}
     sides = [own, Side("how_sure: short", "short", 2, fewer, ranges)]
     monkeypatch.setattr(Board, "_sides", lambda board, study, asked: sides)
     found = compare_many.compare_many(Board(city), "base", ["how_sure"])
     compare_many.write(found)
     printed = "\n".join(compare_table.lines(found))
-    assert "how_sure:" in printed and "of a study, ? marks a change" in printed
-    assert row(printed, "tour_count") == [f"{n}", "0", f"{-700 / n:.1f}%"]  # how many tours is only in its tables
+    a, b = (shares(tours(runs / name), "mode").get("walk", 0) for name in ("base", "short_walks"))
+    # its project as it is has its range and what moves it most, and not a change of 0 that may be chance
+    assert "project as it is  moved most by" in printed and "may be chance" not in printed
+    range_ = f"{-100 * a:+.1f} to {100 * (0.9 - a):+.1f} pts"
+    assert row(printed, "walk") == [f"{100 * a:.1f}%", range_, "walk_limit", f"{100 * (b - a):+.1f} pts"]
+    assert row(printed, "tour_count") == [f"{n}", "-", "-", f"{-700 / n:.1f}%"]  # how many tours is only in its tables
+    words = " ".join(printed.split())
+    assert "the range of how_sure is that of all 2 runs: how far the inputs can move a number, and not chance" in words
+    assert "beside a scenario of a study, ? marks a change that goes up in some draws and down in others" in words
     folder = runs / "how_sure" / "compare"
     table = pl.read_csv(folder / "models" / "tour_mode.csv")
     walk = table.filter(pl.col("mode") == "walk").sort("scenario", nulls_last=False)
-    a, b = (shares(tours(runs / name), "mode").get("walk", 0) for name in ("base", "short_walks"))
     assert walk["share_change"].to_list() == pytest.approx([0, b - a])
-    assert walk["share_low"].to_list() == [None, -0.4] and walk["moved_by"].to_list() == [None, "fuel"]
+    assert walk["share_low"].to_list() == pytest.approx([-a, -0.4])
+    assert walk["moved_by"].to_list() == ["walk_limit", "fuel"]
     assert json.loads((folder / "compare.json").read_text())["draws"] == {"": 2, "short": 2}
+
+
+def test_a_study_is_compared_with_its_own_run_of_the_project_as_it_is(city, monkeypatch, capsys):
+    """Without a segment, and without a run of the project that is not one of the study's."""
+    own = Side("how_sure", None, 2, tables_of(study_of(city) / "runs" / "base_000", {}))
+    monkeypatch.setattr(Board, "_sides", lambda board, study, asked: [own])
+    shutil.rmtree(city / "runs" / "base")
+    capsys.readouterr()
+    assert main(["compare", "how_sure", str(city), "--base", "how_sure/base_000"]) == 0
+    assert "moved most by" in capsys.readouterr().out
+
+
+def test_other_households_are_refused_with_what_to_do(city, capsys):
+    edit_meta(city / "runs" / "short_walks", sample_rates={"households": 0.2})
+    for more in ([], ["--segment", "low_income"]):
+        assert main(["compare", "short_walks", str(city), *more]) == 2
+        assert "on the same households and seed, or compare them with --anyway" in capsys.readouterr().err
 
 
 def test_the_same_from_python(city):

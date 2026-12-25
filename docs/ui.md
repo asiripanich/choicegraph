@@ -207,7 +207,7 @@ the next tab.
 
 The **Compare** tab puts saved runs beside a base, for everyone or for one part of the population. Each run that you
 tick on the left gets a colour, which it keeps on every chart. From the fifth run on, the colours come again with
-squares in place of dots.
+squares in place of dots. A [study](studies.md)'s own run of the project as it is can be the base too.
 
 **Who and what to count** has a box for each level: households, people, tours and trips. A filter keeps the rows
 you ask for on its own level and what belongs to them on the levels after it, never what they belong to: a filter on
@@ -217,24 +217,29 @@ values, give a from and a to, or write the expression yourself, as in the `where
 
 **Save as segment** gives the filters a [name](segments.md). It shows the lines it adds to `segments.yaml`, and writes them when you press
 **Save segment**. A named segment also works on the command line: the line under the title prints the same numbers
-with `choicegraph compare`, and **Save these tables** writes the tables that the command writes. A [study](studies.md)
+with `choicegraph compare`, and **Save these tables** writes the tables that the command writes. A study
 can show everyone, and the segments that were saved before its runs.
 
-Below stand the headline figures and a panel for each decision, in run order, and for each summary of the project:
+Below stand the headline figures and a panel for each decision, in run order or the biggest change first, and for each
+summary of the project. Those with a row for each zone are folded at the end.
 
 ![tour_mode_choice by its nests: a dot for each run on a line at zero, with the range over seeds or over the runs of a study](ui-compare-panels.png)
 
 - **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. With several
-  seeds, or in a study, a line shows the range. A filled dot is a change whose range leaves out zero. A hollow dot could be
-  chance, and so is every dot of a single run. With a 95% range, about 1 change in 20 looks clear by chance.
+  seeds a line shows the range. A filled dot is a change whose range leaves out zero, and a hollow dot could be chance, as
+  every change of a single run could. With a 95% range, about 1 change in 20 looks clear by chance.
+- In a study the line shows how far its uncertain inputs move the number. It says nothing about chance, as all runs of a study
+  have the same households and the same random draws. A filled dot goes the same way in every draw (in nearly every one, where
+  there are 20 or more), and a hollow one up in some and down in others.
 - **Values** draws the base and each run as bars, and **Table** gives the numbers.
 - **Open**, or a click in the list of decisions, shows one decision at full width with all its options and numbers.
 - A model with nests shows the nests first. A long list shows the rows that changed most.
-- Changes of fewer than 500 rows are faded, and a panel says so when a filter does not narrow it.
+- Changes of fewer than 500 rows are faded, in the headline figures too, and a panel says so when a filter does not narrow it.
 
 A run of other households or another seed than the base is not shown until you press **Compare anyway**, and then a warning stays.
 What no filter reaches (roads, transit, the trips in the matrices, time and memory) is at the foot of the page, for
-everyone. The page's address holds all you picked, so a reload, a bookmark and the back button show the same.
+everyone. The page's address holds all you picked, so a reload and the back button show the same, and so does a
+copy of the address while this app runs. Its token is new at each start.
 
 ## The files stay the truth
 

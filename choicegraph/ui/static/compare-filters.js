@@ -13,14 +13,14 @@ const REACH = {
 };
 const GROUPS = { inputs: "From the inputs", areas: "Areas", models: "Made by a model" };
 
-// what the values of a column mean, by run and column, for the chips
+// what the values of a column mean and the unit of its numbers, {says, unit}, by run and column, for the chips
 const meanings = new Map();
 
 function useMeaning(run, table, column) {
   const key = `${run}|${table}|${column}`;
   const [, seen] = useState(0);
   useEffect(() => {
-    if (!column || meanings.has(key)) return;
+    if (!run || !column || meanings.has(key)) return;
     meanings.set(key, null);  // asked once
     api(`dashboard/values?run=${q(run)}&table=${q(table)}&column=${q(column)}`).then(
       (v) => { learn(run, table, column, v); seen((n) => n + 1); }, () => {});
@@ -28,11 +28,13 @@ function useMeaning(run, table, column) {
   return meanings.get(key);
 }
 function learn(run, table, column, v) {
-  meanings.set(`${run}|${table}|${column}`, new Map((v.values || []).filter((x) => x.said !== String(x.value)).map((x) => [x.value, x.said])));
+  meanings.set(`${run}|${table}|${column}`, {
+    unit: v.unit || "", says: new Map((v.values || []).filter((x) => x.said !== String(x.value)).map((x) => [x.value, x.said])),
+  });
 }
 
 // ---------------------------------------------------------------------- the segment and its levels
-export function Who({ run, levels, columns, filters, segments, fresh, setFilters, saving, setSaving, onSaved }) {
+export function Who({ run, levels, columns, filters, segments, fresh, wrong, setFilters, saving, setSaving, onSaved }) {
   const [edit, setEdit] = useState(null);  // {table, at}: the filter being written; at -1 for a new one
   const [more, setMore] = useState(false);
   const back = useRef(null);  // where the focus goes when the editor closes
@@ -50,13 +52,14 @@ export function Who({ run, levels, columns, filters, segments, fresh, setFilters
     setEdit(edit && edit.table === table && edit.at === at ? null : { table, at });
   };
   const close = () => { setEdit(null); if (back.current && back.current.isConnected) back.current.focus(); };
+  const written = (table, list) => { const level = back.current && back.current.closest(".clevel"); if (level) addButton(level).focus(); set(table, list); };
   useEffect(() => { if (edit && !levels.some((l) => l.table === edit.table)) setEdit(null); }, [levels]);
   useEffect(() => { if (saving) setEdit(null); }, [saving]);
   const { main, others } = line(levels);
   const hidden = others.filter((l) => !filters[l.table]);
   const rest = more ? others : others.filter((l) => filters[l.table]);
   const longest = Math.max(...main.map((l) => levelName(l.table).length + 2 * whole(l.rows).length + 4));  // a head's letters
-  const box = (l, i) => html`<${Level} key=${l.table} level=${l} columns=${columns} run=${run} filters=${filters} arrow=${i > 0} fresh=${fresh}
+  const box = (l, i) => html`<${Level} key=${l.table} level=${l} columns=${columns} run=${run} filters=${filters} arrow=${i > 0} fresh=${fresh} wrong=${wrong[l.table]}
     open=${edit && edit.table === l.table ? edit : null} start=${start} drop=${(at) => set(l.table, chips(filters[l.table]).filter((_, k) => k !== at))} />`;
   return html`<section class="ccard cwho" aria-label="Who and what to count">
     <div class="cwho-head">
@@ -66,47 +69,68 @@ export function Who({ run, levels, columns, filters, segments, fresh, setFilters
         <option value="">everyone</option>${some && !named ? html`<option value="?">unsaved filters</option>` : null}
         ${segments.map((s) => html`<option value=${s.name}>${s.name}</option>`)}</select></label>
       ${some && !named ? html`<button class="btn strong" aria-expanded=${saving} onClick=${() => setSaving(!saving)}>Save as segment</button>` : null}
-      ${some ? html`<button class="link" onClick=${() => change({})}>Clear filters</button>` : null}
+      ${some ? html`<button class="link" onClick=${(e) => { e.currentTarget.closest(".cwho-head").querySelector("select").focus(); change({}); }}>Clear filters</button>` : null}
       <span class="mut sm right">A filter narrows its own level and the ones after it.</span>
     </div>
     <div class=${`clevels${longest > 24 ? " long" : ""}`} style=${{ "--n": main.length }}>${main.map(box)}</div>
     ${rest.length ? html`<div class="clevels small" aria-label="More tables">${rest.map((l) => box(l, 0))}</div>` : null}
     ${hidden.length ? html`<button class="link sm cmoretables" aria-expanded=${more} onClick=${() => setMore(!more)}>${more ? "Fewer tables" : `More tables: ${hidden.map((l) => rowsOf(l.table)).join(", ")}`}</button>` : null}
-    ${edit ? html`<${Editor} key=${`${edit.table}|${edit.at}`} run=${run} table=${edit.table} at=${edit.at} filters=${filters} set=${set} close=${close} />` : null}
+    ${edit ? html`<${Editor} key=${`${edit.table}|${edit.at}`} run=${run} table=${edit.table} at=${edit.at} filters=${filters} wrong=${wrong} set=${written} close=${close} />` : null}
     ${saving && some ? html`<${SaveSegment} filters=${filters} close=${() => setSaving(false)} onSaved=${(name) => { setSaving(false); onSaved(name); }} />` : null}
   </section>`;
 }
 
-function Level({ level, columns, run, filters, arrow, fresh, open, start, drop }) {
+// the button of a level that is always there, where the keyboard goes on
+const addButton = (level) => level.querySelector(".btn.small");
+
+function Level({ level, columns, run, filters, arrow, fresh, wrong, open, start, drop }) {
   const { table, kept, rows } = level;
   const own = chips(filters[table]);
   const above = fresh && level.narrowed_by.length > 0;
   const name = levelName(table);
   // the runs that keep another number of rows than the base: a model made them, or the column of the filter
-  const differ = columns.filter((c) => level.changes[c.name] && level.changes[c.name].change).map((c) => ({ c, w: words(delta(level, level, c.name), c) }));
-  const reach = own.length && above ? "Filtered here and before" : own.length ? "Filtered here" : above ? "Narrowed by the filters before"
+  const differ = columns.filter((c) => level.changes[c.name] && level.changes[c.name].change).map((c) => { const d = delta({ whole: true }, level, c.name); return { c, d, w: words(d, c) }; });
+  const without = (at) => (e) => { addButton(e.currentTarget.closest(".clevel")).focus(); drop(at); };  // this button goes away
+  const reach = wrong ? "Counted without this filter" : own.length && above ? "Filtered here and before" : own.length ? "Filtered here" : above ? "Narrowed by the filters before"
     : fresh && kept < rows ? "Without what a run left out" : `All ${name.toLowerCase()} kept`;
-  return html`<div class=${`clevel${open ? " open" : ""}`} role="group" aria-label=${name}>
+  return html`<div class=${`clevel${open ? " open" : ""}${wrong ? " wrong" : ""}`} role="group" aria-label=${name}>
     ${arrow ? html`<svg class=${`carrow${above ? " lit" : ""}`} viewBox="0 0 21 12" aria-hidden="true"><path d="M2 6h14M12 2l5 4-5 4" /></svg>` : null}
     <div class="clevel-head"><h3>${name}</h3><span class="cnum"><strong>${whole(kept)}</strong> <span class="mut">of ${whole(rows)}</span></span></div>
     <div class="ctrack" aria-hidden="true"><i style=${{ width: `${kept ? Math.max(0.5, 100 * kept / rows) : 0}%` }}></i></div>
-    ${own.map((c, i) => html`<${Chip} key=${c.text} chip=${c} run=${run} table=${table} edit=${start(table, i)} drop=${() => drop(i)} open=${open && open.at === i} />`)}
+    ${own.map((c, i) => html`<${Chip} key=${c.text} chip=${c} run=${wrong ? null : run} table=${table} edit=${start(table, i)} drop=${without(i)} open=${open && open.at === i} />`)}
+    ${wrong ? html`<p class="error sm" role="alert">${wrong.replace(`${table}: `, "")}</p>` : null}
     <p class="mut csmall">${reach}</p>
-    ${fresh && differ.length ? html`<p class="clevel-runs">${differ.map(({ c, w }) => html`<span key=${c.name} class=${w.note === "clear" ? "clear" : ""} title=${`${c.name}: ${whole(level.values[c.name])} ${name.toLowerCase()} kept, ${w.text}${w.note === "clear" ? ", clear" : ""}`}><${Mark} slot=${c.slot} /><span class="sr-only">${c.name} </span>${w.text}</span>`)}</p>` : null}
+    ${fresh && differ.length ? html`<p class="clevel-runs">${differ.map(({ c, d, w }) => html`<span key=${c.name} class=${d.clear ? "clear" : ""} title=${`${c.label}: ${whole(level.values[c.name])} ${name.toLowerCase()} kept, ${w.text}, ${w.note}`}><${Mark} slot=${c.slot} hollow=${!d.clear} /><span class="sr-only">${c.label} </span>${w.text}</span>`)}</p>` : null}
     <button class="btn small" aria-expanded=${!!open && open.at < 0} aria-label=${`Add a filter on ${name.toLowerCase()}`} onClick=${start(table, -1)}>+ Filter</button>
   </div>`;
 }
 
 function Chip({ chip, run, table, edit, drop, open }) {
-  const says = useMeaning(run, table, chip.values ? chip.column : null);
-  const text = chipText(chip, says);
+  const { says, unit } = useMeaning(run, table, chip.column) || {};
+  const text = chipText(chip, says, unit);
   return html`<div class="cchip"><button class="cchip-text" aria-expanded=${open} aria-label=${`Change the filter ${chip.text}`} title=${chip.text} onClick=${edit}>
       ${chip.column ? html`<span class="mono mut">${soft(chip.column)}</span><br />${text}` : html`<span class="mono">${soft(chip.text)}</span>`}</button>
     <button class="cx" aria-label=${`Remove the filter ${chip.text}`} onClick=${drop}>×</button></div>`;
 }
 
 // ---------------------------------------------------------------------- the editor
-function Editor({ run, table, at, filters, set, close }) {
+// The columns that have all of these words, those that have them in their own name first, then in what is said of them, then
+// in the name of the place they are of; and last those of which only the formula or the step that makes them has them.
+function matching(columns, wanted) {
+  const has = (texts) => wanted.every((w) => texts.join(" ").toLowerCase().includes(w));
+  const own = (c) => c.group === "areas" ? c.name.slice(c.name.lastIndexOf(".") + 1) : c.name;
+  const say = (c) => [own(c), c.says, ...c.codes.map((x) => x.label)];
+  const tiers = [["In the name", (c) => has([own(c)])], ["In what it says", (c) => has(say(c))], ["Of a place of this name", (c) => has([c.name, ...say(c)])],
+    ["In the formula, or the step that makes it", (c) => has([c.name, ...say(c), c.formula, ...c.steps])]];
+  let left = columns;
+  return tiers.map(([title, fits]) => {
+    const all = left.filter(fits);
+    left = left.filter((c) => !all.includes(c));
+    return { title, all };
+  });
+}
+
+function Editor({ run, table, at, filters, wrong, set, close }) {
   const list = chips(filters[table]);
   const was = at >= 0 ? list[at] : null;
   const rest = list.filter((_, i) => i !== at);
@@ -114,14 +138,14 @@ function Editor({ run, table, at, filters, set, close }) {
   const [find, setFind] = useState("");
   const [opened, setOpened] = useState([]);  // the groups that list all their columns
   const [column, setColumn] = useState(was && was.column || null);
-  const [writing, setWriting] = useState(!!was && !was.column);
+  const [writing, setWriting] = useState(!!was && (!was.column || !!wrong[table]));
   const [text, setText] = useState(was ? was.text : "");  // the expression, as the choices below write it or as it is typed
   const [error, setError] = useState(null);
   const [count, setCount] = useState(null);  // {text, kept} or {text, error}: what the server says of the expression
   const search = useRef(null);
   const box = useRef(null);
   const cols = useRef(null);
-  const others = { ...filters };  // the other filters, under which the values are counted
+  const others = Object.fromEntries(Object.entries(filters).filter(([t]) => !wrong[t]));  // the others that can be read: the values are counted under these
   if (rest.length) others[table] = joined(rest); else delete others[table];
   const name = rowsOf(table);
 
@@ -144,8 +168,7 @@ function Editor({ run, table, at, filters, set, close }) {
   }, [text]);
 
   const wanted = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const fits = (c) => wanted.every((w) => [c.name, c.says, c.formula, ...c.steps, ...c.codes.map((x) => x.label)].join(" ").toLowerCase().includes(w));
-  const found = (columns || []).filter(fits);
+  const found = wanted.length ? matching(columns || [], wanted) : Object.entries(GROUPS).map(([g, title]) => ({ title, all: (columns || []).filter((c) => c.group === g), link: g === "areas" }));
   const pick = (c) => {
     if (writing) { setText((t) => `${t}${t && !/[\s([]$/.test(t) ? " " : ""}${c.name}`); return; }
     if (c.name !== column) { setColumn(c.name); setText(was && was.column === c.name ? was.text : ""); }
@@ -158,19 +181,18 @@ function Editor({ run, table, at, filters, set, close }) {
       <input ref=${search} class="find" type="search" placeholder="Find a column" aria-label=${`Find a column of ${name}`} value=${find} onInput=${(e) => setFind(e.target.value)} />
       <div class="ccols-list" ref=${cols}>
         ${error ? html`<p class="error sm">${error}</p>` : !columns ? html`<p class="mut sm">Reading the columns…</p>` : null}
-        ${Object.entries(GROUPS).map(([g, title]) => {
-          const all = found.filter((c) => c.group === g);
-          const of = wanted.length || opened.includes(g) ? all : all.filter((c) => !c.more || c.name === column);  // the others mean little to most
+        ${found.map(({ title, all, link: areas }) => {
+          const of = wanted.length || opened.includes(title) ? all : all.filter((c) => !c.more || c.name === column);  // the others mean little to most
           let link = null;
           return all.length ? html`<div role="group" aria-label=${title}><h4>${title}</h4>${of.map((c) => {
-            const under = g === "areas" ? c.name.slice(0, c.name.lastIndexOf(".")) : null;
+            const under = areas ? c.name.slice(0, c.name.lastIndexOf(".")) : null;
             const top = under !== link ? html`<p class="clink">of the <span class="mono">${soft(under)}</span></p>` : null;
             link = under;
-            return html`${top}<button class="ccol-pick" aria-pressed=${!writing && c.name === column} title=${c.steps.length ? `${c.name}, from ${among(c.steps)}` : c.name} onClick=${() => pick(c)}>
+            return html`${top}<button class="ccol-pick" aria-pressed=${!writing && c.name === column} disabled=${!!c.cannot} title=${c.cannot ? `${c.name}: ${c.cannot}` : c.steps.length ? `${c.name}, from ${among(c.steps)}` : c.name} onClick=${() => pick(c)}>
               <span class="mono">${soft(under ? c.name.slice(under.length + 1) : c.name)}</span>${c.says ? html`<span class="csays">${c.says}</span>` : c.formula ? html`<span class="csays mono">${c.formula}</span>` : null}</button>`;
-          })}${of.length < all.length ? html`<button class="link sm" onClick=${() => setOpened([...opened, g])}>Show ${all.length - of.length} more</button>` : null}</div>` : null;
+          })}${of.length < all.length ? html`<button class="link sm" onClick=${() => setOpened([...opened, title])}>Show ${all.length - of.length} more</button>` : null}</div>` : null;
         })}
-        ${columns && !found.length ? html`<p class="mut sm">No column has these words.</p>` : null}
+        ${columns && !found.some((g) => g.all.length) ? html`<p class="mut sm">No column has these words.</p>` : null}
       </div>
     </div>
     <div class="cchoose">
@@ -183,6 +205,7 @@ function Editor({ run, table, at, filters, set, close }) {
         : column ? html`<${Choices} key=${column} run=${run} table=${table} column=${column} unit=${about ? about.unit : ""} others=${others} was=${was && was.column === column ? was : null} write=${setText} />`
         : html`<p class="mut">Pick a column on the left to see what it holds.</p>`}
       ${text.trim() && count && count.text === text && count.error ? html`<p class="error sm" role="alert">${count.error}</p>` : null}
+      ${text.trim() && count && count.text === text ? (count.notes || []).map((n) => html`<p class="sm cwarn" role="status">${n}</p>`) : null}
       <div class="cfoot"><span class="mono cexpr">${text}</span>
         <span class="mut sm" role="status">${!text.trim() ? "" : count && count.text === text ? count.error ? "" : `Keeps ${whole(count.kept)} ${name}` : "Counting…"}</span>
         <button class="btn" onClick=${close}>Cancel</button><button class="btn strong" disabled=${!good} onClick=${apply}>Apply filter</button></div>
@@ -195,6 +218,7 @@ function Choices({ run, table, column, unit, others, was, write }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [on, setOn] = useState(was && was.values || []);
+  const [none, setNone] = useState(!!(was && was.empty));  // only the rows without a value
   const [ends, setEnds] = useState({ from: was && was.from ? String(was.from.value) : "", to: was && was.to ? String(was.to.value) : "" });
   const [find, setFind] = useState("");
   useEffect(() => {
@@ -205,9 +229,13 @@ function Choices({ run, table, column, unit, others, was, write }) {
   }, []);
   if (error) return html`<p class="error sm" role="alert">${error}</p>`;
   if (!data) return html`<p class="mut sm">Reading its values…</p>`;
+  // rows that no filter on a value keeps
+  const empty = data.empty ? html`<label class="cempty"><input type="checkbox" checked=${none} onChange=${() => { setNone(!none); setOn([]); setEnds({ from: "", to: "" }); write(none ? "" : `isnull(${column})`); }} />
+    <span>Only those without a value here</span><span class="cnum mut sm">${whole(data.empty)}</span></label>` : null;
   if (!data.values) {
     const set = (k) => (e) => {
       const next = { ...ends, [k]: e.target.value };
+      setNone(false);
       setEnds(next);
       const [from, to] = [next.from, next.to].map((v) => v.trim() === "" ? null : Number(v.replace(/,/g, "")));
       write(Number.isNaN(from) || Number.isNaN(to) || from !== null && to !== null && from > to ? "" : between(column, from, to));
@@ -217,11 +245,12 @@ function Choices({ run, table, column, unit, others, was, write }) {
     return html`<div><div class="crange-in"><label>From <input class="txt" inputmode="decimal" value=${ends.from} placeholder=${data.low} onInput=${set("from")} /></label>
       <label>to <input class="txt" inputmode="decimal" value=${ends.to} placeholder=${data.high} onInput=${set("to")} /></label>
       <span class="mut sm">It runs from ${number(data.low)} to ${number(data.high)}${unit ? ` ${unit}` : ""}. Leave one empty for no limit.</span></div>
-      ${wrong ? html`<p class="sm cwarn" role="alert">Type numbers, the smaller one first.</p>` : null}</div>`;
+      ${wrong ? html`<p class="sm cwarn" role="alert">Type numbers, the smaller one first.</p>` : null}${empty}</div>`;
   }
   const flip = (v) => {
     const next = on.includes(v) ? on.filter((x) => x !== v) : [...on, v];
     setOn(next);
+    setNone(false);
     write(next.length ? oneOf(column, data.values.map((x) => x.value).filter((x) => next.includes(x)).concat(next.filter((x) => !data.values.some((y) => y.value === x))).sort((a, b) => typeof a === "number" && typeof b === "number" ? a - b : 0)) : "");
   };
   const words = find.trim().toLowerCase();
@@ -233,6 +262,7 @@ function Choices({ run, table, column, unit, others, was, write }) {
     ${all.length ? null : html`<p class="mut sm">No row that the other filters keep has a value here.</p>`}
     <div class="cvals-list">${seen.map((v) => html`<label key=${String(v.value)}><input type="checkbox" checked=${on.includes(v.value)} onChange=${() => flip(v.value)} />
       <span>${v.said}${v.said !== String(v.value) && typeof v.value !== "boolean" ? html` <span class="mono mut csmall">${v.value}</span>` : null}</span><span class="cnum mut sm">${whole(v.rows)}</span></label>`)}</div>
+    ${empty}
     ${data.more ? html`<p class="mut sm">${whole(data.more)} rarer values are not listed. Write the expression yourself to use one.</p>` : null}
   </div>`;
 }
