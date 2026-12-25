@@ -44,6 +44,18 @@ def test_a_fitted_project_adds_the_commute_terms_to_the_starters_model(project):
         assert mine | {"utilities": shipped["utilities"]} == shipped
 
 
+def test_a_school_of_a_fitted_project_takes_a_fifth_more_pupils_than_its_places(project):
+    mine, shipped = (
+        yaml.safe_load((at / "school_location.yaml").read_text(encoding="utf-8"))
+        for at in (project / "packages/activitysim/models", build.MODELS)
+    )
+    given, was = mine.pop("shadow_pricing"), shipped.pop("shadow_pricing")
+    assert mine == shipped
+    assert was["supply"].startswith("where(")  # one term, so that the share multiplies all of it
+    # a sample of one household in 10 has a tenth of the pupils
+    assert given == was | {"balance": "ceiling", "supply": f"0.12 * {was['supply']}"}
+
+
 def test_riders_stay_as_counted_and_the_other_modes_share_the_rest_of_the_runs_tours():
     sheet = _tour_sheet(
         {

@@ -54,6 +54,9 @@ WORK_AREAS = {
     "east_bay": "(dest.county_id == 4 or dest.county_id == 5)",
     "north_bay": "dest.county_id >= 6",
 }
+# How many pupils a school may take, as a share of its places. Filling every school exactly and the survey's short ways
+# to school do not go together: the prices of schools far from where pupils live would grow without end
+SCHOOL_ROOM = 1.2
 DEFAULT_PASSES = 10  # the loop example's own limit: it stops sooner when the car trips settle
 
 
@@ -133,6 +136,8 @@ def make_project(
         top["steps"]["aequilibrae.assign"]["with"]["classes"] = "all_traffic.yaml#classes"
     if fitted:
         add_commute_terms(out / "packages" / "activitysim" / "models")
+        if shadow_pricing == "expected":  # ActivitySim's methods can only fill each school to its share
+            cap_schools(out / "packages" / "activitysim" / "models", scale)
         shutil.copyfile(FITTED / "entities.yaml", out / "packages" / "activitysim" / "entities.yaml")
         shutil.copyfile(FITTED / "summaries.yaml", out / "packages" / "activitysim" / "models" / "summaries.yaml")
         shutil.copytree(FITTED / "calibrations", out / "calibrations")
@@ -160,6 +165,17 @@ def add_commute_terms(models: Path) -> None:
     rows = "".join(f"commute_to_{to},{home},0\n" for to in WORK_AREAS for home in WORK_AREAS)
     shipped = (MODELS / "workplace_location.csv").read_text(encoding="utf-8")
     (models / "workplace_location.csv").write_text(f"{shipped.rstrip()}\n{rows}", encoding="utf-8")
+
+
+def cap_schools(models: Path, scale: float) -> None:
+    """School location with a cap on each zone's pupils in place of a share to fill: SCHOOL_ROOM times its places, for
+    a sample of one household in `scale`."""
+    spec = (MODELS / "school_location.yaml").read_text(encoding="utf-8")
+    places = "  supply: >\n"
+    if spec.count(places) != 1:
+        raise SystemExit(f"{MODELS / 'school_location.yaml'}: expected one `supply: >` to cap")
+    capped = f"  balance: ceiling\n{places}    {SCHOOL_ROOM / scale:.6g} *\n"
+    (models / "school_location.yaml").write_text(spec.replace(places, capped), encoding="utf-8")
 
 
 def example_household(data: Path) -> int | None:
