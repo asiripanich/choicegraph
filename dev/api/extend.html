@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Write an extension - choicegraph 0.1.1</title>
+        <title>Write an extension - choicegraph 0.2.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.1</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.2.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.1</p>
+</a><p class="cg-version">Version 0.2.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -232,6 +232,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../calibration.html">Calibration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../workers-memory-chunks.html">Workers, memory and chunks</a></li>
@@ -332,7 +333,7 @@
 <h2>Declare a kind or a step<a class="headerlink" href="#declare-a-kind-or-a-step" title="Link to this heading">¶</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="choicegraph.extend.Kind">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.extend.</span></span><span class="sig-name descname"><span class="pre">Kind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">run</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">writes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chooses</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">plain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">call_inputs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">meets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">summed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/packages/extensions.html#Kind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.extend.Kind" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.extend.</span></span><span class="sig-name descname"><span class="pre">Kind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">run</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">writes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chooses</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">plain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">call_inputs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">meets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">summed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">made</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remake</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">marginals</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/packages/extensions.html#Kind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.extend.Kind" title="Link to this definition">¶</a></dt>
 <dd><p>A model kind: code that runs a model step whose spec the project owns.</p>
 <p><cite>run(step, model, compiled)</cite> returns the ChoiceResult to log, or None for a kind
 that only writes columns (then <cite>chooses</cite> is False).</p>
@@ -357,6 +358,15 @@ reason (a short text, &quot;shadow pricing&quot;) or None. Every kind says it, w
 when they never do: a kind that left it out would run block by block, and choose wrongly if they did meet.
 <cite>summed</cite> says that <cite>run</cite> adds up what they meet over with <cite>step.team</cite>, so that several processes can run the step
 together, each on its share of the households; without it the step, and those before it, run in one process.</p>
+<p>A plain kind that makes new rows from its choice (tours from a tour frequency) may say how, so that a calibration
+can work out a summary of those rows from the choice's probabilities: <cite>made(model, options)</cite> gives the table the
+rows go to, their link to the choosers, the columns the step gives them and a frame of the rows it can make
+(or None), and <cite>remake(step, model, choosers, options, labels)</cite> adds the rows the step makes for these chooser
+rows at these choices (as <cite>run</cite> logs them), random extras drawn as the run draws them, and returns their keys.</p>
+<p>A kind whose choosers choose together (the members of a household) may give each chooser's own probabilities,
+so that a calibration can work out a summary of the choosers' own choices: <cite>marginals(step, model, compiled)</cite>
+returns (the choosers' keys, their probability of each alternative, the alternatives). Its compiled model then
+says which coefficients it reads: <cite>coefficient_table</cite>, <cite>coefficients_path</cite>, <cite>models()</cite> and <cite>with_rows</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -369,6 +379,9 @@ together, each on its share of the households; without it the step, and those be
 <li><p><strong>call_inputs</strong> (<em>Callable</em><em>[</em><em>...</em><em>, </em><em>dict</em><em>[</em><em>str</em><em>, </em><em>Any</em><em>]</em><em>] </em><em>| </em><em>None</em>)</p></li>
 <li><p><strong>meets</strong> (<em>WhyMeet</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>summed</strong> (<em>bool</em>)</p></li>
+<li><p><strong>made</strong> (<em>Callable</em><em>[</em><em>...</em><em>, </em><em>tuple</em><em>[</em><em>str</em><em>, </em><em>str</em><em>, </em><em>set</em><em>[</em><em>str</em><em>]</em><em>, </em><em>Any</em><em>]</em><em>] </em><em>| </em><em>None</em>)</p></li>
+<li><p><strong>remake</strong> (<em>Callable</em><em>[</em><em>...</em><em>, </em><em>Any</em><em>] </em><em>| </em><em>None</em>)</p></li>
+<li><p><strong>marginals</strong> (<em>Callable</em><em>[</em><em>...</em><em>, </em><em>tuple</em><em>[</em><em>Any</em><em>, </em><em>Any</em><em>, </em><em>list</em><em>[</em><em>str</em><em>]</em><em>]</em><em>] </em><em>| </em><em>None</em>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -672,7 +685,7 @@ names, from the package's folders), <cite>read_spec_yaml</cite> (a model's file 
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=a58bc63e"></script>
+</div><script src="../_static/documentation_options.js?v=938c9ccc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -8,7 +8,7 @@
         <link rel="prefetch" href="../../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>choicegraph.core.project - choicegraph 0.1.1</title>
+        <title>choicegraph.core.project - choicegraph 0.2.0</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
@@ -165,7 +165,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../index.html"><div class="brand">choicegraph 0.1.1</div></a>
+      <a href="../../../index.html"><div class="brand">choicegraph 0.2.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -191,7 +191,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.1</p>
+</a><p class="cg-version">Version 0.2.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -231,6 +231,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../calibration.html">Calibration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../workers-memory-chunks.html">Workers, memory and chunks</a></li>
@@ -354,6 +355,8 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._near</span><span class="w"> </span><span class="kn">import</span> <span class="n">near</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..coef_edit</span><span class="w"> </span><span class="kn">import</span> <span class="n">override</span><span class="p">,</span> <span class="n">reads_of</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">SAMPLE_KEY</span><span class="p">,</span> <span class="n">CompiledModel</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataError</span><span class="p">,</span> <span class="n">SpecError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..kernels.report</span><span class="w"> </span><span class="kn">import</span> <span class="n">collecting</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..machine</span><span class="w"> </span><span class="kn">import</span> <span class="n">limits</span>
@@ -387,11 +390,13 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.settings.project_decl</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProjectDecl</span><span class="p">,</span> <span class="n">parse_kernels</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.settings.save</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_checkpoints</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.loop</span><span class="w"> </span><span class="kn">import</span> <span class="n">LoopState</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.steps.step_checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">known</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.step_context</span><span class="w"> </span><span class="kn">import</span> <span class="n">StepContext</span><span class="p">,</span> <span class="n">handed</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.steps</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelStep</span><span class="p">,</span> <span class="n">PythonStep</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.team</span><span class="w"> </span><span class="kn">import</span> <span class="n">ALONE</span><span class="p">,</span> <span class="n">Carried</span><span class="p">,</span> <span class="n">Team</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.tables.matrices</span><span class="w"> </span><span class="kn">import</span> <span class="n">OdMatrices</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.tables.summaries</span><span class="w"> </span><span class="kn">import</span> <span class="n">Summary</span><span class="p">,</span> <span class="n">compute_all</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.tables.targets</span><span class="w"> </span><span class="kn">import</span> <span class="n">against</span><span class="p">,</span> <span class="n">sample_scale</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.world.catalog</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_catalog</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.world.checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_inputs</span><span class="p">,</span> <span class="n">check_needed</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.world.inputs</span><span class="w"> </span><span class="kn">import</span> <span class="n">SAMPLE_OPTION</span><span class="p">,</span> <span class="n">adapter</span><span class="p">,</span> <span class="n">load_inputs</span>
@@ -407,6 +412,38 @@
     <span class="kn">from</span><span class="w"> </span><span class="nn">.world.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">Explanation</span>
 
 <span class="n">KINDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"micro"</span><span class="p">,</span> <span class="s2">"fractional"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">with_rows</span><span class="p">(</span><span class="n">project</span><span class="p">:</span> <span class="n">Project</span><span class="p">,</span> <span class="n">compiled</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]]):</span>
+<span class="w">    </span><span class="sd">"""A compiled model, and the models it reads the logsum of, with rows changed in memory: what a calibration</span>
+<span class="sd">    computes a model call with at other values of its shifts (core.calibration.calibrate). rows: by the package's own</span>
+<span class="sd">    coefficients file (`Project._own_file`). The model a destination model draws its sample with keeps its</span>
+<span class="sd">    coefficients: the call's sample of zones stays the one it has, with the correction for how it was drawn, so that</span>
+<span class="sd">    the same zones are compared at every value."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">compiled</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">compiled</span><span class="p">,</span> <span class="n">CompiledModel</span><span class="p">):</span>  <span class="c1"># a kind's own model that says how (Kind.marginals)</span>
+        <span class="n">change</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">compiled</span><span class="p">,</span> <span class="s2">"with_rows"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">change</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">compiled</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">file_rows</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+            <span class="n">hit</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">project</span><span class="o">.</span><span class="n">_own_file</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
+            <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">hit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">hit</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+        <span class="k">return</span> <span class="n">change</span><span class="p">(</span><span class="k">lambda</span> <span class="n">part</span><span class="p">:</span> <span class="n">with_rows</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">part</span><span class="p">,</span> <span class="n">rows</span><span class="p">),</span> <span class="n">file_rows</span><span class="p">)</span>
+    <span class="n">subs</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">name</span><span class="p">:</span> <span class="n">sub</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="n">SAMPLE_KEY</span> <span class="k">else</span> <span class="n">with_rows</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">sub</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">sub</span> <span class="ow">in</span> <span class="n">compiled</span><span class="o">.</span><span class="n">submodels</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">}</span>
+    <span class="n">moved</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">subs</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">sub</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">sub</span> <span class="ow">in</span> <span class="n">compiled</span><span class="o">.</span><span class="n">submodels</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
+    <span class="n">hit</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">project</span><span class="o">.</span><span class="n">_own_file</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">coefficients</span><span class="p">))</span> <span class="k">if</span> <span class="n">compiled</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">coefficients</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">hit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># the rows of coefficients it reads: a file read by several models has some it does not</span>
+        <span class="n">mine</span> <span class="o">=</span> <span class="n">hit</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span><span class="o">.</span><span class="n">is_in</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">reads_of</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">declared</span> <span class="ow">or</span> <span class="n">compiled</span><span class="o">.</span><span class="n">spec</span><span class="p">))))</span>
+        <span class="n">hit</span> <span class="o">=</span> <span class="p">(</span><span class="n">hit</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">mine</span><span class="p">)</span> <span class="k">if</span> <span class="n">mine</span><span class="o">.</span><span class="n">height</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">hit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">moved</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">compiled</span>
+    <span class="n">table</span> <span class="o">=</span> <span class="n">compiled</span><span class="o">.</span><span class="n">coefficients</span> <span class="k">if</span> <span class="n">hit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">override</span><span class="p">(</span><span class="n">compiled</span><span class="p">,</span> <span class="n">hit</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">compiled</span><span class="o">.</span><span class="n">with_coefficients</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">subs</span> <span class="k">if</span> <span class="n">moved</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="Project">
@@ -480,6 +517,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_upto</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">(</span>
             <span class="kc">None</span>  <span class="c1"># where run_until stopped: (position in the run plan of the next step, in a loop)</span>
         <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_own_files</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">Path</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># own_file, made when first needed</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_plan_made</span><span class="p">:</span> <span class="n">RunPlan</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># plan, made when first needed</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_walking</span><span class="p">:</span> <span class="n">RunPlan</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># the plan being walked now</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_heading</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># the package the last step run belongs to</span>
@@ -503,6 +541,8 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_option_sources</span> <span class="o">=</span> <span class="p">{</span>
             <span class="n">k</span><span class="p">:</span> <span class="s2">"--option"</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">data_options</span> <span class="k">else</span> <span class="n">decl</span><span class="o">.</span><span class="n">option_sources</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="s2">"--option"</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">options</span>
         <span class="p">}</span>
+        <span class="k">if</span> <span class="n">graph</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_leave_out</span><span class="p">(</span><span class="n">graph</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">world</span><span class="o">.</span><span class="n">skim_catalog</span> <span class="o">=</span> <span class="n">build_catalog</span><span class="p">(</span><span class="n">decl</span><span class="o">.</span><span class="n">skims</span><span class="p">,</span> <span class="n">decl</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">options</span><span class="p">,</span> <span class="n">decl</span><span class="o">.</span><span class="n">scaling</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">build</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">team</span><span class="o">.</span><span class="n">alone</span><span class="p">:</span>  <span class="c1"># a run of its own, starting: its skims are those of the OMX files as they are now</span>
@@ -559,11 +599,38 @@
                 <span class="n">flow</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">decl</span><span class="o">.</span><span class="n">flow</span><span class="p">,</span>
                 <span class="n">scenario</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">decl</span><span class="o">.</span><span class="n">scenario</span><span class="o">.</span><span class="n">ref</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">decl</span><span class="o">.</span><span class="n">scenario</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
             <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_leave_out</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_graph</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph</span>
 
     <span class="nd">@graph</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">graph</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">graph</span><span class="p">:</span> <span class="s2">"SystemGraph"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_graph</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_step_reads_made</span> <span class="o">=</span> <span class="n">graph</span><span class="p">,</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_leave_out</span><span class="p">(</span><span class="n">graph</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_leave_out</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">graph</span><span class="p">:</span> <span class="s2">"SystemGraph"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Leave out of the packages the summaries of the projects this one extends that the run cannot work out,</span>
+<span class="sd">        as lint found (core.lint.graph): a project that runs fewer steps than its parent does not stop for them."""</span>
+        <span class="n">dropped</span> <span class="o">=</span> <span class="p">{</span><span class="n">p</span><span class="p">:</span> <span class="n">names</span> <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">names</span> <span class="ow">in</span> <span class="n">graph</span><span class="o">.</span><span class="n">dropped</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">declarations</span><span class="o">.</span><span class="n">packages</span><span class="p">}</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">dropped</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">decl</span><span class="o">.</span><span class="n">dropped</span> <span class="o">==</span> <span class="n">dropped</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">decl</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">decl</span><span class="p">,</span> <span class="n">dropped</span><span class="o">=</span><span class="n">dropped</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">names</span> <span class="ow">in</span> <span class="n">dropped</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">declarations</span><span class="o">.</span><span class="n">packages</span><span class="p">[</span><span class="n">p</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">declarations</span><span class="o">.</span><span class="n">packages</span><span class="p">[</span><span class="n">p</span><span class="p">]</span><span class="o">.</span><span class="n">without</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_parents_summaries_checked</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Before the summaries are worked out: when a summary of a parent project reads a column that no table</span>
+<span class="sd">        declares, describe the project (once) to find whether a step makes it, else leave the summary out."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">decl</span><span class="o">.</span><span class="n">dropped</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">decl</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">declarations</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ran</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">packages</span><span class="p">:</span>
+            <span class="n">pkg</span> <span class="o">=</span> <span class="n">decl</span><span class="o">.</span><span class="n">packages</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="p">(</span><span class="n">pkg</span><span class="o">.</span><span class="n">summaries</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">pkg</span><span class="o">.</span><span class="n">inherited</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">pkg</span><span class="o">.</span><span class="n">summaries</span><span class="p">)</span> <span class="k">if</span> <span class="n">pkg</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">():</span>
+                <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">tables</span><span class="p">()</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"python"</span> <span class="k">else</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">table</span><span class="p">)]:</span>
+                    <span class="n">wanted</span> <span class="o">=</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">wanted</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"python"</span> <span class="k">else</span> <span class="nb">set</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">columns</span><span class="p">()))</span> <span class="ow">or</span> <span class="nb">set</span><span class="p">()</span>
+                    <span class="k">if</span> <span class="n">t</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">decl</span><span class="o">.</span><span class="n">entities</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">wanted</span> <span class="o">&lt;=</span> <span class="n">known</span><span class="p">(</span><span class="n">decl</span><span class="p">,</span> <span class="p">{},</span> <span class="n">t</span><span class="p">):</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span>  <span class="c1"># noqa: B018 - describes, and leaves out what the run cannot work out</span>
+                        <span class="k">return</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RunPlan</span><span class="p">:</span>
@@ -614,6 +681,35 @@
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="n">ModelStep</span><span class="p">):</span>
                 <span class="k">with</span> <span class="n">at_file</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">target</span><span class="p">):</span>
                     <span class="k">yield</span> <span class="n">Path</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">target</span><span class="p">)</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">step</span><span class="o">.</span><span class="n">load</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_own_file</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The package's own coefficients file, for one a model reads: itself, or the file it reads another in place</span>
+<span class="sd">        of, with the rows changed that `coefficients:` of project.yaml or a scenario gives</span>
+<span class="sd">        (core.settings.coefficient_rows)."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_own_files</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_own_files</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">read</span><span class="o">.</span><span class="n">resolve</span><span class="p">():</span> <span class="n">found</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+                <span class="k">for</span> <span class="n">pkg</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">declarations</span><span class="o">.</span><span class="n">packages</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+                <span class="k">for</span> <span class="n">rel</span><span class="p">,</span> <span class="n">read</span> <span class="ow">in</span> <span class="n">pkg</span><span class="o">.</span><span class="n">changed</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="p">(</span><span class="n">found</span> <span class="o">:=</span> <span class="n">pkg</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">rel</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="p">}</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_own_files</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_coefficient_files</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">compiled</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The coefficients files (`_own_file`) a compiled model reads: its own and those of the models it reads the</span>
+<span class="sd">        logsum of or draws its sample with, and theirs."""</span>
+        <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">todo</span> <span class="o">=</span> <span class="p">[</span><span class="n">compiled</span><span class="p">]</span>
+        <span class="k">while</span> <span class="n">todo</span><span class="p">:</span>
+            <span class="n">c</span> <span class="o">=</span> <span class="n">todo</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">CompiledModel</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">coefficients</span><span class="p">:</span>
+                    <span class="n">out</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_own_file</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">coefficients</span><span class="p">)]</span> <span class="o">=</span> <span class="kc">None</span>
+                <span class="n">todo</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">submodels</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+            <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="s2">"models"</span><span class="p">):</span>  <span class="c1"># a kind's own model that says which it reads (Kind.marginals)</span>
+                <span class="n">todo</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">models</span><span class="p">())</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Project.models">
 <a class="viewcode-back" href="../../../api/run.html#choicegraph.Project.models">[docs]</a>
@@ -870,6 +966,19 @@
         <span class="k">if</span> <span class="n">stop</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="p">):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_upto</span> <span class="o">=</span> <span class="p">(</span><span class="n">stop</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_run_on_to</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stop</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Run on to the place `stop` of the run plan and stop before the step there: the loops before it whole, and</span>
+<span class="sd">        a loop that starts there not begun. finish() carries on from there. For a calibration pass that stops after a</span>
+<span class="sd">        model (core.calibration.calibrate)."""</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_upto</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">state</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">state</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="ow">or</span> <span class="p">(</span><span class="n">state</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ran</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">SpecError</span><span class="p">(</span><span class="s2">"run_to: the project is inside a loop or has run to its end; open it again"</span><span class="p">)</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">state</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">state</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">loop</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">loop_of</span><span class="p">(</span><span class="n">stop</span><span class="p">)</span> <span class="k">if</span> <span class="n">stop</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">stop</span> <span class="o">&lt;</span> <span class="n">start</span> <span class="ow">or</span> <span class="p">(</span><span class="n">loop</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">loop</span><span class="o">.</span><span class="n">first</span> <span class="o">!=</span> <span class="n">stop</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">SpecError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"run_to: place </span><span class="si">{</span><span class="n">stop</span><span class="si">}</span><span class="s2"> of the run is behind the run or inside a loop"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_run_to</span><span class="p">(</span><span class="n">stop</span><span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_label_at</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="n">name</span><span class="p">,</span> <span class="n">i</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="n">position</span><span class="p">]</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">declarations</span><span class="o">.</span><span class="n">packages</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">label</span>
@@ -1050,6 +1159,10 @@
             <span class="n">raw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loop</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>  <span class="c1"># what later steps read: the average over the iterations</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_matrices</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">raw</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_target_scale</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">summary</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""What a target is multiplied by in this run: the sample's share, for a count or a sum (targets.sample_scale)."""</span>
+        <span class="k">return</span> <span class="n">sample_scale</span><span class="p">(</span><span class="n">summary</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">(</span><span class="n">summary</span><span class="o">.</span><span class="n">table</span><span class="p">)</span> <span class="k">if</span> <span class="n">summary</span><span class="o">.</span><span class="n">table</span> <span class="k">else</span> <span class="mf">1.0</span><span class="p">)</span>
+
 <div class="viewcode-block" id="Project.sample_rate">
 <a class="viewcode-back" href="../../../api/run.html#choicegraph.Project.sample_rate">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">sample_rate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entity</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
@@ -1168,6 +1281,7 @@
 <span class="sd">        package -&gt; name -&gt; table (a package with none is left out).</span>
 <span class="sd">        merged: package -&gt; name -&gt; the summaries a run in blocks added up from its blocks' sums</span>
 <span class="sd">        (core.parallel.combine)."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_parents_summaries_checked</span><span class="p">()</span>
         <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ran</span><span class="p">:</span>
             <span class="n">pkg</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">declarations</span><span class="o">.</span><span class="n">packages</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
@@ -1255,6 +1369,14 @@
             <span class="n">replaced</span><span class="o">.</span><span class="n">delete</span><span class="p">()</span>
         <span class="k">return</span> <span class="n">folder</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_save_over</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Save into a run folder that the command running this project holds already, though the project ran in</span>
+<span class="sd">        another below it: a calibration's runs/NAME, set aside and claimed as it began, and its pass in</span>
+<span class="sd">        runs/NAME/calibration/work (core.calibration.calibrate). What the steps wrote is copied over first."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_still_there</span><span class="p">()</span>
+        <span class="n">checkpoints</span><span class="o">.</span><span class="n">copy_outputs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">run_dir</span><span class="p">,</span> <span class="n">folder</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_save</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">final</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_save_failed</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">replaced</span><span class="p">:</span> <span class="n">runs</span><span class="o">.</span><span class="n">Replaced</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1374,6 +1496,23 @@
             <span class="n">summaries</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">df</span> <span class="ow">in</span> <span class="n">tables</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="n">df</span><span class="o">.</span><span class="n">write_csv</span><span class="p">(</span><span class="n">summaries</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.csv"</span><span class="p">)</span>
+            <span class="n">pkg</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">declarations</span><span class="o">.</span><span class="n">packages</span><span class="p">[</span><span class="n">package</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">pkg</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>  <span class="c1"># each summary that has a target, beside it (core.tables.targets)</span>
+                <span class="n">s</span> <span class="o">=</span> <span class="n">pkg</span><span class="o">.</span><span class="n">summaries</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>  <span class="c1"># a count or a sum of a sample is held to its share of the target</span>
+                <span class="n">beside</span> <span class="o">=</span> <span class="n">against</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">tables</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="n">scale</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_target_scale</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">target</span><span class="p">))</span>
+                <span class="n">Layout</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span><span class="o">.</span><span class="n">targets</span><span class="p">(</span><span class="n">package</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                <span class="n">beside</span><span class="o">.</span><span class="n">write_csv</span><span class="p">(</span><span class="n">Layout</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span><span class="o">.</span><span class="n">targets</span><span class="p">(</span><span class="n">package</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.csv"</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_targets</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Each summary that has a target beside it, over the packages that ran: name -&gt; its group columns, model,</span>
+<span class="sd">        target, gap, tolerance, inside and noise (core.tables.targets)."""</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">package</span><span class="p">,</span> <span class="n">tables</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_summaries_by_package</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">pkg</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">declarations</span><span class="o">.</span><span class="n">packages</span><span class="p">[</span><span class="n">package</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">pkg</span><span class="o">.</span><span class="n">targets</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="n">s</span> <span class="o">=</span> <span class="n">pkg</span><span class="o">.</span><span class="n">summaries</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+                <span class="n">out</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">against</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">tables</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="n">scale</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_target_scale</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">target</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">out</span>
 
 <div class="viewcode-block" id="Project.load">
 <a class="viewcode-back" href="../../../api/run.html#choicegraph.Project.load">[docs]</a>
@@ -1446,6 +1585,7 @@
         <span class="n">keep_log</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">carried</span><span class="p">:</span> <span class="n">Carried</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">cold</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">scenario</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Project"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""resume, for a run in blocks and for `choicegraph run --from`.</span>
 
@@ -1457,13 +1597,23 @@
 <span class="sd">        shared: the same for a project that holds every household (the shared phase of a pass, core.parallel.passes):</span>
 <span class="sd">        its log starts empty. keep_log: a block whose log carries on from the checkpoint's (hard links to its files),</span>
 <span class="sd">        for a step that reads the choices of a step the block ran before the checkpoint (the steps after a loop in</span>
-<span class="sd">        blocks). carried: what the phases before this one leave besides their saves (core.steps.team)."""</span>
+<span class="sd">        blocks). carried: what the phases before this one leave besides their saves (core.steps.team).</span>
+
+<span class="sd">        scenario: carry on under this scenario of the project and not the checkpoint's own (none): a pass of a</span>
+<span class="sd">        calibration, whose rows change only files that steps after the checkpoint read (core.calibration.calibrate)."""</span>
         <span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
         <span class="n">temporary</span> <span class="o">=</span> <span class="n">into</span> <span class="ow">is</span> <span class="kc">None</span>
         <span class="n">into</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"choicegraph-resume-"</span><span class="p">))</span> <span class="k">if</span> <span class="n">into</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Path</span><span class="p">(</span><span class="n">into</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">project</span><span class="p">,</span> <span class="n">meta</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_open</span><span class="p">(</span>
-                <span class="n">folder</span><span class="p">,</span> <span class="n">into</span><span class="p">,</span> <span class="n">Layout</span><span class="p">(</span><span class="n">into</span><span class="p">)</span><span class="o">.</span><span class="n">log</span><span class="p">,</span> <span class="n">team</span><span class="o">=</span><span class="n">team</span><span class="p">,</span> <span class="n">shared</span><span class="o">=</span><span class="n">shared</span><span class="p">,</span> <span class="n">keep_log</span><span class="o">=</span><span class="n">keep_log</span><span class="p">,</span> <span class="n">carried</span><span class="o">=</span><span class="n">carried</span>
+                <span class="n">folder</span><span class="p">,</span>
+                <span class="n">into</span><span class="p">,</span>
+                <span class="n">Layout</span><span class="p">(</span><span class="n">into</span><span class="p">)</span><span class="o">.</span><span class="n">log</span><span class="p">,</span>
+                <span class="n">team</span><span class="o">=</span><span class="n">team</span><span class="p">,</span>
+                <span class="n">shared</span><span class="o">=</span><span class="n">shared</span><span class="p">,</span>
+                <span class="n">keep_log</span><span class="o">=</span><span class="n">keep_log</span><span class="p">,</span>
+                <span class="n">carried</span><span class="o">=</span><span class="n">carried</span><span class="p">,</span>
+                <span class="n">scenario</span><span class="o">=</span><span class="n">scenario</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="n">project</span><span class="o">.</span><span class="n">_upto</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">SpecError</span><span class="p">(</span>
@@ -1502,6 +1652,7 @@
         <span class="n">shared</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">keep_log</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">carried</span><span class="p">:</span> <span class="n">Carried</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">scenario</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"tuple[Project, dict]"</span><span class="p">:</span>
         <span class="n">meta</span> <span class="o">=</span> <span class="n">runs</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
         <span class="k">if</span> <span class="s2">"saved_run"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">meta</span><span class="p">:</span>  <span class="c1"># written when the run is saved, at its end</span>
@@ -1522,7 +1673,7 @@
                 <span class="n">root</span><span class="p">,</span>
                 <span class="n">use</span><span class="p">,</span>
                 <span class="n">flow</span><span class="o">=</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"flow"</span><span class="p">),</span>
-                <span class="n">scenario</span><span class="o">=</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"scenario"</span><span class="p">)</span> <span class="k">if</span> <span class="n">use</span> <span class="k">else</span> <span class="n">runs</span><span class="o">.</span><span class="n">scenario_of</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">meta</span><span class="p">,</span> <span class="n">root</span><span class="p">),</span>
+                <span class="n">scenario</span><span class="o">=</span><span class="n">scenario</span> <span class="ow">or</span> <span class="p">(</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"scenario"</span><span class="p">)</span> <span class="k">if</span> <span class="n">use</span> <span class="k">else</span> <span class="n">runs</span><span class="o">.</span><span class="n">scenario_of</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">meta</span><span class="p">,</span> <span class="n">root</span><span class="p">)),</span>
                 <span class="n">seed</span><span class="o">=</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"seed"</span><span class="p">),</span>  <span class="c1"># the run may have been given --seed</span>
             <span class="p">),</span>
             <span class="n">meta</span><span class="p">[</span><span class="s2">"packages"</span><span class="p">],</span>
@@ -1665,7 +1816,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=a58bc63e"></script>
+</div><script src="../../../_static/documentation_options.js?v=938c9ccc"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

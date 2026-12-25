@@ -8,7 +8,7 @@
         <link rel="prefetch" href="../../../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../../../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>choicegraph.core.packages.extensions - choicegraph 0.1.1</title>
+        <title>choicegraph.core.packages.extensions - choicegraph 0.2.0</title>
       <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css?v=76b2166b" />
@@ -165,7 +165,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../../index.html"><div class="brand">choicegraph 0.1.1</div></a>
+      <a href="../../../../index.html"><div class="brand">choicegraph 0.2.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -191,7 +191,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.1</p>
+</a><p class="cg-version">Version 0.2.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -231,6 +231,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../../concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../calibration.html">Calibration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../workers-memory-chunks.html">Workers, memory and chunks</a></li>
@@ -495,7 +496,18 @@
 <span class="sd">    reason (a short text, "shadow pricing") or None. Every kind says it, with `meets=never`</span>
 <span class="sd">    when they never do: a kind that left it out would run block by block, and choose wrongly if they did meet.</span>
 <span class="sd">    `summed` says that `run` adds up what they meet over with `step.team`, so that several processes can run the step</span>
-<span class="sd">    together, each on its share of the households; without it the step, and those before it, run in one process."""</span>
+<span class="sd">    together, each on its share of the households; without it the step, and those before it, run in one process.</span>
+
+<span class="sd">    A plain kind that makes new rows from its choice (tours from a tour frequency) may say how, so that a calibration</span>
+<span class="sd">    can work out a summary of those rows from the choice's probabilities: `made(model, options)` gives the table the</span>
+<span class="sd">    rows go to, their link to the choosers, the columns the step gives them and a frame of the rows it can make</span>
+<span class="sd">    (or None), and `remake(step, model, choosers, options, labels)` adds the rows the step makes for these chooser</span>
+<span class="sd">    rows at these choices (as `run` logs them), random extras drawn as the run draws them, and returns their keys.</span>
+
+<span class="sd">    A kind whose choosers choose together (the members of a household) may give each chooser's own probabilities,</span>
+<span class="sd">    so that a calibration can work out a summary of the choosers' own choices: `marginals(step, model, compiled)`</span>
+<span class="sd">    returns (the choosers' keys, their probability of each alternative, the alternatives). Its compiled model then</span>
+<span class="sd">    says which coefficients it reads: `coefficient_table`, `coefficients_path`, `models()` and `with_rows`."""</span>
 
     <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
     <span class="n">options</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">Declarations</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -506,6 +518,9 @@
     <span class="n">call_inputs</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">meets</span><span class="p">:</span> <span class="n">WhyMeet</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">summed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">made</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">remake</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">marginals</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">meets</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -862,7 +877,7 @@
       
     </aside>
   </div>
-</div><script src="../../../../_static/documentation_options.js?v=a58bc63e"></script>
+</div><script src="../../../../_static/documentation_options.js?v=938c9ccc"></script>
     <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/scripts/furo.js?v=46bd48cc"></script>

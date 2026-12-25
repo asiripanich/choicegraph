@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Writing an extension - choicegraph 0.1.1</title>
+        <title>Writing an extension - choicegraph 0.2.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.1</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.2.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.1</p>
+</a><p class="cg-version">Version 0.2.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -232,6 +232,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../calibration.html">Calibration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../workers-memory-chunks.html">Workers, memory and chunks</a></li>
@@ -418,6 +419,15 @@ extension ships, with its own <code class="docutils literal notranslate"><span c
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">call_inputs(call,</span> <span class="pre">shadow)</span></code></p></td>
 <td><p>extra arguments <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> binds the model with, for a kind that adds terms of its own, such as shadow prices</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">made(model,</span> <span class="pre">options)</span></code></p></td>
+<td><p>for a plain kind that makes new rows from its choice (tours from a tour frequency): the table the rows go to, their link to the choosers, the columns the step gives them and a frame of the rows it can make (or <code class="docutils literal notranslate"><span class="pre">None</span></code>). With <code class="docutils literal notranslate"><span class="pre">remake</span></code>, a calibration works out a summary of those rows from the choice's probabilities (docs/calibration.md)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">remake(step,</span> <span class="pre">model,</span> <span class="pre">choosers,</span> <span class="pre">options,</span> <span class="pre">labels)</span></code></p></td>
+<td><p>adds the rows the step makes for these chooser rows at these choices (as <code class="docutils literal notranslate"><span class="pre">run</span></code> logs them), random extras drawn as the run draws them, and returns their keys</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">marginals(step,</span> <span class="pre">model,</span> <span class="pre">compiled)</span></code></p></td>
+<td><p>for a kind whose choosers choose together (the members of a household): each chooser's key, its probability of each alternative, and the alternatives, so that a calibration can fit the choosers' own choices. Its compiled model then says which coefficients it reads: <code class="docutils literal notranslate"><span class="pre">coefficient_table</span></code>, <code class="docutils literal notranslate"><span class="pre">coefficients_path</span></code>, <code class="docutils literal notranslate"><span class="pre">models()</span></code> and <code class="docutils literal notranslate"><span class="pre">with_rows</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -625,7 +635,7 @@ development dependency (a path source in <code class="docutils literal notransla
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=a58bc63e"></script>
+</div><script src="../_static/documentation_options.js?v=938c9ccc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

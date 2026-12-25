@@ -9,7 +9,7 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>choicegraph 0.1.1</title>
+        <title>choicegraph 0.2.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="#"><div class="brand">choicegraph 0.1.1</div></a>
+      <a href="#"><div class="brand">choicegraph 0.2.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.1</p>
+</a><p class="cg-version">Version 0.2.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -232,6 +232,7 @@
 <li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
@@ -328,7 +329,7 @@ ones, written as YAML specs with CSV coefficients. A run is usually a demand and
 and a road assignment repeat until trips settle. These docs are written for people who know ActivitySim.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>choicegraph v0.1.1 is an <strong>early release</strong>: names and file formats may still change, with no backward
+<p>choicegraph v0.2.0 is an <strong>early release</strong>: names and file formats may still change, with no backward
 compatibility. Much of the code and these docs were written with Claude, an AI model, and not all of it has
 been reviewed by a person. Check results against a model you trust before relying on them
 (<a class="reference internal" href="status.html#about-this-project"><span class="std std-ref">more</span></a>). <a class="reference internal" href="status.html"><span class="std std-doc">Status</span></a> says what works today.</p>
@@ -358,19 +359,22 @@ been reviewed by a person. Check results against a model you trust before relyin
 <tr class="row-even"><td><p>change a model</p></td>
 <td><p><a class="reference internal" href="models/index.html"><span class="std std-doc">Writing a model</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>run a big region, or many scenarios</p></td>
+<tr class="row-odd"><td><p>fit coefficients to observed targets</p></td>
+<td><p><a class="reference internal" href="calibration.html"><span class="std std-doc">Calibration</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>run a big region, or many scenarios</p></td>
 <td><p><a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">Workers, memory and chunks</span></a>, <a class="reference internal" href="scenarios.html"><span class="std std-doc">Scenarios</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>know how sure a forecast is</p></td>
+<tr class="row-odd"><td><p>know how sure a forecast is</p></td>
 <td><p><a class="reference internal" href="studies.html"><span class="std std-doc">Studies</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>know what works today</p></td>
+<tr class="row-even"><td><p>know what works today</p></td>
 <td><p><a class="reference internal" href="status.html"><span class="std std-doc">Status</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>see why it is faster</p></td>
+<tr class="row-odd"><td><p>see why it is faster</p></td>
 <td><p><a class="reference internal" href="why-faster.html"><span class="std std-doc">Why choicegraph is faster</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>change choicegraph's own code</p></td>
+<tr class="row-even"><td><p>change choicegraph's own code</p></td>
 <td><p><a class="reference internal" href="develop/index.html"><span class="std std-doc">Developer guide</span></a></p></td>
 </tr>
 </tbody>
@@ -525,7 +529,7 @@ weighted population segments that receive choice shares. The ActivitySim starter
 individuals only.</p></li>
 <li><p><strong>A fast skim store:</strong> float32 matrices, memory-mapped and shared by every process
 on a machine, with only the matrices a model uses read from disk.</p></li>
-<li><p><strong>A command line:</strong> <code class="docutils literal notranslate"><span class="pre">new</span></code>, <code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">graph</span></code>, <code class="docutils literal notranslate"><span class="pre">compile</span></code>, <code class="docutils literal notranslate"><span class="pre">run</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code> and <code class="docutils literal notranslate"><span class="pre">explain</span></code>.</p></li>
+<li><p><strong>A command line:</strong> <code class="docutils literal notranslate"><span class="pre">new</span></code>, <code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">graph</span></code>, <code class="docutils literal notranslate"><span class="pre">compile</span></code>, <code class="docutils literal notranslate"><span class="pre">run</span></code>, <code class="docutils literal notranslate"><span class="pre">calibrate</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code> and <code class="docutils literal notranslate"><span class="pre">explain</span></code>.</p></li>
 <li><p><strong>A run in a fixed amount of memory:</strong> <code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code> runs the households in blocks,
 and <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks at once, with the same choices as one piece.</p></li>
 <li><p><strong>Choices among any entities:</strong> a model can choose among the rows of any table, with
@@ -721,7 +725,7 @@ saved run. <a class="reference internal" href="mtc-loop.html"><span class="std s
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=a58bc63e"></script>
+</div><script src="_static/documentation_options.js?v=938c9ccc"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

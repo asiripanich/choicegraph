@@ -8,7 +8,7 @@
         <link rel="prefetch" href="../../../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../../../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>choicegraph.core.steps.call - choicegraph 0.1.1</title>
+        <title>choicegraph.core.steps.call - choicegraph 0.2.0</title>
       <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css?v=76b2166b" />
@@ -165,7 +165,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../../../index.html"><div class="brand">choicegraph 0.1.1</div></a>
+      <a href="../../../../index.html"><div class="brand">choicegraph 0.2.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -191,7 +191,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.1</p>
+</a><p class="cg-version">Version 0.2.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -231,6 +231,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../../concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../calibration.html">Calibration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../workers-memory-chunks.html">Workers, memory and chunks</a></li>
@@ -406,9 +407,10 @@
     <span class="nd">@functools</span><span class="o">.</span><span class="n">cached_property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_logged</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The model's choices of this run when the run is over, else None. A finished</span>
-<span class="sd">        run holds the tables as the run ended; the log says which rows chose and which skims they read."""</span>
+<span class="sd">        run holds the tables as the run ended; the log says which rows chose and which skims they read.</span>
+<span class="sd">        A model that chooses in rounds has them once its step has run, also in a run stopped after it."""</span>
         <span class="n">p</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span>
-        <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">_upto</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">models</span><span class="p">:</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">_upto</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replayed</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">models</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="n">keys</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">choices</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="n">p</span><span class="o">.</span><span class="n">run_id</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"key"</span><span class="p">])[</span><span class="s2">"key"</span><span class="p">]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">only</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replayed</span><span class="p">:</span>  <span class="c1"># the rounds need every chooser</span>
@@ -451,6 +453,8 @@
         <span class="kn">from</span><span class="w"> </span><span class="nn">..packages.depends</span><span class="w"> </span><span class="kn">import</span> <span class="n">later_writes</span><span class="p">,</span> <span class="n">node_id</span>
 
         <span class="n">p</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span>
+        <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">_upto</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># a run stopped just after a model that chooses in rounds: what is later has not run</span>
+            <span class="k">return</span>
         <span class="n">g</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">graph</span>
         <span class="n">at</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
             <span class="p">(</span>
@@ -927,6 +931,9 @@
 <span class="w">        </span><span class="sd">"""This call with `new` in place of its compiled model, and what it computed kept where it does not</span>
 <span class="sd">        read a parameter in `changed`."""</span>
         <span class="n">out</span> <span class="o">=</span> <span class="n">ModelCall</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">package</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">step</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="p">,</span> <span class="n">new</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">entity</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">shadow</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">kept</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"_logged"</span><span class="p">,</span> <span class="s2">"_prepared"</span><span class="p">,</span> <span class="s2">"_extra"</span><span class="p">):</span>  <span class="c1"># the rows, tables and prices this call read, not read again</span>
+            <span class="k">if</span> <span class="n">kept</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">:</span>
+                <span class="n">out</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="n">kept</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="n">kept</span><span class="p">]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_streamed</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replayed</span><span class="p">:</span>  <span class="c1"># bound in chunks or rounds: computed afresh, with nothing kept</span>
             <span class="k">return</span> <span class="n">out</span>
         <span class="n">old</span><span class="p">,</span> <span class="n">now</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bound</span><span class="p">,</span> <span class="kc">None</span>
@@ -1036,7 +1043,7 @@
       
     </aside>
   </div>
-</div><script src="../../../../_static/documentation_options.js?v=a58bc63e"></script>
+</div><script src="../../../../_static/documentation_options.js?v=938c9ccc"></script>
     <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/scripts/furo.js?v=46bd48cc"></script>
