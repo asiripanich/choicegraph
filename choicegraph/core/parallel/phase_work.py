@@ -25,7 +25,6 @@ from ..packages.decl import HOUSEHOLDS
 from ..packages.depends import node_id
 from ..world.layout import Layout, block_saves, shared_saves
 from ...machine.memory import memory
-from ..settings.options import STATE_OPTION
 from ..packages.phases import BLOCKS, ONCE
 from ..project import Project
 from ..saved.resume import Made
@@ -83,7 +82,7 @@ def shared(rank: int, size: int, job: Job, team: Team) -> PhaseResult:
     project = Project(
         request.decl(),
         request.packages,
-        {**request.options, STATE_OPTION: True},  # the blocks start from the state, kept in the run or not
+        request.options,
         run_id=job.run_id,
         run_dir=job.folder if rank == 0 else where / "run",  # what several processes write is the same in each
         team=team,

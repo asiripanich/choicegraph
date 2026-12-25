@@ -37,6 +37,20 @@ def test_a_resumed_run_keeps_what_the_command_set_for_the_run(city, tmp_path):
     assert sources == {"households": "--option", "firms": "project.yaml"}
 
 
+@pytest.mark.parametrize("given, kept", [({}, False), ({"save.state": True}, True)])
+def test_a_resumed_run_keeps_its_tables_when_project_yaml_or_the_command_says_so(city, tmp_path, given, kept):
+    project = city / "project.yaml"
+    project.write_text(project.read_text().replace("save:\n", "save:\n  state: false\n"))
+    options = {"households": 30, **given}
+    whole = choicegraph.open(city, options=options)
+    whole.simulate()
+    whole.save(tmp_path / "whole")
+    choicegraph.open(city, options=options).run_until("tour_mode", save=tmp_path / "ck")  # which has them, or is none
+    choicegraph.resume(tmp_path / "ck").finish().save(tmp_path / "rest")
+    assert files_of(tmp_path / "rest") == files_of(tmp_path / "whole")
+    assert (tmp_path / "rest" / "state" / "world").exists() == kept
+
+
 def test_the_checkpoint_is_left_as_it_was_and_can_be_resumed_again(city, tmp_path):
     choicegraph.open(city, options={"households": 40}).run_until("tour_mode", save=tmp_path / "ck")
     before = sorted(

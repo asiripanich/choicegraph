@@ -12,7 +12,7 @@ part that is small and not tables in run.json under "state":
     state/matrices/<name>.npz                what od_matrices steps summed (in a loop: its average), of a run that is not
                                              finished; a finished run's loops keep theirs in the log (demand.parquet)
     run.json state.upto                      the step the run stopped before (run_until), or null
-    run.json state.given                     what the command set for the run over project.yaml (--option save.reasons)
+    run.json state.given                     what the command set for the run over project.yaml (--option save.reasons, ...)
     state/skims/iter_NN/                     the skim versions the run wrote and still has, reopened from there
     run.json state.skim_versions             their folders, relative to the save's own
     run.json state.reads, state.steps        what the steps run so far read (core.saved.resume), checked on resume
@@ -41,7 +41,6 @@ from ...timetable import Timetable
 from . import resume, runs
 from ..packages.decl import Declarations
 from ..choices.rounds import Chain
-from ..settings.options import STATE_OPTION
 from ..tables.matrices import OdMatrices
 from ..tables.stack import link_file, stack_files
 from ..world.layout import Layout
@@ -231,7 +230,7 @@ def write(project: Project, folder: Path, part: bool) -> dict:
         summed.save(folder / "state" / "matrices" / f"{name}.npz")
     return {
         **resume.record(project),
-        "given": {k: v for k, v in project._given.items() if k != STATE_OPTION},
+        "given": project._given,
         "mode": project._mode,
         "upto": project._upto,
         "ran": list(project._ran),

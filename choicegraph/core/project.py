@@ -895,7 +895,8 @@ class Project:
     def _save(self, folder: Path, reuse: Any, final: bool) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
         where = Layout(folder, flat=not (final and self._upto is None))
-        if self._save_state:
+        kept = self._save_state or where.flat  # a checkpoint, or a part of a run in blocks, is there to go on from
+        if kept:
             self.world.save(where.world, reuse)
             self.log._save(where.log, link=reuse is not None, record=where.record)
         else:
@@ -927,7 +928,7 @@ class Project:
                 "scenario": self.decl.scenario.name if self.decl.scenario else None,  # --scenario
                 **self.warm.record(),
                 "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
-                "saved_run": self._save_state,
+                "saved_run": kept,
                 "options": self.options,
                 "option_sources": self._option_sources,
                 SKIP_OPTION: str(self._skip.limit),
@@ -1094,7 +1095,7 @@ class Project:
                 seed=meta.get("seed"),  # the run may have been given --seed
             ),
             meta["packages"],
-            {**meta["options"], **(saved or {}).get("given", {}), STATE_OPTION: True},  # it kept its state, to be read
+            {**meta["options"], **(saved or {}).get("given", {})},
             run_id=meta["run_id"],
             build=False,
             run_dir=run_dir,
