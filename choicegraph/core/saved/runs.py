@@ -10,7 +10,7 @@ first, and only a folder that holds a run.json is ever cleared.
 
 `finished` is the last thing a save writes, so a folder that says so has every file. The `key` in run.json is new
 each time a run begins or is saved in the folder (`Record.start`). It tells a run from another that took its
-folder (`claim`), and a run of this process from one of another container, where the process id may be the same.
+folder (`claim`). While a run goes, run.json also names its process, by id and machine.
 
 A run folder also keeps `config/`: a copy of what the run was made from (project.yaml, the input adapter
 and the project's own packages/), so a run opens with the specs and coefficients that made it even after
@@ -30,6 +30,7 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import subprocess
 import time
 from collections.abc import Callable
@@ -51,7 +52,7 @@ DEFAULT_NAME = "base"
 RUNS = "runs"
 MARKERS = ("run.json", "seeds.json")  # what makes a folder a saved run: one run, or a run per seed (core.saved.seeds)
 _NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
-_BEGUN: set[str] = set()  # the keys of the runs that this process began (Record.start)
+_HOST = socket.gethostname()  # a container has a name of its own; read once, as a laptop's changes with its network
 
 
 def check_name(name: str) -> str:
@@ -213,12 +214,21 @@ def is_run(folder: str | Path) -> bool:
 
 
 def write(folder: Path, meta: dict) -> None:
-    """Write run.json, with the key that the run in the folder has (`Record.start`)."""
+    """Write run.json, with the key that the run in the folder has (`Record.start`), and with this process while the
+    status is running."""
     _dump(folder, {**meta, "key": read(folder).get("key") if is_run(folder) else None})
 
 
 def _dump(folder: Path, meta: dict) -> None:
-    (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
+    said = {k: v for k, v in meta.items() if k not in ("pid", "host")}
+    if meta["status"] == "running":
+        said.update(process())
+    (folder / "run.json").write_text(json.dumps(said, indent=1, default=str))
+
+
+def process() -> dict:
+    """What says which process writes a run. Two containers may both have a process 1."""
+    return {"pid": os.getpid(), "host": _HOST}
 
 
 def read(folder: str | Path) -> dict:
@@ -308,9 +318,7 @@ class Record:
         """Say that a run is being written to `folder` from here on, under a key of its own. git: False leaves out the
         project's commit, for a save, which writes it at its end."""
         folder.mkdir(parents=True, exist_ok=True)
-        key = secrets.token_hex(8)
-        _BEGUN.add(key)
-        meta = {**identity(root, folder, name, seed, now(), git), "status": "running", "pid": os.getpid(), "key": key}
+        meta = {**identity(root, folder, name, seed, now(), git), "status": "running", "key": secrets.token_hex(8)}
         _dump(folder, meta)
         return cls(folder, meta)
 
@@ -323,7 +331,6 @@ class Record:
             return
         meta = {**current, "started": self.meta["started"]}
         meta.update(status=status, ended=now(), seconds=round(time.perf_counter() - self._t, 1))
-        meta.pop("pid", None)
         if message:
             meta["message"] = message
         if no_step:
@@ -521,12 +528,12 @@ def _replaceable(folder: Path, protect: tuple[Path, ...]) -> dict | None:
     except (OSError, ValueError):
         meta = {}
     pid = meta.get("pid") if meta.get("status") == "running" else None
-    # one of this process is over, or was given up; the process id alone does not tell: two containers may share it
-    given_up = pid == os.getpid() and meta.get("key") in _BEGUN
+    # one of this process is over, or was given up; one of this id and machine was killed, as when a container restarts
+    given_up = process() == {"pid": pid, "host": meta.get("host")}
     if isinstance(pid, int) and alive(pid) and not given_up:
         raise SpecError(
             f"{folder} is being written by a run that is still going (process {pid}); "
-            "wait for it, or give this run another --name"
+            "wait for it, or give this run another --name. If no run is going there, remove the folder"
         )
     here = folder.resolve()
     for p in protect:
