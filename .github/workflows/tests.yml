@@ -64,6 +64,7 @@ jobs:
     timeout-minutes: 60
     env:
       CHOICEGRAPH_CACHE: ${{ github.workspace }}/.choicegraph_cache
+      PYTEST_ADDOPTS: -rs --tb=short --durations=25  # temporary
     strategy:
       fail-fast: false
       matrix:

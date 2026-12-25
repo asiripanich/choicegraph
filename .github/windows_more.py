@@ -1,8 +1,6 @@
 """Temporary: a console with its screen, Ctrl-C, a file of the run that is open, and long paths on Windows."""
 
 import ctypes
-import os
-import shutil
 import subprocess
 import sys
 import time
@@ -123,9 +121,13 @@ for on in ("1", "0"):
         root = Path(str(deep)[:n].rstrip("\\"))
         if on == "0" and n == 200:
             continue
-        code = f"import shutil, sys; shutil.copytree(sys.argv[1], sys.argv[2], ignore=shutil.ignore_patterns('runs'))"
-        made = subprocess.run([sys.executable, "-c", code, str(work / "trial"), str(root / "trial")], capture_output=True)
-        print(f"long paths {'on' if on == '1' else 'off'}, the project's path has {len(str(root / 'trial'))} characters; copied: {made.returncode}")
+        code = "import shutil, sys; shutil.copytree(sys.argv[1], sys.argv[2], ignore=shutil.ignore_patterns('runs'))"
+        made = subprocess.run(
+            [sys.executable, "-c", code, str(work / "trial"), str(root / "trial")], capture_output=True
+        )
+        print(
+            f"long paths {'on' if on == '1' else 'off'}, the project's path has {len(str(root / 'trial'))} characters; copied: {made.returncode}"
+        )
         if made.returncode:
             print(made.stderr.decode(errors="replace")[-600:])
             continue

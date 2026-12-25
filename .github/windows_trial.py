@@ -43,7 +43,7 @@ def differences(a, b):
     return out or [f"none, in {len(files)} tables"]
 
 
-work = Path(sys.argv[1])
+work, *told = (Path(a).resolve() for a in sys.argv[1:])
 work.mkdir(parents=True, exist_ok=True)
 os.chdir(work)
 cg("--version")
@@ -73,9 +73,9 @@ cg("lint", "made")
 kept = work / "trial/runs"
 print("one process and two blocks differ in:", differences(kept / "base/outputs", kept / "two/outputs"))
 print("one process and a checkpoint and the rest differ in:", differences(kept / "base/outputs", kept / "rest/outputs"))
-if len(sys.argv) > 3:
-    print("this machine and Linux differ in:", *differences(kept / "base/outputs", Path(sys.argv[3])), sep="\n    ")
+if told[1:]:
+    print("this machine and Linux differ in:", *differences(kept / "base/outputs", told[1]), sep="\n    ")
 print("steps", (work / "trial/runs/base/steps.csv").read_text(encoding="utf-8").splitlines()[-2:])
 print("run.json", (work / "trial/runs/two/run.json").read_text(encoding="utf-8")[-60:])
-shutil.copytree(work / "trial/runs/base/outputs", sys.argv[2], dirs_exist_ok=True)
+shutil.copytree(work / "trial/runs/base/outputs", told[0], dirs_exist_ok=True)
 sys.exit(f"failed: {failed}" if failed else 0)
