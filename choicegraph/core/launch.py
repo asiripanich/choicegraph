@@ -18,6 +18,7 @@ from typing import Any, TextIO
 from ..errors import DataError, SpecError
 from ..machine import cores as _cores, interrupt
 from ..machine.memory import memory, parse_memory
+from .dashboard.kept import to_keep
 from .lint.graph import SystemGraph, describe
 from .packages.runplan import LoopEntry
 from .parallel import blocks, budget
@@ -190,6 +191,7 @@ def execute(request: RunRequest) -> RunResult:
             return RunResult("nothing to rerun")
         request, checkpoint = found
         return _carry_out(request, partial(_resumed, checkpoint=checkpoint), (Path(source),))
+    _check_segments(request)
     split = _split(request, memory, workers)
     if split is not None:
         return _carry_out(request, partial(_in_blocks, split=split))
@@ -216,6 +218,17 @@ def _lint(request: RunRequest) -> SystemGraph:
     if graph.problems:
         raise NotRun("lint found problems, so nothing was run:", graph.problems)
     return graph
+
+
+def _check_segments(request: RunRequest) -> None:
+    """The segments.yaml of a run that works out its tables as it ends (core.dashboard.kept) is right."""
+    if not request.save:
+        return
+    try:
+        decl = request.decl()
+        to_keep(decl, decl.declarations(request.packages), request.options)
+    except SpecError as exc:
+        raise NotRun(str(exc)) from None
 
 
 def _check_steps(request: RunRequest, graph: SystemGraph) -> None:

@@ -26,6 +26,7 @@ from .lint.graph import describe
 from .saved import runs, study_runs
 from .saved.results import Results
 from .saved.resume import sha256_of, summaries_digest
+from .saved.study_runs import AGAIN, FIRST
 from .settings import options, studies
 from .settings.drawn import Changes, Draws
 from .settings.project_decl import ProjectDecl
@@ -36,8 +37,6 @@ from .study_results import runs_needed
 from .tables import constants
 from .world.catalog import SKIMS_OPTION, SkimCatalog, build_catalog, held_skims, store_folders
 
-FIRST = study_runs.run_name(BASE, 0)
-AGAIN = f"{BASE}_again"
 # options that the results do not depend on (the skims have a digest of their own)
 _NO_MATTER = (options.KERNELS_OPTION, options.REASONS_OPTION, options.STATE_OPTION, SKIMS_OPTION)
 

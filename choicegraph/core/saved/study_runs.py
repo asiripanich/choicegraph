@@ -26,6 +26,7 @@ from pathlib import Path
 
 from ...errors import SpecError
 from ..reporting.progress import FILE as EVENTS
+from ..settings.studies import BASE
 from ..world.layout import OUTPUTS, STATE
 from . import runs
 
@@ -55,6 +56,10 @@ def run_name(scenario: str, draw: int) -> str:
     return f"{scenario}_{draw:03d}"
 
 
+FIRST = run_name(BASE, 0)  # the project as it is, made before the others and kept whole
+AGAIN = f"{BASE}_again"  # the project as it is once more, from where the first run ended (core.study_plan)
+
+
 def run_folder(folder: str | Path, name: str) -> Path:
     return Path(folder) / FOLDER / name
 
@@ -74,6 +79,19 @@ def run_of(folder: Path, name: str) -> Path:
 def finished(meta: dict) -> list[str]:
     """The names of the runs that finished."""
     return [name for name, run in meta["runs"].items() if run["status"] == "finished"]
+
+
+def by_draw(meta: dict) -> dict[str, dict[int, str]]:
+    """scenario -> draw -> its run, of those the study wants that finished. Draw 0 has nothing drawn: for the project it
+    is base_again when there is one, which starts where the others do."""
+    done, wanted = set(finished(meta)), meta.get("wanted") or []
+    out: dict[str, dict[int, str]] = {}
+    for scenario in (BASE, *(meta.get("scenarios") or ())):
+        names = {k: run_name(scenario, k) for k in range(len(wanted))}
+        if scenario == BASE and AGAIN in wanted:
+            names[0] = AGAIN
+        out[scenario] = {k: name for k, name in names.items() if name in done and name in wanted}
+    return out
 
 
 def has_numbers(run: Path) -> bool:

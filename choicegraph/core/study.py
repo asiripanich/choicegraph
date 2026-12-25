@@ -38,13 +38,14 @@ from .compare import edited_since
 from .launch import NotRun, option_pairs
 from .saved import runs, study_runs
 from .saved.results import Results
+from .saved.study_runs import FIRST
 from .settings import scenarios, studies
 from .settings.options import STATE_OPTION
 from .settings.project_decl import ProjectDecl
 from .settings.ranges import Value
 from .settings.studies import BASE
 from .status import status
-from .study_plan import FIRST, Plan, Planned, folder_of
+from .study_plan import Plan, Planned, folder_of
 from .study_results import Found, Grid, beside, changes, numbers, ranges
 
 FAILED_FIRST = 3  # when this many drawn runs end and none ever finished, the others would fail too

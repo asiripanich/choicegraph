@@ -13,7 +13,7 @@ from __future__ import annotations
 import os
 import tempfile
 import time
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterator, Mapping
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, replace
 from multiprocessing.connection import Connection, wait
@@ -33,6 +33,7 @@ from ..world.layout import block_saves
 if TYPE_CHECKING:
     from ..launch import RunRequest
     from ..reporting.progress import At
+    from ..settings.segments import Segment
     from .block_plan import Plan
     from .phase_work import PhaseResult
 
@@ -51,6 +52,8 @@ class Job:
     at_once: int = 1  # how many of the blocks run side by side
     out: Path | None = None  # the folder the run is saved in; None: it is not saved
     warm: Warm = COLD  # where a scenario's loop and its shadow prices start
+    # the segments whose tables the run works out as it ends (core.dashboard.kept); None: it keeps its state, or nothing
+    segments: Mapping[str, Segment] | None = None
     specs: Path | None = None  # the file of the specs the hub parsed and compiled (`hand_over_specs`)
     # ---- of one phase
     place: str = ""  # what the log and the errors call it: shared phase; pass 2, once

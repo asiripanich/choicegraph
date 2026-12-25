@@ -648,8 +648,9 @@ class World:
     ) -> "World":
         """A saved world. slice=(rank, blocks): only that block's households and what belongs to them
         (the world of a block that starts from a save: core.parallel.blocks); the other tables whole. only: the tables
-        to read, each with the columns wanted besides its key and links (None: every column); the other tables
-        are left out, as are the other columns of a table (what a step that writes a file reads)."""
+        to read, each with the columns wanted besides its key and links (None: every column), and the links to many rows,
+        by name (tours.participants); the others are left out, as are the other columns of a table (what a step that
+        writes a file reads)."""
         folder = Path(folder)
         world = cls(decl, skims, streams=streams)
         keep: dict[str, np.ndarray] = {}
@@ -661,7 +662,7 @@ class World:
         for kind, tables in (("entity", world._rows), ("link", world._links), ("measure", world._measures)):
             for path in sorted((folder / kind).glob("*.parquet")):
                 name = path.stem
-                if only is not None and (kind != "entity" or name not in only):
+                if only is not None and (kind == "measure" or name not in only):
                     continue
                 lazy = pl.scan_parquet(path)
                 if kind == "entity" and name in keep:

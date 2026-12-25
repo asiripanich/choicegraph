@@ -20,6 +20,7 @@ import polars as pl
 
 from ...machine.memory import memory
 from ..choices.choice import ChoiceSummary
+from ..dashboard import kept
 from ..packages.decl import HOUSEHOLDS
 from ..packages.depends import node_id
 from ..packages.phases import BLOCKS, ONCE
@@ -160,7 +161,7 @@ class Block:
     saves: list[Path]
     stop: int | None = None  # the position in the plan to stop before; None: the end of the run
     keep_log: bool = False  # its log goes on from the save's, for steps that read the choices made before
-    sums: bool = True  # leave its share of the summaries that the combine phase adds up
+    sums: bool = True  # leave its share of the summaries, and of the dashboard's tables, that the combine phase adds up
 
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
         where = block_saves(job.base, size)[rank]
@@ -171,5 +172,7 @@ class Block:
         project._run_to(len(project.plan) if self.stop is None else self.stop, loops=False)
         if self.sums:
             write_sums(project, where)
+            if job.segments is not None:
+                kept.write_part(project, job.segments, where)
         project.save(where, final=False)
         return _result(project, logged)
