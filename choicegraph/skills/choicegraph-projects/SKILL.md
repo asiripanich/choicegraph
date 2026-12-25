@@ -24,7 +24,7 @@ Read a reference page when you need its rules, not all of them first:
 
 ## Steps
 
-1. **Make the project.** `choicegraph new NAME --from mtc` (or `mwcog`, `sandag`, or the folder of another
+1. **Make the project.** `choicegraph new NAME --from mtc` (or `sandag`, or the folder of another
    project). It extends the starter, holds only what you change and takes later fixes to the starter; `--copy`
    gives it every file instead. The starter's `README.md` says where to get its data, and the command prints the
    next step. Then change as little as will do ("Change a starter" below).

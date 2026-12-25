@@ -259,6 +259,9 @@ Import a folder again to get the changes below: a project that an earlier versio
   `summaries: {}` takes none of the parent's. A parent's summary that the project's run cannot work out (it reads
   a column no step of the run makes) is left out, with a note in lint and in the run's output, instead of stopping
   lint. Lint warns when a project writes again a summary that a parent's Python summary takes.
+- The MWCOG starter is gone. It held seven of prototype_mwcog's models and needed a file of workplaces from an ActivitySim run. `choicegraph
+  import activitysim` now makes a project of the whole example, which chooses what ActivitySim chooses. A project that says
+  `extends: activitysim/mwcog` needs its files: make it from the import, or copy the starter from 0.1.0.
 
 ### Results that change
 

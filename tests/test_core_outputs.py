@@ -426,31 +426,22 @@ def test_the_mtc_starters_final_tables_name_every_column_activitysim_writes(tmp_
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize(
-    ("starter", "files"),
-    [
-        (
-            "sandag",
-            {
-                "households",
-                "persons",
-                "tours",
-                "trips",
-                "joint_tour_participants",
-                "vehicles",
-                "land_use",
-                "accessibility",
-            },
-        ),
-        ("mwcog", {"households", "persons", "tours", "trips", "joint_tour_participants", "land_use", "accessibility"}),
-    ],
-)
-def test_the_starters_write_their_output_tables_as_a_step(starter, files):
-    """The SANDAG and MWCOG starters list write_tables in their outputs stage, with the tables of their output_tables."""
+def test_the_sandag_starter_writes_its_output_tables_as_a_step():
+    """The SANDAG starter lists write_tables in its outputs stage, with the tables of its output_tables."""
+    files = {
+        "households",
+        "persons",
+        "tours",
+        "trips",
+        "joint_tour_participants",
+        "vehicles",
+        "land_use",
+        "accessibility",
+    }
     from choicegraph._yaml import load_yaml
     from choicegraph.extensions.activitysim import projects
 
-    start = Path(projects.__path__[0]) / starter
+    start = Path(projects.__path__[0]) / "sandag"
     tables = parse_tables(
         load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
         "write_tables.yaml",
@@ -462,17 +453,16 @@ def test_the_starters_write_their_output_tables_as_a_step(starter, files):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("starter", ["mwcog", "sandag"])
-def test_the_starters_final_tables_write_activitysim_columns_ids_first(starter):
-    """tests/data/asim_<starter>_final_columns.json: the columns of ActivitySim 1.6.0's final tables on the example
-    (MWCOG: 100 households; SANDAG: 50,000). Every column the starter lists is one of them, and the id columns come first."""
+def test_the_sandag_starters_final_tables_write_activitysim_columns_ids_first():
+    """tests/data/asim_sandag_final_columns.json: the columns of ActivitySim 1.6.0's final tables on the example, of
+    50,000 households. Every column the starter lists is one of them, and the id columns come first."""
     import json
 
     from choicegraph._yaml import load_yaml
     from choicegraph.extensions.activitysim import projects
 
-    start = Path(projects.__path__[0]) / starter
-    asim = json.loads((Path(__file__).parent / "data" / f"asim_{starter}_final_columns.json").read_text())
+    start = Path(projects.__path__[0]) / "sandag"
+    asim = json.loads((Path(__file__).parent / "data" / "asim_sandag_final_columns.json").read_text())
     tables = parse_tables(
         load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
         "write_tables.yaml",
@@ -493,7 +483,7 @@ def test_the_starters_final_tables_write_activitysim_columns_ids_first(starter):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("starter", ["mtc", "sandag", "mwcog"])
+@pytest.mark.parametrize("starter", ["mtc", "sandag"])
 def test_the_starters_final_tables_write_every_link_with_its_id_suffix(starter):
     """A link column of a final table is written as <link>_id, not by the name the spec gives it (MTC: tours.destination
     was written as destination; it is destination_id now)."""
