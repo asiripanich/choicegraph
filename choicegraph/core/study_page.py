@@ -75,15 +75,16 @@ td { overflow-wrap: normal; white-space: nowrap; } td:first-child { white-space:
 
 @dataclass(frozen=True)
 class Span:
-    """A row of a range chart. low, middle, high and own (the project as it is) are places on the chart's axis."""
+    """A row of a range chart. low, middle, high and own (the project as it is) are places on the chart's axis; None
+    draws nothing."""
 
     name: str
     own_said: str
     said: str  # the range in words
-    low: float
-    middle: float
-    high: float
-    own: float
+    low: float | None
+    middle: float | None
+    high: float | None
+    own: float | None
     more: tuple[str, ...] = ()  # more lines of words
 
 
@@ -127,11 +128,11 @@ def _name(words: str) -> str:
 
 def spans(rows: Sequence[Span], own_head: str, said_head: str, foot: str) -> str:
     """Range bars on one axis in percent. foot: what 0 on the axis is."""
-    ends = [x for r in rows for x in (r.low, r.high, r.own)]
-    low, high = min(*ends, 0.0), max(*ends, 0.0)
+    ends = [0.0, *(x for r in rows for x in (r.low, r.high, r.own) if x is not None)]
+    low, high = min(ends), max(ends)
     pad = 0.09 * (high - low) or 1.0
     low, high = low - pad, high + pad
-    ticks = _ticks(low + pad / 2, high - pad / 2)
+    ticks = _ticks(low + pad / 2, high - pad / 2) if any(ends) else []  # with nothing to draw, no axis
     grid = "".join(
         f'<line class="{"grid" if t else "zero"}" x1="{(p := _place(t, low, high))}" x2="{p}" y1="0" y2="100%"/>'
         for t in ticks
@@ -141,22 +142,28 @@ def spans(rows: Sequence[Span], own_head: str, said_head: str, foot: str) -> str
         f"<span></span><span>{escape(said_head)}</span></div>"
     ]
     for r in rows:
-        own, middle = _place(r.own, low, high), _place(r.middle, low, high)
-        wide = max(100 * (r.high - r.low) / (high - low), 0.5)
+        marks = ""
+        if r.low is not None and r.middle is not None and r.high is not None:
+            wide = max(100 * (r.high - r.low) / (high - low), 0.5)
+            marks = (
+                f'<rect class="range" x="{_place(r.low, low, high)}" y="50%" width="{wide:.2f}%" height="8" rx="4"/>'
+            )
+        if r.own is not None:
+            own = _place(r.own, low, high)
+            marks += f'<line class="own" x1="{own}" x2="{own}" y1="12%" y2="88%"/>'
+        if r.middle is not None:
+            marks += f'<circle class="middle" cx="{_place(r.middle, low, high)}" cy="50%" r="6"/>'
         told = escape(f"{r.name}: {r.own_said} {own_head}; {said_head} {r.said}. {'; '.join(r.more)}", quote=True)
         more = "".join(f'<br><span class="soft">{escape(line)}</span>' for line in r.more)
         out.append(
             f'<div class="span"><span class="name">{_name(r.name)}</span>'
             f'<span class="number"><span class="tag">{escape(own_head)} </span>{escape(r.own_said)}</span>'
-            f'<div class="chart"><svg role="img" aria-label="{told}"><title>{told}</title>{grid}'
-            f'<rect class="range" x="{_place(r.low, low, high)}" y="50%" width="{wide:.2f}%" height="8" rx="4"/>'
-            f'<line class="own" x1="{own}" x2="{own}" y1="12%" y2="88%"/>'
-            f'<circle class="middle" cx="{middle}" cy="50%" r="6"/></svg></div>'
+            f'<div class="chart"><svg role="img" aria-label="{told}"><title>{told}</title>{grid}{marks}</svg></div>'
             f'<span class="said">{escape(r.said)}{more}</span></div>'
         )
     step = ticks[1] - ticks[0] if len(ticks) > 1 else 0.0
-    marks = "".join(f'<span style="left:{_place(t, low, high)}">{percent(t, step)}</span>' for t in ticks)
-    out.append(f'<div class="span"><span></span><span></span><div class="chart axis">{marks}</div><span></span></div>')
+    axis = "".join(f'<span style="left:{_place(t, low, high)}">{percent(t, step)}</span>' for t in ticks)
+    out.append(f'<div class="span"><span></span><span></span><div class="chart axis">{axis}</div><span></span></div>')
     return f'<div class="card">{"".join(out)}{text(foot, "soft")}</div>'
 
 
@@ -189,6 +196,7 @@ def parts(title: str, said: str, rows: Sequence[Part], note: str, low: float, hi
             f'<span class="number">{escape(r.said)}</span><span class="number">{escape(r.share)}</span></div>'
         )
     head = '<div class="part head"><span></span><span></span><span class="number">effect</span><span class="number">share</span></div>'
+    head = head if rows else ""
     foot = f'<p class="soft" style="margin:.5rem 0 0">{escape(note)}</p>' if note else ""
     return f'<div class="card"><h3>{_name(title)}<br><span class="soft">{escape(said)}</span></h3>{head}{"".join(out)}{foot}</div>'
 

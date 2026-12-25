@@ -101,8 +101,10 @@ draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory
 - **project** is the result with the project's own numbers.
 - **90 in 100 runs lie between** is the range: the 5th and the 95th percentile of the drawn runs. With fewer than 20 runs it is
   the lowest and the highest.
-- **moved most by** names the inputs that explain the most of a result's ups and downs, with their share. A `?` marks a
-  result that the inputs one by one explain less than half of.
+- **moved most by** names the inputs that explain the most of a result's ups and downs, with their share. An input that
+  chance alone could have given that share is not named. `no one input ?` marks a result that the inputs one by one explain
+  less than half of: they act together, or the result bends or jumps. It takes at least two runs for each input and two
+  more to say any of this (three inputs, 8 runs).
 - **beside the base** is what a scenario changes, taken draw by draw. That range is often much narrower than the results'
   own, as most of what is uncertain moves both sides alike.
 
@@ -111,12 +113,29 @@ The study's folder holds the rest:
 | In `runs/NAME/` | |
 | --- | --- |
 | `report.html` | the main results as a page with charts |
-| `ranges/<table>.csv` | the range of every total and of every row of every [summary](models/summaries.md), and what moves it most |
+| `ranges/<table>.csv` | the range of every total and of every row of every [summary](models/summaries.md), and what moves it most: [its columns](#the-columns-of-the-files) |
 | `effects.csv` | every input's part in every result |
 | `inputs.csv` | what each draw gave every input |
 | `values.parquet` | every number of every run, to look further yourself |
 | `runs/base_007/` | the project with draw 7. `choicegraph compare NAME/free_transit_007 --base NAME/base_007` compares one pair |
 | `changes/base_007.yaml` | the scenario file of that run. `choicegraph run . --scenario` with it makes the run again, whole |
+
+### The columns of the files
+
+`ranges/<table>.csv` has a row for the base, for each scenario and for each scenario's change (`free_transit beside base`):
+
+| Column | |
+| --- | --- |
+| `project` | the result with the project's own numbers |
+| `low`, `middle`, `high` | the 5th, 50th and 95th percentile of the drawn runs; the lowest, the median and the highest of fewer than 20 |
+| `mean`, `sd` | the mean and the standard deviation of the drawn runs |
+| `moved_by`, `share` | the input that moves it most, and its share of the ups and downs (0 to 1); empty when no one input can be said to |
+| `explained` | the share that all inputs explain one by one, less what chance would give; under 0.5 is the `?` |
+| `runs` | the drawn runs that have the row. A run without it counts as 0 in a count, a sum or a share, and is left out of a mean |
+
+In `effects.csv`, `effect` is what the result changes by, in its own unit, when the input goes from its 5th percentile
+to its 95th and the others stay. `share` is that input's part of the ups and downs, and `chance` the share that an
+input which does nothing would stay under in 19 of 20 studies.
 
 ## What the range is, and is not
 

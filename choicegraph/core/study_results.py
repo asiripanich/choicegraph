@@ -5,10 +5,10 @@ finished run left, `ranges` puts the runs together, and `changes` takes a scenar
 same draws first. `write` and `report` leave in the study's folder:
 
     ranges/totals.csv      one row for each scenario and total: the project's own value, low, middle and high, mean and
-                           sd of the drawn runs, the input that moves it most, that input's share, and the share that
-                           all inputs explain
+                           sd of the drawn runs, the input that moves it most, that input's share, the share that all
+                           inputs explain, and the drawn runs that have the row
     ranges/<summary>.csv   the same for each row of a summary: its group columns, then value (count, share, sum ...)
-    effects.csv            scenario, table, row, value, input, effect, share: every input's part in every result
+    effects.csv            scenario, table, row, value, input, effect, share, chance: every input's part in every result
     report.html            the main results as a page
 
 **The range.** low, middle and high are the 5th, 50th and 95th percentile of the drawn runs: 90 in 100 runs lie
@@ -22,8 +22,11 @@ each name when an input is a choice among names. An input's share is cov(f(x), y
 the fit's R squared (one can be a little under 0 when two inputs go together by chance); `explained` is R squared
 adjusted for the number of terms. Its effect is what f changes by from the input's 5th percentile to its 95th
 (between names: from the lowest level to the highest). It takes two runs for each term, counting a, to fit at all.
-When the inputs explain less than half of a result (`HALF`), more of its ups and downs is left over than all inputs
-share, so no input can be said to move it most: the inputs act together, or the result bends or jumps.
+
+An input is said to move a result only when its share is over 5% and over `chance`, what an input that does nothing
+gets in 1 of 20 studies (an F test of its terms). When the inputs explain less than half of a result (`HALF`), more of
+its ups and downs is left over than all inputs share, so no input is said to move it: the inputs act together, or the
+result bends or jumps.
 """
 
 from __future__ import annotations
@@ -31,19 +34,23 @@ from __future__ import annotations
 import json
 import math
 import shutil
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Container, Mapping, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import TypedDict
 
 import numpy as np
 import polars as pl
+from rich.cells import cell_len
 
 from . import study_page as page
 from .saved.results import (
     MANY,
     MEMORY,
     SECONDS,
+    SKIPPED,
     ZERO_WHEN_MISSING,
     Results,
     key_columns,
@@ -52,6 +59,7 @@ from .saved.results import (
 
 TOTALS, TOTAL = "totals", "total"  # the table of the one-number results, and the name of their value
 KEYS = ["table", "row", "value"]
+ROW = "row"  # in place of group columns: the number of a row that nothing names
 BASE = "base"
 RANGES, EFFECTS, REPORT = "ranges", "effects.csv", "report.html"
 
@@ -61,16 +69,18 @@ HALF = 0.5  # with less than this explained, no input is said to move the result
 NAMED = 0.05  # an input with a smaller share is not named
 SAME = 1e-9  # a difference this small beside the number itself is the rounding of a sum
 
-COST = {SECONDS, MEMORY}  # totals of the machine, not of the project
-ORDER = ["project", "low", "middle", "high", "mean", "sd", "moved_by", "share", "explained"]
+PASSES = "loop passes: "
+COST = pl.col("row").is_in([SECONDS, MEMORY, SKIPPED]) | pl.col("row").str.starts_with(PASSES)  # not results
+SUMS = [*ZERO_WHEN_MISSING, "vehicle_distance", "vehicle_hours", "boardings", "passenger_hours", "passenger_distance"]
+ORDER = ["project", "low", "middle", "high", "mean", "sd", "moved_by", "share", "explained", "runs"]
 
 
 @dataclass
 class Found:
-    """What a set of runs says. ranges: a row for each table, row and value, with the columns ORDER, `runs` (the drawn
-    runs that have the row) and `same_sign` (those with the sign of the middle). effects: table, row, value, input,
-    effect, share, and `chance`, the share that an input which does nothing gets in 1 of 20 studies; empty when there
-    are too few runs. runs: the drawn runs. needed: the drawn runs it takes to say what moves a result."""
+    """What a set of runs says. ranges: a row for each table, row and value, with the columns ORDER (`runs`: the drawn
+    runs that have the row), and `up` and `down`, the drawn runs over 0 and under it. effects: table, row, value,
+    input, effect, share, and `chance`, the share that an input which does nothing gets in 1 of 20 studies; empty when
+    there are too few runs. runs: the drawn runs. needed: the drawn runs it takes to say what moves a result."""
 
     ranges: pl.DataFrame
     effects: pl.DataFrame
@@ -84,37 +94,71 @@ def beside(scenario: str) -> str:
 
 
 # --------------------------------------------------------------------------- the numbers of the runs
-def numbers(folder: Path) -> pl.DataFrame:
+def numbers(folder: Path, first: pl.DataFrame | None = None) -> pl.DataFrame:
     """Every number that the finished run in `folder` left: table, row, value, number.
 
     Table "totals": row is the measure as compare names it ("vehicle distance", a summary of one row, "seconds"), and
     value is "total". Each summary is a table of its own: row is its group columns as JSON, {"trip_mode": "WALK"} (or
     {"row": 3} when nothing names its rows), and value the column (count, share, sum ...). So are the roads by period
     and the transit lines by period and type. The trips in the matrices are read only for a run without summaries, as
-    they take longer than all the rest. A number that is missing or not finite is left out."""
+    they take longer than all the rest. A number that is missing or not finite is left out.
+
+    first: the numbers of the study's first run. A summary that doesn't declare its group columns has those it has
+    there, so that all runs name their rows alike."""
     run = Results.of(folder, "a study")
     totals = dict(run.totals(matrices=not run.summaries))
     tables = [_measures(name, df) for name, df in (("roads", run.roads), ("transit", run.transit)) if df is not None]
+    taken = {TOTALS, *(df["table"][0] for df in tables if df.height), *run.summaries}
+    before = _group_names(first)
     for name, df in run.summaries.items():
-        keys = key_columns(run.declared.get(name), df)
+        table = name if name not in (TOTALS, "roads", "transit") else _free(name, taken)  # a file of ranges/ each
+        taken.add(table)
+        keys = before.get(table)
+        if keys is None or not set(keys) <= set(df.columns):
+            keys = key_columns(run.declared.get(name), df)
         values = [c for c in df.columns if c not in keys and df[c].dtype.is_numeric()]
         if not values:
             continue
         if df.height == 1 and not keys:
-            totals[name] = df[value_shown(values)][0]
-        names = df.select(keys).rows(named=True) if keys else [{"row": i + 1} for i in range(df.height)]
-        rows = pl.Series("__row", [json.dumps(r, ensure_ascii=False, default=str) for r in names], pl.String)
+            totals[_free(table, totals)] = df[value_shown(values)][0]
+        rows = pl.Series("__row", _row_names(df, keys), pl.String)
         long = df.select(rows, pl.col(values).cast(pl.Float64)).unpivot(
             index="__row", variable_name="value", value_name="number"
         )
-        table = f"{name}_summary" if name == TOTALS else name  # a file of ranges/ each
         tables.append(long.select(pl.lit(table).alias("table"), pl.col("__row").alias("row"), "value", "number"))
-    first = pl.DataFrame(
+    one = pl.DataFrame(
         {"table": TOTALS, "row": list(totals), "value": TOTAL, "number": list(totals.values())},
         schema={**dict.fromkeys(KEYS, pl.String), "number": pl.Float64},
         strict=False,
     )
-    return pl.concat([first, *tables]).filter(pl.col("number").is_finite())
+    return pl.concat([one, *tables]).filter(pl.col("number").is_finite())
+
+
+def _free(name: str, taken: Container[str]) -> str:
+    """name, with _summary after it as often as it takes to be no other's."""
+    while name in taken:
+        name += "_summary"
+    return name
+
+
+def _group_names(of: pl.DataFrame | None) -> dict[str, list[str]]:
+    """The group columns of each summary among a run's numbers."""
+    if of is None:
+        return {}
+    first = of.filter(pl.col("table") != TOTALS).unique("table", keep="first").select("table", "row").iter_rows()
+    return {table: [k for k in json.loads(row) if k != ROW] for table, row in first}
+
+
+def _row_names(df: pl.DataFrame, keys: list[str]) -> list[str]:
+    """The group columns of each row as JSON, with the row's number among those that they don't tell apart."""
+    out, seen = [], Counter[str]()
+    for row in df.select(keys).iter_rows(named=True) if keys else [{}] * df.height:
+        name = json.dumps(row, ensure_ascii=False, default=str)
+        seen[name] += 1
+        if not keys or seen[name] > 1:
+            name = json.dumps({**row, ROW: seen[name]}, ensure_ascii=False, default=str)
+        out.append(name)
+    return out
 
 
 def _measures(name: str, df: pl.DataFrame) -> pl.DataFrame:
@@ -130,59 +174,82 @@ def _measures(name: str, df: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def changes(scenario: dict[int, pl.DataFrame], base: dict[int, pl.DataFrame]) -> dict[int, pl.DataFrame]:
+@dataclass
+class Grid:
+    """The numbers of several runs: a row for each table, row and value that any of them has, in the order they are
+    first met, and a column for each run. A row that a run lacks is 0 when it is a count, a sum or a share, else NaN."""
+
+    rows: pl.DataFrame
+    runs: list[int]
+    number: np.ndarray  # rows x runs
+
+    @classmethod
+    def of(cls, runs: Mapping[int, pl.DataFrame | Path]) -> Grid:
+        """runs: run number -> its `numbers`, or the parquet file of them, which are read one run at a time."""
+        rows = pl.DataFrame(schema=dict.fromkeys(KEYS, pl.String))
+        order, columns = sorted(runs), []
+        for k in order:
+            source = runs[k]
+            df = pl.read_parquet(source) if isinstance(source, Path) else source
+            rows, at = _places(rows, df)
+            columns.append(np.full(len(rows), np.nan))
+            columns[-1][at] = df["number"].to_numpy()
+        grid = np.full((len(rows), len(order)), np.nan)
+        for i, column in enumerate(columns):
+            grid[: len(column), i] = column
+        sums = rows["value"].is_in(SUMS).to_numpy()
+        grid[sums] = np.nan_to_num(grid[sums])
+        return cls(rows, order, grid)
+
+
+def _places(rows: pl.DataFrame, more: pl.DataFrame) -> tuple[pl.DataFrame, np.ndarray]:
+    """rows with the rows of `more` that it lacks after them, and the place of each row of `more` in it."""
+    lacked = more.select(KEYS).join(rows, on=KEYS, how="anti", maintain_order="left").unique(maintain_order=True)
+    rows = pl.concat([rows, lacked]) if lacked.height else rows
+    at = more.select(KEYS).join(rows.with_row_index("at"), on=KEYS, how="left", maintain_order="left")["at"]
+    return rows, at.to_numpy()
+
+
+def changes(scenario: Grid, base: Grid) -> Grid:
     """The scenario's numbers less the base's, run by run, for the runs that both have. A row that one of the two
     lacks counts 0 there when it is a count, a sum or a share, and is left out otherwise."""
-    a, b = pl.col("number"), pl.col("number_right")
-    zero = pl.col("value").is_in(list(ZERO_WHEN_MISSING))
-    change = pl.when((a - b).abs() > SAME * pl.max_horizontal(a.abs(), b.abs())).then(a - b).otherwise(a * 0)
-    out = {}
-    for k in sorted(set(scenario) & set(base)):
-        both = scenario[k].join(base[k], on=KEYS, how="full", coalesce=True, maintain_order="left_right")
-        both = both.with_columns(
-            pl.when(zero).then(n.fill_null(0.0)).otherwise(n).alias(n.meta.output_name()) for n in (a, b)
-        )
-        out[k] = both.select(*KEYS, change.alias("number")).drop_nulls("number")
-    return out
-
-
-def _grid(runs: dict[int, pl.DataFrame], order: list[int]) -> tuple[pl.DataFrame, np.ndarray]:
-    """The rows of all runs, in the order they are first met, and the number of each row (down) in each run (across);
-    NaN where a run lacks the row."""
-    rows = pl.concat([runs[k].select(KEYS) for k in order if k in runs]).unique(maintain_order=True)
-    grid = np.full((rows.height, len(order)), np.nan)
-    zero = rows["value"].is_in(list(ZERO_WHEN_MISSING)).to_numpy()
-    for i, k in enumerate(order):
-        if k in runs:
-            number = rows.join(runs[k], on=KEYS, how="left", maintain_order="left")["number"]
-            grid[:, i] = number.to_numpy()
-            grid[zero, i] = np.nan_to_num(grid[zero, i])
-    return rows, grid
+    order = [k for k in scenario.runs if k in base.runs]
+    rows, at = _places(scenario.rows, base.rows)
+    a, b = (np.full((len(rows), len(order)), np.nan) for _ in range(2))
+    a[: len(scenario.rows)] = scenario.number[:, [scenario.runs.index(k) for k in order]]
+    b[at] = base.number[:, [base.runs.index(k) for k in order]]
+    sums = rows["value"].is_in(SUMS).to_numpy()
+    a[sums], b[sums] = np.nan_to_num(a[sums]), np.nan_to_num(b[sums])
+    change = a - b
+    change[np.abs(change) <= SAME * np.maximum(np.abs(a), np.abs(b))] = 0.0
+    both = ~np.isnan(change).all(1)
+    return Grid(rows.filter(both), order, change[both])
 
 
 # --------------------------------------------------------------------------- the range, and what moves it
-def ranges(runs: dict[int, pl.DataFrame], inputs: dict[str, np.ndarray]) -> Found:
+def ranges(runs: Grid | Mapping[int, pl.DataFrame], inputs: Mapping[str, np.ndarray]) -> Found:
     """The range of every result over the drawn runs, and what moves it (see the module).
 
     runs: run number -> its `numbers`; run 0 is the project as it is, the others are the draws. inputs: input name ->
     its value in each drawn run present, in the order of their numbers; an array of text is a choice among names."""
-    drawn = sorted(k for k in runs if k != 0)
+    grid = runs if isinstance(runs, Grid) else Grid.of(runs)
+    drawn = [k for k in grid.runs if k != 0]
     inputs = {name: np.asarray(x) for name, x in inputs.items()}
     for name, x in inputs.items():
         if len(x) != len(drawn):
             raise ValueError(f"input {name}: {len(x)} values for {len(drawn)} drawn runs")
-    rows, grid = _grid(runs, [0, *drawn])
-    project, y = grid[:, 0], grid[:, 1:]
-    n = len(rows)
+    rows, n = grid.rows, len(grid.rows)
+    y = grid.number[:, len(grid.runs) - len(drawn) :]
+    project = grid.number[:, 0] if len(drawn) < len(grid.runs) else np.full(n, np.nan)
     figures = {c: np.full(n, np.nan) for c in ("low", "middle", "high", "mean", "sd", "explained")}
-    count, same_sign = np.zeros(n, int), np.zeros(n, int)
+    count, up, down = (np.zeros(n, int) for _ in range(3))
     share, effect, chance = (np.full((n, len(inputs)), np.nan) for _ in range(3))
     line, curve = (Terms.of(list(inputs.values()), len(drawn), squares) for squares in (False, True))
     has, which = np.unique(~np.isnan(y), axis=0, return_inverse=True)  # the rows by the runs that have them
     for i, there in enumerate(has):
-        if not there.any():
-            continue
         at = np.flatnonzero(which.ravel() == i)
+        if not there.any() or not len(at):
+            continue
         part = y[np.ix_(at, there)]
         if len(drawn) < FEW:
             low, middle, high = part.min(1), np.median(part, 1), part.max(1)
@@ -192,7 +259,7 @@ def ranges(runs: dict[int, pl.DataFrame], inputs: dict[str, np.ndarray]) -> Foun
             figures[c][at] = x
         if part.shape[1] > 1:
             figures["sd"][at] = part.std(1, ddof=1)
-        count[at], same_sign[at] = part.shape[1], (np.sign(part) == np.sign(middle)[:, None]).sum(1)
+        count[at], up[at], down[at] = part.shape[1], (part > 0).sum(1), (part < 0).sum(1)
         moves = np.ptp(part, 1) > SAME * np.abs(part).max(1)
         figures["sd"][at[~moves]] = 0
         terms = curve if there.sum() >= RUNS_A_TERM_SQUARED * curve.count else line
@@ -202,9 +269,11 @@ def ranges(runs: dict[int, pl.DataFrame], inputs: dict[str, np.ndarray]) -> Foun
 
     names = np.array(list(inputs), object)
     fitted = np.flatnonzero(~np.isnan(figures["explained"]))
-    most = np.argmax(share[fitted], 1) if len(fitted) else np.zeros(0, int)
+    named = np.where(share[fitted] >= np.maximum(chance[fitted], NAMED), share[fitted], 0)
+    most = np.argmax(named, 1) if len(fitted) else np.zeros(0, int)
+    said = (figures["explained"][fitted] >= HALF) & (named > 0).any(1)
     top, moved_by = np.full(n, np.nan), np.full(n, None, object)
-    top[fitted], moved_by[fitted] = share[fitted, most], names[most]
+    top[fitted[said]], moved_by[fitted[said]] = share[fitted, most][said], names[most[said]]
     table = rows.with_columns(
         pl.Series("project", project),
         *(pl.Series(c, figures[c]) for c in ("low", "middle", "high", "mean", "sd")),
@@ -212,7 +281,8 @@ def ranges(runs: dict[int, pl.DataFrame], inputs: dict[str, np.ndarray]) -> Foun
         pl.Series("share", top),
         pl.Series("explained", figures["explained"]),
         pl.Series("runs", count),
-        pl.Series("same_sign", same_sign),
+        pl.Series("up", up),
+        pl.Series("down", down),
     ).with_columns(pl.selectors.float().fill_nan(None))
     effects = rows[np.repeat(fitted, len(names))].with_columns(
         pl.Series("input", np.tile(names, len(fitted)).tolist(), pl.String),
@@ -221,6 +291,13 @@ def ranges(runs: dict[int, pl.DataFrame], inputs: dict[str, np.ndarray]) -> Foun
         pl.Series("chance", chance[fitted].ravel()),
     )
     return Found(table, effects, len(drawn), RUNS_A_TERM * line.count)
+
+
+def runs_needed(inputs: Mapping[str, np.ndarray]) -> int:
+    """The drawn runs it takes to say what moves a result. inputs: input name -> its value in each draw, as `ranges`
+    takes them."""
+    values = [np.asarray(x) for x in inputs.values()]
+    return RUNS_A_TERM * Terms.of(values, len(values[0]) if values else 0, squares=False).count
 
 
 def is_choice(x: np.ndarray) -> bool:
@@ -244,7 +321,9 @@ class Terms:
         step: list[float] = []
         for j, x in enumerate(inputs):
             different = np.unique(x)
-            if is_choice(x):
+            if not len(x):
+                mine = []
+            elif is_choice(x):
                 mine = [(x == name).astype(float) for name in different[1:]]
                 step += [np.nan] * len(mine)
             else:
@@ -281,14 +360,21 @@ class Terms:
         for j in np.flatnonzero(self.whose[names].any(0)):
             level = slope[:, self.whose[:, j] == 1]  # beside the first name, which is 0
             effect[:, j] = level.max(1).clip(0) - level.min(1).clip(None, 0)
-        return share, effect, (1 - explained)[:, None] * _chance(self.whose.sum(0)) / (n - 1), explained
+        free = n - 1 - int(keep.sum())
+        chance = (1 - share.sum(1)).clip(0)[:, None] * [_chance(int(k), free) for k in self.whose.sum(0)]
+        return share, effect, chance, explained
 
 
-def _chance(terms: np.ndarray) -> np.ndarray:
-    """The 95th percentile of chi squared by the number of terms (Wilson and Hilferty): over n - 1, about the share
-    that an input which does nothing gets of what is left over in 1 of 20 studies."""
-    k = np.maximum(terms, 1)
-    return np.where(terms > 0, k * (1 - 2 / (9 * k) + 1.645 * np.sqrt(2 / (9 * k))) ** 3, 0.0)
+@lru_cache
+def _chance(terms: int, free: int) -> float:
+    """The share that an input which does nothing stays under in 19 of 20 studies, beside what is left over: its terms
+    and the runs left free after the fit share the left-over ups and downs as an F test has it. The share is tan² of
+    an angle with the density sin^(terms - 1) cos^(free - 1)."""
+    if not terms:
+        return 0.0
+    angle = (np.arange(4000) + 0.5) / 4000 * np.pi / 2
+    below = np.cumsum(np.sin(angle) ** (terms - 1) * np.cos(angle) ** (free - 1))
+    return float(np.tan(np.interp(0.95, below / below[-1], angle)) ** 2)
 
 
 # --------------------------------------------------------------------------- the files
@@ -304,7 +390,7 @@ def write(found: dict[str, Found], folder: Path) -> list[Path]:
     for df in every.partition_by("table", maintain_order=True):
         name = str(df["table"][0])
         path = where / f"{name}.csv"
-        _group_columns(df).select(pl.exclude("table", "runs", "same_sign")).pipe(_rounded).write_csv(path)
+        _group_columns(df).select(pl.exclude("table", "up", "down")).pipe(_rounded).write_csv(path)
         out.append(path)
     rows = every.select("table", "row").unique(maintain_order=True)
     words = pl.Series("words", [_in_words(t, r) for t, r in rows.iter_rows()], pl.String)
@@ -313,7 +399,7 @@ def write(found: dict[str, Found], folder: Path) -> list[Path]:
     path = folder / EFFECTS
     effects.select(
         "scenario", "table", pl.col("words").alias("row"), "value", "input",
-        pl.col("effect").round_sig_figs(4), pl.col("share").round(4),
+        pl.col("effect").round_sig_figs(4), pl.col("share", "chance").round(4),
     ).write_csv(path)  # fmt: skip
     return [*out, path]
 
@@ -387,7 +473,7 @@ def _moves(change: bool = False) -> pl.Expr:
     if change:
         return pl.any_horizontal(pl.col("project", "low", "high", "sd") != 0)
     same = (pl.col("low") - pl.col("project")).abs() <= SAME * pl.col("project").abs()
-    return (pl.col("sd") > 0) | ~same.fill_null(False)
+    return (pl.col("sd") > 0) | ~same.fill_null(True)
 
 
 def _label(keys: dict) -> str:
@@ -396,7 +482,7 @@ def _label(keys: dict) -> str:
 
 def _totals(f: Found) -> Table:
     """The one-number results, but for what the runs cost."""
-    rows = f.ranges.filter((pl.col("table") == TOTALS) & ~pl.col("row").is_in(list(COST)))
+    rows = f.ranges.filter((pl.col("table") == TOTALS) & ~COST)
     return Table(TOTALS, TOTAL, rows, [])
 
 
@@ -419,6 +505,12 @@ def _summaries(f: Found) -> list[Table]:
     return sorted(out, key=order)
 
 
+def _small(f: Found, change: bool, order: list[str]) -> list[Table]:
+    """The tables by one column of names in which something moves, those of `order` first and in that order."""
+    small = [t for t in _summaries(f) if t.by_name and t.moved(change).height]
+    return sorted(small, key=lambda t: order.index(t.name) if t.name in order else len(order))
+
+
 def _range_said(f: Found) -> str:
     return f"all {f.runs} runs lie between" if f.runs < FEW else "90 in 100 runs lie between"
 
@@ -432,7 +524,7 @@ def _said(x: float | None, decimals: int, sign: bool = False) -> str:
 
 def _numbers_said(r: Mapping, change: bool = False) -> tuple[str, str, str, str]:
     """project, low, middle and high of a row in words: the range to two figures of its width, and the project's own
-    value at least to the whole number."""
+    value at least to the whole number. One that would round to 0 without being 0 has a figure of its own."""
     all_four = [r[c] for c in ("project", "low", "middle", "high")]
     some = [x for x in all_four if x is not None]
     size = abs(r["high"] - r["low"]) if r["low"] is not None else 0
@@ -440,10 +532,15 @@ def _numbers_said(r: Mapping, change: bool = False) -> tuple[str, str, str, str]
     decimals = 1 - math.floor(math.log10(size)) if size else max(3 - math.floor(math.log10(most)), 0)
     if all(r[c] is None or r[c] == round(r[c]) for c in ("project", "low", "high")):
         decimals = min(decimals, 0)
-    own, low, middle, high = (
-        _said(x, max(decimals, 0) if i == 0 else decimals, change) for i, x in enumerate(all_four)
-    )
-    return own, low, middle, high
+
+    def said(x: float | None, decimals: int) -> str:
+        if x is not None and not round(x, decimals) and abs(x) > SAME * most:
+            decimals = -math.floor(math.log10(abs(x)))
+        return _said(x, decimals, change)
+
+    own, *others = all_four
+    low, middle, high = (said(x, decimals) for x in others)
+    return said(own, max(decimals, 0)), low, middle, high
 
 
 def _moved_most(f: Found) -> dict[tuple[str, str, str], list[tuple[str, float, float]]]:
@@ -459,17 +556,41 @@ def _moved_most(f: Found) -> dict[tuple[str, str, str], list[tuple[str, float, f
 
 
 def _moved_said(r: Mapping, most: Mapping) -> str:
-    """fares 64%, costPerMile 27%; a ? after a result that the inputs explain less than half of."""
+    """fares 64%, costPerMile 27%; and a ? for a result that the inputs explain less than half of."""
     if r["explained"] is None:
         return ""
-    two = ", ".join(f"{name} {share:.0%}" for name, share, _ in most.get(tuple(r[k] for k in KEYS), [])[:2])
-    return (two or "no one input") + (" ?" if r["explained"] < HALF else "")
+    if r["explained"] < HALF:
+        return "no one input ?"
+    return ", ".join(f"{name} {share:.0%}" for name, share, _ in _movers_of(r, most)[:2]) or "no one input"
+
+
+def _movers_of(r: Mapping, most: Mapping) -> list[tuple[str, float, float]]:
+    return most.get(tuple(r[k] for k in KEYS), [])
+
+
+def _doubt(f: Found) -> str:
+    """What a ? says."""
+    if f.effects["input"].n_unique() == 1:
+        return "less than half of this follows the input: the rest jumps with it, or comes and goes"
+    return "less than half of this comes from the inputs one by one: they act together, or the result bends or jumps"
 
 
 def _sign_said(r: Mapping) -> str:
-    """up in 97 of 100 runs"""
+    """up in 97 of 100 runs; up in 6, down in 5 of 12 runs when the middle run has no change."""
     middle = r["middle"] or 0
-    return f"{'up' if middle > 0 else 'down' if middle < 0 else 'no change'} in {r['same_sign']} of {r['runs']} runs"
+    ways = [f"{word} in {r[word]}" for word, way in (("up", middle >= 0), ("down", middle <= 0)) if way and r[word]]
+    return f"{', '.join(ways)} of {r['runs']} runs" if ways else "no change in any run"
+
+
+def _skipped_said(f: Found) -> str:
+    """That runs left households out, when any did."""
+    for r in f.ranges.filter(table=TOTALS, row=SKIPPED).iter_rows(named=True):
+        if r["project"] or r["mean"]:
+            own, low, _, high = _numbers_said(r)
+            return (
+                f"the runs left households out: {own} in the project's own, {low} to {high} in the others (see run.log)"
+            )
+    return ""
 
 
 def lines(found: dict[str, Found], tables: int = 2, rows: int = 6) -> list[str]:
@@ -480,9 +601,8 @@ def lines(found: dict[str, Found], tables: int = 2, rows: int = 6) -> list[str]:
     if not found:
         return []
     out: list[str] = []
-    first = found.get(BASE)
-    order = [t.name for t in _summaries(first)] if first is not None else []
-    doubtful = False
+    order = [t.name for t in _summaries(found[BASE])] if BASE in found else []
+    doubt = ""
     for name, f in found.items():
         change = name != BASE
         if change and not name.endswith(beside("")):
@@ -495,8 +615,7 @@ def lines(found: dict[str, Found], tables: int = 2, rows: int = 6) -> list[str]:
             out.append("no drawn run has finished yet")
             continue
         most = _moved_most(f)
-        small = [t for t in _summaries(f) if t.by_name and t.moved(change).height]
-        small = sorted(small, key=lambda t: order.index(t.name) if t.name in order else len(order))
+        small = _small(f, change, order)
         shown = [_totals(f), *small[: 1 if change else tables]]
         cells = [("", "project", _range_said(f), "", "moved most by" if f.effects.height else "")]
         for t in shown:
@@ -508,27 +627,35 @@ def lines(found: dict[str, Found], tables: int = 2, rows: int = 6) -> list[str]:
             for r in moved.head(rows if t.name != TOTALS else moved.height).iter_rows(named=True):
                 own, low, _, high = _numbers_said(r, change)
                 by_most = _moved_said(r, most)
-                doubtful |= by_most.endswith("?")
+                doubt = doubt or (_doubt(f) if by_most.endswith("?") else "")
                 label = f"{'' if t.name == TOTALS else '  '}{r['label']}"
                 cells.append((label, own, f"{low} and {high}", _sign_said(r) if change else "", by_most))
             if t.name != TOTALS and moved.height > rows:
                 cells.append((f"  and {moved.height - rows} more", "", "", "", ""))
-        width = [max(len(c[i]) for c in cells) for i in range(5)]
-        for c in cells:
-            one = [c[0].ljust(width[0]), c[1].rjust(width[1]), *(c[i].ljust(width[i]) for i in (2, 3, 4) if width[i])]
-            out.append("   ".join(one).rstrip())
+        out += _in_columns(cells)
         out += _left_out(f, len(small) - len(shown) + 1, change)
-    if any(0 < f.runs < f.needed for f in found.values()):
-        n = max(f.needed for f in found.values())
-        out.append(
-            f"what moves a result takes {n} runs to say with these inputs; there are {max(f.runs for f in found.values())}"
-        )
-    if doubtful:
-        out.append(f"? {DOUBT}")
+        if not change and _skipped_said(f):
+            out.append(_skipped_said(f))
+    few = [(f.runs, f.needed, name.removesuffix(beside(""))) for name, f in found.items() if 0 < f.runs < f.needed]
+    if few:
+        there, needed, name = min(few)
+        of = "" if name == BASE else f" of {name}"
+        out.append(f"what moves a result takes {needed} runs to say with these inputs; there are {there}{of}")
+    if doubt:
+        out.append(f"? {doubt}")
     return out
 
 
-DOUBT = "less than half of this comes from the inputs one by one: they act together, or the result bends or jumps"
+def _in_columns(cells: Sequence[tuple[str, ...]]) -> list[str]:
+    """Rows of text as lines, each column as wide on the screen as its widest text; the numbers (the second) to the
+    right, and a column with nothing in it left out."""
+    wide = [max(cell_len(c[i]) for c in cells) for i in range(len(cells[0]))]
+    out = []
+    for c in cells:
+        space = [" " * (w - cell_len(x)) for x, w in zip(c, wide, strict=True)]
+        one = [space[i] + c[i] if i == 1 else c[i] + space[i] for i in range(len(c)) if wide[i]]
+        out.append("   ".join(one).rstrip())
+    return out
 
 
 def _left_out(f: Found, small: int, change: bool) -> list[str]:
@@ -577,22 +704,25 @@ def report(found: dict[str, Found], inputs: dict[str, np.ndarray], about: About,
     if not base.runs:
         path.write_text(page.whole(name, [*body, page.text("No drawn run has finished yet.")]), encoding="utf-8")
         return path
-    totals, small = _main(base)
+    order = [t.name for t in _summaries(base)]
+    totals, small, title = _main(base, base, order)
     ran = f"The project {about.get('project', '')} ran once as it is and {base.runs} times with other values of"
     many = f"{len(inputs)} input{'' if len(inputs) == 1 else 's'}"
     body.append(page.text(f"{' '.join(ran.split())} {many}. {_headline(base, totals)}"))
+    if skipped := _skipped_said(base):
+        body.append(page.text(f"{skipped[0].upper()}{skipped[1:]}."))
     others = {k.removesuffix(beside("")): f for k, f in found.items() if k.endswith(beside("")) and f.runs}
     body.append(
         page.section(
             "How far the results can move",
             "Each bar is where the drawn runs lie, beside what the project gives as it is.",
-            _charts(base, base, totals, small),
+            _charts(base, base, order),
         )
     )
-    body.append(_movers(base, totals, small, inputs))
+    body.append(_movers(base, totals, small, title, inputs))
     for scenario, f in others.items():
         words = f"The change that {scenario} makes: each run of it less the base's run with the same drawn inputs."
-        body.append(page.section(f"{scenario} beside the base", words, _charts(base, f, totals, small)))
+        body.append(page.section(f"{scenario} beside the base", words, _charts(base, f, order)))
     shown = {BASE: base, **{k: f for k, f in found.items() if k != BASE and f.runs}}
     body.append(page.section("Every table", "", _every_table(shown)))
     body.append(page.folded("The inputs and their ranges", _inputs_table(inputs, about)))
@@ -601,16 +731,37 @@ def report(found: dict[str, Found], inputs: dict[str, np.ndarray], about: About,
     return path
 
 
-def _main(base: Found) -> tuple[pl.DataFrame, Table | None]:
-    """The totals that move, the widest range first, and the first small table by one column of names. Totals that
-    move alike (trips, and trips per household) are one row, with the names of the others in `alike`."""
-    away = (pl.col("low", "high") / pl.col("project")).name.prefix("by_")
-    moved = _totals(base).moved().filter(pl.col("project") != 0).with_columns(away)
-    moved = moved.with_columns(wide=(pl.col("by_high") - pl.col("by_low")).abs())
-    alike = moved.group_by(pl.col("by_low", "by_high").round(7), maintain_order=True)
-    moved = alike.agg(pl.exclude("by_low", "by_high").first(), alike=pl.col("label").slice(1))
-    small = next((t for t in _summaries(base) if t.by_name and t.moved().height), None)
-    return moved.sort("wide", descending=True, maintain_order=True), small
+def _main(base: Found, f: Found, order: list[str]) -> tuple[pl.DataFrame, pl.DataFrame, str]:
+    """What the page draws of f, the base or a scenario's changes: the totals that move, those that move most first,
+    and the largest rows of the first small table by one column of names, with its title. Totals that move alike
+    (trips, and trips per household) are one row, with the names of the others in `alike`."""
+    change = f is not base
+    moved = _in_percent(_totals(f).moved(change), base, change)
+    same = [pl.col("by_low", "by_high").round(7), pl.when(pl.col("by_low").is_null()).then("label").alias("alone")]
+    alike = moved.group_by(*same, maintain_order=True)
+    moved = alike.agg(pl.exclude("by_low", "by_high").first(), alike=pl.col("label").slice(1)).drop("alone")
+    totals = moved.sort("size", descending=True, nulls_last=True, maintain_order=True)
+    small = next(iter(_small(f, change, order)), None)
+    if small is None:
+        return totals, totals.clear(), ""
+    size = pl.coalesce("middle" if change else "project", "middle").abs()
+    rows = small.moved(change).sort(size, descending=True, maintain_order=True).head(ROWS)
+    return totals, _in_percent(rows, base, change), small.title
+
+
+def _in_percent(rows: pl.DataFrame, base: Found, change: bool) -> pl.DataFrame:
+    """rows with whole, the size of the base's own value (of its middle run when the project has none); by_own, by_low,
+    by_middle and by_high in percent of it, away from it or, for a change, from 0; and size, how far it moves. All
+    are null when the whole is 0."""
+    own = base.ranges.select(*KEYS, whole=pl.coalesce("project", "middle").abs())
+    less = 0.0 if change else pl.coalesce("project", "middle")
+    whole = pl.when(pl.col("whole") > 0).then("whole")
+    rows = rows.join(own, on=KEYS, how="left", maintain_order="left").with_columns(whole)
+    rows = rows.with_columns(
+        (100 * (pl.col(c) - less) / pl.col("whole")).alias(f"by_{c if c != 'project' else 'own'}")
+        for c in ("project", "low", "middle", "high")
+    )
+    return rows.with_columns(size=pl.col("by_middle").abs() if change else pl.col("by_high") - pl.col("by_low"))
 
 
 def _headline(base: Found, totals: pl.DataFrame) -> str:
@@ -620,71 +771,70 @@ def _headline(base: Found, totals: pl.DataFrame) -> str:
     r = totals.row(0, named=True)
     _, low, _, high = _numbers_said(r)
     runs = f"all {base.runs}" if base.runs < FEW else "90 in 100"
-    by = _moved_most(base).get(tuple(r[k] for k in KEYS), [])
-    mover = (
-        f", and {by[0][0]} moves it most ({by[0][1]:.0%} of its ups and downs)" if by and r["explained"] >= HALF else ""
-    )
+    mover = f", and {r['moved_by']} moves it most ({r['share']:.0%} of its ups and downs)" if r["moved_by"] else ""
     return f"The total that moves most is {r['label']}: {runs} runs lie between {low} and {high}{mover}."
 
 
-def _charts(base: Found, f: Found, totals: pl.DataFrame, small: Table | None) -> str:
+def _charts(base: Found, f: Found, order: list[str]) -> str:
     """The ranges of the totals and of the small table in f, each in percent of the base's own value."""
-    out = _chart(base, f, totals.head(BARS))
-    if small is not None:
-        out += page.under(small.title) + _chart(base, f, _largest(small))
+    totals, small, title = _main(base, f, order)
+    out = _chart(f, totals.head(BARS), f is not base)
+    if small.height:
+        out += page.under(title) + _chart(f, small, f is not base)
     return page.spans_legend(f"all {f.runs} runs" if f.runs < FEW else "90 in 100 runs") + out
 
 
-def _largest(t: Table) -> pl.DataFrame:
-    rows = t.moved().filter(pl.col("project") != 0)
-    return rows.sort(pl.col("project").abs(), descending=True, maintain_order=True).head(ROWS)
-
-
-def _chart(base: Found, f: Found, chosen: pl.DataFrame) -> str:
-    change = f is not base
+def _chart(f: Found, chosen: pl.DataFrame, change: bool) -> str:
     most = _moved_most(f)
-    own = chosen.select(
-        *KEYS, "label", *(["alike"] if "alike" in chosen.columns else []), whole=pl.col("project").abs()
-    )
     rows = []
-    for r in own.join(f.ranges, on=KEYS, maintain_order="left").iter_rows(named=True):
-        if r["low"] is None or r["project"] is None:
+    for r in chosen.iter_rows(named=True):
+        if r["low"] is None:
             continue
         said = _numbers_said(r, change)
-        less = 0 if change else r["project"]
-        low, middle, high, mine = (100 * (r[c] - less) / r["whole"] for c in ("low", "middle", "high", "project"))
         words = [_sign_said(r)] if change else []
-        words += [f"moved by {_moved_said(r, most)}"] if r["explained"] is not None else []
-        name = ", ".join([r["label"], *(r.get("alike") or [])])
+        if r["explained"] is not None:
+            words.append(f"{'moved by ' if r['explained'] >= HALF else ''}{_moved_said(r, most)}")
         rows.append(
-            page.Span(name, _minus(said[0]), _minus(f"{said[1]} to {said[3]}"), low, middle, high, mine, tuple(words))
+            page.Span(
+                ", ".join([r["label"], *(r.get("alike") or [])]),
+                _minus(said[0]),
+                _minus(f"{said[1]} to {said[3]}"),
+                r["by_low"],
+                r["by_middle"],
+                r["by_high"],
+                r["by_own"],
+                tuple(words),
+            )
         )
     if not rows:
-        return page.text("None of the main results moves here.")
+        return page.text("No total moves here.")
     zero = "no change, and a change is in percent of the project's own value" if change else "the project's own value"
     foot = f"In percent; 0 is {zero}."
+    if any(r.low is None for r in rows):
+        foot += " A result without a bar is 0 in the project, so it has no percent."
     if any(r.more and r.more[-1].endswith("?") for r in rows):
-        foot += f" ? {DOUBT}."
+        foot += f" ? {_doubt(f)}."
     return page.spans(rows, "as it is", _range_said(f), foot)
 
 
 def _minus(said: str) -> str:
-    return said.replace("-", "\N{MINUS SIGN}")
+    return said if said == "-" else said.replace("-", "\N{MINUS SIGN}")
 
 
-def _movers(base: Found, totals: pl.DataFrame, small: Table | None, inputs: Mapping[str, np.ndarray]) -> str:
+def _movers(
+    base: Found, totals: pl.DataFrame, small: pl.DataFrame, title: str, inputs: Mapping[str, np.ndarray]
+) -> str:
     """What moves the results that move most: a card each, with a bar for each input."""
-    title = "What moves them"
     if not base.effects.height:
         if base.runs >= base.needed:
             return ""  # nothing moved
         few = f"It takes {base.needed} runs to say what moves a result with these inputs; there are {base.runs}."
-        return page.section(title, few, "")
-    wide = totals.filter(pl.col("wide") >= WIDE * (totals["wide"].max() or 0))  # type: ignore[operator]  # a float
-    chosen = list(wide.head(CARDS - 2 if small is not None else CARDS).iter_rows(named=True))
-    if small is not None:
-        chosen += [{**r, "label": f"{small.title}: {r['label']}"} for r in _largest(small).iter_rows(named=True)]
-    drawn = [(r, *_parts(base, r, inputs)) for r in chosen[:CARDS] if r["explained"] is not None]
+        return page.section("What moves them", few, "")
+    wide = totals.filter(pl.col("size") >= WIDE * (totals["size"].max() or 0))  # type: ignore[operator]  # a float
+    chosen = list(wide.head(CARDS - 2 if small.height else CARDS).iter_rows(named=True))
+    chosen += [{**r, "label": f"{title}: {r['label']}"} for r in small.iter_rows(named=True)]
+    chosen = [r for r in chosen if r["explained"] is not None and r["whole"]]
+    drawn = [(r, *_parts(base, r, inputs)) for r in chosen[:CARDS]]
     sizes = [0.0, *(part.size for _, rows, _ in drawn for part in rows)]
     pad = 0.04 * (max(sizes) - min(sizes)) or 1.0
     ends = min(sizes) - pad, max(sizes) + pad
@@ -706,29 +856,30 @@ def _movers(base: Found, totals: pl.DataFrame, small: Table | None, inputs: Mapp
         "lowest to near its highest value, all on one scale. The share is how much of the result's ups and downs goes "
         "with that input."
     )
-    return page.section(title, words, key + f'<div class="cards">{"".join(cards)}</div>')
+    return page.section("What moves them", words, key + f'<div class="cards">{"".join(cards)}</div>')
 
 
 def _parts(base: Found, r: Mapping, inputs: Mapping[str, np.ndarray]) -> tuple[list[page.Part], str]:
     """The bar of each input that moves the result r more than chance would, and a note on the others."""
     mine = base.effects.filter(*(pl.col(k) == r[k] for k in KEYS)).sort("share", descending=True, maintain_order=True)
     said = mine.filter(pl.col("share") >= pl.max_horizontal("chance", pl.lit(0.01)))
-    said = (said if said.height else mine).head(FEW_INPUTS if said.height else 1)
+    said = said.head(FEW_INPUTS)
     rows = []
     for name, effect, share in said.select("input", "effect", "share").iter_rows():
-        size = 100 * effect / abs(r["project"])
+        size = 100 * effect / r["whole"]
         among = is_choice(inputs[name])
         kind = "among" if among else "up" if size >= 0 else "down"
         rows.append(
             page.Part(name, page.percent(size).lstrip("+") if among else page.percent(size), f"{share:.0%}", size, kind)
         )
     notes = []
-    if mine.height > said.height:
+    if mine.height > said.height > 0:
         rest = mine.height - said.height
         less = "moved it less" if said.height == FEW_INPUTS else "hardly moved it"
         notes.append(f"{rest} more input{'s' if rest > 1 else ''} {less}.")
     if r["explained"] < HALF:
-        notes.append(f"{DOUBT[0].upper()}{DOUBT[1:]}.")
+        doubt = _doubt(base)
+        notes.append(f"{doubt[0].upper()}{doubt[1:]}.")
     return rows, " ".join(notes)
 
 
@@ -782,22 +933,24 @@ def _inputs_table(inputs: Mapping[str, np.ndarray], about: About) -> str:
 
 
 def _how(base: Found) -> str:
-    """How it was worked out, in four sentences."""
+    """How it was worked out, in a few sentences."""
     lies = (
         f"A range goes from the lowest to the highest of all {base.runs} runs"
         if base.runs < FEW
         else "A range leaves out the lowest 5 and the highest 5 in 100 runs, so 90 in 100 lie in it"
     )
+    loops = base.ranges.filter((pl.col("table") == TOTALS) & pl.col("row").str.starts_with(PASSES)).height
+    settled = " Its loop stops when little still moves, so a small difference can also be what was left to settle."
     return "".join(
         page.text(words)
         for words in (
-            "Every run has the project's own households and random numbers, so two runs differ only by the inputs drawn "
-            "for them.",
+            "Every run has the project's own households and random numbers, so two runs differ by the inputs drawn for "
+            f"them.{settled if loops else ''}",
             f"{lies}, and the middle run has as many runs below it as above.",
             "What moves a result is a least squares fit over all runs at once: the result is taken as a sum of one line "
             "or curve for each input, and an input's share is the part of the result's ups and downs that its own line "
-            "follows.",
-            "When the shares add up to less than half, the result is marked with a ?: the inputs act together, or the "
-            "result bends or jumps, and no one input can be said to move it most.",
+            "follows. An input is named when that is more than an input that does nothing would get by chance.",
+            "When the inputs together follow less than half, beyond what chance gives, the result is marked with a ?: "
+            "they act together, or the result bends or jumps, and no one input can be said to move it most.",
         )
     )

@@ -7,9 +7,10 @@ from html.parser import HTMLParser
 import numpy as np
 import polars as pl
 import pytest
+from rich.cells import cell_len
 
 from choicegraph.cli import main
-from choicegraph.core.study_results import beside, changes, lines, numbers, ranges, report, write
+from choicegraph.core.study_results import Grid, beside, changes, lines, numbers, ranges, report, runs_needed, write
 from choicegraph.errors import SpecError
 from citydata import copy_city
 
@@ -32,6 +33,14 @@ def run(**numbers_of):
         else:
             rows.append(("totals", name.replace("_", " "), "total", float(x)))
     return pl.DataFrame(rows, schema=["table", "row", "value", "number"], orient="row")
+
+
+def cells(grid):
+    """(table, mode) or a total's name -> its number in each run of a Grid."""
+    names = [
+        r["row"] if r["table"] == "totals" else (r["table"], json.loads(r["row"])["mode"]) for r in grid.rows.to_dicts()
+    ]
+    return dict(zip(names, grid.number.tolist(), strict=True))
 
 
 def fitted(inputs, **results):
@@ -77,10 +86,11 @@ def test_the_shares_of_results_whose_shares_are_known():
     assert got["still"] == ([], [], {**got["still"][2], "share": None, "moved_by": None, "explained": None, "sd": 0.0})
 
 
-@pytest.mark.parametrize(("n", "mean", "largest"), [(30, 0.034, 0.21), (100, 0.02, 0.09)])
+@pytest.mark.parametrize(("n", "mean", "largest"), [(12, 0.09, 0.56), (30, 0.034, 0.21), (100, 0.02, 0.09)])
 def test_the_share_that_chance_gives_an_input(n, mean, largest):
     """A result of noise alone gives each of 5 inputs 3.4% on average with 30 runs, and 2% with 100; the largest of the
-    five is under 21% and 9% in 19 of 20 studies. `chance` is what one input stays under in 19 of 20."""
+    five is under 21% and 9% in 19 of 20 studies. `chance` is what one input stays under in 19 of 20, also when few
+    runs are left over after the fit."""
     noise = np.random.default_rng(0).normal(size=(3000, n))
     x = draws(n, "abcde")
     runs = {
@@ -91,8 +101,8 @@ def test_the_share_that_chance_gives_an_input(n, mean, largest):
     share = found.effects["share"].to_numpy().reshape(-1, 5)
     assert share.mean() == pytest.approx(mean, abs=0.004)
     assert np.percentile(share.max(1), 95) == pytest.approx(largest, abs=0.02)
-    assert (found.effects["share"] > found.effects["chance"]).mean() == pytest.approx(0.06, abs=0.02)
-    assert found.ranges["explained"].mean() < 0.06
+    assert (found.effects["share"] > found.effects["chance"]).mean() == pytest.approx(0.05, abs=0.01)
+    assert found.ranges["moved_by"].count() < 0.1 * 3000
 
 
 def test_inputs_that_go_together_by_chance_share_only_what_both_move():
@@ -112,7 +122,7 @@ def test_the_range_is_90_in_100_runs_or_all_of_a_few():
     assert (many.runs, r["project"], r["low"], r["middle"], r["high"]) == (100, 0, 5.95, 50.5, 95.05)
     few = ranges({k: run(trips=k) for k in range(20)}, {"a": x["a"][:19]})
     r = few.ranges.row(0, named=True)
-    assert (r["low"], r["middle"], r["high"], r["same_sign"]) == (1, 10, 19, 19)
+    assert (r["low"], r["middle"], r["high"], r["up"], r["down"]) == (1, 10, 19, 19, 0)
     assert (
         "90 in 100 runs lie between" in lines({"base": many})[0]
         and "all 19 runs lie between" in lines({"base": few})[0]
@@ -127,12 +137,88 @@ def test_a_row_a_run_lacks_counts_0_in_a_count_and_is_left_out_of_a_mean():
     assert (got["trips", "walk"]["low"], got["trips", "walk"]["runs"]) == (0, 12)
     assert (got["mean_miles", "walk"]["low"], got["mean_miles", "walk"]["runs"]) == (1, 11)
     assert got["mean_miles", "walk"]["explained"] == pytest.approx(1) and got["trips", "walk"]["explained"] < 1
-    change = changes({k: runs[k] for k in (0, 4, 5)}, dict.fromkeys((0, 4, 5, 6), runs[0]))
-    assert list(change) == [0, 4, 5]
-    assert change[5].filter(table="trips")["number"].to_list() == [0, 0] and change[5].height == 3
-    assert change[4].filter(table="mean_miles")["number"].to_list() == [4, 0]
+    change = changes(Grid.of({k: runs[k] for k in (0, 4, 5)}), Grid.of(dict.fromkeys((0, 4, 5, 6), runs[0])))
+    assert change.runs == [0, 4, 5]
+    assert cells(change)["trips", "walk"] == [0, 4, 0] and cells(change)["trips", "car"] == [0, 0, 0]
+    assert cells(change)["mean_miles", "walk"] == pytest.approx([0, 4, np.nan], nan_ok=True)
     with pytest.raises(ValueError, match="input a: 3 values for 2 drawn runs"):
         ranges(change, {"a": np.arange(3)})
+
+
+def test_a_mean_that_only_the_scenario_has_is_no_change_of_0():
+    base = {k: run(trips={"car": 10}, mean_miles={"car": 2}) for k in range(3)}
+    free = {k: run(trips={"car": 9, "bus": 1 + k}, mean_miles={"car": 2, "bus": 7}) for k in range(3)}
+    got = cells(changes(Grid.of(free), Grid.of(base)))
+    assert got == {
+        ("trips", "car"): [-1, -1, -1], ("trips", "bus"): [1, 2, 3], ("mean_miles", "car"): [0, 0, 0],
+    }  # fmt: skip
+    riders = pl.DataFrame(
+        {"table": "transit", "row": '{"mode": "ferry"}', "value": "boardings", "number": [40.0]}
+    )  # a sum, though it isn't called one
+    assert cells(changes(Grid.of({0: pl.concat([free[0], riders])}), Grid.of(base)))["transit", "ferry"] == [40]
+
+
+def test_the_grid_of_runs_read_from_their_files_one_by_one(tmp_path):
+    runs = {k: run(b=k, trips={"car": k}) if k % 2 else run(a=1, b=k) for k in range(4)}
+    for k, df in runs.items():
+        df.write_parquet(tmp_path / f"{k}.parquet")
+    files = Grid.of({k: tmp_path / f"{k}.parquet" for k in reversed(runs)})
+    assert files.runs == [0, 1, 2, 3]
+    want = {"a": [1, np.nan, 1, np.nan], "b": [0, 1, 2, 3], ("trips", "car"): [0, 1, 0, 3]}
+    got = cells(files)
+    assert list(got) == list(want) and all(got[k] == pytest.approx(want[k], nan_ok=True) for k in want)
+
+
+def test_a_study_with_no_drawn_run_yet_says_so(tmp_path):
+    for runs in ({}, {0: run(trips=3)}):
+        found = {
+            "base": ranges(runs, {"a": np.array([])}),
+            beside("free"): ranges(changes(Grid.of({}), Grid.of(runs)), {}),
+        }
+        assert lines(found)[0] == "no drawn run has finished yet"
+        write(found, tmp_path)
+        assert "No drawn run has finished yet." in report(found, {"a": np.array([])}, {}, tmp_path).read_text()
+
+
+def test_the_runs_it_takes_to_say_what_moves_a_result():
+    x = {**draws(12, "ab"), "still": np.ones(12), "land": NAMES[np.arange(12) % 3]}
+    assert runs_needed(x) == 2 * (1 + 2 + 0 + 2) == ranges({k: run(y=k) for k in range(13)}, x).needed
+    assert runs_needed({}) == 2
+
+
+def test_no_input_is_named_for_what_chance_or_all_of_them_give(tmp_path):
+    x = draws(40, "abcdef")
+    y = {"noise": np.random.default_rng(5).normal(size=40), "together": x["a"] * x["b"], "one": x["c"]}
+    found = {
+        "base": ranges(
+            {0: run(**dict.fromkeys(y, 1)), **{k + 1: run(**{n: v[k] for n, v in y.items()}) for k in range(40)}}, x
+        )
+    }
+    out = {line.split()[0]: line for line in lines(found)[1:]}
+    assert out["noise"].endswith("no one input ?") and out["together"].endswith("no one input ?")
+    assert out["one"].endswith("   c 100%")
+    rows = pl.read_csv(write(found, tmp_path)[0]).select("row", "moved_by", "share", "runs").rows()
+    assert rows == [("noise", None, None, 40), ("together", None, None, 40), ("one", "c", 1, 40)]
+    one = {"base": ranges({k: run(y=[7, 0, 3, 9, 1, 8, 2][k % 7]) for k in range(29)}, {"a": np.arange(28.0)})}
+    assert lines(one)[-1].startswith("? less than half of this follows the input:")
+
+
+def test_what_a_run_cost_and_its_loop_passes_are_no_results():
+    def one(k):
+        cost = pl.DataFrame(
+            {
+                "table": "totals",
+                "row": ["loop passes: main", "households skipped"],
+                "value": "total",
+                "number": [3.0 + k, k],
+            },
+            schema_overrides={"number": pl.Float64},
+        )
+        return pl.concat([cost, run(trips=100 + k)])
+
+    out = lines({"base": ranges({k: one(k) for k in range(8)}, {"a": np.arange(7.0)})})
+    assert out[1].startswith("trips ") and not any("passes" in line for line in out)
+    assert "the runs left households out: 0 in the project's own, 1 to 7 in the others (see run.log)" in out
 
 
 @pytest.fixture()
@@ -153,7 +239,7 @@ def study():
         return {0: one(0, 0, free), **{k + 1: one(x["fares"][k], x["cost"][k], free) for k in range(n)}}
 
     base, free = runs(False), runs(True)
-    change = ranges(changes(free, base), x)
+    change = ranges(changes(Grid.of(free), Grid.of(base)), x)
     return {"base": ranges(base, x), "free": ranges(free, x), beside("free"): change}, x
 
 
@@ -173,6 +259,27 @@ def test_the_printed_lines_say_the_range_what_moves_it_and_the_change_beside_the
     assert not any("seconds" in line or "people" in line for line in out)
     few = {"base": ranges({k: run(trips=k) for k in range(4)}, {"a": np.arange(3.0), "b": np.ones(3)})}
     assert lines(few)[-1] == "what moves a result takes 4 runs to say with these inputs; there are 3"
+    short = {"base": found["base"], beside("free"): few["base"]}
+    assert lines(short)[-1].startswith("? less") and lines(short)[-2].endswith("there are 3 of free")
+
+
+def test_the_printed_numbers_keep_a_small_bound_and_the_sign_of_most_runs():
+    x = {"a": np.arange(12.0)}
+    small = [
+        line.split()
+        for line in lines({"base": ranges({k: run(y=1 if k else 300, z=k * 100 + 3.4) for k in range(13)}, x)})
+    ]
+    assert small[1][:5] == ["y", "300", "1", "and", "1"]
+    low = lines({"base": ranges({k: run(y=[0.04, 0.04, 310.3][min(k, 2)]) for k in range(13)}, x)})[1].split()
+    assert low[:5] == ["y", "0.04", "0.04", "and", "310"]  # not 0, which no run came near
+    turns = {k: run(up_or_down=(-1) ** k * (k > 0), stays=5 * (k == 0), wide=k) for k in range(13)}
+    out = lines({"base": ranges(turns, x), beside("free"): ranges(turns, x)})
+    out = [" ".join(line.split()) for line in out[out.index("free beside the base, same draws") :]]
+    assert "up in 6, down in 6 of 12 runs" in out[2] and "no change in any run" in out[3] and "up in 12 of 12" in out[4]
+    thai = lines({"base": ranges({k: run(ค่าที่=k, ab=k, 北京=k) for k in range(13)}, x)})
+    assert [cell_len(line[: line.index(" and")]) for line in thai[1:4]] == [
+        cell_len(thai[1][: thai[1].index(" and")])
+    ] * 3
 
 
 def test_the_files_have_the_group_columns_and_a_row_for_each_scenario(study, tmp_path):
@@ -187,7 +294,7 @@ def test_the_files_have_the_group_columns_and_a_row_for_each_scenario(study, tmp
     totals = pl.read_csv(paths[0]).filter(scenario="base", row="vehicle distance").row(0, named=True)
     assert (totals["project"], totals["moved_by"], totals["share"]) == (50_000, "cost", 1)
     effects = pl.read_csv(paths[3])
-    assert effects.columns == ["scenario", "table", "row", "value", "input", "effect", "share"]
+    assert effects.columns == ["scenario", "table", "row", "value", "input", "effect", "share", "chance"]
     assert "mode car" in effects["row"].to_list() and "vehicle distance" in effects["row"].to_list()
 
 
@@ -227,6 +334,52 @@ def test_the_page_stands_alone_and_says_the_main_results(study, tmp_path):
         "The inputs and their ranges",
     ):
         assert said in words.said
+
+
+def test_the_page_draws_what_a_scenario_changes_even_when_the_base_has_none_of_it(tmp_path):
+    n = 12
+    x = {"a": np.arange(float(n))}
+    base = Grid.of({k: run(trips=100, still=7, riders={"car": 50 + k, "bus": 50}) for k in range(n + 1)})
+    free = {k: run(trips=90 - k, still=8, riders={"car": 50 + k, "bus": 50, "ferry": 20 + k}) for k in range(n + 1)}
+    found = {"base": ranges(base, x), beside("free"): ranges(changes(Grid.of(free), base), x)}
+    words = Words(report(found, x, {}, tmp_path).read_text()).said
+    page = words[words.index("free beside the base") : words.index("Every table")]
+    assert "tripsas it is \u221210" in page and "stillas it is +1" in page  # the base's trips and still never move
+    assert "ferryas it is +20" in page and "bus" not in page
+    assert "A result without a bar is 0 in the project, so it has no percent." in page
+    del free[0]  # the scenario's own first run failed
+    found[beside("free")] = ranges(changes(Grid.of(free), base), x)
+    words = Words(report(found, x, {}, tmp_path).read_text()).said
+    page = words[words.index("free beside the base") : words.index("Every table")]
+    assert "tripsas it is -" in page and "all 12 runs lie between \u221222 to \u221211" in page
+
+
+def test_the_names_of_the_tables_and_the_rows_are_the_same_in_every_run(tmp_path):
+    def finished(name, **summaries):
+        folder = tmp_path / name
+        (folder / "outputs" / "p" / "summaries").mkdir(parents=True)
+        (folder / "run.json").write_text('{"status": "finished", "seconds": 5}')
+        for summary, text in summaries.items():
+            (folder / "outputs" / "p" / "summaries" / f"{summary}.csv").write_text(text)
+        return folder
+
+    odd = {
+        "roads": "zone,count\n7,1\n8,2\n", "seconds": "count\n4\n", "totals": "zone,count\n1,2\n2,3\n",
+        "totals_summary": "zone,count\n1,4\n2,5\n",
+    }  # fmt: skip
+    first = numbers(finished("a", **odd, trips="mode,lanes,count\ncar,1,10\nbus,2,20\n"))
+    assert first.filter(table="totals").select("row", "number").rows() == [("seconds", 5), ("seconds_summary", 4)]
+    assert set(first["table"]) == {
+        "totals", "roads_summary", "seconds", "totals_summary_summary", "totals_summary", "trips"
+    }  # fmt: skip
+    # with its rows alone, the second run's trips would go by mode and lanes, and no row would be the first's
+    second = numbers(finished("b", trips="mode,lanes,count\ncar,1,11\ncar,2,4\nbus,2,21\n"), first)
+    trips = second.filter(table="trips", value="count").select("row", "number").rows()
+    assert trips == [('{"mode": "car"}', 11), ('{"mode": "car", "row": 2}', 4), ('{"mode": "bus"}', 21)]
+    found = ranges({0: first, 1: second}, {})
+    assert found.ranges.filter(row='{"mode": "bus"}', value="count").select("project", "low").rows() == [(20, 21)]
+    text = pl.read_csv(next(p for p in write({"base": found}, tmp_path) if p.name == "trips.csv"))
+    assert text.columns[:4] == ["scenario", "mode", "row", "value"]
 
 
 def test_the_numbers_of_two_runs_of_the_city(tmp_path):
