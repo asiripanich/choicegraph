@@ -426,6 +426,7 @@ details.summary summary { cursor: pointer; }
 .ccommand { display: flex; align-items: baseline; gap: 12px; overflow-wrap: anywhere; }
 .ccommand .link { flex: none; }
 .cwarned { display: grid; gap: 5px; padding: 9px 14px; border-radius: 9px; background: var(--bad-bg); color: var(--bad); font-size: 13px; }
+.compare .cwarned p { margin: 0; }
 .cwarned .link { color: inherit; white-space: nowrap; }
 .cwho { display: flex; flex-direction: column; gap: 12px; }
 .cwho-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
