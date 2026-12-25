@@ -125,3 +125,42 @@ article details[open] > summary { margin-bottom: 0.5rem; }
 .cg-flow .cg-cell { fill: var(--color-background-primary); stroke: var(--color-foreground-border); stroke-width: 1; }
 .cg-flow .cg-dim { fill: var(--color-foreground-muted); }
 .cg-flow .cg-onbar { fill: #fff; font-size: 12px; font-weight: 600; }
+
+/* A command's own colours (choicegraph explain): one meaning each, in the text and in the pictures beside it. */
+body { --cg-taken: #0f7f9c; --cg-other: #a86400; --cg-more: #1a7f37; --cg-less: #c93a3a; --cg-chance: #9a3fb0; }
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme="light"]) { --cg-taken: #45c8e6; --cg-other: #e3b341; --cg-more: #56d364; --cg-less: #ff7b72; --cg-chance: #d58be6; }
+}
+body[data-theme="dark"] { --cg-taken: #45c8e6; --cg-other: #e3b341; --cg-more: #56d364; --cg-less: #ff7b72; --cg-chance: #d58be6; }
+.cg-t-taken { color: var(--cg-taken); font-weight: 700; }
+.cg-t-other { color: var(--cg-other); font-weight: 600; }
+.cg-t-more { color: var(--cg-more); }
+.cg-t-less { color: var(--cg-less); }
+.cg-t-chance { color: var(--cg-chance); }
+.cg-t-strong { font-weight: 700; }
+.cg-t-quiet { color: var(--color-foreground-muted); }
+.cg-t-command { color: var(--color-foreground-secondary); }
+
+/* The pictures of the explain page, in the same colours as its answers. */
+.cg-chart .cg-i-taken { fill: var(--cg-taken); font-weight: 600; }
+.cg-chart .cg-i-other { fill: var(--cg-other); font-weight: 600; }
+.cg-chart .cg-i-more { fill: var(--cg-more); }
+.cg-chart .cg-i-less { fill: var(--cg-less); }
+.cg-chart .cg-i-chance { fill: var(--cg-chance); }
+.cg-chart .cg-i-strong { font-weight: 600; }
+.cg-chart .cg-i-dot { fill: var(--color-foreground-primary); }
+.cg-chart .cg-i-draw { stroke: var(--cg-chance); stroke-width: 2.5; fill: none; }
+.cg-chart .cg-i-band { fill: var(--cg-taken); opacity: 0.1; }
+.cg-chart .cg-i-line { fill: none; stroke-width: 2.5; }
+.cg-chart .cg-i-line.cg-i-taken { stroke: var(--cg-taken); }
+.cg-chart .cg-i-line.cg-i-other { stroke: var(--cg-other); }
+.cg-chart .cg-i-line.cg-i-far { opacity: 0.45; }
+.cg-chart .cg-i-cross { fill: var(--color-background-primary); stroke: var(--color-foreground-primary); stroke-width: 2.5; }
+.cg-flow .cg-q-taken { fill: var(--cg-taken); }
+.cg-flow .cg-q-more { fill: var(--cg-more); }
+.cg-flow .cg-q-less { fill: var(--cg-less); }
+.cg-flow .cg-q-far { fill: var(--color-foreground-border); opacity: 0.6; }
+.cg-flow .cg-q-line { fill: none; stroke-width: 2.5; }
+.cg-flow .cg-q-line.cg-q-taken { stroke: var(--cg-taken); }
+.cg-flow .cg-q-line.cg-q-other { stroke: var(--cg-other); }
+.cg-flow .cg-q-cross { fill: var(--color-background-primary); stroke: var(--color-foreground-primary); stroke-width: 2; }

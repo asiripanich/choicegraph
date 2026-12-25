@@ -22,13 +22,14 @@ import polars as pl
 from ..._near import near
 from ...errors import DataError, SpecError
 from ..choices.switch import MOST_TIMES, TIMES, Switches
-from ..reporting.words import count, rows_of, table
+from ..reporting.colour import mark
+from ..reporting.words import count, rows_of, signed, table
 from ..world.log import EACH, Explanation
 from .asked import MOST, Asked, even, explanation, labels, sampled, weight
-from .why_words import LISTED, Case
+from .why_words import LISTED, Case, titles
 
-AFTER = "Only this model is made again, not the steps after it."
-HEADS = ["", "for nothing", "half", "double"]  # what the columns of TIMES are called
+AFTER = mark("quiet", "Only this model is made again, not the steps after it.")
+HEADS = titles("for nothing", "half", "double")  # the columns of TIMES
 WIDE = 100  # characters of a line that lists labels
 
 
@@ -79,16 +80,31 @@ def _made_again(
     return found, choices, notes
 
 
+def _quiet(said: str) -> str:
+    """A long sentence that lists labels, on lines of its own."""
+    lines = textwrap.wrap(said, WIDE, break_long_words=False, break_on_hyphens=False)
+    return "\n".join(mark("quiet", line) for line in lines)
+
+
+def _beside(n: float, was: float) -> str:
+    """A count: green where it is more than it was, red where it is less."""
+    shown, by = count(round(n)), round(n) - round(was)
+    return signed(shown, by) if was or not by else shown
+
+
 def _counts(change: dict[str, float]) -> str:
     """parking counted double."""
     how = {0.0: "for nothing", 0.5: "half as much", 1.0: "as much as it does", 2.0: "double"}
-    return " and ".join(f"{label} counted {how.get(f, f'{f:g} times as much')}" for label, f in change.items())
+    return " and ".join(
+        f"{mark('strong', label)} counted {how.get(f, f'{f:g} times as much')}" for label, f in change.items()
+    )
 
 
 def _by(times: float) -> str:
     """How far a part moved, rounded away from where it was: at that much the choice has changed."""
     far = ceil(100 * abs(times - 1) - 1e-9)
-    return "for nothing" if times < 1 and far >= 100 else f"{max(far, 1)}% {'less' if times < 1 else 'more'}"
+    said = "for nothing" if times < 1 and far >= 100 else f"{max(far, 1)}% {'less' if times < 1 else 'more'}"
+    return mark("less" if times < 1 else "more", said)
 
 
 # ---------------------------------------------------------------- one choice, or a few
@@ -108,7 +124,9 @@ def _each(asked: Asked, change: dict[str, float] | None) -> Explanation:
         said = [f"{many}, made again with the same random draws{'' if change is None else f' if {_counts(change)}'}"]
         for key, option in choices.select("key", "option").iter_rows():
             mine = others.filter(pl.col("key") == key)
-            said.append(f"  {asked.names.chooser(key)} took {asked.names.option(option)}; {_line(mine, change)}")
+            said.append(
+                f"  {asked.names.chooser(key)} took {mark('taken', asked.names.option(option))}; {_line(mine, change)}"
+            )
     terms = others.drop("far") if change is None else others.select("key", "option")
     return explanation([*said, "", AFTER], "\n", notes, terms, choices)
 
@@ -116,7 +134,7 @@ def _each(asked: Asked, change: dict[str, float] | None) -> Explanation:
 def _turns(turns: pl.DataFrame, parts: list[str]) -> str:
     """Every part that changes one choice by itself, the nearest first, and those that do not."""
     rows = [
-        (option, f"if {label} counted {_by(times)}")
+        (mark("other", option), f"if {mark('strong', label)} counted {_by(times)}")
         for option, label, times in turns.select("option", "label", "times").iter_rows()
     ]
     still = [label for label in parts if label not in turns["label"]]
@@ -126,21 +144,24 @@ def _turns(turns: pl.DataFrame, parts: list[str]) -> str:
     if still:
         head = "No other part changes" if rows else "With the same random draw, no part changes"
         said = f"{head} it alone, from nothing to {MOST_TIMES:g} times as much: {', '.join(still)}."
-        out.append(textwrap.fill(said, WIDE, break_long_words=False, break_on_hyphens=False))
+        out.append(_quiet(said))
     return "\n\n".join(out)
 
 
 def _instead(others: pl.DataFrame, change: dict[str, float]) -> str:
-    takes = f"it would have taken {others['option'][0]}" if others.height else "it would still have taken it"
+    takes = (
+        f"it would have taken {mark('other', others['option'][0])}" if others.height else "it would still have taken it"
+    )
     return f"If {_counts(change)}, {takes}, with the same random draw."
 
 
 def _line(others: pl.DataFrame, change: dict[str, float] | None) -> str:
     """What one of a few choosers would have taken."""
     if not others.height:
-        return "no part changes it alone" if change is None else "still the same"
+        return mark("quiet", "no part changes it alone" if change is None else "still the same")
     label, times, option = others.select("label", "times", "option").row(0)
-    return f"{option} if {label} counted {_by(times)}" if change is None else f"now {option}"
+    option = mark("other", option)
+    return f"{option} if {mark('strong', label)} counted {_by(times)}" if change is None else f"now {option}"
 
 
 # ---------------------------------------------------------------- many
@@ -155,7 +176,7 @@ def _table(tally: pl.DataFrame, was: float) -> str:
         counts = dict(sub.select("times", "count").iter_rows())
         far = max(abs(n - was) for n in counts.values())
         if round(far):
-            rows.append((far, [f"  {label}", *(count(round(counts[f])) for f in TIMES)]))
+            rows.append((far, [f"  {label}", *(_beside(counts[f], was) for f in TIMES)]))
         else:
             none.append(label)
     rows.sort(key=lambda row: -row[0])
@@ -163,7 +184,7 @@ def _table(tally: pl.DataFrame, was: float) -> str:
     if (more := len(rows) - LISTED) > 0:
         out.append(f"{more:,} more {'part changes' if more == 1 else 'parts change'} fewer choices.")
     if none:
-        out.append(textwrap.fill(f"No difference: {', '.join(none)}.", WIDE, break_on_hyphens=False))
+        out.append(_quiet(f"No difference: {', '.join(none)}."))
     return "\n\n".join(out)
 
 
@@ -176,15 +197,20 @@ def _group(asked: Asked, change: dict[str, float] | None, option: str) -> Explan
     moved = found.moved.join(choices.select("key", "weight", before="option"), on="key")
     left = moved.filter(pl.col("before").is_in(asked.inside) & ~took)
     came = moved.filter(~pl.col("before").is_in(asked.inside) & took)
-    head = f"{asked.names.many(was)} took {option}."
+    head = f"{asked.names.many(was)} took {mark('taken', option)}."
     if change is not None:
         n = was + weight(came) - weight(left)
         rows = [
-            (said, f"{count(round(weight(of)))}, mostly {way} {asked.names.option(_most(of, by))}")
-            for said, of, way, by in (("Leave it", left, "for", "option"), ("Come to it", came, "from", "before"))
+            (said, f"{count(round(weight(of)))}, mostly {way} {mark('other', asked.names.option(_most(of, by)))}")
+            for said, of, way, by in (
+                (mark("less", "Leave it"), left, "for", "option"),
+                (mark("more", "Come to it"), came, "from", "before"),
+            )
             if of.height
         ]
-        said = [f"{head}\nIf {_counts(change)}, {count(round(n))} would have, with the same random draws."]
+        said = [
+            f"{head}\nIf {_counts(change)}, {mark('strong', count(round(n)))} would have, with the same random draws."
+        ]
         said += ["", rows_of(rows)] if rows else []
         terms = pl.DataFrame({"took": [was], "would": [n]})
     else:
@@ -214,7 +240,9 @@ def _overall(asked: Asked, change: dict[str, float] | None) -> Explanation:
         said = [f"{said[0]}\nif one part of the utility counted", "", _table(terms, 0.0)]
     else:
         n = weight(moved)
-        said = [f"If {_counts(change)}, {count(round(n))} of the {names.many(every)} would have taken another option,"]
+        said = [
+            f"If {_counts(change)}, {mark('strong', count(round(n)))} of the {names.many(every)} would have taken another option,"
+        ]
         said = [f"{said[0]}\nwith the same random draws."]
         ways = pl.concat(
             [
@@ -232,10 +260,10 @@ def _overall(asked: Asked, change: dict[str, float] | None) -> Explanation:
         terms = terms.sort(pl.col("more").abs(), "took", "option", descending=[True, True, False])
         shown = terms.filter(pl.col("more").abs() >= 0.5).head(LISTED)
         rows = [
-            [f"  {names.option(o)}", count(took), count(round(would)), f"{round(more):+,}"]
+            [f"  {names.option(o)}", count(took), count(round(would)), signed(f"{round(more):+,}", more)]
             for o, took, would, more in shown.select("option", "took", "would", "more").iter_rows()
         ]
-        said += ["", table([["", "took it", "would have", "difference"]], rows)] if rows else []
+        said += ["", table([titles("took it", "would have", "difference")], rows)] if rows else []
         terms = terms.with_columns(
             pl.col("option").replace_strict(labels(names, terms["option"]), return_dtype=pl.String)
         ).select("option", "took", "would")

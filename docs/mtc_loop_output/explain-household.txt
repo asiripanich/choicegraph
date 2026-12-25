@@ -1,6 +1,0 @@
-$ choicegraph explain WORK/run tour_mode_choice --where household=332073
-4 tours
-  tour 480412317 took DRIVEALONEFREE (70%); next SHARED2FREE (14%)
-  tour 480413001 took WALK_LOC (2.4%); its favourite was DRIVEALONEFREE (61%)
-  tour 480414317 took DRIVEALONEFREE (73%); next SHARED2FREE (15%)
-  tour 480414333 took SHARED2FREE (22%); its favourite was DRIVEALONEFREE (60%)
