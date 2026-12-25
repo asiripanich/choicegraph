@@ -275,6 +275,6 @@ function SaveSegment({ filters, close, onSaved }) {
     </div>
     ${error ? html`<p class="error sm" role="alert">${error}</p>` : null}
     ${plan ? html`<div><p class="mut sm" role="status">${plan.taken ? html`<span class="mono">${plan.file}</span> has a segment of this name. These lines change:` : html`Adds to <span class="mono">${plan.file}</span>:`}</p>
-      <pre class="clines">${plan.lines.map((l) => html`<span class=${l[0] === "-" ? "gone" : ""}>${l}${"\n"}</span>`)}</pre></div>` : html`<p class="mut sm">Give it a name to see the lines it adds to <span class="mono">segments.yaml</span>.</p>`}
+      <pre class="clines">${plan.lines.map((l) => html`<span class=${l[0] === "-" ? "lost" : ""}>${l}${"\n"}</span>`)}</pre></div>` : html`<p class="mut sm">Give it a name to see the lines it adds to <span class="mono">segments.yaml</span>.</p>`}
   </div>`;
 }

@@ -497,7 +497,7 @@ details.summary summary { cursor: pointer; }
 .txt.cplain { font-family: var(--sans); font-size: 13px; }
 .clines, .ccode { margin: 5px 0 0; padding: 7px 10px; border-radius: 8px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; font-variant-ligatures: none; }
 .clines { background: var(--good-bg); color: var(--good); }
-.clines .gone { display: block; margin: 0 -10px; padding: 0 10px; background: var(--bad-bg); color: var(--bad); }
+.clines .lost { display: block; margin: 0 -10px; padding: 0 10px; background: var(--bad-bg); color: var(--bad); }
 .ccode { background: var(--soft); border: 1px solid var(--line); margin: 8px 0; }
 
 /* its headline figures */
@@ -518,7 +518,7 @@ details.summary summary { cursor: pointer; }
 .cbarrow { position: sticky; top: -18px; z-index: 3; margin: 0 -22px; padding: 10px 22px; background: var(--soft); border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
 .cviews { display: inline-flex; border: 1px solid var(--edge); border-radius: 8px; padding: 2px; background: #fff; }
 .cviews button { border: 0; background: transparent; border-radius: 6px; padding: 4px 12px; font-size: 13px; }
-.cviews button:hover:not(:disabled) { background: var(--hover); }
+.cviews button:hover:not([aria-pressed="true"]) { background: var(--hover); }
 .cviews button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .cbarrow .btn { background: #fff; }
 .cbarrow select { color: var(--ink); margin-left: 3px; }

@@ -8,7 +8,7 @@ export async function api(path, body) {
     init.headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(body);
   }
-  const res = await fetch(`/api/${path}`, init);
+  const res = await fetch(`/api/${path}`, init).catch(() => { throw new Error("the app has stopped: start choicegraph ui again and open the address it prints"); });
   const out = await res.json();
   if (!res.ok) throw new Error(out.error || res.statusText);
   return out;
