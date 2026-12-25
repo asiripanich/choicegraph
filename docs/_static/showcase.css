@@ -102,6 +102,10 @@ article details[open] > summary { margin-bottom: 0.5rem; }
 
 /* Long console output: a box of fixed height that scrolls, so the text after it stays close. */
 .cg-tall pre { max-height: 26em; overflow-y: auto; }
+
+/* Wide console output: smaller letters, so that a table of 105 columns fits the page. */
+.cg-wide pre { font-size: 0.68rem; }
+
 .cg-version { margin: -0.4rem 0 0.6rem; text-align: center; font-size: 0.85rem; color: var(--color-foreground-secondary); }
 
 .cg-versions select { width: 100%; margin: 0 0 0.5rem; padding: 0.2rem; }

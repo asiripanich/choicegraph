@@ -98,6 +98,7 @@ draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory
 
 ```{literalinclude} study_output/results.txt
 :language: text
+:class: cg-wide
 :end-before: trips_by_purpose_count
 ```
 
@@ -108,10 +109,12 @@ draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory
   chance alone could have given that share is not named. `no one input ?` marks a result that the inputs one by one explain
   less than half of: they act together, or the result bends or jumps. It takes at least two runs for each input and two
   more to say any of this (three inputs, 8 runs).
+
 What a scenario changes is taken draw by draw, each run of the scenario beside the project's run with the same draw:
 
 ```{literalinclude} study_output/results.txt
 :language: text
+:class: cg-wide
 :start-at: free_transit beside the base
 :end-before: "  and 14 more"
 ```
