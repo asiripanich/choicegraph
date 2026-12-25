@@ -1,5 +1,6 @@
 """`choicegraph import activitysim`: a configs folder becomes a project and a report."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -281,15 +282,20 @@ def test_a_keep_columns_entry_the_data_file_lacks_is_reported(tmp_path):
     (data / "households.csv").write_text(
         "HHID,TAZ,income\n1,1,10\n"
     )  # no VEHICL, which keep_columns names as auto_ownership
-    (data / "persons.csv").write_text("PERID,household_id,age\n1,1,30\n")
+    (data / "persons.csv").write_text("PERID,household_id,age,AGEP\n1,1,30,31\n")
     settings = yaml.safe_load(SETTINGS)
     settings["input_table_list"][0]["rename_columns"]["hinc"] = "income"  # the file has the new name already
+    settings["input_table_list"][1] |= {
+        "rename_columns": {"AGEP": "age", "PERID": "person_id"},
+        "drop_columns": ["age"],
+    }
     (configs / "settings.yaml").write_text(yaml.safe_dump(settings))
     report = import_project([configs], tmp_path / "out", name="small")
     assert "hinc" not in (tmp_path / "out/project.yaml").read_text()
     assert any("households: households.csv has no " in n and "hinc" in n for n in report.notes)
     assert any("households.csv: settings keep_columns lists auto_ownership" in n for n in report.notes)
-    assert not any("persons.csv" in n or "keep_columns lists income" in n for n in report.notes)
+    assert ["its age" in n for n in report.notes if "persons.csv" in n] == [True]
+    assert not any("keep_columns lists income" in n for n in report.notes)
 
 
 def test_a_model_reads_a_later_models_column_as_annotate_starts_it(tmp_path):
@@ -500,3 +506,19 @@ def test_a_matrix_the_import_cannot_read_is_in_the_report(tmp_path):
     assert any(line.startswith("write_trip_matrices: RIDE_AM was not converted") for line in report.outputs)
     line = next(m for m in report.models if m.model == "write_trip_matrices")
     assert line.note.startswith("not made: bus_{period}.omx does not hold the same matrices")
+
+
+def test_a_matrix_of_more_than_one_class_or_of_other_ends_is_in_the_report(tmp_path):
+    configs = _with_matrices(tmp_path / "configs")
+    matrices = configs / "write_trip_matrices.yaml"
+    text = re.sub(
+        r"name: BACK, data_field: BACK_(\w+)}",
+        r"name: BACK, data_field: BACK_\1, origin: lot}, {name: RIDE, data_field: BACK_\1}",
+        matrices.read_text(),
+    )
+    matrices.write_text(text + "HH_EXPANSION_WEIGHT_COL: weight\n")
+    report = import_project([configs], tmp_path / "out")
+    lines = "\n".join(report.outputs)
+    assert "leaves out BACK_AM, which ActivitySim adds up in BACK from lot to destination" in lines
+    assert "leaves out BACK_AM, which ActivitySim adds up in RIDE from origin to destination" in lines
+    assert "`HH_EXPANSION_WEIGHT_COL: weight` is not read" in lines

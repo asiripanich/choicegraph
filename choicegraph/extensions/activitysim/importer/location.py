@@ -69,8 +69,10 @@ def to_long(coefficients: pl.DataFrame, index_of: dict[str, str]) -> pl.DataFram
 def destination(got: imp.Imported, yml: dict, cfgs: Configs, *, selector: str | None) -> bool:
     """Rewrite `got` in place as a destination choice. Returns whether it corrects for its sample."""
     segment_col = yml.get("CHOOSER_SEGMENT_COLUMN_NAME")
-    ids = {str(k): str(v) for k, v in (yml.get("SEGMENT_IDS") or {}).items()}
-    sizes = size_terms(cfgs, selector or "")
+    # a person's segment is a number; a tour's (SEGMENTS) is its type, also where the yaml has ids (MWCOG)
+    given = {} if yml.get("SEGMENTS") else yml.get("SEGMENT_IDS") or {}
+    ids = {str(k): str(v) for k, v in given.items()}
+    sizes = {n: weights for n, weights in size_terms(cfgs, selector or "").items() if not ids or n in ids}
     names = list(sizes)
     index_of = {n: ids.get(n, n) for n in names}  # a segment's value in the chooser column
     alts = got.yaml["alternatives"]
@@ -79,6 +81,10 @@ def destination(got: imp.Imported, yml: dict, cfgs: Configs, *, selector: str | 
     key = {"from": f"chooser.{segment_col}"} if segment_col else None
     if by_segment and not key:
         raise ImportError_("a destination spec with a column per segment needs CHOOSER_SEGMENT_COLUMN_NAME")
+    if by_segment and (lost := [n for n in ids if n not in sizes or n not in alts]):
+        raise ImportError_(
+            f"its spec or destination_choice_size_terms.csv has nothing for the segment {', '.join(lost)}"
+        )
     if by_segment and key:  # one spec column per segment: the coefficient is indexed by it
         got.coefficients = to_long(got.coefficients, index_of)
         got.yaml["utilities"] = [_by_key(u, str(segment_col)) for u in got.yaml["utilities"]]
@@ -320,7 +326,7 @@ def chooser_block(yml: dict, cfgs: Configs, columns: dict, *, unit: str) -> tupl
         expr = f"'{(yml.get('SEGMENTS') or ['atwork'])[0]}'"
     orig = str(yml.get("CHOOSER_ORIG_COL_NAME", "home_zone_id"))
     if unit == "tours":  # a tour starts where its person is
-        orig = f"person.{yml.get('ORIG_ZONE_ID') or orig}"
+        orig = f"person.{orig}"
     periods = Periods.read(cfgs)
     block: dict = {"tour_purpose": expr, "origin": orig}
     inputs: dict = {}

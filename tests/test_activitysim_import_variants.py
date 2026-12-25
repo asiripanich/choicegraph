@@ -1,6 +1,7 @@
 """The import of configs that are not quite one of ActivitySim's examples, as a real region's are: what it cannot convert
 rightly is in the report."""
 
+import re
 from pathlib import Path
 
 import yaml
@@ -95,3 +96,72 @@ def test_a_file_that_excel_saved_reads_the_same(tmp_path):
     variant(tmp_path, EXTENDED, ["non_mandatory_tour_frequency"], {alts: "\ufeff" + theirs("prototype_mtc", alts)})
     spec = str(model(tmp_path, "non_mandatory_tour_frequency"))
     assert "alt.escort" in spec and "chooser.escort " not in spec
+
+
+def test_a_setting_is_read_under_its_older_name_and_a_preprocessor_may_be_a_list(tmp_path):
+    def given(name: str) -> str:
+        return theirs("prototype_mtc", name)
+
+    trips = "".join(
+        line
+        for line in given("trip_destination.yaml").splitlines(keepends=True)
+        if not line.startswith(("SPEC:", "SAMPLE_SPEC:"))  # DESTINATION_SPEC and DESTINATION_SAMPLE_SPEC stay
+    )
+    parking = re.sub(
+        r"\npreprocessor:\n(  .*\n)+", "\npreprocessor: [{SPEC: one}, {SPEC: two}]\n", given("free_parking.yaml")
+    )
+    *first, last = given("free_parking_annotate_persons_preprocessor.csv").rstrip("\n").splitlines(keepends=True)
+    files = {
+        "trip_destination.yaml": trips,
+        "free_parking.yaml": parking,
+        "one.csv": "".join(first),
+        "two.csv": first[0] + last + "\n",
+    }
+    models = ["trip_destination", "free_parking"]
+    made = []
+    for folder, changed in ((tmp_path / "plain", {}), (tmp_path / "other", files)):
+        folder.mkdir()
+        assert not variant(folder, ("prototype_mtc",), models, changed).rows
+        made.append([model(folder, name) for name in (*models, "trip_destination_sample")])
+    assert made[0] == made[1]
+
+
+def test_a_setting_that_the_step_does_otherwise_is_in_the_report(tmp_path):
+    files = {
+        "tour_mode_choice.yaml": theirs("prototype_mtc", "tour_mode_choice.yaml")
+        + "nontour_preprocessor: {SPEC: trip_purpose_annotate_trips_preprocessor}\n",
+        "mandatory_tour_scheduling.yaml": theirs("prototype_mtc", "mandatory_tour_scheduling.yaml").replace(
+            "work: workplace_zone_id", "work: home_zone_id"
+        ),
+    }
+    report = variant(tmp_path, ("prototype_mtc",), ["mandatory_tour_scheduling", "tour_mode_choice_simulate"], files)
+    assert [(row.model, row.label) for row in report.rows] == [("tour_mode_choice_simulate", "nontour_preprocessor")]
+    assert any("nontour_preprocessor" in problem for problem in describe(tmp_path / "out").problems)
+    assert any("`DESTINATION_FOR_TOUR_PURPOSE: {'work': 'home_zone_id'" in note for note in report.notes)
+
+
+def test_the_columns_that_pick_a_row_of_the_shares_are_the_yamls(tmp_path):
+    more = "probs_join_cols: [primary_purpose, outbound]\nuse_depart_time: False\n"
+    files = {"trip_purpose.yaml": theirs("prototype_mtc", "trip_purpose.yaml") + more}
+    variant(tmp_path, ("prototype_mtc",), ["trip_purpose"], files)
+    assert model(tmp_path, "trip_purpose")["probabilities"] == {
+        "table": "trip_purpose_probs.csv",
+        "match": ["primary_purpose", "outbound"],
+    }
+
+
+def test_the_segments_of_a_location_model_are_those_with_an_id(tmp_path):
+    sizes = theirs("prototype_mtc", "destination_choice_size_terms.csv")
+    more = {
+        "destination_choice_size_terms.csv": sizes.replace(
+            "school,highschool,", "school,middle,0,1\nschool,highschool,"
+        )
+    }
+    yml = theirs("prototype_mtc", "school_location.yaml")
+    ids = {"school_location.yaml": yml.replace("  gradeschool: 1", "  middle: 4\n  gradeschool: 1")}
+    for folder, files in ((tmp_path / "size", more), (tmp_path / "id", ids)):
+        folder.mkdir()
+        report = variant(folder, ("prototype_mtc",), ["school_location"], files)
+    keys = model(tmp_path / "size", "school_location")["keys"]
+    assert sorted(keys["school_segment"]["values"]) == [1, 2, 3]
+    assert "has nothing for the segment middle" in next(m.note for m in report.models if m.model == "school_location")

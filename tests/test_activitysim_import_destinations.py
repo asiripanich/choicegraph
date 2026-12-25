@@ -123,7 +123,7 @@ def test_the_report_says_what_the_import_leaves_out(tmp_path):
             text = text.replace(old, new)
         (configs / name).write_text(text)
 
-    edit("settings.yaml", ("use_shadow_pricing: False", "use_shadow_pricing: True"))
+    edit("settings.yaml", ("use_shadow_pricing: False", "use_shadow_pricing: True\nhh_ids: some.csv"))
     edit("trip_scheduling.yaml", ("FAILFIX: choose_most_initial", "FAILFIX: drop_and_cleanup\nlogic_version: 2"))
     edit("workplace_location.yaml", ("MODEL_SELECTOR: workplace", "MODEL_SELECTOR: workplace\nMY_OWN_SETTING: 3"))
     none = "util_no_attractions,"
@@ -131,6 +131,7 @@ def test_the_report_says_what_the_import_leaves_out(tmp_path):
     report = import_project([configs], tmp_path / "out")
     notes = "\n".join(report.notes)
     assert "workplace_location: the import does not read `MY_OWN_SETTING: 3`" in notes
+    assert "settings.yaml: the import does not read `hh_ids: some.csv`" in notes
     assert "trip_scheduling: the import does not read `FAILFIX: drop_and_cleanup`, `logic_version: 2`" in notes
     assert (
         "`use_shadow_pricing: True` (method `ctramp`)" in notes and "school_location, workplace_location run" in notes

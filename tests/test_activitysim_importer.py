@@ -463,6 +463,8 @@ def test_an_hour_is_in_the_skim_period_it_ends(tmp_path):
     assert periods.expression("start") == "where(start <= 6, 'NT', where(start <= 11, 'AM', 'NT'))"
     with pytest.raises(ImportError_, match="hour 25 is in no skim period"):
         periods.label(25)
+    (tmp_path / "network_los.yaml").write_text("skim_time_periods: {hours: [0, 24], labels: [DAY]}\n")  # an older name
+    assert Periods.read(Configs([tmp_path])).label(5) == "DAY"
     (tmp_path / "network_los.yaml").write_text("zone_system: 1\n")
     with pytest.raises(ImportError_, match="has no skim_time_periods"):
         Periods.read(Configs([tmp_path])).expression("start")

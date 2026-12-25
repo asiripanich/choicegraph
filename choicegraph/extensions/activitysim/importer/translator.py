@@ -450,6 +450,8 @@ class Translator(ast.NodeTransformer):
             case ast.Call(ast.Attribute(ast.Name("tt"), name), args):
                 return _timetable_call(name, args)
             case ast.Call(ast.Name("setting"), [ast.Constant(str(name))]):
+                if f"setting:{name}" not in self.constants:
+                    raise ImportError_(f"settings.yaml has no {name}")
                 return ast.Constant(self.constants[f"setting:{name}"])
             case ast.Call(ast.Name("reindex"), [source, key]):
                 return self._reindexed(source, key)

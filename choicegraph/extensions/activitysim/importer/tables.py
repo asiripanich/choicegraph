@@ -410,6 +410,11 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
                     f"run stops on it, so delete the line under inputs.{table}.rename if the file has the new name already"
                 )
         renamed = {b: a for a, b in used.items()}  # new name -> the file's
+        if dropped := sorted(set(entry.get("drop_columns") or []) & set(renamed)):
+            report.notes.append(
+                f"{file}: the settings drop its {', '.join(dropped)} and give that name to another column. choicegraph "
+                "drops no column, so delete it from the file"
+            )
         lacks = [str(c) for c in entry.get("keep_columns") or [] if have and renamed.get(str(c), str(c)) not in have]
         if lacks:
             report.notes.append(

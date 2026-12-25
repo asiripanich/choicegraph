@@ -313,10 +313,10 @@ def _two_zones(maz: dict, taz_files: list[str], data: Path, run: Import) -> dict
             )
     if maz.get("max_blend_distance"):
         report.notes.append("maz_to_maz max_blend_distance is not applied: choicegraph reads a pair's own value")
-    run.tables.inputs["zones"] |= {
-        "python": "adapters.py:write_skims",
-        "args": {"zone_skims": taz_files, "ignore_skims": [], "pair_skims": pairs},
-    }
+    run.tables.inputs.setdefault("zones", {}).update(
+        python="adapters.py:write_skims",
+        args={"zone_skims": taz_files, "ignore_skims": [], "pair_skims": pairs},
+    )
     report.notes.append(
         "two zone system: the zones' TAZ column says each small zone's large zone; the first run writes both skim "
         "stores from the skims files and the maz_to_maz tables (adapters.py)"

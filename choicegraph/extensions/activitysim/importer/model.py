@@ -17,12 +17,20 @@ import polars as pl
 
 from . import accessibility, cdap, escorting, location, scheduling, segments, spec as imp, vehicles
 from .coefficients import Coefficients
-from .configs import NOT_FOUND, Configs, csv_text, expression_rows, header, read_table
+from .configs import NOT_FOUND, Configs, csv_text, header, read_table
 from .folder import ModelsFolder
 from .periods import Periods
 from .report import ModelLine, Report
 from .tables import PERSONS_MERGED, Tables, reasons, targets
 from .translator import ImportError_, Translator, blank_with
+
+# ActivitySim's older name of a key, or the one that ARC's trip_departure_choice has -> the key
+OLD_NAMES = {
+    "SPECIFICATION": "SPEC",
+    "DESTINATION_SPEC": "SPEC",
+    "DESTINATION_SAMPLE_SPEC": "SAMPLE_SPEC",
+    "PREPROCESSOR": "preprocessor",
+}
 
 
 @dataclass
@@ -83,8 +91,7 @@ class Model:
         self.label = line.step
         self.unit: str = planned.entry["choosers"]
         over, yml = planned.over, planned.yml
-        if "SPEC" not in yml and "SPECIFICATION" in yml:  # ARC's trip_departure_choice names it so
-            yml = {**yml, "SPEC": yml["SPECIFICATION"]}
+        yml = {**{new: yml[old] for old, new in OLD_NAMES.items() if old in yml}, **yml}
         if part:
             over = {**over, "spec": {**(over.get("spec") or {}), "filter": part.filter}}
             yml = {**yml, **yml["SPEC_SEGMENTS"][part.spec]}  # this part's SPEC and COEFFICIENTS
@@ -173,19 +180,24 @@ class Model:
         assert src is not None
         derived: dict = dict(spec.get("prepare") or {})
         skipped: list = []
-        pre_csv = self.cfgs.file((yml.get("preprocessor") or {}).get("SPEC"))
-        if pre_csv is not None:
-            result = self.tables.preprocess(expression_rows(pre_csv), self.unit, yml.get("CONSTANTS"))
+        pre, rows = self.cfgs.preprocessor(yml.get("preprocessor"))
+        if pre:
+            result = self.tables.preprocess(rows, self.unit, yml.get("CONSTANTS"))
             derived = {**result.columns, **derived}
             skipped = result.skipped
-            self._count(pre_csv.name, result.rows, skipped)
+            self._count(pre, result.rows, skipped)
         self.folder.add_file(src.name, csv_text(src).encode())
         if "pairs" in spec:
             self._note_missing_pairs(src, *spec["pairs"])
         out: dict = {"model": self.label, "unit": self.unit}
         if derived:
             out["prepare"] = {"derived": derived}
-        out["probabilities"] = {"table": src.name, **{k: v for k, v in spec.items() if k in ("match", "between")}}
+        row = {k: v for k, v in spec.items() if k in ("match", "between")}  # the columns that pick a row of the table
+        if yml.get("probs_join_cols"):
+            row["match"] = list(yml["probs_join_cols"])
+        if yml.get("use_depart_time") is False:
+            row.pop("between", None)
+        out["probabilities"] = {"table": src.name, **row}
         if skipped:
             out["not_imported"] = reasons(skipped)
         self.folder.add(self.label, out, f"from ActivitySim's {src.name}", folded=True)
@@ -259,17 +271,16 @@ class Model:
             }
         alts_pre = yml.get("ALTS_PREPROCESSOR") or {}  # columns of the alternatives (tdd_alts) that the spec reads
         # one for each spec of a tour scheduling model: they add to one table, and a spec may read what another's makes
-        each = {None: alts_pre} if "SPEC" in alts_pre else alts_pre
+        each = {None: alts_pre} if "SPEC" in alts_pre or isinstance(alts_pre, list) else alts_pre
         for spec, given in each.items():
-            if (alts_csv := cfgs.file(given.get("SPEC"))) is None:
+            pre, rows = cfgs.preprocessor(given)
+            if not pre:
                 continue
-            made = self.tables.preprocess(
-                expression_rows(alts_csv), "tdd_alts", yml.get("CONSTANTS"), adds=["duration"]
-            )
+            made = self.tables.preprocess(rows, "tdd_alts", yml.get("CONSTANTS"), adds=["duration"])
             self.tables.need("tdd_alts", made.columns)
             names |= {c: f"alt.{c}" for c in made.columns}
             if made.skipped and spec in (None, self.part and self.part.spec):  # each once, and counted if it is left
-                self._count(alts_csv.name, len(made.skipped), made.skipped)
+                self._count(pre, len(made.skipped), made.skipped)
                 self.skipped += made.skipped
         alt_file = cfgs.file(over.get("alternative_columns"))
         if alt_file is not None:  # an alternatives table: its columns are the alternative's
@@ -279,13 +290,12 @@ class Model:
     def _read_preprocessor(self) -> None:
         """The preprocessor's rows as columns of the chooser."""
         over, yml = self.over, self.yml
-        pre = yml.get("preprocessor") or yml.get("PREPROCESSOR") or {}  # ARC's trip_departure_choice writes it so
-        csv = self.cfgs.file(pre.get("SPEC"))
-        if csv is None:
+        pre, rows = self.cfgs.preprocessor(yml.get("preprocessor"))
+        if not pre:
             return
         windows = over.get("windows") or {"gives": {}}
         zones = self.cfgs.path("accessibility.csv")
-        rows, earlier = expression_rows(csv), over.get("escorting")  # the choices of the stages before a stage
+        earlier = over.get("escorting")  # the choices of the stages before a stage
         result = self.tables.preprocess(
             self._with_overlaps(rows, windows["gives"]) if earlier is None else escorting.as_columns(rows),
             self.unit,
@@ -301,7 +311,7 @@ class Model:
             choosers=self._choosers(),
         )
         self.prepare, self.kinds = result.columns, result.kinds
-        self.report.remark(csv.name, result.remarks)
+        self.report.remark(pre, result.remarks)
         if earlier is not None:
             result.rows = len([expr for _, expr in rows if expr])
             self._escorting(earlier)
@@ -309,7 +319,7 @@ class Model:
         for column in result.derived:  # a column that the preprocessor makes hides the person's of the same name
             if column in links and self.names.get(column) == links[column]:
                 del self.names[column]
-        self._count(csv.name, result.rows, result.skipped)
+        self._count(pre, result.rows, result.skipped)
         self.skipped += result.skipped
 
     def _with_overlaps(self, rows: list[tuple[str, str]], gives: dict[str, str]) -> list[tuple[str, str]]:
@@ -361,14 +371,18 @@ class Model:
             "lognormal_sd_zero": True,  # waits are their means, as the starter does
             **mode.get("flags", {}),
         }
-        csv = self.cfgs.file((self.yml.get("preprocessor") or {}).get("SPEC"))
+        pre, rows = self.cfgs.preprocessor(self.yml.get("preprocessor"))
+        other = self.yml.get("nontour_preprocessor")
+        if other and self.cfgs.preprocessor(other)[1] != rows:
+            why = "its rows are not those of preprocessor:, which the project computes every logsum of a tour mode with"
+            self.skipped.append(("nontour_preprocessor", "", why))
+            self._count(f"{self.asim}.yaml", 1, self.skipped[-1:])
         reach: dict[str, str] = {}
         of_vehicles: dict[str, str] = {}
-        if csv is not None:
-            rows = expression_rows(csv)
+        if pre:
             if self.label == "tour_mode_choice" and "home_zone_id" in dict(rows).get("origin", ""):
                 self.report.notes.append(
-                    f"atwork_subtour_destination: the rows of {csv.name} that read the zone `origin` read where the "
+                    f"atwork_subtour_destination: the rows of {pre} that read the zone `origin` read where the "
                     "subtour starts, the workplace. ActivitySim reads the person's home there while it chooses the "
                     "subtour's destination, though not in the subtour's mode choice"
                 )
@@ -386,8 +400,8 @@ class Model:
             if tours:
                 self.folder.not_tour.update(made.not_tour)
                 self.folder.absent.update(made.absent)
-            self._count(csv.name, len(made.attributes) + len(made.skipped), made.skipped)
-            self.report.remark(csv.name, made.remarks)
+            self._count(pre, len(made.attributes) + len(made.skipped), made.skipped)
+            self.report.remark(pre, made.remarks)
             self.skipped += made.skipped
             self.attributes, reach = made.attributes, made.reach
         if not tours:
