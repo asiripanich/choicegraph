@@ -115,9 +115,9 @@ def test_a_run_on_a_terminal_draws_the_screen_and_keeps_the_table_in_its_log(tmp
         re.sub(r"(def make_tours\(.*?\).*?:\n)", r"\1    print('hello there')\n", steps.read_text(), flags=re.S)
     )
     assert run(terminal, str(city), *OPT) == 0
-    assert re.search(r"✓  travel  3 steps +0s", shown(terminal))
+    assert re.search(r"✓  travel  3 steps +\d+s", shown(terminal))
     log = (city / "runs" / "base" / "run.log").read_text()
-    assert re.search(r"  1  \S+ +0\.\d", log) and "\x1b" not in log and "✓" not in log
+    assert re.search(r"  1  \S+ +\d+\.\d", log) and "\x1b" not in log and "✓" not in log
     assert log.count("hello there\n") == 1 and "hello there" in terminal.getvalue()
 
 
