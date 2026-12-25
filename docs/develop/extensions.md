@@ -42,6 +42,7 @@ A kind runs a model step whose spec and coefficients the project owns. It is a `
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` when the kind makes one plain choice for each chooser, so `cg.model` can compute utilities for it alone |
 | `meets(model, options)` | required: the reason households meet inside the step (`"a target share of all households"`), or `None`; `meets=never` (from the same module) for a kind where they never do. A run in blocks runs such a step in the shared phase, on every household together, and everything before it |
+| `summed` | `True` when `run` adds up what the households meet over with `step.team` (a sum, a count for each zone), so that with `--workers N` the shared phase runs on N processes, each with a share of the households. Without it that phase stays one process |
 | `call_inputs(call, shadow)` | extra arguments `cg.model` binds the model with, for a kind that adds terms of its own, such as shadow prices |
 
 `writes`, `reads` and `meets` get the settings that `options` returned, as `run` does: only `options` checks them or
@@ -68,7 +69,7 @@ A hook that raises, or returns the wrong shape, is an error naming the kind. The
 - **Store what comes with the choice** (a logsum) with `step.keep_columns(model, keys, values)`, and put the rounds of
   shadow prices in the run log with `step.record_shadow(model, method, rounds)`. Inside a loop
   `step.iteration_before(model)` is what the model chose in the pass before, or `None`, for prices to start from.
-- **Say what meets.** A kind that adds up over all households (`step.team.sum`, a share, capacity) gives a `meets` that returns the reason. Leaving `meets` out is an error, because a run in blocks would choose wrongly.
+- **Say what meets.** A kind that adds up over all households (`step.team.sum`, a share, capacity) gives a `meets` that returns the reason, and `summed=True` when `step.team` does all the adding up. Leaving `meets` out is an error, because a run in blocks would choose wrongly.
 - **Refuse a bad setting in `options`**, with a `SpecError` that starts at the setting (`target: is a share from 0 to 1, not
   10`): lint reports it, and a run stops with it before the step does anything. choicegraph puts the model and the kind in front.
 
@@ -90,6 +91,7 @@ road assignment. It runs as a Python step:
 | `check(options, decl, known)` | what lint reports about the names in the settings; `known(table)` is the columns the table has |
 | `skims(options)` | what it lists under `skims:`, the skims it reads through `step.skims` |
 | `meets(options)` | the reason households meet inside the step (`"a mean of all vehicles"`), or `None`, as a kind's `meets` does. Give it when the step works out a mean, a share or a total over households, persons, tours or trips: a run in blocks runs a step without it once in every block, on that block's households alone, and nothing says that the answer is another one |
+| `summed` | as a kind's: `True` when `run` adds up its mean, share or total with `step.team.sum`, so that several processes can run it together |
 | `rest` | the name of the setting that the file's other keys make up, for a step whose settings are mostly one list: `write_tables.yaml` is its `tables` |
 
 ```{literalinclude} ../../choicegraph/extensions/aequilibrae/steps.py

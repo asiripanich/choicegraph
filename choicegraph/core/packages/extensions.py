@@ -139,7 +139,7 @@ _BUILTIN = Path(__file__).resolve().parents[2] / "extensions"
 
 
 Touches = Callable[[Any, dict[str, Any]], list[str]]
-Meets = Callable[[Any, dict[str, Any]], str | None]
+WhyMeet = Callable[[Any, dict[str, Any]], str | None]
 
 
 def never(model: Any, options: dict[str, Any]) -> None:
@@ -175,7 +175,9 @@ class Kind:
     `meets(model, options)` says whether households meet inside the step (they share a target, a capacity or a
     price), so that a run in blocks (core.parallel.blocks) must run it on every household together: it returns the
     reason (a short text, "shadow pricing") or None. Every kind says it, with `meets=never`
-    when they never do: a kind that left it out would run block by block, and choose wrongly if they did meet."""
+    when they never do: a kind that left it out would run block by block, and choose wrongly if they did meet.
+    `summed` says that `run` adds up what they meet over with `step.team`, so that several processes can run the step
+    together, each on its share of the households; without it the step, and those before it, run in one process."""
 
     run: Callable[..., Any]
     options: Callable[[Any, dict[str, Any], Declarations], dict[str, Any]] | None = None
@@ -184,7 +186,8 @@ class Kind:
     chooses: bool = True
     plain: bool = False
     call_inputs: Callable[..., dict[str, Any]] | None = None
-    meets: Meets | None = None
+    meets: WhyMeet | None = None
+    summed: bool = False
 
     def __post_init__(self) -> None:
         if self.meets is None:
@@ -255,7 +258,7 @@ class ExtensionStep:
     known)` returns what lint reports about the names in the settings (known(table): the columns the table has).
     `skims(options)` names the skims the step reads through `step.skims`, as a python step's skims: does.
     `meets(options)` says why households meet inside the step ("a mean of all vehicles"), or None, as a Kind's does: a
-    run in blocks runs any other step once in each block, on that block's households alone.
+    run in blocks runs any other step once in each block, on that block's households alone. `summed` is a Kind's too.
     `rest` names the setting that models/<step>.yaml holds below the step's other settings (write_tables' tables)."""
 
     run: Callable[[Any], None]
@@ -268,6 +271,7 @@ class ExtensionStep:
     skims: Callable[[dict[str, Any]], list[str]] | None = None
     rest: str = ""
     meets: Callable[[dict[str, Any]], str | None] | None = None
+    summed: bool = False
 
 
 def _entry_points() -> tuple[importlib.metadata.EntryPoint, ...]:

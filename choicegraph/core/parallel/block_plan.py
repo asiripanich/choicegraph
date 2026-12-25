@@ -38,6 +38,7 @@ class Planned:
     phase: int
     why: str = ""
     position: int = 0  # in the run plan (core.packages.runplan)
+    summed: bool = False  # households meet in it, and several processes can add up what they meet over
 
     def __str__(self) -> str:
         return f"{self.package}.{self.label}"
@@ -185,12 +186,9 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                     f"--blocks: {name}.{d} works out from {', '.join(split)}, which blocks divide between them, so "
                     "each block would add up only its own households"
                 )
-    reasons: dict[int, str] = {}
-    for k, (pkg, i) in enumerate(order):
-        step = pkg.steps[i]
-        why = step.meets(decl, partitioned)
-        if why:
-            reasons[k] = why
+    meets = {k: m for k, (pkg, i) in enumerate(order) if (m := pkg.steps[i].meets(decl, partitioned)).why}
+    summed = {k for k, m in meets.items() if m.summed}
+    reasons = {k: m.why for k, m in meets.items()}
     last = max(reasons, default=-1)
     lead = _leading(run, order, touched, partitioned)  # steps before any that touches a household table
     if lead > last + 1:
@@ -214,7 +212,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
     for k, (pkg, i) in enumerate(order):
         step = pkg.steps[i]
         plan.steps.append(
-            Planned(pkg.name, i, step.label, SHARED if k <= last else BLOCKS, reasons.get(k, ""), position=k)
+            Planned(pkg.name, i, step.label, SHARED if k <= last else BLOCKS, reasons.get(k, ""), k, k in summed)
         )
     # steps in blocks: what a block cannot do
     where = {id(pkg.steps[i]): s for (pkg, i), s in zip(order, plan.steps)}
@@ -264,20 +262,17 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
     return plan
 
 
-MEETS_SUMMED = ("shadow pricing",)  # where households meet, the reasons a team of processes can add up
-
-
 def _shared_alone(project: Project, plan: Plan, order, partitioned: frozenset[str]) -> str:
     """Why the shared phase cannot run on several processes ('' when it can). Each process holds a keyed share of the households
     and they add up zone counts where households meet; what a process cannot do for the others it refuses here."""
     # in a loop, what runs before it runs once in one process, and the shared phase of each pass is the loop's steps in it
     steps = plan.steps_in(SHARED, "in") if plan.loop is not None else plan.in_phase(SHARED)
     together = [(order[s.position], s) for s in steps]
-    if not any(s.why in MEETS_SUMMED for _, s in together):
+    if not any(s.summed for _, s in together):
         return "no step in it has households meet where processes could add them up"
     for (pkg, i), planned in together:
         step = pkg.steps[i]
-        if planned.why and planned.why not in (*MEETS_SUMMED, ZONES_ONLY, BEFORE_LOOP):
+        if planned.why and not planned.summed and planned.why not in (ZONES_ONLY, BEFORE_LOOP):
             return f"{planned} has households meet ({planned.why}), which processes do not add up yet"
         why = step.alone(project, partitioned)
         if why:

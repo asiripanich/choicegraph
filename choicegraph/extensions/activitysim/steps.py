@@ -145,6 +145,7 @@ STEPS = {
         lambda options: ["vehicles.auto_operating_cost"],
         "scale what a mile costs in each vehicle to the mean the skims assume",
         meets=lambda options: "a mean of all vehicles",
+        summed=True,
     ),
     "school_escort_participants": ExtensionStep(
         escorting.participants,
