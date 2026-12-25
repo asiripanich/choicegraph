@@ -146,7 +146,8 @@ def stored(decl: Declarations, names: Names) -> Names:
 
 def loops(decl: Declarations) -> list[str]:
     """The derived columns that are worked out from themselves, through other derived columns, link paths or the rows
-    they count or sum: a line for each such round."""
+    they count or sum: a line for each such round, though of rounds that share a column it may name only the first it
+    finds."""
     out: list[str] = []
     done: Names = set()
 
