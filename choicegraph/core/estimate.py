@@ -953,7 +953,7 @@ def _shown(r: dict) -> str:
 
 def _check_unmoved(project: Project, cells: pl.DataFrame, said: str) -> None:
     for r, value in _values(project, cells):
-        if value is None or abs(value - r["before"]) > 1e-9 * max(1.0, abs(r["before"])):
+        if value is None or not math.isclose(value, r["before"], rel_tol=1e-9):
             raise SpecError(
                 f"{said}: {_shown(r)} is {'gone' if value is None else format(value, 'g')} now, not the "
                 f"{r['before']:g} the fit started from; fit again"
@@ -961,10 +961,9 @@ def _check_unmoved(project: Project, cells: pl.DataFrame, said: str) -> None:
 
 
 def _check_there(project: Project, cells: pl.DataFrame, said: str) -> None:
-    """The project gives each cell the value it was fitted to. A row for several keys was written as one for each."""
+    """The project gives each cell the value it was fitted to."""
     for r, value in _values(project, cells):
-        several = "|" in r["index"]
-        if not several and (value is None or abs(value - r["after"]) > 1e-8 * max(1.0, abs(r["after"]))):
+        if value is None or not math.isclose(value, r["after"], rel_tol=1e-8):
             raise SpecError(f"{said}: {_shown(r)} did not take its new value; nothing was changed")
 
 

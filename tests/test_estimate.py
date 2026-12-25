@@ -114,6 +114,31 @@ def test_an_estimation_from_the_file_to_the_project(city, capsys):
     assert "accepted already" in capsys.readouterr().err
 
 
+def test_a_row_of_several_keys_or_of_a_lone_star_stays_one_coefficient(city, capsys):
+    """Through the scenario, the accept and the next fit."""
+    text = (city / CSV).read_text()
+    for old, new in {
+        "mu,auto,0.7": "mu,auto | pt,0.6",
+        "mu,pt,0.6,,,,,,,,nest scale\n": "",
+        "b_pass,,": "b_pass,*,",
+    }.items():
+        assert old in text
+        text = text.replace(old, new)
+    (city / CSV).write_text(text)
+    spec = (city / SPEC).read_text()
+    (city / SPEC).write_text(spec.replace("p.b_pass *", "p.b_pass[income_group, chooser.period] *"))
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: [mu, 'b_pass[*/*]']}, group: each}]\n")
+    assert main(["estimate", "modes", str(city)]) == 0
+    first = table(city)
+    assert first["coefficient"].to_list() == ["mu[auto | pt]", "b_pass[*]"] and set(first["status"]) == {"fitted"}
+    assert main(["lint", str(city), "--scenario", "modes_estimated"]) == 0, capsys.readouterr()
+    assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
+    assert main(["estimate", "modes", str(city)]) == 0
+    again = table(city)
+    assert again["coefficient"].to_list() == first["coefficient"].to_list()
+    np.testing.assert_allclose(again["value"], first["value"], rtol=1e-4)
+
+
 def test_accept_refuses_what_is_no_longer_true(city, capsys):
     ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
     assert main(["estimate", "modes", str(city)]) == 0

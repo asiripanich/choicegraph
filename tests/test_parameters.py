@@ -62,6 +62,33 @@ def test_shifts_add_and_ties_set_and_a_shift_at_0_changes_nothing():
         parameters.rows(found, [0.5])  # a value for every group
 
 
+def test_rows_are_written_with_the_index_of_the_file_and_the_digits_of_a_small_value():
+    table = pl.DataFrame(
+        {
+            "name": ["asc", "b_len", "b_far"],
+            "index": ["low|mid", "*", ""],
+            "value": [0.1, 0.2, 1e-12],
+            "alt": ["bus", "", ""],
+        }
+    )
+    every = parameters.parse([{"rows": {"m": ["asc", "b_len", "b_far"]}, "group": "each"}], "here")
+    found, _ = parameters.groups(every, {"m": table})
+    got = parameters.rows(found, [1 / 3, 0.5, 3.21e-12], add=False)["m"]
+    assert got.rows() == [("asc", "low|mid/bus", 0.3333333333), ("b_len", "*", 0.5), ("b_far", "", 3.21e-12)]
+
+
+def test_the_row_of_a_lone_star_is_picked_by_stars_for_all_its_keys():
+    """asc[*/*/bus] for asc read by purpose, period and alternative, whose rows are asc,* and asc,work/*."""
+    rows = [("asc", "*", 0.1, "bus"), ("asc", "work/*", 0.2, "bus"), ("b", "*", 0.3, ""), ("b", "work/am", 0.4, "")]
+    cells = parameters.Cells("m", pl.DataFrame(rows, schema=["name", "index", "value", "alt"], orient="row"))
+
+    def picked(text: str) -> list[float]:
+        return [c.value for c in cells.pick(parameters.Pattern(text), "here")]
+
+    assert picked("asc[*/*/bus]") == [0.1, 0.2] and picked("asc[work/*/bus]") == [0.2]
+    assert picked("b[*/*]") == [0.3, 0.4] and picked("b[*]") == [0.3] and picked("b[work/*]") == [0.4]
+
+
 def test_bounds_and_keep_sign_cut_how_far_a_number_may_move():
     # train's cells are 0.1 and -0.2, bike's -2.5 and -3.0
     found, _ = _groups({**ASC, "move": [-2, 2], "bounds": [-3.5, 0.5]})

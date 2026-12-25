@@ -35,13 +35,14 @@ from dataclasses import dataclass, field
 import numpy as np
 import polars as pl
 
-from ..engine import ALT_COLUMN, KEY_SEP, index_patterns
+from ..engine import ALT_COLUMN, ANY, KEY_SEP
 from ..spec import SpecError
 
 PARAMETER_KEYS = ("rows", "group", "move", "bounds", "keep_sign", "name")
 GROUP = ("name", "index", "alt")  # group: one number for each value of these; `one` for none, `each` for all three
 MOVE = (-5.0, 5.0)  # of a number, unless the entry says another
-DECIMALS = 6  # of a number, as it is written
+DECIMALS = 6  # of a shift, as it is written
+DIGITS = 10  # of a tie, as it is written: a coefficient of a large variable is far below any fixed number of decimals
 UNAVAILABLE = 999.0  # a cell at or beyond -999 or 999 switches an alternative off: it is never picked up
 _PATTERN = re.compile(r"^\s*([^\[\]\s]+)\s*(?:\[(.*)\])?\s*$")
 
@@ -254,6 +255,9 @@ def _matches(pattern: Pattern, cell: Cell) -> bool:
         return True
     keys = [k for k in cell.index.split(KEY_SEP) if k] + ([cell.alt] if cell.alt else [])
     parts = [p.strip() for p in m[2].split(KEY_SEP)] if m[2].strip() else []
+    alt = parts[-1:] if cell.alt else []
+    if cell.index == ANY and set(parts[: len(parts) - len(alt)]) == {ANY}:
+        parts = [ANY, *alt]  # its row is for any index, however many keys the spec reads
     return len(parts) == len(keys) and all(_fits(p, k) for p, k in zip(parts, keys))
 
 
@@ -451,15 +455,15 @@ def rows(found: list[Group], values, *, add: bool = True, every: bool = False) -
     """The coefficient rows the groups change at these values, for each model: name, index and value, as a scenario's
     or `coefficients:`'s CSV has them (the alternative is the index's last key). add: the number is added to each
     cell (a shift, calibration); with add=False it is the value every cell of its group takes (a tie, estimation).
+    A row keeps the index the file has, `work|school` or a lone `*` too, so that it stays one cell.
     With add, a shift at 0 changes nothing and is left out, unless every: is set."""
     out: dict[str, list[tuple[str, str, float]]] = {}
     for group, value in zip(found, np.asarray(values, float), strict=True):
         if add and round(float(value), DECIMALS) == 0 and not every:
             continue
         for cell in group.cells:
-            after = moved(cell, value) if add else round(float(value), DECIMALS + 4)
-            for keys in index_patterns(cell.index):
-                index = KEY_SEP.join([*keys, *([cell.alt] if cell.alt else [])])
-                out.setdefault(cell.model, []).append((cell.name, index, after))
+            after = moved(cell, value) if add else float(f"{value:.{DIGITS}g}")
+            index = KEY_SEP.join(k for k in (cell.index, cell.alt) if k)
+            out.setdefault(cell.model, []).append((cell.name, index, after))
     schema = {"name": pl.String, "index": pl.String, "value": pl.Float64}
     return {model: pl.DataFrame(lines, schema=schema, orient="row") for model, lines in out.items()}
