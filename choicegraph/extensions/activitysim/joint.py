@@ -59,6 +59,7 @@ from choicegraph.extend import (
     check_bind,
     combine,
     compile_model,
+    key_texts,
     load_spec,
     logsumexp,
     named_file,
@@ -362,7 +363,7 @@ class BoundJoint:
 
         if typed:
             assert sp.member_type is not None  # parse_joint_spec checked it
-            types = self.modelled[sp.member_type].gather(c["rows"].ravel()).cast(pl.String)
+            types = key_texts(self.modelled[sp.member_type].gather(c["rows"].ravel()))
             if types.null_count():
                 raise DataError(f"{sp.name}: {types.null_count()} members have no {sp.member_type}")
             # a type is its place among those the rules name, or after them; a set of types, in order, is one number

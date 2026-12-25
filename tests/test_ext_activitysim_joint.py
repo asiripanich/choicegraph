@@ -45,6 +45,16 @@ def test_interaction_rules_by_member_type_and_all_members():
     assert d4[l4.index("MMMM")] == 0
 
 
+@pytest.mark.parametrize("types", [[1, 2], [1.0, 2.0]])
+@pytest.mark.parametrize("dtype", [pl.Int64, pl.Float64, pl.String])
+def test_a_rule_finds_its_types_however_the_column_holds_them(dtype, types):
+    sp = joint(interactions=[{"alt": "H", "types": types, "coef": "c12"}], coefficients=None)
+    model = compile_joint(sp, member_model(), coefficients=coefs(c12=0.8))
+    u = model.bind(ctx(), MEMBERS.with_columns(pl.col("ptype").cast(dtype))).utilities(2)[0]
+    base = compile_joint(joint(), member_model()).bind(ctx(), MEMBERS).utilities(2)[0]
+    assert (u - base).max() == pytest.approx(0.8)
+
+
 def test_unavailable_rule_and_min_group():
     sp = joint(interactions=[{"alt": "M", "types": [3], "coef": "no"}], interactions_min_group=3)
     b = compile_joint(sp, member_model(), coefficients=coefs(no=-999)).bind(ctx(), MEMBERS)

@@ -163,6 +163,14 @@ def test_each_household_takes_the_mean_over_the_made_up_persons_of_its_zone(tmp_
     assert not cg.log.frame.height  # nothing was chosen or logged
 
 
+@pytest.mark.parametrize("cars", ["1", "1.0"])
+def test_where_finds_a_code_in_a_column_of_floats(tmp_path, cars):
+    floats = "household_id,income,cars\n1,1,0.0\n2,2,0.0\n3,1,1.0\n"
+    step = STEP.replace("{{cars: 1}}", f"{{{{cars: {cars}}}}}")
+    _, hh = run_step(tmp_path, step=step, templates={**TEMPLATES, "households": floats})
+    assert hh["other_access"].to_list() == [None, pytest.approx(shop()[1]), None, None]
+
+
 def test_origins_skip_zones_without_weight_and_the_rest_take_the_nearest(tmp_path):
     _, hh = run_step(tmp_path, pop=(0, 0, 5))  # only zone 13 is an origin
     w1, w2 = work(1), work(2)

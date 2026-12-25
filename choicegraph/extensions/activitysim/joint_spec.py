@@ -51,7 +51,18 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import BOOL, INT, STR, SpecError, apply_numpy, described, named_file, obj, read_spec_yaml
+from choicegraph.extend import (
+    BOOL,
+    INT,
+    STR,
+    SpecError,
+    apply_numpy,
+    described,
+    key_text,
+    named_file,
+    obj,
+    read_spec_yaml,
+)
 
 TYPE = "activitysim.joint"
 
@@ -235,7 +246,7 @@ def parse_joint_spec(raw: dict) -> JointSpec:
                 raise SpecError(f"{w}: give types or all_members, not both")
             rules.append(Interaction(alt, None, int(r["all_members"]), coef))
             continue
-        types = tuple(sorted(str(t) for t in r["types"]))
+        types = tuple(sorted(map(key_text, r["types"])))
         if not 1 <= len(types) <= maxcard:
             raise SpecError(f"{w}: an interaction has 1 to max_cardinality ({maxcard}) members, got {len(types)}")
         rules.append(Interaction(alt, types, len(types), coef))
