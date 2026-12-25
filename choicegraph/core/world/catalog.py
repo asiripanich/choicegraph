@@ -162,13 +162,14 @@ class SkimSource:
 
     def describe(self) -> tuple[str, str | None]:
         """(store, digest) for the choice log; in-memory skims have no digest. The digest of skims read times a number
-        ends with the numbers, as they are not those of the store."""
+        ends with the numbers, as they are not those of the store. A store that is there is not opened for it."""
         if self.store is None:
             return "in memory", None
-        if self.digest is None:
+        if self.digest is None or self.skims is None:  # until it is open, another store may take its place
             from ...skimstore import store_digest
 
-            self.open()
+            if not self.built():
+                self.open()
             self.digest = store_digest(self.store)
             if self.small_zones is not None:
                 self.digest += "+" + store_digest(self.small_zones)

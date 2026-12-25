@@ -161,27 +161,31 @@ def held(meanings: Meanings, columns: Columns, arrays: Arrays, table: str, name:
     """What the column holds in the rows the mask keeps: {values: [{value, label, rows}]} for text, the most common first, and for
     numbers, in their order; {low, high}, the least and the largest, for more than MOST different numbers. Where each of
     those stands for something (the rows of a file of alternatives), they are listed like text. No values: the mask keeps
-    no row that has one."""
+    no row that has one. empty: how many rows it keeps that have none, which only isnull(column) asks for."""
     column = columns.of(table, name)
     if column is None:
-        raise SpecError(f"{table} has no column {name!r}")
+        raise SpecError(columns.none(table, name))
     if column.values is None:
         return _ends(columns, column, mask, columns.height(table))
     asked = counting.Asked(arrays.get(column.array), len(column.values))
     rows = pl.DataFrame({"value": column.values, "rows": counting.counted([asked], mask)[0].rows})
-    counts = rows.filter(pl.col("rows") > 0, pl.col("value").is_not_null())
-    if counts["value"].dtype.is_float():
-        counts = counts.filter(pl.col("value").is_not_nan())
+    counts = rows.filter(pl.col("rows") > 0, ~_empty(column.values))
+    empty = int(rows["rows"].sum()) - int(counts["rows"].sum())
     counts = counts.group_by("value").agg(pl.col("rows").sum())
     text, few = meanings.of(table, name), column.values.n_unique() <= MOST
     if column.values.dtype.is_numeric() and (few or not text):
         if counts.height and not few:
-            return {"low": counts["value"].min(), "high": counts["value"].max()}
+            return {"low": counts["value"].min(), "high": counts["value"].max(), "empty": empty}
         counts = counts.sort("value")
     else:
         counts = counts.sort("rows", "value", descending=[True, False])
     said = [{"value": v, "label": text.get(v, str(v)), "rows": n} for v, n in counts.head(MANY).iter_rows()]
-    return {"values": said, "more": max(counts.height - MANY, 0)}
+    return {"values": said, "more": max(counts.height - MANY, 0), "empty": empty}
+
+
+def _empty(some: pl.Series) -> pl.Series:
+    """Which are no value, as isnull(column) says it."""
+    return some.is_null() | some.is_nan() if some.dtype.is_float() else some.is_null()
 
 
 def _ends(columns: Columns, column: Column, mask: np.ndarray | None, n: int) -> dict:
@@ -190,9 +194,10 @@ def _ends(columns: Columns, column: Column, mask: np.ndarray | None, n: int) -> 
     def block(first: int, last: int) -> tuple:
         some = columns.some(column, first, last)
         some = some if mask is None else some.filter(pl.Series(mask[first:last]))
-        some = some.drop_nulls().drop_nans() if some.dtype.is_float() else some.drop_nulls()
-        return some.min(), some.max()
+        there = some.filter(~_empty(some))
+        return there.min(), there.max(), len(some) - len(there)
 
     ends = counting.in_blocks(block, n)
     lows, highs = ([end[k] for end in ends if end[k] is not None] for k in (0, 1))
-    return {"low": min(lows), "high": max(highs)} if lows else {"values": [], "more": 0}
+    empty = sum(end[2] for end in ends)
+    return {"low": min(lows), "high": max(highs), "empty": empty} if lows else {"values": [], "more": 0, "empty": empty}

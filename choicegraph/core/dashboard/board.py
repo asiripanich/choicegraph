@@ -38,6 +38,7 @@ import polars as pl
 from ...errors import DataError, SpecError
 from ..packages.decl import Declarations
 from ..panels import kept
+from ..panels.arrays import Gone
 from ..panels.index import Index, Table
 from ..panels.levels import Level, above, levels
 from ..panels.panels import Panel, Panels, panels
@@ -85,6 +86,13 @@ class _Seen:
     folder: Path
     tree: dict[str, Level]
     rows: Counts = field(default_factory=dict)  # {}: not known, of a run that keeps no tables
+    no_skims: str = ""  # why panels that read skims are missing (Index.no_skims): asked again, they may be there
+
+    @property
+    def note(self) -> str:
+        """What to know of its tables."""
+        names = [n for n, why in self.panels.left_out.items() if why == self.no_skims]
+        return f"no {', '.join(names)}: {self.no_skims}" if names else ""
 
 
 @dataclass
@@ -186,9 +194,15 @@ class Board:
         top = own[str(ours[0].folder)]
         if not top.rows:
             warned[base] = ["it keeps no tables (save: {state: false}), so the rows of each table are not known"]
+        elif asked:
+            with self._lock:
+                if meant := self._ask(ours[0], lambda index: index.notes(asked)):
+                    warned[base] = meant
+        if top.note:
+            warned.setdefault(base, []).append(top.note)
         columns, sides = self._columns(beside, own, asked, without)
         shown, left_out, unlike = _panels(base, list(own.values()), sides)
-        for name, note in dict.fromkeys([*((s.run, s.note) for s in sides if s.note), *unlike.items()]):
+        for name, note in dict.fromkeys([*((s.run, s.note) for s in sides if s.note), *unlike]):
             warned.setdefault(name, []).append(note)
 
         try:
@@ -218,27 +232,31 @@ class Board:
 
     def columns(self, run: str, table: str) -> list[dict]:
         """What a filter on this table can be on, as the run has it: `Index.columns`."""
-        with self._lock:
-            return self._reached(run, table).columns(table)
+        return self._of_table(run, table, lambda index: index.columns(table))
 
     def values(self, run: str, table: str, column: str, filters: Mapping[str, str] | None = None) -> dict:
         """What the column holds in the rows the filters keep: `Index.values`."""
-        with self._lock:
-            index = self._reached(run, table)
-            return index.values(table, column, index.masks(dict(filters or {})))
+        return self._of_table(run, table, lambda i: i.values(table, column, i.masks(dict(filters or {}))))
 
     def rows(self, run: str, table: str, filters: Mapping[str, str] | None = None) -> tuple[int, int]:
         """How many rows of the table the filters keep in the run, and how many it has."""
-        with self._lock:
-            index = self._reached(run, table)
-            return index.rows(index.masks(dict(filters or {})))[table]
+        return self._of_table(run, table, lambda i: i.rows(i.masks(dict(filters or {})))[table])
 
-    def _reached(self, run: str, table: str) -> Index:
-        """The run (of several seeds, the first), for a question about a table that filters reach."""
-        index = self._index(self._run(run).first)
-        if table not in index.tree:
-            raise SpecError(f"no filter reaches {table!r}: it belongs to no household; try {', '.join(index.tree)}")
-        return index
+    def notes(self, run: str, filters: Mapping[str, str]) -> list[str]:
+        """What a person may not have meant in filters that can be read, as the run has it: `Index.notes`."""
+        with self._lock:
+            return self._ask(self._run(run).first, lambda index: index.notes(filters))
+
+    def _of_table(self, run: str, table: str, question: Callable[[Index], T]) -> T:
+        """What the run (of several seeds, the first) answers about a table that filters reach."""
+
+        def ask(index: Index) -> T:
+            if table not in index.tree:
+                raise SpecError(f"no filter reaches {table!r}: it belongs to no household; try {', '.join(index.tree)}")
+            return question(index)
+
+        with self._lock:
+            return self._ask(self._run(run).first, ask)
 
     # ---------------------------------------------------------------- which runs, and whether they can stand together
     def _run(self, name: str) -> Run:
@@ -356,9 +374,17 @@ class Board:
         return list(dict.fromkeys(out))
 
     # ---------------------------------------------------------------- what the runs say
-    def _index(self, run: Results) -> Index:
-        """The run, open. A run that was made again since is another run."""
-        return _keep(self._open, _key(run), OPEN, lambda: opened(run.folder))
+    def _ask(self, run: Results, question: Callable[[Index], T]) -> T:
+        """What the open run answers. A run that was made again since is another run; one whose index lost its files, or that
+        can have more than when it was opened, is opened again."""
+        key = _key(run)
+        if key in self._open and self._open[key].outdated:
+            del self._open[key]
+        try:
+            return question(_keep(self._open, key, OPEN, lambda: opened(run.folder)))
+        except Gone:
+            self._open.pop(key, None)
+            return question(_keep(self._open, key, OPEN, lambda: opened(run.folder)))
 
     def _see(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
         """The run's tables under the filters."""
@@ -378,14 +404,21 @@ class Board:
             return found
 
         with self._lock:
-            return _keep(self._seen, key, KEPT, look)
+            found = _keep(self._seen, key, KEPT, look)
+            if found.no_skims:
+                self._seen.pop(key, None)
+            return found
 
     def _look(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
         if _stateless(run):
             return self._look_kept(run, asked, without)
-        index = self._index(run)
-        masks = index.masks(asked, without)
-        return _Seen(index.shown, index.decl, index.tables(masks), run.folder, index.tree, index.rows(masks))
+
+        def seen(index: Index) -> _Seen:
+            masks = index.masks(asked, without)
+            tables, rows = index.tables(masks), index.rows(masks)
+            return _Seen(index.shown, index.decl, tables, run.folder, index.tree, rows, no_skims=index.no_skims)
+
+        return self._ask(run, seen)
 
     def _look_kept(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
         """What a run that keeps no tables worked out as it ended."""
@@ -428,7 +461,8 @@ class Board:
                 seen = [(own[str(a.folder)], self._see(r, asked, without)) for a, r in b.pairs]
                 columns.append({"name": name, **said, "n": len(b.pairs)})
                 tables, rows = [(a.tables, r.tables) for a, r in seen], [(a.rows, r.rows) for a, r in seen]
-                sides.append(_Side(name, name, seen[0][1].panels, seen[0][1].decl, tables, rows))
+                one = seen[0][1]
+                sides.append(_Side(name, name, one.panels, one.decl, tables, rows, note=one.note))
                 continue
             shown, decl = _declared(b.run.first)
             found = self._sides(b.run, asked)
@@ -464,9 +498,11 @@ class _Side:
         return bool(self.rows) and all(table in rows for pair in self.rows for rows in pair)
 
 
-def _panels(called: str, own: list[_Seen], sides: list[_Side]) -> tuple[list[Shown], dict[str, str], dict[str, str]]:
-    """The panels of the base and of the runs beside it, the models first; model or summary -> why it has none; and run ->
-    what to say of its panels that count something else than the base's of the same name."""
+def _panels(
+    called: str, own: list[_Seen], sides: list[_Side]
+) -> tuple[list[Shown], dict[str, str], list[tuple[str, str]]]:
+    """The panels of the base and of the runs beside it, the models first; model or summary -> why it has none; and (run,
+    what to say of it) of its panels that count something else than the base's of the same name, or that it lacks."""
     top = own[0]
     left_out = dict(top.panels.left_out)
     found: dict[str, tuple[Panel, Declarations]] = {n: (p, top.decl) for n, p in top.panels.shown.items()}
@@ -476,16 +512,19 @@ def _panels(called: str, own: list[_Seen], sides: list[_Side]) -> tuple[list[Sho
             found.setdefault(name, (panel, side.decl))
     shown: list[Shown] = []
     unlike: dict[str, list[str]] = {}
+    lacks: dict[tuple[str, str], list[str]] = {}  # (run, why) -> the panels it has not, though others do
     for name, (panel, decl) in sorted(found.items(), key=lambda f: f[1][0].step is None):
         every = [seen.tables.get(name) for seen in own]
         every += [tables.get(name) for side in sides for pair in side.pairs for tables in pair]
         narrowed = any(t is not None and t.narrowed for t in every)
         base = [t for seen in own if (t := usable(seen.tables.get(name), narrowed)) is not None]
         columns = []
+        gone = {} if base else {called: _why(name, [seen.tables for seen in own])}
         for side in sides:
             theirs = side.panels.shown.get(name)
             pairs = [(usable(a.get(name), narrowed), usable(b.get(name), narrowed)) for a, b in side.pairs]
             if theirs is None or all(b is None for _, b in pairs):
+                gone[side.run] = _why(name, [b for _, b in side.pairs])
                 continue
             same = _same_columns([*base, *(t for pair in pairs for t in pair if t is not None)])
             if same and alike(panel, theirs):
@@ -495,17 +534,28 @@ def _panels(called: str, own: list[_Seen], sides: list[_Side]) -> tuple[list[Sho
                 unlike[side.run].append(name)
         tables = base or [b for c in columns for _, b in c.pairs if b is not None]
         if not tables:
-            left_out.setdefault(name, "it can't be worked out for the rows that the filters keep")
+            none = "it can't be worked out for the rows that the filters keep"
+            left_out.setdefault(name, next(filter(None, gone.values()), none))
             continue
         left_out.pop(name, None)
+        for run, why in gone.items():
+            if why:
+                lacks.setdefault((run, why), []).append(name)
         whole = written(top.folder, panel) if panel.summary.kind == "python" else None
         shown.append(Shown(panel, decl, keys_for(panel, tables, whole), base, columns))
-    notes = {}
+    notes = [(run, f"no {', '.join(names)}: {why}") for (run, why), names in lacks.items()]
     for run, names in unlike.items():
         if names:
             them = "it is" if len(names) == 1 else "they are"
-            notes[run] = f"it works out {', '.join(names)} in another way than {called}, so {them} not beside it"
+            notes.append(
+                (run, f"it works out {', '.join(names)} in another way than {called}, so {them} not beside it")
+            )
     return shown, left_out, notes
+
+
+def _why(name: str, tables: Sequence[Mapping[str, Table]]) -> str:
+    """Why a run has no table of this panel for the rows that the filters keep, when it says so."""
+    return next((t[name].why for t in tables if name in t and t[name].why), "")
 
 
 def _rows(shown: list[Shown], top: _Seen, asked: Mapping[str, str], left_out: dict[str, str]) -> dict[str, dict]:

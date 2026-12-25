@@ -11,6 +11,7 @@ those files alone, and of the run's tables only a column that no filter has name
 
 from __future__ import annotations
 
+import ast
 import dataclasses
 import hashlib
 import json
@@ -19,16 +20,18 @@ from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import polars as pl
 
+from ..._near import near
 from ...data import Skims
 from ...errors import DataError, SpecError
 from ...narrow import WEIGHT
 from ..packages.decl import HOUSEHOLDS
-from ..packages.depends import to_load
+from ..packages.depends import read_by, stored, to_load
+from ..settings.segments import compared_with, filter_tree
 from ..tables import expr as cexpr
 from ..tables.summaries import compute, merged
 from ..world.layout import Layout
@@ -45,6 +48,9 @@ if TYPE_CHECKING:
 
 HELD = 24  # filters whose answers are kept: as bits, a byte for eight rows
 ASKED = 48  # questions whose tables are kept
+LONG = 200  # the letters of a filter that a message about it repeats
+LOOKED = 20  # the values that a filter names for a column that are looked up in the run, for a note
+SAID = 3  # of those that no row has
 _CANNOT = (DataError, SpecError, pl.exceptions.PolarsError)  # why a run has no table for a panel
 
 
@@ -61,6 +67,7 @@ class Table:
     frame: pl.DataFrame  # as core.tables.summaries.compute makes it
     rows: int | None = None  # how many rows it counts, whatever their weight; None for a Python summary
     narrowed: bool = True  # False: the filters do not reach it, so it is that of everyone
+    why: str = ""  # why there is none for the rows that the filters keep; the frame is empty then
 
 
 @dataclass
@@ -75,6 +82,7 @@ class _Made:
     weights: dict[str, str] = field(default_factory=dict)  # table -> the weight of each row, where they differ
     hangs: dict[str, dict[str, str]] = field(default_factory=dict)  # level -> parent, row and other of its Hung
     offered: dict[str, list[dict]] = field(default_factory=dict)  # level -> what its filters can be on, once asked for
+    no_skims: str = ""  # why the panels that read skims are left out, where some are and that is why
 
 
 class Index:
@@ -88,6 +96,7 @@ class Index:
         self._asked_for = shown or panels(self.decl, project.packages)
         self._folder: Path | None = None  # of a saved run, whose project then holds no table
         self._arrays: Arrays = InMemory()
+        self._read_skims: source.SkimsOfRun | None = None  # those of a saved run
         self._columns = Columns(self.decl, source.OfProject(project), self._arrays, self._skims)
         self._filters: OrderedDict[tuple[str, str], np.ndarray] = OrderedDict()  # the rows each kept, as bits
         self._answers: OrderedDict[tuple, dict[str, Table]] = OrderedDict()
@@ -96,7 +105,9 @@ class Index:
     def of_saved(cls, project: Project, folder: Path, meta: Mapping[str, Any]) -> Index:
         """Of the saved run in this folder, whose run.json is `meta` and whose project was loaded without its tables
         (core.dashboard.opened): read from the folder, and made there the first time."""
+        skims = source.SkimsOfRun.given_to(project, meta.get("state") or {})
         index = cls(project)
+        index._read_skims = skims
         index._take(folder, meta)
         return index
 
@@ -110,13 +121,13 @@ class Index:
         shown = [(name, p.package, repr(p.summary)) for name, p in self._asked_for.shown.items()]
         steps = [repr(s) for p in self.project.packages for s in self.decl.packages[p].steps]
         code = [Path(m.__file__ or "").read_text(encoding="utf-8") for m in (meaning, offered)]
+        for place in (folder, Path(__file__).parents[2]):  # a run that is copied elsewhere takes its index along
+            steps = [text.replace(str(place), "") for text in steps]
         of["panels"] = _digest([shown, steps, {t: repr(e.attrs) for t, e in self.decl.entities.items()}, code])
-        found = files.read(of)
         try:
-            if found is None:
+            if not self._there(files, of):
                 with files.alone():
-                    found = files.read(of)  # another process may have made it while this one waited
-                    if found is None:
+                    if not self._there(files, of):  # another process may have made it while this one waited
                         self._work_out()
                         saved.check()
                         loose = self._columns.loose()
@@ -125,8 +136,32 @@ class Index:
         except OSError:  # a folder that cannot be written, a full disk: it is in memory, for as long as this index is
             if "_made" not in self.__dict__:
                 self._work_out()
-        if found is not None:
-            self._made = _read(*found)
+            saved.check()
+
+    def _there(self, files: InFolder, of: Mapping[str, Any]) -> bool:
+        """Take what the folder holds of this run, unless it is to be made. One that was made without the run's skims
+        is made again when they are back."""
+        found = files.read(of)
+        if found is None:
+            return False
+        made = _read(*found)
+        if made.no_skims and made.no_skims != self._why_no_skims():
+            return False
+        self._made = made
+        return True
+
+    def _why_no_skims(self) -> str:
+        return "" if self._read_skims is None else self._read_skims.why_not()
+
+    @property
+    def no_skims(self) -> str:
+        """Why panels that read skims are left out, where they are for that: they can be back when the run is opened again."""
+        return self._made.no_skims
+
+    @property
+    def outdated(self) -> bool:
+        """Whether opening the run again gives more: the skims it was made without are back."""
+        return bool(self.no_skims) and self.no_skims != self._why_no_skims()
 
     def _digest(self) -> str:
         """What the run's columns depend on besides its tables: the formulas and links of the tables, the constants, and the
@@ -166,6 +201,8 @@ class Index:
         self.tables({})
         for table in self.tree:
             self.columns(table)
+        if self._read_skims is not None:
+            self._made.no_skims = self._read_skims.refused
 
     def _make_table(self, out: _Made, table: str, its: list[tuple[str, Panel]]) -> None:
         read, put, level = self._columns, self._arrays.put, self.tree.get(table)
@@ -209,6 +246,7 @@ class Index:
         project = self.project
         if self._folder is not None:
             project = type(project)._load(self._folder, only=to_load(self.decl, {t: s.wanted(t) for t in s.tables()}))
+            project.world.skim_catalog = self.project.world.skim_catalog
         return self._python(panel, self._of_everyone, project)
 
     def _python(self, panel: Panel, of: Callable[[Panel], pl.DataFrame], project: Project) -> pl.DataFrame:
@@ -234,7 +272,7 @@ class Index:
             there = ~np.isin(keys.to_numpy(), np.fromiter(without, np.int64, len(without)))
             own[HOUSEHOLDS] = there & own[HOUSEHOLDS] if HOUSEHOLDS in own else there
         out = Masks(narrow(self.tree, self._hung, own))
-        out.asked = (tuple(sorted((t, _spaced(text)) for t, text in filters.items())), frozenset(without))
+        out.asked = (tuple(sorted((t, cexpr.one_line(text)) for t, text in filters.items())), frozenset(without))
         return out
 
     def _hung(self, table: str) -> Hung:
@@ -244,7 +282,7 @@ class Index:
         """The rows of its own table that a filter keeps."""
         if table not in self.tree:
             raise SpecError(f"no filter reaches {table!r}: it belongs to no household; try {', '.join(self.tree)}")
-        at, n = (table, _spaced(text)), self._made.heights[table]
+        at, n = (table, cexpr.one_line(text)), self._made.heights[table]
         if at in self._filters:
             self._filters.move_to_end(at)
             return np.unpackbits(self._filters[at], count=n).view(bool)
@@ -255,8 +293,8 @@ class Index:
         return kept
 
     def _work_out_filter(self, table: str, text: str) -> np.ndarray:
-        where = f"{table}: {text}"
-        tree = cexpr.parse(text, table)
+        where = f"{table}: {text if len(text) <= LONG else text[:LONG] + '...'}"
+        tree = filter_tree(text, f"{table}:")
         if cexpr.aggregates(tree):
             raise SpecError(
                 f"{where}: a filter reads the columns of its own rows and those that links lead to, so it cannot count "
@@ -276,20 +314,62 @@ class Index:
 
     # ---------------------------------------------------------------- what a filter can be on
     def columns(self, table: str) -> list[dict]:
-        """The columns a filter on this table can be on (core.panels.offered)."""
+        """The columns a filter on this table can be on (core.panels.offered), and `cannot`: why it can't be on this one now."""
         if table not in self._made.offered:
             writers, zones = offered.writers_of(self.decl, self.project.graph.touched), str(self.project.world.zones)
             for each in self.tree:
                 self._made.offered[each] = offered.of_table(
                     self._meanings, writers, self._asked_for, self._columns.source, each, zones
                 )
-        return [dict(c) for c in self._made.offered[table]]
+        why = self._why_no_skims()
+        return [
+            {**c, "cannot": why if why and self._wants_skims(table, c["name"]) else ""}
+            for c in self._made.offered[table]
+        ]
+
+    def _wants_skims(self, table: str, name: str) -> bool:
+        """Whether the column can only be had by reading skims: it is not among those that were worked out."""
+        read = stored(self.decl, read_by(self.decl, table, cexpr.parse(name)))
+        return any(where == "skims" for where, _ in read) and not self._columns.has(table, name)
 
     def values(self, table: str, column: str, masks: Mapping[str, np.ndarray | None]) -> dict:
         """What the column holds in the rows the masks keep (core.panels.offered)."""
         found = offered.held(self._meanings, self._columns, self._arrays, table, column, masks.get(table))
         self._columns.rest()
         return found
+
+    def notes(self, filters: Mapping[str, str]) -> list[str]:
+        """What a person may not have meant in filters that can be read: a value that no row of the table has, and that
+        entities.yaml does not list as a code of the column."""
+        out = []
+        for table, text in filters.items():
+            named: dict[str, list[object]] = {}
+            for path, value in dict.fromkeys(compared_with(filter_tree(text, f"{table}:"))):
+                named.setdefault(path, []).append(value)
+            for path, values in named.items():
+                of = cexpr.parse(path)
+                if cexpr.constants_read(of):
+                    continue
+                codes = self.decl.codes_of(*meaning.way(self.decl, table, path)[-1])
+                looked = [v for v in values if v not in codes][:LOOKED]
+                gone = [v for v in looked if not self._has(table, of, v)]
+                out += [f"no {table} have {path} {v!r}{self._instead(table, path, v)}" for v in gone[:SAID]]
+                if len(gone) > SAID:
+                    out.append(f"no {table} have some more of the values that {path} is compared with")
+        self._columns.rest()
+        return out
+
+    def _has(self, table: str, column: ast.AST, value: object) -> bool:
+        is_it = ast.Compare(cast(ast.expr, column), [ast.Eq()], [ast.Constant(cast(Any, value))])
+        return bool(self._columns.kept(table, is_it, f"{table}: {ast.unparse(column)}").any())
+
+    def _instead(self, table: str, path: str, value: object) -> str:
+        """What may be meant by a value that the column does not hold."""
+        held = self.values(table, path, {})
+        have = [v["value"] for v in held.get("values", ()) if isinstance(v["value"], str)]
+        found = near(value, have) if isinstance(value, str) else ""
+        none = f"; {held['empty']:,} have no value there, which isnull({path}) asks for" if held["empty"] else ""
+        return found or none
 
     # ---------------------------------------------------------------- tables
     def tables(self, masks: Mapping[str, np.ndarray | None]) -> dict[str, Table]:
@@ -326,12 +406,12 @@ class Index:
         def one(other: Panel) -> pl.DataFrame:
             return under[other.name].frame if other.name in under else self._python(other, one, self.project)
 
-        if self.reached(panel):
-            try:
-                return Table(one(panel))
-            except Exception:  # code that cannot do with so few rows, or none
-                pass
-        return Table(self._of_everyone(panel), narrowed=False)
+        if not self.reached(panel):
+            return Table(self._of_everyone(panel), narrowed=False)
+        try:
+            return Table(one(panel))
+        except Exception as exc:  # code that cannot do with so few rows, or none
+            return none_of(exc)
 
     def partial(self, masks: Mapping[str, np.ndarray | None]) -> dict[str, Table]:
         """What a block of households adds to each panel that is not Python: `core.tables.summaries.partial` of the rows the masks
@@ -383,7 +463,7 @@ class Index:
 def _said(made: _Made) -> dict[str, Any]:
     """All of it but the tables, as plain values."""
     codes = {name: [c.codes, c.values] for name, c in made.panels.items()}
-    plain = ("left_out", "counts", "heights", "weights", "hangs", "offered")
+    plain = ("left_out", "counts", "heights", "weights", "hangs", "offered", "no_skims")
     return {"panels": codes, **{name: getattr(made, name) for name in plain}}
 
 
@@ -405,12 +485,13 @@ def _read(said: Mapping[str, Any], tables: Mapping[str, pl.DataFrame]) -> _Made:
     return _Made(codes, everyone, **rest)
 
 
+def none_of(exc: Exception) -> Table:
+    """What there is of a Python summary whose code stops when it is given the rows that filters keep."""
+    return Table(pl.DataFrame(), why=f"its Python code stops for the rows that the filters keep: {_line(exc)}")
+
+
 def _digest(said: object) -> str:
     return hashlib.sha256(json.dumps(said, sort_keys=True, default=str).encode()).hexdigest()
-
-
-def _spaced(text: str) -> str:
-    return " ".join(text.split())
 
 
 def _line(exc: Exception) -> str:

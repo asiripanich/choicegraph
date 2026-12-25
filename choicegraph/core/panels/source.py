@@ -7,16 +7,19 @@ asks for the second only where it has no quicker way.
 
 from __future__ import annotations
 
+import threading
+from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 import polars as pl
 
-from ...data import RowIndex
-from ...errors import SpecError
+from ...data import RowIndex, Skims
+from ...errors import DataError, SpecError
 from ..packages.depends import to_load
 from ..saved import runs
+from ..world.catalog import SkimCatalog, SkimSource
 from ..world.layout import Layout
 from .counting import in_blocks
 
@@ -156,6 +159,7 @@ class OfFolder:
     def worked_out(self, table: str, name: str) -> pl.Series | None:
         decl = self._project.declarations
         project = type(self._project)._load(self._run, only=to_load(decl, {table: {name}}), links=False)
+        project.world.skim_catalog = self._project.world.skim_catalog
         self.check()
         df = project._following(table, {name}, wide=False)
         return df[name] if name in df.columns else None
@@ -164,6 +168,70 @@ class OfFolder:
         file = self._file(self._layout.world / "link" / f"{link}.parquet")
         none = pl.DataFrame(schema={"source": pl.Int64, "target": pl.Int64})
         return none if file is None else self._read(file, "source", "target")
+
+
+class SkimsOfRun(Skims):
+    """The skims that a saved run read, for the formulas of its tables, which ask for their names and look values up. They
+    are opened when the first formula asks, as a run may be looked at where its skims are not. Skims that are not
+    the run's any more are never read: the one who asks gets an error that says so."""
+
+    def __init__(self, catalog: SkimCatalog, state: Mapping[str, Any]) -> None:
+        """catalog: the project's, as it is now. state: what run.json keeps of the run's (core.saved.state)."""
+        self._catalog, self._state = catalog, state
+        self._opened: Skims | None = None
+        self._lock = threading.Lock()  # the blocks of a table ask at once
+        self.refused = ""  # why something that asked for them did not get them
+
+    def why_not(self) -> str:
+        """Why they cannot be read, as the files are now; "" when they can."""
+        if self._opened is not None:
+            return ""
+        was, stores = self._state.get("skims"), self._catalog.stores()
+        try:
+            now = self._catalog.digest()
+        except OSError:  # half of the store went away
+            now = None
+        if now is None and stores:
+            return (
+                f"the skims that this run read are not there ({stores[0]}), so what reads them can't be worked out: put "
+                "them there, or run it again"
+            )
+        if was not in (None, now):  # None: skims held in memory, which the project makes again as it is loaded
+            return "the skims changed after this run, so what reads them can't be worked out: run it again"
+        wrote = [v["digest"] for v in self._state.get("skim_versions") or ()]
+        if wrote[-1:] != [v.digest for v in self._catalog.versions()][-1:]:
+            return (
+                "the skims that this run wrote are not all there, so what reads them can't be worked out: run it again"
+            )
+        return ""
+
+    def _read(self) -> Skims:
+        with self._lock:
+            if self._opened is None:
+                why, found = self.why_not(), None
+                if not why:
+                    found = self._catalog.current()
+                if found is None:
+                    self.refused = why or "no skims are loaded"
+                    raise DataError(self.refused)
+                self._opened = found
+            return self._opened
+
+    def names(self) -> set[str]:
+        return self._read().names()
+
+    def lookup(self, name: str, orig, dest, period) -> np.ndarray:
+        return self._read().lookup(name, orig, dest, period)
+
+    @classmethod
+    def given_to(cls, project: Project, state: Mapping[str, Any]) -> SkimsOfRun | None:
+        """Have the project of a saved run read its skims this way; None for one that has none."""
+        catalog = project.world.skim_catalog
+        if not catalog and not catalog.versions():
+            return None
+        skims, project.world.skim_catalog = cls(catalog, state), SkimCatalog()
+        project.world.skim_catalog.add(SkimSource(skims=skims))
+        return skims
 
 
 def rows_of(keys: pl.Series, ids: pl.Series) -> np.ndarray:

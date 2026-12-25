@@ -13,6 +13,7 @@ import pytest
 from choicegraph.core.dashboard import board as boards
 from choicegraph.core.dashboard.board import Board
 from choicegraph.core.dashboard.rows import MOST, Column, Shown, keys_for, made
+from choicegraph.core.panels.arrays import folder_of
 from choicegraph.core.panels.index import Table
 from choicegraph.core.panels.panels import Panel
 from choicegraph.core.tables.summaries import Summary
@@ -200,6 +201,34 @@ def test_a_run_that_is_replaced_or_vanishes_while_the_board_is_open(city):
     gone = board.view("base", ["short_walks"])
     assert gone["cannot"] == {"short_walks": "there is no saved run 'short_walks'"} and gone["columns"] == []
     assert "short_walks" not in [r["name"] for r in board.runs()]
+
+
+def test_an_index_that_is_deleted_or_cut_while_the_board_is_open_is_made_again(city):
+    board, folder = Board(city), folder_of(city / "runs" / "base")
+    first = board.view("base", ["short_walks"], LOW)
+    for spoil in (shutil.rmtree, lambda at: [array.write_bytes(b"") for array in at.glob("*.npy")]):
+        spoil(folder)
+        board._seen.clear()
+        assert board.view("base", ["short_walks"], LOW) == first
+        spoil(folder)
+        assert board.values("base", "persons", "age", LOW)["high"] and board.rows("base", "persons", LOW)[0]
+    assert board.columns("base", "tours")
+
+
+def test_a_filter_for_what_no_row_has_is_told_and_so_is_a_summary_that_stops(city):
+    board = Board(city)
+    wrong = {"tours": "mode == 'Walk'"}
+    assert board.notes("base", wrong) == ["no tours have mode 'Walk'; did you mean 'walk'?"]
+    assert board.view("base", ["short_walks"], wrong)["warned"] == {"base": board.notes("base", wrong)[0]}
+    steps = city / "runs" / "base" / "config" / "packages" / "travel" / "steps.py"
+    steps.write_text(steps.read_text().replace('/ n if n else float("nan")', "/ n"))
+    nobody = {"persons": "age > 30 and age < 20"}
+    view = Board(city).view("base", ["short_walks"], nobody)
+    assert panel(view, "tours_each")["alternatives"][0]["values"][""] is None  # and not the number of everyone
+    assert view["warned"]["base"].startswith(
+        "no tours_each: its Python code stops for the rows that the filters keep: "
+    )
+    assert "division by zero" in Board(city).view("base", [], nobody)["left_out"]["tours_each"]
 
 
 def test_requests_at_once_have_the_answers_they_have_one_by_one(city, monkeypatch):

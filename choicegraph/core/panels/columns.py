@@ -24,10 +24,12 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
+from ..._near import near
 from ...data import Skims
 from ...errors import DataError, SpecError
 from ...narrow import WEIGHT, widen_series
 from ..packages.decl import Declarations, LinkDecl
+from ..settings.segments import end_of
 from ..tables import expr as cexpr
 from .counting import BLOCK, in_blocks, taken
 from .source import Source, rows_of
@@ -73,12 +75,24 @@ class Columns:
             self._known[at] = found
         return self._known[at]
 
+    def has(self, table: str, name: str) -> bool:
+        """Whether the column was worked out already."""
+        return self._known.get((table, name)) is not None or self._arrays.column(table, name) is not None
+
     def named(self, table: str, names: Collection[str], where: str) -> dict[str, Column]:
         """These columns, in the order of their names; an error that starts with `where` when one is not there."""
         found = {name: self.of(table, name) for name in sorted(names)}
         if missing := [name for name, column in found.items() if column is None]:
-            raise DataError(f"{where}: {table} has no column {', '.join(map(repr, missing))}")
+            raise DataError(f"{where}: {self.none(table, *missing)}")
         return {name: column for name, column in found.items() if column is not None}
+
+    def none(self, table: str, name: str, *more: str) -> str:
+        """That the table has no such column, and what may have been meant."""
+        if more:
+            return f"{table} has no column {', '.join(map(repr, (name, *more)))}"
+        e, links = self._decl.entities[table], self._decl.one_links(table)
+        have = {e.key, *e.attrs, *e.derived, *(link.name for link in links), *self.source.made(table)} - {name}
+        return f"{table} has no column {name!r}{end_of(self._decl, table, name) if '.' in name else near(name, have)}"
 
     def rows(self, table: str, link: LinkDecl) -> np.ndarray:
         """The row of the link's table that each row leads to; -1 for none."""

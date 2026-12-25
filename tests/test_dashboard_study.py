@@ -1,6 +1,7 @@
 """The dashboard's tables of runs that keep no rows (core.panels.kept), and what a study shows of its runs
 (core.dashboard.studies). Everything is checked against the same runs with their rows."""
 
+import os
 import shutil
 from pathlib import Path
 
@@ -114,11 +115,11 @@ def test_a_run_without_its_rows_leaves_the_tables_that_they_would_give(tmp_path)
     assert list(kept.filters_of(short)) == ["low_income", "mornings", "slow_roads"]
     everyone, low = (
         kept.read(short).everyone,
-        kept.under(short, {"households": " income<60000 and home_zone.is_cbd==0"}),
+        kept.found(short, {"households": " income<60000 and home_zone.is_cbd==0"}).tables(),
     )
     assert low["household_income"].rows < everyone["household_income"].rows == 200
     assert not low["zones"].narrowed and low["zones"].frame.equals(everyone["zones"].frame)
-    assert kept.under(short, {"households": "income < 60001"}) is None
+    assert kept.found(short, {"households": "income < 60001"}) is None
 
 
 @pytest.mark.slow
@@ -180,11 +181,11 @@ def test_a_table_that_cannot_be_worked_out_is_left_out_and_the_log_says_so(tmp_p
     assert "dashboard: no tables of the segment words: " in log
     assert "dashboard: no table tours_a_household of the segment nobody: too few households" in log
     of = tables.segments["nobody"][1]
-    assert [name for name, table in of.items() if not table.narrowed] == [
-        "tours_a_household",
-        "zones",
-    ]  # those of everyone
+    assert [name for name, table in of.items() if not table.narrowed] == ["zones"]  # that of everyone
     assert of["tour_mode"].frame.height == of["tour_mode"].rows == 0
+    # the table of everyone would pass for that of nobody
+    assert of["tours_a_household"].frame.is_empty() and "too few households" in of["tours_a_household"].why
+    assert tables.everyone["tours_a_household"].frame.height == 1
 
 
 # ------------------------------------------------------------------ a study
@@ -423,3 +424,20 @@ def test_a_table_a_run_could_not_work_out_leaves_the_draw_out_of_its_range_only(
     assert found["always"].filter(mode="a").select("low", "high").row(0) == (0.1, 0.9)
     assert found["often"].filter(mode="a").select("low", "high").row(0) == (0.1, 0.2)
     assert found["often"]["moved_by"].to_list() == [None, None]
+    # nor does a draw in which the filters keep nobody pull a share down to 0
+    pieces["always"][1:3] = [studies._Piece([k], frame(0).clear().with_columns(__run=pl.lit(k))) for k in (1, 2)]
+    pieces["always"].append(studies._Piece([4], frame(8).with_columns(__run=pl.lit(4))))
+    found = studies._ranges(first, pieces, [("base", k) for k in range(5)], panels, None)["base"]
+    assert found["always"].filter(mode="a").select("low", "high").row(0) == (0.8, 0.9)
+
+
+def test_the_tables_of_a_study_that_are_kept_are_those_of_now_and_few(tmp_path, monkeypatch):
+    monkeypatch.setattr(studies, "HELD", 3)
+    (tmp_path / "everyone-old.parquet").touch()
+    for k in range(5):
+        file = tmp_path / f"{k}-now.parquet"
+        studies._write(file, [studies.Side("limits", None, 4, {}, {})], "")
+        os.utime(file, (k, k if k else 9))  # the first was used again since
+    studies._tidy(tmp_path, "now")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["0-now.parquet", "3-now.parquet", "4-now.parquet"]
+    assert studies._read(file) == ([studies.Side("limits", None, 4, {}, {})], "")

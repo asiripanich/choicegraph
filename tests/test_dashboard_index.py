@@ -7,6 +7,7 @@ import os
 import shutil
 from collections.abc import Collection, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -89,8 +90,8 @@ class Plain:
                 count = counted_rows(s, df, skims, name, self.decl.constants)[0].height
             try:
                 frame = one(panel, narrowed)
-            except ZeroDivisionError:  # nobody is left
-                frame, narrowed = one(panel, False), False
+            except ZeroDivisionError:  # nobody is left, and everyone's number would pass for theirs
+                frame = pl.DataFrame()
             out[name] = frame, count, narrowed or not filtered
         return out
 
@@ -135,6 +136,8 @@ FILTERS = {
         "tours": "start < 18",
         "trips": "number < 3",
     },
+    "no value": {"persons": "isnull(work_zone)", "trips": "isnull(how) or isnull(miles) or isnull(purpose)"},
+    "any value": {"tours": "not isnull(purpose) and purpose != 'work'", "trips": "not isnull(person.work_zone.county)"},
     "nothing left": {"households": "income < 0"},
     "nothing left of one table": {"trips": "miles < 0"},
 }
@@ -340,7 +343,7 @@ def test_so_is_one_whose_summaries_changed(own):
     assert opened(run).tables({})["miles_by_how"].frame.columns == ["purpose", "count", "mean"]
 
 
-@pytest.mark.parametrize("gone", ["an array", "part of an array", arrays.INDEX, arrays.TABLES, "all"])
+@pytest.mark.parametrize("gone", ["an array", "part of an array", "an empty array", arrays.INDEX, arrays.TABLES, "all"])
 def test_a_folder_with_something_missing_is_made_again(own, plain, gone):
     run = own / "runs" / "base"
     opened(run)
@@ -350,6 +353,8 @@ def test_a_folder_with_something_missing_is_made_again(own, plain, gone):
         shutil.rmtree(folder)
     elif gone == "part of an array":
         one.write_bytes(one.read_bytes()[:-8])
+    elif gone == "an empty array":
+        one.write_bytes(b"")
     else:
         (one if gone == "an array" else folder / gone).unlink()
     check(opened(run), plain, FILTERS["people"])
@@ -410,12 +415,36 @@ def test_runs_share_the_arrays_they_have_in_common(own, monkeypatch):
     assert not {at for at, _ in _files(third).values()} & {at for at, _ in both.values()}
 
 
-def test_a_folder_that_cannot_be_written_is_no_obstacle(own, plain, monkeypatch):
-    def full(*_):
-        raise OSError(28, "No space left on device")
+@pytest.mark.parametrize("error", [OSError, pl.exceptions.ComputeError])  # NumPy's and Python's, and that of Polars
+def test_a_folder_that_cannot_be_written_is_no_obstacle(own, plain, monkeypatch, error):
+    def full(at, *_):
+        if error is not OSError:
+            Path(at).write_text("half")
+        raise error("No space left on device")
 
-    monkeypatch.setattr(arrays.np, "save", full)
-    check(opened(own / "runs" / "base"), plain, FILTERS["people"])
+    if error is OSError:
+        monkeypatch.setattr(arrays.np, "save", full)
+    else:
+        monkeypatch.setattr(pl.DataFrame, "write_parquet", lambda self, path: full(path))
+    run = own / "runs" / "base"
+    index = opened(run)
+    check(index, plain, FILTERS["people"])
+    check(index, plain, {"vehicles": "age > 3"})  # a column that is read for a filter
+    assert not list(run.rglob("*.new"))
+
+
+def test_a_run_that_is_deleted_while_it_is_read_does_not_come_back(own, monkeypatch):
+    run = own / "runs" / "base"
+    index, read = opened(run), source.OfFolder._read
+
+    def and_gone(self, file, *columns):
+        found = read(self, file, *columns)
+        shutil.rmtree(run, ignore_errors=True)
+        return found
+
+    monkeypatch.setattr(source.OfFolder, "_read", and_gone)
+    index.masks({"vehicles": "age > 3"})
+    assert not run.exists()
 
 
 def test_a_run_that_kept_its_results_only_says_so(own):
@@ -463,7 +492,13 @@ def test_filters_kept_in_memory_are_bounded(own, monkeypatch):
     ("table", "text", "error", "says"),
     [
         ("zones", "jobs > 1", SpecError, "no filter reaches 'zones'"),
-        ("households", "incme > 1", DataError, "households has no column 'incme'"),
+        ("households", "incme > 1", DataError, "households has no column 'incme'; did you mean 'income'?"),
+        ("persons", "household.incme > 1", DataError, "no column 'household.incme'; did you mean 'income'?"),
+        ("households", "home_zone == None", SpecError, r"write isnull\(home_zone\) for the rows without a value"),
+        ("persons", "work_zone in [1, None]", SpecError, r"not isnull\(work_zone\) for the others"),
+        ("persons", "-" * 5000 + "age < 1", SpecError, "nested too deep"),
+        ("persons", "not " * 3000 + "worker", SpecError, "nested too deep"),
+        ("persons", "age" + " + 1" * 20000 + " < 1", SpecError, "nested too deep"),
         ("households", "income", SpecError, "true or false for each row"),
         ("households", "count(members, age > 5) > 1", SpecError, "make that a column of the table"),
         ("households", "home_zone.size > 1", DataError, "home_zone.size"),
@@ -486,7 +521,7 @@ def test_the_columns_a_person_looks_for_come_first(run, plain):
     at = {f"{table}.{c['name']}": c for table, columns in found.items() for c in columns}
     assert at["households.income"] == {
         "name": "income", "group": "inputs", "says": "", "unit": "dollars a year", "codes": [], "formula": None,
-        "step": None, "steps": [], "zone": None, "more": False,
+        "step": None, "steps": [], "zone": None, "more": False, "cannot": "",
     }  # fmt: skip
     cars = at["households.cars"]
     assert (cars["group"], cars["step"], cars["says"]) == ("models", "cars", "how many cars the household has")
@@ -510,7 +545,8 @@ def test_the_values_of_a_column(run, plain, monkeypatch):
     want = kept["ptype"].value_counts().sort("ptype")
     values = index.values("persons", "ptype", index.masks(masks))
     text = {1: "works", 2: "studies", 3: "at home"}
-    assert values == {"values": [{"value": v, "label": text[v], "rows": n} for v, n in want.iter_rows()], "more": 0}
+    said = [{"value": v, "label": text[v], "rows": n} for v, n in want.iter_rows()]
+    assert values == {"values": said, "more": 0, "empty": 0}
     how = index.values("trips", "how", {})["values"]
     assert [v["rows"] for v in how] == sorted((v["rows"] for v in how), reverse=True) and how[0]["label"] == how[0][
         "value"
@@ -522,14 +558,72 @@ def test_the_values_of_a_column(run, plain, monkeypatch):
     assert {v["label"] for v in said} == {"works", "studies", "at home"}
     assert [v["rows"] for v in said] == sorted((v["rows"] for v in said), reverse=True)
     monkeypatch.undo()
-    ends = plain.project.view("trips")["miles"].drop_nulls()
-    assert index.values("trips", "miles", {}) == {"low": ends.min(), "high": ends.max()}
+    miles = plain.project.view("trips")["miles"]
+    ends = {"low": miles.min(), "high": miles.max(), "empty": miles.null_count()}
+    assert miles.null_count() and index.values("trips", "miles", {}) == ends
     monkeypatch.setattr(columns, "MOST", 5)
     for each in (index, Index(plain.project)):  # the second holds the values, and not numbers of them
-        assert each.values("trips", "miles", {}) == {"low": ends.min(), "high": ends.max()}
-        assert each.values("trips", "miles", each.masks({"trips": "miles < 0"})) == {"values": [], "more": 0}
-    with pytest.raises(SpecError, match="households has no column 'incme'"):
+        assert each.values("trips", "miles", {}) == ends
+        assert each.values("trips", "miles", each.masks({"trips": "miles < 0"})) == {
+            "values": [],
+            "more": 0,
+            "empty": 0,
+        }
+    with pytest.raises(SpecError, match="households has no column 'incme'; did you mean 'income'?"):
         index.values("households", "incme", {})
+
+
+def test_rows_without_a_value_are_counted_and_asked_for(run, plain):
+    """In a column of numbers, of text and of a link, and at the end of a path; every other comparison leaves them out."""
+    index, project = opened(run), plain.project
+
+    def kept(table: str, text: str) -> int:
+        return index.rows(index.masks({table: text}))[table][0]
+
+    zones = project.view("zones").select("zone_id", "county")
+    at = {
+        ("persons", "work_zone"): project.view("persons")["work_zone"],
+        ("persons", "work_zone.county"): project.view("persons").join(
+            zones, left_on="work_zone", right_on="zone_id", how="left"
+        )["county"],
+        ("tours", "purpose"): project.view("tours")["purpose"],
+        ("trips", "miles"): project.view("trips")["miles"],
+        ("trips", "how"): project.view("trips")["how"],
+    }
+    for (table, column), held in at.items():
+        none, one = held.null_count(), held.drop_nulls()[0]
+
+        assert none and index.values(table, column, {})["empty"] == none == kept(table, f"isnull({column})")
+        assert kept(table, f"not isnull({column})") == len(held) - none
+        assert kept(table, f"{column} != {one!r}") + kept(table, f"{column} == {one!r}") == len(held) - none
+        masks = index.masks({table: f"not isnull({column})"})
+        assert index.values(table, column, masks)["empty"] == 0
+
+
+def test_a_value_that_no_row_has_is_told(run):
+    index = opened(run)
+    assert index.notes({"trips": "how in ['BUS', 'walk'] or purpose == 'Shop'", "households": "size == 2"}) == [
+        "no trips have how 'walk'; did you mean 'WALK'?",
+        "no trips have purpose 'Shop'; did you mean 'shop'?",
+    ]
+    none = index.values("persons", "work_zone", {})["empty"]
+    assert index.notes({"persons": "work_zone == -1 and age != 200"}) == [
+        f"no persons have work_zone -1; {none} have no value there, which isnull(work_zone) asks for",
+        "no persons have age 200",
+    ]
+    many = index.notes({"persons": f"ptype in {[1, 7, *range(20, 5000)]}", "households": "home_zone.county == 2"})
+    assert many == [
+        *(f"no persons have ptype {k}" for k in (7, 20, 21)),
+        "no persons have some more of the values that ptype is compared with",
+    ]
+
+
+def test_spaces_in_quotes_are_part_of_a_filter(run):
+    index = opened(run)
+    assert index.rows(index.masks({"vehicles": "body  ==  'Van'"}))["vehicles"][0]
+    for text in ("body == 'Van '", "body == 'V  an' or  body == 'Van '"):
+        assert index.masks({"vehicles": text}).asked[0] == (("vehicles", text.replace("or  ", "or ")),)
+        assert not index.rows(index.masks({"vehicles": text}))["vehicles"][0]
 
 
 # ---------------------------------------------------------------- a whole region's models

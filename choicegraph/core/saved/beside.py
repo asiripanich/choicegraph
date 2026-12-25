@@ -79,10 +79,21 @@ def told_differently(a: Results, b: Results) -> list[str]:
     if edits:
         more = f" and {len(edits) - SHOWN} more" if len(edits) > SHOWN else ""
         out.append(f"the project was edited between the two runs: {', '.join(edits[:SHOWN])}{more}")
+    if _other_skims(a, b):
+        out.append("the skims changed between the two runs, so part of the change is theirs")
     made = [str(s.meta.get("choicegraph")) for s in (a, b)]
     if made[0] != made[1]:
         out.append(f"choicegraph: {a.name} {made[0]}, {b.name} {made[1]}")
     return out
+
+
+def _other_skims(a: Results, b: Results) -> bool:
+    """Whether the runs read other files of skims, though no scenario names its own. A scenario may read them times a number,
+    which the digest ends with."""
+    was, now = (str((s.meta.get("state") or {}).get("skims") or "").partition(" times ")[0] for s in (a, b))
+    if not was or not now or was == now:
+        return False
+    return all(s is None or s.skims is None for s in (scenario_ran(a), scenario_ran(b)))
 
 
 def edited_between(a: Results, b: Results) -> list[str]:

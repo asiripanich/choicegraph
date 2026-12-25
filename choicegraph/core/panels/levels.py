@@ -52,15 +52,6 @@ def levels(decl: Declarations) -> dict[str, Level]:
     return out
 
 
-def below(tree: Mapping[str, Level], entity: str) -> list[str]:
-    """The level and those under it, which a filter on it narrows."""
-    out = [entity]
-    for level in tree.values():
-        if level.parent in out:
-            out.append(level.entity)
-    return out
-
-
 def above(tree: Mapping[str, Level], entity: str) -> list[str]:
     """The level and those it is under, whose filters narrow it: itself, then its parent, up to households."""
     out = [entity]

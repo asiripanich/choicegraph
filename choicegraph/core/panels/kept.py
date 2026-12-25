@@ -37,7 +37,7 @@ from ..settings.segments import Segment
 from ..tables.summaries import Summary, compute, merged, whole_region
 from ..world.layout import Layout
 from ..world.links import partitioned_entities
-from .index import Index, Table
+from .index import Index, Table, none_of
 from .levels import levels
 from .panels import Panel, Panels, panels
 
@@ -115,8 +115,8 @@ def _worked_out(
     done: Mapping[str, Mapping[str, pl.DataFrame]],
 ) -> dict[str, Table | None] | None:
     """panel -> its table of the rows the filters keep, in the order of `shown`, where a panel that the filters do not
-    reach is None; None for one that is everyone's, also when a summary's Python code cannot do with the rows they keep.
-    One that cannot be worked out is not there. The log says of each why, and None is for filters that fail.
+    reach is None. One that cannot be worked out is not there, but for a summary whose Python code cannot do with the rows
+    they keep, whose table says why. The log says of each why, and None is for filters that fail.
     index: of the panels that the parts do not have."""
     lost: dict[str, str] = {}
     reached = {name: p for name, p in shown.items() if p is not None}
@@ -161,7 +161,7 @@ def _worked_out(
             of = f" of the segment {segment}" if segment else ""
             runlog.say(f"dashboard: no table {name}{of}: {_first_line(exc)}", show=False)
             if segment and panel.summary.kind == "python":
-                out[name] = None
+                out[name] = none_of(exc)
     return out
 
 
@@ -289,15 +289,9 @@ def left(folder: str | Path) -> bool:
     return (Layout(folder).outputs / FILE).is_file()
 
 
-def under(folder: str | Path, filters: Filters) -> dict[str, Table] | None:
-    """The tables of one set of filters ({}: everyone), whatever the segment is called; None when the run left none
-    for them."""
-    of = found(folder, filters)
-    return None if of is None else of.tables()
-
-
 def found(folder: str | Path, filters: Filters) -> Found | None:
-    """`under`, of which no table is made yet."""
+    """Where the tables of one set of filters ({}: everyone) are, whatever the segment is called; None when the run left
+    none for them. No table is made yet."""
     path = Layout(folder).outputs / FILE
     head = read_head(path)
     at = next((i for i, s in enumerate(head["sets"]) if saved_segments.same(s["filters"], filters)), None)
@@ -340,6 +334,9 @@ def write_sets(path: Path, sets: Sets, about: Mapping[str, Any] | None = None) -
             if table is None:
                 listed.append([panel, None, None, None])
                 continue
+            if table.why:
+                listed.append([panel, None, 0, {}, table.why])
+                continue
             types = table.frame.dtypes
             at = [places.setdefault((d, types[:i].count(d)), len(places)) for i, d in enumerate(types)]
             listed.append([panel, table.rows, table.frame.height, dict(zip(table.frame.columns, at, strict=True))])
@@ -381,7 +378,7 @@ class Set:
         """panel -> where the file has it; None for one that is everyone's."""
         out: dict[str, Place | None] = {}
         at = self.at
-        for panel, _, height, columns in self.listed:
+        for panel, _, height, columns, *_ in self.listed:
             out[panel] = None if height is None else Place(at, height, columns)
             at += height or 0
         return out
@@ -389,8 +386,10 @@ class Set:
     def tables(self, everyone: Mapping[str, Table] | None = None) -> dict[str, Table]:
         """panel -> its table. everyone: whose table a panel has that the filters do not reach."""
         out = {}
-        for (panel, place), (_, rows, _, _) in zip(self.places().items(), self.listed, strict=True):
-            if place is not None:
+        for (panel, place), (_, rows, _, _, *why) in zip(self.places().items(), self.listed, strict=True):
+            if why:
+                out[panel] = Table(pl.DataFrame(), why=why[0])
+            elif place is not None:
                 mine = [self.columns[k].slice(place.at, place.height).alias(c) for c, k in place.columns.items()]
                 out[panel] = Table(pl.DataFrame(mine), rows)
             elif everyone is not None and panel in everyone:
@@ -415,15 +414,15 @@ class Found:
 
     @property
     def places(self) -> dict[str, Place]:
-        """panel -> where the file has it."""
+        """panel -> where the file has it, but for those that it has no table of."""
         wide = {} if self.of is self.everyone else self.everyone.places()
         each = {name: at or wide.get(name) for name, at in self.of.places().items()}
-        return {name: at for name, at in each.items() if at is not None}
+        return {name: at for name, at in each.items() if at is not None and at.columns}
 
 
 def read_sets(path: Path, head: dict | None = None) -> list[Set]:
     """The sets of tables of a file, in their order. head: its `read_head`, when the caller has it."""
     listed = (head or read_head(path))["sets"]
     columns = pl.read_parquet(path).get_columns()
-    starts = np.cumsum([0, *(sum(height or 0 for _, _, height, _ in s["tables"]) for s in listed)]).tolist()
+    starts = np.cumsum([0, *(sum(height or 0 for _, _, height, *_ in s["tables"]) for s in listed)]).tolist()
     return [Set(s["name"], s["filters"], s["tables"], at, columns) for s, at in zip(listed, starts)]
