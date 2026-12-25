@@ -15,7 +15,7 @@ supply holds nobody, so `match` gives the others all of the demand. One that can
 be taken and that nobody takes is held empty by its constant alone, and gets a
 new one (`moved`).
 
-The rules (`can_take`, `gaps`, `moved`) are also those of the expected method for
+The rules (`can_take`, `gaps`, `moved`, `capped`) are also those of the expected method for
 a zone model (core.choices.expected), which has a row of prices per segment.
 
 The block also says how to solve it (`Solve`): the method, its rounds, its
@@ -174,10 +174,20 @@ def moved(
     new = prices.copy()
     new[taken] += damping * np.log(target[taken] / demand[taken])
     if mode == "ceiling":
-        return np.where(empty, 0.0, np.minimum(0.0, new))
+        return capped(np.where(empty, 0.0, new), reach)
     new[empty] += damping * np.log(target[empty] / (GRAIN / 2))
     highest = new.max(axis=-1, keepdims=True, initial=-np.inf, where=taken)
     return np.where(empty, np.maximum(new, highest), new)
+
+
+def capped(prices: np.ndarray, reach: np.ndarray) -> np.ndarray:
+    """The prices of a ceiling: none above 0, and the highest of each segment 0, among the alternatives that some chooser
+    can take (reach). Where these have room for everyone one is not full, and needs no price. The same added to every price
+    moves nobody, so prices that all went down, as they do round after round where the supply is too small, come back at
+    once."""
+    prices = np.minimum(prices, 0.0)
+    highest = prices.max(axis=-1, keepdims=True, initial=-np.inf, where=reach)
+    return np.minimum(prices - np.where(np.isfinite(highest), highest, 0.0), 0.0)
 
 
 def balance(
@@ -207,7 +217,10 @@ def balance(
     reach = np.asarray(can_take(U0 + closed).any(axis=0, where=asks[:, None])) if asks.any() else S > 0
     _check_supply(S, float(d.sum()), reach, mode)
     T = S / np.where(reach, S, 0.0).sum() * d.sum() if mode == "match" else S
-    c = closed if start is None else np.where(S > 0, np.nan_to_num(np.asarray(start, float), neginf=0.0), -np.inf)
+    c = closed
+    if start is not None:
+        c = np.where(S > 0, np.nan_to_num(np.asarray(start, float), neginf=0.0), -np.inf)
+        c = capped(c, reach) if mode == "ceiling" else c
     history, converged, D = [], False, None
     for it in range(max_iter + 1):
         D = d @ softmax(U0 + c[None, :])

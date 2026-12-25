@@ -77,9 +77,10 @@ except where a fix below says otherwise. The first run after the update compiles
 - `balance: ceiling` in a choice among entities (households choosing dwellings) gives back a price that is lower than the supply asks
   for. In a loop such a choice starts from the prices of the iteration before, and it took them for settled wherever no alternative was
   over its supply, so an earlier, larger demand left its prices behind.
-- The expected method finds its way back from saved prices that are far too low, such as those of a base run with fewer jobs than workers.
-  A zone whose price left it with no workers at all kept that price, so with `balance: ceiling` the run used all of its rounds, warned, and
-  left the zone empty.
+- With `balance: ceiling` a run finds its way back from saved prices that are far too low, such as those of a base run with fewer jobs than
+  workers. There every price went down round after round, and a scenario with enough jobs used all of its rounds to bring them back, and
+  warned. The highest price of each segment is now always 0, as the same added to every price moves nobody. A zone whose price
+  left it with no workers at all kept that price, and gets a new one.
 - `balance: match` settles when no chooser can take some of the supply, because it is unavailable or ruled out by a utility such as -999.
   The expected method and a choice among entities aimed at the whole supply, so they never settled and ran every round; the others now
   get all of the demand.

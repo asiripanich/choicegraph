@@ -1,6 +1,8 @@
 """The core's expected method for a zone model's shadow prices, on the tiny project of the location kind's
 tests: 1000 workers in two segments, five zones, and a pull toward zone 5 that the supply doesn't share."""
 
+import re
+
 import numpy as np
 import polars as pl
 import pytest
@@ -61,14 +63,48 @@ def test_a_zone_far_below_the_others_still_has_its_share(tmp_path):
     assert np.all(np.abs(shares(got) - shares(TARGETS)) <= 0.04), shares(got)
 
 
-@pytest.mark.parametrize("balance", ["match", "ceiling"])
-def test_prices_far_too_low_in_another_run_leave_no_zone_out(tmp_path, balance):
-    """A run with too few jobs lowers its prices round after round. A run that starts from them, and has room in zone 4,
-    first sees all of the workers there and none in the zones that kept their price: those can be reached all the same."""
-    proj = core(tmp_path, sample=False)
+def jobs(proj, share, balance="ceiling"):
+    """The project with this share of the jobs."""
     spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
-    supply = f"  supply: 2 * {TARGET}\n  balance: {balance}\n"
-    spec.write_text(spec.read_text().replace(f"  supply: {TARGET}\n", supply))
+    text = re.sub(
+        r"  supply: .*\n(  balance: .*\n)?", f"  supply: {share} * {TARGET}\n  balance: {balance}\n", spec.read_text()
+    )
+    spec.write_text(text)
+
+
+@pytest.mark.parametrize("sunk", [0, 100])
+def test_a_run_finds_its_way_back_from_the_prices_of_one_with_too_few_jobs(tmp_path, sunk):
+    """Every zone was over its jobs there, so no price held anyone away for nothing. sunk: the prices that the rounds of an
+    earlier version ended on, every one lower by the same."""
+    proj = core(tmp_path, sample=False)
+    jobs(proj, 0.5)
+    cg = choicegraph.open(proj)
+    with pytest.warns(UserWarning, match="still more than 0.5% off the supply after 200 rounds"):
+        cg.simulate()
+    short = cg.results["workplace_location"].shadow
+    assert not short["converged"].any()
+    assert short.group_by("segment").agg(pl.col("value").max())["value"].to_list() == [0, 0]
+    cg.save(proj / "runs" / "short")
+    file = proj / "runs" / "short" / "state" / "shadow_prices" / "workplace_location.parquet"
+    short.with_columns(pl.col("value") - sunk).write_parquet(file)
+    jobs(proj, 1.2)
+    found = []
+    for options in ({}, {"shadow_prices": "runs/short"}):
+        again = choicegraph.open(proj, options=options)
+        again.simulate()
+        found.append(again.results["workplace_location"].shadow)
+    cold, warm = found
+    assert cold["converged"].all() and warm["converged"].all() and warm["iterations"].max() < 10
+    assert np.abs(cold["value"] - warm["value"]).max() < 0.02 and (cold["value"] < -1).any()
+    assert np.abs(cold["modelled"] - warm["modelled"]).max() <= 5  # the choosers whose draw is at the edge
+
+
+@pytest.mark.parametrize("balance", ["match", "ceiling"])
+def test_a_zone_that_starts_afresh_beside_prices_that_are_far_lower(tmp_path, balance):
+    """As one whose jobs changed does. The first round sees all of the workers there and none in the zones that kept their
+    price: those can be reached all the same."""
+    proj = core(tmp_path, sample=False)
+    jobs(proj, 2, balance)
     cg = choicegraph.open(proj)
     cg.simulate()
     cg.save(proj / "runs" / "low")

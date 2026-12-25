@@ -57,7 +57,7 @@ import polars as pl
 from ...engine import softmax
 from ...errors import SpecError
 from ...shadow import ShadowPrices
-from .capacity import GRAIN, Solve, can_take, gaps, moved
+from .capacity import GRAIN, Solve, can_take, capped, gaps, moved
 from .choice import ChoiceResult, _stream, weights_of
 from .shadow_targets import ShadowTargets, saved_values
 
@@ -101,6 +101,7 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
     if saved is not None:  # a closed zone stays closed; segments that share a row saved the same prices
         for row, was in zip(group, saved, strict=True):
             values[row] = np.where(np.isfinite(values[row]) & np.isfinite(was), was, values[row])
+        values = capped(values, reach) if balance == "ceiling" else values
     converged, rounds, log = False, 0, []
     for rounds in range(1, how.max_iterations + 1):
         demand = team.sum("shadow: expected demand", _demand(held, values))

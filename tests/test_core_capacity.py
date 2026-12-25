@@ -44,6 +44,8 @@ def test_ceiling_balance_only_holds_demand_down():
     again = balance(U, d, S, "ceiling", tol=1e-6, max_iter=500, start=low)
     assert again.converged and (low < res.constants - 0.1).any()
     np.testing.assert_allclose(again.constants, res.constants, atol=1e-4)
+    sunk = balance(U, d, S, "ceiling", tol=1e-6, max_iter=500, start=res.constants - 60)
+    assert sunk.converged and sunk.iterations <= 1  # the same less for every alternative moves nobody
     with pytest.raises(ValueError, match="mode must be one of"):
         balance(U, d, S, "price")
     with pytest.raises(DataError, match="more than total supply"):
