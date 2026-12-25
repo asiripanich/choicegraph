@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=7d43a3ca" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=6d9c7c0a" />
     
     
 
@@ -235,6 +235,7 @@
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments</a></li>
 <li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
@@ -330,10 +331,66 @@
 <p>A forecast rests on numbers nobody knows exactly: the price of fuel, next year's fares, a coefficient estimated from a
 survey. A study says how uncertain they are, runs the project many times with other values of them, and tells you how
 far each result can move and <strong>which number moves it most</strong>:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>studies/fares_and_fuel.yaml        choicegraph study fares_and_fuel        runs/fares_and_fuel/
-which numbers, how uncertain  ──&gt;  the project as it is, then 100 times ──&gt;  report.html: how far each result
-                                   with other values drawn                   can move, and what moves it
-</pre></div>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 206" role="img" aria-label="A study file says which numbers are uncertain and by how much. choicegraph study runs the project as it is and then 100 times with other values drawn from those ranges. The report shows how far each result can move, and which number moves it most.">
+  <defs><marker id="cg-sflow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="10" y="30" width="250" height="122" rx="10"/>
+  <text class="cg-name" x="24" y="54">Which numbers, how uncertain</text>
+  <text class="cg-code" x="24" y="80">costPerMile</text>
+  <text class="cg-code" x="24" y="106">fares</text>
+  <text class="cg-code" x="24" y="132">coef_ivt</text>
+  <rect class="cg-c1" x="130" y="72" width="106" height="9" rx="4"/>
+  <rect class="cg-c2" x="146" y="98" width="60" height="9" rx="4"/>
+  <path class="cg-c3" d="M126,133 C160,133 164,112 176,112 C188,112 192,133 226,133 z"/>
+  <text class="cg-code" x="135" y="178" text-anchor="middle">studies/fares_and_fuel.yaml</text>
+  <path class="cg-arrow" d="M260,91 L300,91" marker-end="url(#cg-sflow)"/>
+  <rect class="cg-cmd" x="302" y="30" width="250" height="122" rx="10"/>
+  <text class="cg-name" x="316" y="54">The project, run 101 times</text>
+  <rect class="cg-mark" x="316" y="68" width="18" height="18" rx="3"/>
+  <text class="cg-sub" x="342" y="82">as it is, then with other values</text>
+  <rect class="cg-c1" fill-opacity="0.35" x="316" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.35" x="331" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.35" x="346" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.35" x="361" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.35" x="376" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.35" x="391" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.35" x="406" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.35" x="421" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.35" x="436" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.35" x="451" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.35" x="466" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.35" x="481" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.35" x="496" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.35" x="511" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.35" x="526" y="98" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.74" x="316" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.74" x="331" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.74" x="346" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.74" x="361" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.74" x="376" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.74" x="391" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.74" x="406" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.74" x="421" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.74" x="436" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.74" x="451" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.74" x="466" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.74" x="481" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c2" fill-opacity="0.74" x="496" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c3" fill-opacity="0.74" x="511" y="115" width="11" height="11" rx="2"/>
+  <rect class="cg-c1" fill-opacity="0.74" x="526" y="115" width="11" height="11" rx="2"/>
+  <text class="cg-code" x="427" y="178" text-anchor="middle">choicegraph study fares_and_fuel</text>
+  <path class="cg-arrow" d="M552,91 L592,91" marker-end="url(#cg-sflow)"/>
+  <rect class="cg-box" x="594" y="30" width="256" height="122" rx="10"/>
+  <text class="cg-name" x="608" y="54">How far each result can move</text>
+  <text class="cg-sub" x="608" y="82">vehicle miles</text>
+  <rect class="cg-c1" x="700" y="73" width="104" height="10" rx="5"/>
+  <path class="cg-mark" d="M772,68 L772,88"/>
+  <text class="cg-sub" x="608" y="108">local bus trips</text>
+  <rect class="cg-c3" x="712" y="99" width="124" height="10" rx="5"/>
+  <path class="cg-mark" d="M770,94 L770,114"/>
+  <text class="cg-sub" x="608" y="138">the colour: the number that moves it most</text>
+  <text class="cg-code" x="722" y="178" text-anchor="middle">runs/fares_and_fuel/report.html</text>
+</svg>
 </div>
 <section id="write-one">
 <h2>Write one<a class="headerlink" href="#write-one" title="Link to this heading">¶</a></h2>
@@ -379,6 +436,40 @@ which numbers, how uncertain  ──&gt;  the project as it is, then 100 times �
 </div>
 <section id="the-range-of-a-number">
 <h3>The range of a number<a class="headerlink" href="#the-range-of-a-number" title="Link to this heading">¶</a></h3>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 178" role="img" aria-label="Four ways to say how uncertain a number is. from and to: every value between is as likely. likely: values near it are drawn most often. sd: a bell curve around the project's own value. values: only these, each as likely.">
+  <rect class="cg-c1" x="14" y="84" width="170" height="34"/>
+  <path class="cg-arrow" d="M10,118 L188,118"/>
+  <text class="cg-sub" x="14.0" y="134" text-anchor="start">−20%</text>
+  <text class="cg-sub" x="62.6" y="134" text-anchor="middle">0%</text>
+  <text class="cg-sub" x="184.0" y="134" text-anchor="end">+50%</text>
+  <text class="cg-code" x="99" y="24" text-anchor="middle" style="font-size:10.5px">{from: -20%, to: +50%}</text>
+  <text class="cg-sub" x="99" y="160" text-anchor="middle">every value as likely</text>
+  <path class="cg-c1" d="M226,118 L274.6,50 L396,118 z"/>
+  <path class="cg-arrow" d="M222,118 L400,118"/>
+  <text class="cg-sub" x="226.0" y="134" text-anchor="start">−20%</text>
+  <text class="cg-sub" x="274.6" y="134" text-anchor="middle">0%</text>
+  <text class="cg-sub" x="396.0" y="134" text-anchor="end">+50%</text>
+  <text class="cg-code" x="311" y="24" text-anchor="middle" style="font-size:9.6px">{from: -20%, likely: 0%, to: +50%}</text>
+  <text class="cg-sub" x="311" y="160" text-anchor="middle">most often near likely</text>
+  <path class="cg-c1" d="M452,118 L452.0,114.9 L456.2,113.8 L460.5,112.4 L464.8,110.7 L469.0,108.5 L473.2,105.9 L477.5,102.9 L481.8,99.3 L486.0,95.3 L490.2,90.8 L494.5,86.0 L498.8,80.8 L503.0,75.5 L507.2,70.3 L511.5,65.2 L515.8,60.4 L520.0,56.2 L524.2,52.8 L528.5,50.2 L532.8,48.5 L537.0,48.0 L541.2,48.5 L545.5,50.2 L549.8,52.8 L554.0,56.2 L558.2,60.4 L562.5,65.2 L566.8,70.3 L571.0,75.5 L575.2,80.8 L579.5,86.0 L583.8,90.8 L588.0,95.3 L592.2,99.3 L596.5,102.9 L600.8,105.9 L605.0,108.5 L609.2,110.7 L613.5,112.4 L617.8,113.8 L622.0,114.9 L622,118 z"/>
+  <path class="cg-arrow" d="M448,118 L626,118"/>
+  <text class="cg-sub" x="452.0" y="134" text-anchor="start">−20%</text>
+  <text class="cg-sub" x="537.0" y="134" text-anchor="middle">0%</text>
+  <text class="cg-sub" x="622.0" y="134" text-anchor="end">+20%</text>
+  <text class="cg-code" x="537" y="24" text-anchor="middle" style="font-size:10.5px">{sd: 10%}</text>
+  <text class="cg-sub" x="537" y="160" text-anchor="middle">most often near the project's own</text>
+  <rect class="cg-c1" x="691.0" y="68" width="14" height="50" rx="2"/>
+  <rect class="cg-c1" x="742.0" y="68" width="14" height="50" rx="2"/>
+  <rect class="cg-c1" x="793.0" y="68" width="14" height="50" rx="2"/>
+  <path class="cg-arrow" d="M660,118 L838,118"/>
+  <text class="cg-sub" x="698.0" y="134" text-anchor="middle">−10%</text>
+  <text class="cg-sub" x="749.0" y="134" text-anchor="middle">0%</text>
+  <text class="cg-sub" x="800.0" y="134" text-anchor="middle">+10%</text>
+  <text class="cg-code" x="749" y="24" text-anchor="middle" style="font-size:10.5px">{values: [-10%, 0%, +10%]}</text>
+  <text class="cg-sub" x="749" y="160" text-anchor="middle">only these, each as likely</text>
+</svg>
+</div>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -477,6 +568,64 @@ on. (A change to the input data itself is not noticed.)</p></li>
 </section>
 <section id="read-the-results">
 <h2>Read the results<a class="headerlink" href="#read-the-results" title="Link to this heading">¶</a></h2>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 290" role="img" aria-label="The range of 90 in 100 runs beside the project&#x27;s own value. vehicle miles from −9% to +3%, moved most by costPerMile; trips from −0.5% to +0.2%, moved most by coef_ivt; trips, driving alone from −5% to +2%, moved most by coef_ivt; trips, two in a car from −4% to +2%, moved most by coef_ivt; trips, walking from −3% to +8%, moved most by costPerMile; trips, local bus from −11% to +14%, moved most by coef_ivt; trips, ride-hail alone from −2% to +8%, moved most by coef_ivt">
+<text class="cg-title" x="0.0" y="16.0" text-anchor="start">How far each result can move, and what moves it most</text>
+<line class="cg-axis" x1="363.9" y1="62.0" x2="363.9" y2="282.0"/>
+<text class="cg-tick" x="363.9" y="56.0" text-anchor="middle">the project as it is</text>
+<text class="cg-tick" x="760.0" y="56.0" text-anchor="end">moved most by</text>
+<text class="cg-label" x="0.0" y="88.0" text-anchor="start">vehicle miles</text>
+<rect class="cg-f1" x="234.0" y="77" width="180.1" height="14" rx="7"/>
+<circle class="cg-i-cross" cx="363.9" cy="84" r="4.5"/>
+<text class="cg-value" x="227.0" y="88.0" text-anchor="end">−9%</text>
+<text class="cg-value" x="421.2" y="88.0" text-anchor="start">+3%</text>
+<circle class="cg-s1" cx="625.0" cy="84" r="4.5"/>
+<text class="cg-label" x="760.0" y="88.0" text-anchor="end">costPerMile 86%</text>
+<text class="cg-label" x="0.0" y="118.0" text-anchor="start">trips</text>
+<rect class="cg-f3" x="356.4" y="107" width="9.7" height="14" rx="7"/>
+<circle class="cg-i-cross" cx="363.9" cy="114" r="4.5"/>
+<text class="cg-value" x="349.4" y="118.0" text-anchor="end">−0.5%</text>
+<text class="cg-value" x="373.1" y="118.0" text-anchor="start">+0.2%</text>
+<circle class="cg-s3" cx="647.2" cy="114" r="4.5"/>
+<text class="cg-label" x="760.0" y="118.0" text-anchor="end">coef_ivt 75%</text>
+<text class="cg-label" x="0.0" y="148.0" text-anchor="start">trips, driving alone</text>
+<rect class="cg-f3" x="289.8" y="137" width="103.7" height="14" rx="7"/>
+<circle class="cg-i-cross" cx="363.9" cy="144" r="4.5"/>
+<text class="cg-value" x="282.8" y="148.0" text-anchor="end">−5%</text>
+<text class="cg-value" x="400.5" y="148.0" text-anchor="start">+2%</text>
+<circle class="cg-s3" cx="647.2" cy="144" r="4.5"/>
+<text class="cg-label" x="760.0" y="148.0" text-anchor="end">coef_ivt 63%</text>
+<text class="cg-label" x="0.0" y="178.0" text-anchor="start">trips, two in a car</text>
+<rect class="cg-f3" x="302.1" y="167" width="92.5" height="14" rx="7"/>
+<circle class="cg-i-cross" cx="363.9" cy="174" r="4.5"/>
+<text class="cg-value" x="295.1" y="178.0" text-anchor="end">−4%</text>
+<text class="cg-value" x="401.6" y="178.0" text-anchor="start">+2%</text>
+<circle class="cg-s3" cx="647.2" cy="174" r="4.5"/>
+<text class="cg-label" x="760.0" y="178.0" text-anchor="end">coef_ivt 67%</text>
+<text class="cg-label" x="0.0" y="208.0" text-anchor="start">trips, walking</text>
+<rect class="cg-f1" x="321.9" y="197" width="156.2" height="14" rx="7"/>
+<circle class="cg-i-cross" cx="363.9" cy="204" r="4.5"/>
+<text class="cg-value" x="314.9" y="208.0" text-anchor="end">−3%</text>
+<text class="cg-value" x="485.1" y="208.0" text-anchor="start">+8%</text>
+<circle class="cg-s1" cx="625.0" cy="204" r="4.5"/>
+<text class="cg-label" x="760.0" y="208.0" text-anchor="end">costPerMile 59%</text>
+<text class="cg-label" x="0.0" y="238.0" text-anchor="start">trips, local bus</text>
+<rect class="cg-f3" x="200.0" y="227" width="370.0" height="14" rx="7"/>
+<circle class="cg-i-cross" cx="363.9" cy="234" r="4.5"/>
+<text class="cg-value" x="193.0" y="238.0" text-anchor="end">−11%</text>
+<text class="cg-value" x="577.0" y="238.0" text-anchor="start">+14%</text>
+<circle class="cg-s3" cx="647.2" cy="234" r="4.5"/>
+<text class="cg-label" x="760.0" y="238.0" text-anchor="end">coef_ivt 62%</text>
+<text class="cg-label" x="0.0" y="268.0" text-anchor="start">trips, ride-hail alone</text>
+<rect class="cg-f3" x="329.2" y="257" width="157.7" height="14" rx="7"/>
+<circle class="cg-i-cross" cx="363.9" cy="264" r="4.5"/>
+<text class="cg-value" x="322.2" y="268.0" text-anchor="end">−2%</text>
+<text class="cg-value" x="493.9" y="268.0" text-anchor="start">+8%</text>
+<circle class="cg-s3" cx="647.2" cy="264" r="4.5"/>
+<text class="cg-label" x="760.0" y="268.0" text-anchor="end">coef_ivt 54%</text>
+</svg>
+</div>
+<p>The command prints the same, and more results:</p>
 <div class="cg-wide highlight-text notranslate"><div class="highlight"><pre><span></span>                               project   90 in 100 runs lie between   moved most by
 person_tours                    19,286   19,260 and 19,294            coef_ivt 84%, fares 6%
 person_trips                    48,411   48,170 and 48,490            coef_ivt 78%, costPerMile 16%
@@ -525,7 +674,22 @@ trips_by_mode_count (sum)
   SHARED3FREE                  -236   -340 and -220                down in 100 of 100 runs   fares 54%, coef_ivt 13%
 </pre></div>
 </div>
-<p>That range is often much narrower than the results' own, as most of what is uncertain moves both sides alike.</p>
+<p>That range is often much narrower than the results' own, as most of what is uncertain moves both sides alike:</p>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 138" role="img" aria-label="Vehicle miles more or less than in the project as it is. vehicle miles, with 100 draws: from −20,900 to +8,100; what free transit changes: from −12,000 to −8,900">
+<text class="cg-title" x="0.0" y="16.0" text-anchor="start">The total is uncertain. That free transit lowers it is not</text>
+<line class="cg-axis" x1="567.1" y1="52.0" x2="567.1" y2="132.0"/>
+<text class="cg-tick" x="567.1" y="46.0" text-anchor="middle">the project as it is</text>
+<text class="cg-label" x="0.0" y="78.0" text-anchor="start">vehicle miles, with 100 draws</text>
+<rect class="cg-f1" x="250.0" y="67" width="440.0" height="14" rx="7"/>
+<text class="cg-value" x="243.0" y="78.0" text-anchor="end">−20,900</text>
+<text class="cg-value" x="697.0" y="78.0" text-anchor="start">+8,100</text>
+<text class="cg-label" x="0.0" y="116.0" text-anchor="start">what free transit changes</text>
+<rect class="cg-f2" x="385.0" y="105" width="47.0" height="14" rx="7"/>
+<text class="cg-value" x="378.0" y="116.0" text-anchor="end">−12,000</text>
+<text class="cg-value" x="439.1" y="116.0" text-anchor="start">−8,900</text>
+</svg>
+</div>
 <p>The study's folder holds the rest:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -553,8 +717,14 @@ trips_by_mode_count (sum)
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">runs/base_007/</span></code></p></td>
 <td><p>the project with draw 7; <code class="docutils literal notranslate"><span class="pre">base_000</span></code> is the project as it is, kept whole. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME/free_transit_007</span> <span class="pre">--base</span> <span class="pre">NAME/base_007</span></code> compares the summaries of one pair</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">changes/base_007.yaml</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">runs/base_007/outputs/panels.parquet</span></code></p></td>
+<td><p>the tables of that run, for everyone and for <a class="reference internal" href="#for-a-part-of-the-population">each segment</a></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">changes/base_007.yaml</span></code></p></td>
 <td><p>the scenario file of that run</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">panels/</span></code></p></td>
+<td><p>what the Compare screen worked out of the runs, for the next time you open the study</p></td>
 </tr>
 </tbody>
 </table>
@@ -563,6 +733,34 @@ trips_by_mode_count (sum)
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>.<span class="w"> </span>--scenario<span class="w"> </span>runs/NAME/changes/base_007.yaml<span class="w"> </span>--base<span class="w"> </span>NAME/base_000<span class="w"> </span>--name<span class="w"> </span>draw_7
 </pre></div>
 </div>
+<section id="for-a-part-of-the-population">
+<h3>For a part of the population<a class="headerlink" href="#for-a-part-of-the-population" title="Link to this heading">¶</a></h3>
+<p>How far could fuel prices move the trips of poorer households, or of commuters? Save each part as a <a class="reference internal" href="segments.html"><span class="std std-doc">segment</span></a>, in
+<code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code> at the top of the project, before the study runs:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">low_income</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">households</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">income &lt; 50000</span>
+<span class="nt">commuters</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">persons</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ptype == 1</span>
+<span class="w">  </span><span class="nt">tours</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tour_type == 'work'</span>
+</pre></div>
+</div>
+<p>As each run of the study ends, it works out its tables for everyone and for every segment. The <a class="reference internal" href="ui.html#compare"><span class="std std-ref">Compare screen</span></a>
+then shows the study as one entry: the project's own value in every table, its range, and what moves it most.
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span> <span class="pre">--segment</span> <span class="pre">low_income</span></code> prints it.</p>
+<ul class="simple">
+<li><p><strong>Saved or changed a segment since?</strong> The study goes on, and says how many of its runs have no tables for it.
+<code class="docutils literal notranslate"><span class="pre">--again</span></code> makes them again. New runs have it, so after <code class="docutils literal notranslate"><span class="pre">--runs</span> <span class="pre">200</span></code> the ranges are of the runs that do, and the screen
+says how many.</p></li>
+<li><p><strong>Two meanings are never put together.</strong> Tables are found by the filters of the segment, not by its name, so a segment
+that changed has none until runs were made with its new filters.</p></li>
+<li><p><strong>Filters that are not saved</strong> can't reach a run that is over, as its households are gone. Save them as a segment, or
+let the study say <code class="docutils literal notranslate"><span class="pre">keep:</span> <span class="pre">runs</span></code>: it then answers any filter, for the disk that whole runs take, and takes longer the
+first time.</p></li>
+<li><p><strong>A mistake in <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code></strong> stops the study before its first run, or after it when only the data can show it.</p></li>
+<li><p><strong>A study from before segments</strong> has the project's summaries for everyone, but no table of a model. <code class="docutils literal notranslate"><span class="pre">--again</span></code> gives it
+all of them.</p></li>
+</ul>
+</section>
 <section id="the-columns-of-the-files">
 <h3>The columns of the files<a class="headerlink" href="#the-columns-of-the-files" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">ranges/&lt;table&gt;.csv</span></code> has a row for the base, for each scenario and for each scenario's change (<code class="docutils literal notranslate"><span class="pre">free_transit</span> <span class="pre">beside</span> <span class="pre">base</span></code>):</p>
@@ -590,7 +788,7 @@ trips_by_mode_count (sum)
 <td><p>the share that all inputs explain one by one, less what chance would give; under 0.5 is the <code class="docutils literal notranslate"><span class="pre">?</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">runs</span></code></p></td>
-<td><p>how many drawn runs the figures are of: all of them for a count, a sum or a share, where a run without the row counts as 0; for a mean, those that have the row</p></td>
+<td><p>how many drawn runs the figures are of: all of them for a count, a sum or a share, where a run without the row counts as 0; for a mean, those that have the row, and for the shares of a table, those in which it counts anyone</p></td>
 </tr>
 </tbody>
 </table>
@@ -622,7 +820,7 @@ loop needs fewer passes. With a loop or shadow prices the project is run once mo
 start as the others, and the results are set beside that run. A run that finished keeps about half a megabyte; the
 project's own run is kept whole.</p>
 <p>The study above, of 5,000 Bay Area households without a road loop, made its 203 runs in 20 minutes on a machine with four
-cores: four at once, 0.5 GB each. It left 124 MB.</p>
+cores: four at once, 0.5 GB each. It left 124 MB. The tables for everyone add 14 MB, and a segment 4 to 8 MB.</p>
 </section>
 </section>
 
@@ -689,6 +887,7 @@ cores: four at once, 0.5 GB each. It left 124 MB.</p>
 </li>
 <li><a class="reference internal" href="#run-it">Run it</a></li>
 <li><a class="reference internal" href="#read-the-results">Read the results</a><ul>
+<li><a class="reference internal" href="#for-a-part-of-the-population">For a part of the population</a></li>
 <li><a class="reference internal" href="#the-columns-of-the-files">The columns of the files</a></li>
 </ul>
 </li>

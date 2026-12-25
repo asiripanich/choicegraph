@@ -13,7 +13,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=7d43a3ca" />
+    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=6d9c7c0a" />
     
     
 
@@ -234,6 +234,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../explain.html">Explain a choice</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../segments.html">Segments</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../calibration.html">Calibration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../models/loops.html">Demand and supply loops</a></li>
@@ -329,6 +330,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pickle</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">weakref</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterator</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">contextmanager</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">contextvars</span><span class="w"> </span><span class="kn">import</span> <span class="n">ContextVar</span>
@@ -466,7 +468,7 @@
         <span class="k">return</span> <span class="p">[</span><span class="n">path</span><span class="p">,</span> <span class="o">*</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">_candidates</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">lookup</span><span class="o">.</span><span class="n">named</span><span class="p">,</span> <span class="n">folders</span><span class="p">))]</span>
 
     <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"spec"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">resolve</span><span class="p">()),</span> <span class="nb">filter</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">folders</span><span class="p">))</span>
-    <span class="n">model</span> <span class="o">=</span> <span class="n">kept</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">_load_spec</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="nb">filter</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">folders</span><span class="p">),</span> <span class="n">files</span><span class="p">)</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">kept</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">_of_content</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="nb">filter</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">folders</span><span class="p">),</span> <span class="n">files</span><span class="p">)</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>  <span class="c1"># callers may point their copy at other coefficients</span>
     <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="s2">"_parsed"</span><span class="p">,</span> <span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">files</span><span class="p">(</span><span class="n">model</span><span class="p">))))</span>
     <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="s2">"folders"</span><span class="p">,</span> <span class="n">folders</span><span class="p">)</span>
@@ -484,6 +486,22 @@
     <span class="k">return</span> <span class="n">model</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_of_content</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="nb">filter</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">folders</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ChoiceModel</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The spec parsed, or what a file with the same content gave: every saved run has its own copy of the project's</span>
+<span class="sd">    specs, and a process that compares runs reads them all."""</span>
+    <span class="n">digest</span> <span class="o">=</span> <span class="n">file_digest</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="n">same</span> <span class="o">=</span> <span class="p">(</span><span class="n">digest</span><span class="p">,</span> <span class="nb">filter</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">_BY_CONTENT</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">same</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">model</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">model</span> <span class="o">=</span> <span class="n">_load_spec</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="nb">filter</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">folders</span><span class="p">)</span>
+        <span class="n">lookup</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">prepare</span><span class="o">.</span><span class="n">lookup</span> <span class="k">if</span> <span class="n">model</span><span class="o">.</span><span class="n">prepare</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">lookup</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">digest</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">file_digest</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="o">==</span> <span class="n">digest</span><span class="p">:</span>  <span class="c1"># a table beside it can be another</span>
+            <span class="n">_BY_CONTENT</span><span class="p">[</span><span class="n">same</span><span class="p">]</span> <span class="o">=</span> <span class="n">model</span>
+    <span class="k">return</span> <span class="n">model</span>
+
+
+<span class="c1"># (a spec's digest, filter, name) -&gt; the model, for as long as _KEPT has it for some file</span>
+<span class="n">_BY_CONTENT</span><span class="p">:</span> <span class="n">weakref</span><span class="o">.</span><span class="n">WeakValueDictionary</span><span class="p">[</span><span class="nb">tuple</span><span class="p">,</span> <span class="n">ChoiceModel</span><span class="p">]</span> <span class="o">=</span> <span class="n">weakref</span><span class="o">.</span><span class="n">WeakValueDictionary</span><span class="p">()</span>
 <span class="n">_KEPT</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># key -&gt; (the files it was built from with their digests, the value)</span>
 <span class="n">_ANSWERS</span><span class="p">:</span> <span class="nb">list</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># the caches `until_forgotten` made</span>
 <span class="n">F</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"F"</span><span class="p">,</span> <span class="n">bound</span><span class="o">=</span><span class="n">Callable</span><span class="p">)</span>
@@ -502,6 +520,7 @@
 <span class="sd">    project and has no need of it; a process that opens hundreds, such as a test run, would hold them all to its end,</span>
 <span class="sd">    millions of objects for every full garbage collection to walk."""</span>
     <span class="n">_KEPT</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+    <span class="n">_BY_CONTENT</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
     <span class="n">_ALTERNATIVES</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
     <span class="k">for</span> <span class="n">cached</span> <span class="ow">in</span> <span class="n">_ANSWERS</span><span class="p">:</span>
         <span class="n">cached</span><span class="o">.</span><span class="n">cache_clear</span><span class="p">()</span>

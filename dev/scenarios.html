@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Calibration" href="calibration.html"><link rel="prev" title="Explain a choice" href="explain.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Segments" href="segments.html"><link rel="prev" title="Explain a choice" href="explain.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/scenarios.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=7d43a3ca" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=6d9c7c0a" />
     
     
 
@@ -235,6 +235,7 @@
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments</a></li>
 <li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
@@ -566,6 +567,88 @@ project was edited between them, <code class="docutils literal notranslate"><spa
 <p>Households that either run <a class="reference internal" href="models/spec.html#utilities"><span class="std std-ref">skipped</span></a> (<code class="docutils literal notranslate"><span class="pre">skip_failed_households</span></code>) are left out of both: each run is loaded again without them and
 its summaries are worked out afresh, so a skipped household is not counted as a change. The trip matrices, the
 road volumes and the transit riders stay as the runs wrote them.</p>
+<section id="several-scenarios-at-once">
+<h3>Several scenarios at once<a class="headerlink" href="#several-scenarios-at-once" title="Link to this heading">¶</a></h3>
+<p>Give the runs with commas between them, and each has a column for its change. Dearer driving, faster trains and free transit, side by
+side:</p>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 322" role="img" aria-label="The change of each mode&#x27;s share of trips, in points. AUTO: dearer_driving −2.0, fast_transit −0.5, free_transit −3.1; NONMOTORIZED: dearer_driving +1.0, fast_transit −0.03, free_transit −0.9; TRANSIT: dearer_driving +0.7, fast_transit +0.6, free_transit +4.1; RIDEHAIL: dearer_driving +0.4, fast_transit −0.04, free_transit −0.1">
+<text class="cg-title" x="0.0" y="16.0" text-anchor="start">Three scenarios, and where each one moves the trips</text>
+<rect class="cg-f1" x="0" y="32" width="12" height="12" rx="2"/>
+<text class="cg-label" x="18.0" y="42.0" text-anchor="start">dearer_driving</text>
+<rect class="cg-f2" x="134.8" y="32" width="12" height="12" rx="2"/>
+<text class="cg-label" x="152.8" y="42.0" text-anchor="start">fast_transit</text>
+<rect class="cg-f3" x="255.20000000000002" y="32" width="12" height="12" rx="2"/>
+<text class="cg-label" x="273.2" y="42.0" text-anchor="start">free_transit</text>
+<text class="cg-label" x="0.0" y="94.0" text-anchor="start">AUTO</text>
+<rect class="cg-f1" x="258.5" y="66.0" width="141.5" height="13" rx="2"/>
+<text class="cg-value" x="251.5" y="77.0" text-anchor="end">−2.0</text>
+<rect class="cg-f2" x="364.6" y="82.0" width="35.4" height="13" rx="2"/>
+<text class="cg-value" x="357.6" y="93.0" text-anchor="end">−0.5</text>
+<rect class="cg-f3" x="180.7" y="98.0" width="219.3" height="13" rx="2"/>
+<text class="cg-value" x="173.7" y="109.0" text-anchor="end">−3.1</text>
+<line class="cg-grid" x1="130.0" y1="119.0" x2="760.0" y2="119.0"/>
+<text class="cg-label" x="0.0" y="154.0" text-anchor="start">NONMOTORIZED</text>
+<rect class="cg-f1" x="400.0" y="126.0" width="70.7" height="13" rx="2"/>
+<text class="cg-value" x="477.7" y="137.0" text-anchor="start">+1.0</text>
+<rect class="cg-f2" x="397.9" y="142.0" width="2.1" height="13" rx="2"/>
+<text class="cg-value" x="390.9" y="153.0" text-anchor="end">−0.03</text>
+<rect class="cg-f3" x="336.3" y="158.0" width="63.7" height="13" rx="2"/>
+<text class="cg-value" x="329.3" y="169.0" text-anchor="end">−0.9</text>
+<line class="cg-grid" x1="130.0" y1="179.0" x2="760.0" y2="179.0"/>
+<text class="cg-label" x="0.0" y="214.0" text-anchor="start">TRANSIT</text>
+<rect class="cg-f1" x="400.0" y="186.0" width="49.5" height="13" rx="2"/>
+<text class="cg-value" x="456.5" y="197.0" text-anchor="start">+0.7</text>
+<rect class="cg-f2" x="400.0" y="202.0" width="42.4" height="13" rx="2"/>
+<text class="cg-value" x="449.4" y="213.0" text-anchor="start">+0.6</text>
+<rect class="cg-f3" x="400.0" y="218.0" width="290.0" height="13" rx="2"/>
+<text class="cg-value" x="697.0" y="229.0" text-anchor="start">+4.1</text>
+<line class="cg-grid" x1="130.0" y1="239.0" x2="760.0" y2="239.0"/>
+<text class="cg-label" x="0.0" y="274.0" text-anchor="start">RIDEHAIL</text>
+<rect class="cg-f1" x="400.0" y="246.0" width="28.3" height="13" rx="2"/>
+<text class="cg-value" x="435.3" y="257.0" text-anchor="start">+0.4</text>
+<rect class="cg-f2" x="397.2" y="262.0" width="2.8" height="13" rx="2"/>
+<text class="cg-value" x="390.2" y="273.0" text-anchor="end">−0.04</text>
+<rect class="cg-f3" x="392.9" y="278.0" width="7.1" height="13" rx="2"/>
+<text class="cg-value" x="385.9" y="289.0" text-anchor="end">−0.1</text>
+<line class="cg-grid" x1="130.0" y1="299.0" x2="760.0" y2="299.0"/>
+<line class="cg-axis" x1="400.0" y1="60.0" x2="400.0" y2="299.0"/>
+<text class="cg-tick" x="400.0" y="316.0" text-anchor="middle">points of the share of trips, beside the base</text>
+</svg>
+</div>
+<div class="cg-wide highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>dearer_driving,fast_transit,free_transit
+<span class="go">dearer_driving, fast_transit and free_transit beside base</span>
+
+<span class="go">                              base  dearer_driving  fast_transit  free_transit</span>
+<span class="go">trips in the matrices       35,456          +0.05%        +0.00%         +0.2%</span>
+<span class="go">tours                       18,847          -0.04%        -0.04%         -0.2%</span>
+<span class="go">trips                       47,328           -0.2%         -0.1%         -0.6%</span>
+<span class="go">person_tours                19,286          -0.04%        -0.04%         -0.2%</span>
+<span class="go">person_trips                48,411           -0.2%         -0.1%         -0.6%</span>
+<span class="go">total_vmt                  237,899           -9.0%         -0.8%         -4.2%</span>
+<span class="go">vmt_per_capita                18.2           -9.0%         -0.8%         -4.2%</span>
+<span class="go">tours_per_household_count     3.86          -0.04%        -0.04%         -0.2%</span>
+<span class="go">trips_per_household_count     9.68           -0.2%         -0.1%         -0.6%</span>
+
+<span class="go">trip_mode_choice (share): 47,328 trips by trip_mode</span>
+<span class="go">  AUTO                       73.3%        -2.0 pts      -0.5 pts      -3.1 pts</span>
+<span class="go">    DRIVEALONEFREE           39.1%        -1.1 pts      -0.4 pts      -2.1 pts</span>
+<span class="go">  NONMOTORIZED               12.6%        +1.0 pts     -0.03 pts      -0.9 pts</span>
+<span class="go">    WALK                     11.3%        +0.8 pts     -0.03 pts      -0.7 pts</span>
+<span class="go">  TRANSIT                     8.4%        +0.7 pts      +0.6 pts      +4.1 pts</span>
+<span class="go">    WALK_HVY                  0.9%        +0.1 pts      +0.1 pts      +0.7 pts</span>
+<span class="go">    WALK_LOC                  4.1%        +0.3 pts      +0.3 pts      +1.8 pts</span>
+<span class="go">  RIDEHAIL                    5.8%        +0.4 pts     -0.04 pts      -0.1 pts</span>
+<span class="go">  and 16 alternatives that changed less</span>
+</pre></div>
+</div>
+<p>The other models and summaries follow. A <code class="docutils literal notranslate"><span class="pre">(share)</span></code> changes in points: from 12% to 13% is <code class="docutils literal notranslate"><span class="pre">+1.0</span> <span class="pre">pts</span></code>. The models are here too, with every alternative in
+<code class="docutils literal notranslate"><span class="pre">runs/&lt;scenario&gt;/compare/models/&lt;model&gt;.csv</span></code> beside the files above. Households that any of the runs skipped are left out of all of
+them. A run that can't stand beside the base is named with the reason, and the command then ends with 1. <code class="docutils literal notranslate"><span class="pre">--models</span></code> prints one run this way,
+with what every model chose.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--segment</span> <span class="pre">low_income</span></code> compares the runs for a part of the population: see <a class="reference internal" href="segments.html"><span class="std std-doc">Segments</span></a>. The
+<a class="reference internal" href="ui.html#compare"><span class="std std-ref">Compare screen</span></a> of the browser app draws the same numbers.</p>
+</section>
 </section>
 <section id="is-the-change-real-or-chance">
 <h2>Is the change real, or chance?<a class="headerlink" href="#is-the-change-real-or-chance" title="Link to this heading">¶</a></h2>
@@ -725,12 +808,12 @@ scenarios: one file with the ranges and one command that makes all the runs.</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="calibration.html">
+          <a class="next-page" href="segments.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Calibration</div>
+                <div class="title">Segments</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -784,7 +867,10 @@ scenarios: one file with the ranges and one command that makes all the runs.</p>
 <li><a class="reference internal" href="#a-file-that-is-not-in-scenarios">A file that is not in <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#compare-it-with-the-base">Compare it with the base</a></li>
+<li><a class="reference internal" href="#compare-it-with-the-base">Compare it with the base</a><ul>
+<li><a class="reference internal" href="#several-scenarios-at-once">Several scenarios at once</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#is-the-change-real-or-chance">Is the change real, or chance?</a></li>
 <li><a class="reference internal" href="#why-a-change-is-the-scenario-s">Why a change is the scenario's</a></li>
 <li><a class="reference internal" href="#memory-and-time">Memory and time</a></li>

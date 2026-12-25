@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=7d43a3ca" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=6d9c7c0a" />
     
     
 
@@ -235,6 +235,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../explain.html">Explain a choice</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../segments.html">Segments</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../calibration.html">Calibration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../models/loops.html">Demand and supply loops</a></li>
@@ -1118,11 +1119,13 @@ before saved and a step did not replace is linked to its file, not written again
 
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.core.world.store.World.load">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">decl</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skims</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">slice</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">streams</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.load"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.load" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">decl</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skims</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">slice</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">streams</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">links</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.load"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.load" title="Link to this definition">¶</a></dt>
 <dd><p>A saved world. slice=(rank, blocks): only that block's households and what belongs to them
 (the world of a block that starts from a save: core.parallel.blocks); the other tables whole. only: the tables
-to read, each with the columns wanted besides its key and links (None: every column); the other tables
-are left out, as are the other columns of a table (what a step that writes a file reads).</p>
+to read, each with the columns wanted besides its key and links to one row (None: every column); the other tables
+are left out, as are the other columns of a table (what a step that writes a file reads). A link to many rows is
+read when it is among the columns wanted (<cite>depends.stored</cite> names it for a column that counts over it). links: False
+leaves out the links to one row that are not among them either.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1132,6 +1135,7 @@ are left out, as are the other columns of a table (what a step that writes a fil
 <li><p><strong>slice</strong> (<em>tuple</em><em>[</em><em>int</em><em>, </em><em>int</em><em>] </em><em>| </em><em>None</em>)</p></li>
 <li><p><strong>streams</strong> (<a class="reference internal" href="engine.html#choicegraph.rng.RandomStreams" title="choicegraph.rng.RandomStreams"><em>RandomStreams</em></a><em> | </em><em>None</em>)</p></li>
 <li><p><strong>only</strong> (<em>dict</em><em>[</em><em>str</em><em>, </em><em>set</em><em>[</em><em>str</em><em>] </em><em>| </em><em>None</em><em>] </em><em>| </em><em>None</em>)</p></li>
+<li><p><strong>links</strong> (<em>bool</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>

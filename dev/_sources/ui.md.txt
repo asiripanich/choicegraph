@@ -233,7 +233,7 @@ several seeds it shows the seed that started last, and **Stop** stops them all.
 
 A finished run has **See the results**. One that failed says why in a red box at its top, with a link to the step it
 failed in. On the right are the project's saved runs, as `choicegraph list` lists them; click one to see its results.
-A [study](studies.md) made by `choicegraph study` is listed too; read it with that command, as Results opens single runs.
+A [study](studies.md) made by `choicegraph study` is listed too; it opens on the [Compare](#compare) tab, as Results opens single runs.
 
 ### A calibration
 
@@ -241,7 +241,7 @@ A [study](studies.md) made by `choicegraph study` is listed too; read it with th
 
 Start a [calibration](calibration.md) from the command line; the app does not start one. The Run screen follows it as it
 follows any run, with each step's pass beside its name, and **Stop** puts the last result back. A finished calibration
-is a run and a scenario of its name, to open or compare on the Results screen.
+is a run and a scenario of its name, to open on the Results tab or put beside others on the Compare tab.
 
 After `choicegraph calibrate NAME --accept`, a model shows its calibrated numbers. In a project that extends a starter they
 are rows of `coefficients/<model>.csv`, which `coefficients:` in project.yaml names. The app does not change the numbers of such a model
@@ -249,20 +249,60 @@ yet: a line over the table says which file to edit.
 
 ## Results
 
-![a scenario beside its base run: what moved most, time and memory, and each summary side by side](ui-results.png)
+![a saved run: how long it took, what an edit since would recompute, and its summaries](ui-results.png)
 
 The **Results** tab opens a saved run, `base` until you click another in the list: its summaries as tables, its time per
 step, and which steps an edit made since would recompute (what [`choicegraph status`](cli.md) says), each a link to the
-step. A run that failed or was stopped opens too, with the message and the steps it got through. One that is still going has the steps so far, and its summaries once it has ended.
+step. A run that failed or was stopped opens too, with the message and the steps it got through. One that is still going
+has the steps so far, and its summaries once it has ended. A run of several seeds (`--seeds`) is listed with a run for each seed.
+**Compare with** on an open run puts it beside others on the next tab: a scenario beside the project as it is, and
+any other run as the base.
 
-To see two runs side by side, pick the **Base run** and the one to **Compare with** it, or press **Compare with base** on
-an open run. This is `choicegraph compare RUN --base BASE`: what moved most first, the
-time and memory of each run, trips, roads and transit when the runs have them, and every summary side by side. The
-columns have the names of the runs, a change is the run minus its base, and **Swap the two** turns them round. A run of several seeds (`--seeds`)
-is listed with a run for each seed; to compare the seeds as a whole, use `choicegraph compare`.
-Runs of different household samples or seeds are not compared until you press **Compare them anyway**, and whatever
-else the two were told differently is listed above the tables, with the files edited between them. Nothing is written unless you press **Save these
-tables**, which writes `runs/RUN/compare/` as the command does.
+## Compare
+
+![a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures](ui-compare.png)
+
+The **Compare** tab puts saved runs beside a base, for everyone or for one part of the population. Each run that you
+tick on the left gets a colour, which it keeps on every chart. From the fifth run on, the colours come again with
+squares in place of dots. A [study](studies.md)'s own run of the project as it is can be the base too.
+
+**Who and what to count** has a box for each level: households, people, tours and trips. A filter keeps the rows
+you ask for on its own level and what belongs to them on the levels after it, never what they belong to: a filter on
+trips leaves the households whole. **+ Filter** opens the columns of that table: from the inputs, of the areas (the
+columns of a zone, such as the county a household lives in), and those that a model made, where each run uses its own. **Show more** also lists the ones a person seldom needs. Tick
+values, give a from and a to, or write the expression yourself, as in the `where:` of a summary:
+
+![the filter on the counties that households live in: a tick for each county, with how many households live there](ui-compare-filter.png)
+
+**Save as segment** gives the filters a [name](segments.md). It shows the lines it adds to `segments.yaml`, and writes them when you press
+**Save segment**. A named segment also works on the command line: the line under the title prints the same numbers
+with `choicegraph compare`, and **Save these tables** writes the tables that the command writes. A study
+can show everyone, and the segments that were saved before its runs.
+
+Below stand the headline figures and a panel for each decision, in run order or the biggest change first, and for each
+summary of the project. Those with a row for each zone are folded at the end.
+
+![the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range over seeds or over the runs of a study](ui-compare-panels.png)
+
+- **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. With several
+  seeds a line shows the range. A filled dot is a change whose range leaves out zero, and a hollow dot could be chance, as
+  every change of a single run could. With a 95% range, about 1 change in 20 looks clear by chance.
+- **Values** draws the base and each run as bars, and **Table** gives the numbers.
+- **Open**, or a click in the list of decisions, shows one decision at full width with all its options and numbers.
+- A model with nests shows the nests first. A long list shows the rows that changed most.
+- Changes of fewer than 500 rows are faded, in the headline figures too, and a panel says so when a filter does not narrow it.
+
+A [study](studies.md) shows how sure the numbers are. Its line is how far the uncertain inputs move a number, and under the
+range stands the input that moves it most. The line says nothing about chance, as all runs of a study have the same households and
+the same random draws. A filled dot goes the same way in every draw (in nearly every one, where there are 20 or more), and a
+hollow one up in some and down in others.
+
+![tour_mode_choice of a study, open: the range of the project as it is and of free transit for each mode, with the input that moves it most](ui-compare-study.png)
+
+A run of other households or another seed than the base is not shown until you press **Compare anyway**, and then a warning stays.
+What no filter reaches (roads, transit, the trips in the matrices, time and memory) is at the foot of the page, for
+everyone. The page's address holds all you picked, so a reload and the back button show the same, and so does a
+copy of the address while this app runs. Its token is new at each start.
 
 ## The files stay the truth
 

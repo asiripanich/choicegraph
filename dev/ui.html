@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=7d43a3ca" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=6d9c7c0a" />
     
     
 
@@ -235,6 +235,7 @@
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments</a></li>
 <li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
@@ -330,39 +331,47 @@
 <p>Read a model, change it, run the project and compare the results, all in the browser. The app works on the
 project's own files, so you can go back and forth between it, an editor and the command line:</p>
 <div class="cg-figure">
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 268" role="img" aria-label="The app's three screens over the files they work on. Models reads and changes the project's files. Run starts choicegraph run, which reads the project and saves a folder in runs. Results reads those folders. What you learn there is the next change to a model.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 268" role="img" aria-label="The app's four screens over the files they work on. Models reads and changes the project's files. Run starts choicegraph run, which reads the project and saves a folder in runs. Results reads one of those folders, and Compare puts several beside a base, for everyone or for a segment. What you learn there is the next change to a model.">
   <defs><marker id="cg-uihead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 
-  <text class="cg-sub" x="10" y="16">The app's three screens</text>
-  <rect class="cg-cmd" x="10" y="26" width="230" height="72" rx="10"/>
-  <text class="cg-name" x="125" y="54" text-anchor="middle">1. Models</text>
-  <text class="cg-sub" x="125" y="76" text-anchor="middle">read a model, change a number</text>
-  <rect class="cg-cmd" x="315" y="26" width="230" height="72" rx="10"/>
-  <text class="cg-name" x="430" y="54" text-anchor="middle">2. Run</text>
-  <text class="cg-sub" x="430" y="76" text-anchor="middle">start it, watch each step</text>
-  <rect class="cg-cmd" x="620" y="26" width="230" height="72" rx="10"/>
-  <text class="cg-name" x="735" y="54" text-anchor="middle">3. Results</text>
-  <text class="cg-sub" x="735" y="76" text-anchor="middle">tables, or two runs side by side</text>
+  <text class="cg-sub" x="10" y="16">The app's four screens</text>
+  <rect class="cg-cmd" x="10" y="26" width="200" height="72" rx="10"/>
+  <text class="cg-name" x="110" y="54" text-anchor="middle">1. Models</text>
+  <text class="cg-sub" x="110" y="76" text-anchor="middle">read a model, change a number</text>
+  <rect class="cg-cmd" x="230" y="26" width="200" height="72" rx="10"/>
+  <text class="cg-name" x="330" y="54" text-anchor="middle">2. Run</text>
+  <text class="cg-sub" x="330" y="76" text-anchor="middle">start it, watch each step</text>
+  <rect class="cg-cmd" x="440" y="26" width="200" height="72" rx="10"/>
+  <text class="cg-name" x="540" y="54" text-anchor="middle">3. Results</text>
+  <text class="cg-sub" x="540" y="76" text-anchor="middle">one run's tables</text>
+  <rect class="cg-cmd" x="650" y="26" width="200" height="72" rx="10"/>
+  <text class="cg-name" x="750" y="54" text-anchor="middle">4. Compare</text>
+  <text class="cg-sub" x="750" y="76" text-anchor="middle">several runs, for any segment</text>
 
   <text class="cg-sub" x="10" y="258">The files on your disk</text>
-  <rect class="cg-box" x="10" y="166" width="230" height="72" rx="10"/>
-  <text class="cg-name" x="125" y="194" text-anchor="middle">The project</text>
-  <text class="cg-sub" x="125" y="216" text-anchor="middle">project.yaml, specs, coefficients</text>
-  <rect class="cg-on" x="315" y="166" width="230" height="72" rx="10"/>
-  <text class="cg-code cg-strong" x="430" y="194" text-anchor="middle">choicegraph run</text>
-  <text class="cg-sub" x="430" y="216" text-anchor="middle">the same command as in a shell</text>
-  <rect class="cg-box" x="620" y="166" width="230" height="72" rx="10"/>
-  <text class="cg-code cg-strong" x="735" y="194" text-anchor="middle">runs/NAME/</text>
-  <text class="cg-sub" x="735" y="216" text-anchor="middle">tables, summaries, time per step</text>
+  <rect class="cg-box" x="10" y="166" width="200" height="72" rx="10"/>
+  <text class="cg-name" x="110" y="194" text-anchor="middle">The project</text>
+  <text class="cg-sub" x="110" y="216" text-anchor="middle">project.yaml, specs, coefficients</text>
+  <rect class="cg-on" x="230" y="166" width="200" height="72" rx="10"/>
+  <text class="cg-code cg-strong" x="330" y="194" text-anchor="middle">choicegraph run</text>
+  <text class="cg-sub" x="330" y="216" text-anchor="middle">the same command as in a shell</text>
+  <rect class="cg-box" x="450" y="166" width="400" height="72" rx="10"/>
+  <text class="cg-code cg-strong" x="650" y="194" text-anchor="middle">runs/base/   runs/dearer_driving/   runs/free_transit/</text>
+  <text class="cg-sub" x="650" y="216" text-anchor="middle">tables, summaries, time per step</text>
 
-  <path class="cg-arrow" d="M125,100 L125,164" marker-start="url(#cg-uihead)" marker-end="url(#cg-uihead)"/>
-  <text class="cg-sub" x="137" y="130">reads and writes</text>
-  <path class="cg-arrow" d="M430,98 L430,164" marker-end="url(#cg-uihead)"/>
-  <text class="cg-sub" x="442" y="130">starts</text>
-  <path class="cg-arrow" d="M735,166 L735,100" marker-end="url(#cg-uihead)"/>
-  <text class="cg-sub" x="747" y="130">reads</text>
-  <path class="cg-arrow" d="M240,202 L313,202" marker-end="url(#cg-uihead)"/>
-  <path class="cg-arrow" d="M545,202 L618,202" marker-end="url(#cg-uihead)"/>
+  <path class="cg-arrow" d="M110,100 L110,164" marker-start="url(#cg-uihead)" marker-end="url(#cg-uihead)"/>
+  <text class="cg-sub" x="122" y="130">reads and writes</text>
+  <path class="cg-arrow" d="M330,98 L330,164" marker-end="url(#cg-uihead)"/>
+  <text class="cg-sub" x="342" y="130">starts</text>
+  <path class="cg-arrow" d="M540,166 L540,100" marker-end="url(#cg-uihead)"/>
+  <text class="cg-sub" x="552" y="130">reads one</text>
+  <path class="cg-arrow" d="M700,166 L722,100" marker-end="url(#cg-uihead)"/>
+  <path class="cg-arrow" d="M750,166 L750,100" marker-end="url(#cg-uihead)"/>
+  <path class="cg-arrow" d="M800,166 L778,100" marker-end="url(#cg-uihead)"/>
+  <text class="cg-sub" x="806" y="130">reads</text>
+  <text class="cg-sub" x="806" y="145">many</text>
+  <path class="cg-arrow" d="M210,202 L228,202" marker-end="url(#cg-uihead)"/>
+  <path class="cg-arrow" d="M430,202 L448,202" marker-end="url(#cg-uihead)"/>
 </svg>
 </div>
 <p>The app is experimental: its screens and what they write may still change.</p>
@@ -645,13 +654,13 @@ app, and the app follows a run that is going when it opens, whether an earlier a
 several seeds it shows the seed that started last, and <strong>Stop</strong> stops them all.</p>
 <p>A finished run has <strong>See the results</strong>. One that failed says why in a red box at its top, with a link to the step it
 failed in. On the right are the project's saved runs, as <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">list</span></code> lists them; click one to see its results.
-A <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a> made by <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">study</span></code> is listed too; read it with that command, as Results opens single runs.</p>
+A <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a> made by <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">study</span></code> is listed too; it opens on the <a class="reference internal" href="#compare">Compare</a> tab, as Results opens single runs.</p>
 <section id="a-calibration">
 <h3>A calibration<a class="headerlink" href="#a-calibration" title="Link to this heading">¶</a></h3>
 <p><img alt="the Run screen while a calibration goes on: the steps of pass 1 done, mandatory_tour_scheduling_work of pass 2 running, and what the calibration prints" src="_images/ui-calibrate.png" /></p>
 <p>Start a <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a> from the command line; the app does not start one. The Run screen follows it as it
 follows any run, with each step's pass beside its name, and <strong>Stop</strong> puts the last result back. A finished calibration
-is a run and a scenario of its name, to open or compare on the Results screen.</p>
+is a run and a scenario of its name, to open on the Results tab or put beside others on the Compare tab.</p>
 <p>After <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code>, a model shows its calibrated numbers. In a project that extends a starter they
 are rows of <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, which <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml names. The app does not change the numbers of such a model
 yet: a line over the table says which file to edit.</p>
@@ -659,18 +668,51 @@ yet: a line over the table says which file to edit.</p>
 </section>
 <section id="results">
 <h2>Results<a class="headerlink" href="#results" title="Link to this heading">¶</a></h2>
-<p><img alt="a scenario beside its base run: what moved most, time and memory, and each summary side by side" src="_images/ui-results.png" /></p>
+<p><img alt="a saved run: how long it took, what an edit since would recompute, and its summaries" src="_images/ui-results.png" /></p>
 <p>The <strong>Results</strong> tab opens a saved run, <code class="docutils literal notranslate"><span class="pre">base</span></code> until you click another in the list: its summaries as tables, its time per
 step, and which steps an edit made since would recompute (what <a class="reference internal" href="cli.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code></span></a> says), each a link to the
-step. A run that failed or was stopped opens too, with the message and the steps it got through. One that is still going has the steps so far, and its summaries once it has ended.</p>
-<p>To see two runs side by side, pick the <strong>Base run</strong> and the one to <strong>Compare with</strong> it, or press <strong>Compare with base</strong> on
-an open run. This is <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">RUN</span> <span class="pre">--base</span> <span class="pre">BASE</span></code>: what moved most first, the
-time and memory of each run, trips, roads and transit when the runs have them, and every summary side by side. The
-columns have the names of the runs, a change is the run minus its base, and <strong>Swap the two</strong> turns them round. A run of several seeds (<code class="docutils literal notranslate"><span class="pre">--seeds</span></code>)
-is listed with a run for each seed; to compare the seeds as a whole, use <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code>.
-Runs of different household samples or seeds are not compared until you press <strong>Compare them anyway</strong>, and whatever
-else the two were told differently is listed above the tables, with the files edited between them. Nothing is written unless you press <strong>Save these
-tables</strong>, which writes <code class="docutils literal notranslate"><span class="pre">runs/RUN/compare/</span></code> as the command does.</p>
+step. A run that failed or was stopped opens too, with the message and the steps it got through. One that is still going
+has the steps so far, and its summaries once it has ended. A run of several seeds (<code class="docutils literal notranslate"><span class="pre">--seeds</span></code>) is listed with a run for each seed.
+<strong>Compare with</strong> on an open run puts it beside others on the next tab: a scenario beside the project as it is, and
+any other run as the base.</p>
+</section>
+<section id="compare">
+<h2>Compare<a class="headerlink" href="#compare" title="Link to this heading">¶</a></h2>
+<p><img alt="a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures" src="_images/ui-compare.png" /></p>
+<p>The <strong>Compare</strong> tab puts saved runs beside a base, for everyone or for one part of the population. Each run that you
+tick on the left gets a colour, which it keeps on every chart. From the fifth run on, the colours come again with
+squares in place of dots. A <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>'s own run of the project as it is can be the base too.</p>
+<p><strong>Who and what to count</strong> has a box for each level: households, people, tours and trips. A filter keeps the rows
+you ask for on its own level and what belongs to them on the levels after it, never what they belong to: a filter on
+trips leaves the households whole. <strong>+ Filter</strong> opens the columns of that table: from the inputs, of the areas (the
+columns of a zone, such as the county a household lives in), and those that a model made, where each run uses its own. <strong>Show more</strong> also lists the ones a person seldom needs. Tick
+values, give a from and a to, or write the expression yourself, as in the <code class="docutils literal notranslate"><span class="pre">where:</span></code> of a summary:</p>
+<p><img alt="the filter on the counties that households live in: a tick for each county, with how many households live there" src="_images/ui-compare-filter.png" /></p>
+<p><strong>Save as segment</strong> gives the filters a <a class="reference internal" href="segments.html"><span class="std std-doc">name</span></a>. It shows the lines it adds to <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, and writes them when you press
+<strong>Save segment</strong>. A named segment also works on the command line: the line under the title prints the same numbers
+with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code>, and <strong>Save these tables</strong> writes the tables that the command writes. A study
+can show everyone, and the segments that were saved before its runs.</p>
+<p>Below stand the headline figures and a panel for each decision, in run order or the biggest change first, and for each
+summary of the project. Those with a row for each zone are folded at the end.</p>
+<p><img alt="the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range over seeds or over the runs of a study" src="_images/ui-compare-panels.png" /></p>
+<ul class="simple">
+<li><p><strong>Change</strong> draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. With several
+seeds a line shows the range. A filled dot is a change whose range leaves out zero, and a hollow dot could be chance, as
+every change of a single run could. With a 95% range, about 1 change in 20 looks clear by chance.</p></li>
+<li><p><strong>Values</strong> draws the base and each run as bars, and <strong>Table</strong> gives the numbers.</p></li>
+<li><p><strong>Open</strong>, or a click in the list of decisions, shows one decision at full width with all its options and numbers.</p></li>
+<li><p>A model with nests shows the nests first. A long list shows the rows that changed most.</p></li>
+<li><p>Changes of fewer than 500 rows are faded, in the headline figures too, and a panel says so when a filter does not narrow it.</p></li>
+</ul>
+<p>A <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a> shows how sure the numbers are. Its line is how far the uncertain inputs move a number, and under the
+range stands the input that moves it most. The line says nothing about chance, as all runs of a study have the same households and
+the same random draws. A filled dot goes the same way in every draw (in nearly every one, where there are 20 or more), and a
+hollow one up in some and down in others.</p>
+<p><img alt="tour_mode_choice of a study, open: the range of the project as it is and of free transit for each mode, with the input that moves it most" src="_images/ui-compare-study.png" /></p>
+<p>A run of other households or another seed than the base is not shown until you press <strong>Compare anyway</strong>, and then a warning stays.
+What no filter reaches (roads, transit, the trips in the matrices, time and memory) is at the foot of the page, for
+everyone. The page's address holds all you picked, so a reload and the back button show the same, and so does a
+copy of the address while this app runs. Its token is new at each start.</p>
 </section>
 <section id="the-files-stay-the-truth">
 <h2>The files stay the truth<a class="headerlink" href="#the-files-stay-the-truth" title="Link to this heading">¶</a></h2>
@@ -786,6 +828,7 @@ there and forward the port over SSH:</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#results">Results</a></li>
+<li><a class="reference internal" href="#compare">Compare</a></li>
 <li><a class="reference internal" href="#the-files-stay-the-truth">The files stay the truth</a></li>
 <li><a class="reference internal" href="#safety">Safety</a></li>
 </ul>
