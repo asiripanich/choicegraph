@@ -37,17 +37,8 @@ class Layout:
 
     @classmethod
     def of(cls, root: str | Path) -> "Layout":
-        """The layout a folder on disk has: a checkpoint keeps its choice log at its top, a run in state/. (A `log/` with no
-        choice log in it is no part of either: a run may be saved to a folder with files of the user's own.)"""
-        return cls(root, flat=(Path(root) / "log" / "models.json").is_file())
-
-    def parts(self) -> list[Path]:
-        """Every file and folder that a run leaves at the top, and those of outputs/ that are no package's."""
-        own = ["loop.parquet", "skipped_households.parquet"]
-        names = ["run.json", "steps.csv", "run.log", "graph.html", "config", STATE, OUTPUTS]
-        names += [f"{OUTPUTS}/{name}" for name in own]
-        names += ["world", "log", "shadow_prices", "checkpoint.json", *own] if self.flat else []
-        return [self.root / name for name in names]
+        """The layout a folder on disk has: a checkpoint keeps its log at its top, a run in state/."""
+        return cls(root, flat=(Path(root) / "log").is_dir())
 
     @property
     def state(self) -> Path:

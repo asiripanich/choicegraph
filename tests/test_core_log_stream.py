@@ -101,7 +101,8 @@ def test_keep_iterations_keeps_each(tmp_path):
 
 def test_save_load_and_a_new_run_in_an_old_folder(tmp_path):
     cg = city(tmp_path / "run" / "state" / "log")
-    cg.save(tmp_path / "run")  # streamed there already: only the model list and skims
+    cg.run_dir = tmp_path / "run"
+    cg.save()  # streamed there already: only the model list and skims
     copy = tmp_path / "copy"
     cg.save(copy)
     again = choicegraph.load(copy)

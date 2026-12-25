@@ -210,98 +210,73 @@ def test_a_run_carried_on_from_any_checkpoint_has_the_files_of_one_that_never_st
     assert (tmp_path / "ck" / made[1] / "outputs/travel/toll.txt").read_text() == "9.0"  # the checkpoint's own copy
 
 
-@pytest.mark.parametrize("work", ["", "work"])
-def test_a_run_saved_to_a_folder_with_its_own_files_in_leaves_nothing_of_an_earlier_save(loop, tmp_path, work):
-    """run_dir is the folder itself, or one inside it: the folder is written over, not set aside with this run's files."""
-    folder = tmp_path / "run"
-    choicegraph.open(loop_between_steps(loop), options={"households": 40}).run_until("count_tours", save=folder)
-    (folder / "outputs" / "skipped_households.parquet").write_bytes(b"of an earlier run that skipped some")
-    (folder / "state" / "skims" / "iter_09").mkdir(parents=True)  # of one with a longer loop
-    (folder / "state" / "skims" / "iter_09" / "manifest.json").touch()
-    cg = choicegraph.open(loop, options={"households": 40}, run_dir=folder / work)
-    cg.simulate()
-    cg.save(folder)
-    cg.save(tmp_path / "elsewhere")
-    want, got = files_of(tmp_path / "elsewhere"), files_of(folder)
-    assert "outputs/travel/toll.txt" in want and "state/skims/iter_03/skims.bin" in want
-    assert {name: said for name, said in got.items() if not name.startswith("work/")} == want
-    assert choicegraph.load(folder).log.count() == cg.log.count() > 0
-
-
-def test_a_folder_that_holds_more_than_a_run_is_not_written_over(city, tmp_path):
-    """Though the run's own files are in it: runs/, which has other runs, or the project's folder."""
-    cg = choicegraph.open(city, options={"households": 30}, run_dir=city / "runs" / "work")
-    cg.simulate()
-    (city / "runs" / "log").mkdir(parents=True)
-    was = {f: f.read_bytes() for f in city.rglob("*") if f.is_file()}
-    for folder in (city, city / "runs"):
-        with pytest.raises(SpecError, match="already holds files that are not a saved run"):
-            cg.save(folder)
-    assert {f: f.read_bytes() for f in city.rglob("*") if f.is_file()} == was and (city / "runs" / "log").is_dir()
-    cg.run_dir = city / "none" / "work"  # no step wrote a file there
-    assert choicegraph.load(cg.save(city / "none")).log.count() == cg.log.count() > 0
-
-
-def test_what_no_run_wrote_stays_in_the_folder_a_run_is_saved_to(city, tmp_path):
-    """Also in folders with the names that a checkpoint has at its top."""
-    results = tmp_path / "results"
-    for name in ("log/notes.txt", "world/map.shp", "shadow_prices/x.csv", "notes.txt"):
-        (results / name).parent.mkdir(parents=True, exist_ok=True)
-        (results / name).write_text("mine")
-    was = {f: f.read_bytes() for f in results.rglob("*") if f.is_file()}
-    cg = choicegraph.open(city, options={"households": 30}, run_dir=results)
-    cg.simulate()
-    cg.save()
-    cg.save()  # over the first save
-    assert {f: f.read_bytes() for f in was} == was
-    assert choicegraph.load(results).log.count() == cg.log.count() > 0
-    cg.run_dir = tmp_path / "other"
-    (cg.run_dir / "config").mkdir(parents=True)  # the user's: a run keeps its own files there
-    with pytest.raises(SpecError, match="already holds files that are not a saved run"):
+def test_a_run_has_its_folder_to_itself(loop, tmp_path):
+    """What an earlier run left in run_dir is set aside when this one opens, until this one is saved."""
+    run, before = tmp_path / "run", tmp_path / "run.before"
+    earlier = choicegraph.open(loop_between_steps(loop), options={"households": 40}, run_dir=run)
+    earlier.simulate()
+    earlier.save()
+    pl.DataFrame({"household_id": [1]}).write_parquet(run / "outputs" / "skipped_households.parquet")  # it skipped one
+    (run / "compare").mkdir()
+    was = files_of(run)
+    cg = choicegraph.open(loop, options={"households": 30}, run_dir=run)
+    assert json.loads((run / "run.json").read_text())["status"] == "running" and files_of(before) == was
+    cg.run_until("tour_mode")
+    choicegraph.open(loop, options={"households": 30}, run_dir=run)  # the session begins again
+    assert files_of(before) == was  # the last run that finished, not the one given up
+    cg = choicegraph.open(loop, options={"households": 30}, run_dir=run)
+    cg.run_until("count_tours")
+    cg.save()  # a checkpoint, then the run
+    cg.finish()
+    for _ in range(2):
         cg.save()
+        assert not before.exists()
+        cg.save(tmp_path / "elsewhere")
+        want = files_of(tmp_path / "elsewhere")
+        assert files_of(run) == want and "outputs/travel/toll.txt" in want and "state/skims/iter_03/skims.bin" in want
+        assert sorted(f.name for f in run.iterdir()) == sorted(f.name for f in (tmp_path / "elsewhere").iterdir())
+        assert choicegraph.load(run).log.count() == cg.log.count() > 0
 
 
-def test_the_outputs_of_a_run_may_be_a_link_to_another_disk(city, tmp_path):
-    run, disk = tmp_path / "run", tmp_path / "disk"
-    for folder in (run, disk / "travel"):
-        folder.mkdir(parents=True)
-    (run / "outputs").symlink_to(disk)
-    cg = choicegraph.open(city, options={"households": 30}, run_dir=run)
-    cg.simulate()
-    (run / "outputs" / "travel" / "toll.txt").write_text("a step's")
-    cg.save()
-    cg.save()  # over the first save
-    assert (run / "outputs").is_symlink() and (disk / "travel" / "toll.txt").exists()
-    assert not (tmp_path / "run.before").exists() and choicegraph.load(run).log.count() == cg.log.count()
+def test_a_folder_with_files_that_are_no_run_is_refused(city, tmp_path):
+    """As it is by the command: when the run opens, not when it is saved."""
+    (tmp_path / "mine").mkdir()
+    (tmp_path / "mine" / "notes.txt").write_text("mine")
+    for folder in (city, tmp_path / "mine"):
+        with pytest.raises(SpecError, match="already holds files that are not a saved run"):
+            choicegraph.open(city, run_dir=folder)
+    cg = choicegraph.open(city, options={"households": 30}, run_dir=tmp_path / "study" / "run")
+    with pytest.raises(SpecError, match="which this run writes to: save it there, or outside"):
+        cg.run_until("make_tours", save=tmp_path / "study")
+    assert (tmp_path / "mine" / "notes.txt").read_text() == "mine"
 
 
-def test_a_folder_that_another_process_writes_a_run_to_is_not_written_over(city, tmp_path):
-    cg = choicegraph.open(city, options={"households": 30}, run_dir=tmp_path / "run")
-    cg.simulate()
-    (tmp_path / "run").mkdir(exist_ok=True)
+def test_a_folder_that_another_process_writes_a_run_to_is_refused(city, tmp_path):
+    (tmp_path / "run").mkdir()
     (tmp_path / "run" / "run.json").write_text(json.dumps({"status": "running", "pid": os.getppid()}))
     with pytest.raises(SpecError, match="written by a run that is still going"):
-        cg.save()
+        choicegraph.open(city, run_dir=tmp_path / "run")
 
 
-def test_a_run_carried_on_in_the_folder_of_its_checkpoint_keeps_that_one(city, tmp_path):
+def test_a_run_is_not_carried_on_in_the_folder_that_holds_its_checkpoint(city, tmp_path):
     run = tmp_path / "run"
     cg = choicegraph.open(city, options={"households": 30}, run_dir=run)
     cg.checkpoint_to(run / "state" / "checkpoints").simulate()
     cg.save()
     first, _ = sorted((run / "state" / "checkpoints").iterdir())
-    for _ in range(2):  # and once more, from the same checkpoint
-        choicegraph.resume(first, into=run).finish().save()
-        assert list((run / "state" / "checkpoints").iterdir()) == [first]
-        assert_same(choicegraph.load(run), cg)
+    for into in (run, first):
+        with pytest.raises(SpecError, match="which this run carries on from, so it cannot replace it"):
+            choicegraph.resume(first, into=into)
+    choicegraph.resume(first, into=tmp_path / "rest").finish().save()
+    assert_same(choicegraph.load(tmp_path / "rest"), cg)
 
 
 def test_a_run_read_back_and_saved_where_it_is_stays_as_it_was(loop, tmp_path):
     run = tmp_path / "run"
-    cg = choicegraph.open(loop_between_steps(loop), options={"households": 40})
+    cg = choicegraph.open(loop_between_steps(loop), options={"households": 40}, run_dir=run)
     cg.name = "study"
     cg.checkpoint_to(run / "state" / "checkpoints").simulate()
-    cg.save(run)
+    cg.save()
     was, said = files_of(run), json.loads((run / "run.json").read_text())
     kept = [p.name for p in (run / "state" / "checkpoints").iterdir()]
     back = choicegraph.load(run)

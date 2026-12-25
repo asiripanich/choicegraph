@@ -326,7 +326,9 @@ save: {checkpoints: all}                     # or none, or [tour_mode, accessibi
   disks. What the newest links stays, as those files are its own.
 - From Python, `cg.checkpoint_to(folder, steps, keep)` does the same before the project runs, or for the steps still to
   run. The checkpoints that an earlier run left in `folder` go when the first new one is written, so a folder never mixes
-  two runs.
+  two runs. To keep them in the run's own folder, where `run --from` finds them, give that folder when the project is opened:
+  `cg = choicegraph.open(".", run_dir="runs/study")`, then `cg.checkpoint_to("runs/study/state/checkpoints")` and, after
+  the run, `cg.save()`. A run that was in `runs/study` is set aside until the new one is saved.
 - `--resume-after STEP` picks the checkpoint made after that step; without it, `run --from RUN` starts at the latest checkpoint before the first step `choicegraph status` calls stale (and does nothing if none is). A resume is checked as any other (see above).
 - No checkpoint is made inside a loop, or after the run's last step, which is the finished run.
 - Checkpoints as the run goes do not go with `save: {state: false}`, and need

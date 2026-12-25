@@ -126,6 +126,7 @@ class Project:
         # back, the folder it is in; runs/<run_id> by default (run_id: the run's name)
         self.run_dir = Path(run_dir) if run_dir is not None else runs.run_folder(decl.root, run_id)
         self._temporary = False  # run_dir is a temporary folder: what is in it goes where the project is saved
+        self._replaced: runs.Replaced | None = None  # the run that was in run_dir, until this one is saved there
         self.warm = warm.COLD  # where a scenario's loop and its shadow prices start: what its base run ended on
         self._clean_up: weakref.finalize | None = None  # removes that folder
         self.packages = [packages] if isinstance(packages, str) else packages or decl.packages
@@ -857,8 +858,8 @@ class Project:
         change are linked to its files and not written again.
         final: False leaves out the summaries, which a run split across
         the blocks' saves put together (core.parallel.merge).
-        folder: left out, runs/<name> of the project, or where a run read back is. A run that is there is replaced, once
-        this one is written. In a folder that has files of this run in it (run_dir), what an earlier run left goes first.
+        folder: left out, the run's own folder (run_dir), or runs/<name> of the project when it has none. A run that is
+        there is replaced, once this one is written.
         A finished run has the layout of core.world.layout (outputs/ and state/); a checkpoint, and a part of a
         run in blocks, keep world/, log/ and state/ at the top of their folder."""
         if folder is None:
@@ -866,8 +867,13 @@ class Project:
         folder = Path(folder)
         if not final:
             return self._save(folder, reuse, final)
-        protect = () if self._saved_run is None else (self._saved_run,)
-        replaced = runs.prepare(folder, protect=protect, own=self._own_files())
+        if folder.resolve() == self.run_dir.resolve():
+            return self._save_in_place(reuse)
+        if folder.resolve() in self.run_dir.resolve().parents:
+            raise SpecError(
+                f"{folder} holds {self.run_dir}, which this run writes to: save it there, or outside {folder}"
+            )
+        replaced = runs.prepare(folder, protect=() if self._saved_run is None else (self._saved_run,))
         try:
             checkpoints.copy_outputs(self.run_dir, folder, reuse)
             self._save(folder, reuse, final)
@@ -879,14 +885,23 @@ class Project:
             replaced.delete()
         return folder
 
-    def _own_files(self) -> list[Path]:
-        """Where this run has files on disk before it is saved: what its steps wrote, the choices it streams and its
-        checkpoints. Of a run read back, its folder."""
-        if self._read_back is not None:
-            return [self.run_dir]
-        skims = [v.folder for v in self.world.skim_catalog.versions() if not v.borrowed]
-        log = [] if self.log.folder is None else [self.log.folder]
-        return [Layout(self.run_dir).outputs, *skims, *log, *self._checkpoints.made]
+    def _begin(self, replaced: runs.Replaced | None) -> None:
+        """The run has run_dir to itself from here on, and its run.json says it is running. replaced: the run that was
+        there (runs.prepare), which goes when this one is saved in its place."""
+        self._replaced = replaced
+        runs.Record.start(self.run_dir, self.decl.root, self.name, self.decl.seed)
+
+    def _save_in_place(self, reuse: Any) -> Path:
+        """Save into run_dir, which holds nothing but this run: what was there was set aside when it began."""
+        if self._upto is None:  # a checkpoint this run saved here before, which the folder would be read as (Layout.of)
+            flat = Layout(self.run_dir, flat=True)
+            for old in (flat.world, flat.log, flat.shadow, flat.state / "matrices"):
+                shutil.rmtree(old, ignore_errors=True)
+        self._save(self.run_dir, reuse, final=True)
+        if self._replaced is not None:
+            self._replaced.delete()
+            self._replaced = None
+        return self.run_dir
 
     def _save_stopped(self, folder: Path, at: int, reuse: Any) -> None:
         """Save the project as stopped before position `at` of the plan, while the run goes on
@@ -1002,11 +1017,22 @@ class Project:
         runs the rest of it, and the result equals a run that never stopped.
 
         The checkpoint stays as it was, so it can be resumed again: the choice log is copied to
-        into/state/log and the run writes there, with its skim versions (into: a new temporary folder when
-        left out).
+        into/state/log and the run writes there, with its skim versions. into: the run's own folder, as run_dir of
+        `choicegraph.open`; a new temporary folder when left out.
         A change to a file that a step the checkpoint holds read (a spec, a coefficient file, a
         Python module) is refused, naming the file and the step; core.saved.resume says what is covered."""
-        return cls._resume(folder, into)
+        if into is None:
+            return cls._resume(folder)
+        replaced = runs.prepare(into, protect=(Path(folder),))
+        try:
+            project = cls._resume(folder, into)
+        except BaseException:
+            shutil.rmtree(into, ignore_errors=True)
+            if replaced is not None:
+                replaced.put_back()
+            raise
+        project._begin(replaced)
+        return project
 
     @classmethod
     def _resume(
@@ -1034,8 +1060,6 @@ class Project:
         folder = Path(folder)
         temporary = into is None
         into = Path(tempfile.mkdtemp(prefix="choicegraph-resume-")) if into is None else Path(into)
-        if into.resolve() == folder.resolve():
-            raise SpecError(f"resume: {folder} is the checkpoint; give another folder to write the rest of the run to")
         try:
             project, meta = cls._open(
                 folder, into, Layout(into).log, team=team, shared=shared, keep_log=keep_log, carried=carried
@@ -1171,12 +1195,15 @@ def open(
     sample: the households to use, as `run --sample` takes them: a number, a share ("10%"), ids or a file of ids.
     inputs_dir, skims_dir: the folder of the input files and of the skim stores.
     options: the project's own options, as `run --option` gives them; one the project does not take is an error.
-    run_dir: where the steps write their files as they run. Left out, that is a temporary folder: nothing is written to
-    the project until `save`, and runs/base stays the run it was."""
+    run_dir: the run's own folder: the steps write their files there as they run, and `save` saves to it. A run that is
+    there is set aside as NAME.before until this one is saved, and a folder with other files is refused. Left out, the
+    steps write to a temporary folder: nothing is written to the project until `save`, and runs/base stays the run it was."""
     decl = ProjectDecl.load(project, flow=flow, scenario=scenario, seed=seed)
     opened = Project(decl, packages, given_options(options, sample, inputs_dir, skims_dir), run_dir=run_dir)
     if run_dir is None:
         opened._write_to_scratch(Path(tempfile.mkdtemp(prefix="choicegraph-open-")))
+    else:
+        opened._begin(runs.prepare(run_dir))
     return opened
 
 

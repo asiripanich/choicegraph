@@ -140,21 +140,23 @@ def test_checkpoints_asked_for_twice_in_a_run_are_all_of_that_run(city, tmp_path
     assert "entity/persons" in meta(second)["linked"]
 
 
-@pytest.mark.parametrize("work", ["", "work"])
-def test_a_run_saved_over_another_leaves_the_checkpoints_of_its_own(city, tmp_path, work):
-    """`run --from` would carry on the run that is gone."""
+def test_a_run_in_the_folder_of_another_leaves_the_checkpoints_of_its_own(city, tmp_path):
+    """`run --from` would carry on the run that is gone, also when that one was never saved."""
     run = tmp_path / "run"
     args = ["--option", "households=30", "--checkpoint", "all", "--out", str(run), "-q", "--no-compile"]
     assert main(["run", str(city), *args]) == 0 and len(folders(run)) == 2
-    cg = choicegraph.open(city, options={"households": 20}, run_dir=run / work)
+    cg = choicegraph.open(city, options={"households": 40}, run_dir=run)
+    cg.checkpoint_to(run / "state" / "checkpoints").run_until("accessibility")  # and the session ends here
+    cg = choicegraph.open(city, options={"households": 20}, run_dir=run)
     cg.checkpoint_to(run / "state" / "checkpoints", "accessibility")  # the last step: none is made
     cg.simulate()
-    cg.save(run)
+    cg.save()
     assert not find_all(run)
-    again = choicegraph.open(city, options={"households": 20}, run_dir=run / work)
+    again = choicegraph.open(city, options={"households": 20}, run_dir=run)
     again.checkpoint_to(run / "state" / "checkpoints").run_until("accessibility").checkpoint_to(run, "none").finish()
-    again.save(run)
-    assert [resumed.options["households"] for resumed in map(choicegraph.resume, find_all(run))] == [20, 20]
+    for _ in range(2):
+        again.save()
+        assert [resumed.options["households"] for resumed in map(choicegraph.resume, find_all(run))] == [20, 20]
 
 
 def test_only_the_steps_named_are_checkpointed(city, tmp_path):

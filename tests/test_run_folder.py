@@ -79,7 +79,7 @@ def test_only_a_saved_run_is_cleared_and_not_one_still_running(city, capsys):
     assert "not a saved run" in capsys.readouterr().err and (out / "notes.txt").exists()
     busy = city / "runs" / "base"
     busy.mkdir(parents=True)
-    (busy / "run.json").write_text(json.dumps({"status": "running", "pid": os.getpid()}))
+    (busy / "run.json").write_text(json.dumps({"status": "running", "pid": os.getppid()}))
     assert main(["run", str(city), *OPT]) == 2
     assert "still going" in capsys.readouterr().err and (busy / "run.json").exists()
     (busy / "run.json").write_text(json.dumps({"status": "running", "pid": 2**22 + 12}))  # a run that died
