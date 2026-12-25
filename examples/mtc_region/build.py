@@ -1,6 +1,7 @@
 """Build the full-region MTC example: its data, its road network and its project folder.
 
-    python examples/mtc_region/build.py WORK [--households 50000] [--transit] [--shadow-pricing [METHOD]] [--cache DIR]
+    python examples/mtc_region/build.py WORK [--households 50000] [--transit] [--shadow-pricing [METHOD]]
+                                             [--other-traffic] [--cache DIR]
     choicegraph run WORK/project --out WORK/run
 
 The data are ActivitySim's prototype_mtc_full example (1,454 zones, 2.8 million households,
@@ -13,7 +14,8 @@ one sampled household to explain, and a limit on the loop's passes. Its run: is 
 so that the models and the loop stay the ones mtc_small has. Transit is opt-in (--transit): without it the
 road assignments skim no transit lines (the models read the input transit skims) and no riders are put on the lines.
 Shadow pricing is opt-in too (--shadow-pricing, or --shadow-pricing METHOD): without it school and work place location
-send people to zones whatever their school places and jobs, as mtc_small does.
+send people to zones whatever their school places and jobs, as mtc_small does. --other-traffic adds the traffic that the
+households' own cars leave out: trucks, cars from outside the region, and ride hail and taxis.
 """
 
 from __future__ import annotations
@@ -55,6 +57,7 @@ def make_project(
     explain: int | None = None,
     transit: bool = False,
     shadow_pricing: str | None = None,
+    other_traffic: bool = False,
 ) -> Path:
     """A project in `out` that extends the loop example: local.yaml names the folders of the data and the
     skims, and project.yaml names the network's files, scales the trips the roads take by `scale` (steps:), and has the loop's run:, stopping at
@@ -64,7 +67,8 @@ def make_project(
     whose reasons the run keeps for `choicegraph explain` (none by default). Transit is left out unless
     `transit`: the skims of the lines each pass add close to 4 minutes a pass on 4 cores, so by default the
     models read the input transit skims and no riders are put on the lines. `shadow_pricing` is the method (one of
-    SHADOW_PRICING) that school and work place location find their prices with; None runs them without."""
+    SHADOW_PRICING) that school and work place location find their prices with; None runs them without.
+    `other_traffic` puts the matrices of other_traffic.omx, in `data`, on the roads, and the ride hail and taxi trips."""
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     top = {
@@ -101,6 +105,15 @@ def make_project(
         }
     if shadow_pricing is not None:  # the loop example's own steps: turns the starter's off for these two
         top["steps"].update({step: {"shadow_pricing": dict(SHADOW_PRICING[shadow_pricing])} for step in LOCATIONS})
+    if other_traffic:
+        top["skims"] = ["skims.omx", "other_traffic.omx"]  # each matrix from the last file that has it
+        shipped, models = (at / "packages" / "aequilibrae" / "models" for at in (loop, out))
+        models.mkdir(parents=True)
+        shutil.copyfile(HERE / "all_traffic.yaml", models / "all_traffic.yaml")
+        # the step that sums the trips, with the classes of that file too
+        road_trips = (shipped / "road_trips.yaml").read_text()
+        (models / "road_trips.yaml").write_text(road_trips.replace("classes.yaml#classes", "all_traffic.yaml#classes"))
+        top["steps"]["aequilibrae.assign"]["with"]["classes"] = "all_traffic.yaml#classes"
     (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
     here = {"inputs_dir": str(data), "skims_dir": str(skims.parent)}  # skims.omx's store is the folder skims/ there
     (out / "local.yaml").write_text(yaml.safe_dump(here, sort_keys=False))
@@ -145,6 +158,12 @@ def main() -> None:
         help="hold each zone's pupils and workers to its school places and jobs, with this method: "
         f"{', '.join(SHADOW_PRICING)} (default expected; README.md compares them)",
     )
+    cli.add_argument(
+        "--other-traffic",
+        action="store_true",
+        help="put trucks, cars from outside the region, ride hail and taxis on the roads too, for a run to set beside "
+        "traffic counts",
+    )
     cli.add_argument("--cache", type=Path, help="where the downloads go and stay (default WORK/cache)")
     args = cli.parse_args()
     work = args.work.resolve()
@@ -166,6 +185,10 @@ def main() -> None:
     wanted = everyone if args.households == "all" else int(args.households)
     data = work / "data"
     n_households, n_persons = region.sample(files, data, wanted, args.seed)
+    if args.other_traffic:
+        import other_traffic
+
+        other_traffic.build(cache, data / "land_use.parquet", data / "skims.omx", data / "other_traffic.omx")
     scale = everyone / n_households  # each household's trips stand for this many households'
     explain = args.explain if args.explain is not None else example_household(data)
     project = make_project(
@@ -178,6 +201,7 @@ def main() -> None:
         explain=explain,
         transit=args.transit,
         shadow_pricing=args.shadow_pricing,
+        other_traffic=args.other_traffic,
     )
     print(f"{n_households:,} households with {n_persons:,} people; their trips are scaled by {scale:.4g}")
     print(f"the run keeps the reasons of household {explain} (`choicegraph explain`)")
