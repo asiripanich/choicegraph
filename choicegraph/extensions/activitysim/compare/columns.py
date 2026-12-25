@@ -108,7 +108,9 @@ class Columns:
         t = self.tables
         for name in sorted({name for name, _ in self.at_fault}):
             theirs = t.theirs(name)
-            columns = [c for table, c in sorted(self.at_fault) if theirs is not None and table == name and c in theirs.columns]
+            columns = [
+                c for table, c in sorted(self.at_fault) if theirs is not None and table == name and c in theirs.columns
+            ]
             if theirs is not None and columns:
                 t.project.world._hold(name, theirs.select(t.decl.entities[name].key, *columns))
 
