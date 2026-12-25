@@ -267,7 +267,7 @@ its `outputs` stage. It reads the package's `models/write_tables.yaml`, in Activ
 (see [Final tables](../extensions/activitysim/final-tables.md)); a project that drops the step
 writes none, and one that replaces the file writes its own.
 
-A run's folder has two parts. `outputs/` is what you open in other tools and is always kept, a folder for each package that writes some (`outputs/activitysim/`: the tables above, trip matrices and summaries; `outputs/aequilibrae/`: the road assignment), with the record of each loop and the skipped households at its top. `state/` is what choicegraph reads back: the world and the choice log (`state/world`, `state/log`), the loop's last skim versions, shadow prices and checkpoints. Delete `state/` and every output stays.
+A run's folder has two parts. `outputs/` is what you open in other tools and is always kept, a folder for each package that writes some (`outputs/activitysim/`: the tables above, trip matrices and summaries; `outputs/aequilibrae/`: the road assignment), with the record of each loop and the skipped households at its top. `state/` is what choicegraph reads back: the world and the choice log (`state/world`, `state/log`), the loop's last skim versions, shadow prices and checkpoints, and `state/dashboard/`, made when the [Compare screen](../ui.md#compare) or `compare --segment` first reads the run and made again when it is gone. Delete `state/` and every output stays.
 
 `state/` takes most of the disk: with a road assignment loop, each skim version a run keeps can be hundreds of MB. With
 `state: false`, or `--option save.state=false` for one run, a run keeps its results only: once it has finished, everything

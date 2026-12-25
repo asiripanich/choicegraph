@@ -2,7 +2,14 @@
 
 Whom does a scenario help, and whom does it hurt? A segment is a part of the population with a name: poorer households, two
 counties, work trips by transit. `choicegraph compare` puts runs beside each other for a segment, and so does the
-[Compare screen](ui.md). It counts the rows that the saved runs have, so no run is made again.
+[Compare screen](ui.md#compare). It counts the rows that the saved runs have, so no run is made again.
+
+```{raw} html
+:file: _generated/showcase/compare-segment.html
+```
+
+Free transit brings everyone's transit share up by 4.1 points, and that of poorer households in two counties by 7.2: the
+average hides who gains.
 
 ## Write one
 
@@ -28,9 +35,14 @@ made too (`trips: trip_mode == 'WALK'`). It may follow links to one row: `home_z
 lives in. Several filters of a segment hold together. A row without a value is kept by no comparison, not by `!=` either:
 `isnull(workplace_zone_id)` keeps the persons who have no workplace, and `not isnull(workplace_zone_id)` the others.
 
-**A filter reaches down, never up.** It keeps the rows of its own table and what belongs to them. `low_income` keeps the persons,
-tours and trips of its households. `commuters` keeps some persons, and of these the work tours and their trips, but all
-households: how many cars they own is then a table of everyone, and `compare` says so.
+**A filter reaches down, never up.** It keeps the rows of its own table and what belongs to them:
+
+```{raw} html
+:file: _generated/showcase/segment-reach.html
+```
+
+`commuters` keeps all households, so how many cars they own is then a table of everyone, and `compare` says so. A joint tour is
+kept when one of its participants is.
 
 A project that [extends](concepts/packages.md#extending-another-project) another has its segments too. Of two with the same name the project's own
 counts, whole. The Compare screen writes a segment into this file for you.
@@ -48,58 +60,32 @@ region: 2 problems
 
 Three scenarios beside their base, on 5,000 households of the Bay Area:
 
-```console
-$ choicegraph compare dearer_driving,fast_transit,free_transit --segment low_income_east_bay
-dearer_driving, fast_transit and free_transit beside base, for low_income_east_bay
-  households: income < 50000 and home_zone_id.county_id in [4, 5]
-  keeps 832 of 5,000 households, 1,725 of 13,074 persons, 1,081 of 8,677 vehicles, 288 of 2,179
-    escort_bundles, 2,320 of 18,847 tours, 5,902 of 47,328 trips, 84 of 734 joint_tour_participants
-
-                                              base  dearer_driving  fast_transit  free_transit
-...
-trips                                        5,902           -0.5%         -0.5%         -1.2%
-total_vmt                                   22,153          -10.5%         -0.9%         -6.8%
-vmt_per_capita                                12.8          -10.5%         -0.9%         -6.8%
-...
-
-trip_mode_choice (share): 5,902 trips by trip_mode
-  AUTO                                       71.1%        -2.8 pts      -0.4 pts      -5.4 pts
-    DRIVEALONEFREE                           38.8%        -1.6 pts      -0.2 pts      -4.0 pts
-  NONMOTORIZED                               13.9%        +1.5 pts     +0.01 pts      -1.8 pts
-  TRANSIT                                     9.3%        +0.9 pts      +0.5 pts      +7.2 pts
-    DRIVE_HVY                                 1.3%        +0.1 pts     +0.04 pts      +1.5 pts
-    WALK_HVY                                  1.8%        +0.1 pts      +0.1 pts      +1.6 pts
-    WALK_LOC                                  4.7%        +0.4 pts      +0.3 pts      +2.2 pts
-  RIDEHAIL                                    5.8%        +0.4 pts      -0.2 pts      0.00 pts
-  and 13 alternatives that changed less
-...
-
-changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
-one seed each, so a small change may be chance: run them with --seeds 4 to see which are
-39 more tables changed, and 4 did not
-a segment does not reach these, so they are not here: trips in the matrices, roads, transit, time
-  and memory, taz_population_density_quintiles
-every table is in runs/RUN/compare/low_income_east_bay, for each RUN of these
+```{literalinclude} compare_output/segment.txt
+:language: console
+:class: cg-wide
+:end-before: tour_mode_choice (share)
 ```
 
 Free transit brings these households' transit share from 9.3% to 16.4%. Of these 7.2 points 5.4 come from cars, and 1.8 from
 walking and cycling.
 
-After the totals come the models and [summaries](models/summaries.md) of which most rows changed. Of a model with nests,
+More tables follow. After the totals come the models and [summaries](models/summaries.md) of which most rows changed. Of a model with nests,
 the nests come first, each with the alternatives in it that changed most. A model that picks a zone is shown by how far away the
 zone is.
 
 With one run beside the base, the table has that run's own numbers too. Over [several seeds](scenarios.md#is-the-change-real-or-chance)
-it has the range of each change, and a `?` marks a change that may be chance:
+it has the range of each change, and a `?` marks a change that may be chance. Of what
+`choicegraph compare dearer_seeds --base base_seeds --segment low_income_east_bay` prints:
 
-```console
-$ choicegraph compare dearer_seeds --base base_seeds --segment low_income_east_bay
-...
-tour_mode_choice (share): 2,211 tours by tour_mode
-  AUTO                                  75.7%         73.2%            -2.6 pts   -2.9 to -2.3 pts
-...
-  TRANSIT                               10.7%         11.8%            +1.1 pts   +0.8 to +1.4 pts
-  RIDEHAIL                               3.4%          3.7%            +0.3 pts   -0.1 to +0.7 pts ?
+```{literalinclude} compare_output/seeds.txt
+:language: text
+:class: cg-wide
+:start-at: tour_mode_choice (share)
+:end-before: trip_destination (share)
+```
+
+```{raw} html
+:file: _generated/showcase/compare-seeds.html
 ```
 
 ## The files

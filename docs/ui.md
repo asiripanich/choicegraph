@@ -211,9 +211,11 @@ squares in place of dots. A [study](studies.md)'s own run of the project as it i
 
 **Who and what to count** has a box for each level: households, people, tours and trips. A filter keeps the rows
 you ask for on its own level and what belongs to them on the levels after it, never what they belong to: a filter on
-trips leaves the households whole. **+ Filter** lists the columns of that table: from the inputs, of the areas (the
+trips leaves the households whole. **+ Filter** opens the columns of that table: from the inputs, of the areas (the
 columns of a zone, such as the county a household lives in), and those that a model made, where each run uses its own. **Show more** also lists the ones a person seldom needs. Tick
-values, give a from and a to, or write the expression yourself, as in the `where:` of a summary.
+values, give a from and a to, or write the expression yourself, as in the `where:` of a summary:
+
+![the filter on the counties that households live in: a tick for each county, with how many households live there](ui-compare-filter.png)
 
 **Save as segment** gives the filters a [name](segments.md). It shows the lines it adds to `segments.yaml`, and writes them when you press
 **Save segment**. A named segment also works on the command line: the line under the title prints the same numbers
@@ -223,18 +225,22 @@ can show everyone, and the segments that were saved before its runs.
 Below stand the headline figures and a panel for each decision, in run order or the biggest change first, and for each
 summary of the project. Those with a row for each zone are folded at the end.
 
-![tour_mode_choice by its nests: a dot for each run on a line at zero, with the range over seeds or over the runs of a study](ui-compare-panels.png)
+![the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range over seeds or over the runs of a study](ui-compare-panels.png)
 
 - **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. With several
   seeds a line shows the range. A filled dot is a change whose range leaves out zero, and a hollow dot could be chance, as
   every change of a single run could. With a 95% range, about 1 change in 20 looks clear by chance.
-- In a study the line shows how far its uncertain inputs move the number. It says nothing about chance, as all runs of a study
-  have the same households and the same random draws. A filled dot goes the same way in every draw (in nearly every one, where
-  there are 20 or more), and a hollow one up in some and down in others.
 - **Values** draws the base and each run as bars, and **Table** gives the numbers.
 - **Open**, or a click in the list of decisions, shows one decision at full width with all its options and numbers.
 - A model with nests shows the nests first. A long list shows the rows that changed most.
 - Changes of fewer than 500 rows are faded, in the headline figures too, and a panel says so when a filter does not narrow it.
+
+A [study](studies.md) shows how sure the numbers are. Its line is how far the uncertain inputs move a number, and under the
+range stands the input that moves it most. The line says nothing about chance, as all runs of a study have the same households and
+the same random draws. A filled dot goes the same way in every draw (in nearly every one, where there are 20 or more), and a
+hollow one up in some and down in others.
+
+![tour_mode_choice of a study, open: the range of the project as it is and of free transit for each mode, with the input that moves it most](ui-compare-study.png)
 
 A run of other households or another seed than the base is not shown until you press **Compare anyway**, and then a warning stays.
 What no filter reaches (roads, transit, the trips in the matrices, time and memory) is at the foot of the page, for

@@ -36,7 +36,7 @@ FOLDER = "dashboard"  # in the run's state/
 INDEX, TABLES, LOCK, COLUMN = "index.json", "tables.parquet", ".lock", ".column"
 
 
-class Gone(SpecError):
+class FolderGone(SpecError):
     """A file of the index was deleted, or is no longer whole: opening the run again makes it again."""
 
 
@@ -103,7 +103,7 @@ class InFolder:
         except (FileNotFoundError, ValueError, EOFError):
             with contextlib.suppress(OSError):  # what is no array is made again when the run is opened again
                 path.unlink()
-            raise Gone(f"{self.run} is no longer the run that was opened: open it again") from None
+            raise FolderGone(f"{self.run} is no longer the run that was opened: open it again") from None
 
     def column(self, table: str, name: str) -> Column | None:
         path = self._column(table, name)

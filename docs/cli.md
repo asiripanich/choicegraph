@@ -186,11 +186,17 @@ $ choicegraph compare dearer_driving,fast_transit
 $ choicegraph compare dearer_driving,fast_transit --segment low_income
 ```
 
-The first compares `runs/dearer_driving` with `runs/base`, or with the run
-that `run --base` gave it, and the second with `runs/b2`. `--anyway` compares two runs of
-different households or seeds. The last two put [several runs](scenarios.md#several-scenarios-at-once) in one table, for everyone and
-for a [segment](segments.md) of the project's `segments.yaml`; both write the choices of every model too, and exit
-with 1 when one of the runs can't be shown.
+| | |
+| --- | --- |
+| `compare dearer_driving` | with `runs/base`, or the run that `run --base` gave it |
+| `--base b2` | with `runs/b2`. `--base STUDY/base_000` is a study's own run of the project as it is |
+| `compare a,b,c` | [several runs](scenarios.md#several-scenarios-at-once) in one table, a column each |
+| `compare STUDY` | a [study](studies.md): its own runs of the project and of its scenarios, each result with its range |
+| `--segment low_income` | for a [segment](segments.md) of the project's `segments.yaml` |
+| `--models` | what every model chose too, of one run; several runs, a segment and a study have it anyway |
+| `--anyway` | also runs of different households or seeds |
+
+With several runs, the command exits with 1 when one of them can't be shown.
 
 Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: every summary, the
 trip matrix totals, vehicle distance and hours on the roads, and each run's time, peak memory and loop passes.

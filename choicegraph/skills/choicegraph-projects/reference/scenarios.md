@@ -179,7 +179,9 @@ road volumes and the transit riders stay as the runs wrote them.
 
 ### Several scenarios at once
 
-Give the runs with commas between them, and each has a column for its change:
+Give the runs with commas between them, and each has a column for its change. Dearer driving, faster trains and free transit, side by
+side:
+
 
 ```console
 $ choicegraph compare dearer_driving,fast_transit,free_transit
@@ -205,14 +207,16 @@ trip_mode_choice (share): 47,328 trips by trip_mode
     WALK_HVY                  0.9%        +0.1 pts      +0.1 pts      +0.7 pts
     WALK_LOC                  4.1%        +0.3 pts      +0.3 pts      +1.8 pts
   RIDEHAIL                    5.8%        +0.4 pts     -0.04 pts      -0.1 pts
-...
+  and 16 alternatives that changed less
 ```
 
-A `(share)` changes in points: from 12% to 13% is `+1.0 pts`. The models are here too, with every alternative in
+The other models and summaries follow. A `(share)` changes in points: from 12% to 13% is `+1.0 pts`. The models are here too, with every alternative in
 `runs/<scenario>/compare/models/<model>.csv` beside the files above. Households that any of the runs skipped are left out of all of
-them. A run that can't stand beside the base is named with the reason, and the command then ends with 1.
+them. A run that can't stand beside the base is named with the reason, and the command then ends with 1. `--models` prints one run this way,
+with what every model chose.
 
-`--segment low_income` compares the runs for a part of the population: see [Segments](https://cg.amarin.dev/stable/segments.html).
+`--segment low_income` compares the runs for a part of the population: see [Segments](segments.md). The
+[Compare screen](https://cg.amarin.dev/stable/ui.html#compare) of the browser app draws the same numbers.
 
 ## Is the change real, or chance?
 

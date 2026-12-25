@@ -4,10 +4,8 @@ A forecast rests on numbers nobody knows exactly: the price of fuel, next year's
 survey. A study says how uncertain they are, runs the project many times with other values of them, and tells you how
 far each result can move and **which number moves it most**:
 
-```text
-studies/fares_and_fuel.yaml        choicegraph study fares_and_fuel        runs/fares_and_fuel/
-which numbers, how uncertain  ──>  the project as it is, then 100 times ──>  report.html: how far each result
-                                   with other values drawn                   can move, and what moves it
+```{raw} html
+:file: _generated/showcase/study-flow.html
 ```
 
 ## Write one
@@ -37,6 +35,10 @@ vary:
 | `description:` | the question the study answers |
 
 ### The range of a number
+
+```{raw} html
+:file: _generated/showcase/study-shapes.html
+```
 
 | Write | The number is |
 | --- | --- |
@@ -96,6 +98,12 @@ draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory
 
 ## Read the results
 
+```{raw} html
+:file: _generated/showcase/study-ranges.html
+```
+
+The command prints the same, and more results:
+
 ```{literalinclude} study_output/results.txt
 :language: text
 :class: cg-wide
@@ -119,7 +127,11 @@ What a scenario changes is taken draw by draw, each run of the scenario beside t
 :end-before: "  and 14 more"
 ```
 
-That range is often much narrower than the results' own, as most of what is uncertain moves both sides alike.
+That range is often much narrower than the results' own, as most of what is uncertain moves both sides alike:
+
+```{raw} html
+:file: _generated/showcase/study-pairs.html
+```
 
 The study's folder holds the rest:
 
@@ -143,7 +155,7 @@ $ choicegraph run . --scenario runs/NAME/changes/base_007.yaml --base NAME/base_
 
 ### For a part of the population
 
-How far could fuel prices move the trips of poorer households, or of commuters? Save each part as a segment, in
+How far could fuel prices move the trips of poorer households, or of commuters? Save each part as a [segment](segments.md), in
 `segments.yaml` at the top of the project, before the study runs:
 
 ```yaml
@@ -154,9 +166,9 @@ commuters:
   tours: tour_type == 'work'
 ```
 
-As each run of the study ends, it works out its tables for everyone and for every segment. The Compare screen of
-`choicegraph ui` then shows the study as one entry: the project's own value in every table, its range, and what moves it
-most.
+As each run of the study ends, it works out its tables for everyone and for every segment. The [Compare screen](ui.md#compare)
+then shows the study as one entry: the project's own value in every table, its range, and what moves it most.
+`choicegraph compare NAME --segment low_income` prints it.
 
 - **Saved or changed a segment since?** The study goes on, and says how many of its runs have no tables for it.
   `--again` makes them again. New runs have it, so after `--runs 200` the ranges are of the runs that do, and the screen

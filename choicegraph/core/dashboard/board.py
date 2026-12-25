@@ -39,7 +39,7 @@ import polars as pl
 from ...errors import DataError, SpecError
 from ..packages.decl import Declarations
 from ..panels import kept
-from ..panels.arrays import Gone
+from ..panels.arrays import FolderGone
 from ..panels.index import Index, Table
 from ..panels.levels import Level, above, levels
 from ..panels.panels import Panel, Panels, panels
@@ -408,7 +408,7 @@ class Board:
             del self._open[key]
         try:
             return question(_keep(self._open, key, OPEN, lambda: opened(run.folder)))
-        except Gone:
+        except FolderGone:
             self._open.pop(key, None)
             return question(_keep(self._open, key, OPEN, lambda: opened(run.folder)))
 

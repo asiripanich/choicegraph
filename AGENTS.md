@@ -253,6 +253,9 @@ These were decided by the project owner. Don't change them without being asked.
 - A command is in one place in `cli.py`: `add_NAME` declares its flags right above `cmd_NAME`, which does the work and returns the exit code;
   `build_parser` only lists them, in the order of the help.
 - `core/launch.py` starts one run; several at once (`--seeds`, `--scenario a,b`) are in `core/side_by_side.py`.
+- A table that the Compare screen, `compare --segment` or a study shows has one owner, `core/panels/`: it says what is shown and counts it,
+  `core/dashboard/` puts runs beside each other, and `core/compare_many.py` and `ui/static/compare*.js` only print and draw. Its numbers must equal
+  those of `core.tables.summaries`: `tests/test_dashboard_index.py` holds the plain code to check a new way of counting against.
 - The lines of `lint --verbose` are worked out when first read: add them with `graph.make_details.append(...)`.
 - A message never follows the order of a set, which differs from one process to the next: sort the names, or keep the file's order with
   `dict.fromkeys`.

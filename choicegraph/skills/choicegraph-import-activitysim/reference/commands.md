@@ -168,7 +168,8 @@ options:
 ### choicegraph compare
 
 ```text
-usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--anyway] run[,run...] [project]
+usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--models] [--anyway]
+                           run[,run...] [project]
 
 positional arguments:
   run[,run...]    the scenario's run: its folder or its name, such as dearer_driving; several are
@@ -182,6 +183,8 @@ options:
   --segment NAME  compare a part of the population: a segment of the project's segments.yaml, such
                   as low_income; the tables have every model's choices too, and go to
                   runs/NAME/compare/SEGMENT
+  --models        of one run, what every model chose too, as for several: the shares of its
+                  alternatives, or of its bins of distance and time
   --anyway        compare runs of different households or seeds too; much of the change is then
                   the sample or the random draws
 ```
