@@ -303,6 +303,8 @@ def test_periods_are_grouped_alike_however_they_are_given():
     for given in (labels, np.array(labels), np.array(labels, dtype=object)):
         groups = PeriodGroups.of(given, (4,))
         assert groups.labels.tolist() == ["AM", "EA", "PM"] and groups.codes.tolist() == [0, 2, 0, 1]
+    blank = PeriodGroups.of(np.array(["PM", float("nan"), 5, "PM"], dtype=object), (4,))  # as Pandas may hold text
+    assert blank.labels.tolist() == ["5", "PM", "nan"] and blank.codes.tolist() == [1, 2, 0, 1]
     one = PeriodGroups.of("AM", (2, 3))
     assert one.labels.tolist() == ["AM"] and one.codes.tolist() == [[0, 0, 0]] * 2
     wide = PeriodGroups.of(np.array([["PM"], ["AM"]], dtype=object), (2, 3))

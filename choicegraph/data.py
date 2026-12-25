@@ -151,7 +151,10 @@ def gather_od(m: "np.ndarray | CodedMatrix", o: np.ndarray, d: np.ndarray, rows:
 def factorise(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """(the distinct values as text, in the order of the numbers or of the text; the position in them of each value)."""
     if values.dtype.kind == "O":  # a text column: Polars finds the few distinct texts and sorts only those
-        text = pl.Series(values)
+        try:
+            text = pl.Series(values)
+        except TypeError:  # text and other things, such as NaN for a blank
+            text = pl.Series(values.astype(str))
         if text.dtype == pl.String and not text.null_count():
             distinct = text.unique().sort()
             coded = text.cast(pl.Enum(distinct)).to_physical().to_numpy()
