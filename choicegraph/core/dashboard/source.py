@@ -18,6 +18,7 @@ from ...errors import SpecError
 from ..packages.depends import to_load
 from ..saved import runs
 from ..world.layout import Layout
+from .counting import in_blocks
 
 if TYPE_CHECKING:
     from ..project import Project
@@ -149,13 +150,16 @@ class OfFolder:
         return none if file is None else self._read(file, "source", "target")
 
 
-def rows_of(keys: pl.Series, ids: pl.Series, at_a_time: int = 1 << 20) -> np.ndarray:
+def rows_of(keys: pl.Series, ids: pl.Series) -> np.ndarray:
     """The row that each key has among the ids, as int32: -1 for an empty one, or one that is not there."""
     index, out = RowIndex(_whole(ids)), np.empty(len(keys), np.int32)
-    for first in range(0, len(keys), at_a_time):
-        some = keys.slice(first, at_a_time)
+
+    def block(first: int, last: int) -> None:
+        some = keys.slice(first, last - first)
         found = index.find(_whole(some.fill_null(0)))
-        out[first : first + at_a_time] = np.where(some.is_null().to_numpy(), -1, found) if some.null_count() else found
+        out[first:last] = np.where(some.is_null().to_numpy(), -1, found) if some.null_count() else found
+
+    in_blocks(block, len(keys))
     return out
 
 

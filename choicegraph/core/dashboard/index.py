@@ -121,7 +121,9 @@ class Index:
                     if found is None:
                         self._work_out()
                         saved.check()
-                        files.write({"of": of, **_said(self._made)}, _tables(self._made))
+                        loose = self._columns.loose()
+                        files.write({"of": of, **_said(self._made)}, _tables(self._made), _arrays(self._made), loose)
+                        self._columns.forget(loose)
         except OSError:  # a folder that cannot be written, a full disk: it is in memory, for as long as this index is
             if "_made" not in self.__dict__:
                 self._work_out()
@@ -374,6 +376,12 @@ def _said(made: _Made) -> dict[str, Any]:
     codes = {name: [c.codes, c.values] for name, c in made.panels.items()}
     plain = ("left_out", "counts", "heights", "weights", "hangs")
     return {"panels": codes, **{name: getattr(made, name) for name in plain}}
+
+
+def _arrays(made: _Made) -> set[str]:
+    """The names of its arrays."""
+    codes = {name for c in made.panels.values() for name in (c.codes, c.values) if name is not None}
+    return codes | {*made.weights.values()} | {name for sides in made.hangs.values() for name in sides.values()}
 
 
 def _tables(made: _Made) -> dict[str, pl.DataFrame]:

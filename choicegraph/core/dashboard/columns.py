@@ -56,6 +56,7 @@ class Columns:
         self._known: dict[tuple[str, str], Column | None] = {}
         self._rows: dict[tuple[str, str], np.ndarray] = {}  # (table, link) -> the row that each row's link leads to
         self._heights: dict[str, int] = {}
+        self._read: set[tuple[str, str]] = set()  # the columns taken from the run's tables as they are
 
     def height(self, table: str) -> int:
         if table not in self._heights:
@@ -97,6 +98,17 @@ class Columns:
     def rest(self) -> None:
         """Let go of what is only of use while several columns are made."""
         self._rows.clear()
+
+    def loose(self) -> set[tuple[str, str]]:
+        """The columns that take no longer to read from the run's tables again than half a second for twenty million rows: they
+        are not worth their place on disk until a filter names them."""
+        return set(self._read)
+
+    def forget(self, columns: Collection[tuple[str, str]]) -> None:
+        """Make these again when they are next asked for."""
+        for at in columns:
+            self._known.pop(at, None)
+            self._read.discard(at)
 
     # ---------------------------------------------------------------- reading them
     def some(self, column: Column, first: int, last: int) -> pl.Series:
@@ -161,6 +173,8 @@ class Columns:
             if made is not None:
                 return made
             column = self.source.worked_out(table, name)
+        elif column is not None:
+            self._read.add((table, name))
         if column is None:
             return None if name != WEIGHT else self._put([pl.Series([1.0]).new_from_index(0, self.height(table))])
         return self._put([column.slice(first, BLOCK) for first in range(0, max(len(column), 1), BLOCK)])
@@ -283,10 +297,8 @@ def _plain(dtype: pl.DataType) -> bool:
 
 def _few(some: pl.Series) -> tuple[np.ndarray, pl.Series] | None:
     """`numbered`, for a block that an array can't hold the values of or that has few; None for the others."""
-    if _plain(some.dtype) and some.dtype.is_float():
-        look = some.head(4 * MOST)
-        if look.n_unique() > MOST:
-            return None
+    if _plain(some.dtype) and some.head(4 * MOST).n_unique() > MOST:
+        return None
     numbers, values = numbered(some)
     return None if len(values) > MOST and _plain(some.dtype) else (numbers, values)
 
