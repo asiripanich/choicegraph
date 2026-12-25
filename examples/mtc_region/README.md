@@ -14,7 +14,7 @@ uv run choicegraph run WORK/project --out WORK/run
 `WORK` is a folder of your choosing. The first `build.py` downloads 1.0 GB. On a Mac, run `brew install libomp` first.
 
 Transit is opt-in: add `--transit` to `build.py` to skim the transit lines each pass, on the roads as assigned,
-and put the riders on the lines after the loop, as `mtc_small` does. It adds close to 4 minutes a pass on 4 cores,
+and put the riders on the lines after the loop, as `mtc_small` does. It adds 1 to 4 minutes a pass on 4 cores,
 so without it the models read the input transit skims and no riders are assigned.
 
 Shadow pricing is opt-in too: add `--shadow-pricing` to hold each zone's workers and pupils to its jobs and school
@@ -32,20 +32,22 @@ the same machine, reads from disk without copying it into memory.
 
 ## What was measured
 
-2026-12-18, Docker on a Mac laptop (arm64 Linux, 8 cores and 30 GB), 50,000 households (131,787 people), the loop's
-limit of 10 passes, which it did not reach:
+2026-12-25, a cloud machine with 4 cores and 16 GB, 50,000 households (131,787 people), the loop's limit of 10 passes, which it
+did not reach:
 
-| | |
-| --- | --- |
-| run time | 254 s with warm kernels and skim store: 12 s of set-up, four passes of about 60 s (29 s of models, 30 s of road assignment) and 4 s of outputs. The first run on a machine, which also compiles the kernels and converts the skims, took 316 s |
-| memory | peak 3.5 GB by the run's own count (2.9 to 3.5 GB in three runs), of which the 3.0 GB skim store is mapped from disk; the container as a whole peaked at 8 to 9 GB with the file cache |
-| passes | four: 4.48%, 1.11% and 0.67% of the car trips moved after passes 2, 3 and 4, so the loop stopped on its own at the 1% rule |
-| every assignment | settled (gap under 1e-4, 45 to 54 AequilibraE iterations in the busiest period) |
+| | without transit (default) | with `--transit` |
+| --- | --- | --- |
+| run time, warm kernels and skim store | 405 s | 1,925 s |
+| before the loop | 18 s | 417 s, the empty roads and every period's transit skims |
+| a pass | 93, 110, 93 and 86 s | 355, 401, 279 and 184 s |
+| after the loop | 4 s | 289 s, 284 of them to put the riders on the lines |
+| car trips moved after passes 2, 3 and 4 | 4.49%, 1.13% and 0.66% | 4.17%, 1.00% and 0.60% |
+| iterations of the busiest period in each pass | 20, 45, 17 and 8 | 18, 47, 9 and 7 |
+| peak memory by the run's own count | 1.5 GB | 2.6 GB |
 
-That run did not skim transit. With `--transit`, the road assignment also skims the five walk to transit modes in
-each period, so each pass takes close to 4 minutes more: on a 4-core cloud machine (2026-12-19, 50,000 households, two passes),
-`free_flow` took 247 s and each pass's `assign` 262 to 286 s, the run peaked at 2.14 GB, and the transit assignment
-after the loop took 62 s for about 2.75 million boardings a day.
+Each pass [goes on from the last one's roads](../../docs/extensions/aequilibrae.md#in-a-loop), and works out the transit skims only of
+the periods in which a line has become more than a minute slower or faster. The first run on a machine also compiles the kernels
+and converts the skims, which adds a minute or two. The 3.0 GB skim store is mapped from disk, and is not in the run's own count.
 
 [docs/mtc-loop.md](../../docs/mtc-loop.md) walks through this run with its output, and `docs/capture_mtc_loop.py WORK OUT_DIR`
 captures it again.
@@ -62,8 +64,8 @@ captures it again.
 | passes | three: 0.8% of the car trips moved after the third | six: 0.9% after the sixth |
 | memory | peak 6.5 GB by the run's own count | 6.6 GB |
 
-Both ran on a cloud machine with 4 cores and 16 GB on 2026-12-25, in 12 blocks, 4 at once, and some of the time beside other work. The
-second is the run that [the docs set beside the traffic counts](../../docs/bay-area-counts.md).
+Both ran on a cloud machine with 4 cores and 16 GB on 2026-12-25, in 12 blocks, 4 at once, and some of the time beside other work,
+before a pass went on from the last one's roads and kept transit skims. The second is the run that [the docs set beside the traffic counts](../../docs/bay-area-counts.md).
 
 ## With shadow pricing
 

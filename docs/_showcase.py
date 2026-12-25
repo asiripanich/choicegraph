@@ -75,6 +75,7 @@ def build(docs: Path, root: Path) -> None:
         "pass-start",
         "skim-again",
         "step-keep",
+        "loop-before-after",
         "estimation-flow",
         "estimation-groups",
         "estimation-order",
