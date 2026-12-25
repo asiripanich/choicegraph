@@ -27,9 +27,10 @@ folders are not in the pip package. To run the MTC models alone, from `pip insta
 <details>
 <summary>How it was measured</summary>
 
-Measured on 2026-12-25 on a cloud machine with 4 cores and 16 GB (Linux, Python 3.11), with warm kernels and a warm skim
-store. The first run on a machine also compiles the kernels and turns the 734 MB skims file into the 3.0 GB store. This run keeps the reasons of one household for `explain`, which takes about a third of its time: the same run
-without them (`save: reasons: none`) took 199 s.
+Measured on 2026-12-25 on a cloud machine with 4 cores and 16 GB (Linux, Python 3.13), with warm kernels and a warm skim
+store. The first run on a machine also compiles the kernels and turns the 734 MB skims file into the 3.0 GB store, which
+FIRSTRUN. This run keeps the reasons of one household for `explain`, about 13 s of each pass. Without them
+(`save: reasons: none`) the same run took 199 and 209 s.
 
 </details>
 
@@ -274,14 +275,13 @@ runs stopped after one, two, three and four passes):
 
 | passes | workers who changed work zone | students who changed school | households who changed cars | vehicles of another type |
 | --- | --- | --- | --- | --- |
-| 1 to 2 | 538 of 69,795 (0.77%) | 107 of 37,187 (0.29%) | 31 of 50,000 (0.06%) | 7 of 86,975 |
-| 2 to 3 | 165 (0.24%) | 26 (0.07%) | 8 (0.02%) | 4 |
-| 3 to 4 | 38 (0.05%) | 10 (0.03%) | 2 | 0 |
+| 1 to 2 | 518 of 69,795 (0.74%) | 106 of 37,187 (0.29%) | 31 of 50,000 (0.06%) | 9 of 86,975 |
+| 2 to 3 | 159 (0.23%) | 29 (0.08%) | 10 (0.02%) | 4 |
+| 3 to 4 | 46 (0.07%) | 8 (0.02%) | 3 | 0 |
 
 Most people stay where they are, but some people's best option changes with the roads, and fewer do in every pass as the
-roads settle. Choosing them again costs about 5 seconds of a
-pass of about a minute (8%), with the same peak memory. A project that keeps them fixed puts their stages before the
-loop.
+roads settle. Choosing them again costs about 6 seconds of a pass (12%) in a run that keeps no reasons. A project that
+keeps them fixed puts their stages before the loop.
 
 [Demand and supply loops](models/loops.md) has the details.
 
@@ -369,8 +369,8 @@ seconds); the pages of the guide that show its YAML say so.
 
 `examples/mtc_small` is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
 5,000 households, with the traffic scaled up by 120 to load its roads. It downloads ActivitySim's own
-4.7 MB of data and 14 MB for the roads and transit lines, takes about three minutes on 4 cores once its kernels are
-compiled, peaks just over 1 GB, and settles in three passes. Unlike the region's run it also assigns transit riders. It
+4.7 MB of data and 14 MB for the roads and transit lines, takes about 40 seconds on 4 cores once its kernels are
+compiled, peaks just over 1 GB the first time, and settles in three passes. Unlike the region's run it also assigns transit riders. It
 shows that the parts fit and that times and trips answer each other; it says nothing about San Francisco. Its
 [README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_small) has the commands, and
 [Examples](examples.md#mtc_small) its expected output. `examples/mtc_region` extends it, so a change to the loop

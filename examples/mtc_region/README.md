@@ -52,7 +52,8 @@ walks through this run with its output, and `docs/capture_mtc_loop.py WORK OUT_D
 `--shadow-pricing` runs school and work place location with the [`expected`](../../docs/models/shadow-pricing.md) method,
 which balances the chances of the choices, not the choices made. `--shadow-pricing simulation` and
 `--shadow-pricing daysim` run ActivitySim's methods with the starter's settings (`ctramp` needs size terms the MTC models
-do not have). Measured on a 4-core cloud machine, 2026-12-22, 50,000 households, at most 10 passes, one run each:
+do not have). Measured on a 4-core cloud machine, 2026-12-22, 50,000 households, at most 10 passes, one run each, when
+AequilibraE still assigned the roads, so a run takes less time now:
 
 | shadow pricing | passes | car trips moved in the last pass | run time | workers in the wrong zone | fullest zone |
 | --- | --- | --- | --- | --- | --- |

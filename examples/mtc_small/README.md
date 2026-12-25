@@ -22,9 +22,8 @@ uv run choicegraph run examples/mtc_small --name mtc_small
 The downloads are 4.7 MB of example data, then 11 MB for the roads and 3 MB
 for the transit lines, once each.
 
-The run takes about three minutes on 4 cores once its kernels are compiled (about 30 s a pass go to the transit
-skims and 25 s to the transit assignment), and peaks near 1 GB. The
-loop stops after three passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
+The run takes about 40 seconds on 4 cores once its kernels are compiled, and about two minutes the first time. It peaks
+near 1 GB. The loop stops after three passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
 again (accessibility, school and work location, car ownership, vehicles) on the latest
 skims, as MTC's Travel Model One does in each feedback pass; on this small sample almost no
 one changes ([the walkthrough](../../docs/mtc-loop.md#6-see-the-loop-settle) shows a run of the region).
