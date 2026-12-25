@@ -258,7 +258,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
             problems.setdefault(f"constants.yaml {changed}", []).append((step_key, CHANGED))
         if not what and saved.get("settings", {}).get(step_key, now.settings) != now.settings:
             problems.setdefault(f"steps: {step.label} (its settings)", []).append((step_key, CHANGED))
-    scenario = project.decl.scenario.name if project.decl.scenario else None
+    scenario = project.decl.scenario.ref if project.decl.scenario else None
     now_decl = type(project.decl).load(project.decl.root, project.decl.config, project.decl.flow, scenario)
     settings = settings_changed(saved.get("project"), now_decl)  # (project.decl has the checkpoint's own seed)
     if problems or settings:

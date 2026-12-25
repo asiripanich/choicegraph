@@ -106,7 +106,8 @@ says to delete it.
 - **A demand and supply loop** is an entry of `run:` (`- loop: {name, max_iterations, until, steps}`);
   `reference/loops.md` has every key.
 - **What a run keeps** is `save:`, such as `save: {reasons: 1%, checkpoints: all}` (default: neither). `state: false`
-  there saves most of the disk, but that run can't be explained, resumed or loaded again.
+  there keeps the results only (`outputs/`, and shadow prices), which saves most of the disk, but that run can't be explained,
+  resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole.
 - **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a
   project that extends another overrides one value by listing it alone. A
   coefficient is an estimated value; a constant is not.
@@ -124,7 +125,8 @@ coefficients: {tour_mode_choice: dearer.csv}   # only the changed rows: name,ind
 ```
 
 It may also hold `inputs:`, `skims:` and `options:`. It cannot change the seed, method, steps, specs or household
-sample: that is another project, which `extends:` the base.
+sample: that is another project, which `extends:` the base. `--scenario`
+also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
 
 1. `choicegraph lint . --scenario NAME`.
 2. Run the base and the scenario with the same sample and the same seeds: `choicegraph run . --seeds 5`, then
@@ -136,7 +138,7 @@ sample: that is another project, which `extends:` the base.
    `runs/NAME/compare/`. It stops when the two runs are of different households or seeds.
 
 A scenario's loop and shadow prices start from those of `runs/base` when that run matches, and the run says so;
-`--cold` starts afresh.
+`--base RUN` names another base run, which `compare` then uses too, and `--cold` starts afresh.
 
 ## A big run
 

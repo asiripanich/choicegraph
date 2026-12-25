@@ -20,7 +20,8 @@ choicegraph's version. local.yaml is not copied either; the options it set are i
 
 Paths inside a run folder are relative to it (a skim version, the project), so a run folder can be
 moved or zipped. The project is recorded relative to the run folder when the run is under it
-(`../..`), else as an absolute path.
+(`../..`), else as an absolute path. A scenario is recorded by its name, and a scenario file that is not one of scenarios/
+by its path too (`scenario_file`, from the project's folder when it is inside it).
 """
 
 from __future__ import annotations
@@ -51,6 +52,7 @@ from ..world.inputs import SAMPLE_OPTION
 
 DEFAULT_NAME = "base"
 RUNS = "runs"
+CONFIG = "config"  # a run's copy of what it was made from
 MARKERS = ("run.json", "seeds.json")  # what makes a folder a saved run: one run, or a run per seed (core.saved.seeds)
 _NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 _HOST = socket.gethostname()  # a container has a name of its own; read once, as a laptop's changes with its network
@@ -207,6 +209,32 @@ def absolute(path: str | Path, folder: str | Path) -> Path:
     """A path read from a run folder's run.json: relative ones are relative to the folder."""
     p = Path(path)
     return p if p.is_absolute() else (Path(folder).resolve() / p).resolve()
+
+
+def in_project(path: str | Path, root: str | Path) -> str:
+    """How run.json names a file or a folder that the project may hold: from the project's folder when it does, so that a
+    project can be moved with its runs, else its whole path. `root / name` is the path again."""
+    path, root = Path(path).resolve(), Path(root).resolve()
+    return path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
+
+
+def scenario_record(decl) -> dict:
+    """What run.json says of the scenario a run runs (`scenario_of` reads it)."""
+    scenario = decl.scenario
+    by_path = scenario is not None and scenarios.is_path(scenario.given)
+    return {
+        "scenario": None if scenario is None else scenario.name,
+        **({"scenario_file": in_project(scenario.file, decl.root)} if by_path else {}),
+    }
+
+
+def scenario_of(folder: str | Path, meta: dict, root: str | Path) -> str | None:
+    """What gives the scenario of a saved run again to the project at `root` as it is now: its name; or, for a file that
+    was given by its path (run.json's scenario_file), that file, and the copy in the run's config/ once the file is gone."""
+    if "scenario_file" not in meta:
+        return meta.get("scenario")
+    path, copy = Path(root).resolve() / meta["scenario_file"], Path(folder) / CONFIG / scenarios.shown(meta["scenario"])
+    return str(copy if copy.is_file() and not path.is_file() else path)
 
 
 # --------------------------------------------------------------------------- run.json
@@ -375,7 +403,6 @@ def claim(folder: Path) -> Callable[[], None]:
 
 
 # --------------------------------------------------------------------------- config/
-CONFIG = "config"
 
 
 def write_config(decl, folder: str | Path) -> Path:
@@ -425,7 +452,7 @@ def write_config(decl, folder: str | Path) -> Path:
         folder_of.mkdir(parents=True, exist_ok=True)
         shutil.copy2(scenario.file, folder_of / scenario.file.name)
         for csv in scenario.coefficients.values():
-            rel = csv.relative_to(scenario.file.parent.resolve())  # scenarios.read keeps them under scenarios/
+            rel = csv.relative_to(scenario.file.parent.resolve())  # scenarios.read keeps them there
             (folder_of / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(csv, folder_of / rel)
     return dest

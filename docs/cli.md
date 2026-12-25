@@ -125,7 +125,7 @@ Prints each key of project.yaml as it resolves over the projects it
 row, each [constant](models/inputs.md#constants) as `constants.<name>`, and the file the value came from: the project's own project.yaml, a parent (named as
 `extends:` names it), `local.yaml`, `--option` (give them as for `run`), or `(default)`. It loads no
 data and runs nothing. `--scenario NAME` shows the project with [a scenario](scenarios.md) applied, each value
-it changes named as `scenarios/NAME.yaml`.
+it changes named as `scenarios/NAME.yaml`; `NAME` may also be the path of a scenario file.
 
 ## new
 
@@ -180,7 +180,8 @@ $ choicegraph compare dearer_driving --base b2
 $ choicegraph compare seed7 --anyway
 ```
 
-The first compares `runs/dearer_driving` with `runs/base`, the second with `runs/b2`. `--anyway` compares two runs of
+The first compares `runs/dearer_driving` with `runs/base`, or with the run
+that `run --base` gave it, and the second with `runs/b2`. `--anyway` compares two runs of
 different households or seeds.
 
 Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: every summary, the
@@ -384,10 +385,11 @@ and with `--verbose`, a run in one piece prints that table instead:
 | `--memory GB` | the memory the run may use, of its own: `16`, `16GB` or a percent of the machine's, `80%` (the skims, which every process shares, are not counted). choicegraph picks how many blocks of households to run, and how many at once, to stay under it. Default: `memory:` in [local.yaml](#local-yaml), else the memory available at the start less 10% of the machine's. [Which option when](workers-memory-chunks.md) |
 | `--packages a,b` | run a subset of packages |
 | `--flow NAME` | run another flow of `run:` than the first; the run is then named after the flow unless `--name` is given |
-| `--scenario NAME` or `--scenario a,b` | run the project with [`scenarios/NAME.yaml`](scenarios.md) applied, saved to `runs/NAME`. Several names run each in a process of its own, as many [at once](scenarios.md#memory-and-time) as fit the memory; one that fails is reported and the others still run. A loop starts from the base run's final road times when `runs/base` finished with the same seed, flow, packages, mode and options |
+| `--scenario NAME`, `--scenario FILE.yaml` or `--scenario a,b` | run the project with [`scenarios/NAME.yaml`](scenarios.md) applied, saved to `runs/NAME`, or with [a scenario file elsewhere](scenarios.md#a-file-that-is-not-in-scenarios). Several names run each in a process of its own, as many [at once](scenarios.md#memory-and-time) as fit the memory; one that fails is reported and the others still run. A loop starts from the base run's final road times when `runs/base` finished with the same seed, flow, packages, mode and options |
 | `--seeds N` | run the project, or each scenario, with N seeds: the project's `seed:` and the ones after it, saved to `runs/NAME/seed_K/`. `compare` then gives [the range of each change](scenarios.md#is-the-change-real-or-chance) |
 | `--seed K` | the seed of the random draws, instead of project.yaml's |
 | `--at-once N` | with `--seeds` or several scenarios: how many run at the same time (default: as many as fit the memory and the cores) |
+| `--base RUN` | the base run whose final road times and shadow prices a scenario starts from, [instead of `runs/base`](scenarios.md#memory-and-time): a run's name or its folder. `compare` then puts the scenario beside that run |
 | `--cold` | start a scenario's loop from the project's own skims and its shadow prices afresh, as the base run did |
 | `--mode micro` or `--mode fractional` | individuals, or weighted segments (a project whose steps use `as:` to make a column needs micro) |
 | `--sample 1000` | the households the run uses: a number or a percent of them at random, ids (`"[12, 15]"`), a CSV or Parquet file of ids, or `all`. Default: [`sample:`](models/inputs.md#run-on-a-sample) in project.yaml, else all |
@@ -395,7 +397,7 @@ and with `--verbose`, a run in one piece prints that table instead:
 | `--skims-dir FOLDER` | the folder of the skim stores, instead of the inputs folder |
 | `--option name=value` | an option of the project's own, repeatable: a name under `options:` in project.yaml, one in braces in its `inputs:`, or an argument of its `data:` function. Any other name is an error that names the closest one, and nothing is run. `--option save.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
 | `--name NAME` | the run's name: it is saved to `PROJECT/runs/NAME` (default `base`; letters, digits, `-`, `_`, `.`). A rerun under the same name replaces that run once it finishes: until then the old one is `runs/NAME.before`, it goes back in place if the new run stops before its first step (a mistyped option), and it stays there if the new run fails later. Another name keeps both. Only a folder that holds a `run.json` is ever replaced, and a run still being written is refused |
-| `--out folder` | save the run to exactly this folder instead of `PROJECT/runs/NAME` (the same replace rule applies). It saves the world and the choice log for `explain` and later queries, and the tables the run's [`write_tables`](extensions/activitysim/final-tables.md) step writes; skim versions a run writes go here too |
+| `--out folder` | save the run to exactly this folder instead of `PROJECT/runs/NAME` (the same replace rule applies). It saves the world and the choice log for `explain` and later queries (unless [`save: {state: false}`](concepts/packages.md#what-a-run-keeps)), and the tables the run's [`write_tables`](extensions/activitysim/final-tables.md) step writes; skim versions a run writes go here too |
 | `--no-save` | keep nothing: the choice log, skim versions and matrices go to a temporary folder that is removed when the run ends, so nothing is left in `runs/` |
 | `--until STEP` | stop before the step and save a checkpoint to the run's folder ([carrying on](models/call.md#carrying-on-from-a-checkpoint)) |
 | `--checkpoint all` or `--checkpoint a,b` | save a checkpoint to the run's `state/checkpoints/` folder after every step, or after the steps named (one that the run does not have is refused), as the run goes (`save: {checkpoints: all}` in `project.yaml` sets it for every run; default none) |
@@ -408,7 +410,7 @@ and with `--verbose`, a run in one piece prints that table instead:
 | `--workers N` | run N blocks of households at the same time, in blocks even when one piece would fit (a number, or `auto`: what the memory budget picks). The choices are the same as in one piece. The steps where households meet (the shared phase) run on N processes too when shadow prices are the only place they meet; with `shadow_pricing:` on a choice among entities, or `with: pnr`, they run on one. Not with `--from`, `--until` or `--checkpoint`. [Which option when](workers-memory-chunks.md) |
 | `--blocks B` | the number of blocks of households, instead of the one `--workers` or `--memory` picks. Each block loads its share, runs to the end, saves its own files and leaves, after the steps where households meet (shadow pricing, lot capacity) and the steps that touch no household table have run once on everyone. The peak memory is set by the size of a block, not of the region; the choices are the same as in one piece. Without `--workers` one block runs at a time (or as many as `--memory` allows). A [demand and supply loop](models/loops.md) runs the shared and blocks phases again in every pass. [Which option when](workers-memory-chunks.md) |
 | `--option kernels=require` | a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks |
-| `--option save.state=false` | leave the world and the choice log out of the saved run, to save disk |
+| `--option save.state=false` | keep the results only, to save disk: once the run has finished, `state/` goes but for the shadow prices ([what a run keeps](concepts/packages.md#what-a-run-keeps)) |
 | `-q`, `--quiet` | no row per step, only the start and the result |
 | `--no-compile` | do not compile the kernels the cache lacks before the steps start; they compile when a step first needs them. For tests and quick runs on small data. Not with `--from`, which never compiles ahead |
 

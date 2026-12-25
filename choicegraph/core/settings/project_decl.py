@@ -69,7 +69,7 @@ class ProjectDecl:
         None  # seconds between the lines a run in blocks says how far it is (core.reporting.progress)
     )
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents: c.name
-    scenario: Scenario | None = None  # --scenario: scenarios/<name>.yaml, already applied to the fields above
+    scenario: Scenario | None = None  # --scenario, already applied to the fields above
     # steps: of project.yaml, {package: {step label: change}} (None takes the step out), applied to the packages
     # (core.packages.step_changes)
     step_changes: dict[str, dict[str, dict | None]] = field(default_factory=dict)
@@ -106,13 +106,14 @@ class ProjectDecl:
         root: str | Path,
         config: str | Path | None = None,
         flow: str | None = None,
-        scenario: str | None = None,
+        scenario: str | Path | None = None,
         seed: int | None = None,
     ) -> "ProjectDecl":
         """The project at `root`. config: read project.yaml, packages/ and the adapter from this folder
         instead (a saved run's config/); relative paths and the inputs still resolve from root.
         flow: which of project.yaml's flows of run: to take (None: the first one written).
-        scenario: the name of a file of scenarios/ to apply over project.yaml and local.yaml (core.settings.scenarios).
+        scenario: the name of a file of scenarios/, or the path of a scenario file (.yaml), to apply over project.yaml
+        and local.yaml (core.settings.scenarios).
         seed: the seed of the random draws, over project.yaml's (run --seed)."""
         root = Path(root)
         config = Path(config) if config is not None else root

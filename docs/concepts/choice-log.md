@@ -88,7 +88,7 @@ worked out this way, and `explain` says so and names the option to rerun with, s
 
 - steps that can't be [called on their own](../models/call.md): joint tour participation and trip destination (and `cdap`,
   which records no reasons in a rerun either);
-- a run saved with `save: {state: false}`, which has no tables.
+- a run made with `save: {state: false}`, which keeps [its results only](packages.md#what-a-run-keeps).
 
 Above 2,000 choices, the mean is over an even sample of them. In Python it is `project.explain("tour_mode_choice", option="BIKE")`.
 

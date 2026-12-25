@@ -104,6 +104,26 @@ it change, as when its own CSV changes.
 In Python, `choicegraph.run(folder, scenario="dearer_driving")` runs it the same way, and
 `choicegraph.open(folder, scenario="dearer_driving")` opens the project with the scenario applied.
 
+### A file that is not in `scenarios/`
+
+`--scenario` also takes the path of a scenario file, which ends in `.yaml`. A script that writes many scenarios can
+keep them out of the project's own:
+
+```console
+$ choicegraph run . --scenario studies/made/high_fuel_007.yaml --out studies/runs/007
+```
+
+- The path is from the current folder, as any path on the command line, and messages name it as you gave it.
+- The scenario's name is the file's name without `.yaml` (`high_fuel_007`), and so is the run's when `--name` and
+  `--out` are left out.
+- Its coefficient CSVs are beside it, or in a folder under its own. The files that `inputs:` and `skims:` name are found
+  as the project's are.
+- `run.json` has the name under `scenario` and the path under `scenario_file`: from the project's folder for a file inside it,
+  so the project can be moved, else the whole path. `status`, and a run carried on from a checkpoint, read the file there.
+  Once it is gone, `status` reads the copy in the run's `config/`.
+- `lint`, `config`, `status`, `--seeds` and `choicegraph.run` and `open` in Python take a path too. A list (`--scenario a,b`)
+  takes names only.
+
 ## Compare it with the base
 
 ```console
@@ -251,11 +271,22 @@ loop: starts from the final road times of runs/base (its skim version 4); --cold
 ```
 
 Only the loop starts there: the steps before the loop read the skims the base's read, so the warm start changes
-none of their choices. The version is copied into the scenario's own run folder, so the base can be run again later, and
-`run.json` names it under `warm_start`. A scenario whose `skims:` names another store starts from that store's times
-instead; with `times:` alone it starts from the base's. Without a base to start from the run says why and starts cold. `--cold`
+none of their choices. The scenario's own run folder gets the version's files as links (copies where the disk cannot link), so
+the base can be run again later, and `run.json` names it under `warm_start`. A scenario whose `skims:` names another store
+starts from that store's times instead; with `times:` alone it starts from the base's. Without a base to start from the run says why and starts cold. `--cold`
 starts cold anyway, as the base did. A run [carried on from a checkpoint](https://cg.amarin.dev/stable/models/call.html#carrying-on-from-a-checkpoint)
 starts as the checkpoint's run did, and warns when it cannot, because the base was run again since or is gone.
+
+`--base RUN` names another base run to start from, by its name or its folder. The scenario must fit that run as it would
+fit `runs/base`: one that ran a scenario itself, or with other options, is no base, and the run says so and starts cold.
+
+```console
+$ choicegraph run . --name base_2000 --option households=2000
+$ choicegraph run . --scenario dearer_driving --option households=2000 --base base_2000
+```
+
+`run.json` keeps the name under `base_run`. A run carried on from a checkpoint uses the same one, and `compare` puts
+the scenario beside it unless you give another.
 
 Shadow prices start from the base run's too, with or without a loop. Each model with
 [shadow prices](https://cg.amarin.dev/stable/models/shadow-pricing.html) starts from the prices the base saved, zone by zone where the zone's target

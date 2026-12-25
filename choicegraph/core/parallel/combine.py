@@ -32,7 +32,6 @@ from ..settings.options import STATE_OPTION
 from ..tables.summaries import Summary, merged, partial, whole_region
 from ..world.layout import Layout
 from ..world.links import partitioned_entities
-from ..world.log import drop_choices
 from .merge import merge, read_skipped, read_steps, write_skipped
 from .processes import Job
 
@@ -186,9 +185,8 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
     if saving:
         for name in ("blocks", "shared", "passes", "tail"):
             shutil.rmtree(folder / name, ignore_errors=True)
-        if not save_state:  # as a run on one process leaves it: the small tables only
-            here = Layout(folder)
-            shutil.rmtree(here.world, ignore_errors=True)
-            drop_choices(here.log)
+        if not save_state:  # as a run on one process leaves it
+            state.drop(folder)
+            meta["state"].update(state.NOTHING)
         # last, when every file is there; the caller marks it finished
         runs.write(folder, {**meta, "status": "checkpoint", "saved_run": save_state})

@@ -266,6 +266,12 @@ def test_seeds_run_the_base_and_a_scenario_and_compare_gives_the_range(tmp_path,
     assert capsys.readouterr().out.startswith("same/seed_43 beside base/seed_43")
     assert main(["status", "same", str(proj)]) == 2
     assert "holds a run for each of 3 seeds: name one of them" in capsys.readouterr().err
+    more = ["--scenario", "same", "--base", "base", "--name", "more", "--seeds", "1"]
+    assert main(["run", str(proj), *more, "--seed", "45", *OPT]) == 0
+    assert "compare needs it: run it with the same --seeds" in capsys.readouterr().out
+    assert main(["run", str(proj), *more, *OPT]) == 0
+    assert "was not run with these seeds" not in capsys.readouterr().out
+    assert json.loads((proj / "runs" / "more" / "seed_42" / "run.json").read_text())["base_run"] == "runs/base"
 
 
 def test_the_mean_over_seeds_and_the_range_of_its_change():

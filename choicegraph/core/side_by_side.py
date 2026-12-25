@@ -27,12 +27,13 @@ from ..errors import SpecError
 from ..machine import cores as _cores
 from ..machine.memory import parse_memory
 from ..machine.spawn import python
-from .launch import NotRun, has_loop, option_pairs, package_list
+from .launch import NotRun, base_folder, has_loop, option_pairs, package_list
 from .lint.graph import describe
 from .parallel import budget
 from .saved import runs, seeds, warm
 from .saved.seeds import Record as SeedsRecord
 from .settings.project_decl import ProjectDecl
+from .settings.scenarios import is_path
 
 SPARE = 0.9  # runs at once keep 10% of the budget spare: they reach their peaks at much the same steps
 LAST_LINES = 15  # of the console of a run that failed
@@ -177,6 +178,7 @@ def run_each(args) -> int:
     others still run; the exit code is 1 when any failed. NotRun, before any starts, when one of them is refused."""
     names: list[str | None] = [n.strip() for n in args.scenario.split(",")] if args.scenario else [None]
     _refuse(args, names)
+    base = None if args.base is None else base_folder(args.base, args.project)
     several = [_scenario(args, n) for n in names]  # a misspelt name stops the lot before anything runs
     todo = [run for s in several for run in _runs(args, s)]
     of = {s.name: s for s in several}
@@ -187,7 +189,8 @@ def run_each(args) -> int:
     def began(run: Run) -> None:
         s = of[run.scenario]
         if s.seeds and s.record is None:
-            s.record = seeds.Record(s.folder, s.decl.root, s.folder.name, s.name, s.seeds)
+            name = None if s.decl.scenario is None else s.decl.scenario.name
+            s.record = seeds.Record(s.folder, s.decl.root, s.folder.name, name, s.seeds)
 
     def ended(run: Run) -> None:
         record = of[run.scenario].record
@@ -209,7 +212,7 @@ def run_each(args) -> int:
         ok = "finished" if run.code == 0 else f"failed (exit code {run.code})"
         print(f"  {run.what}: {ok} in {run.seconds:.0f} s, {run.folder or 'not saved'}")
     if args.seeds is not None and args.scenario:
-        _say_base_seeds(several)
+        _say_base_seeds(several, base)
     return 0 if all(run.code == 0 for run in todo) else 1
 
 
@@ -217,7 +220,7 @@ def run_each(args) -> int:
 class _Scenario:
     """One of the scenarios of `run_each`."""
 
-    name: str | None  # None: the project as it is
+    name: str | None  # as --scenario had it; None: the project as it is
     decl: ProjectDecl
     folder: Path  # of its run, or of the runs of its seeds
     seeds: list[int]  # with --seeds
@@ -229,6 +232,10 @@ def _refuse(args, names: list[str | None]) -> None:
     """What cannot go with several runs."""
     if args.scenario and (any(not n for n in names) or len(set(names)) < len(names)):
         raise NotRun(f"--scenario {args.scenario}: name each scenario once, separated by commas (a,b)")
+    if len(names) > 1 and any(is_path(n) for n in names if n):
+        raise NotRun(
+            f"--scenario {args.scenario}: a list names files of scenarios/; run a scenario given by its path alone"
+        )
     several = "several scenarios" if len(names) > 1 else "--seeds"
     wrong = [("--out", args.out), ("--until", args.until), ("--name", args.name if len(names) > 1 else None)]
     given = [flag for flag, value in wrong if value]
@@ -294,15 +301,14 @@ def _settle_seeds(several: list[_Scenario]) -> None:
             print(said)
 
 
-def _say_base_seeds(several: list[_Scenario]) -> None:
-    """Whether the base run has every seed of the scenarios, as `choicegraph compare` needs."""
+def _say_base_seeds(several: list[_Scenario], base: Path | None) -> None:
+    """Whether the base run has every seed of the scenarios, as `choicegraph compare` needs. base: the one --base gives."""
     decl = several[0].decl
-    base = runs.run_folder(decl.root, warm.base_name(decl))
+    how = "run the same --seeds without --scenario" if base is None else "run it with the same --seeds"
+    base = base or runs.run_folder(decl.root, warm.base_name(decl))
     have = set(seeds.finished(base)) if seeds.is_seeds(base) else set()
     if not {k for s in several for k in s.seeds} <= have:
-        print(
-            f"{base} was not run with these seeds; choicegraph compare needs it: run the same --seeds without --scenario"
-        )
+        print(f"{base} was not run with these seeds; choicegraph compare needs it: {how}")
 
 
 def _machine(args, decls: list[ProjectDecl]) -> Machine:

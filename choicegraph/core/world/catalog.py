@@ -264,7 +264,8 @@ class SkimCatalog:
                     release = getattr(v.store, "release", None)
                     if release is not None:
                         release()  # unmap its data file, so that deleting it frees the disk space
-                    shutil.rmtree(v.folder)  # a version this catalog wrote, under the run folder
+                    # a version this catalog wrote, under the run folder; a save may have dropped it (core.saved.state)
+                    shutil.rmtree(v.folder, ignore_errors=True)
         return version
 
     def version_records(self) -> list[dict]:

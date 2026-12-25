@@ -258,6 +258,8 @@ class SkimStore(Skims):
         ranges = []
         if keys:
             self._data()  # a released store's file is gone
+        if not self._data_path.exists():
+            return 0.0  # deleted since it was opened, by the save of a run that keeps its results only: the map has it still
         for key in keys:
             e = self._entries[key]
             ranges.append((e["offset"], e["offset"] + int(np.prod(self.shape)) * np.dtype(e["dtype"]).itemsize))

@@ -209,12 +209,12 @@ def describe(
     options: dict | None = None,
     config: str | Path | None = None,
     flow: str | None = None,
-    scenario: str | None = None,
+    scenario: str | Path | None = None,
 ) -> SystemGraph:
     """Read project.yaml, the packages and their models into a graph. Problems
     that need no data are collected in .problems rather than raised, so a broken
     project still draws. flow: which of project.yaml's flows of run: to draw (None: the first).
-    scenario: a file of scenarios/ to apply (core.settings.scenarios); its coefficient changes are checked too."""
+    scenario: a scenario to apply, by name or path (core.settings.scenarios); its coefficient changes are checked too."""
     with reuse_loaded_specs(), no_garbage_collection():  # it keeps nearly all it makes: the specs' trees
         return _describe(root, packages, options, config, flow, scenario)
 
@@ -247,7 +247,7 @@ def _describe(
     options: dict | None,
     config: str | Path | None = None,
     flow: str | None = None,
-    scenario: str | None = None,
+    scenario: str | Path | None = None,
 ) -> SystemGraph:
     pdecl = ProjectDecl.load(root, config, flow, scenario)
     names = packages or pdecl.packages

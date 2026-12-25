@@ -72,7 +72,7 @@ options:
 ### choicegraph lint
 
 ```text
-usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME]
+usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME|FILE]
                         [--option OPTION] [--sample N|PERCENT|IDS] [--inputs-dir FOLDER]
                         [--skims-dir FOLDER] [--blocks] [-v]
                         [project]
@@ -85,8 +85,8 @@ options:
   --packages PACKAGES
   --flow FLOW           the flow of run: to check, by name (default: the first one in
                         project.yaml)
-  --scenario NAME       check the project with scenarios/NAME.yaml applied, and the coefficient
-                        rows it changes
+  --scenario NAME|FILE  check the project with scenarios/NAME.yaml, or the scenario file FILE
+                        (.yaml), applied, and the coefficient rows it changes
   --option OPTION       one of the project's own options, name=value (repeatable)
   --sample N|PERCENT|IDS
                         the households to use: a number or a share of them at random (1000, 10%),
@@ -106,7 +106,7 @@ options:
 
 ```text
 usage: choicegraph config [-h] [--option OPTION] [--sample N|PERCENT|IDS] [--inputs-dir FOLDER]
-                          [--skims-dir FOLDER] [--scenario NAME]
+                          [--skims-dir FOLDER] [--scenario NAME|FILE]
                           [project]
 
 positional arguments:
@@ -123,7 +123,8 @@ options:
                         inputs_dir: in local.yaml keeps another)
   --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
                         local.yaml keeps another)
-  --scenario NAME       show the project with scenarios/NAME.yaml applied, as its run would see it
+  --scenario NAME|FILE  show the project with scenarios/NAME.yaml, or the scenario file FILE
+                        (.yaml), applied, as its run would see it
 ```
 
 ### choicegraph list
@@ -149,7 +150,8 @@ positional arguments:
 
 options:
   -h, --help  show this help message and exit
-  --base RUN  the run to compare it with (default: the run of its flow without a scenario, base)
+  --base RUN  the run to compare it with (default: the one that run --base gave, else the run of
+              its flow without a scenario, base)
   --anyway    compare runs of different households or seeds too; much of the change is then the
               sample or the random draws
 ```
@@ -229,19 +231,19 @@ options:
 ### choicegraph status
 
 ```text
-usage: choicegraph status [-h] [--flow FLOW] [--scenario NAME] [--json] [run] [project]
+usage: choicegraph status [-h] [--flow FLOW] [--scenario NAME|FILE] [--json] [run] [project]
 
 positional arguments:
-  run              a saved run: its folder or its name (default base)
-  project          the project folder (default: the one the run was made from)
+  run                   a saved run: its folder or its name (default base)
+  project               the project folder (default: the one the run was made from)
 
 options:
-  -h, --help       show this help message and exit
-  --flow FLOW      the flow of run: to compare the run with, by name (default: the flow the run
-                   ran)
-  --scenario NAME  the scenario to compare the run with (default: the scenario the run ran, if
-                   any)
-  --json           print the stale steps as JSON
+  -h, --help            show this help message and exit
+  --flow FLOW           the flow of run: to compare the run with, by name (default: the flow the
+                        run ran)
+  --scenario NAME|FILE  the scenario to compare the run with (default: the scenario the run ran,
+                        if any)
+  --json                print the stale steps as JSON
 ```
 
 ### choicegraph compile
@@ -283,13 +285,14 @@ options:
 ### choicegraph run
 
 ```text
-usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME] [--seed K]
-                       [--seeds N] [--cold] [--mode {micro,fractional}] [--sample N|PERCENT|IDS]
-                       [--inputs-dir FOLDER] [--skims-dir FOLDER] [--option OPTION] [--name NAME]
-                       [--out OUT] [--no-save] [--until STEP] [--checkpoint STEPS]
-                       [--checkpoint-keep {all,latest}] [--resume-after STEP] [--from FOLDER]
-                       [--workers N] [--blocks B] [--memory GB|PERCENT] [--at-once N] [--cores N]
-                       [--heartbeat SECONDS] [-q] [--verbose] [--no-compile]
+usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME|FILE] [--seed K]
+                       [--seeds N] [--cold] [--base RUN] [--mode {micro,fractional}]
+                       [--sample N|PERCENT|IDS] [--inputs-dir FOLDER] [--skims-dir FOLDER]
+                       [--option OPTION] [--name NAME] [--out OUT] [--no-save] [--until STEP]
+                       [--checkpoint STEPS] [--checkpoint-keep {all,latest}] [--resume-after STEP]
+                       [--from FOLDER] [--workers N] [--blocks B] [--memory GB|PERCENT]
+                       [--at-once N] [--cores N] [--heartbeat SECONDS] [-q] [--verbose]
+                       [--no-compile]
                        [project]
 
 positional arguments:
@@ -302,9 +305,11 @@ options:
   --flow FLOW           the flow of run: to run, by name (default: the first one in project.yaml;
                         the run is then named after the flow unless --name is given, when it is
                         not the default flow)
-  --scenario NAME       run the project with scenarios/NAME.yaml applied: the constants,
-                        coefficient rows, inputs, skims and options it changes. The run is saved
-                        to runs/NAME unless --name is given, and keeps the base's seed
+  --scenario NAME|FILE  run the project with scenarios/NAME.yaml applied, or with the scenario
+                        file FILE, a path that ends in .yaml: the constants, coefficient rows,
+                        inputs, skims and options it changes. The run is saved to runs/NAME (the
+                        file's name without .yaml) unless --name is given, and keeps the base's
+                        seed
   --seed K              the seed of the random draws, instead of project.yaml's seed:
   --seeds N             run the project, or each scenario of --scenario, N times, with the seed
                         and the ones after it, each saved to runs/NAME/seed_K. Run the base and a
@@ -312,6 +317,9 @@ options:
   --cold                start a scenario's loop from the project's skims and its shadow prices
                         afresh, as the base run did, instead of from the base run's final road
                         times and prices
+  --base RUN            the base run whose final road times and shadow prices a scenario starts
+                        from: a run's name or its folder (default: the run of its flow without a
+                        scenario, base). compare then puts the run beside that one
   --mode {micro,fractional}
                         default micro
   --sample N|PERCENT|IDS
