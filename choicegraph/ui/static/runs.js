@@ -3,6 +3,9 @@
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, labelOf, stageName } from "./common.js";
 
+// "finished" and "running"; of a study or several seeds "9 runs finished", "study running, 4 of 9 runs"
+const chipOf = (status) => `chip ${/finished$/.test(status) ? "good" : /running/.test(status) ? "" : "bad"}`;
+
 // ---------------------------------------------------------------------- the Run screen
 // It starts `choicegraph run` (the command is shown) and follows the run's progress.jsonl: one row per step.
 export function RunScreen({ project, order, open }) {
@@ -74,7 +77,7 @@ export function RunScreen({ project, order, open }) {
     <aside class="side" aria-label="Saved runs">
       <h3>Saved runs</h3>
       ${!data ? html`<p class="mut">Reading…</p>` : data.runs.length ? html`<ul class="saved">${data.runs.map((r) => html`<li>
-        <div><span class="mono">${r.name}</span> <span class=${`chip ${r.status === "finished" ? "good" : r.status === "running" ? "" : "bad"}`}>${r.status}</span></div>
+        <div><span class="mono">${r.name}</span> <span class=${chipOf(r.status)}>${r.status}</span></div>
         <div class="mut sm">${[r.started && r.started.replace("T", " ").slice(0, 16), r.seconds != null && `${fmtSeconds(r.seconds)}`,
           r.peak_gb != null && `${r.peak_gb} GB peak`, r.mb != null && `${r.mb} MB`].filter(Boolean).join(" · ")}</div>
         ${r.message ? html`<div class="mut sm">${r.message}</div>` : null}
@@ -126,7 +129,7 @@ function RunNow({ run }) {
   const state = run.running ? "running" : run.status || "stopped";
   return html`<section class="card">
     <div class="run-head"><h2>runs/${run.name}</h2>
-      <span class=${`chip ${state === "finished" ? "good" : state === "running" ? "" : "bad"}`}>${state}</span>
+      <span class=${chipOf(state)}>${state}</span>
       <span class="mut">${fmtSeconds(run.seconds)}${run.running && run.progress.memory_gb != null ? ` · ${run.progress.memory_gb} GB in use now` : ""}${run.running && run.progress.processes > 1 ? ` · ${run.progress.processes} processes` : ""}</span></div>
     ${run.followed ? html`<p class="mut">This page did not start this run: it was started from a shell, or before the app was last started.</p>` : null}
     ${now.length ? html`<p>Now: ${now.map((s) => html`<span class="chip">${s.name}${s.iteration ? `, pass ${s.iteration}` : ""}${places(s) ? ` (${places(s)})` : ""}</span> `)}</p>` : null}
@@ -205,7 +208,7 @@ export function ResultsScreen({ open }) {
           <option value="">nothing: this run alone</option>
           ${done.filter((r) => r.name !== pick.run).map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select></label>
         <ul class="saved">${list.map((r) => html`<li class=${r.name === pick.run || r.name === pick.other ? "picked" : ""}>
-          <span class="mono">${r.name}</span> <span class=${`chip ${r.status === "finished" ? "good" : r.status === "running" ? "" : "bad"}`}>${r.status}</span>
+          <span class="mono">${r.name}</span> <span class=${chipOf(r.status)}>${r.status}</span>
           <div class="mut sm">${[r.started && r.started.replace("T", " ").slice(0, 16), r.seconds != null && fmtSeconds(r.seconds)].filter(Boolean).join(" · ")}</div></li>`)}</ul>`}
     </aside>
     <main class="main">
@@ -225,7 +228,7 @@ function OneRun({ v, open }) {
   return html`<div>
     <h1 class="step-name">runs/${v.name}</h1>
     <div class="facts">
-      <span class=${`chip ${m.status === "finished" ? "good" : "bad"}`}>${m.status}</span>
+      <span class=${chipOf(m.status)}>${m.status}</span>
       ${m.started ? html`<span class="chip">started ${m.started.replace("T", " ").slice(0, 16)}</span>` : null}
       ${m.seconds != null ? html`<span class="chip">${fmtSeconds(m.seconds)}</span>` : null}
       ${m.peak_gb != null ? html`<span class="chip">${m.peak_gb} GB peak</span>` : null}

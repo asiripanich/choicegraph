@@ -15,9 +15,9 @@ means over the seeds, with the 95% range of each change in <value>_low and <valu
 the others; empty with fewer than 3 seeds). seeds.csv has the totals of each seed.
 
 A summary's rows are matched on its group columns: by:, within: and share_of:, and a histogram's lo and hi.
-A Python summary is matched on its text columns or, with none, on a first column of whole numbers that has no
-repeats (a zone's id). A row that only one run has counts 0 in the other (an empty group), except in a Python
-summary, where it is left empty.
+A Python summary is matched on its text columns (and the whole numbers it takes to tell its rows apart) or, with
+none, on a first column of whole numbers that has no repeats (a zone's id). A row that only one run has counts 0 in
+the other (an empty group), except in a Python summary, where it is left empty.
 
 Two runs of different people say little about a scenario: most of what differs is the sample or the random draws.
 compare stops when the runs drew different households or ran with different seeds, and compares them all the same
@@ -44,42 +44,23 @@ import polars as pl
 
 from ..errors import SpecError
 from .saved import runs, seeds
+from .saved.results import MANY, SKIPPED, ZERO_WHEN_MISSING, Results, key_columns, value_shown
 from .settings import scenarios
 from .settings.extends import Layer
-from .world.layout import Layout
+from .tables import constants as constants_file
 
 if TYPE_CHECKING:
     from .settings.scenarios import Scenario
 
 FOLDER = "compare"
 SHOWN = 6  # edits that one line names
-MANY = 24  # a table with more rows is by zone or the like: its rows are in the CSV, not in the printed table
 ROWS = 8  # rows of a mode share that the printed table shows
-ZERO_WHEN_MISSING = {"count", "sum", "share"}  # what a group that one run has no rows of holds in it
-
-
-@dataclass
-class Side:
-    """One of the two runs."""
-
-    folder: Path
-    meta: dict
-
-    @property
-    def name(self) -> str:
-        return str(self.meta.get("name") or self.folder.name)
-
-    def skipped(self) -> set[int]:
-        path = Layout(self.folder).skipped
-        if not path.exists():
-            return set()
-        return set(pl.read_parquet(path, columns=["household"])["household"].to_list())
 
 
 @dataclass
 class Comparison:
-    base: Side
-    scenario: Side
+    base: Results
+    scenario: Results
     summaries: dict[str, pl.DataFrame] = field(default_factory=dict)  # name -> the table side by side
     values: dict[str, str | None] = field(default_factory=dict)  # name -> the value the printed table shows
     kinds: dict[str, str] = field(default_factory=dict)  # name -> share_of, stat, bins or python
@@ -127,7 +108,7 @@ class Comparison:
         rows: list[tuple[str, ...]] = []
         if self.totals is not None:
             for r in self.totals.iter_rows(named=True):
-                if r["measure"] == "households skipped" and not (r["base"] or r["scenario"]):
+                if r["measure"] == SKIPPED and not (r["base"] or r["scenario"]):
                     continue
                 if r["measure"] not in self.summaries or r["change"]:
                     rows.append(self._row(r["measure"], r, ""))
@@ -229,7 +210,7 @@ class OtherPeople(SpecError):
         self.why = why
 
 
-def other_people(a: Side, b: Side) -> str:
+def other_people(a: Results, b: Results) -> str:
     """Why the runs' choices differ whatever the scenario does ('' when they are of the same people with the same
     random draws): another sample, or another seed."""
     was, now = _sample(a.meta), _sample(b.meta)
@@ -247,7 +228,7 @@ def other_people(a: Side, b: Side) -> str:
     return ""
 
 
-def told_differently(a: Side, b: Side) -> list[str]:
+def told_differently(a: Results, b: Results) -> list[str]:
     """The flow, packages, mode and options that the runs do not share, but for the options the scenario itself sets."""
     out = []
     for what in ("flow", "packages"):
@@ -272,7 +253,7 @@ def told_differently(a: Side, b: Side) -> list[str]:
     return out
 
 
-def edited_between(a: Side, b: Side) -> list[str]:
+def edited_between(a: Results, b: Results) -> list[str]:
     """What the two runs read that is not the same and that no scenario changes: files, constants, the settings of a
     step and those of the whole run, from the record each run keeps (core.saved.resume). The data itself is not in
     it."""
@@ -280,24 +261,74 @@ def edited_between(a: Side, b: Side) -> list[str]:
     if "project" not in was or "project" not in now:
         return []  # a run from before these were kept
     own = [s for s in (_scenario(a), _scenario(b)) if s is not None]
-    rows = {model for s in own for model in s.coefficients}
     out: list[str] = []
-    for step in [k for k in was["reads"] if k in now["reads"]]:
-        # by name: the scenario's project may read its own copy of a file
-        x, y = ({Path(f).name: digest for f, digest in side["reads"][step].items()} for side in (was, now))
-        by_scenario = step.partition(".")[2] in rows  # its coefficients, and those of the models it reads
-        out += [f for f in _unlike(x, y) if not (by_scenario and f.endswith(".csv"))]
+    # by name: the scenario's project may read its own copy of a file
+    read = {
+        step: _unlike(*({Path(f).name: digest for f, digest in side["reads"][step].items()} for side in (was, now)))
+        for step in was["reads"]
+        if step in now["reads"]
+    }
+    # the coefficients files that a scenario changes rows of, which every model that reads one reads changed
+    changed = list(dict.fromkeys(f for side in (was, now) for f in side.get("changed", ())))
+    out += [Path(f).name for f in changed if _differ(_copy(a, f), _copy(b, f))]
+    for step, files in read.items():
+        out += [f for f in files if f not in {Path(c).name for c in changed}]
         if was["settings"].get(step) != now["settings"].get(step):
             out.append(f"the settings of {step}")
     out += ["/".join(Path(f).parts[-2:]) for f in _unlike(was["declared"], now["declared"])]
     mine = {name for s in own for name in s.constants}
     x, y = (_constants(side) for side in (was, now))
     out += [f"c.{n}" for n in _unlike(x, y) if n in x and n in y and n not in mine]
+    out += [f"c.{n}" for n in sorted(mine & x.keys() & y.keys()) if _differ(_own_keys(a, n, own), _own_keys(b, n, own))]
     # an option, the sample and the seed have a line of their own
     said = {"seed", *(k for s in (a, b) for k in s.meta.get("options") or {})}
     said |= {f"inputs: {table}" for s in own for table in s.inputs} | {"skims:" for s in own if s.skims is not None}
+    said |= {"skims: times:" for s in own if s.skims is not None or s.scaling is not None}
     out += [k for k in _unlike(was["project"], now["project"]) if k not in said]
     return list(dict.fromkeys(out))
+
+
+def edited_since(first: Results, run: Results) -> list[str]:
+    """What a run of a study read that is not what the study's first run read and that its own scenario file does not
+    change: `edited_between`, and what `compare` has lines of its own for."""
+    was, now = (s.meta["state"] for s in (first, run))
+    own = _scenario(run)
+    given = {"seed", *(k for s in (first, run) for k in s.meta.get("options") or {})} - set(own.options if own else ())
+    out = edited_between(first, run)
+    out += [k for k in _unlike(was["project"], now["project"]) if k in given]
+    if _steps(was) != _steps(now):
+        out.append("the steps of the run")
+    if was["summaries"] != now["summaries"]:
+        out.append("the summaries")
+    return out
+
+
+def _steps(state: dict) -> tuple:
+    """The steps of a run in order, and its loops; how many versions a loop keeps on disk changes no result."""
+    loops = {name: {**loop, "keep_versions": None} for name, loop in state["plan"]["loops"].items()}
+    return state["plan"]["steps"], state["plan"]["stages"], loops
+
+
+def _copy(side: Results, file: str) -> bytes | None:
+    """A package's file as the run's own config/ has it, which is without the rows that a scenario changes; None for a
+    package that comes with choicegraph, and for a run that keeps no config/."""
+    path = side.folder / runs.CONFIG / "packages" / file
+    return path.read_bytes() if path.is_file() else None
+
+
+def _own_keys(side: Results, name: str, by: list[Scenario]) -> dict | None:
+    """What a run had for the keys that no scenario gives, of a constant that one changes: a table. None for a number,
+    and for a run that keeps no config/."""
+    value = constants_file.read(side.folder / runs.CONFIG).get(name) if (side.folder / runs.CONFIG).is_dir() else None
+    given = [s.constants[name] for s in by if name in s.constants]
+    if not isinstance(value, dict) or not all(isinstance(g, dict) for g in given):
+        return None
+    return {k: v for k, v in value.items() if k not in {str(key) for g in given for key in g}}
+
+
+def _differ(x: object, y: object) -> bool:
+    """Whether two runs had something else, as far as both keep it."""
+    return x is not None and y is not None and x != y
 
 
 def _unlike(x: dict, y: dict) -> list:
@@ -310,10 +341,14 @@ def _constants(state: dict) -> dict[str, str]:
     return {**kept["declared"], **{n: digest for read in kept["steps"].values() for n, digest in read.items()}}
 
 
-def _scenario(side: Side) -> Scenario | None:
-    """The scenario a run ran, as its own config/ has it; None for a base run."""
-    name = side.meta.get("scenario")
-    return scenarios.read([Layer(side.folder / runs.CONFIG)], name) if name else None
+def _scenario(side: Results) -> Scenario | None:
+    """The scenario a run ran, as its own config/ has it, or as its file says for a run of a study, which keeps no
+    config/; None for a base run."""
+    name, config = side.meta.get("scenario"), side.folder / runs.CONFIG
+    if name and not config.is_dir():
+        root = runs.project_of(side.folder, side.meta)
+        return scenarios.read([Layer(root)], runs.scenario_of(side.folder, side.meta, root) or name)
+    return scenarios.read([Layer(config)], name) if name else None
 
 
 def compare(scenario: Path, base: Path, anyway: bool = False) -> Comparison:
@@ -336,13 +371,7 @@ def compare(scenario: Path, base: Path, anyway: bool = False) -> Comparison:
 
 def _one(scenario: Path, base: Path, anyway: bool) -> Comparison:
     """One saved run beside another."""
-    sides = []
-    for folder in (base, scenario):
-        meta = runs.read(folder)
-        if meta.get("status") != "finished":
-            raise SpecError(f"{folder}: the run is {meta.get('status', 'not finished')}; compare reads finished runs")
-        sides.append(Side(Path(folder), meta))
-    a, b = sides
+    a, b = (Results.of(folder, "compare") for folder in (base, scenario))
     if a.folder.resolve() == b.folder.resolve():
         raise SpecError(f"{a.folder} is the run itself; give --base another run")
     other = other_people(a, b)
@@ -352,22 +381,21 @@ def _one(scenario: Path, base: Path, anyway: bool) -> Comparison:
     skipped = {a.name: a.skipped(), b.name: b.skipped()}
     left_out = set().union(*skipped.values())
     out.left_out = {name: len(ids) for name, ids in skipped.items()}
-    tables = (_recomputed(a, left_out), _recomputed(b, left_out)) if left_out else (_written(a), _written(b))
-    decls = (_summaries(a), _summaries(b))
+    tables = (_recomputed(a, left_out), _recomputed(b, left_out)) if left_out else (a.summaries, b.summaries)
     for name in sorted(set(tables[0]) | set(tables[1])):
         if name not in tables[0] or name not in tables[1]:
             out.only_one.append(name)
             continue
-        summary = decls[1].get(name) or decls[0].get(name)
+        summary = b.declared.get(name) or a.declared.get(name)
         kind = summary.kind if summary is not None else "python"
-        keys = _keys(summary, tables[0][name], tables[1][name])
+        keys = key_columns(summary, tables[0][name], tables[1][name])
         out.summaries[name] = side_by_side(tables[0][name], tables[1][name], keys, zero=kind != "python")
         out.kinds[name] = kind
         out.values[name] = None if summary is None or kind == "python" else (summary.stat or "share")
     out.trips = _trips(a, b)
     out.roads = _roads(a, b)
     out.transit = _transit(a, b)
-    out.costs = _costs(a, b)
+    out.costs = _side_by_side(a.costs, b.costs)
     out.totals = _totals(out)
     return out
 
@@ -375,24 +403,23 @@ def _one(scenario: Path, base: Path, anyway: bool) -> Comparison:
 def _totals(c: Comparison) -> pl.DataFrame:
     """measure, base, scenario, change: what each run cost, the roads' and the transit lines' totals, the trips in
     the matrices, and each summary of one row."""
-    parts = []
-    if c.costs is not None:
-        parts.append(c.costs)
-    if c.roads is not None:
-        parts.append(c.roads.filter(pl.col("period") == "all").with_columns(pl.col("measure").str.replace("_", " ")))
-    if c.transit is not None:
-        whole = c.transit.filter((pl.col("period") == "all") & (pl.col("type") == "all"))
-        parts.append(whole.with_columns(measure=pl.lit("transit ") + pl.col("measure").str.replace("_", " ")))
-    if c.trips is not None and c.trips.height:
-        parts.append(
-            c.trips.select(pl.lit("trips in the matrices").alias("measure"), pl.col("base", "scenario", "change").sum())
-        )
+    parts = [_side_by_side(c.base.totals(), c.scenario.totals())]
     for name, df in c.summaries.items():
         if df.height == 1:
             v = _value(df, c.values.get(name))
             ends = [pl.col(f"{v}_{e}").alias(e) for e in ("base", "scenario", "change")]
             parts.append(df.select(pl.lit(name).alias("measure"), *ends))
-    return pl.concat([p.select("measure", "base", "scenario", "change") for p in parts])
+    return pl.concat(parts)
+
+
+def _side_by_side(base: dict[str, float | None], scenario: dict[str, float | None]) -> pl.DataFrame:
+    """measure, base, scenario, change: a row for each measure of either run."""
+    rows = list(dict.fromkeys([*base, *scenario]))
+    df = pl.DataFrame(
+        {"measure": rows, "base": [base.get(m) for m in rows], "scenario": [scenario.get(m) for m in rows]},
+        schema={"measure": pl.String, "base": pl.Float64, "scenario": pl.Float64},
+    )
+    return df.with_columns(change=pl.col("scenario") - pl.col("base"))
 
 
 # --------------------------------------------------------------------------- several seeds
@@ -401,7 +428,7 @@ def _over_seeds(scenario: Path, base: Path, anyway: bool) -> Comparison:
     both, left = seeds.pairs(scenario, base)
     each = {k: _one(ours, theirs, anyway) for k, (ours, theirs) in both.items()}
     first = next(iter(each.values()))
-    a, b = (Side(folder, {"name": folder.name}) for folder in (base, scenario))
+    a, b = (Results(folder, {"name": folder.name}) for folder in (base, scenario))
     out = Comparison(a, b, kinds=first.kinds, values=first.values, only_one=first.only_one)
     told = [line.replace(f"/{seeds.PREFIX}{k}", "") for k, c in each.items() for line in c.told]
     out.told = [*left, *dict.fromkeys(told)]
@@ -452,33 +479,7 @@ def mean_of(frames: list[pl.DataFrame], *, zero: bool = False) -> pl.DataFrame:
 
 
 # --------------------------------------------------------------------------- summaries
-def _summaries(side: Side) -> dict:
-    """The summaries the run declared, by name, as its own config/ has them (empty when it cannot be read)."""
-    from .settings.project_decl import ProjectDecl
-
-    try:
-        config = side.folder / runs.CONFIG
-        decl = ProjectDecl.load(
-            runs.project_of(side.folder, side.meta),
-            config if config.is_dir() else None,
-            flow=side.meta.get("flow"),
-            scenario=side.meta.get("scenario"),
-        )
-        packages = decl.declarations(side.meta.get("packages")).packages
-    except (SpecError, OSError):
-        return {}
-    return {s.name: s for p in side.meta.get("packages") or packages for s in packages[p].summaries.values()}
-
-
-def _written(side: Side) -> dict[str, pl.DataFrame]:
-    """The summaries the run wrote: outputs/<package>/summaries/<name>.csv."""
-    out: dict[str, pl.DataFrame] = {}
-    for path in sorted((side.folder / "outputs").glob("*/summaries/*.csv")):
-        out.setdefault(path.stem, pl.read_csv(path, infer_schema_length=None))
-    return out
-
-
-def _recomputed(side: Side, households: set[int]) -> dict[str, pl.DataFrame]:
+def _recomputed(side: Results, households: set[int]) -> dict[str, pl.DataFrame]:
     """The run's summaries worked out again without these households."""
     from .parallel.combine import needed
     from .project import Project
@@ -487,7 +488,7 @@ def _recomputed(side: Side, households: set[int]) -> dict[str, pl.DataFrame]:
     if not side.meta.get("saved_run", True):
         raise SpecError(
             f"{side.folder} was run with save: {{state: false}}, so its summaries cannot be worked out again "
-            f"without the {len(households)} households a run skipped; run it again saving the run"
+            f"without the {len(households)} households a run skipped; run it again with --option save.state=true"
         )
     from .settings.project_decl import ProjectDecl
 
@@ -504,27 +505,6 @@ def _recomputed(side: Side, households: set[int]) -> dict[str, pl.DataFrame]:
     project = Project._load(side.folder, only=only)
     end_households(project.world, households)
     return {name: df for tables in project._summaries_by_package().values() for name, df in tables.items()}
-
-
-def _keys(summary, base: pl.DataFrame, scenario: pl.DataFrame) -> list[str]:
-    """The columns a summary's rows are matched on (see the module)."""
-    if summary is not None and summary.kind == "share_of":
-        return [*summary.by, summary.share_of]
-    if summary is not None and summary.kind == "stat":
-        return list(summary.by)
-    if summary is not None and summary.kind == "bins":
-        return [*summary.by, "lo", "hi"]
-    text = [c for c in base.columns if not base[c].dtype.is_numeric()]
-    if text:
-        return text
-    first = base.columns[0] if base.width > 1 else None
-    if (
-        first is not None
-        and first in scenario.columns
-        and all(df[first].dtype.is_integer() and df[first].n_unique() == df.height for df in (base, scenario))
-    ):
-        return [first]
-    return []
 
 
 def side_by_side(base: pl.DataFrame, scenario: pl.DataFrame, keys: list[str], *, zero: bool = True) -> pl.DataFrame:
@@ -574,11 +554,7 @@ def _keys_of(df: pl.DataFrame) -> list[str]:
 
 def _value(df: pl.DataFrame, value: str | None) -> str:
     """The value of a summary that the printed table shows: the one given, else share, sum, mean or count."""
-    values = [v.removesuffix("_") for v in _values_of(df)]
-    if value in values:
-        assert value is not None
-        return value
-    return next((v for v in ("share", "sum", "mean", "count") if v in values), values[0])
+    return value_shown([v.removesuffix("_") for v in _values_of(df)], value)
 
 
 def _biggest(name: str, df: pl.DataFrame, value: str | None = None) -> tuple[float, str, dict, str] | None:
@@ -603,23 +579,8 @@ def _biggest(name: str, df: pl.DataFrame, value: str | None = None) -> tuple[flo
 
 
 # --------------------------------------------------------------------------- trips, roads and what each run cost
-def _matrix_totals(folder: Path) -> dict[tuple[str, str], float]:
-    """The total of every matrix in the .omx files the packages wrote: (file, matrix) -> total."""
-    files = sorted((folder / "outputs").glob("*/*.omx"))
-    if not files:
-        return {}
-    import h5py
-
-    out = {}
-    for path in files:
-        with h5py.File(path, "r") as f:
-            for name, data in f["data"].items():
-                out[(f"{path.parent.name}/{path.name}", name)] = float(np.nansum(data[()]))
-    return out
-
-
-def _trips(a: Side, b: Side) -> pl.DataFrame | None:
-    base, scen = _matrix_totals(a.folder), _matrix_totals(b.folder)
+def _trips(a: Results, b: Results) -> pl.DataFrame | None:
+    base, scen = a.matrices, b.matrices
     if not base and not scen:
         return None
     keys = sorted(set(base) | set(scen))
@@ -635,24 +596,8 @@ def _trips(a: Side, b: Side) -> pl.DataFrame | None:
     return df.with_columns(change=pl.col("scenario") - pl.col("base"))
 
 
-def road_totals(folder: Path) -> pl.DataFrame | None:
-    """Vehicle distance and vehicle hours by period (and over all of them, period "all") from the links.parquet
-    the road assignment wrote: volume times distance, and volume times time (minutes) over 60."""
-    files = sorted((folder / "outputs").glob("*/links.parquet"))
-    if not files:
-        return None
-    links = pl.concat([pl.read_parquet(p) for p in files], how="diagonal_relaxed")
-    measures = {"vehicle_hours": pl.col("volume") * pl.col("time") / 60}
-    if "distance" in links.columns:
-        measures = {"vehicle_distance": pl.col("volume") * pl.col("distance"), **measures}
-    by = links.group_by("period", maintain_order=True).agg(**{k: v.sum() for k, v in measures.items()})
-    total = by.select(pl.lit("all").alias("period"), pl.exclude("period").sum())
-    wide = pl.concat([by, total])
-    return wide.unpivot(index="period", variable_name="measure", value_name="value")
-
-
-def _roads(a: Side, b: Side) -> pl.DataFrame | None:
-    base, scen = road_totals(a.folder), road_totals(b.folder)
+def _roads(a: Results, b: Results) -> pl.DataFrame | None:
+    base, scen = a.roads, b.roads
     if base is None and scen is None:
         return None
     empty = pl.DataFrame(schema={"period": pl.String, "measure": pl.String, "value": pl.Float64})
@@ -663,35 +608,8 @@ def _roads(a: Side, b: Side) -> pl.DataFrame | None:
     return joined.select("measure", "period", "base", "scenario", change=pl.col("scenario") - pl.col("base"))
 
 
-def transit_totals(folder: Path) -> pl.DataFrame | None:
-    """Boardings, passenger hours (load times minutes over 60) and passenger distance (load times distance) by
-    period and line type, and over all of them ("all"), from the transit.parquet the transit assignment wrote."""
-    files = sorted((folder / "outputs").glob("*/transit.parquet"))
-    if not files:
-        return None
-    pieces = pl.concat([pl.read_parquet(p) for p in files], how="diagonal_relaxed")
-    measures = {"boardings": pl.col("boardings"), "passenger_hours": pl.col("load") * pl.col("minutes") / 60}
-    if "distance" in pieces.columns:
-        measures["passenger_distance"] = pl.col("load") * pl.col("distance")
-    sums = [v.sum().alias(k) for k, v in measures.items()]
-    by = pieces.group_by("period", "type", maintain_order=True).agg(sums)
-    wide = pl.concat(
-        [
-            by,
-            pieces.group_by("period", maintain_order=True)
-            .agg(sums)
-            .select("period", pl.lit("all").alias("type"), *measures),
-            pieces.group_by("type", maintain_order=True)
-            .agg(sums)
-            .select(pl.lit("all").alias("period"), "type", *measures),
-            pieces.select(pl.lit("all").alias("period"), pl.lit("all").alias("type"), *sums),
-        ]
-    )
-    return wide.unpivot(index=["period", "type"], variable_name="measure", value_name="value")
-
-
-def _transit(a: Side, b: Side) -> pl.DataFrame | None:
-    base, scen = transit_totals(a.folder), transit_totals(b.folder)
+def _transit(a: Results, b: Results) -> pl.DataFrame | None:
+    base, scen = a.transit, b.transit
     if base is None and scen is None:
         return None
     empty = pl.DataFrame(schema={"period": pl.String, "type": pl.String, "measure": pl.String, "value": pl.Float64})
@@ -704,38 +622,6 @@ def _transit(a: Side, b: Side) -> pl.DataFrame | None:
     )
     joined = joined.rename({"value": "base", "value_right": "scenario"})
     return joined.select("measure", "period", "type", "base", "scenario", change=pl.col("scenario") - pl.col("base"))
-
-
-def _passes(side: Side) -> dict[str, float]:
-    """How many passes each loop of the run took, from outputs/loop.parquet."""
-    path = Layout(side.folder).outputs / "loop.parquet"
-    if not path.exists():
-        return {}
-    log = pl.read_parquet(path, columns=["loop", "iteration"])
-    return {
-        r["loop"]: float(r["iteration"])
-        for r in log.group_by("loop").agg(pl.col("iteration").max()).iter_rows(named=True)
-    }
-
-
-def _costs(a: Side, b: Side) -> pl.DataFrame:
-    def numbers(side: Side) -> dict[str, float | None]:
-        meta = side.meta
-        out = {
-            "seconds": meta.get("seconds"),
-            "peak memory (GB)": meta.get("peak_gb"),
-            "households skipped": (meta.get("skipped") or {}).get("households"),
-        }
-        out.update({f"loop passes: {loop}": n for loop, n in _passes(side).items()})
-        return out
-
-    base, scen = numbers(a), numbers(b)
-    rows = list(dict.fromkeys([*base, *scen]))
-    df = pl.DataFrame(
-        {"measure": rows, "base": [base.get(m) for m in rows], "scenario": [scen.get(m) for m in rows]},
-        schema={"measure": pl.String, "base": pl.Float64, "scenario": pl.Float64},
-    )
-    return df.with_columns(change=pl.col("scenario") - pl.col("base"))
 
 
 def _cells(base, scenario, change) -> tuple[str, str, str]:

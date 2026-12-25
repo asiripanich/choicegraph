@@ -32,6 +32,7 @@ uv run choicegraph trace COLUMN PROJECT                            # where a col
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded
 uv run choicegraph compile PROJECT                                 # build the kernels the project's models need, so that runs start warm; no data is loaded
 uv run choicegraph run PROJECT                                     # run the project in its run order
+uv run choicegraph study STUDY PROJECT                             # run the project many times with uncertain numbers drawn, and say how far its results can move and why
 uv run choicegraph explain RUN MODEL                               # why choosers chose what they chose, from a saved run
 uv run choicegraph coefficients SPEC NAMES                         # print a spec's coefficients: by key and alternative for p.name[..., alt]
 uv run choicegraph spec WHAT                                       # show how a model spec reads: spec show SPEC prints its terms and attributes
@@ -123,8 +124,8 @@ choicegraph/core/lint/graph_page/                    # the interactive page of `
 choicegraph/core/packages/                           # What a package of a project declares, and the checks of it: tables, links, steps, extensions and the run order.
 choicegraph/core/parallel/                           # One run in blocks of households, on several processes: the plan, the phases, the processes and the memory budget.
 choicegraph/core/reporting/                          # What a run says while it goes: the lines and the screen, run.log, the time and memory of each step, and its
-choicegraph/core/saved/                              # Runs on disk: run.json, seeds, the saved state and checkpoints, and carrying on from them.
-choicegraph/core/settings/                           # What a project's own files set: project.yaml along `extends:`, local.yaml, scenarios and the options of a run.
+choicegraph/core/saved/                              # Runs on disk: run.json, seeds, studies, the saved state and checkpoints, and carrying on from them.
+choicegraph/core/settings/                           # What a project's own files set: project.yaml along `extends:`, local.yaml, scenarios, studies and the options of a run.
 choicegraph/core/steps/                              # The types of step, a package's files read into them, what a step sees (`StepContext`), and a model called alone.
 choicegraph/core/tables/                             # What is worked out from tables alone, with no knowledge of a project: formulas, named numbers, summaries, trip
 choicegraph/core/world/                              # What a run holds: its tables, its skims and its choice log, how the inputs fill them, and where each lies on disk.

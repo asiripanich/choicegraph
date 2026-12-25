@@ -30,7 +30,7 @@ A scenario file holds any of these keys, and only what it changes:
 | `constants:` | a constant of `constants.yaml` (`c.costPerMile`) | the new value; a table may give only the keys it changes, as `fare_factor: {bus: 0.0}` |
 | `coefficients:` | coefficient rows of a model | `model: file.csv`: a CSV beside the scenario file with only the changed rows |
 | `inputs:` | an input file | an `inputs:` entry, which replaces the base's entry for that table whole |
-| `skims:` | the skims | a `skims:` block, which replaces the base's whole |
+| `skims:` | the skims | a `skims:` block, which replaces the base's whole; or `times:` alone, which [scales some of the base's](#scale-skims) and replaces the project's own `times:` whole |
 | `options:` | an option the project has (any other name is an error) | the new value |
 | `description:` | nothing | one line saying what the scenario is |
 
@@ -56,6 +56,32 @@ The rows change the model's CSV itself, so every step that reads it gets them: w
 choice, the logsum that work location takes from tour mode choice changes too. They go over the rows that
 `coefficients:` in project.yaml changes.
 
+### Scale skims
+
+`times:` reads some of the project's skims times a number. No new skim file is needed:
+
+```yaml
+# scenarios/dearer_transit.yaml
+description: transit fares 20% up, and bridge tolls 10%
+skims:
+  times: {"*_FAR": 1.2, "SOV_BTOLL|HOV2_BTOLL": 1.1}
+```
+
+- A pattern is a skim's name without its period: `*` is any text and `a|b` either. The number, 0 or more, goes for every
+  period and for everything that reads the skim: models, derived columns and steps.
+- A pattern that fits no skim is an error, and so are two that fit the same skim. `choicegraph lint . --scenario NAME`
+  finds both once the skim store is made.
+- A skim that a step of the run writes, such as the car times of a [road assignment](models/loops.md), cannot be scaled:
+  the step would write over it.
+- Every cell is scaled, also one that stands for "no path", such as 999.
+- The store stays the project's, so nothing is written to disk and runs at once still share it. A skim that the store keeps
+  as [codes](skims.md#design-rules), as it does most, costs no memory. One it keeps as float32 is copied by each process that
+  reads it, 4 bytes a cell: 9 MB a matrix for the MTC region.
+
+`times:` beside `store:` scales the store named there. `project.yaml` may hold it too, beside its `store:`; the
+scenario's `skims:` then replaces it. `run.json` and the choice log keep the numbers beside the store's digest, so a scaled run is
+never taken for one that is not.
+
 Settings are read in this order, each over the one before: `project.yaml`, `local.yaml`, the scenario file,
 the command's own flags. A project that `extends:` another can run its parent's scenarios.
 
@@ -78,6 +104,26 @@ it change, as when its own CSV changes.
 
 In Python, `choicegraph.run(folder, scenario="dearer_driving")` runs it the same way, and
 `choicegraph.open(folder, scenario="dearer_driving")` opens the project with the scenario applied.
+
+### A file that is not in `scenarios/`
+
+`--scenario` also takes the path of a scenario file, which ends in `.yaml`. A script that writes many scenarios can
+keep them out of the project's own:
+
+```console
+$ choicegraph run . --scenario studies/made/high_fuel_007.yaml --out studies/runs/007
+```
+
+- The path is from the current folder, as any path on the command line, and messages name it as you gave it.
+- The scenario's name is the file's name without `.yaml` (`high_fuel_007`), and so is the run's when `--name` and
+  `--out` are left out.
+- Its coefficient CSVs are beside it, or in a folder under its own. The files that `inputs:` and `skims:` name are found
+  as the project's are.
+- `run.json` has the name under `scenario` and the path under `scenario_file`: from the project's folder for a file inside it,
+  so the project can be moved, else the whole path. `status`, and a run carried on from a checkpoint, read the file there.
+  Once it is gone, `status` reads the copy in the run's `config/`.
+- `lint`, `config`, `status`, `--seeds` and `choicegraph.run` and `open` in Python take a path too. A list (`--scenario a,b`)
+  takes names only.
 
 ## Compare it with the base
 
@@ -226,10 +272,22 @@ loop: starts from the final road times of runs/base (its skim version 4); --cold
 ```
 
 Only the loop starts there: the steps before the loop read the skims the base's read, so the warm start changes
-none of their choices. The version is copied into the scenario's own run folder, so the base can be run again later, and
-`run.json` names it under `warm_start`. Without a base to start from the run says why and starts cold. `--cold`
+none of their choices. The scenario's own run folder gets the version's files as links (copies where the disk cannot link), so
+the base can be run again later, and `run.json` names it under `warm_start`. A scenario whose `skims:` names another store
+starts from that store's times instead; with `times:` alone it starts from the base's. Without a base to start from the run says why and starts cold. `--cold`
 starts cold anyway, as the base did. A run [carried on from a checkpoint](models/call.md#carrying-on-from-a-checkpoint)
 starts as the checkpoint's run did, and warns when it cannot, because the base was run again since or is gone.
+
+`--base RUN` names another base run to start from, by its name or its folder. The scenario must fit that run as it would
+fit `runs/base`: one that ran a scenario itself, or with other options, is no base, and the run says so and starts cold.
+
+```console
+$ choicegraph run . --name base_2000 --option households=2000
+$ choicegraph run . --scenario dearer_driving --option households=2000 --base base_2000
+```
+
+`run.json` keeps the name under `base_run`. A run carried on from a checkpoint uses the same one, and `compare` puts
+the scenario beside it unless you give another.
 
 Shadow prices start from the base run's too, with or without a loop. Each model with
 [shadow prices](models/shadow-pricing.md) starts from the prices the base saved, zone by zone where the zone's target
@@ -240,6 +298,11 @@ first lines, and `run.json` names the folder under `warm_prices`:
 ```text
 shadow prices: start from those of runs/base; --cold starts afresh
 ```
+
+## Many runs of uncertain numbers
+
+To see how far results move when costs, fares or coefficients are uncertain, write a [study](studies.md) rather than many
+scenarios: one file with the ranges and one command that makes all the runs.
 
 ## Scenario or `extends:`
 
