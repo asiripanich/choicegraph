@@ -151,6 +151,13 @@ def test_a_run_given_as_a_folder_is_compared_from_anywhere(city, tmp_path, monke
     assert "short_walks beside base" in capsys.readouterr().out
     assert main(["compare", "short_walks"]) == 2
     assert "short_walks is no folder, and there is no project.yaml" in capsys.readouterr().err
+    runs = city / "runs"
+    for a, b in (("short_walks", "base"), (runs / "short_walks", runs / "base")):
+        for where in (city, tmp_path) if Path(a).is_absolute() else (city,):
+            monkeypatch.chdir(where)
+            capsys.readouterr()
+            assert main(["compare", str(a), str(b)]) == 2  # the second would be read as the project
+            assert f"to compare two runs, use choicegraph compare {a} --base {b}" in capsys.readouterr().err
 
 
 def test_compare_needs_a_finished_base(city):

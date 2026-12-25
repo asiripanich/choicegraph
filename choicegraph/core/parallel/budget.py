@@ -18,6 +18,7 @@ figure to put in `FIGURES` for this project.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, ClassVar
 
@@ -247,8 +248,16 @@ def pick(
     if blocks is None and whole <= budget_gb:
         return out
     user_blocks = blocks is not None
+
+    def shared_fits(n: int) -> bool:
+        """Whether the shared phase, on the processes that n blocks at once give it, takes no more than the budget, or
+        than one process does."""
+        gb = _shared_gb(plan, households, plan.shared_processes(n, blocks))
+        return gb <= max(budget_gb, _shared_gb(plan, households))
+
     if blocks is None:
-        best = _several_at_once(households, budget_gb, min(cores, MAX_AT_ONCE), at_once)
+        counts = [at_once] if at_once else [n for n in range(min(cores, MAX_AT_ONCE), 1, -1) if shared_fits(n)]
+        best = _several_at_once(households, budget_gb, counts)
         if best is not None:
             blocks, at_once = best
         else:
@@ -262,8 +271,9 @@ def pick(
     blocks = max(1, blocks)
     k = max(1, min(at_once or 1, blocks))
     if at_once is None and user_blocks and budget.asked:
-        while k < min(cores, blocks) and blocks_gb(households, blocks, k + 1) <= budget_gb:
-            k += 1
+        k = min(cores, blocks)
+        while k > 1 and not (blocks_gb(households, blocks, k) <= budget_gb and shared_fits(k)):
+            k -= 1
     procs = plan.shared_processes(k)
     if (
         not user_blocks and procs > 1 and blocks % procs
@@ -332,11 +342,11 @@ def for_workers(
     return max(1, most), 1, notes
 
 
-def _several_at_once(households: float, budget_gb: float, cores: int, at_once: int | None) -> tuple[int, int] | None:
-    """(blocks, at once) for the most blocks at once, from `cores` (up to MAX_AT_ONCE) down to 2, that keep each
+def _several_at_once(households: float, budget_gb: float, counts: Iterable[int]) -> tuple[int, int] | None:
+    """(blocks, at once) for the first of `counts`, how many blocks at once, that keeps each
     block at MIN_AT_ONCE_HOUSEHOLDS or more households and the hub and those blocks within SPARE of the budget:
     the fewest blocks that fit for that many. None when no such pick exists (then one block at a time)."""
-    for k in [at_once] if at_once else range(cores, 1, -1):
+    for k in counts:
         if k < 2:
             continue
         blocks = k

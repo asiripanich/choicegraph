@@ -168,7 +168,8 @@ def add_compare(commands: argparse._SubParsersAction) -> None:
 def cmd_compare(args) -> int:
     if args.project and not args.base and not (Path(args.project) / "project.yaml").exists():
         root = runs.find_project()  # compare A B: B is a run, not a project
-        if root is not None and runs.run_folder(root, args.project).exists():
+        places = [Path(args.project), *([] if root is None else [root / runs.RUNS / args.project])]
+        if any(runs.is_run(p) or seeds.is_seeds(p) for p in places):
             raise SpecError(f"to compare two runs, use choicegraph compare {args.run} --base {args.project}")
     scenario = runs.resolve_run(args.run, args.project)
     if args.base:
@@ -1008,12 +1009,14 @@ def _wanted_cores(args) -> int | None:
     """The cores a command with --cores may use: that flag, else `cores:` in local.yaml (None: not asked for)."""
     if args.cores is not None:
         return cores.parse(args.cores, "--cores")
-    if args.project:
-        try:
-            return ProjectDecl.load(args.project, flow=args.flow).cores
-        except (SpecError, DataError, OSError, KeyError, ValueError):
-            return None  # the command reports it
-    return None
+    start = getattr(args, "resume_from", None)
+    if not (args.project or start):
+        return None
+    try:
+        project = runs.project_of(runs.resolve_run(start)) if start else args.project
+        return ProjectDecl.load(project, flow=args.flow).cores
+    except (SpecError, DataError, OSError, KeyError, ValueError):
+        return None  # the command reports it
 
 
 def main(argv: list[str] | None = None) -> int:

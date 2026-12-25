@@ -285,9 +285,10 @@ def test_workers_auto_keeps_the_blocks_the_user_gave(tmp_path, monkeypatch):
     monkeypatch.setattr(memory, "machine_gb", lambda: 5.0)
     monkeypatch.setattr(memory, "available_gb", lambda: 4.5)
     auto = ["--workers", "auto", "--blocks", "40", "--no-compile", "-q"]
-    assert main(["run", str(project), *auto, "--memory", "5.6"]) == 0
+    for limit in ("10", "8", "5.6"):
+        assert main(["run", str(project), *auto, "--memory", limit]) == 0
     assert main(["run", str(project), *auto]) == 0  # 4 GB: what is available, less the margin
-    assert asked == [(40, 4), (40, 2)]  # as many at once as fit
+    assert asked == [(40, 4), (40, 3), (40, 1), (40, 1)]  # as many at once as fit, the shared phase on as many too
 
 
 def test_workers_that_do_not_fit_are_lowered_and_it_is_said():

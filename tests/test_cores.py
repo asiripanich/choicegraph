@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from blockdata import city_project, fake_blocks, shadow_with_tours
+from blockdata import city_project, fake_blocks, plan_of, shadow_with_tours
 from choicegraph.core.parallel import budget
 from choicegraph.core.parallel.processes import threads_for
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -112,11 +112,12 @@ def test_threads_the_user_set_themselves_are_left_alone_without_a_cap(uncapped, 
     assert threads_for(2, cores=8) == {"POLARS_MAX_THREADS": "4", "OPENBLAS_NUM_THREADS": "4"}
 
 
-def test_one_core_picks_one_block_at_a_time_whatever_the_memory(capped, uncapped):
+def test_one_core_picks_one_block_at_a_time_whatever_the_memory(tmp_path, capped, uncapped):
     capped(1)
-    pick = budget.pick(2_875_192, budget.Budget(16.0, "asked for", asked=True), plan=None)
-    assert pick.at_once == 1
-    assert budget._several_at_once(2_875_192, 16.0, budget.cores_at_once(), None) is None
+    plan = plan_of(city_project(tmp_path))
+    for blocks in (None, 8):
+        pick = budget.pick(2_875_192, budget.Budget(10.0, "asked for", asked=True), plan=plan, blocks=blocks)
+        assert pick.blocks is not None and pick.blocks > 1 and pick.at_once == 1
 
 
 def test_cores_in_local_yaml(tmp_path):
@@ -156,6 +157,9 @@ def test_the_command_line_wins_over_local_yaml(tmp_path):
     (project / "local.yaml").write_text("cores: 2\n")
     parse = build_parser().parse_args
     assert _wanted_cores(parse(["run", str(project)])) == 2
+    (project / "runs" / "base").mkdir(parents=True)
+    (project / "runs" / "base" / "run.json").write_text('{"project": "../.."}')
+    assert _wanted_cores(parse(["run", "--from", str(project / "runs" / "base")])) == 2  # the project of that run
     assert _wanted_cores(parse(["run", str(project), "--cores", "1"])) == 1
     assert _wanted_cores(parse(["compile", str(project), "--cores", "3"])) == 3
 
