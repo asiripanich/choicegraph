@@ -24,7 +24,7 @@ from choicegraph.core.steps.steps import ModelStep
 
 from .choices import Theirs, columns_of
 from .columns import Columns
-from .draws import Draws
+from .draws import AHEAD, Draws
 from .found import CHOICE_SCHEMA, ModelFound
 from .known import CHOICES, Fault
 from .run import AsimRun
@@ -118,6 +118,7 @@ class Checker:
         self.tables, self.project, self.base_seed, self.explain = tables, tables.project, base_seed, explain
         self.theirs, self.written = Theirs(tables), Written(tables, columns)
         self.explained: list[tuple[int, pl.DataFrame]] = []  # of the last step: chooser, BoundModel.explain's rows
+        self._waits: dict[str, int] = {}  # what draws waits -> how many a model with enough choices showed
 
     def check(self, name: str, steps: Steps) -> ModelFound:
         """The project's `steps` that do the work of the ActivitySim step `name`; the tables stand as it found them."""
@@ -178,7 +179,16 @@ class Checker:
             theirs = None if special.stay else self.theirs.of(step, model, after)
             in_windows = getattr(model, "sequence", None) is not None and model.sequence.timetable
             by_key = getattr(model, "alternatives_entity", None) is not None and not in_windows
-            watch = Watch(draws, model.name, theirs, by_key, explain=self.explain - len(self.explained))
+            waits_of = _mode_choice_of(found.step, model)
+            watch = Watch(
+                draws,
+                model.name,
+                theirs,
+                by_key,
+                counts=AHEAD if waits_of else 1,
+                usual=self._waits.get(waits_of),
+                explain=self.explain - len(self.explained),
+            )
             if special.order and by_key:
                 watch.orders.append(self._order(model.alternatives_entity, special.order))
             if fault is not None:
@@ -186,13 +196,21 @@ class Checker:
             with tapping(Tap(see=watch.see, logged=theirs)):
                 result = project._run_step(pkg, step, "micro")
             self.explained += watch.explained
+            if waits_of and (count := watch.shows) is not None and watch.choices() is not None:
+                self._waits[waits_of] = count
             columns = {(model.choosers, c) for c in columns_of(step, model)}
             seen = watch.choices()
             if seen is None and result is not None:
                 seen = self.theirs.of_result(step, model, result, special.stay, after)
-            if seen is not None:
+            if watch.limit or watch.doubt:
+                found.untold = watch.limit or (
+                    f"{model.name} has too few choices to tell how many random numbers ActivitySim drew before them; "
+                    f"compare more households"
+                )
+                follows |= bool(watch.limit)
+            elif seen is not None:
                 found.choices += len(seen.ids)
-                found.gain += watch.waits()[1]
+                found.gain += watch.gain
                 over = self._taken_over(step, model, steps[n + 1 :])
                 part = self._differences(found.step, model, seen, over, after)
                 found.differ = pl.concat([found.differ, part])
@@ -200,8 +218,7 @@ class Checker:
                 chosen |= columns if watch.took_theirs else set()
                 own |= set() if watch.took_theirs else columns
             elif any(len(ids) for ids, _ in watch.logsums):
-                found.untold = watch.untold or "the run's tables do not say what was chosen"
-                follows |= bool(watch.untold)
+                found.untold = "the run's tables do not say what was chosen"
             else:
                 unseen |= {w for w in self.written.by(step) if w[1] != "*"}
             self._hold_logsums(found, model, watch, after)
@@ -287,6 +304,14 @@ class Checker:
         if len(gap):
             found.logsum = max(found.logsum or 0.0, float(gap.max()))  # type: ignore[arg-type]
             found.logsums_differ += int((gap > LOGSUM).sum())
+
+
+def _mode_choice_of(name: str, model: Any) -> str:
+    """The mode choice whose preprocessor, with the waits that it draws, ActivitySim's step works out before the choice:
+    its own, or that of each logsum it reads. Nothing for a model that is none and reads none."""
+    if "mode_choice" in name:
+        return "trips' own" if name.startswith("trip") else "tours' own"
+    return " and ".join(sorted(Path(file).stem for file in getattr(model, "logsums", {}).values()))
 
 
 def _table_of(stream: str, chooser: str) -> str:

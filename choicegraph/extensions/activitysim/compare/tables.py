@@ -93,7 +93,9 @@ class Tables:
     # ---------------------------------------------------------------- ActivitySim's side
     def theirs(self, name: str, at: int | None = None) -> pl.DataFrame | None:
         """ActivitySim's table behind the choicegraph table `name`, with choicegraph's name for the key; None when there
-        is none yet."""
+        is none yet, or none here."""
+        if name not in self.decl.entities:
+            return None
         at = self.at if at is None else at
         key = self.decl.entities[name].key
         found: pl.DataFrame | None = None
