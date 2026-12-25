@@ -124,7 +124,7 @@ def test_the_calibrations_read_the_times_that_the_last_loop_settled_on(project):
         for version in versions:
             (project / "runs" / run / "state/skims" / version).mkdir(parents=True)
         targets.read_settled_times(project, project / "runs" / run)
-        assert skims() == ["skims.omx", str(project / "runs" / run / "state/skims" / max(versions))]
+        assert skims() == ["skims.omx", (project / "runs" / run / "state/skims" / max(versions)).as_posix()]
     targets.read_settled_times(project, project / "runs/places")  # a run with no loop leaves them as they are
     assert skims()[1].endswith("iter_11")
 
