@@ -11,6 +11,10 @@ made myproject: 31 steps; 0 rows not converted, 0 models not imported; see mypro
 
 That line is from prototype_mtc's configs, where every one of its 4,046 spec and preprocessor rows converts.
 
+```{raw} html
+:file: _generated/showcase/asim-import.html
+```
+
 ## Which ActivitySim examples import
 
 Each ActivitySim 1.6.0 example below was imported and run on the data that ActivitySim ships with it.
@@ -180,6 +184,10 @@ before that step, runs your project's step on them with the random numbers Activ
 the columns that the step changed. So no difference is chance, and one in an early model does not spread to the models
 after it. It needs neither ActivitySim nor pandas.
 
+```{raw} html
+:file: _generated/showcase/asim-compare.html
+```
+
 Run ActivitySim 1.6 once with these lines in the `settings.yaml` of its first configs folder. A few thousand households
 are enough for most models:
 
@@ -314,6 +322,10 @@ message says which setting to change. ActivitySim's log says the first and the l
 
 The examples were imported and compared with ActivitySim 1.6.0 on 2,000 households each (prototype_mtc_extended on
 5,000, production_semcog on 3,000), and the MTC starter with ActivitySim on 10,000 households of the whole region:
+
+```{raw} html
+:file: _generated/showcase/asim-compare-examples.html
+```
 
 | Example | Models that choose the same | What differs, all by faults of ActivitySim's |
 | --- | --- | --- |

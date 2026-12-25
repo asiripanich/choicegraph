@@ -26,7 +26,13 @@ AequilibraE has no macOS wheels, so on a Mac it is compiled while installing: fi
 ## On Windows
 
 The `choicegraph` commands of these docs are the same in PowerShell, and a run chooses the same as on Linux with the same
-seed. In the older Windows PowerShell 5.1, write `curl.exe` where the docs say `curl`. A few lines are for a Unix shell and
+seed.
+
+```{raw} html
+:file: _generated/showcase/windows.html
+```
+
+In the older Windows PowerShell 5.1, write `curl.exe` where the docs say `curl`. A few lines are for a Unix shell and
 do not work in PowerShell: the downloads of the [examples](examples.md) (`B=...`, `(cd ... && ...)`) and a command with a
 setting in front of it (`NAME=value choicegraph run`). Use Git Bash for those, which comes with Git for Windows. Four
 things differ:

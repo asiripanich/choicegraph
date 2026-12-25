@@ -65,6 +65,10 @@ def build(docs: Path, root: Path) -> None:
         "two-zone",
         "tour-trips",
         "asim-stages",
+        "asim-import",
+        "asim-compare",
+        "asim-compare-examples",
+        "windows",
         "explain-questions",
     ):
         svg = (docs / "_static" / f"{diagram}.svg").read_text(encoding="utf-8")
