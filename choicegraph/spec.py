@@ -613,15 +613,12 @@ def model_name(raw: dict) -> str:
     return name
 
 
-def _parse_spec(raw: dict) -> ChoiceModel:
-    name = model_name(raw)
-    where = name
-    if not raw.get("unit"):
-        raise SpecError(f"{where}: needs unit: (the table of choosers, e.g. tours)")
-    alts = raw.get("alternatives")
-    if not isinstance(alts, list) or not alts:
+def _parse_names(raw: dict, where: str) -> list[str]:
+    """alternatives: their names. [0, 1, 2] are named "0", "1", "2"."""
+    listed = raw.get("alternatives")
+    if not isinstance(listed, list) or not listed:
         raise SpecError(f"{where}: alternatives must be a list of names")
-    alts = [str(a) for a in alts]  # alternatives: [0, 1, 2] are named "0", "1", "2"
+    alts = [str(a) for a in listed]
     if len(set(alts)) != len(alts):
         raise SpecError(f"{where}: alternatives are listed more than once")
     odd = next((a for a in alts if not a.isprintable()), None)
@@ -630,6 +627,15 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     reserved = sorted(set(alts) & set(_RESERVED_ALTERNATIVES))
     if reserved and not raw.get("alternatives_from"):
         raise SpecError(f"{where}: no alternative may be named {reserved[0]!r}; the coefficients CSV uses that column")
+    return alts
+
+
+def _parse_spec(raw: dict) -> ChoiceModel:
+    name = model_name(raw)
+    where = name
+    if not raw.get("unit"):
+        raise SpecError(f"{where}: needs unit: (the table of choosers, e.g. tours)")
+    alts = _parse_names(raw, where)
     written = raw.get("utilities")
     if isinstance(written, dict):
         raise SpecError(
@@ -650,14 +656,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         if unknown:
             raise SpecError(f"{where}.sets.{s}: lists unknown alternatives {unknown}")
 
-    # One spec file can serve several steps, each with a model name and an extra filter of its own (a mode choice spec
-    # does). What it says of the alternatives is the same for them and most of the parse, so it is read once.
-    same = repr([(k, raw[k]) for k in sorted(raw, key=str) if k not in ("model", "filter")])
-    made = _ALTERNATIVES.pop(same, None) or _parse_alternatives(raw, alts, written, sets, where)
-    _ALTERNATIVES[same] = made  # at the end: the one read last
-    for old in list(_ALTERNATIVES)[:-_ALTERNATIVES_KEPT]:
-        _ALTERNATIVES.pop(old, None)  # None: another thread took it out
-    alternatives, effective, keys, attributes, used = made
+    alternatives, effective, keys, attributes, used = _alternatives_once(raw, alts, written, sets, where)
     effective = dict(effective)  # the nests' scales join these
     attributes = attributes.named(name)
     shared_names = attributes.view(None)  # filter and shadow_pricing: the same for every alternative
@@ -678,23 +677,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     for key, value in (raw.get("od") or {}).items():
         od[key] = _parse_ref(value, f"{where}.od.{key}", strict=False) if "." in str(value) else value
 
-    logsum_inputs = {}
-    for sub, cols in (raw.get("logsum_inputs") or {}).items():
-        refs: dict[str, Ref | bool | int | float | str] = {}
-        for col, value in (cols or {}).items():
-            if not (isinstance(value, str) and re.match(r"[A-Za-z_]\w*\.[A-Za-z_]", value)):
-                if not isinstance(value, (bool, int, float, str)):
-                    raise SpecError(
-                        f"{where}.logsum_inputs.{sub}.{col}: give an alternatives column "
-                        f"(alt.<name>) or one value (a number, true/false or text)"
-                    )
-                refs[str(col)] = value  # the same value for every chooser
-                continue
-            ref = _parse_ref(value, f"{where}.logsum_inputs.{sub}.{col}")
-            if ref.ns != "alt":
-                raise SpecError(f"{where}.logsum_inputs.{sub}.{col}: must be an alternatives column (alt.<name>)")
-            refs[str(col)] = ref
-        logsum_inputs[str(sub)] = refs
+    logsum_inputs = _parse_logsum_inputs(raw.get("logsum_inputs"), f"{where}.logsum_inputs")
     alt_from, alt_table = raw.get("alternatives_from"), None
     if isinstance(alt_from, dict):  # the spec builds its own alternatives table
         alt_from = alts[0]
@@ -736,6 +719,18 @@ def _parse_spec(raw: dict) -> ChoiceModel:
 
 _ALTERNATIVES: dict[str, tuple] = {}  # a spec's content -> what _parse_alternatives made of it
 _ALTERNATIVES_KEPT = 8
+
+
+def _alternatives_once(raw: dict, alts: list[str], written: list, sets: dict, where: str) -> tuple:
+    """What _parse_alternatives makes of a spec, read once: one spec file can serve several steps, each with a model name
+    and an extra filter of its own (a mode choice spec does). What it says of the alternatives is the same for them, and
+    most of the parse."""
+    same = repr([(k, raw[k]) for k in sorted(raw, key=str) if k not in ("model", "filter")])
+    made = _ALTERNATIVES.pop(same, None) or _parse_alternatives(raw, alts, written, sets, where)
+    _ALTERNATIVES[same] = made  # at the end: the one read last
+    for old in list(_ALTERNATIVES)[:-_ALTERNATIVES_KEPT]:
+        _ALTERNATIVES.pop(old, None)  # None: another thread took it out
+    return made
 
 
 def _parse_alternatives(
@@ -1118,6 +1113,28 @@ def _parse_logsums(raw, where: str) -> dict:
             )
         out[str(name)] = str(file)
     return out
+
+
+def _parse_logsum_inputs(raw, where: str) -> dict[str, dict[str, Ref | bool | int | float | str]]:
+    """logsum_inputs: for each sub-model, the columns it is given: an alternatives column (alt.<name>), or one value for
+    every chooser."""
+    inputs: dict[str, dict[str, Ref | bool | int | float | str]] = {}
+    for sub, cols in (raw or {}).items():
+        given = inputs[str(sub)] = {}
+        for col, value in (cols or {}).items():
+            at = f"{where}.{sub}.{col}"
+            if isinstance(value, str) and re.match(r"[A-Za-z_]\w*\.[A-Za-z_]", value):
+                ref = _parse_ref(value, at)
+                if ref.ns != "alt":
+                    raise SpecError(f"{at}: must be an alternatives column (alt.<name>)")
+                given[str(col)] = ref
+            elif isinstance(value, (bool, int, float, str)):
+                given[str(col)] = value
+            else:
+                raise SpecError(
+                    f"{at}: give an alternatives column (alt.<name>) or one value (a number, true/false or text)"
+                )
+    return inputs
 
 
 def _parse_prepare(raw, where: str) -> Prepare | None:
