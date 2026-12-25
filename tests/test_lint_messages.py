@@ -92,6 +92,15 @@ def test_a_cell_that_is_not_a_number_names_the_row_and_the_csv(city):
     assert "b_pass has '0.8x' under value; every value and alternative cell is a number or blank" in problem
 
 
+@pytest.mark.parametrize("named", ["tour_mod.csv", "."], ids=["no file", "a folder"])
+def test_a_coefficients_file_that_is_not_there_names_the_spec_and_its_line(city, named):
+    spec = city / "packages" / "travel" / "models" / "tour_mode.yaml"
+    line = _edit(spec, "coefficients: tour_mode.csv", f"coefficients: {named}")
+    problem = _only(city)
+    assert f"tour_mode.yaml:{line}: " in problem
+    assert problem.endswith(f"tour_mode.coefficients: {(spec.parent / named).resolve()} not found")
+
+
 def test_a_misspelt_skim_is_one_problem_that_names_the_steps(city, tmp_path):
     spec = city / "packages" / "travel" / "models" / "tour_mode.yaml"
     names = ["car_cost", "car_time", "dist"]

@@ -191,17 +191,18 @@ def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[st
             f"{model.name}: reads logsum.{missing[0]}; name its spec under logsums:, "
             f"e.g. logsums: {{{missing[0]}: {missing[0]}.yaml}}"
         )
-    out = {}
+    out: dict[str, Any] = {}
+
+    def add(name: str, sub: ChoiceModel, path: str) -> None:
+        with at_file(path):  # an error names the sub-model's own file, not that of the model that reads it
+            _overlay_coefficients(sub, pkg, path)
+            overlay_constants(sub, constants)
+            out[name] = compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name)))
+
     for name, path in model.logsums.items():
         if name in seen:
             raise SpecError(f"{model.name}: logsums go round in a loop through {name}")
-        sub = load_logsum_spec(model, name)
-        _overlay_coefficients(sub, pkg, path)
-        overlay_constants(sub, constants)
-        out[name] = compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name)))
+        add(name, load_logsum_spec(model, name), path)
     if model.sample:
-        sub = load_sample_spec(model)
-        _overlay_coefficients(sub, pkg, model.sample.spec)
-        overlay_constants(sub, constants)
-        out[SAMPLE_KEY] = compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name)))
+        add(SAMPLE_KEY, load_sample_spec(model), model.sample.spec)
     return out

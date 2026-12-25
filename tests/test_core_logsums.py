@@ -56,6 +56,17 @@ def test_lint_and_errors(tmp_path):
         ).run_package("travel")
 
 
+def test_an_error_in_the_model_of_a_logsum_names_its_own_file(tmp_path):
+    root = copy_with_destination(tmp_path / "proj", DESTINATION.replace("tour_mode.yaml}", "mode.yaml}"))
+    models = root / "packages" / "travel" / "models"
+    spec = (models / "tour_mode.yaml").read_text().replace("tour_mode.csv", "gone.csv")
+    (models / "mode.yaml").write_text(spec)
+    line = 1 + spec[: spec.index("coefficients:")].count("\n")
+    cg = choicegraph.open(root, options={"households": 20})
+    with pytest.raises(SpecError, match=rf"mode\.yaml:{line}: tour_mode\.coefficients: .*gone\.csv not found"):
+        cg.run_package("travel")
+
+
 def test_logsum_inputs_can_fix_a_column_the_submodel_reads(tmp_path):
     spec = DESTINATION + "logsum_inputs:\n  tour_mode: {period: IP}\n"
     cg = choicegraph.open(copy_with_destination(tmp_path / "proj", spec), options={"households": 150})

@@ -807,6 +807,8 @@ def _compile_model(
     if coefficients is None:
         if not spec.coefficients:
             raise SpecError(f"{spec.name}: no coefficients given and none named in the spec")
+        if not Path(spec.coefficients).is_file():
+            raise SpecError(f"{spec.name}.coefficients: {spec.coefficients} not found")
         coefficients = spec.coefficients
     table = as_coef_table(coefficients)
     have = set(table["name"].to_list())
