@@ -503,6 +503,7 @@ def test_a_half_written_store_and_an_older_format_are_refused(tmp_path):
     with pytest.raises(DataError, match="convert_omx"):
         SkimStore(store.folder)
     mf.write_text(json.dumps(whole))
+    store.release()  # Windows writes no file that is mapped
     (store.folder / "skims.bin").write_bytes(b"short")
     with pytest.raises(DataError, match="bytes"):
         SkimStore(store.folder)

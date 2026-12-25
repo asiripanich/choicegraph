@@ -395,6 +395,7 @@ def test_macos_available_is_free_file_backed_and_purgeable_not_inactive(monkeypa
             raise OSError
         return real_read(self, *a, **k)
 
+    monkeypatch.setattr(memory.sys, "platform", "darwin")
     monkeypatch.setattr(memory.Path, "read_text", no_meminfo)
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=VM_STAT, stderr=""))
     assert memory.available_gb() == pytest.approx((100000 + 300000 + 20000) * 16384 / 1e9)

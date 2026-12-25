@@ -50,7 +50,7 @@ def test_every_error_of_its_own_has_one_base_class(tmp_path, saved):
         project.view("tour")
     with pytest.raises(SpecError, match="package 'travl' is not loaded"):
         project.run_package("travl")
-    with pytest.raises(SpecError, match="is a project, not a saved run: .*runs/base"):
+    with pytest.raises(SpecError, match=r"is a project, not a saved run: .*runs[/\\]base"):
         choicegraph.load(city)
     run = city / "runs" / "broken"
     run.mkdir()

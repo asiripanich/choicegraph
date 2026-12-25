@@ -35,6 +35,7 @@ from choicegraph.core.project import load
 from choicegraph.core.saved import state
 from choicegraph.core.saved.state import Held
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.machine.files import insist
 from choicegraph.timetable import Timetable
 from citydata import copy_city, copy_loop
 from shadow_project import solved
@@ -447,7 +448,6 @@ def test_a_run_with_a_loop_in_blocks_says_its_passes(tmp_path, capsys):
     assert "pass 1, block 2 of 2 done" in said and "in 2 blocks, 2 at once" not in said
 
 
-def test_lint_shows_the_stage_of_every_step(tmp_path, capsys):
 @pytest.mark.slow
 def test_every_process_of_a_run_prints_utf_8_whatever_the_machine_writes(tmp_path):
     project = city_project(tmp_path)
@@ -465,6 +465,7 @@ def test_every_process_of_a_run_prints_utf_8_whatever_the_machine_writes(tmp_pat
     assert said.count("home \N{RIGHTWARDS ARROW} work") == 2  # one a block
 
 
+def test_lint_shows_the_stage_of_every_step(tmp_path, capsys):
     from choicegraph.cli import main
 
     project = city_project(tmp_path)
@@ -814,7 +815,7 @@ def toll(step):
     with step.write_skims() as w:
         for period in ("AM", "IP"):
             w.add("car_time", period, np.full((n, n), 9.0))
-    (step.project.run_dir / "toll.txt").write_text("9.0")
+    (step.project.run_dir / "toll.txt").write_text("9.0", encoding="utf-8")
 '''
 TOLL_STEP = """python: steps.toll
     description: writes longer car times
@@ -834,7 +835,8 @@ def test_what_a_step_of_the_shared_phase_writes_is_in_the_run(tmp_path):
     assert not plan.problems and [str(s) for s in plan.in_phase(SHARED)] == ["travel.toll"]
     one = whole_run(project, tmp_path / "one")
     blocks.run(RunRequest(project, quiet=True), plan, 2, 2, out=tmp_path / "many")
-    (tmp_path / "many").rename(tmp_path / "moved")  # the skims are named from the run's folder
+    # the skims are named from the run's folder
+    insist(lambda: (tmp_path / "many").rename(tmp_path / "moved"), tmp_path / "many")
     many = load(tmp_path / "moved")
     check_loop_run(one, many, [("tours", "tour_id")])
     assert (tmp_path / "moved" / "toll.txt").read_text() == "9.0"

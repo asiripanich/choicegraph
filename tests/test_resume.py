@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import socket
 import warnings
@@ -311,7 +312,8 @@ def test_a_run_that_was_set_aside_goes_on_when_it_is_renamed_back(loop, tmp_path
     two = choicegraph.open(loop, options={"households": 20}, run_dir=run)
     two.simulate()
     with pytest.raises(
-        SpecError, match=f"to go on with it, stop the new run, remove {run} and rename run.before to run"
+        SpecError,
+        match=f"to go on with it, stop the new run, remove {re.escape(str(run))} and rename run.before to run",
     ):
         one.save(tmp_path / "again")
     runs.clear(run)
@@ -454,8 +456,6 @@ def test_a_projects_own_copy_or_changed_rows_of_a_parents_file_are_refused(city,
         choicegraph.resume(ck, into=tmp_path / "rows")
 
 
-def test_a_changed_setting_is_refused_and_not_passed_over(city, tmp_path):
-    """A resumed run keeps the checkpoint's seed and options, so an edit to one would do nothing."""
 def test_files_with_the_line_ends_of_windows_are_unchanged(city, tmp_path):
     """git writes them so in a copy of the project on Windows, where a checkpoint of another machine goes on."""
     ck = checkpoint(city, tmp_path, "accessibility")
@@ -464,6 +464,8 @@ def test_files_with_the_line_ends_of_windows_are_unchanged(city, tmp_path):
     choicegraph.resume(ck, into=tmp_path / "rest")
 
 
+def test_a_changed_setting_is_refused_and_not_passed_over(city, tmp_path):
+    """A resumed run keeps the checkpoint's seed and options, so an edit to one would do nothing."""
     ck = checkpoint(city, tmp_path, "accessibility")  # make_tours and tour_mode ran
     project = city / "project.yaml"
     was = project.read_text()

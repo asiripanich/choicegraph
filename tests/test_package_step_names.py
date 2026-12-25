@@ -7,6 +7,8 @@ spec.
 A step written out in full stays valid, in either form of steps:.
 """
 
+from pathlib import Path
+
 import pytest
 
 from choicegraph import schema
@@ -56,9 +58,11 @@ def test_names_by_stage_are_the_steps_written_in_full(tmp_path):
     assert [s.label for s in got][:3] == ["school_location", "workplace_location", "tour_mode_choice"]
     assert _said(got) == _said(want)
     assert got[0].options["shadow_pricing"] == {"method": "simulation"}
-    assert got[3].target.endswith("models/tour_mode_choice.yaml")  # the extension's model says whose spec it takes
+    assert (
+        Path(got[3].target) == by_name / "models" / "tour_mode_choice.yaml"
+    )  # the extension's model says whose spec it takes
     # a named step points at the file that holds its settings; one with no file, at package.yaml
-    assert got[0].file.endswith("models/school_location.yaml") and got[0].line == 1
+    assert Path(got[0].file) == by_name / "models" / "school_location.yaml" and got[0].line == 1
     assert got[3].file.endswith("package.yaml")
     assert not schema.check(by_name / "package.yaml", "package")
 
@@ -84,7 +88,7 @@ def test_a_step_says_what_it_is_when_its_name_is_not_the_extensions(tmp_path):
         ("write_tables", ShippedStep, "own"),  # a step the extension ships
     ]
     assert steps[0].options["use"] == "activitysim.accessibility"
-    assert steps[0].target.endswith("models/accessibility_peak.yaml")  # the file is the model's spec
+    assert Path(steps[0].target) == root / "models" / "accessibility_peak.yaml"  # the file is the model's spec
     assert steps[2].options["as"] == {"av": "owns_av"} and "use" not in steps[2].options
     assert steps[4].options["with"]["tables"]["trips"]["columns"] == [["", "trip_id"]]  # the rest of the file
     for name in ("accessibility_peak", "cars_per_worker", "trip_matrices"):
@@ -183,7 +187,7 @@ def test_project_yaml_adds_a_step_the_package_holds_and_does_not_list(tmp_path):
             for columns, said in (("a: go, b: stay", "a, b"), ("", "none"))
         ),
         ("[{model: models/m.yaml, choosers: b}]", {"m": "model: m\n"}, "pkg", "says who chooses, with unit:"),
-        ("[s]", {"s": "with: {x: 1\nmodel: s\n"}, "pkg", r"models/s.yaml:\d+: not valid YAML"),
+        ("[s]", {"s": "with: {x: 1\nmodel: s\n"}, "pkg", r"models[/\\]s.yaml:\d+: not valid YAML"),
         ("[a, b]", {"a": "like: b\npython: s.a\n", "b": "like: a\npython: s.b\n"}, "pkg", "round in a circle"),
         (  # the name a step is listed by is the name a run, status and project.yaml's steps: know it by
             "[work]",

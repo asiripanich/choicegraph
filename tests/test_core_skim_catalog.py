@@ -145,7 +145,8 @@ def test_the_mtc_starter_makes_its_store_beside_the_omx_file():
     decl = ProjectDecl.load(root)
     cat = build_catalog(decl.skims, decl.root, {"inputs_dir": "/data"})
     source = cat._source
-    assert source.store == Path("/data/skims") and source.omx == [Path("/data/skims.omx")]
+    data = Path("/data").absolute()  # with a drive on Windows
+    assert source.store == data / "skims" and source.omx == [data / "skims.omx"]
 
 
 def omx_project(tmp_path):

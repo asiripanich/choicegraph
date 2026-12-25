@@ -305,7 +305,7 @@ def test_the_config_copy_holds_every_adapter_file_the_project_names(tmp_path):
         inputs={"persons": InputDecl("persons", python="adapters.py:fix"), "zones": InputDecl("zones")},
     )
     dest = runs.write_config(decl, tmp_path / "run")
-    assert sorted(str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file()) == [
+    assert sorted(p.relative_to(dest).as_posix() for p in dest.rglob("*") if p.is_file()) == [
         "adapters.py",
         "inputs.py",
         "packages/a/package.yaml",
