@@ -15,6 +15,7 @@ library of choice models that is the package's own folder; tests/test_layout.py 
     parallel/    one run in blocks of households, on several processes
 
 The modules beside project.py are the commands, one each: launch.py (`choicegraph run` and `choicegraph.run`),
-side_by_side.py (several runs at once), compile_kernels.py, compare.py, status.py, new.py, own_files.py (`copy`) and
-agent_skills.py. They may use every layer.
+side_by_side.py (several runs at once), compile_kernels.py, compare.py, status.py, new.py, own_files.py (`copy`),
+agent_skills.py, and study_results.py with study_page.py (the results of a study and its page). They may use every
+layer.
 """
