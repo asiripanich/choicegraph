@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 392" width="720" height="392" role="img" aria-label="Thousand boardings a weekday, observed and modelled" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#666666">
+<rect width="720" height="392" rx="6" fill="#ffffff"/>
+<text x="16" y="24" font-weight="600" fill="#191919">Thousand boardings a weekday</text>
+
+<rect x="16" y="38" width="11" height="11" rx="2" fill="#9a9a9a"/><text x="33" y="48">Observed, 2012 to 2015</text>
+<rect x="190" y="38" width="11" height="11" rx="2" fill="#6a4ce2"/><text x="207" y="48">Model</text>
+<text x="288" y="84" text-anchor="end" fill="#191919">SF Muni</text>
+<path d="M300,66h211.1q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="521.1" y="77" font-size="12">705</text>
+<path d="M300,81h356.0q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="666.0" y="92" font-size="12">1,179</text>
+<text x="288" y="124" text-anchor="end" fill="#191919">BART</text>
+<path d="M300,106h127.8q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="437.8" y="117" font-size="12">432</text>
+<path d="M300,121h113.2q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="423.2" y="132" font-size="12">384</text>
+<text x="288" y="164" text-anchor="end" fill="#191919">AC Transit</text>
+<path d="M300,146h46.7q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="356.7" y="157" font-size="12">166</text>
+<path d="M300,161h206.3q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="516.3" y="172" font-size="12">689</text>
+<text x="288" y="204" text-anchor="end" fill="#191919">VTA</text>
+<path d="M300,186h45.0q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="355.0" y="197" font-size="12">160</text>
+<path d="M300,201h159.6q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="469.6" y="212" font-size="12">536</text>
+<text x="288" y="244" text-anchor="end" fill="#191919">Caltrain</text>
+<path d="M300,226h13.5q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="323.5" y="237" font-size="12">57</text>
+<path d="M300,241h3.8q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="313.8" y="252" font-size="12">26</text>
+<text x="288" y="284" text-anchor="end" fill="#191919">SamTrans</text>
+<path d="M300,266h9.8q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="319.8" y="277" font-size="12">45</text>
+<path d="M300,281h51.4q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="361.4" y="292" font-size="12">181</text>
+<text x="288" y="324" text-anchor="end" fill="#191919">Golden Gate Transit</text>
+<path d="M300,306h3.0q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="313.0" y="317" font-size="12">23</text>
+<path d="M300,321h11.1q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="321.1" y="332" font-size="12">49</text>
+<text x="288" y="364" text-anchor="end" fill="#191919">Smaller Operators</text>
+<path d="M300,346h29.5q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="339.5" y="357" font-size="12">110</text>
+<path d="M300,361h118.5q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="428.5" y="372" font-size="12">401</text>
+</svg>

@@ -52,7 +52,8 @@ from .core.packages.phases import PHASES
 from .core.parallel import budget
 from .core.parallel.block_plan import make_plan
 from .core.project import Project
-from .core.saved import runs, seeds, why
+from .core.reporting import colour
+from .core.saved import runs, seeds, why, why_words
 from .core.saved.warm import base_name
 from .core.settings import calibration, extends
 from .core.settings.options import check as check_options
@@ -1098,15 +1099,13 @@ def cmd_explain(args) -> int:
             raise SpecError(f"cannot compare: {str(exc.args[0] if exc.args else exc).splitlines()[0]}") from exc
         for note in call.warnings:
             print(f"note: {note}", file=sys.stderr)
-        with pl.Config(tbl_rows=-1):
-            print(table)
+        colour.show(why_words.against_the_model(table))
         return 0
     if args.shares:
-        with pl.Config(tbl_rows=-1):  # every option, however many
-            print(q.shares())
+        colour.show(why_words.shares(project.log._names(args.model), q.shares()))
         return 0
     where = {k: v for k, v in filters.items() if k != "model"}
-    print(why.explain(project, args.model, args.top, args.detail, change or bool(args.what_if), **where))
+    colour.show(why.explain(project, args.model, args.top, args.detail, change or bool(args.what_if), **where).marked)
     return 0
 
 

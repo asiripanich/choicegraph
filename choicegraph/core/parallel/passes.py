@@ -98,7 +98,8 @@ def run_passes(job: Job, board: Board) -> Outcome:
     looped.averages = last.state.averages()
     rows, saves = first.rows + last.rows, last.saves
     if tail := plan.steps_in(BLOCKS, "after"):  # in blocks again, from the last pass's saves
-        block = Block(saves, keep_log=bool(plan.steps_in(BLOCKS, "in")))
+        earlier = tuple(s for s in (start, last.shared) if s and s is not saves)
+        block = Block(saves, keep_log=bool(plan.steps_in(BLOCKS, "in")), earlier=earlier)
         steps = len(tail) + len(plan.steps_in(COMBINE, "after"))
         after, saves = hub.blocks(block, "after the last pass, blocks", steps, place="after the loop, ", within="tail")
         rows += after.rows

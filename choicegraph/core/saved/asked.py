@@ -15,6 +15,7 @@ from ...no_alternative import NoAlternative
 from ..choices.expected import by_simulation, saved_prices
 from ..choices.switch import Switches
 from ..choices.weigh import Weighed
+from ..reporting.colour import mark
 from ..reporting.words import percent
 from ..world.log import Explanation, Names
 
@@ -103,5 +104,5 @@ def labels(names: Names, options: pl.Series) -> dict[int, str]:
 
 
 def explanation(said: list[str], between: str, notes: list[str], terms: pl.DataFrame, of: pl.DataFrame) -> Explanation:
-    text = between.join(said) + "".join(f"\n\nNote: {note}." for note in notes)
+    text = between.join(said) + "".join(f"\n\n{mark('strong', 'Note:')} {note}." for note in notes)
     return Explanation(text, terms, weight(of))

@@ -1,4 +1,4 @@
-"""The skims catalog: one store, named by project.yaml's skims:, and the versions written over it."""
+"""The skims catalog: the stores named by project.yaml's skims:, and the versions written over them."""
 
 import os
 import warnings
@@ -13,10 +13,11 @@ from choicegraph.core.project import Project
 from choicegraph.core.steps.team import BlockTeam
 from choicegraph.core.world.catalog import SkimCatalog, SkimSource, build_catalog, parse_catalog
 from choicegraph.core.world.log import ChoiceLog
-from choicegraph.data import Skims
+from choicegraph.data import DataContext, Skims
 from choicegraph.errors import DataError, SpecError
 from choicegraph.omx import export_omx
 from choicegraph.skimstore import SkimStoreWriter, store_digest
+from choicegraph.spec_tree import Ref
 from citydata import copy_city
 
 
@@ -29,12 +30,13 @@ def store(folder, zones, scale=1.0):
     return Path(folder)
 
 
-def test_parse_takes_one_store():
-    assert parse_catalog(None, "p") is None
-    assert parse_catalog("skims/base", "p") == ("skims/base", [], None)
-    assert parse_catalog("skims.omx", "p") == ("skims", ["skims.omx"], None)  # its store is the folder of that name
-    assert parse_catalog({"store": "b", "omx": "b.omx"}, "p") == ("b", ["b.omx"], None)
-    assert parse_catalog({"store": "b", "small_zones": "s"}, "p") == ("b", [], "s")
+def test_parse_takes_a_store_or_a_list_of_them():
+    assert parse_catalog(None, "p") == []
+    assert parse_catalog("skims/base", "p") == [("skims/base", [], None)]
+    assert parse_catalog("skims.omx", "p") == [("skims", ["skims.omx"], None)]  # its store is the folder of that name
+    assert parse_catalog({"store": "b", "omx": "b.omx"}, "p") == [("b", ["b.omx"], None)]
+    assert parse_catalog({"store": "b", "small_zones": "s"}, "p") == [("b", [], "s")]
+    assert parse_catalog(["b", "trucks.omx"], "p") == [("b", [], None), ("trucks", ["trucks.omx"], None)]
 
 
 @pytest.mark.parametrize(
@@ -45,6 +47,9 @@ def test_parse_takes_one_store():
         ({"omx": "a.omx"}, "store: names"),
         (3, "give an OMX file"),
         ([], "give an OMX file"),
+        (["a", 3], "give an OMX file"),
+        (["a", {"store": "b", "small_zones": "s"}], "small_zones: goes with the first store"),
+        (["a.omx", {"store": "a", "omx": "b.omx"}], "lists the store a twice"),
     ],
 )
 def test_parse_names_the_problem(raw, message):
@@ -53,13 +58,47 @@ def test_parse_names_the_problem(raw, message):
 
 
 def test_the_catalog_reads_its_store_and_records_it(tmp_path):
-    cat = build_catalog(("a", [], None), tmp_path, {})
+    cat = build_catalog([("a", [], None)], tmp_path, {})
     store(tmp_path / "inputs" / "a", [1, 2, 3])
     assert cat.current().lookup("dist", [1], [3], "AM")[0] == 2.0
     rec = cat.record()
     assert (rec["store"], rec["digest"]) == (str(tmp_path / "inputs" / "a"), store_digest(tmp_path / "inputs" / "a"))
     assert rec["version"] is None
     assert SkimCatalog().current() is None and SkimCatalog().record() is None
+
+
+def test_a_list_lays_each_store_over_the_ones_before_it(tmp_path):
+    inputs = tmp_path / "inputs"
+    store(inputs / "a", [1, 2, 3])
+    with SkimStoreWriter(inputs / "trucks", [1, 2, 3]) as w:
+        w.add("TRUCKS", "AM", np.full((3, 3), 5.0))
+        w.add("TOLL", "", np.full((3, 3), 1.0))
+    with SkimStoreWriter(inputs / "closed", [1, 2, 3]) as w:
+        w.add("dist", "AM", np.full((3, 3), 9.0))
+    cat = build_catalog(parse_catalog(["a", "trucks"], "p"), tmp_path, {})
+    skims = cat.current()
+    assert skims.names() == {"dist", "TRUCKS", "TOLL"} and cat.copy().current() is skims
+    assert (skims.matrix("dist", "AM")[0, 2], skims.matrix("TRUCKS", "AM")[0, 2]) == (2.0, 5.0)
+    assert cat.digest() == f"{store_digest(inputs / 'a')}+{store_digest(inputs / 'trucks')}" == cat.record()["digest"]
+    # the last store that holds a matrix gives it, and a version written in a run lies over them all
+    cat = build_catalog(parse_catalog(["a", "trucks", "closed"], "p"), tmp_path, {})
+    assert cat.current().matrix("dist", "AM")[0, 2] == 9.0
+    with SkimStoreWriter(tmp_path / "v1", [1, 2, 3]) as w:
+        w.add("dist", "AM", np.full((3, 3), 7.0))
+    cat.add_version(tmp_path / "v1")
+    assert (cat.current().matrix("dist", "AM")[0, 2], cat.current().matrix("TRUCKS", "AM")[0, 2]) == (7.0, 5.0)
+    assert cat.current().warm(["dist", "TRUCKS"]) > 0 == cat.current().warm(["dist", "TRUCKS"])  # each read once
+    with pytest.raises(DataError, match="no such skim"):
+        cat.current().matrix("nothing", "AM")
+    with pytest.raises(DataError, match="'TRUCKS' has no period 'PM'"):  # said by the store that has the skim
+        cat.current().matrix("TRUCKS", "PM")
+    # each skim answers for its own periods, whichever the other stores have
+    reads = {Ref("od", "TOLL__PM"), Ref("od", "dist__AM"), Ref("od", "TRUCKS__PM")}
+    problems = DataContext({}, {}, skims=cat.current()).check(pl.DataFrame(), reads)
+    assert problems == ["od.TRUCKS__PM: skim 'TRUCKS' has no period 'PM' (it has ['AM'])"]
+    store(inputs / "other", [1, 2])
+    with pytest.raises(DataError, match="other zone ids"):
+        build_catalog(parse_catalog(["a", "other"], "p"), tmp_path, {}).current()
 
 
 def test_skims_held_in_memory_are_the_entry():
@@ -85,8 +124,8 @@ def test_stores_and_files_are_in_the_folders_a_run_names_and_omx_converts_on_fir
     assert cat.current().lookup("dist", [1], [2], "AM")[0] == 1.0
     cat.current()
     assert made == [([tmp_path / "in" / "skims.omx"], tmp_path / "fast" / "skims")]
-    assert build_catalog(entry, tmp_path, {"inputs_dir": "in"})._source.store == tmp_path / "in" / "skims"
-    assert build_catalog(entry, tmp_path, {})._source.store == tmp_path / "inputs" / "skims"
+    assert build_catalog(entry, tmp_path, {"inputs_dir": "in"}).stores() == [tmp_path / "in" / "skims"]
+    assert build_catalog(entry, tmp_path, {}).stores() == [tmp_path / "inputs" / "skims"]
 
 
 def test_build_stores_converts_the_omx_ahead_of_the_first_model(tmp_path, monkeypatch):
@@ -97,15 +136,15 @@ def test_build_stores_converts_the_omx_ahead_of_the_first_model(tmp_path, monkey
         store(folder, [1, 2])
 
     monkeypatch.setattr("choicegraph.omx.convert_omx", fake_convert)
-    cat = build_catalog(("store", ["skims.omx"], None), tmp_path, {})
+    cat = build_catalog([("store", ["skims.omx"], None)], tmp_path, {})
     cat.build_stores()
     cat.build_stores()  # built: opened already
     assert made == [tmp_path / "inputs" / "store"]
-    build_catalog(("nowhere", [], None), tmp_path, {}).build_stores()  # nothing to convert: left for the run to say
+    build_catalog([("nowhere", [], None)], tmp_path, {}).build_stores()  # nothing to convert: left for the run to say
 
 
 def test_a_missing_store_is_an_error(tmp_path):
-    cat = build_catalog(("nowhere", [], None), tmp_path, {})
+    cat = build_catalog([("nowhere", [], None)], tmp_path, {})
     with pytest.raises(DataError, match="not a skim store"):
         cat.current()
 
@@ -144,7 +183,7 @@ def test_the_mtc_starter_makes_its_store_beside_the_omx_file():
     root = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
     decl = ProjectDecl.load(root)
     cat = build_catalog(decl.skims, decl.root, {"inputs_dir": "/data"})
-    source = cat._source
+    (source,) = cat._sources
     data = Path("/data").absolute()  # with a drive on Windows
     assert source.store == data / "skims" and source.omx == [data / "skims.omx"]
 

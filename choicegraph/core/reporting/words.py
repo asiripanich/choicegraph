@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .colour import bare, mark
+
 
 def count(n: float) -> str:
     return f"{n:,.0f}" if abs(n - round(n)) < 1e-6 or n >= 100 else f"{n:,.1f}"
@@ -27,17 +29,32 @@ def percent(p: float) -> str:
 
 def rows_of(pairs: list[tuple[str, str]]) -> str:
     """Lines under each other: a heading, then what it says."""
-    wide = max((len(head) for head, _ in pairs), default=0)
-    return "\n".join(f"  {head:{wide}}   {said}" for head, said in pairs)
+    wide = max((len(bare(head)) for head, _ in pairs), default=0)
+    return "\n".join(f"  {_left(head, wide)}   {said}" for head, said in pairs)
+
+
+def _left(cell: str, wide: int) -> str:
+    return cell + " " * (wide - len(bare(cell)))
+
+
+def _right(cell: str, wide: int) -> str:
+    return " " * (wide - len(bare(cell))) + cell
+
+
+def signed(shown: str, by: float) -> str:
+    """A number as what is more or less than nothing: green above, red below."""
+    return mark("more" if by > 0 else "less", shown) if by else mark("quiet", shown)
 
 
 def table(heads: list[list[str]], rows: list[list[str]], rules: tuple[int, ...] = ()) -> str:
     """Columns under their headings, the first to the left and the others to the right; a blank line before each of
     `rules`."""
-    wide = [max(len(row[i]) for row in [*heads, *rows]) for i in range(len(rows[0]))]
-    lines = ["  ".join([row[0].ljust(wide[0]), *(c.rjust(w + 1) for c, w in zip(row[1:], wide[1:]))]) for row in heads]
-    lines.append("")
+    wide = [max(len(bare(row[i])) for row in [*heads, *rows]) for i in range(len(rows[0]))]
+
+    def line(row: list[str]) -> str:
+        return "  ".join([_left(row[0], wide[0]), *(_right(c, w + 1) for c, w in zip(row[1:], wide[1:]))]).rstrip()
+
+    lines = [*map(line, heads), ""]
     for i, row in enumerate(rows):
-        lines += [""] if i in rules else []
-        lines.append("  ".join([row[0].ljust(wide[0]), *(c.rjust(w + 1) for c, w in zip(row[1:], wide[1:]))]))
-    return "\n".join(line.rstrip() for line in lines)
+        lines += ["", line(row)] if i in rules else [line(row)]
+    return "\n".join(lines)

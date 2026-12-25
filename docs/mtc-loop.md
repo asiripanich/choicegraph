@@ -312,8 +312,8 @@ summaries, under its names:
 
 The shares of the tours' modes come from the log:
 
-```{literalinclude} mtc_loop_output/explain-shares.txt
-:language: console
+```{raw} html
+:file: mtc_loop_output/explain-shares.html
 ```
 
 ```{raw} html
@@ -324,18 +324,18 @@ The shares of the tours' modes come from the log:
 
 Every choice is in the log, so `explain` can say why any of them was made. The choices of one household:
 
-```{literalinclude} mtc_loop_output/explain-household.txt
-:language: console
+```{raw} html
+:file: mtc_loop_output/explain-household.html
 ```
 
 And why one of its tours went the way it did:
 
-```{literalinclude} mtc_loop_output/explain-tour.txt
-:language: console
+```{raw} html
+:file: mtc_loop_output/explain-tour.html
 ```
 
 `--detail` shows the numbers, and `--where option=WALK` asks about everyone who walked.
-[The choice log](concepts/choice-log.md#explain) says how to read the answers.
+[Explain a choice](explain.md) shows how to read the answers, with pictures.
 
 ## The same in Python
 
@@ -355,15 +355,16 @@ seconds); the pages of the guide that show its YAML say so.
 
 ## What it needs and what it leaves out
 
-- **Memory grows with the households.** This example has not been run above 50,000 households. The MTC models alone
-  have run on all 2.9 million in under 12 GB, in blocks
-  ([figures](performance.md#less-memory-say-how-much-you-have)); `--memory` keeps a run of this example inside a budget
-  the same way, pass by pass. Scenarios on one machine read the one skim store, so each adds only its own few GB.
+- **Memory grows with the households**, unless the run takes them in blocks. All 2.9 million households took 76 minutes and 6.5 GB on 4
+  cores with `--workers 4 --blocks 12`
+  ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region)); `--memory` picks the blocks
+  for a budget. Scenarios on one machine read the one skim store, so each adds only its own few GB.
 - **School and workplace location run without shadow pricing** unless `build.py` is given `--shadow-pricing`. With it the
   loop still settles in four passes, and zones get the workers and pupils they have room for. ActivitySim's methods can be
   named instead, but on a sample the loop does not settle with them
   ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#with-shadow-pricing)).
-- **Trucks, commercial vehicles and trips from outside the region are left out**, and the roads use MTC's 2015
+- **Trucks, commercial vehicles and trips from outside the region are left out**, unless `build.py` is given `--other-traffic`
+  ([the run beside the traffic counts](bay-area-counts.md) has them). The roads use MTC's 2015
   network with one `bpr` delay curve (MTC uses Akcelik's off the freeways).
 
 ## The small version

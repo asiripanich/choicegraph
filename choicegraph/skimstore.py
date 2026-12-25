@@ -252,6 +252,9 @@ class SkimStore(Skims):
                 return key
         return None
 
+    def has(self, name: str, period: str) -> bool:
+        return self.serves(name, period) is not None
+
     def warm_keys(self, keys) -> float:
         """warm() for stored (name, period) keys, as a stack hands each layer its own."""
         if self.prefetch_mode == "off":
@@ -331,25 +334,37 @@ class SkimStore(Skims):
 
 
 class SkimStack(Skims):
-    """A skim version laid over a base store: each (name, period) reads the version
-    when it holds that matrix, else the base. A loop's assignment writes a version
-    holding only the matrices it changed (CAR_TIME and CAR_DIST, say); walk and
-    transit skims keep coming from the base. Both share one zone system.
+    """A store laid over other skims: each (name, period) reads the store when it holds
+    that matrix, else what lies below. A loop's assignment writes a skim version holding
+    only the matrices it changed (CAR_TIME and CAR_DIST, say) and `skims:` may list
+    several stores; walk and transit skims keep coming from the lowest. All of them
+    share one zone system.
 
     Prefetching goes to the layer that serves each matrix, and each store keeps its
     own record of what it has read, so a new version is read afresh."""
 
-    def __init__(self, base: Skims | None, version: SkimStore):
-        if base is not None and not np.array_equal(np.asarray(base.zone_ids), version.zone_ids):
-            raise DataError(f"skim version {version.folder} has other zone ids than the store it lies over")
-        self.base, self.version = base, version
-        self.layers: list[Skims] = [version] if base is None else [version, base]  # newest first
-        super().__init__(version.zone_ids, {})
+    def __init__(self, below: Skims | None, store: SkimStore):
+        if below is not None and not np.array_equal(np.asarray(below.zone_ids), store.zone_ids):
+            raise DataError(f"the skims in {store.folder} have other zone ids than the skims they lie over")
+        self.upper: list[SkimStore] = [store]  # newest first
+        self.lowest: Skims | None = below
+        if isinstance(below, SkimStack):
+            self.upper, self.lowest = [store, *below.upper], below.lowest
+        super().__init__(store.zone_ids, {})
+
+    @property
+    def layers(self) -> list[Skims]:
+        """Every layer, the newest first."""
+        return [*self.upper, *([] if self.lowest is None else [self.lowest])]
 
     def _layer(self, name: str, period: str) -> Skims:
-        if self.version.serves(name, period) is not None or self.base is None:
-            return self.version
-        return self.base
+        """The layer that answers, or else one whose error says what is missing: a layer with the skim, or the lowest."""
+        layers = self.layers
+        answers = (layer for layer in layers if layer.has(name, period))
+        return next(answers, next((layer for layer in layers if name in layer.names()), layers[-1]))
+
+    def has(self, name: str, period: str) -> bool:
+        return any(layer.has(name, period) for layer in self.layers)
 
     def names(self) -> set[str]:
         return set().union(*(layer.names() for layer in self.layers))
@@ -380,7 +395,7 @@ class SkimStack(Skims):
         return t
 
     def __repr__(self) -> str:
-        return f"SkimStack(version {str(self.version.folder)!r} over {self.base!r})"
+        return f"SkimStack({' over '.join(repr(layer) for layer in self.layers)})"
 
 
 def _map_file(path: Path) -> mmap.mmap:

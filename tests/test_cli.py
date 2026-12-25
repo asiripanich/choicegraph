@@ -138,12 +138,12 @@ def test_cli(tmp_path, capsys):
     assert cli(["explain", str(out), "tour_mode", "--shares"]) == 0
     capsys.readouterr()
 
-    # shares print every option: polars hides the middle of a table of more than 10 rows
+    # shares print every option, however many
     assert cli(["explain", str(out), "firm_location", "--shares"]) == 0
     chosen = choicegraph.load(out).log.where(model="firm_location").shares()
     assert chosen.height > 10
     printed = capsys.readouterr().out
-    assert all(f"┆ {label} " in printed for label in chosen["label"])
+    assert all(f"  {label} " in printed for label in chosen["label"])
 
     # an unknown model or filter is one line on stderr, not a traceback or an empty answer
     for args, says in [

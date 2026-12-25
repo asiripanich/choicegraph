@@ -39,6 +39,9 @@ except where a fix below says otherwise. The first run after the update compiles
 - `explain --what-if` says what would have changed a choice: the choices are made again with the same random draws and one part of the
   utility that counts for more or less. `--what-if parking=2` makes one change and says who switches. In Python:
   `project.explain(..., what_if={"parking": 2})`.
+- The answers of `explain` have colours on a terminal: one for the option taken, one for the others, green and red for what speaks for and
+  against, and one for the random draw. A file or a pipe gets plain text; `NO_COLOR` and `FORCE_COLOR` are read.
+- `explain --shares` and `--shares --analytic` print the same kind of table as the other answers, with shares in percent.
 - `labels:` in a spec gives the parts of a utility plain names for `explain`, such as parking or fare, also where one coefficient
   multiplies a sum of several things. The MTC starter's mode, destination and car ownership models have them.
 - `explain` works for nearly every workplace and school location choice, and for the school escorting models, without reasons kept in the run.
@@ -46,6 +49,12 @@ except where a fix below says otherwise. The first run after the update compiles
   can't explain.
 - `explain --where key=...` with a key that made no choice is an error; it said that 0 choosers chose.
 - `explain --top` lists 3 reasons for and 3 against (it listed 2 in all).
+- `skims:` in project.yaml may list several stores, each laid over the ones before it, so that a small file of matrices adds to a big
+  one that every scenario shares ([skims](docs/skims.md)). A run saved by an earlier version starts again, not from its checkpoint.
+- A class of `aequilibrae.assign` takes trips from the skims with `trips:`, in vehicles, such as trucks or traffic from outside the
+  region. The `volume` of links.parquet now counts vehicles in every class; `volume_to_capacity` still uses `pce:`.
+- `examples/mtc_region/build.py --other-traffic` puts trucks, commercial vehicles, cars from outside the region, ride hail and taxis on
+  the roads, and [a new page](docs/bay-area-counts.md) sets the whole Bay Area beside the traffic counts of 2015.
 
 ### Checked against ActivitySim, choice by choice
 

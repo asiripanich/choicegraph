@@ -251,18 +251,21 @@ class Changes:
         return out
 
     def _skims(self, draws: Draws | None) -> object:
-        """skims: of a run: the scenario's own store when it has one, and every skim that is read times a number."""
+        """skims: of a run: the scenario's own stores when it has any, and every skim that is read times a number."""
         scenario = self.decl.scenario
-        out: dict = {}
+        stores: list[dict] = []
         if scenario is not None and scenario.skims is not None:
-            store, omx, small = parse_catalog(scenario.skims, scenario.label) or ("", [], None)
-            out = {k: v for k, v in (("store", store), ("omx", omx), ("small_zones", small)) if v}
+            for store, omx, small in parse_catalog(scenario.skims, scenario.label):
+                stores.append({k: v for k, v in (("store", store), ("omx", omx), ("small_zones", small)) if v})
         scaling = self.decl.scaling  # the scenario's, or the project's, which times: of a scenario replaces whole
         if not self.skims or draws is None:
             own = scenario.scaling if scenario is not None else None
-            return out if own is None else {**out, "times": own.factors}
-        out["times"] = _times(self.skims, draws, scaling, self.named)
-        return out
+            times = {} if own is None else {"times": own.factors}
+        else:
+            times = {"times": _times(self.skims, draws, scaling, self.named)}
+        if len(stores) > 1:
+            return [*stores, times] if times else stores
+        return {**(stores[0] if stores else {}), **times}
 
 
 def _times(

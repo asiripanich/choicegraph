@@ -3,8 +3,8 @@
 In v0.1.0 every ActivitySim 1.6 model of prototype_mtc runs, matches ActivitySim
 statistically, and runs about 7 times faster than ActivitySim with sharrow (6.7 times on 1 core and 6.9 on 4 cores, on 100,000 households). The models alone have run on the whole MTC
 region (2.9 million households) in 6 minutes on 8 cores, and inside 12 GB when run in blocks. Several scenarios
-run side by side on one machine when they fit in memory. What is left before the platform meets its goal is the whole
-region with the road assignment loop.
+run side by side on one machine when they fit in memory. The whole region with the road assignment loop takes 76 minutes and 6.5 GB on
+4 cores, and [a page](bay-area-counts.md) sets its roads beside the traffic counts of 2015.
 
 ## Works
 
@@ -26,6 +26,10 @@ region with the road assignment loop.
   the lines each pass (buses on the congested roads), and transit riders are assigned to the lines after the
   loop. Fares and drive to transit skims stay the input ones.
 - **Full region, models only.** 2.9 million households, measured on a Mac (below).
+- **Full region with the loop.** 2.9 million households until the car trips settle, in three passes, on a cloud machine with 4 cores
+  and 16 GB ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region)).
+- **Beside real traffic.** Trucks, traffic from outside the region and ride hail join the roads, and
+  [the Bay Area page](bay-area-counts.md) puts the run beside 953 counted road links. The models are not fitted to the region yet.
 - **A run in a fixed amount of memory.** `--memory 16` runs households in blocks, and `--workers N` runs N at
   once ([workers, memory and chunks](workers-memory-chunks.md)).
 - **Skims shared across runs.** The [skim store](skims.md) keeps one copy in RAM for every run on a machine.
@@ -43,10 +47,10 @@ region with the road assignment loop.
 - **Named constants** (`constants.yaml`, `c.name`). Numbers and tables of numbers, read in specs and formulas,
   never in a kernel ([constants](models/inputs.md#constants)). The importer keeps an ActivitySim model yaml's
   numbers named, and the starters read theirs as `c.name`.
-- **Ask why.** [`explain`](concepts/choice-log.md#explain) says in plain sentences why a choice of any saved run was made, beside its
-  best rival, or in a table with `--detail`, and [`--what-if`](concepts/choice-log.md#what-would-have-changed-it) what would
+- **Ask why.** [`explain`](explain.md) says in plain sentences why a choice of any saved run was made, beside its
+  best rival, or in a table with `--detail`, and [`--what-if`](explain.md#what-would-have-changed-it) what would
   have changed it. Joint tour participation and trip destination need reasons kept
-  during the run, and CDAP [keeps none](concepts/choice-log.md#what-explain-cannot-say).
+  during the run, and CDAP [keeps none](explain.md#what-explain-cannot-say).
 - **Start a run from Python.** [`choicegraph.run(folder)`](mtc-loop.md#the-same-in-python) does what
   `choicegraph run` does.
 - **Call one model.** [`cg.model(name)`](models/call.md) computes one model's utilities on a saved run, and
@@ -73,8 +77,6 @@ region with the road assignment loop.
 
 ## Not yet
 
-- **Full region with the loop.** The road assignment loop has run on 50,000 households, not on the whole
-  region.
 - **A whole region on Windows.** The largest run there had 5,000 households.
 - **The rest of the ActivitySim import.**
   - production_semcog's four university models are left out on purpose.

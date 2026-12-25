@@ -7,7 +7,8 @@ conf.py calls `build()`. It writes into docs/_generated/showcase/:
     workflow.html, loop.html, run-flow.html, choice-log.html and the rest  the diagrams in docs/_static/, as figures
 
 Output that needs a run of examples/mtc_region (its data and a download, about ten minutes) is
-kept in docs/mtc_loop_output/ and made again with docs/capture_mtc_loop.py.
+kept in docs/mtc_loop_output/ and made again with docs/capture_mtc_loop.py. The pictures of the explain page are drawn from
+the answers kept there (docs/_explain_figures.py).
 
 A diagram takes its colours from CSS variables set in docs/_static/showcase.css, so it
 follows furo's light and dark themes. A page takes one in with `{raw} html` and `:file:`,
@@ -19,6 +20,8 @@ from __future__ import annotations
 import subprocess
 import sys
 from pathlib import Path
+
+import _explain_figures  # beside this file, which conf.py has on the path
 
 SPEC = "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models/auto_ownership.yaml"
 
@@ -32,6 +35,7 @@ def build(docs: Path, root: Path) -> None:
         raise RuntimeError(f"choicegraph coefficients failed:\n{done.stdout}")
     shown = "$ choicegraph coefficients " + SPEC + " coef_asc\n" + done.stdout.replace(f"{root}/", "")
     (out / "coefficients.txt").write_text(shown.rstrip() + "\n", encoding="utf-8")
+    _explain_figures.draw(docs / "mtc_loop_output", out)
     for diagram in (
         "workflow",
         "loop",
@@ -46,6 +50,8 @@ def build(docs: Path, root: Path) -> None:
         "kernel-pipeline",
         "skims-flow",
         "skim-versions",
+        "skims-list",
+        "traffic-trips",
         "workers-run",
         "loop-blocks",
         "why-faster",
@@ -59,6 +65,7 @@ def build(docs: Path, root: Path) -> None:
         "two-zone",
         "tour-trips",
         "asim-stages",
+        "explain-questions",
     ):
         svg = (docs / "_static" / f"{diagram}.svg").read_text(encoding="utf-8")
         (out / f"{diagram}.html").write_text(f'<div class="cg-figure">\n{svg}</div>\n', encoding="utf-8")

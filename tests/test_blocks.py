@@ -695,6 +695,15 @@ LOOP_RUN = """run:
 """
 
 
+LOGSUM_TABLES = """persons:
+  columns: [person_id, work_logsum: logsum(work_location)]
+  only: true
+tours:
+  columns: [tour_id, mode_logsum: logsum(tour_mode)]
+  only: true
+"""
+
+
 def loop_with_shared_phase(tmp_path, method="ctramp"):
     """The test city's loop with a shadow priced work location first in it, and trip matrices and a note after it."""
     project = copy_loop(tmp_path / "city")
@@ -949,10 +958,13 @@ def test_a_scenario_in_blocks_starts_its_first_loop_and_its_prices_from_the_base
 def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process(tmp_path, method, blocks_at_once):
     n, k = blocks_at_once
     project = loop_with_shared_phase(tmp_path, method)
+    with (project / "packages" / "travel" / "package.yaml").open("a") as f:
+        f.write("  - use: activitysim.write_tables\n    with: {tables: tables.yaml}\n")
+    (project / "packages" / "travel" / "tables.yaml").write_text(LOGSUM_TABLES)
     plan = plan_of(project)
     assert not plan.problems, plan.problems
     assert [str(s) for s in plan.steps_in(SHARED, "in")] == ["travel.work_location"]
-    assert [str(s) for s in plan.steps_in(BLOCKS, "after")] == ["travel.od_matrices.all_trips"]
+    assert [str(s) for s in plan.steps_in(BLOCKS, "after")] == ["travel.od_matrices.all_trips", "travel.write_tables"]
     one = whole_run(project, tmp_path / "one")
     outcome = blocks.run(RunRequest(project, quiet=True), plan, n, k, out=tmp_path / "many")
     many = load(tmp_path / "many")
@@ -968,3 +980,10 @@ def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process
     assert_frame_equal(prices, pl.read_parquet(tmp_path / "many" / "state" / "shadow_prices" / "work_location.parquet"))
     # the steps after the loop saw every household's trips, on the last pass's skims
     assert (tmp_path / "many" / "note.txt").read_text().split() == (tmp_path / "one" / "note.txt").read_text().split()
+    # and the logsums of a step of the shared phase, whose choices are in no block's log
+    tables = [
+        pl.read_parquet(sorted((tmp_path / r / "outputs").rglob("persons.parquet"))).sort("person_id")
+        for r in ("one", "many")
+    ]
+    assert tables[0]["work_logsum"].null_count() < tables[0].height
+    assert_frame_equal(*tables)

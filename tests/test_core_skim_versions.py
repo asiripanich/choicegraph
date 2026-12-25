@@ -36,7 +36,7 @@ def test_a_version_answers_what_it_holds_and_the_base_the_rest(base, tmp_path):
     assert stack.names() == {"CAR_TIME", "WALK"} and stack.periods() == ["AM", "PM"]
     # each layer prefetches only the matrices it serves
     stack.warm({"CAR_TIME", "WALK"}, ["AM", "PM"])
-    assert stack.version._warm == {("CAR_TIME", "AM")}
+    assert stack.upper[0]._warm == {("CAR_TIME", "AM")}
     assert base._warm == {("CAR_TIME", "PM"), ("WALK", "ALL")}
 
 
