@@ -12,6 +12,7 @@ from choicegraph.extensions.activitysim.importer.report import Report
 from mtcdata import asim_configs
 
 EXTENDED = ("prototype_mtc_extended", "prototype_mtc")
+MTC = ("prototype_mtc",)
 
 
 def variant(folder: Path, examples: tuple[str, ...], models: list[str], files: dict[str, str]) -> Report:
@@ -192,3 +193,16 @@ def test_the_segments_of_a_location_model_are_those_with_an_id(tmp_path):
     keys = model(tmp_path / "size", "school_location")["keys"]
     assert sorted(keys["school_segment"]["values"]) == [1, 2, 3]
     assert "has nothing for the segment middle" in next(m.note for m in report.models if m.model == "school_location")
+
+
+def test_a_sample_keeps_its_own_coefficients(tmp_path):
+    """A region may calibrate the sample's distance apart from the model's: the two were in one file, the model's."""
+    name = "non_mandatory_tour_destination_sample.csv"
+    head, first, *rows = theirs("prototype_mtc", name).splitlines()
+    first = first.replace("coef_eatout_dist_0_2", "-9")
+    text = "\n".join([head, first, *rows])
+    variant(tmp_path, MTC, ["non_mandatory_tour_destination"], {name: text})
+    files = [f"non_mandatory_tour_destination{part}" for part in ("", "_sample")]
+    assert [model(tmp_path, name)["coefficients"] for name in files] == [f"{name}.csv" for name in files]
+    texts = [(tmp_path / f"out/packages/activitysim/models/{name}.csv").read_text(encoding="utf-8") for name in files]
+    assert [",-9.0" in text for text in texts] == [False, True]

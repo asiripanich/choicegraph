@@ -531,7 +531,9 @@ class Model:
             if sample.skipped:
                 sample.yaml["not_imported"] = reasons(sample.skipped)
             self._count(sample_csv.name, sample.rows, sample.skipped, sample.unavailable)
-            self.folder.add(f"{self.model}_sample", sample.yaml, sample.header)
+            # its coefficients in a file of its own: a term is named by its row's label, which the final spec may have too
+            sample.yaml |= {"model": f"{self.model}_sample", "coefficients": f"{self.model}_sample.csv"}
+            self.folder.add_spec(sample)
 
     def _trip_destination(self, got: imp.Imported, sample: imp.Imported | None) -> bool:
         """A stop's destination: the trip's purposes and two logsums. Returns whether it corrects for its sample."""
@@ -544,9 +546,6 @@ class Model:
         if sample is not None:
             location.trip_destination(sample, self.yml, self.cfgs)
             sample.insert({k: top[k] for k in ("alternatives_from", "od")})
-            sample.yaml["model"] = f"{self.model}_sample"
-            sample.yaml["coefficients"] = f"{self.model}_sample.csv"  # its rows carry numbers, named by their labels
-            self.folder.add_file(f"{self.model}_sample.csv", sample.coefficients)
         return corrected
 
     def _zone_destination(self, got: imp.Imported, sample: imp.Imported | None) -> bool:
@@ -572,12 +571,6 @@ class Model:
         if sample is not None:
             location.destination(sample, yml, cfgs, selector=selector)
             sample.insert({k: top[k] for k in ("alternatives_from", "od")})
-            sample.yaml["model"] = f"{self.model}_sample"
-            sample.yaml["coefficients"] = f"{self.model}.csv"
-            sample_only = sample.coefficients.filter(~pl.col("name").is_in(got.coefficients["name"].to_list()))
-            if not sample_only.is_empty():
-                # a sample spec with rows of its own (ARC's, named by their labels): their numbers go in the file too
-                got.coefficients = pl.concat([got.coefficients, sample_only], how="diagonal_relaxed")
         return corrected
 
     def _tdd_logsum(self, got: imp.Imported) -> None:
