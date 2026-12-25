@@ -209,3 +209,26 @@ def test_a_downloaded_file_that_fails_its_check_is_downloaded_again(tmp_path):
     (cache / "a.bin").unlink()
     with pytest.raises(SystemExit, match="Downloaded twice"):
         network.fetch(cache, source.as_uri(), want)
+
+
+def test_other_traffic_joins_the_loops_own_classes(tmp_path):
+    where = tmp_path / "data", tmp_path / "links.parquet", tmp_path / "skims"
+    project = build.make_project(tmp_path / "project", *where, 57.5, other_traffic=True)
+    assert yaml.safe_load((project / "project.yaml").read_text())["skims"] == ["skims.omx", "other_traffic.omx"]
+    package = ProjectDecl.load(project).declarations(["aequilibrae"]).packages["aequilibrae"]
+    steps = {s.label: s.options for s in package.steps}
+    classes, summed = steps["assign"]["with"]["classes"], steps["od_matrices.road_trips"]["classes"]
+    assert sorted(set(classes) - set(summed)) == ["TRUCK", "TRUCK_LARGE"]  # a file's trips alone
+    assert steps["assign"]["skims"][:3] == ["OUTSIDE_DA", "OUTSIDE_SR2", "OUTSIDE_SR3"]
+    assert {"TAXI", "TNC_SINGLE", "TNC_SHARED"} < set(summed["SHARED2FREE"]["modes"])
+    # but for the traffic they carry as well, the loop's classes are mtc_small's, whose file this one stands in for
+    loop = yaml.safe_load((build.LOOP / "packages/aequilibrae/models/classes.yaml").read_text())["classes"]
+    for name, own in loop.items():
+        assert {k: classes[name][k] for k in ("cost", "closed", "skims")} == {
+            k: own[k] for k in ("cost", "closed", "skims")
+        }
+        assert set(own["modes"]) <= set(classes[name]["modes"])
+        assert own.get("occupancy", {}).items() <= classes[name].get("occupancy", {}).items()
+    columns = package.entities["links"].attrs
+    named = [c[k].replace("{period}", p) for c in classes.values() for k in ("cost", "closed") for p in ("EA", "AM")]
+    assert set(named) <= set(columns)

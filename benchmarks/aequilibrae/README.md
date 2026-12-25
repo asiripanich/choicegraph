@@ -7,8 +7,9 @@ own 2015 road network. The congested times go back to the models until the trips
 Two example projects hold the loop, and their READMEs say how to run it:
 [`examples/mtc_small`](../../examples/mtc_small/README.md) on the 25 zones and
 [`examples/mtc_region`](../../examples/mtc_region/README.md) on a sample of the whole region.
-This folder keeps the scripts that make their data (`network.py`, `transit.py`, `region.py`),
-the checks of the network, and the figures of the loop's first runs.
+This folder keeps the scripts that make their data (`network.py`, `transit.py`, `region.py`, `other_traffic.py`),
+the scripts that put a run beside what was observed ([below](#beside-what-was-observed)), the checks of the network, and the
+figures of the loop's first runs.
 
 ## What was run
 
@@ -77,12 +78,28 @@ and 15 GB (`results/mtc_region_30k.json`):
   skims (14 and 15 by trip). Trucks and trips from outside the region are left out.
 - The 25-zone results above were run before this change, with shadow pricing.
 
+## Beside what was observed
+
+[The docs page](../../docs/bay-area-counts.md) shows the whole region beside the traffic counts of 2015, and has the commands.
+
+| script | what it does |
+| --- | --- |
+| `other_traffic.py` | the trucks, and the cars and trucks from outside the region, by MTC's equations; `examples/mtc_region/build.py --other-traffic` calls it |
+| `counts.py` | matches the weekday counts of Caltrans's detectors, as MTC publishes them, to the links of `network.py`: 953 links, 52% of the freeway miles |
+| `compare_counts.py` | one or more runs over the counts, by time of day, county, road, bridge and county line, and for large trucks |
+| `compare_shares.py` | runs beside the trips by mode that MTC calibrates to, the boardings of each transit operator, and where people live and work |
+| `count_charts.py` | the charts and the map of the docs page |
+
+What `counts.py` drops and why, and what `other_traffic.py` had to assume, stand in the scripts. Two separate reviews checked them
+against MTC's scripts and the raw counts.
+
 ## Where this differs from MTC's assignment
 
 - MTC uses Akcelik's delay curve on roads other than freeways. The road assignment
   knows one kind of curve, so every road uses MTC's freeway curve.
-- Left out: trucks, commercial vehicles, trips from outside the region, the Golden Gate
-  Bridge's reversible lanes and the bridge bypass links.
+- Left out: trucks, commercial vehicles and trips from outside the region, unless the example is built with
+  `--other-traffic`; the Golden Gate Bridge's reversible lanes; and the closing of three bridges' carpool lanes outside the peaks
+  (cars pay the same toll there, and large trucks may not use them).
 - Paths weigh time, tolls and operating cost with MTC's one value of time ($15 an hour).
 - Toll skims are the example's own; only times and distances come from the assignment.
 

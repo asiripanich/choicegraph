@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 512" width="720" height="512" role="img" aria-label="Share of a weekday's trips, observed and modelled" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#666666">
+<rect width="720" height="512" rx="6" fill="#ffffff"/>
+<text x="16" y="24" font-weight="600" fill="#191919">Share of a weekday's trips</text>
+
+<rect x="16" y="38" width="11" height="11" rx="2" fill="#9a9a9a"/><text x="33" y="48">Observed, 2012 to 2015</text>
+<rect x="190" y="38" width="11" height="11" rx="2" fill="#6a4ce2"/><text x="207" y="48">Model</text>
+<text x="288" y="84" text-anchor="end" fill="#191919">Drive alone</text>
+<path d="M300,66h356.0q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="666.0" y="77" font-size="12">40.9%</text>
+<path d="M300,81h332.4q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="642.4" y="92" font-size="12">38.2%</text>
+<text x="288" y="124" text-anchor="end" fill="#191919">Shared ride, 2</text>
+<path d="M300,106h199.4q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="509.4" y="117" font-size="12">23.1%</text>
+<path d="M300,121h163.2q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="473.2" y="132" font-size="12">19.0%</text>
+<text x="288" y="164" text-anchor="end" fill="#191919">Shared ride, 3 or more</text>
+<path d="M300,146h126.3q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="436.3" y="157" font-size="12">14.8%</text>
+<path d="M300,161h133.1q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="443.1" y="172" font-size="12">15.6%</text>
+<text x="288" y="204" text-anchor="end" fill="#191919">Walk</text>
+<path d="M300,186h101.2q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="411.2" y="197" font-size="12">12.0%</text>
+<path d="M300,201h90.1q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="400.1" y="212" font-size="12">10.7%</text>
+<text x="288" y="244" text-anchor="end" fill="#191919">Bike</text>
+<path d="M300,226h14.0q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="324.0" y="237" font-size="12">2.1%</text>
+<path d="M300,241h6.4q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="316.4" y="252" font-size="12">1.2%</text>
+<text x="288" y="284" text-anchor="end" fill="#191919">Local bus</text>
+<path d="M300,266h21.0q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="331.0" y="277" font-size="12">2.8%</text>
+<path d="M300,281h33.6q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="343.6" y="292" font-size="12">4.3%</text>
+<text x="288" y="324" text-anchor="end" fill="#191919">Light rail and ferry</text>
+<path d="M300,306h3.8q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="313.8" y="317" font-size="12">0.9%</text>
+<path d="M300,321h9.9q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="319.9" y="332" font-size="12">1.6%</text>
+<text x="288" y="364" text-anchor="end" fill="#191919">Express bus</text>
+<path d="M300,346h0.0q1.3,0,1.3,1.3v10.5q0,1.3,-1.3,1.3H300Z" fill="#9a9a9a"/><text x="307.3" y="357" font-size="12">0.1%</text>
+<path d="M300,361h1.9q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="311.9" y="372" font-size="12">0.7%</text>
+<text x="288" y="404" text-anchor="end" fill="#191919">BART</text>
+<path d="M300,386h12.5q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="322.5" y="397" font-size="12">1.9%</text>
+<path d="M300,401h14.7q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="324.7" y="412" font-size="12">2.1%</text>
+<text x="288" y="444" text-anchor="end" fill="#191919">Commuter rail</text>
+<path d="M300,426h0.0q2.2,0,2.2,2.2v8.5q0,2.2,-2.2,2.2H300Z" fill="#9a9a9a"/><text x="308.2" y="437" font-size="12">0.3%</text>
+<path d="M300,441h0.0q1.3,0,1.3,1.3v10.4q0,1.3,-1.3,1.3H300Z" fill="#6a4ce2"/><text x="307.3" y="452" font-size="12">0.1%</text>
+<text x="288" y="484" text-anchor="end" fill="#191919">Taxi and ride hail</text>
+<path d="M300,466h5.9q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="315.9" y="477" font-size="12">1.1%</text>
+<path d="M300,481h53.0q4.0,0,4.0,4.0v5.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="363.0" y="492" font-size="12">6.5%</text>
+</svg>

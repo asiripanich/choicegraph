@@ -17,6 +17,8 @@ times back into the skims.
           pce: 1
           skims: {time: CAR_TIME, distance: CAR_DIST}   # time, or a column of links summed on the path
           modes: [drive]             # modes and occupancy are for the od_matrices step that shares this file
+          trips: OUTSIDE_CARS        # matrices of the skims whose vehicles are added, a name or a list
+        truck: {trips: [SMALL_TRUCKS, LARGE_TRUCKS], pce: 2}   # a class may have no trips but these, and no skims:
       gap: 1e-4                      # stop when drivers could save no more than this share of their time and costs
       max_iterations: 100
       scale: 1                       # times the demand, for a run on a sample of households
@@ -30,8 +32,13 @@ a zone, a skim is half the one to the nearest other zone.
 In a loop, each pass starts from the volumes that the last one ended with. The first pass stops at FIRST_PASS times
 the gap: the next one has other trips (the first pass's leave the average), and needs no more than its times.
 
-The run folder's outputs/<package>/links.parquet holds each link's final time and volumes, and its distance when
-links: names one (`choicegraph compare` sums volume times distance and volume times time from it).
+trips: adds traffic that the models do not make (trucks, cars from outside the region). Its matrices are vehicles in
+each period of periods:, for everyone and not for the sample, so scale: leaves them alone. They are read from the
+run's skims, usually a file of their own in the list of skims:, and are the same in every pass of a loop.
+
+The run folder's outputs/<package>/links.parquet holds each link's final time and volumes in vehicles (the volume over
+capacity counts each by its pce), and its distance when links: names one (`choicegraph compare` sums volume times
+distance and volume times time from it).
 
 With transit:, the step also skims the transit lines on the roads as it assigned them, into the same skim
 version (models read one version at a time, so road and transit skims come together):
@@ -49,7 +56,9 @@ takes that link's time in the period plus the piece's delay; the others keep the
 from __future__ import annotations
 
 import warnings
-from dataclasses import dataclass, replace
+import zlib
+from contextlib import nullcontext
+from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 
 import numpy as np
@@ -93,6 +102,7 @@ class _Links:
     table: pl.DataFrame
     opts: dict
     where: str  # what a message starts with
+    given: dict[tuple[str, str], list[int]] = field(default_factory=dict)  # a checksum of each matrix of trips: read
 
     def column(self, name, what: str) -> np.ndarray:
         """A column of links, or one number for them all."""
@@ -115,38 +125,53 @@ class _Links:
         alpha, beta = (self.column(self.opts["bpr"][what], f"bpr {what}") for what in ("alpha", "beta"))
         return Roads(a, b, time, capacity, alpha, beta, zones)
 
-    def classes(self, period: str, demand: OdMatrices | None, n_zones: int) -> list[RoadClass]:
+    def classes(self, step: StepContext, period: str, demand: OdMatrices | None, n_zones: int) -> list[RoadClass]:
         """The classes in the period, with their trips (none without demand)."""
-        out, scale = [], float(self.opts["scale"])
-        for name, c in self.opts["classes"].items():
-            trips = None if demand is None else demand.get((name, period))
-            out.append(
-                RoadClass(
-                    name,
-                    np.zeros((n_zones, n_zones)) if trips is None else trips * scale,
-                    self.column(_for(c.get("cost", 0), period), f"{name} cost"),
-                    self.column(_for(c.get("closed", 0), period), f"{name} closed") > 0,
-                    float(c.get("pce", 1)),
-                )
+        return [
+            RoadClass(
+                name,
+                np.zeros((n_zones, n_zones)) if demand is None else self.trips(step, name, period, demand),
+                self.column(_for(c.get("cost", 0), period), f"{name} cost"),
+                self.column(_for(c.get("closed", 0), period), f"{name} closed") > 0,
+                float(c.get("pce", 1)),
             )
-        return out
+            for name, c in self.opts["classes"].items()
+        ]
+
+    def trips(self, step: StepContext, name: str, period: str, demand: OdMatrices) -> np.ndarray:
+        """A class's vehicles in the period: those of the matrices the run summed, times scale:, and those that trips:
+        names in the skims, as they are."""
+        summed, n = demand.get((name, period)), len(demand.zone_ids)
+        trips = np.zeros((n, n)) if summed is None else summed * float(self.opts["scale"])
+        marks = []
+        for matrix in self.opts["classes"][name]["trips"]:
+            if step.skims.whole.has(matrix, ""):  # it would be loaded once in each period
+                raise DataError(f"{self.where}: class {name}: trips: {matrix} has no period; give {matrix}__{period}")
+            more = np.asarray(step.skims.whole.matrix(matrix, period), np.float64)
+            if not (np.isfinite(more).all() and more.min() >= 0):
+                raise DataError(f"{self.where}: class {name}: trips: {matrix} has cells below 0 or missing in {period}")
+            trips += more
+            if (name, period) not in self.given:
+                marks.append(zlib.crc32(np.ascontiguousarray(more)))
+        self.given.setdefault((name, period), marks)
+        return trips
 
 
 class _Last(NamedTuple):
     """What the step keeps of a pass of the loop, for the next one to start from."""
 
     links: pl.DataFrame
+    given: dict[tuple[str, str], list[int]]
     demand: OdMatrices
     loaded: dict[str, Loaded]  # by period
 
-    def start(self, period: str, links: pl.DataFrame, scale: float) -> Start | None:
-        """The period's equilibrium and its trips; None when the roads are others now."""
-
-        def trips(name: str) -> np.ndarray:
-            then, n = self.demand.get((name, period)), len(self.demand.zone_ids)
-            return np.zeros((n, n)) if then is None else then * scale
-
-        return Start(self.loaded[period], trips) if links.equals(self.links) else None
+    def start(self, step: StepContext, period: str, links: _Links) -> Start | None:
+        """The period's equilibrium and its trips; None when the roads are others now, or the trips of trips: (a step of
+        the loop may write them)."""
+        same = all(self.given[name, period] == links.given[name, period] for name in links.opts["classes"])
+        if not same or not links.table.equals(self.links):
+            return None
+        return Start(self.loaded[period], lambda name: links.trips(step, name, period, self.demand))
 
 
 def _check_values(where: str, roads: Roads, classes: list[RoadClass]) -> None:
@@ -183,14 +208,16 @@ def assign_roads(step: StepContext) -> None:
     if transit is not None:
         lines = lines_and_walks(step, where, list(opts["periods"]), transit["walk"], zones.astype(np.int64))
     flows, results = [], {}
-    with step.write_skims() as w:
+    written = transit is not None or any(c["skims"] for c in opts["classes"].values())
+    # a version with no skims would hide the last one, which has the loop's road times
+    with step.write_skims() if written else nullcontext() as w:
         empty = links.roads(zones)
         for period, hours in opts["periods"].items():
             roads = replace(empty, capacity=empty.capacity * hours)
             roads.paths = empty.paths  # they do not depend on the period
-            classes = links.classes(period, demand, len(zones))
+            classes = links.classes(step, period, demand, len(zones))
             _check_values(where, roads, classes)
-            start = None if last is None else last.start(period, links.table, float(opts["scale"]))
+            start = None if last is None else last.start(step, period, links)
             done = equilibrium(roads, classes, gap=gap, max_iterations=opts["max_iterations"], start=start)
             if done.gap > gap:
                 warnings.warn(
@@ -202,6 +229,9 @@ def assign_roads(step: StepContext) -> None:
             flows.append(_flows(links.table, period, roads, classes, done, distance))
             for c in classes:
                 names = opts["classes"][c.name]["skims"]
+                if not names:
+                    continue
+                assert w is not None
                 sums = {m: done.time if m == "time" else links.column(m, f"{c.name} skims") for m in names}
                 for measure, m in skim(roads, c, done.time, sums).items():
                     w.add(names[measure], period, m)
@@ -212,6 +242,7 @@ def assign_roads(step: StepContext) -> None:
                 for name, found in skims:
                     for measure, names in transit["classes"][name]["skims"].items():  # written as each is found
                         m = found[measure] * (1.0 if measure == "boardings" else float(transit["per_minute"]))
+                        assert w is not None
                         for skim_name in skim_names(names):
                             w.add(skim_name, period, m)
     if demand is None:
@@ -219,7 +250,7 @@ def assign_roads(step: StepContext) -> None:
     out = pl.concat(flows)
     out.write_parquet(step.outputs / "links.parquet")
     if step.loop:
-        step.keep(_Last(links.table, demand, results))
+        step.keep(_Last(links.table, links.given, demand, results))
         step.report(
             gap=max(r.gap for r in results.values()),
             assignment_iterations=max(r.iterations for r in results.values()),
@@ -228,14 +259,23 @@ def assign_roads(step: StepContext) -> None:
 
 
 def _demand(step: StepContext, opts: dict, where: str) -> OdMatrices:
-    """The matrices the step loads, which have every class of the settings and no period the settings leave out."""
+    """The matrices the step loads, which have every class of the settings but those of a file's trips alone, and no period the
+    settings leave out."""
     name = opts["matrices"]
     demand = step.matrices(name)
     summed = step.declarations.matrix_classes(name)
     assert summed is not None  # step.matrices found what the step sums
-    strange = sorted(set(opts["classes"]) - set(summed))
+    # as od_matrices reads the same classes: one with trips: alone, or with modes: [], takes none of the run's trips
+    of_run = {
+        k: c
+        for k, c in opts["classes"].items()
+        if not c["trips"] or c.get("modes") != [] and (c["skims"] or {"modes", "where", "from"} & set(c))
+    }
+    strange = sorted(set(of_run) - set(summed))
     if strange:
-        raise DataError(f"{where}: od_matrices.{name} has no classes {strange}; it has {sorted(summed)}")
+        more = "; a class with trips: that takes none of the run's trips says modes: []"
+        more = more if any(of_run[k]["trips"] for k in strange) else ""
+        raise DataError(f"{where}: od_matrices.{name} has no classes {strange}; it has {sorted(summed)}{more}")
     strange = sorted({p for c, p in demand.keys() if c in opts["classes"]} - set(opts["periods"]))
     if strange:
         raise DataError(f"{where}: the matrices hold trips in periods {strange}, which periods: does not list")
@@ -245,13 +285,14 @@ def _demand(step: StepContext, opts: dict, where: str) -> OdMatrices:
 def _flows(
     links: pl.DataFrame, period: str, roads: Roads, classes: list[RoadClass], done: Loaded, distance: np.ndarray | None
 ) -> pl.DataFrame:
-    """The links' times and volumes in the period, as links.parquet holds them."""
-    volume = sum((c.pce * done.volumes[c.name] for c in classes), np.zeros(links.height))
+    """The links' times and volumes (vehicles) in the period, as links.parquet holds them."""
+    empty = np.zeros(links.height)
+    room = sum((c.pce * done.volumes[c.name] for c in classes), empty)
     return links.select("link_id", "from_node", "to_node").with_columns(
         pl.lit(period).alias("period"),
         pl.Series("time", done.time),
-        pl.Series("volume", volume),
-        pl.Series("volume_to_capacity", volume / roads.capacity),
+        pl.Series("volume", sum(done.volumes.values(), empty)),
+        pl.Series("volume_to_capacity", room / roads.capacity),
         *([pl.Series("distance", distance)] if distance is not None else []),
         *(pl.Series(f"volume_{k}", v) for k, v in done.volumes.items()),
     )
@@ -276,20 +317,27 @@ def check(where: str, opts: dict) -> dict:
         if not isinstance(opts[key], dict) or not opts[key]:
             raise SpecError(f"{where}: {key}: is a mapping with at least one entry")
     written: set[str] = set()
+    classes = {}
     for name, c in opts["classes"].items():
-        if not isinstance(c, dict) or not isinstance(c.get("skims"), dict) or not c["skims"]:
-            raise SpecError(f"{where}: class {name} needs skims:, such as {{time: CAR_TIME}}")
-        extra = sorted(set(c) - {"cost", "closed", "pce", "skims", "modes", "occupancy", "from", "where"})
+        if not isinstance(c, dict) or not ("trips" in c or c.get("skims")) or not isinstance(c.get("skims", {}), dict):
+            raise SpecError(f"{where}: class {name} needs skims:, such as {{time: CAR_TIME}}, or trips:")
+        extra = sorted(set(c) - {"cost", "closed", "pce", "skims", "trips", "modes", "occupancy", "from", "where"})
         if extra:
             raise SpecError(f"{where}: class {name} has unknown keys {extra}")
         if not float(c.get("pce", 1)) > 0:
             raise SpecError(
                 f"{where}: class {name}: pce: is how many cars a vehicle counts as, above 0, not {c['pce']}"
             )
-        twice = sorted(written & set(c["skims"].values()))
+        trips = c.get("trips", [])
+        trips = [trips] if isinstance(trips, str) else trips
+        if not isinstance(trips, list) or not all(isinstance(t, str) for t in trips) or ("trips" in c and not trips):
+            raise SpecError(f"{where}: class {name}: trips: names a matrix of the skims, or a list of them")
+        classes[name] = {**c, "skims": c.get("skims", {}), "trips": trips}
+        twice = sorted(written & set(classes[name]["skims"].values()))
         if twice:
             raise SpecError(f"{where}: two classes write the skims {twice}")
-        written |= set(c["skims"].values())
+        written |= set(classes[name]["skims"].values())
+    opts = {**opts, "classes": classes}
     if "transit" in opts:
         opts = {**opts, "transit": check_skims(where, opts["transit"])}
         twice = sorted(written & set(transit_skim_names(opts)))

@@ -126,6 +126,7 @@ STEPS = {
         _writes,
         "assign the road trips the loop summed to the roads and write the congested times as skims "
         "(and, with transit:, the transit skims on those roads)",
+        skims=_given_trips,
     ),
     "free_flow": ExtensionStep(
         roads.assign_roads,

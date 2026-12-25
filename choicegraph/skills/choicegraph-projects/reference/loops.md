@@ -253,6 +253,7 @@ file beside it (`classes: classes.yaml#classes` under `od_matrices:`), which the
 classes:
   car:   {modes: [drive_alone, shared_ride], occupancy: {shared_ride: 2}, pce: 1}
   truck: {from: trucks, pce: 2.5}      # summed by an od_matrices step with from: trucks
+  outside: {trips: OUTSIDE_CARS}       # not summed: the assignment reads them from a file
 ```
 
 - A class sums the rows whose mode it lists, each counting its weight divided by
@@ -261,7 +262,8 @@ classes:
   the assignment step.
 - A class with no `modes:` counts every row of its table by its `weight` column
   (or 1). A class with `from:` belongs to the `od_matrices` step that reads that
-  table.
+  table, and one with only `trips:` to the assignment, which
+  [reads them from a file](https://cg.amarin.dev/stable/extensions/aequilibrae.html#traffic-the-models-dont-make).
 - `mode:` names a model run before the step. Its choices give each row's mode: in
   a micro run, the drawn mode with the row's weight; in a fractional run, every
   mode with the row's weight times its probability.

@@ -20,6 +20,10 @@ and put the riders on the lines after the loop, as `mtc_small` does. Skimming th
 Shadow pricing is opt-in too: add `--shadow-pricing` to hold each zone's workers and pupils to its jobs and school
 places ([figures below](#with-shadow-pricing)). Without it the loop is `mtc_small`'s.
 
+Traffic that the region's households don't make is opt-in as well: add `--other-traffic` to put trucks, commercial vehicles, cars
+from outside the region, and ride hail and taxis on the roads. A run needs it to be set beside
+[traffic counts](../../docs/bay-area-counts.md) ([what it adds](#with-the-other-traffic)).
+
 `build.py` downloads and checks the data (a download that stops goes on from where it
 stopped), draws the sample, builds the road and transit network tables and writes `WORK/project`: a project
 that `extends:` `examples/mtc_small` and holds only the changes below (a project.yaml, and a local.yaml with the data folders). The first run also turns the 733 MB skims
@@ -43,9 +47,23 @@ each period, about 20 s a pass. A whole run (same machine and day, without reaso
 72 s, 22 s to skim the empty roads' lines before them and 16 s to put the riders on the lines after them, with a peak of
 1.8 GB. With AequilibraE a pass of that run took about 7 minutes.
 
-Nothing bigger than 50,000 households was run with the loop: with `--households all` (2.8 million) the memory grows
-with the population, so that run belongs on a machine with much more than 16 GB. [docs/mtc-loop.md](../../docs/mtc-loop.md)
-walks through this run with its output, and `docs/capture_mtc_loop.py WORK OUT_DIR` captures it again.
+[docs/mtc-loop.md](../../docs/mtc-loop.md) walks through this run with its output, and `docs/capture_mtc_loop.py WORK OUT_DIR`
+captures it again.
+
+### The whole region
+
+`--households all` (2,875,192 households, every trip counted once) fits a machine with 16 GB when the run works in blocks
+(`choicegraph run WORK/project --workers 4 --blocks 12`):
+
+| | households' cars only | `--other-traffic --transit --shadow-pricing` |
+| --- | --- | --- |
+| run time | 76 minutes | 3 h 49 min |
+| a pass | 19 minutes of models and 3.4 of road assignment | 20 minutes of models and 15 of road and transit skims |
+| passes | three: 0.8% of the car trips moved after the third | six: 0.9% after the sixth |
+| memory | peak 6.5 GB by the run's own count | 6.6 GB |
+
+Both ran on a cloud machine with 4 cores and 16 GB on 2026-12-25, in 12 blocks, 4 at once, and some of the time beside other work. The
+second is the run that [the docs set beside the traffic counts](../../docs/bay-area-counts.md).
 
 ## With shadow pricing
 
@@ -71,6 +89,28 @@ costs the convergence: 4 to 6% of the car trips still moved after every pass fro
 of 1%. `simulation` also closes zones as they fill, and the zones left open on a sample take the rest, here up to 9 times
 their share, with 18% more vehicle hours on the roads than without prices.
 
+## With the other traffic
+
+The models make the trips of the region's households, and their cars drive about 112 million miles a weekday. `--other-traffic` adds
+the rest, by zone pair and period (`benchmarks/aequilibrae/other_traffic.py`), following MTC's Travel Model One:
+
+| | vehicles a day | million miles a day |
+| --- | --- | --- |
+| commercial vehicles and trucks inside the region: MTC's rates per job and household | 1,600,000 | 22.7 |
+| cars and trucks through the region's 21 gateways: MTC's totals of 2015 | 615,000 | 24.2 |
+| ride hail and taxis: the models' own trips, 1.55 passengers a ride | as the models choose | about 4.7 |
+
+On the settled roads of the whole region all the vehicles together drive 160 million miles a weekday.
+
+`build.py` writes the first two rows to `WORK/data/other_traffic.omx`, a small file laid over the big skim file (`skims:` is a list),
+and gives the road assignment `all_traffic.yaml`, whose classes name its matrices (`trips:`). It is off by default, so that
+[the walkthrough](../../docs/mtc-loop.md) keeps the figures it was captured with. Three things to know:
+
+- Numbers that MTC keeps on a file share that isn't public have stand-ins, each marked `NOT MTC'S` in the script: how fast truck trips
+  fall with time, where the gateways' cars go, and how many people are in them.
+- The roads are much fuller, so the assignment takes several times as many iterations.
+- Left out: air passengers' trips to the airports, and the empty miles of ride hail between two rides.
+
 ## What differs from mtc_small
 
 `build.py` writes a project that extends `examples/mtc_small` and changes only these (so the models, the loop and
@@ -81,12 +121,13 @@ anything done to them there carry over; `choicegraph lint WORK/project` lists th
 | `local.yaml` | `inputs_dir:` and `skims_dir:` name the folders of the data and of the skim store in `WORK` |
 | `project.yaml` | `inputs:` names the three network files in `WORK` (mtc_small's are in `inputs/network/`); `save:` keeps the reasons of one sampled household (`--explain` picks it; household 72220 is the 25-zone example's) |
 | `project.yaml` | `steps:`: the road and transit assignments' `scale:` is every household of the region over the sample (2.87 million over 50,000 is 57.5, no invented traffic); without `--transit`, the road assignments' `transit:` and the `transit` stage are left out |
+| `project.yaml` and `packages/aequilibrae` | with `--other-traffic` only: `skims:` lists `other_traffic.omx` after the skims, and the road trips and the assignment take their classes from `all_traffic.yaml` |
 | `project.yaml` | with `--shadow-pricing` only: `steps:` gives the two location models the method |
 | `project.yaml` | `run:` is the loop example's, with the loop's `max_iterations` set to `--passes` (and, without `--transit`, no `aequilibrae.transit`) |
 
 The 25-zone example scales its traffic by 120 to fill its roads. Here the sample stands for
 the whole region, so nothing is invented. Trucks, commercial vehicles and trips from outside
-the region are still missing (`benchmarks/aequilibrae/README.md`).
+the region are missing unless you ask for them ([With the other traffic](#with-the-other-traffic)).
 
 The location models run without shadow pricing, as in mtc_small, unless you ask for it
 ([With shadow pricing](#with-shadow-pricing)).

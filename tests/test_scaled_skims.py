@@ -177,13 +177,30 @@ def test_times_goes_with_the_store_it_stands_beside(city):
     text = (city / "project.yaml").read_text()
     (city / "project.yaml").write_text(text.replace("skims: skims", "skims: {store: skims, times: {dist: 4}}"))
     read = lambda name: ProjectDecl.load(city, scenario=name)
-    found = {n: (read(n).skims[0], read(n).scaling and read(n).scaling.factors) for n in (None, "alone", "own", "both")}
+    found = {
+        n: (read(n).skims[0][0], read(n).scaling and read(n).scaling.factors) for n in (None, "alone", "own", "both")
+    }
     assert found == {
         None: ("skims", {"dist": 4.0}),
         "alone": ("skims", {"dist": 2.0}),
         "own": ("other", None),
         "both": ("other", {"dist": 3.0}),
     }
+
+
+def test_times_in_a_list_is_for_the_skims_of_every_store(city, cells):
+    matrices, zones = cells
+    with SkimStoreWriter(city / "inputs" / "few", zones) as w:
+        w.add("bus_fare", "AM", matrices["bus_fare", "AM"] * 2)
+        w.add("trucks", "AM", matrices["dist", "AM"])
+    scenario(city, "listed", ["skims", "few", {"times": {"bus_fare|trucks": 3, "train_fare": 0.5}}])
+    skims = choices(city, "listed").world.current_skims()
+    for name, factor in {"bus_fare": 6, "trucks": 3, "train_fare": 0.5}.items():
+        plain = matrices["dist" if name == "trucks" else name, "AM"]
+        assert np.allclose(np.asarray(skims.matrix(name, "AM")), factor * plain)
+    scenario(city, "typo", ["skims", "few", {"times": {"bus_fear": 3}}])
+    with pytest.raises(SpecError, match="'bus_fear' fits no skim"):
+        choices(city, "typo").world.current_skims()
 
 
 # ------------------------------------------------------------------ what is refused
@@ -195,6 +212,7 @@ def test_times_goes_with_the_store_it_stands_beside(city):
         ({"times": {"dist": True}}, "a number of 0 or more, not True"),
         ({"times": {"dist": float("inf")}}, "a number of 0 or more, not inf"),
         ({"times": 2}, "times: maps skim names to a number"),
+        (["skims", {"store": "few", "times": {"dist": 2}}], "in a list, times: is one entry of its own"),
         ({"times": {"dist": 2}, "tims": {}}, r"unknown keys \['tims'\]; allowed: store, omx, small_zones, times"),
     ],
 )
@@ -250,7 +268,7 @@ def test_a_loop_starts_from_the_base_road_times_with_scaled_skims(loop, capsys):
     assert "starts from the final road times of runs/base" in capsys.readouterr().out
     assert json.loads((loop / "runs" / "dear" / "run.json").read_text())["warm_start"]["base"] == "runs/base"
     skims = choicegraph.load(loop / "runs" / "dear").world.current_skims()
-    assert isinstance(skims, SkimStack) and skims.base._times.keys() == {"bus_fare", "train_fare", "ferry_fare"}
+    assert isinstance(skims, SkimStack) and skims.layers[-1]._times.keys() == {"bus_fare", "train_fare", "ferry_fare"}
 
 
 @pytest.mark.slow
