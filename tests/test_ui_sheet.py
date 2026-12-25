@@ -2,6 +2,8 @@
 the plain words for them."""
 
 import ast
+import csv
+import math
 import re
 from pathlib import Path
 
@@ -10,7 +12,7 @@ import pytest
 from choicegraph._yaml import load_yaml
 from choicegraph.extensions import activitysim
 from choicegraph.ui.effects import effect_of
-from choicegraph.ui.hours import by_hour_of, hours_of, lane, shape_of
+from choicegraph.ui.hours import by_hour_of, hours_of, lane, reads_of, shape_of
 from choicegraph.ui.words import Words, plain_name, words_for
 from choicegraph.ui.workspace import Workspace
 
@@ -90,6 +92,43 @@ def test_a_term_of_a_schedule_is_tied_to_the_hours_it_holds_for(term, by, who, f
 @pytest.mark.parametrize("term", ["p.a * chooser.y", "p.a * (alt.start > 5) * (alt.end < 8)", "p.a * code.window(alt)"])
 def test_a_term_that_reads_no_hour_or_two_of_them_is_tied_to_none(term):
     assert lane(term, HOURS, {}) is None
+
+
+LATE = {
+    "late": "where(chooser.kind == 'shop', 6, where(chooser.kind == 'meal', 7, 99))",
+    "is_meal": "chooser.kind == 'meal'",
+    "code": "where(chooser.group == 2, 6, 8)",
+}
+
+
+@pytest.mark.parametrize(
+    ("term", "given", "who", "first", "factors"),
+    [
+        ("p.a[kind] * (alt.start >= late)", "shop", "", 6, []),
+        ("p.a[kind] * (alt.start >= late)", "meal", "", 7, []),
+        ("p.a[kind] * max(late - alt.start, 0) ** 2", "meal", "", None, [4, 1, 0, 0]),
+        ("p.a * (is_meal and chooser.old) * (alt.start == 5)", "meal", "chooser.old", 5, []),
+        ("p.a * where(chooser.kind == 'meal', alt.start, 0)", "meal", "", None, [5, 6, 7, 8]),
+        ("p.a * (not is_meal or alt.start > 6)", "meal", "", 7, []),
+        ("p.a * (alt.start == code)", 2, "", 6, []),  # a code is a number in the spec and text in the CSV
+    ],
+)
+def test_the_hours_of_a_term_may_differ_by_the_picked_key(term, given, who, first, factors):
+    before = lane(term, HOURS, LATE)  # nothing is picked
+    assert before is None or "chooser.kind" in before.who
+    got = lane(term, HOURS, LATE, {"chooser.kind": given, "chooser.group": given})
+    assert (got.by, got.who, got.first, got.factors) == ("start", who, first, factors) and not got.nothing
+
+
+@pytest.mark.parametrize("term", ["p.a * is_meal * (alt.start == 5)", "p.a[kind] * (alt.start > late + 2)"])
+def test_a_term_may_do_nothing_for_the_picked_key(term):
+    got = lane(term, HOURS, LATE, {"chooser.kind": "shop"})
+    assert got is not None and got.nothing
+
+
+def test_the_names_a_term_reads_are_those_behind_its_attributes_and_not_its_keys():
+    assert reads_of("p.a[chooser.kind] * (alt.start >= early)", {"early": "chooser.cars"}) >= {"chooser.cars"}
+    assert "chooser.kind" not in reads_of("p.a[chooser.kind] * (alt.start >= early)", {"early": "chooser.cars"})
 
 
 def test_plain_names_come_from_the_words_and_else_from_the_name_itself():
@@ -283,6 +322,104 @@ def test_every_value_of_a_key_has_a_word_or_none_has(tmp_path, starter):
         if step == "activitysim.mandatory_tour_scheduling_work" and starter == "sandag":
             each = [r for p in sheet["hours"]["parts"] for r in p["rows"] if r["common"] and r["each"]]
             assert len(each) == 5 and sheet["hours"]["common"] == "everyone"  # the bars count these too
+
+
+def utility_by_hand(folder: Path, step: str, kind: str, hours: list[tuple[int, int]]) -> list[float]:
+    """What the terms that hold for every tour of a kind add up to for each (start, end), from the spec and the CSV."""
+
+    class Row(dict):
+        __getattr__ = dict.__getitem__
+
+    spec = load_yaml((folder / f"{step}.yaml").read_text(encoding="utf-8"))
+    with open(folder / f"{step}.csv", encoding="utf-8", newline="") as f:
+        numbers = {(r["name"], r["index"]): r["value"] for r in csv.DictReader(f) if r["value"].strip()}
+    terms = []
+    for text in spec["utilities"]:
+        name, factor = re.fullmatch(r"p\.(\w+)(?:\[tour_type\])? \* (.+)", text).groups()
+        if not re.search(r"chooser\.(?!tour_type\b)|person\.|logsum\.|free_time", factor):
+            number = next(numbers.get((name, k)) for k in (kind, "*", "") if (name, k) in numbers)
+            terms.append((float(number), factor))
+    total = []
+    for start, end in hours:
+        known = {"alt": Row(start=start, end=end, duration=end - start), "chooser": Row(tour_type=kind)}
+        known |= {"where": lambda c, a, b: a if c else b, "max": max, "min": min, "sqrt": math.sqrt}
+        for name, text in spec["attributes"].items():
+            if name != "free_time":
+                known[name] = eval(str(text), known)  # noqa: S307 - the starter's own spec
+        total.append(sum(x * eval(factor, known) for x, factor in terms))  # noqa: S307 - the same
+    return total
+
+
+@pytest.mark.slow  # reads the whole SANDAG starter
+@pytest.mark.parametrize("step", ["joint_tour_scheduling", "non_mandatory_tour_scheduling"])
+def test_the_bars_of_a_sandag_schedule_count_every_term_that_holds_for_the_picked_tour_type(tmp_path, step):
+    (tmp_path / "project.yaml").write_text("name: kid\nextends: activitysim/sandag\n")
+    model = Workspace(tmp_path).step(f"activitysim.{step}")["model"]
+    sheet = model["sheet"]
+    hours, options = sheet["hours"], [o["id"] for o in sheet["picks"][0]["options"]]
+    assert hours["picks"] == [0] and len(hours["by_pick"]) == len(options)
+    folder = Path(activitysim.__file__).parent / "projects" / "sandag" / "packages" / "activitysim" / "models"
+    for kind in ("shopping", "othdiscr", "eatout"):
+        pick = str(options.index(kind))
+        table = hours["by_pick"][pick]
+        adds = {by: dict.fromkeys(range(-1, 100), 0.0) for by in ("start", "end", "duration")}
+        for part in table["parts"]:
+            for row in (r for r in part["rows"] if r["common"]):
+                runs = [(r["term"], r["from"], [1.0] * r["count"]) for r in row["runs"]]
+                for term, first, factors in runs or [(row["terms"][0], 0, row["each"]["factors"])]:
+                    (ref,) = sheet["refs"][term]
+                    cells = ref["cells"]
+                    x = float(value(model, cells.get(pick, cells.get(""))[0]) or 0)
+                    for hour, factor in zip(part["hours"][first:], factors):
+                        adds[part["by"]][hour] += x * factor
+        got = [adds["start"][s] + adds["end"][e] + adds["duration"][e - s] for s, e in hours["pairs"]]
+        assert got == pytest.approx(utility_by_hand(folder, step, kind, hours["pairs"]), abs=1e-9)
+        # what is left over reads the logsum, the timetable or an hour of the chooser's own
+        for i in table["rest"]:
+            assert re.search(r"logsum\.|free_time|_pure_escort", model["terms"][i]["text"])
+
+
+def test_a_schedule_has_the_hours_of_each_value_of_the_key_they_differ_by(tmp_path):
+    package = tmp_path / "packages" / "p"
+    (package / "models").mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text("name: small\nrun: [p]\n")
+    (package / "package.yaml").write_text("package: p\nsteps:\n  - model: models/m.yaml\n")
+    (package / "entities.yaml").write_text(
+        "entities:\n  tours:\n    key: tour_id\n    attrs: {kind: str, miles: float}\n"
+    )
+    (package / "models" / "m.yaml").write_text(
+        "model: m\nunit: tours\nalternatives_from: tdd\nalternatives: [tdd]\nfiles: {tdd: tdd.csv}\n"
+        "coefficients: m.csv\nkeys:\n  kind: {from: chooser.kind, values: [shop, meal]}\n"
+        "attributes:\n  late: where(chooser.kind == 'shop', 6, 7)\nutilities:\n"
+        "  - p.late[kind] * (alt.start >= late)\n  - p.six[kind] * (alt.start == 6)\n"
+        "  - p.meal * (chooser.kind == 'meal' and alt.end >= late)\n  - p.free[kind] * tt.longest_free\n"
+        "  - p.lunch * (chooser.kind == 'meal' and alt.start == 5)\n"
+    )
+    (package / "models" / "m.csv").write_text("name,index,value\nlate,*,1\nsix,*,2\nmeal,,3\nfree,*,4\nlunch,,5\n")
+    (package / "models" / "tdd.csv").write_text("start,end\n5,6\n5,7\n6,7\n7,8\n")
+    hours = Workspace(tmp_path).step("p.m")["model"]["sheet"]["hours"]
+    assert hours["picks"] == [0]
+    shop, meal = hours["by_pick"]["0"], hours["by_pick"]["1"]
+
+    def runs(table):
+        return {
+            r["term"]: part["hours"][r["from"]] for part in table["parts"] for row in part["rows"] for r in row["runs"]
+        }
+
+    assert runs(shop) == {0: 6, 1: 6} and (shop["rest"], shop["off"]) == ([3], [2, 4])
+    assert runs(meal) == {0: 7, 1: 6, 2: 7, 4: 5} and (meal["rest"], meal["off"]) == ([3], [])
+    assert all(row["common"] for part in meal["parts"] for row in part["rows"])  # who is a meal is picked already
+    assert hours["parts"] == shop["parts"]
+
+
+@pytest.mark.parametrize(("starter", "name"), [("mtc", "Travel time and cost"), ("sandag", "Travel time")])
+def test_the_travel_time_term_is_called_cost_only_where_the_cost_is_in_it(starter, name):
+    folder = Path(activitysim.__file__).parent
+    package = folder / "projects" / starter / "packages" / "activitysim"
+    assert words_for([package, folder]).terms["coef_ivt"] == name
+    spec = load_yaml((package / "models" / "tour_mode_choice.yaml").read_text(encoding="utf-8"))
+    ivt = [a["ivt"] for a in spec["attributes"].values() if isinstance(a, dict) and "ivt" in a]
+    assert any("cost" in str(t).lower() for t in ivt) == (starter == "mtc")
 
 
 # A coefficient that several terms read has one label for all of them: read every one of its terms before adding it

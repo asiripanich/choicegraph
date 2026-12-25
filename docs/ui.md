@@ -48,7 +48,9 @@ What the columns are depends on the model:
 
 In a schedule, a term such as *for each hour before 9* has one number, and each hour is coloured by what the term adds
 there: point at an hour for the sum. The bars show how likely each hour would be if only the terms that hold for everyone counted.
-They leave out the terms of some travellers only, and those that no single hour decides, such as travel time.
+They leave out the terms of some travellers only, those that multiply an amount, such as a number of trips, and those that
+no single hour decides, such as travel time. Where the hours of a term differ by a key, such as the tour type, the table and the
+bars are those of the value you pick, and the terms that are always 0 for it stand at the end.
 
 ### Match by
 
@@ -110,10 +112,10 @@ Nothing in a run reads these words.
 ![Four numbers changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo](ui-edit.png)
 
 - **Change a number**: click it, type, and press Enter to go to the one below. Leave it empty for a blank cell, or press
-  Esc to leave it as it was. When the file got another number while you typed, yours is not written and the app says so.
+  Esc to leave it as it was. You can type over a number that is still being saved: the last one you typed is kept. When the file got another number while you typed, yours is not written and the app says so.
 - **Add a term**, or **Edit**, **Copy** or **Delete** an open one. While you type, the coefficients and columns that fit show under the
   box, and brackets are checked. A term that names a coefficient without a number has **Add it**: **Save** then writes its
-  rows too, at 0 for each option, and **Cancel** writes nothing. The app asks before a click elsewhere loses a term you are writing.
+  rows too, at 0 for each option, and **Cancel** writes nothing. The app asks before a click elsewhere, also in the **⋯** menu, loses a term you are writing.
 - A number that several terms or models use says so, because an edit changes them all.
 
 The bar at the bottom counts what the project changes, and so does the badge of each step. **Show changes** lists each one,
@@ -202,7 +204,7 @@ failed in. On the right are the project's saved runs, as `choicegraph list` list
 
 The **Results** tab opens a saved run, `base` until you click another in the list: its summaries as tables, its time per
 step, and which steps an edit made since would recompute (what [`choicegraph status`](cli.md) says), each a link to the
-step. A run that failed or was stopped opens too, with the message and the steps it got through.
+step. A run that failed or was stopped opens too, with the message and the steps it got through. One that is still going has the steps so far, and its summaries once it has ended.
 
 To see two runs side by side, pick the **Base run** and the one to **Compare with** it, or press **Compare with base** on
 an open run. This is `choicegraph compare RUN --base BASE`: what moved most first, the

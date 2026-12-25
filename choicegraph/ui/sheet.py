@@ -36,7 +36,7 @@ from ..engine import ANY, _covers, _wildness, index_patterns
 from ..spec import SpecError
 from .effects import Effect, effect_of, is_coefficient, untouched
 from .files import plain, read
-from .hours import BY, by_hour_of, hours_of, lane, shape_of
+from .hours import BY, Lane, Value, by_hour_of, hours_of, lane, reads_of, shape_of
 from .model import ModelView, Term
 from .parts import ATTRIBUTES, PREPARE, sets_of
 from .words import Words, plain_name
@@ -304,7 +304,7 @@ def lay_out(
     keys = _keys_of(every, cells, words, step, raw)
     alternatives = _alternatives(view, every)
     pairs = _pairs(raw, find)
-    hours = None if pairs is None or alternatives else _hours(view, refs, pairs, words, model, names)
+    hours = None if pairs is None or alternatives else _hours(view, refs, pairs, words, keys, names)
     out: dict = {"groups": []}
     down: _Key | None = None  # the key that is the columns
     if hours is not None:
@@ -479,18 +479,60 @@ def _pairs(raw: dict, find: Callable[[str], Path | None]) -> list[tuple[int, int
 
 
 def _hours(
-    view: ModelView, refs: list[list[Ref]], pairs: list[tuple[int, int]], words: Words, model: str, names: "Names"
+    view: ModelView, refs: list[list[Ref]], pairs: list[tuple[int, int]], words: Words, keys: list[_Key], names: "Names"
 ) -> dict | None:
-    """The parts of a schedule's table, or None when no term is tied to an hour."""
+    """The parts of a schedule's table, or None when no term is tied to an hour. The hours of some terms may differ by
+    the picked keys (`late_start` of a shopping tour): `by_pick` has the parts for each choice of the keys in `picks`,
+    by the places of the options joined with a comma, as the cells of a coefficient have (_ref_json)."""
     hours = hours_of(pairs)
     attributes = {p.name: p.text for p in view.parts if p.section == ATTRIBUTES and not p.under}
-    lanes = [lane(t.text, hours, attributes) if len(some) == 1 else None for t, some in zip(view.terms, refs)]
-    if not any(lanes):
+    texts = [t.text if len(some) == 1 else None for t, some in zip(view.terms, refs)]
+    known: dict[str, bool] = {}  # an amount -> whether it is only a yes or no
+
+    def tied(text: str, given: dict[str, Value] | None = None) -> Lane | None:
+        la = lane(text, hours, attributes, given)
+        for a in la.amounts if la is not None else ():
+            if a not in known:
+                known[a] = names.yes_no(ast.parse(a, mode="eval").body)
+        return None if la is None else replace(la, amounts=[a for a in la.amounts if not known[a]])
+
+    reads = [set() if text is None else reads_of(text, attributes) for text in texts]
+    lanes = [None if text is None else tied(text) for text in texts]
+    columns = [_columns_of(k, view.raw) for k in keys]
+    picks = [i for i, mine in enumerate(columns) if any(mine & asked for asked in reads)]
+    by_pick = {}
+    for some in itertools.product(*(range(len(keys[i].values)) for i in picks)):
+        values = [(i, keys[i].values[o]) for i, o in zip(picks, some)]
+        given = {c: _constant(v) for i, v in values if v != ANY for c in columns[i]}
+        mine = [tied(t, given) if t and given.keys() & asked else la for t, asked, la in zip(texts, reads, lanes)]
+        by_pick[",".join(map(str, some))] = _hour_parts(view, mine, hours, attributes, words)
+    if not any(table["parts"] for table in by_pick.values()):
         return None
+    first = next(iter(by_pick.values()))
     clock = hours["start"][-1] <= 24
-    for la in lanes:
-        if la is not None:
-            la.amounts = [a for a in la.amounts if not names.yes_no(ast.parse(a, mode="eval").body)]
+    return {"clock": clock, "pairs": pairs, **first, "picks": picks, "by_pick": by_pick if picks else {}}
+
+
+def _columns_of(key: _Key, raw: dict) -> set[str]:
+    """The columns of the chooser whose value a key is: `tour_type: {from: chooser.tour_type}`."""
+    keys = raw.get("keys") if isinstance(raw.get("keys"), dict) else {}
+    assert isinstance(keys, dict)
+    said = [keys.get(name, name) for name in key.names]
+    return {str(s.get("from") if isinstance(s, dict) else s).strip() for s in said}
+
+
+def _constant(value: str) -> Value:
+    """A key's value, text in the CSV, as a spec writes it."""
+    if value in ("True", "False"):
+        return value == "True"
+    return int(value) if re.fullmatch(r"-?\d+", value) else value
+
+
+def _hour_parts(
+    view: ModelView, lanes: list[Lane | None], hours: dict[str, list[int]], attributes: dict[str, str], words: Words
+) -> dict:
+    """The rows of leaving, getting back and the time away. rest: the terms no single hour decides; off: those that are
+    0 for the picked values; common: whom the terms that the chances are worked out from hold for."""
     # the terms that hold for everyone, or for most (every tour but escorting), whose numbers give the chances
     most = Counter(la.who for la in lanes if la is not None and la.first is not None and not la.amounts).most_common(1)
     common = {"", most[0][0]} if most else {""}
@@ -498,7 +540,7 @@ def _hours(
     for by in BY:
         rows: list[dict] = []
         for i, la in enumerate(lanes):
-            if la is None or la.by != by:
+            if la is None or la.by != by or la.nothing:
                 continue
             if la.factors:
                 text = by_hour_of(view.terms[i].text, attributes)
@@ -526,9 +568,10 @@ def _hours(
         if rows:
             parts.append({"by": by, "hours": hours[by], "rows": rows})
     rest = [i for i, la in enumerate(lanes) if la is None]
+    off = [i for i, la in enumerate(lanes) if la is not None and la.nothing]
     held = most[0][0] if most else ""
     said = words.who.get(held, held).lower() if held else "everyone"
-    return {"clock": clock, "pairs": pairs, "parts": parts, "rest": rest, "common": said}
+    return {"parts": parts, "rest": rest, "off": off, "common": said}
 
 
 def _free(runs: list[dict], run: dict) -> bool:
