@@ -9,7 +9,9 @@ parameters:
   - {name: 'work, walk', rows: {tour_mode_choice: "ASC_*[work/WALK]"}, group: name}
   - {name: 'work, bike', rows: {tour_mode_choice: "ASC_*[work/BIKE]"}}
   - {name: 'work, shared ride 2', rows: {tour_mode_choice: "ASC_auto_*[work/SHARED2*]"}, group: name}
-  - {name: 'work, shared ride 3', rows: {tour_mode_choice: "ASC_*[work/SHARED3*]"}, group: name}
+  # commuters without a car are left out: none of the survey's 206 shares a ride with two others, so each fit would push the
+  # constant to its limit. It stays where the first fit left it, 5 below ActivitySim's
+  - {name: 'work, shared ride 3', rows: {tour_mode_choice: "ASC_auto_*[work/SHARED3*]"}, group: name}
   - {name: 'work, walk to transit', rows: {tour_mode_choice: "ASC_*[work/WALK_*]"}, group: name}
   - {name: 'work, drive to transit', rows: {tour_mode_choice: "ASC_auto_*[work/DRIVE_*]"}, group: name}
   - {name: 'work, ride hail', rows: {tour_mode_choice: "ASC_*[work/TAXI|TNC_*]"}, group: name}

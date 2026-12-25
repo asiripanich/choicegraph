@@ -136,6 +136,9 @@ uv run choicegraph calibrate modes WORK/project --accept
 | `summaries.yaml` | the run counted by those groups |
 | `calibrations/` | `places` and `modes`: which constants move, and to fit which targets |
 
+With `--shadow-pricing` a school of a fitted project takes up to a fifth more pupils than it has places, and need not be full (`balance:
+ceiling`): filling every school exactly and the survey's short ways to school do not go together.
+
 `build.py` also adds five terms to work place location, one for each part of the region that a job is in, and names a second flow,
 `demand`, of the models without the loop, because [a model in a loop can't be fitted](../../docs/calibration.md). `targets.py` downloads
 the targets from MTC's repository, which states no licence, so they are not in this one.

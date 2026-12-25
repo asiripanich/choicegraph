@@ -2,7 +2,7 @@
 
 **Can the models be brought in line with the region they run on?** The example's constants come with ActivitySim. In the Bay Area
 they make twice as many transit trips as the surveys found, and six times as many by taxi and ride hail. `choicegraph calibrate` moved
-142 numbers until the models met [the 182 targets](bay-area-targets.md) that the Metropolitan Transportation Commission (MTC) fitted its
+141 numbers until the models met [the 182 targets](bay-area-targets.md) that the Metropolitan Transportation Commission (MTC) fitted its
 own model to for 2015.
 
 **The fitted models meet all 182 targets, and as shipped they met 59.** The traffic counts, which nothing was fitted to, are closer too:
@@ -83,6 +83,10 @@ They came much closer, but two things are not right yet:
 - **Three constants of ride hail.** Most of its extra trips were made by people who had driven somewhere and then took a taxi on the way.
   ActivitySim's example has two constants at 0 there that MTC later set to -7. A third one, for families, is at -7, but one line
   of the example applies it to the wrong trips. The fit starts from all three put right.
+- **Room at the schools.** At first the [shadow prices](models/shadow-pricing.md) had to fill every school exactly. That does not go
+  together with the short ways to school that the survey found: the prices of schools far from where pupils live grew without end, and the
+  whole region did not settle. Now a school takes up to a fifth more pupils than it has places, and it need not be full. That leaves
+  little to fit: a mile to school weighs 0.05 more than in ActivitySim's constants, where it was 0.33 with every school full.
 - **Pupils with a parent.** A parent takes 70% of the pupils to school in the model, and an escorted child gets the parent's way to travel, BART
   or a taxi too. No constant of the pupils can change that, so the fit pushed them to their limits. Such a pupil now counts as in the car,
   as the survey has it, unless the two walk or cycle.

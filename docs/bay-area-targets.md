@@ -31,7 +31,7 @@ Every target needs something that can move it. `calibrate` adds a number to some
 | --- | ---: | --- | --- |
 | where people work | 20 | pair of different places | 25 commutes |
 | where they study | 2 | mile, for a pupil and for a student | 2 distances |
-| the way to travel on a tour | 75 | purpose and way, some by cars too | 93 shares |
+| the way to travel on a tour | 74 | purpose and way, some by cars too | 93 shares |
 | | 16 | purpose and kind of transit | 20 shares |
 | the way to travel on each trip | 29 | purpose, and way of the tour and the trip | 42 shares |
 

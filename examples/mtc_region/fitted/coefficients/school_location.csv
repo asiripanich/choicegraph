@@ -1,10 +1,10 @@
 # Found by `choicegraph calibrate places` for MTC's targets of 2015 (README.md)
 name,index,value
-dist_2_5,1,-0.902084
-dist_2_5,2,-0.902084
-dist_5_15,1,-0.535184
-dist_5_15,2,-0.525084
-dist_15_up,1,-0.378084
-dist_15_up,2,-0.520284
-dist_2_5,3,-0.16017
-dist_5_15,3,-0.08967
+dist_2_5,1,-0.618211
+dist_2_5,2,-0.618211
+dist_5_15,1,-0.251311
+dist_5_15,2,-0.241211
+dist_15_up,1,-0.094211
+dist_15_up,2,-0.236411
+dist_2_5,3,-0.120237
+dist_5_15,3,-0.049737
