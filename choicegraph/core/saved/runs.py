@@ -449,10 +449,10 @@ class Replaced:
         self.folder, self.kept, self.note, self.finished = folder, kept, note, finished
 
     def delete(self) -> None:
-        shutil.rmtree(self.kept)
+        clear(self.kept)
 
     def put_back(self) -> None:
-        shutil.rmtree(self.folder, ignore_errors=True)
+        clear(self.folder)
         self.kept.rename(self.folder)
 
     def after_a_failure(self) -> str:
@@ -479,10 +479,10 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> Replaced |
     if before is not None and _finished(before) and not finished:
         # the last run of this name failed or was stopped: the finished one before it stays the one kept
         finished = True
-        shutil.rmtree(folder)
+        clear(folder)
     else:
         if before is not None:
-            shutil.rmtree(kept)
+            clear(kept)
         folder.rename(kept)
     when = (meta.get("started") or "")[:16].replace("T", " ")
     state = meta.get("status") or "unfinished"
@@ -498,6 +498,20 @@ def prepare_each(folders: list[Path]) -> list[Replaced | None]:
         if _replaceable(folder, ()) is not None:
             _replaceable(_beside(folder), ())
     return [prepare(folder) for folder in folders]
+
+
+def clear(folder: Path) -> None:
+    """Delete a run's folder, if it is there. What makes it a run goes last, and no longer says it is finished: when
+    this is cut short, a later run may still replace what is left, and nobody takes it for a whole run."""
+    if not folder.exists():
+        return
+    markers = [folder / m for m in MARKERS if (folder / m).exists()]
+    for marker in markers:
+        marker.write_text(json.dumps({"status": "deleted"}))
+    for path in list(folder.iterdir()):
+        if path not in markers:
+            shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink()
+    shutil.rmtree(folder)
 
 
 def _beside(folder: Path) -> Path:

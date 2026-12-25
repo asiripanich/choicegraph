@@ -1,7 +1,8 @@
 """The test city: tests/data/city, one year of travel, land use and housing on synthetic data."""
 
+import os
 import shutil
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import yaml
@@ -24,6 +25,18 @@ def chunk_counts(monkeypatch) -> list[int]:
 
     monkeypatch.setattr(ChoiceResult, "joined", counting)
     return seen
+
+
+def dies_after(name: str) -> Callable[..., None]:
+    """An os.unlink for a process that is killed when it has deleted a file called `name`."""
+    unlink = os.unlink
+
+    def dies(path, **at) -> None:
+        unlink(path, **at)
+        if Path(path).name == name:
+            raise KeyboardInterrupt
+
+    return dies
 
 
 def copy_city(dest: Path, *packages: str) -> Path:

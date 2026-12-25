@@ -1047,7 +1047,7 @@ class Project:
             runs.Record.start(into, runs.project_of(folder), into.name, None, git=False)
             project = cls._resume(folder, into)
         except BaseException:
-            shutil.rmtree(into, ignore_errors=True)
+            runs.clear(into)
             if replaced is not None:
                 replaced.put_back()
             raise

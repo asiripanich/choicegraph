@@ -24,6 +24,7 @@ project.yaml:   save: {checkpoints: all}          # or none, or [tour_mode, trav
 
 from __future__ import annotations
 
+import contextlib
 import filecmp
 import json
 import shutil
@@ -157,7 +158,8 @@ class Writer:
         self.made = [*(self.made if self.spec.keep == "all" else ()), folder]
         for old in _folders(self.root):
             if old not in self.made:
-                shutil.rmtree(old, ignore_errors=True)  # what newer folders share is theirs too (hard links)
+                with contextlib.suppress(OSError):  # a file in use must not stop the run
+                    runs.clear(old)  # what newer folders share is theirs too (hard links)
         return folder
 
 

@@ -1,6 +1,7 @@
 """Checkpoints written as a run goes: choicegraph run --checkpoint, and resuming from any of them."""
 
 import json
+import os
 
 import pytest
 
@@ -10,7 +11,7 @@ from choicegraph.core.project import Project
 from choicegraph.core.saved.checkpoints import checkpoints_of, find
 from choicegraph.core.settings.save import Checkpoint, parse_checkpoints
 from choicegraph.errors import SpecError
-from citydata import add_step, assert_same, copy_city
+from citydata import add_step, assert_same, copy_city, dies_after
 
 
 def folders(root):
@@ -127,6 +128,17 @@ def test_the_checkpoints_of_a_run_replace_those_of_the_run_before_it(city, tmp_p
     assert only.name == "001_travel_tour_mode" and resumed.options["households"] == 20
     with pytest.raises(SpecError, match="ck holds the checkpoint that this run carries on from"):
         resumed.checkpoint_to(root)
+
+
+def test_a_checkpoint_that_was_half_deleted_does_not_stop_the_next_run(city, tmp_path, monkeypatch):
+    root, steps = tmp_path / "ck", ["001_travel_make_tours", "002_travel_tour_mode"]
+    with monkeypatch.context() as killed:
+        killed.setattr(os, "unlink", dies_after("run.json"))
+        with pytest.raises(KeyboardInterrupt):  # the first goes when the second is there
+            choicegraph.open(city, options={"households": 30}).checkpoint_to(root, keep="latest").simulate()
+    assert [f.name for f in sorted(root.iterdir())] == steps
+    choicegraph.open(city, options={"households": 20}).checkpoint_to(root).simulate()
+    assert [choicegraph.resume(root / name).options["households"] for name in steps] == [20, 20]
 
 
 def test_checkpoints_asked_for_twice_in_a_run_are_all_of_that_run(city, tmp_path):

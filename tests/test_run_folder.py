@@ -9,6 +9,7 @@ import pytest
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.saved import runs
+from citydata import dies_after
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
 
@@ -85,6 +86,20 @@ def test_only_a_saved_run_is_cleared_and_not_one_still_running(city, capsys):
     (busy / "run.json").write_text(json.dumps({"status": "running", "pid": 2**22 + 12}))  # a run that died
     assert main(["run", str(city), *OPT]) == 0
     assert meta(busy)["status"] == "finished"
+
+
+@pytest.mark.parametrize("last", ["steps.csv", "run.json"])
+def test_a_run_that_was_half_deleted_does_not_stop_the_next(city, monkeypatch, last):
+    """The process is killed while it deletes the run it replaced, after `last`."""
+    base, before = city / "runs" / "base", city / "runs" / "base.before"
+    assert main(["run", str(city), *OPT]) == 0
+    with monkeypatch.context() as killed:
+        killed.setattr(os, "unlink", dies_after(last))
+        assert main(["run", str(city), *OPT]) == 130
+    assert meta(base)["status"] == "finished"
+    assert not any(before.iterdir()) or meta(before)["status"] == "deleted"  # not finished: half of its files are gone
+    assert main(["run", str(city), *OPT]) == 0
+    assert meta(base)["status"] == "finished" and not before.exists()
 
 
 def test_a_bad_name_is_refused(city, capsys):
