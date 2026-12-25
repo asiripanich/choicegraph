@@ -5,14 +5,21 @@
   </picture>
 </h1>
 
+<p align="center">
+  <a href="https://github.com/asiripanich/choicegraph/actions/workflows/tests.yml"><img src="https://github.com/asiripanich/choicegraph/actions/workflows/tests.yml/badge.svg?branch=main" alt="tests"></a>
+  <a href="https://pypi.org/project/choicegraph/"><img src="https://img.shields.io/pypi/v/choicegraph" alt="PyPI"></a>
+  <a href="https://pypi.org/project/choicegraph/"><img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+"></a>
+  <a href="https://cg.amarin.dev/stable/"><img src="https://img.shields.io/badge/docs-stable-blue" alt="docs"></a>
+</p>
+
 Choice simulation for strategic transport models, built to be faster than ActivitySim and to use
 less memory. The demand models are YAML specs and CSV coefficients, with a road assignment that
-repeats until trips settle. In the v0.1.0 benchmark it ran 100,000 MTC households 6 times faster than
-ActivitySim with sharrow (72 s against 437 s on one core) and the whole MTC region (2.9 million
-households) in 33 min on one core and 7 min on eight. On the whole region without shadow pricing it took
-6.4 min on eight cores against ActivitySim's 2 hours
+repeats until trips settle. In the v0.1.0 benchmark it ran 100,000 MTC households 6.7 times faster than
+ActivitySim with sharrow (65 s against 437 s on one core) and the whole MTC region (2.9 million
+households) in 31 min on one core and 6.3 min on eight. On the whole region without shadow pricing it took
+6.5 min on eight cores against ActivitySim's 2 hours
 ([details](https://cg.amarin.dev/stable/performance.html#v0-1-0-benchmark)). These figures were measured on
-17 and 18 December 2026, before the last changes in 0.1.0.
+23 December 2026 (ActivitySim's on 17 and 18 December).
 
 > **Early release.** Names and file formats may still change, with no backward compatibility.
 > [What works today](https://cg.amarin.dev/stable/status.html).

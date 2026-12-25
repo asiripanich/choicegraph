@@ -14,8 +14,7 @@ uv run pytest                                                      # quick suite
 uv run pytest -n 0                                                 # the same in one process, for pdb or a single test
 uv run pytest --runslow                                            # also run tests marked slow (Numba compilation, large examples)
 uv run pytest --runbenchmark                                       # also run tests marked benchmark (need external data)
-uv run pytest -q --runslow                                         # every test, as CI runs them on main (a PR runs the affected ones, below)
-uv run pytest -q --runslow                                         # what CI runs: only the tests a PR's change affects, or every test (below)
+uv run pytest -q --runslow                                         # every test, as CI runs them (Python versions below)
 uv run ruff check .                                                # lint (bug rules only); CI fails on any finding
 uv run ruff format --check .                                       # formatting; run `uv run ruff format .` to fix
 uv run mypy                                                        # mypy on choicegraph/ at its default level; CI fails on any error
@@ -47,12 +46,12 @@ uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build;
 Linux Docker containers or, without Docker, directly on the machine; when GitHub Actions can't run, run it once the PR is ready to
 merge and record the results in the PR.
 
-`.github/workflows/tests.yml` runs on a self-hosted Docker runner (`scripts/ci_runner/`, see its README),
-so CI jobs wait in the queue while that runner is off.
-Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, main and a run started by hand on 3.11 to 3.14. Without that runner, run only the quick relevant tests.
+`.github/workflows/tests.yml` and `docs-check.yml` run on GitHub's own runners (`ubuntu-latest`), never on a
+self-hosted one, because a PR from a fork runs them. The kernel cache comes from `actions/cache`.
+Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, main and a run started by hand on 3.11 to 3.14. Locally, run only the quick relevant tests.
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
-`pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run the checks listed above
+`pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run lint, the format check and mypy
 before pushing; CI runs the same commands. Ruff checks bug rules only, and
 `uv run ruff format .` sets the style (config in `pyproject.toml`). Fix a finding
 rather than silencing it; a `# noqa` or `# type: ignore[code]` needs a reason after it.

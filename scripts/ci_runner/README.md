@@ -1,5 +1,12 @@
 # Self-hosted CI runner in Docker
 
+> **CI does not use this, and a public repository must not.** `tests.yml` and `docs-check.yml`
+> run on `ubuntu-latest`. While a runner is registered to a public repository, a pull request
+> from a fork can ask for it by editing `runs-on` in its own copy of the workflow, and its code
+> then runs on your machine. These files are for a private copy of the repository: there, set
+> `runs-on: [self-hosted, linux, choicegraph]` in both workflows and remove `CHOICEGRAPH_CACHE`
+> and the two kernel cache steps from `tests.yml` (the image and its volume do that work).
+
 Runs the jobs of `.github/workflows/tests.yml` on your own machine, so they use no
 GitHub Actions minutes. Each job gets a fresh Linux container (an *ephemeral* runner):
 it registers, takes one job, deregisters and is deleted. uv's download cache, its Python
@@ -93,9 +100,7 @@ choicegraph takes a file lock (`kernels/<name>.lock`) while it compiles a genera
 so two jobs that need the same one compile it one after the other. The volume stays small
 (the kernels of one version, plus those of recently run branches), and choicegraph removes
 generated kernels that nobody has loaded for 30 days. The first job after the volume
-is made compiles everything and is as slow as before. `tests.yml` no longer uses
-`actions/cache` for this; when the jobs go back to GitHub's runners, put it back (a
-comment in `tests.yml` says how).
+is made compiles everything and is as slow as before.
 - The Dockerfile pins the runner version and checks its SHA-256; `tests.yml` pins the
   actions to commit SHAs and gives the job a read-only `GITHUB_TOKEN`.
 
@@ -113,11 +118,8 @@ comment in `tests.yml` says how).
   (`DOCKER_DEFAULT_PLATFORM=linux/amd64`, with the x64 SHA-256) works but is several
   times slower.
 - **A wrong or expired login** makes `start.sh` stop at once with GitHub's message.
-- **Before this repository goes public,** stop the runner and set `runs-on` back to
-  `ubuntu-latest` (a stranger's pull request would otherwise run on your machine).
-- **Going back when minutes return** (the quota resets on 1 January): put
-  `runs-on: ubuntu-latest` and `enable-cache: true` back in `tests.yml` and stop the
-  runner.
+- **Before the repository goes public,** stop the runner, check that none is listed under
+  Settings > Actions > Runners, and set `runs-on` back to `ubuntu-latest`.
 - **Runner updates.** The version is pinned in the `Dockerfile` (`RUNNER_VERSION` and
   its two SHA-256 values, from <https://github.com/actions/runner/releases>). GitHub
   refuses runners that are too old, so bump all three when a job says so.

@@ -16,7 +16,7 @@ can change between releases, and no compatibility shims are kept.
   every zone, in memory that does not grow with the survey, or to a sample of zones for each chooser (`sample: 200`),
   corrected for the draws, for regions with tens of thousands of zones.
 
-## 0.1.0 (2026-12-22)
+## 0.1.0 (2026-12-25)
 
 First release on PyPI. Python 3.11 and newer, tested on 3.11 to 3.14.
 

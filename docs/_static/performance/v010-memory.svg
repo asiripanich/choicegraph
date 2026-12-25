@@ -2,20 +2,20 @@
 <rect width="720" height="246" rx="6" fill="#fff"/>
 <text x="16" y="24" font-weight="600">Peak memory, with skim files (shorter is smaller)</text>
 <text x="252" y="53" text-anchor="end">MTC 100,000 households, 1 core</text>
-<rect x="260" y="40" width="102.8" height="18" rx="3" fill="#257de0"/>
-<text x="368.8" y="54">4.9 GB · choicegraph</text>
+<rect x="260" y="40" width="107.0" height="18" rx="3" fill="#257de0"/>
+<text x="373.0" y="54">5.1 GB · choicegraph</text>
 <text x="252" y="79" text-anchor="end"></text>
 <rect x="260" y="66" width="285.3" height="18" rx="3" fill="#f47230"/>
 <text x="551.3" y="80">13.6 GB · ActivitySim</text>
 <text x="252" y="119" text-anchor="end">MTC 100,000 households, 4 cores</text>
-<rect x="260" y="106" width="153.1" height="18" rx="3" fill="#257de0"/>
-<text x="419.1" y="120">7.3 GB · choicegraph</text>
+<rect x="260" y="106" width="149.0" height="18" rx="3" fill="#257de0"/>
+<text x="415.0" y="120">7.1 GB · choicegraph</text>
 <text x="252" y="145" text-anchor="end"></text>
 <rect x="260" y="132" width="300.0" height="18" rx="3" fill="#f47230"/>
 <text x="566.0" y="146">14.3 GB · ActivitySim</text>
 <text x="252" y="185" text-anchor="end">SANDAG 50,000 households, 1 core</text>
-<rect x="260" y="172" width="42.0" height="18" rx="3" fill="#257de0"/>
-<text x="308.0" y="186">2.0 GB · choicegraph</text>
+<rect x="260" y="172" width="52.4" height="18" rx="3" fill="#257de0"/>
+<text x="318.4" y="186">2.5 GB · choicegraph</text>
 <text x="252" y="211" text-anchor="end"></text>
 <rect x="260" y="198" width="247.6" height="18" rx="3" fill="#f47230"/>
 <text x="513.6" y="212">11.8 GB · ActivitySim</text>

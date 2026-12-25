@@ -1,8 +1,8 @@
 # Status
 
 In v0.1.0 every ActivitySim 1.6 model of prototype_mtc runs, matches ActivitySim
-statistically, and runs 2.5 to 6 times faster. The models alone have run on the whole MTC
-region (2.9 million households) in 7 minutes on 8 cores, and inside 12 GB when run in blocks. Several scenarios
+statistically, and runs about 7 times faster than ActivitySim with sharrow (6.7 times on 1 core and 6.9 on 4 cores, on 100,000 households). The models alone have run on the whole MTC
+region (2.9 million households) in 6 minutes on 8 cores, and inside 12 GB when run in blocks. Several scenarios
 run side by side on one machine when they fit in memory. What is left before the platform meets its goal is the whole
 region with the road assignment loop.
 
@@ -47,13 +47,15 @@ region with the road assignment loop.
 - **Checkpoints and resume.** Off by default: `--checkpoint`, `--from`, `--resume-after`.
 - **Choosers with no alternative, or blank utilities.** The run stops and names the clause or the term.
   `skip_failed_households` is opt-in.
+- **Import ActivitySim configs.** [`choicegraph import activitysim`](import-activitysim.md) converts every spec and
+  preprocessor row of ActivitySim 1.6's prototype_mtc, prototype_arc, prototype_mwcog and placeholder_psrc (two
+  zones). MTC and PSRC run every step as imported, ARC and MWCOG after two edits each that the report names
+  ([which examples import](import-activitysim.md#which-activitysim-examples-import)).
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
 
 ## In progress
 
-- **Import ActivitySim configs.** [`choicegraph import activitysim`](import-activitysim.md) makes a project from a
-  configs folder. Its report lists what is not converted yet.
 - **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
   to a survey, with their nest scales and size terms, and destinations over every zone or a sample. Models in
   rounds are not fitted yet.
@@ -63,6 +65,13 @@ region with the road assignment loop.
 - **Full region with the loop.** The road assignment loop has run on 50,000 households, not on the whole
   region.
 - **Targets.** Designed, not built.
+- **The rest of the ActivitySim import.**
+  - prototype_mtc_extended: school escorting and disaggregate accessibility run here, but the import does not add
+    them, and 59 rows of vehicle type, vehicle allocation, mode choice and scheduling are not converted.
+  - production_semcog: 6 rows are not converted, and its data needs edits before a run. Its four university models
+    are left out on purpose.
+  - `recode_columns` is not applied: zone ids are read as they are in the file.
+  - Three-zone transit (TVPB) and models in a region's own Python are not imported.
 
 <details>
 <summary>Speed and memory in numbers</summary>
@@ -70,12 +79,11 @@ region with the road assignment loop.
 On prototype_mtc's 5,000 households, one thread: see [Performance](performance.md) for
 time and memory against ActivitySim and sharrow, and how they were measured.
 
-The v0.1.0 benchmark (an Apple M3 Pro in Docker, 8 cores, 32 GB limit, measured on 17 and 18 December 2026, before the
-last changes in 0.1.0): the whole MTC region
-(1,454 zones, 2,875,192 households, shadow pricing on) runs in 33 min on 1 core (19.3 GB peak with
-skim files) and 7 min on 8 cores (24 GB). On 100,000 households choicegraph is 6 times faster than
-ActivitySim with sharrow on 1 core (72 s against 437 s) and 5.3 times on 4 cores; on SANDAG's
-50,000 households it is 2.5 times faster. On the whole region with shadow pricing off, 8 cores, it takes 6.4 min
+The v0.1.0 benchmark (an Apple M3 Pro in Docker, 8 cores, 32 GB limit; choicegraph measured on 23 December 2026 at commit `bd2cfa4d`, ActivitySim on 17 and 18 December; the whole region with shadow pricing off was measured again on 24 December with #579): the whole MTC region
+(1,454 zones, 2,875,192 households, shadow pricing on) runs in 31 min on 1 core (19.4 GB peak with
+skim files) and 6.3 min on 8 cores (25 GB). On 100,000 households choicegraph is 6.7 times faster than
+ActivitySim with sharrow on 1 core (65 s against 437 s) and 6.9 times on 4 cores; on SANDAG's
+50,000 households it is 3.1 times faster. On the whole region with shadow pricing off, 8 cores, it takes 6.3 min
 against ActivitySim's 2 hours (which had to run in ten slices; about 19 times faster). [Performance](performance.md#v0-1-0-benchmark) has the
 table and what was found.
 
