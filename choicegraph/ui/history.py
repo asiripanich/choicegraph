@@ -297,6 +297,17 @@ def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
                     held, held_changed=here and older and not key, path=path, of=key, since=[key] if here else [],
                 )
             )  # fmt: skip
+    for sid, theirs in old.items() if not extends else ():  # what it says no more; next to a starter that is no change
+        for key, (kind, name, was, now) in theirs.items():
+            if any(_nested(k, key) or _nested(key, k) for k in now_.get(sid, {})):
+                continue
+            here = key not in mine.get(sid, {})
+            out.append(
+                Item(
+                    _id(PROJECT, sid, key, "gone"), [sid], kind, name, "", now, was, PROJECT, here, not here,
+                    path=path, of=key, since=[key] if here else [],
+                )
+            )  # fmt: skip
     return out
 
 
@@ -368,11 +379,11 @@ def _leaves(value: dict, whole: Collection[str], path: tuple[str, ...]) -> Itera
             yield (*path, str(k)), v
 
 
-def _dropped(entry: Any, old: Any, keys: Iterable[str]) -> Any:
+def _dropped(entry: Any, old: Any, keys: Collection[str]) -> Any:
     """A step's entry with some of its parts as they were before the app (none, in a project that extends another)."""
     from ..core.step_changes import PLACES
 
-    if entry is None:
+    if entry is None or "" in keys:
         return old
     out: Any = entry
     for key in keys:
@@ -485,7 +496,7 @@ def _project_without(ws: "Workspace", loaded: "_Loaded", text: str, items: list[
     if original is not None and (made_here or len(loaded.decl.chain) < 2):
         old = ws._full_names(loaded, (load_yaml(plain(original)) or {}).get("steps") or {})
     for sid in dict.fromkeys(i.steps[0] for i in items):
-        entry = _dropped(own[sid], old.get(sid), [i.of for i in items if i.steps[0] == sid])
+        entry = _dropped(own.get(sid, {}), old.get(sid), [i.of for i in items if i.steps[0] == sid])
         if entry is None and sid in old and old[sid] is None:
             entry = TAKE_OUT
         text = set_step_change(text, ws._key(loaded, sid), entry)

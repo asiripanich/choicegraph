@@ -353,6 +353,14 @@ def test_a_term_that_is_put_back_while_another_reads_like_a_changed_one_leaves_t
     assert [(c["was"], c["now"]) for c in items_of(again)] == [(None, starter[5])]
 
 
+def test_a_term_that_nobody_changed_is_in_no_list_when_ones_beside_it_read_like_others(ws):
+    starter = terms_of(ws)
+    ws.edit(MODE, None, "add_term", {"index": 3, "text": starter[5]})  # before the fifth, which stays
+    ws.edit(MODE, None, "set_term", {"index": 6, "text": starter[2]})
+    said_of = {v for c in items_of(ws) for v in (c["was"], c["now"])}
+    assert starter[4] not in said_of and all(c["here"] for c in items_of(ws))
+
+
 def value_of(ws: Workspace, name: str) -> str:
     return next(r["values"]["value"] for r in ws.step(MODE)["model"]["rows"] if r["name"] == name)
 
@@ -425,6 +433,23 @@ def test_a_setting_that_becomes_a_mapping_is_one_change_and_goes_back_to_the_val
     assert (a["name"], a["was"], a["held"], a["now"]) == ("a", None, "5", "{c: 1, d: 2}")
     again.undo({"items": [a["id"]], "made_here": True})
     assert load_yaml(project.read_text())["steps"] == {"accessibility": {"with": {"a": 5, "b": 1}}}
+
+
+@pytest.mark.parametrize("before, op", [("{with: {a: 5}}", "restore_setting"), ("null", "put_back_step")])
+def test_an_entry_of_steps_that_the_app_takes_out_of_an_owned_project_is_a_change_that_goes_back(tmp_path, before, op):
+    project = copy_city(tmp_path / "own") / "project.yaml"
+    was = project.read_text() + f"steps:  # ours\n  accessibility: {before}\n"
+    project.write_text(was)
+    ws = Workspace(project.parent)
+    ws.edit(ACCESS, None, op, {"key": "a"})
+    (item,) = items_of(ws)
+    said_of = ("5", None) if before != "null" else ("taken out", "runs")
+    assert (item["was"], item["now"], item["here"]) == (*said_of, True)
+    ws.edit("travel.make_tours", None, "set_setting", {"key": "b", "value": "1"})
+    ws.undo({"items": [item["id"]]})
+    assert load_yaml(project.read_text())["steps"]["accessibility"] == load_yaml(before)
+    ws.undo({"all": True})
+    assert project.read_text() == was and items_of(ws) == []
 
 
 def test_a_revert_brought_back_knows_a_hand_edit_from_the_apps_as_before_it(tmp_path):
