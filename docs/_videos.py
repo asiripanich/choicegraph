@@ -26,6 +26,7 @@ class Video:
     about: str
     recorded: str = "Recorded with the development version, December 2026"
     commit: str = PR_603  # that holds the file
+    section: str = ""  # of the page, where it does not play near the top
 
     @property
     def src(self) -> str:
@@ -47,6 +48,15 @@ VIDEOS = (
         "2:41",
         "import-activitysim",
         "One command converts a configs folder; then read the report, run it and check it.",
+    ),
+    Video(
+        "switching",
+        "Does it choose the same?",
+        "2:12",
+        "import-activitysim",
+        "Compare every choice with your own ActivitySim run, find a wrong sign, and see how six example regions do.",
+        commit="f278b2a2280dfb3e01a2ea0f809a487f13ae2c31",
+        section="#check-that-it-chooses-the-same",
     ),
     Video(
         "scenarios",
@@ -108,7 +118,7 @@ and every sentence is also on screen. <a href="{up}videos.html">All videos</a></
 </figure>
 """
         (out / f"video-{v.name}.html").write_text(player, encoding="utf-8")
-        cards.append(f"""<a class="cg-video-card" href="{v.page}.html">
+        cards.append(f"""<a class="cg-video-card" href="{v.page}.html{v.section}">
 <img src="_static/video/{v.name}.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>{number}. {escape(v.title)}</strong> <span>{v.length}</span>
 <p>{escape(v.about)}</p></a>

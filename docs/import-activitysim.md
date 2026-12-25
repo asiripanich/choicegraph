@@ -190,6 +190,10 @@ the columns that the step changed. So no difference is chance, and one in an ear
 after it. It needs neither ActivitySim nor pandas.
 
 ```{raw} html
+:file: _generated/showcase/video-switching.html
+```
+
+```{raw} html
 :file: _generated/showcase/asim-compare.html
 ```
 
