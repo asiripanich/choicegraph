@@ -186,7 +186,11 @@ class Board:
         for name, note in dict.fromkeys([*((s.run, s.note) for s in sides if s.note), *unlike.items()]):
             warned.setdefault(name, []).append(note)
 
-        have = segments.read(extends.chain_of(self.root)[0])
+        try:
+            have = segments.read(extends.chain_of(self.root)[0])
+        except SpecError as exc:  # what is wrong in the project now is no reason not to look at its runs
+            have = {}
+            warned.setdefault(base, []).append(f"{_said(exc)}, so no segment is listed")
         named = next((n for n, s in have.items() if segments.same(s.filters, asked)), None) if asked else None
         rows = _rows(shown, top, asked, left_out)
         heads, others = _heads(rows, shown, top.tree)

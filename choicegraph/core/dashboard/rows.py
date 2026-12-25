@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 import polars as pl
@@ -74,7 +75,9 @@ class _Numbers:
     high: np.ndarray | None = None
     moved_by: Sequence[str | None] | None = None
 
+    @cached_property
     def clear(self) -> np.ndarray:
+        """Which of the changes have a range that leaves out zero."""
         if self.low is None or self.high is None:
             return np.zeros(len(self.value), bool)
         return (self.low > 0) | (self.high < 0)
@@ -121,7 +124,9 @@ def made(shown: Shown) -> dict | str:
         grid.add(t)
     rows = grid.sorted()
     named = _names(shown.decl, panel, keys)
-    texts = [_label(named, keys, s.kind == "bins", at) for at in rows]
+
+    def label(at: tuple) -> str:
+        return _label(named, keys, s.kind == "bins", at)
 
     own = _mean(grid.lines(base)) if base else np.full(len(rows), np.nan)
     each = [_numbers(c, grid, keys) for c in columns]
@@ -129,14 +134,14 @@ def made(shown: Shown) -> dict | str:
     nests = [panel.groups.get(at[-1], at[-1]) for at in rows] if panel.groups and keys else None
     first = _first(own, each)
     out["alternatives"] = [
-        {**_row(k, rows[k], texts[k], own, each), **({"group": _plain(nests[k])} if nests is not None else {})}
+        {**_row(k, rows[k], label(rows[k]), own, each), **({"group": _plain(nests[k])} if nests is not None else {})}
         for k in first
     ]
     out["more"] = len(rows) - len(first)
     out["biggest"] = {
         n.name: {
             "key": [_plain(k) for k in rows[big]],
-            "label": texts[big],
+            "label": label(rows[big]),
             "change": float(n.change[big]),
             "clear": True,
         }
@@ -144,7 +149,7 @@ def made(shown: Shown) -> dict | str:
         if n.change is not None and (big := _biggest(n)) is not None
     }
     if nests is not None:
-        out["groups"] = _groups(panel, rows, texts, nests, grid, base, columns)
+        out["groups"] = _groups(panel, {at: label(at) for at in rows}, nests, grid, base, columns)
     return out
 
 
@@ -264,7 +269,7 @@ def _first(own: np.ndarray, each: Sequence[_Numbers]) -> list[int]:
 
 def _biggest(n: _Numbers) -> int | None:
     """The row whose clear change is the largest, or None when no change is clear."""
-    clear = n.clear()
+    clear = n.clear
     if n.change is None or not clear.any():
         return None
     return int(np.argmax(np.where(clear, np.nan_to_num(np.abs(n.change)), -1.0)))
@@ -272,15 +277,15 @@ def _biggest(n: _Numbers) -> int | None:
 
 def _groups(
     panel: Panel,
-    rows: list[tuple],
-    texts: list[str],
+    labels: Mapping[tuple, str],
     nests: list,
     grid: _Grid,
     base: Sequence[Table],
     columns: Sequence[Column],
 ) -> list[dict]:
     """A row for each nest: the shares of its alternatives added up in every run, and those put beside each other as any
-    row is. An alternative in no nest is a group of its own. A study's ranges are of the alternatives, so a group has none."""
+    row is. An alternative in no nest is a group of its own. labels: of the panel's rows; nests: the nest of each."""
+    rows = list(labels)
     order = {nest: k for k, nest in enumerate(dict.fromkeys(panel.groups.values()))}
     groups = list(dict.fromkeys((*at[:-1], nest) for at, nest in zip(rows, nests, strict=True)))
     groups.sort(key=lambda g: order.get(g[-1], len(order)))
@@ -288,7 +293,7 @@ def _groups(
     inside = np.zeros((len(rows), len(groups)))
     for k, (at, nest) in enumerate(zip(rows, nests, strict=True)):
         inside[k, place[(*at[:-1], nest)]] = 1.0
-    alone = {at: text for at, text in zip(rows, texts, strict=True) if at[-1] not in panel.groups}
+    alone = {at: text for at, text in labels.items() if at[-1] not in panel.groups}
 
     def added(tables: Sequence[Table | None]) -> np.ndarray:
         return grid.lines(tables) @ inside
@@ -322,7 +327,7 @@ def _row(k: int, key: tuple, label: str, own: np.ndarray, each: Sequence[_Number
             "change": _number(n.change[k]),
             "low": low,
             "high": high,
-            "clear": bool(n.clear()[k]),
+            "clear": bool(n.clear[k]),
             "moved_by": None if n.moved_by is None else n.moved_by[k],
         }
     return {"key": [_plain(v) for v in key], "label": label, "values": values, "changes": changes}

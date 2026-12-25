@@ -12,6 +12,7 @@ import textwrap
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from ..yaml_lines import shown
 from .compare_many import Compared
 from .dashboard.board import SEEDS, STUDY
 from .dashboard.rows import BASE_SIDE, FEW
@@ -37,11 +38,11 @@ def lines(found: Compared) -> list[str]:
     """The header, the tables, and what is not in them."""
     said = found.view.said
     columns = [c["name"] for c in said["columns"]]
-    shown, rest = _choose(found)
-    body = [*_totals(found), *(line for panel in shown for line in _panel(panel, _like(found)))]
+    chosen, rest = _choose(found)
+    body = [*_totals(found), *(line for panel in chosen for line in _panel(panel, _like(found)))]
     out = _head(found)
     if not any(line.row for line in body):
-        return [*out, "", "nothing changed: every table is the same in all of them", *_foot(found, shown, rest)]
+        return [*out, "", "nothing changed: every table is the same in all of them", *_foot(found, chosen, rest)]
     for first in range(0, len(columns), ACROSS):
         some = columns[first : first + ACROSS]
         out.append("")
@@ -49,7 +50,7 @@ def lines(found: Compared) -> list[str]:
             last = f"s {first + 1} to {first + len(some)}" if len(some) > 1 else f" {first + 1}"
             out.append(f"run{last} of {len(columns)}")
         out += _one(body, said["base"], some[0]) if len(columns) == 1 else _several(body, said["base"], some)
-    return [*out, "", *_foot(found, shown, rest)]
+    return [*out, "", *_foot(found, chosen, rest)]
 
 
 # --------------------------------------------------------------------------- what is chosen
@@ -177,7 +178,8 @@ def _panel(panel: Mapping, like: Collection[str]) -> Iterator[_Line]:
         yield from (_Line(f"  {rows[k]['label']}", rows[k], share) for k in kept)
         left = len(rows) - len(kept)
     if left > 0:
-        yield _Line(f"  and {left} {'alternatives' if panel['step'] else 'rows'} that changed less")
+        one = "alternative" if panel["step"] else "row"
+        yield _Line(f"  and {left} {one}{'' if left == 1 else 's'} that changed less")
 
 
 # --------------------------------------------------------------------------- the columns
@@ -327,7 +329,7 @@ def _head(found: Compared) -> list[str]:
     return [line for text in out for line in _wrapped(text)]
 
 
-def _foot(found: Compared, shown: Sequence[Mapping], rest: Mapping[str, Sequence[str]]) -> list[str]:
+def _foot(found: Compared, chosen: Sequence[Mapping], rest: Mapping[str, Sequence[str]]) -> list[str]:
     said = found.view.said
     kinds = {c["name"]: (c["kind"], c["n"]) for c in said["columns"]}
     many = {n for kind, n in kinds.values() if kind == SEEDS and n > 1}
@@ -343,13 +345,13 @@ def _foot(found: Compared, shown: Sequence[Mapping], rest: Mapping[str, Sequence
         out.append("of a study, ? marks a change whose range over its draws (5th to 95th percentile) has 0 in it")
     if any(kind != STUDY and n == 1 for kind, n in kinds.values()):
         out.append("one seed each, so a small change may be chance: run them with --seeds 4 to see which are")
-    if any(p["few"] for p in shown):
-        out.append(f"few: less than {FEW} rows, where a change is easily chance")
-    same = f"{len(rest['same'])} {'is' if len(rest['same']) == 1 else 'are'} the same in all"
-    if rest["more"]:
-        out.append(f"{len(rest['more'])} more tables changed{f', and {same}' if rest['same'] else ''}")
-    elif rest["same"]:
-        out.append(f"of the other tables {same}")
+    if any(p["few"] for p in chosen):
+        out.append(f"few: fewer than {FEW} rows, where a change is easily chance")
+    more, same = len(rest["more"]), len(rest["same"])
+    if more:
+        out.append(f"{more} more table{'' if more == 1 else 's'} changed{f', and {same} did not' if same else ''}")
+    elif same:
+        out.append(f"{same} more table{'' if same == 1 else 's'} did not change")
     if rest["nobody"]:
         out.append(f"nobody is in the rows of {', '.join(rest['nobody'])}")
     if rest["alone"]:
@@ -367,8 +369,8 @@ def _places(found: Compared) -> str:
     folders = list(found.folders.values())
     top = [b.run.folder for b in found.view.beside.values()]
     if len(folders) == 1 or len({folder.parent for folder in top}) > 1:
-        return ", ".join(map(str, folders))
-    return f"{top[0].parent / 'RUN' / folders[0].relative_to(top[0])}, for each RUN of these"
+        return ", ".join(map(shown, folders))
+    return f"{shown(top[0].parent / 'RUN' / folders[0].relative_to(top[0]))}, for each RUN of these"
 
 
 def _wrapped(text: str) -> list[str]:
