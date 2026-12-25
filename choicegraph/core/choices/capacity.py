@@ -204,7 +204,7 @@ def balance(
         raise DataError("shadow price supply must be finite and >= 0 for every alternative")
     closed = np.where(S > 0, 0.0, -np.inf)
     asks = d > 0
-    reach = can_take(U0 + closed).any(axis=0, where=asks[:, None]) if asks.any() else S > 0
+    reach = np.asarray(can_take(U0 + closed).any(axis=0, where=asks[:, None])) if asks.any() else S > 0
     _check_supply(S, float(d.sum()), reach, mode)
     T = S / np.where(reach, S, 0.0).sum() * d.sum() if mode == "match" else S
     c = closed if start is None else np.where(S > 0, np.nan_to_num(np.asarray(start, float), neginf=0.0), -np.inf)

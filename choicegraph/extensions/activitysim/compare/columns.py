@@ -75,7 +75,7 @@ class Columns:
                 differ[name, column] = bool(differing(both["_ours"], both[column]).any())
             wrong = {column for column, is_so in differ.items() if is_so}
             first = {column for column in wrong if not (stored(t.decl, {column}) - {column}) & wrong}
-            for name, column in new.keys() - (wrong - first):
+            for name, column in sorted(new.keys() - (wrong - first)):
                 ours = t.project.world.snapshot().columns(name, {column})
                 self._compare(t.run.steps[at], name, column, new.pop((name, column)), ours)
             self.at_fault |= first
@@ -91,7 +91,7 @@ class Columns:
             theirs, before = t.theirs(name, at), t.theirs(name, at - 1)
             if theirs is None or before is None or before.height != theirs.height:
                 continue
-            same = {c for c in theirs.columns if c in before.columns and theirs[c].equals(before[c])}
+            same = [c for c in theirs.columns if c in before.columns and theirs[c].equals(before[c])]
             wrote |= {(name, c) for c in theirs.columns if c not in same}
             kept += [(name, c) for c in same if (name, c) in self._made]
         for name, column in kept:
@@ -106,9 +106,9 @@ class Columns:
     def hold(self) -> None:
         """Give the columns found at fault ActivitySim's values, where its tables have them now."""
         t = self.tables
-        for name in {name for name, _ in self.at_fault}:
+        for name in sorted({name for name, _ in self.at_fault}):
             theirs = t.theirs(name)
-            columns = [c for table, c in self.at_fault if theirs is not None and table == name and c in theirs.columns]
+            columns = [c for table, c in sorted(self.at_fault) if theirs is not None and table == name and c in theirs.columns]
             if theirs is not None and columns:
                 t.project.world._hold(name, theirs.select(t.decl.entities[name].key, *columns))
 
