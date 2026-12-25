@@ -2,7 +2,10 @@
 the save and leave, the combine phase over the blocks' saves. The run is the run of one process, whatever the number of blocks."""
 
 import json
+import os
 import re
+import subprocess
+import sys
 from dataclasses import replace
 
 import numpy as np
@@ -445,6 +448,23 @@ def test_a_run_with_a_loop_in_blocks_says_its_passes(tmp_path, capsys):
 
 
 def test_lint_shows_the_stage_of_every_step(tmp_path, capsys):
+@pytest.mark.slow
+def test_every_process_of_a_run_prints_utf_8_whatever_the_machine_writes(tmp_path):
+    project = city_project(tmp_path)
+    with (project / "packages" / "travel" / "steps.py").open("a", encoding="utf-8") as f:
+        f.write(
+            "\n\n_make = make_tours\n\n\ndef make_tours(step):\n    _make(step)\n    print('home \N{RIGHTWARDS ARROW} work')\n"
+        )
+    done = subprocess.run(
+        [sys.executable, "-m", "choicegraph", "run", str(project), "--blocks", "2", "--no-compile"],
+        capture_output=True,
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},  # as Windows does when the output goes to a file
+    )
+    said = (done.stdout + done.stderr).decode("utf-8")
+    assert done.returncode == 0, said
+    assert said.count("home \N{RIGHTWARDS ARROW} work") == 2  # one a block
+
+
     from choicegraph.cli import main
 
     project = city_project(tmp_path)

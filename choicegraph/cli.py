@@ -1027,13 +1027,14 @@ def main(argv: list[str] | None = None) -> int:
     something; 2 the command was refused and nothing was done; 130 Ctrl-C. Errors go to stderr."""
     limits.raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
     atexit.register(gc.freeze)  # Python looks for garbage as it ends, in all it holds: 0.6 s after a lint, for nothing
-    args = build_parser().parse_args(argv)
-    args.argv = list(sys.argv[1:] if argv is None else argv)  # a run of several scenarios runs each with it
     for stream in (sys.stdout, sys.stderr):  # graph labels use arrows; Windows pipes default to cp1252
         if (getattr(stream, "encoding", None) or "utf-8").lower().replace("-", "") != "utf8" and hasattr(
             stream, "reconfigure"
         ):
             stream.reconfigure(encoding="utf-8")
+            os.environ["PYTHONIOENCODING"] = "utf-8"  # the processes a run starts print there too
+    args = build_parser().parse_args(argv)
+    args.argv = list(sys.argv[1:] if argv is None else argv)  # a run of several scenarios runs each with it
     try:
         _find_project(args)
         if hasattr(args, "cores"):
