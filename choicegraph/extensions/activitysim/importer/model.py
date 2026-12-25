@@ -16,7 +16,7 @@ import polars as pl
 
 from . import accessibility, cdap, location, scheduling, segments, spec as imp
 from .coefficients import Coefficients
-from .configs import Configs
+from .configs import Configs, expression_rows
 from .folder import ModelsFolder
 from .periods import Periods
 from .report import ModelLine, Report
@@ -276,8 +276,21 @@ class Model:
         for column in result.derived:  # a column that the preprocessor makes hides the person's of the same name
             if column in links and self.names.get(column) == links[column]:
                 del self.names[column]
+        self._scale_hooked(csv, windows.get("adds", []))
         self._count(csv.name, result.rows, result.skipped)
         self.skipped += result.skipped
+
+    def _scale_hooked(self, csv: Path, hooked: list[str]) -> None:
+        """A column of the python hook's that the preprocessor divides (MWCOG's day is in half hours, and its overlaps
+        are `_HH_OVERLAPS['aa']/2.25`): what reads the column reads the quotient."""
+        for column, expr in expression_rows(csv):
+            by = re.search(r"/\s*([\d.]+)$", expr) if column in hooked else None
+            if by is None:
+                continue
+            quotient = f"{column} / {by[1]}"
+            self.prepare = {c: re.sub(rf"\b{column}\b", f"({quotient})", str(e)) for c, e in self.prepare.items()}
+            self.prepare[f"{column}_scaled"] = quotient
+            self.names[column] = f"chooser.{column}_scaled"
 
     def _read_mode_preprocessor(self) -> None:
         """A mode choice's preprocessor: its rows are attributes that read the skims' zones."""

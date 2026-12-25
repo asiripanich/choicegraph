@@ -406,6 +406,7 @@ TT_CALLS = {
     "remaining_periods_available": ("remaining", ("start", "end")),
     "max_time_block_available": ("longest_free", ()),
 }
+TT_COUNTS = ("tt.adjacent_before", "tt.adjacent_after", "tt.remaining", "tt.longest_free")  # the others are flags
 
 
 def skim_of(lookup: ast.Subscript | ast.Call) -> tuple[str, ...]:
@@ -505,7 +506,7 @@ def _is_number(x: ast.expr) -> bool:
     """Is a translated expression a number other than true or false by its form. A column on its own can be either."""
     if isinstance(x, ast.Constant):
         return isinstance(x.value, (int, float)) and not isinstance(x.value, bool)
-    return isinstance(x, ast.BinOp)
+    return isinstance(x, ast.BinOp) or ast.unparse(x) in TT_COUNTS
 
 
 def _of_bits(op: ast.operator, left: ast.expr, right: ast.expr) -> ast.expr:

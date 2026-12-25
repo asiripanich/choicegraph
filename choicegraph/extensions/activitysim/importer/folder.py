@@ -150,8 +150,8 @@ class ModelsFolder:
                     inputs[key] = read
                     body = with_keys(body, {"logsum_inputs": inputs}, after="logsums")
             derived = (body.get("prepare") or {}).get("derived") or {}
-            given = {column for values in inputs.values() for column in values}
-            wanted = reads[name].union(*(reads.get(logsum, set()) - given for logsum in logsums.values()))
+            told = {column for values in inputs.values() for column in values}
+            wanted = reads[name].union(*(reads.get(logsum, set()) - told for logsum in logsums.values()))
             borrowed = _logsum_columns(body, [bodies.get(logsum) or {} for logsum in logsums.values()])
             add = {}
             for column in sorted(wanted - tables.all_columns(unit) - set(derived)):

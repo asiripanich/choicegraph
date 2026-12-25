@@ -253,6 +253,14 @@ def test_pandas_eval_precedence_joins_whole_comparisons():
         _t("@df.ptype == 1 & df.work_from_home")
 
 
+def test_a_flag_and_a_count_of_free_hours_is_whether_the_count_is_odd():
+    """PSRC and SEMCOG write `(df.tour_type_num > 1) & tt.adjacent_window_before(...)`: True & 2 is 0 in numpy."""
+    asim = "@(df.tour_type_num > 1) & tt.adjacent_window_before(df.person_id, df.start)"
+    assert _t(asim) == "chooser.tour_type_num > 1 and tt.adjacent_before % 2 == 1"
+    ends = "@(df.tour_type_num > 1) & tt.previous_tour_ends(df.person_id, df.start)"
+    assert _t(ends) == "chooser.tour_type_num > 1 and tt.ends_at_start"
+
+
 def test_df_get_reads_the_column_or_gives_the_default():
     assert _t("@df.get('umich_worker', default=0)", **{"has:umich_worker": True}) == "chooser.umich_worker"
     assert _t("@df.get('umich_worker', default=0)") == "0"
