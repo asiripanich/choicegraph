@@ -22,7 +22,7 @@ is what the engine computed, to rounding, and any other values can be tried with
 
     [a coefficient *] log(base + the sum over the weights of weight x what the zone has)
 
-is in neither `fixed` nor a column: `sizes` in bundle.json says of what it is made, and it is added to the utility
+(or log1p of the same, with 1 more in the base) is in neither `fixed` nor a column: `sizes` in bundle.json says of what it is made, and it is added to the utility
 (`size_terms`, for a model whose alternatives are the rows of a table, when all the term reads is theirs). Any other
 value inside a term (a Box-Cox lambda) and the coefficients of a model whose logsum this one reads are held at what they
 were: `held` and `logsums_of` in bundle.json name them.
@@ -68,11 +68,16 @@ BLANK = "a utility is blank: a value the model reads is missing"
 NONE_AVAILABLE = "no alternative is available to them"
 NEVER_DRAWN = "the sample model gives the observed alternative no chance"
 NOT_AVAILABLE = "the observed alternative is not available to them"
-SWITCHED_OFF = "the observed alternative is switched off (its utility is -infinity, or 900 below their best)"
+SWITCHED_OFF = (
+    "the observed alternative is switched off (its utility is -infinity, or 900 below their best, at the project's "
+    "present coefficients: one in the wrong unit does this too)"
+)
 REASONS = (
     NOT_OBSERVED, NO_WEIGHT, NOT_AN_ALTERNATIVE, BLANK, NONE_AVAILABLE, NEVER_DRAWN, NOT_AVAILABLE, SWITCHED_OFF
 )  # fmt: skip
 CORRECTION = "sample_correction"  # a column of utilities/ of a model written with a sample
+BASE = "base"  # and of alternatives.parquet, beside the weights of a size
+ROW_COLUMNS = ("alternative", "chosen", "fixed", CORRECTION)  # those of utilities/ beside the key and the coefficients
 
 
 @dataclass
@@ -111,7 +116,7 @@ class Written:
 
 @dataclass(frozen=True)
 class Size:
-    """A size term of a spec: [coefficient *] log(base + the sum of weight x data)."""
+    """A size term of a spec: [coefficient *] log(base + the sum of weight x data), or log1p(...), whose base has 1 more."""
 
     source: str  # as the spec writes it
     coefficient: str | None  # what multiplies the log
@@ -127,7 +132,15 @@ class Size:
         def value(node: ast.AST) -> np.ndarray:
             return np.broadcast_to(np.asarray(bound._eval(node, True), float), (1, bound.J))[0]
 
-        return {"base": sum(map(value, self.base), np.zeros(bound.J)), **{k: value(n) for k, n in self.data.items()}}
+        return {BASE: sum(map(value, self.base), np.zeros(bound.J)), **{k: value(n) for k, n in self.data.items()}}
+
+
+def clashes(spec: ChoiceModel, key: str) -> list[str]:
+    """The coefficients that have the name of another column of the bundle, which they would overwrite. key: the
+    chooser table's."""
+    terms = {t.coef for a in spec.alternatives for t in a.terms if t.coef is not None}
+    weights = {name for s in size_terms(spec) for name in s.weights}
+    return sorted(terms & {key, *ROW_COLUMNS} | weights & {"alternative", BASE})
 
 
 def size_terms(spec: ChoiceModel) -> list[Size]:
@@ -138,9 +151,9 @@ def size_terms(spec: ChoiceModel) -> list[Size]:
     out: list[Size] = []
     for term in (t for a in spec.alternatives for t in a.terms):
         tree = term.expr.tree
-        if not (isinstance(tree, ast.Call) and isinstance(tree.func, ast.Name) and tree.func.id == "log"):
+        if not (isinstance(tree, ast.Call) and isinstance(tree.func, ast.Name) and tree.func.id in ("log", "log1p")):
             continue
-        base: list[ast.AST] = []
+        base: list[ast.AST] = [ast.Constant(1.0)] if tree.func.id == "log1p" else []
         weights: dict[str, ast.AST] = {}
         data: dict[str, Any] = {}
         for weight, what in _linearise(tree.args[0]):
@@ -218,7 +231,7 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
         at_values = bound.value_rows(weights.values())
         zones = zones or [s.of_alternatives(bound) for s in sizes]
         for s, has in zip(sizes, zones):  # the size is the fit's to work out
-            total = has["base"][c]
+            total = has[BASE][c]
             for name, node in s.weights.items():
                 total += compiled.values["value"].to_numpy()[at_values[_param_text(node)]][r] * has[name][c]
             if s.coefficient is None:
@@ -306,7 +319,7 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
             {
                 "term": s.source,
                 "coefficient": s.coefficient,
-                "base": _column(i, "base"),  # a column of alternatives.parquet, as those of the weights are
+                "base": _column(i, BASE),  # a column of alternatives.parquet, as those of the weights are
                 "weights": {name: _column(i, name) for name in s.weights},
             }
             for i, s in enumerate(sizes if zones else [])

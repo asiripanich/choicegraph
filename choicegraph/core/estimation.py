@@ -331,6 +331,13 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
             found.problems.append(Problem(f"{est.at('models', w.model)}: {exc}"))
         else:
             found.models.append(m)
+            for name in bundle.clashes(spec, project.declarations.entities[spec.choosers].key):
+                found.problems.append(
+                    Problem(
+                        f"{est.at('models', w.model)}: {label}: a bundle has a column {name} of its own; give the "
+                        f"coefficient {name} another name in the spec and its coefficients file"
+                    )
+                )
             if spec.shadow_pricing is not None:
                 found.notes.append(
                     f"{label}: its shadow prices are left out, so the fit takes each zone to have room for all who "
@@ -608,6 +615,9 @@ def _write(
         "logsums_with_fitted": after,
     }
     call = project.model(f"{m.package}.{m.model}", sample=m.sample, shadow=None)
+    if m.sample is not None and m.sample >= (zones := len(call.alternatives)):  # draws would miss some of them
+        say(f"{m.model}: sample: {m.sample:,} is not under its {zones:,} zones, so every zone is used")
+        call = project.model(f"{m.package}.{m.model}", sample=None, shadow=None)
     own = getattr(project._compiled(m.step)[0], "sample", None)  # whether the model has one to draw from
     if m.sample is None and own and (rows := call.choosers.height * len(call.alternatives)) > MANY_ROWS:
         say(

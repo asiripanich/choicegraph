@@ -293,8 +293,10 @@ class ModelCall:
         no available alternative or a blank utility does not stop it (`BoundModel.blank`, `stranded_error`).
 
         observed: the place in `alternatives` of what each of them chose. A call with a sample of zones has it in each
-        chooser's sample (`BoundModel._with_observed`). None of them may be of `blank_keys`. The sample is not the one a run draws: choices made
-        in a run would be told by the same draws as the sample they are fitted to."""
+        chooser's sample (`BoundModel._with_observed`). The sample is not the one a run draws: choices made
+        in a run would be told by the same draws as the sample they are fitted to.
+
+        A chooser without a key the model needs does stop it: ask `blank_keys` first."""
         data, kw = self._prepared[0], {**self._bind_kw, "skip_stranded": True}
         sampled = self.spec.sample is not None
         if sampled:

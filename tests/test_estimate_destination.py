@@ -536,6 +536,46 @@ def test_a_sample_of_zones(city, capsys):
     )
 
 
+def test_a_sample_as_large_as_the_table_takes_every_zone(city, capsys):
+    """Draws with replacement would miss some. log1p(x) is the size log(1 + x)."""
+    sampled(city)
+    models = city / "packages/travel/models"
+    for file in ("tour_destination.yaml", "tour_destination_sample.yaml"):
+        text = (models / file).read_text()
+        assert "log(1 + " in text
+        (models / file).write_text(text.replace("log(1 + ", "log1p("))
+    alone = body("tour_destination").replace("  - {rows: {tour_mode: b_cost}}\n", "")
+    ask(city, alone.replace("tours.went}", "tours.went, sample: 500}"))
+    assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0, capsys.readouterr()
+    call = cg.Project(estimation.survey(city, "modes").decl).model("tour_destination")
+    zones = len(call.alternatives)
+    assert f"sample: 500 is not under its {zones} zones, so every zone is used" in capsys.readouterr().out
+    b = Bundle(city / "runs/modes/estimation/tour_destination")
+    assert b.about["sample"] is None and b.sizes and b.utilities().height == zones * b.choosers.height
+    survey = call.utilities().rename({"key": b.key})
+    both = b.utilities().join(survey, on=[b.key, "alternative"], validate="1:1", suffix="_engine")
+    np.testing.assert_allclose(both["utility"], both["utility_engine"], rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize(
+    "term, name",
+    [
+        ("p.fixed * dest.is_cbd", "fixed"),
+        ("p.tour_id * dest.is_cbd", "tour_id"),
+        ("p.sample_correction * dest.is_cbd", "sample_correction"),
+        ("log(1 + p.base * dest.jobs)", "base"),
+    ],
+)
+def test_a_coefficient_with_the_name_of_a_column_of_the_bundle_is_refused(city, capsys, term, name):
+    models = city / "packages/travel/models"
+    (models / "tour_destination.yaml").write_text(DEST.replace("utilities:\n", f"utilities:\n  - {term}\n"))
+    with (models / "tour_destination.csv").open("a") as f:
+        f.write(f"{name},,0.5\n")
+    ask(city, body("tour_mode", "tour_destination"))
+    assert main(["lint", str(city), "--estimation", "modes"]) == 1
+    assert f"tour_destination: a bundle has a column {name} of its own" in capsys.readouterr().out
+
+
 def test_a_zone_the_sample_model_never_draws(city, capsys):
     sampled(city)
     sampler = city / "packages/travel/models/tour_destination_sample.yaml"
@@ -605,6 +645,7 @@ def test_a_weight_that_goes_to_zero(city, capsys):
         (["log(p.a * dest.jobs + p.b * chooser.income)"], []),  # it is not the same for every chooser
         (["log(p.a ** 2 * dest.jobs)"], []),
         (["log(1 + dest.jobs)"], []),
+        (["log1p(p.a * dest.jobs + dest.area)", "p.k * log1p(p.b * dest.homes)"], [["a"], ["b"]]),
     ],
 )
 def test_the_terms_whose_weights_are_fitted(terms, found):
