@@ -10,7 +10,7 @@ from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.extensions.activitysim.importer import cdap, segments as asim_segments, spec as imp
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
-from choicegraph.extensions.activitysim.importer.configs import Configs
+from choicegraph.extensions.activitysim.importer.configs import Configs, expression_rows
 from choicegraph.extensions.activitysim.importer.periods import Periods
 from choicegraph.extensions.activitysim.importer.translator import ImportError_, Translator
 from choicegraph.no_alternative import BlankUtilities
@@ -260,7 +260,7 @@ def test_df_get_reads_the_column_or_gives_the_default():
 
 def test_a_preprocessor_identity_row_is_not_a_column(tmp_path):
     (tmp_path / "p.csv").write_text("Description,Target,Expression\nsame,ptype,df.ptype\nnew,old,df.age >= 65\n")
-    made = imp.import_preprocessor(tmp_path / "p.csv", Translator({}))
+    made = imp.import_preprocessor(expression_rows(tmp_path / "p.csv"), Translator({}))
     assert "ptype" not in made.attributes and "old" in made.attributes and made.skipped == []
 
 
@@ -371,7 +371,7 @@ def test_an_expression_that_would_change_its_meaning_is_refused(asim):
 def test_a_row_reads_a_column_as_it_was_when_the_row_ran(tmp_path):
     rows = "Description,Target,Expression\n,x,df.age * 2\n,y,x + 1\n,x,df.age * 100\n"
     (tmp_path / "p.csv").write_text(rows)
-    made = imp.import_preprocessor(tmp_path / "p.csv", Translator({}))
+    made = imp.import_preprocessor(expression_rows(tmp_path / "p.csv"), Translator({}))
     assert made.attributes == {"y": "chooser.age * 2 + 1", "x": "chooser.age * 100"}
 
 

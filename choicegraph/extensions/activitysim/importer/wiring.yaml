@@ -31,11 +31,39 @@ left_out:
   stop_frequency_university_parking:
     why: it adds a stop at the parking lot to the tours that drive to a university
 
+# A model that is several steps here: three choices (importer/escorting.py), and the steps that the extension ships for
+# what ActivitySim's python does around them. then: what it does in a later model, if the setting is not off
+split:
+  school_escorting:
+    before: [{use: activitysim.school_escort_participants}]
+    after: [{use: activitysim.school_escort_tours, with: {order: time_home_to_school}}]
+    writes:   # on the tours; the second are columns that the models after it read
+      stored: [school_esc_outbound, school_esc_inbound, school_escort_direction, num_escortees, next_pure_escort_start]
+      derived: {is_pure_escort: "where(school_escort_direction == 'outbound' or school_escort_direction == 'inbound', True, False)"}
+    then:
+      non_mandatory_tour_frequency: {steps: [{use: activitysim.renumber_tours}]}
+      tour_mode_choice: {steps: [{use: activitysim.school_escort_tour_modes}], setting: FORCE_ESCORTEE_CHAUFFEUR_MODE_MATCH}
+      stop_frequency: {steps: [{use: activitysim.school_escort_trips}]}
+      trip_mode_choice: {steps: [{use: activitysim.school_escort_trip_modes}], setting: FORCE_ESCORTEE_CHAUFFEUR_MODE_MATCH}
+    # renumber_tours counts a tour with the person's others of its type, joint ones too, but the end of the previous tour
+    # is still that of the last one scheduled in the same model: previous_by: with a name of its own starts afresh
+    models:
+      non_mandatory_tour_scheduling: {prepare: {traveler: person}, sequence: {previous_by: traveler}}
+
 # Models that are a step the extension ships whole (steps.py), not a spec: the step as the package lists it
 extension_steps:
   trip_purpose_and_destination:
     use: activitysim.trip_purpose_and_destination
     with: {max_iterations: 5}
+
+# The households' vehicles (importer/vehicles.py): ActivitySim's code names a vehicle's type by one text
+vehicles:
+  models: [vehicle_type_choice, vehicle_allocation]
+  texts: [vehicle_type, already_owned_veh]   # the vehicles columns that hold the text
+  numbered: veh_num                          # of a tour that chooses: veh_num1 is the text of the household's vehicle 1
+  other: non_hh_veh                          # a vehicle from outside the household
+  owned: auto_ownership                      # the households column of how many vehicles there are
+  chosen: vehicle_occup                      # vehicle_occup_<level>: the text of the vehicle chosen for that occupancy
 
 # Where a chooser's own table does not hold the zone: the column that gives a model's origin zone.
 # households and persons choose from their home zone.
@@ -47,6 +75,20 @@ origin:
 models:
   auto_ownership:
     alternatives_strip: cars?   # the choice is the number of cars: cars0, cars1 ... (ARC: car3plus) are 0, 1 ... 3
+
+  vehicle_type_choice:
+    vehicle_types: true   # importer/vehicles.py: the alternatives are VEHICLE_TYPE_DATA_FILE's rows
+    before: [{use: activitysim.initialize_vehicles}]   # a row of vehicles for each car of a household
+  vehicle_allocation:
+    vehicle_levels: true   # importer/vehicles.py: OCCUPANCY_LEVELS, and what later models read of the chosen vehicle
+    names: {occup: chooser.occup}   # the occupancy, which the step sets for each level
+    prepare: {occup: 1}
+    mode:   # the preprocessor reads skims: from home to the tour's destination and back
+      od: {orig: chooser.home_zone_id, dest: chooser.destination, period: chooser.out_period, back_period: chooser.in_period}
+      prepare:
+        home_zone_id: person.household.home_zone_id
+        out_period: "{period:start}"
+        in_period: "{period:end}"
 
   # What ActivitySim's python decides for a model, which its configs do not say: who chooses, the
   # alternatives file, the order of the rounds. `spec:` keys go into the imported spec, `files:` are
@@ -170,9 +212,10 @@ models:
         escortees_in_car: 0
         free_parking_available: "False"
   school_location: *location
-  non_mandatory_tour_destination: &tour_destination
+  non_mandatory_tour_destination:
     spec: {filter: "chooser.tour_category == 'non_mandatory'"}   # a destination model's choosers are one category of tours
-    destination:
+    exclude: {school_escort_direction: not chooser.is_pure_escort}   # those go to the school, whatever ActivitySim draws
+    destination: &tour_logsum
       person: [age, value_of_time]
       household: [auto_ownership, hhsize, num_workers]
       chooser:   # ActivitySim's logsum choosers carry only the person's columns: no parent tour, not joint, not a subtour
@@ -183,12 +226,8 @@ models:
         is_atwork_subtour: "False"
         is_escort: "False"
         free_parking_available: "False"
-  atwork_subtour_destination:
-    <<: *tour_destination
-    spec: {filter: "chooser.tour_category == 'atwork'"}
-  joint_tour_destination:
-    <<: *tour_destination
-    spec: {filter: "chooser.tour_category == 'joint'"}
+  atwork_subtour_destination: {spec: {filter: "chooser.tour_category == 'atwork'"}, destination: *tour_logsum}
+  joint_tour_destination: {spec: {filter: "chooser.tour_category == 'joint'"}, destination: *tour_logsum}
 
   # mode choices: the preprocessor's rows become attributes that read the origin and destination zones and the skims
   tour_mode_choice: &tour_mode
@@ -232,7 +271,7 @@ models:
     segment: chooser.primary_purpose
     mode:
       od: {orig: chooser.origin, dest: chooser.destination, period: chooser.trip_period, back_period: chooser.trip_period}
-      flags: {"reindex:land_use:df[ORIGIN]": orig, "reindex:land_use:df[DESTINATION]": dest, "has:origin": true, "has:destination": true, "reindex:land_use:origin": orig, "reindex:land_use:destination": dest, "reindex:persons:df.person_id": "link:person", "reindex:tours:df.tour_id": "link:tour"}
+      flags: {"reindex:land_use:df[ORIGIN]": orig, "reindex:land_use:df[DESTINATION]": dest, "has:origin": true, "has:destination": true, "reindex:land_use:origin": orig, "reindex:land_use:destination": dest, "reindex:persons:df.person_id": "link:person", "reindex:tours:df.tour_id": "link:tour", "count:escort_participants": num_escortees}
       skip: [is_atwork_subtour, parent_tour_mode]
       prepare:
         is_atwork_subtour: tour.tour_category == 'atwork'
