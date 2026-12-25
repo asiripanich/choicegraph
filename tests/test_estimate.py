@@ -317,6 +317,146 @@ def test_mistakes_are_named(city, capsys, more, says):
     assert code in (1, 2) and says in said.out + said.err
 
 
+def second_model(city: Path, spec: str = "tour_mode_again", csv: str | None = None) -> None:
+    """Another step of the city, which reads the same coefficients file unless it has its own (csv: its text)."""
+    models = city / "packages/travel/models"
+    text = (city / SPEC).read_text().replace("model: tour_mode\n", f"model: {spec}\n")
+    if csv is not None:
+        text = text.replace("coefficients: tour_mode.csv", f"coefficients: {spec}.csv")
+        (models / f"{spec}.csv").write_text(csv)
+    (models / f"{spec}.yaml").write_text(text)
+    file = city / "packages/travel/package.yaml"
+    more = f"    as: tour_mode\n  - model: models/{spec}.yaml\n    as: again\n"
+    file.write_text(file.read_text().replace("    as: tour_mode\n", more))
+
+
+def lint(city: Path, capsys) -> tuple[str, int]:
+    code = main(["lint", str(city), "--estimation", "modes"])
+    said = capsys.readouterr()
+    return said.out + said.err, code
+
+
+def test_a_tie_of_values_that_differ_is_told(city, capsys):
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: asc}}]\n")
+    said, code = lint(city, capsys)
+    assert code == 0
+    assert "parameters[0]: tour_mode: asc gives one value to 10 cells that differ now (-3 to 0.9); group: each" in said
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: asc}, group: each}, {rows: {tour_mode: b_cost}}]\n")
+    assert "gives one value" not in lint(city, capsys)[0]
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: asc}, keep_sign: true}]\n")
+    said, code = lint(city, capsys)
+    assert code == 1 and "tour_mode: asc is one value for cells of both signs (-3 to 0.9)" in said
+    more = "fixed: {tour_mode: ['asc[*/train|bus|shared_ride|walk|bike]', 'asc[high/bike]']}\n"  # leaves 0.2, ferry's
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: asc}, keep_sign: true}]\n" + more)
+    assert lint(city, capsys)[1] == 0
+
+
+def test_a_cells_own_name_that_picks_more_is_told(city, capsys):
+    each = "parameters: [{rows: {tour_mode: asc}, group: each}]\n"
+    ask(city, HEAD + each + "fixed: {tour_mode: 'asc[*/bus]'}\n")
+    said, _ = lint(city, capsys)
+    assert "fits 8 coefficients" in said
+    assert "'asc[*/bus]' also picks asc[low/bus]; write asc[[*]/bus] for the * row alone" in said
+    ask(city, HEAD + each + "fixed: {tour_mode: 'asc[[*]/bus]'}\n")
+    said, _ = lint(city, capsys)
+    assert "fits 9 coefficients" in said and "also picks" not in said
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: 'asc[*/bus]'}, group: index}]\n")  # asks for each index
+    assert "also picks" not in lint(city, capsys)[0]
+
+
+def test_bounds_do_not_count_the_cells_that_fixed_holds(city, capsys):
+    ask(
+        city,
+        HEAD
+        + "parameters: [{rows: {tour_mode: asc}, group: each, bounds: [-2, 2]}]\nfixed: {tour_mode: 'asc[*/bike]'}\n",
+    )
+    said, code = lint(city, capsys)
+    assert code == 0, said
+    assert "bike" not in {c.alt for g in estimation.survey(city, "modes").plan.groups for c in g.cells}
+
+
+def test_nothing_left_to_fit_says_why(city, capsys):
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\nfixed: {tour_mode: b_cost}\n")
+    said, code = lint(city, capsys)
+    held = "tour_mode: nothing to fit: fixed: holds every cell that parameters: in estimation.yaml names"
+    assert code == 1 and held in said
+    assert main(["estimate", "modes", str(city)]) == 2 and held in capsys.readouterr().err
+    beside = (city / SPEC).with_name("tour_mode.parameters.yaml")
+    beside.write_text("fixed: {tour_mode: [asc, b_cost]}\n")
+    ask(city, HEAD)
+    said, code = lint(city, capsys)
+    only = "tour_mode: nothing to fit: tour_mode.parameters.yaml has no parameters:; name what to fit under"
+    assert code == 1 and only in said
+    second_model(city, csv=(city / CSV).read_text())  # beside a model that is fitted it is a note
+    again = "  tour_mode_again: {observed: tours.said}\nparameters: [{rows: {tour_mode_again: b_cost}}]\n"
+    ask(city, HEAD + again)
+    said, code = lint(city, capsys)
+    assert code == 0 and "fits 1 coefficient of tour_mode_again" in said and f"note: {only}" in said
+
+
+def test_a_model_without_coefficients(city, capsys):
+    (city / "packages/travel/models/purp.yaml").write_text(
+        "model: purp\nunit: tours\nalternatives: [a, b]\nprobabilities: {table: purp.csv, match: [purpose]}\n"
+    )
+    (city / "packages/travel/models/purp.csv").write_text("purpose,a,b\nwork,0.5,0.5\n")
+    file = city / "packages/travel/package.yaml"
+    file.write_text(file.read_text().replace("    as: tour_mode\n", "    as: tour_mode\n  - model: models/purp.yaml\n"))
+    purp = "  purp: {observed: tours.said}\n"
+    ask(city, HEAD + purp + "parameters: [{rows: {tour_mode: b_cost}}]\n")
+    said, code = lint(city, capsys)
+    assert code == 0 and "purp has no coefficients to fit; only its bundle is written" in said, said
+    ask(city, "survey: ../../../survey\nmodels:\n" + purp)
+    assert main(["estimate", "modes", str(city)]) == 2
+    assert "purp: no coefficients to fit. --bundle-only" in capsys.readouterr().err
+    ask(city, HEAD + purp + "parameters: [{rows: {tour_mode: b_cost}}]\nfixed: {purp: x}\n")
+    said, code = lint(city, capsys)
+    assert code == 1 and "fixed.purp: the model has no coefficients file" in said
+
+
+def test_the_parameters_beside_any_spec_of_a_coefficients_file_are_found(city, capsys):
+    second_model(city)
+    models = city / "packages/travel/models"
+    (models / "tour_mode.parameters.yaml").write_text("parameters: [{rows: {tour_mode: b_cost}}]\n")
+    both = ["  tour_mode: {observed: tours.said}\n", "  tour_mode_again: {observed: tours.said}\n"]
+    for order in (both, both[::-1]):
+        ask(city, "survey: ../../../survey\nmodels:\n" + "".join(order))
+        said, code = lint(city, capsys)
+        assert code == 0 and "fits 1 coefficient of tour_mode" in said, said
+    (models / "tour_mode_again.parameters.yaml").write_text("parameters: [{rows: {tour_mode_again: b_pass}}]\n")
+    said, code = lint(city, capsys)
+    assert code == 1 and "are both of the coefficients file that tour_mode_again and tour_mode read" in said
+
+
+def test_two_packages_with_a_step_of_one_name(city, capsys):
+    other = city / "packages/other"
+    (other / "models").mkdir(parents=True)
+    (other / "package.yaml").write_text("package: other\nsteps:\n  - model: models/tour_mode.yaml\n    as: again\n")
+    for file in ("entities.yaml", "models/tour_mode.yaml", "models/tour_mode.csv"):
+        (other / file).write_bytes((city / "packages/travel" / file).read_bytes())
+    project = city / "project.yaml"
+    project.write_text(project.read_text().replace("run: [travel]", "run: [travel, other]"))
+    one = HEAD.replace("  tour_mode:", "  travel.tour_mode:")
+    fits = "parameters: [{rows: {tour_mode: b_cost}}]\n"
+    ask(city, one + fits)
+    said, code = lint(city, capsys)
+    assert code == 0 and "other.tour_mode goes by the name of travel.tour_mode" in said, said
+    ask(city, one + "  other.tour_mode: {observed: tours.said}\n" + fits)
+    said, code = lint(city, capsys)
+    assert code == 2 and "travel.tour_mode and other.tour_mode have one step name" in said
+
+
+def test_the_last_lines_of_the_command(city, capsys, monkeypatch):
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
+    assert main(["estimate", "modes", str(city)]) == 0
+    assert f"`choicegraph estimate modes {city} --accept`" in capsys.readouterr().out
+    monkeypatch.chdir(city)
+    assert main(["estimate", "modes"]) == 0
+    assert "`choicegraph estimate modes --accept`" in capsys.readouterr().out
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\nmin_choosers: 100000\n")
+    assert main(["estimate", "modes"]) == 0
+    assert "no coefficient could be fitted, so there are no new values" in capsys.readouterr().out
+
+
 # ---------------------------------------------------------------- the pieces
 COEFFICIENTS = _normalise_coefs(
     pl.DataFrame({"name": ["a", "a", "b", "c"], "index": ["x", "y", "", ""], "value": [1.0, 3.0, -2.0, 0.0]})

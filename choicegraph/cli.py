@@ -26,6 +26,7 @@ import argparse
 import functools
 import json
 import os
+import shlex
 import sys
 import time
 from pathlib import Path
@@ -291,14 +292,17 @@ def cmd_lint(args) -> int:
 
 def _lint_estimation(args) -> int:
     """Whether the estimation can write its bundles, from the survey project's files alone."""
-    from .core import estimation
+    from .core import estimate, estimation
     from .core.problems import Problem
 
     found = estimation.survey(args.project, args.estimation)
     for n in [*found.graph.notes, *found.graph.details] if args.verbose else found.missing:
         print(f"  - {n}")
-    if not found.problems and found.plan is not None and found.plan.groups and (why := found.plan.wrong()):
-        found.problems.append(Problem(f"{found.estimation.at('models')}: {why}"))
+    if found.plan is not None and not found.plan.missing:  # without parameters: it may still be for its bundles alone
+        try:
+            estimate.need_parameters(found)
+        except SpecError as exc:
+            found.problems.append(Problem(str(exc)))
     if found.problems:
         return _say_problems(found)
     for line in found.lines():
@@ -347,12 +351,18 @@ def cmd_estimate(args) -> int:
     empty = [w.model for w in done.written if not w.written]
     if empty:
         print(f"no chooser could be used for {', '.join(empty)}; the reasons are above and in left_out.parquet")
+    settled = all(lot.converged for lot in done.lots)
     if done.scenario is not None:
+        here = runs.find_project()  # the command finds the project by itself only from inside it
+        inside = here is not None and here.resolve() == Path(args.project).resolve()
+        given = "" if inside else f" {shlex.quote(args.project)}"
         print(
             f"wrote {done.scenario}: run the project with the new values by --scenario {done.scenario.stem}, or make "
-            f"them its own with `choicegraph estimate {args.name} --accept`"
+            f"them its own with `choicegraph estimate {args.name}{given} --accept`"
         )
-    return 1 if empty or not all(lot.converged for lot in done.lots) else 0
+    elif not args.bundle_only and settled:
+        print("no coefficient could be fitted, so there are no new values; report.md says why")
+    return 1 if empty or not settled else 0
 
 
 def cmd_config(args) -> int:

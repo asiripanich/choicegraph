@@ -56,6 +56,8 @@ from ..yaml_lines import key_lines
 from . import coefficient_rows, parameters, scenarios
 from .bundle import Bundle
 from .choice import EntityChoice
+from .decl import step_names
+from .extensions import package_roots
 from .fit import Choosers, Fitted, ScaleOrder, Support, dependent, evaluate, fit
 from .fit_zones import open_data
 from .steps import ModelStep, StepDecl
@@ -96,6 +98,7 @@ class Plan:
     source: dict[str, str]  # the first of a file's models -> the file its parameters come from
     missing: list[str] = field(default_factory=list)  # models with no parameters
     notes: list[str] = field(default_factory=list)
+    idle: list[str] = field(default_factory=list)  # why nothing is fitted of a model that has parameters (in notes too)
     # a listed model -> what is inside the logsums it reads, as (the first listed model of a file, a coefficient's name)
     logsums: dict[str, set[tuple[str, str]]] = field(default_factory=dict)
 
@@ -157,7 +160,6 @@ def plan(found: Survey, project: Project) -> Plan:
     homes: dict[Any, str] = {}
     home: dict[str, str] = {}
     tables: dict[str, pl.DataFrame] = {}
-    first: dict[str, Listed] = {}
     for one in found.models:
         file = _file_of(project.declarations.packages[one.package], one.step)
         if file is None:
@@ -166,50 +168,107 @@ def plan(found: Survey, project: Project) -> Plan:
         compiled = project._compiled(one.step)[1]
         assert isinstance(compiled, CompiledModel)  # Project.model called it
         if home[one.model] == one.model:
-            tables[one.model], first[one.model] = compiled.coefficients, one
+            tables[one.model] = compiled.coefficients
     logsums = {}
     for one in found.models:
         package = project.declarations.packages[one.package]
         # as its bundle has it: every zone, so with no sample
         read = _inside_logsums(project.model(f"{one.package}.{one.model}", shadow=None).compiled, package)
         logsums[one.model] = {(homes[one.package, file], name) for file, name in read if (one.package, file) in homes}
-    ours = tuple(_at_home(e, home) for e in est.parameters)
-    fixed: dict[str, tuple[parameters.Pattern, ...]] = {m: () for m in tables}
-    for m, patterns in est.fixed.items():
-        if m in home:
-            fixed[home[m]] = (*fixed[home[m]], *patterns)
-    named = {m for e in ours for m in e.rows}
+    lots = [[_at_home(e, home) for e in est.parameters]]  # a list for each file: two files may use one name
+    named = {m for e in lots[0] for m in e.rows}
     out = Plan([], home, {m: est.label for m in tables if m in named}, logsums=logsums)
-    groups, out.notes = parameters.groups(ours, tables)
+    fixed: list[tuple[str, parameters.Pattern, str]] = []  # (the first model of a file, a pattern, where it stands)
+    for m, patterns in est.fixed.items():
+        where = f"{est.label}: fixed.{m}"
+        if m not in home:
+            raise SpecError(f"{where}: the model has no coefficients file")
+        fixed += [(home[m], p, where) for p in patterns]
     for m in tables:
         if m in named:
             continue
-        beside = _beside(project, first[m])
+        beside = _beside(project, [one for one in found.models if home.get(one.model) == m])
         if beside is None:
             out.missing += [k for k, h in home.items() if h == m]
             continue
         path, entries, kept = beside
         out.source[m] = str(path)
-        found_there, notes = parameters.groups(tuple(entries), tables)  # by itself: two files may use one name
-        groups += found_there
-        out.notes += notes
-        fixed[m] = (*fixed[m], *kept)
-    stay: set[parameters.Cell] = set()
-    for m, patterns in fixed.items():
-        every = parameters.Cells(m, tables[m]) if patterns else None
-        for pattern in patterns:
-            assert every is not None
-            stay.update(every.pick(pattern, f"{Path(out.source.get(m, est.label)).name}: fixed.{m}"))
-    for g in groups:
-        cells = tuple(c for c in g.cells if c not in stay)
-        if cells:
-            out.groups.append(parameters.Group(g.name, g.lo, g.hi, cells, g.entry))
+        lots.append(entries)
+        fixed += [(m, p, f"{path.name}: fixed.{m}") for p in kept]
+    every = {m: parameters.Cells(m, table) for m, table in tables.items()}
+    stay = {cell for m, pattern, where in fixed for cell in every[m].pick(pattern, where)}
+    for lot in lots:
+        groups, notes = parameters.groups(tuple(lot), tables, stay)
+        out.groups += groups
+        out.notes += [*notes, *_ties(groups)]
+    entries = [e for lot in lots for e in lot]
+    picks = [(m, p) for e in entries if "index" not in e.group for m, ps in e.rows.items() for p in ps]
+    out.notes += _stars([*picks, *((m, p) for m, p, _ in fixed)], every)
+    fitted = {c.model for g in out.groups for c in g.cells}
+    for m in tables:
+        if m in fitted or m in out.missing:
+            continue
+        models, from_ = " and ".join(k for k, h in home.items() if h == m), Path(out.source[m]).name
+        out.idle.append(
+            f"{models}: nothing to fit: fixed: holds every cell that parameters: in {from_} names"
+            if any(m in e.rows for e in entries)
+            else f"{models}: nothing to fit: {from_} has no parameters:; name what to fit under parameters: in "
+            f"estimation.yaml, which is then read instead of it"
+        )
+    out.notes += out.idle
+    out.notes += [
+        f"{m.model} has no coefficients to fit; only its bundle is written" for m in found.models if m.model not in home
+    ]
     others = _other_readers(found)
     out.notes += [
         f"{', '.join(others[f])} (not in this estimation) shares the coefficients file of {m}: new values change it too"
         for f, m in homes.items()
-        if f in others and m in out.source
+        if f in others and m in fitted
     ]
+    out.notes += [
+        f"{p}.{m.model} goes by the name of {m.package}.{m.model}: new values are given by that name, so they change it too"
+        for m in found.models
+        if home.get(m.model) in fitted
+        for p in _namesakes(found.project, m)
+    ]
+    return out
+
+
+def _ties(groups: list[parameters.Group]) -> list[str]:
+    """A note for each entry that gives one value to cells whose values differ. Raises when keep_sign: cannot hold."""
+    differ: dict[str, list[tuple[parameters.Group, float, float]]] = {}
+    for g in groups:
+        low, high = min(c.value for c in g.cells), max(c.value for c in g.cells)
+        if low == high or g.entry is None:
+            continue
+        if g.entry.keep_sign and low < 0 < high:
+            raise SpecError(
+                f"{g.entry.where}: keep_sign: {g.name} is one value for cells of both signs ({low:g} to {high:g}); "
+                f"group: each gives every cell its own, or write an entry for each sign"
+            )
+        differ.setdefault(g.entry.where, []).append((g, low, high))
+    return [
+        f"{where}: {g.name} gives one value to {len(g.cells)} cells that differ now ({low:g} to {high:g})"
+        + (f", and so do {len(more)} more of its groups" if more else "")
+        + "; group: each fits each by itself"
+        for where, ((g, low, high), *more) in differ.items()
+    ]
+
+
+def _stars(picks: Iterable[tuple[str, parameters.Pattern]], every: dict[str, parameters.Cells]) -> list[str]:
+    """A note for each pattern that is a cell's own name, with the CSV's `*` key in it, and picks other cells too."""
+    written = {m: {c.written for c in cells.all} for m, cells in every.items()}
+    out = []
+    for m, pattern in dict.fromkeys(picks):
+        if pattern.regex or "*" not in pattern.text or pattern.text not in written[m]:
+            continue
+        more = [c.written for c in every[m].pick(pattern, m) if c.written != pattern.text]
+        if more:
+            out.append(
+                f"{pattern.text!r} also picks {', '.join(more[:3])}"
+                + (f" and {len(more) - 3} more" if len(more) > 3 else "")
+                + f"; write {pattern.text.replace('*', '[*]')} for the * row alone"
+            )
     return out
 
 
@@ -280,6 +339,17 @@ def _other_readers(found: Survey) -> dict[Any, list[str]]:
     return out
 
 
+def _namesakes(project: ProjectDecl, m: Listed) -> list[str]:
+    """The other packages of our project with a model of this name."""
+    return [
+        p
+        for p in project.packages
+        if p != m.package
+        and m.model in step_names(p, package_roots(project.folders, p)).listed
+        and any(s.label == m.model for s in project.load_package(p).models)
+    ]
+
+
 def _at_home(entry: parameters.Parameter, home: dict[str, str]) -> parameters.Parameter:
     """The entry with its cells under the first listed model of their file."""
     rows: dict[str, tuple[parameters.Pattern, ...]] = {}
@@ -292,13 +362,24 @@ def _at_home(entry: parameters.Parameter, home: dict[str, str]) -> parameters.Pa
     )
 
 
-def _beside(project: Project, m: Listed):
-    """(file, entries, fixed patterns) of the parameters file beside a model's spec, None without one."""
-    package = project.declarations.packages[m.package]
-    spec = package.relative(m.step.target)
-    path = package.find(spec.with_name(spec.stem + SIDECAR))
-    if path is None:
+def _beside(project: Project, readers: list[Listed]):
+    """(file, entries, fixed patterns) of the parameters file beside the spec of a model of `readers`, which read one
+    coefficients file; the cells go under the first of them. None without one."""
+    there: dict[Path, tuple[Listed, Path]] = {}
+    for m in readers:
+        package = project.declarations.packages[m.package]
+        spec = package.relative(m.step.target)
+        if (path := package.find(spec.with_name(spec.stem + SIDECAR))) is not None:
+            there.setdefault(path, (m, spec))
+    if not there:
         return None
+    if len(there) > 1:
+        raise SpecError(
+            f"{' and '.join(map(str, there))} are both of the coefficients file that "
+            f"{' and '.join(m.model for m in readers)} read; keep one of them, or say what to fit under parameters: in "
+            f"estimation.yaml"
+        )
+    path, (m, spec) = there.popitem()
     raw = read_yaml(path)
     where = path.name
     if not isinstance(raw, dict) or not set(raw) <= {"parameters", "fixed"}:
@@ -310,7 +391,7 @@ def _beside(project: Project, m: Listed):
     for name in {n for e in entries for n in e.rows} | set(fixed):
         if name not in (spec.stem, m.model):
             raise SpecError(f"{path}: it is {spec.stem}'s, and names {name}; say that in estimation.yaml")
-    home = {spec.stem: m.model, m.model: m.model}
+    home = dict.fromkeys((spec.stem, m.model), readers[0].model)
     return path, [_at_home(e, home) for e in entries], tuple(p for ps in fixed.values() for p in ps)
 
 
@@ -327,19 +408,22 @@ def fixed_patterns(raw: Any, where: str) -> dict[str, tuple[parameters.Pattern, 
 
 def need_parameters(found: Survey) -> None:
     """Raises when a model of the estimation has nothing to fit, or cannot be fitted in its place."""
-    at = found.plan
+    at, label = found.plan, found.estimation.label
     if at is None:
         return
-    if at.groups and not at.missing:
-        if why := at.wrong():
-            raise SpecError(f"{found.estimation.at('models')}: {why}")
-        return
-    name = (at.missing or [found.models[0].model])[0]
-    raise SpecError(
-        f"{found.estimation.label}: nothing says which coefficients of {', '.join(at.missing) or 'its models'} to fit; "
-        f"add parameters:, such as - {{rows: {{{name}: b_cost}}}}, or a <spec>{SIDECAR} beside the spec "
-        f"(`choicegraph import activitysim` writes one); --bundle-only writes the bundles without it"
-    )
+    if at.missing:
+        name = at.missing[0]
+        raise SpecError(
+            f"{label}: nothing says which coefficients of {', '.join(at.missing)} to fit; add parameters:, with "
+            f'- {{rows: {{{name}: "*"}}, group: each}} to fit every one that the survey can tell and hold the rest, or '
+            f"with some of them, such as - {{rows: {{{name}: b_cost}}}}; a <spec>{SIDECAR} beside the spec is read too. "
+            f"--bundle-only writes the bundles without it"
+        )
+    if not at.groups:
+        why = "; ".join(at.idle) or f"{', '.join(m.model for m in found.models)}: no coefficients to fit"
+        raise SpecError(f"{label}: {why}. --bundle-only writes the bundles and fits nothing")
+    if order := at.wrong():
+        raise SpecError(f"{found.estimation.at('models')}: {order}")
 
 
 # ---------------------------------------------------------------- the fit of models together
