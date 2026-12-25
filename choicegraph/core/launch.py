@@ -878,7 +878,10 @@ class Saved:
         self.replaced = runs.prepare(self.folder, protect=self.protect)
         if self.replaced is not None:
             print(self.replaced.note, flush=True)
-        self.record = runs.Record.start(self.folder, self.root, self.name, self.seed)
+        scenario = self.decl.scenario.name if self.decl.scenario else None
+        self.record = runs.Record.start(
+            self.folder, self.root, self.name, self.seed, flow=self.decl.flow, scenario=scenario
+        )
         if not self.checkpoint:  # what the run is made from, kept before anything can fail
             runs.write_config(self.decl, self.folder)
         self._logging = runlog.logged(self.folder / runlog.FILE)

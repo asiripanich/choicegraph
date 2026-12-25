@@ -101,6 +101,7 @@ class Workspace:
         if not (self.root / "project.yaml").exists():
             raise SpecError(f"{root}: no project.yaml")
         self.flow = flow
+        self._flows: dict[str, Workspace] = {}  # flow -> the project read with that one, for the Run screen
         self._state: _State | None = None
         self._folders: list[Path] = [self.root]
         self._answering = False  # in an edit: its answer may come before lint has checked the project again
@@ -973,6 +974,15 @@ class Workspace:
         return change(self.root / "project.yaml", lambda text: set_step_change(text, key, None))
 
     # ------------------------------------------------------------------ runs
+    def of_flow(self, flow: str) -> dict:
+        """The run order and lint's problems of a flow of run:, which may be another than the app shows."""
+        ws = self
+        if flow and flow != self.project().get("flow"):
+            with self._lock:
+                ws = self._flows.setdefault(flow, Workspace(self.root, flow))
+        project = ws.project()
+        return {"flow": flow, "error": project["error"], "problems": project.get("problems", []), "order": ws.steps()}
+
     def runs(self) -> dict:
         """The project's saved runs (as `choicegraph list` lists them), the scenarios it can run, and the run the
         app started."""
@@ -1087,11 +1097,18 @@ def _problems(graph: "SystemGraph", step: "StepDecl", index: int) -> list[str]:
 
 
 def _run_row(name: str, meta: dict, size: int | None) -> dict:
-    """A saved run in the list the Run and Results screens show."""
+    """A saved run in the list the Run and Results screens show. outcome: its status in one word, also for a run of
+    several seeds; opens: whether the Results screen can show it."""
+    from ..core import runs
+
     scenario = meta.get("scenario")
+    outcome = meta.get("outcome") or runs.status(meta)
     return {
         "name": name,
-        **{k: meta.get(k) for k in ("status", "started", "seconds", "peak_gb", "message")},
+        **{k: meta.get(k) for k in ("started", "seconds", "peak_gb", "message")},
+        "status": meta.get("status") if "seeds" in meta else outcome,
+        "outcome": outcome,
+        "opens": "seeds" not in meta and outcome not in ("running", "unreadable"),
         "scenario": scenario.get("name") if isinstance(scenario, dict) else scenario,
         "mb": None if size is None else round(size / 1e6, 1),
     }

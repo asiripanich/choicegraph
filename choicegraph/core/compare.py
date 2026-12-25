@@ -247,6 +247,9 @@ def other_people(a: Side, b: Side) -> str:
     return ""
 
 
+EDITED = "the project was edited between the two runs: "
+
+
 def told_differently(a: Side, b: Side) -> list[str]:
     """The flow, packages, mode and options that the runs do not share, but for the options the scenario itself sets."""
     out = []
@@ -265,7 +268,7 @@ def told_differently(a: Side, b: Side) -> list[str]:
     edits = edited_between(a, b)
     if edits:
         more = f" and {len(edits) - SHOWN} more" if len(edits) > SHOWN else ""
-        out.append(f"the project was edited between the two runs: {', '.join(edits[:SHOWN])}{more}")
+        out.append(f"{EDITED}{', '.join(edits[:SHOWN])}{more}")
     made = [str(s.meta.get("choicegraph")) for s in (a, b)]
     if made[0] != made[1]:
         out.append(f"choicegraph: {a.name} {made[0]}, {b.name} {made[1]}")

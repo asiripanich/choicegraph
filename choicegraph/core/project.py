@@ -1213,6 +1213,7 @@ class Project:
                     "sample_rates": self.world.sample_rates,
                     "views": views,
                     "state": saved_state.write(self, folder),
+                    **runs.still_going(folder),  # its summaries are not written yet
                 },
                 indent=1,
                 default=str,

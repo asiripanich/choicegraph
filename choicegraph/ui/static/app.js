@@ -32,6 +32,8 @@ function App() {
   const [signature, setSignature] = useState(null);
   const [reads, setReads] = useState(0);  // the times the project was read: the open step is read again with it
   const [screen, showScreen] = useState("models");
+  const [form, setForm] = useState({});  // what is typed on the Run screen
+  const [picked, setPicked] = useState({ run: "", other: "" });  // the runs open on the Results screen
   const [saving, setSaving] = useState(0);  // the edits on their way to the files
   const later = useRef(null);
   const setScreen = (s) => { if (s === screen || leave()) { if (s !== screen) draft.text = null; showScreen(s); } };
@@ -53,7 +55,7 @@ function App() {
 
   useEffect(() => { loadAll(); }, []);
   useEffect(() => {
-    const on = () => { draft.text = null; setWhere(stepFromHash()); };
+    const on = () => { if (location.hash === "#run") { showScreen("run"); return; } draft.text = null; setWhere(stepFromHash()); };
     addEventListener("hashchange", on);
     return () => removeEventListener("hashchange", on);
   }, []);
@@ -132,8 +134,9 @@ function App() {
     if (location.hash.slice(1) !== to && leave()) location.hash = to;
   };
   const top = html`<${Top} project=${project} screen=${screen} setScreen=${setScreen} />`;
-  if (screen === "results") return html`<div class="app">${top}<${ResultsScreen} open=${(id) => { setScreen("models"); open(id); }} /></div>`;
-  if (screen === "run") return html`<div class="app">${top}<${RunScreen} project=${project} order=${order} open=${(id) => { setScreen("models"); open(id); }} /></div>`;
+  if (screen === "results") return html`<div class="app">${top}<${ResultsScreen} picked=${picked} setPicked=${setPicked} open=${(id) => { setScreen("models"); open(id); }} /></div>`;
+  if (screen === "run") return html`<div class="app">${top}<${RunScreen} project=${project} order=${order} form=${form} setForm=${setForm}
+    seeResults=${(name) => { setPicked({ run: name, other: "" }); setScreen("results"); }} open=${(id) => { setScreen("models"); open(id); }} /></div>`;
   const unread = project.error;
   return html`<div class="app">${top}
     <div class="cols">

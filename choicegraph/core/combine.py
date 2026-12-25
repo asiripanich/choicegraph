@@ -199,7 +199,8 @@ def _finish(
         meta["name"] = job.extra.get("name", job.run_id)
         warm = job.extra.get("warm")
         meta["warm_start"] = None if warm is None else warm.record()  # where a scenario's loop started (core.warm)
-        meta["status"] = "checkpoint"  # the caller marks it finished once the run is whole
+        meta["status"] = "checkpoint"
+        meta |= runs.still_going(folder)  # the caller marks it finished once the run is whole
         meta["saved_run"] = True  # until the project is loaded to work out its summaries
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
         base = folder

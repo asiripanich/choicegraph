@@ -89,11 +89,12 @@ def summary(folder: str | Path) -> dict:
     first = next(iter(metas.values()), {})
     count = f"{len(meta['seeds'])} seeds"
     status = f"{count} finished" if len(done) == len(meta["seeds"]) else f"{len(done)} of {count} finished"
-    if meta["status"] == "running" and runs.alive(meta["pid"]):
+    if runs.going(meta):
         status = f"running, {status}"
     return {
         **meta,
         "status": status,
+        "outcome": runs.status(meta),  # in one word
         "seed": told(meta["seeds"]),
         "options": first.get("options") or {},
         "seconds": round(sum(m.get("seconds") or 0 for m in done), 1) if done else None,
