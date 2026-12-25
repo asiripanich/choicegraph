@@ -403,8 +403,8 @@ class Declarations:
                 aliases[e.alias] = e.name
             if e.not_imported:
                 problems.append(
-                    f"{e.name}: {not_imported(e.not_imported)}; write them under derived: in entities.yaml and delete "
-                    "not_imported:"
+                    f"entities.yaml: {e.name}: {not_imported(e.not_imported)}; write them under derived: there and "
+                    "delete not_imported:"
                 )
             known = set(e.columns) | set(e.derived) | {link.name for link in self.one_links(e.name)}
             formulas = [(d, src) for d, src in e.derived.items()]
