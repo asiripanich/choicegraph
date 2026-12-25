@@ -46,8 +46,11 @@ class Planned:
 def parts_of(over: dict, yml: dict) -> dict:
     """The specs a model is imported as, one step each: wiring.yaml's parts:, or, for a config that gives a spec
     per tour type (SPEC_SEGMENTS) and no SPEC of its own, one part per type that picks its tours."""
-    if over.get("parts"):
-        return over["parts"]
+    if parts := over.get("parts"):
+        if "univ" in parts and (yml.get("TOUR_SPEC_SEGMENTS") or {}).get("univ") != "univ":
+            # university students have the school spec (MTC's), else a spec of their own (ARC's)
+            return {"work": parts["work"], "school": {"spec": {"filter": "chooser.tour_type == 'school'"}}}
+        return parts
     if yml.get("SPEC") or not isinstance(yml.get("SPEC_SEGMENTS"), dict):
         return {}
     base = (over.get("spec") or {}).get("filter")
@@ -435,14 +438,13 @@ class Model:
 
     def _tdd_logsum(self, got: imp.Imported) -> None:
         """A mandatory tour's logsum, computed for each start and end hour (tdd)."""
-        self.tables.need("tdd_alts", scheduling.tdd_columns(self.cfgs, list(self.over["parts"])))
+        self.tables.need("tdd_alts", scheduling.tdd_columns(self.cfgs, list(parts_of(self.over, self.yml))))
         has_segments = self.cfgs.path(scheduling.SEGMENTS_FILE) is not None
         if not scheduling.logsum(got, self.yml, str(self.part), segments=has_segments):
             return
         block, _ = self._logsum_chooser(self.over["logsum"])
-        if (tours := self.yml.get("TOUR_SPEC_SEGMENTS")) and any(k != v for k, v in tours.items()):
-            univ = next(k for k, v in tours.items() if k != v)  # university students use the school spec
-            block["tour_purpose"] = f"where(tour_type == '{tours[univ]}' and person.is_university, '{univ}', tour_type)"
+        # whichever spec university students have, their logsum's coefficients are those of univ
+        block["tour_purpose"] = "where(tour_type == 'school' and person.is_university, 'univ', tour_type)"
         self.prepare = {**block, **self.prepare}
 
     def _logsum_chooser(self, wired: dict) -> tuple[dict, dict]:

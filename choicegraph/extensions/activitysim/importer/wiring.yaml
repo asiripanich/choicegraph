@@ -83,8 +83,8 @@ models:
       files: &tdd_files {tdd_alts: tour_departure_and_duration_alternatives.csv}
       sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
       availability: {tdd: tt.fits}
-  # mandatory tours: ActivitySim's SPEC_SEGMENTS (work, school) are two specs, one step each, and the spec
-  # reads the mode choice logsum of the tour at each alternative's periods
+  # mandatory tours: ActivitySim's SPEC_SEGMENTS (work, school, and univ where its students have a spec of their own)
+  # are specs, one step each, and the spec reads the mode choice logsum of the tour at each alternative's periods
   mandatory_tour_scheduling:
     names: *tdd_names
     alternatives_rename: *tdd_alt
@@ -95,7 +95,8 @@ models:
       availability: {tdd: tt.fits}
     parts:
       work: {spec: {filter: "chooser.tour_type == 'work'"}}
-      school: {spec: {filter: "chooser.tour_type == 'school'"}}
+      school: {spec: {filter: "chooser.tour_type == 'school' and not person.is_university"}}
+      univ: {spec: {filter: "chooser.tour_type == 'school' and person.is_university"}}
     logsum:
       person: [age, value_of_time]
       household: [auto_ownership, hhsize, num_workers]
