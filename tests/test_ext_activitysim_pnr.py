@@ -4,7 +4,8 @@ computed through the legs via the lot (ActivitySim's test_park_and_ride_models.p
 import numpy as np
 
 import choicegraph
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -62,18 +63,9 @@ COEFS = "name,index,value\ndrive,,-0.5\ntransit,,-0.5\ncapacity,,-1.0\n"
 
 
 def make(tmp_path):
-    pkg = tmp_path / "packages" / "trips"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("seed: 1\ndata: data.py:build\nrun: [trips]\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "models" / "park_and_ride_lot_choice.yaml").write_text(SPEC)
-    (pkg / "models" / "park_and_ride_lot_choice.csv").write_text(COEFS)
-    (pkg / "package.yaml").write_text(
-        "package: trips\nsteps:\n"
-        "  - use: activitysim.park_and_ride_lot_choice\n    spec: models/park_and_ride_lot_choice.yaml\n"
-    )
-    return tmp_path
+    steps = "  - use: activitysim.park_and_ride_lot_choice\n    spec: models/park_and_ride_lot_choice.yaml\n"
+    models = {"park_and_ride_lot_choice.yaml": SPEC, "park_and_ride_lot_choice.csv": COEFS}
+    return write_project(tmp_path, DATA, ENTITIES, steps, models, project="seed: 1\n", package="trips")
 
 
 def test_eligible_tours_choose_a_lot_with_spaces(tmp_path):
@@ -101,7 +93,7 @@ def test_a_second_choice_round_keeps_what_the_result_carried():
     capacity, alt_ids, groups and shadow survive (its own copy dropped them)."""
     import polars as pl
 
-    from choicegraph.core.choice import ChoiceResult
+    from choicegraph.core.choices.choice import ChoiceResult
     from choicegraph.extensions.activitysim import pnr
 
     def res(keys, options, **extra):

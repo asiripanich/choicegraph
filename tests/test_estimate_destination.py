@@ -1,4 +1,4 @@
-"""Destinations over every zone (core.fit_zones) and models fitted one after the other, each logsum with the values of the
+"""Destinations over every zone (core.estimation.fit_zones) and models fitted one after the other, each logsum with the values of the
 fit before (estimation.run)."""
 
 import json
@@ -13,13 +13,13 @@ import pytest
 import choicegraph as cg
 from choicegraph import engine
 from choicegraph.cli import main
-from choicegraph.core import bundle, estimate, estimation, fit, fit_zones, parameters
-from choicegraph.core.bundle import Bundle
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.data import DataError
+from choicegraph.core.estimation import bundle, estimate, estimation, fit, fit_zones, parameters
+from choicegraph.core.estimation.bundle import Bundle
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.engine import _normalise_coefs
+from choicegraph.errors import DataError
 from choicegraph.spec import parse_spec
-from test_estimate import COEFFICIENTS, CSV, ask
-from test_estimation import make_city, make_survey
+from surveydata import ask, make_city, make_survey
 
 # ---------------------------------------------------------------- the likelihood, from files
 FORMULAS = {"dist[g]": "p.dist[g]", "far[g]": "p.far[g]", "cost": "p.cost * p.vot", "logsum": "p.logsum"}
@@ -153,7 +153,7 @@ def test_a_few_far_zones_do_not_make_a_coefficient_unknown(tmp_path):
 
 def test_the_number_of_threads_changes_nothing(tmp_path, monkeypatch):
     b = write(tmp_path / "b")
-    monkeypatch.setattr(fit_zones._cores, "available", lambda: 3)
+    monkeypatch.setattr(fit_zones.cores, "available", lambda: 3)
     many, one = fit_zones.open_data(b, TAKES, 5), fit_zones.open_data(b, TAKES, 5, budget_gb=1e-9)
     assert isinstance(many, fit_zones.Zones) and isinstance(one, fit_zones.Zones)
     assert (many.threads, one.threads) == (3, 1)
@@ -283,9 +283,14 @@ def test_weights_that_start_far_away_come_back(tmp_path, start):
 
 
 # ---------------------------------------------------------------- the order of the models
+COEFFICIENTS = _normalise_coefs(
+    pl.DataFrame({"name": ["a", "a", "b", "c"], "index": ["x", "y", "", ""], "value": [1.0, 3.0, -2.0, 0.0]})
+)
+
+
 def the_plan(models: list[str], reads: dict[str, set], *entries: dict) -> estimate.Plan:
     parsed = parameters.parse(list(entries), "here", move=estimate.NO_LIMIT)
-    groups = parameters.groups(parsed, {m: COEFFICIENTS for m in models})[0]
+    groups = parameters.groups(parsed, dict.fromkeys(models, COEFFICIENTS))[0]
     return estimate.Plan(groups, {m: m for m in models}, {}, logsums=reads)
 
 
@@ -384,8 +389,8 @@ def people(request, tmp_path_factory) -> tuple[cg.Project, pl.DataFrame]:
 def city(people, tmp_path) -> Path:
     """The city, with a cost coefficient that is not the one people chose by, and its survey beside it."""
     out = make(tmp_path / "city")
-    text = (out / CSV).read_text()
-    (out / CSV).write_text(text.replace("b_cost,,-0.35", "b_cost,,-0.15"))
+    modes = out / "packages/travel/models/tour_mode.csv"
+    modes.write_text(modes.read_text().replace("b_cost,,-0.35", "b_cost,,-0.15"))
     make_survey(tmp_path / "survey", people[0], people[1], ", said, went")
     return out
 

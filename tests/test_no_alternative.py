@@ -1,5 +1,6 @@
 """A chooser with no available alternative: the error names each clause of the availability."""
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -7,10 +8,10 @@ import polars as pl
 import pytest
 
 from choicegraph import DataError
-from choicegraph.engine import compile_model
-from choicegraph.spec import parse_spec
 from choicegraph.data import DataContext
+from choicegraph.engine import compile_model
 from choicegraph.no_alternative import BlankUtilities, NoAlternative, clauses
+from choicegraph.spec import parse_spec
 from toy_data import build_context
 
 
@@ -144,7 +145,7 @@ def test_skipped_households_leave_every_table_and_are_written_out(tmp_path):
     assert out["chooser"].to_list() == [3, 7]
     assert "chooser.bad == 0" in out["diagnosis"][0]
     assert '--sample "[3]"' in out["rerun"][0] and "save.reasons" in out["rerun"][0]
-    assert cg._skip.summary() == {"households": 2, "share": 0.2}
+    assert cg._skip.summary() == {"households": 2, "share": 0.2, "total": 10.0}
 
 
 def test_a_share_is_of_the_households(tmp_path):
@@ -172,7 +173,7 @@ def test_the_default_is_to_stop(tmp_path):
 
 
 def test_the_limit_is_read_as_a_count_a_share_or_none():
-    from choicegraph.core.skip import NONE, SkipLimit, parse_skip_limit
+    from choicegraph.core.choices.skip import NONE, SkipLimit, parse_skip_limit
 
     assert parse_skip_limit(None, "w") == NONE and parse_skip_limit("none", "w") == NONE
     assert parse_skip_limit(10, "w") == SkipLimit(count=10) and parse_skip_limit("10", "w") == SkipLimit(count=10)
@@ -207,3 +208,28 @@ def test_reasons_of_the_first_of_many_are_not_said_to_be_of_all():
     said = BlankUtilities("m", "tours", np.array([1, 1, 2, 3, 4]), rows).describe(path="here.parquet")
     assert "m: 4 choosers have blank utilities (NaN), e.g. ids [1, 2, 3, 4]; of 2 of them:\n" in said
     assert "empty for 2\n  their rows: here.parquet" in said
+
+
+@pytest.mark.parametrize("limit, enough", [(3, True), ("30%", True), (2, False), ("20%", False)])
+def test_a_run_that_carries_on_from_a_checkpoint_counts_the_households_skipped_before_it(tmp_path, limit, enough):
+    import choicegraph
+    from no_alt_project import make
+
+    project = make(tmp_path / "p", f"skip_failed_households: {limit}\n")
+    after = project / "packages" / "t" / "models" / "after.yaml"  # the second step leaves tour 5 nothing
+    after.write_text(after.read_text().replace("chooser.bad == 0", "chooser.tour_id != 5"))
+    whole = choicegraph.open(project)
+    choicegraph.open(project).run_until("after", save=tmp_path / "ck")
+    rest = choicegraph.resume(tmp_path / "ck")
+    if not enough:
+        for go in (whole.simulate, rest.finish):
+            with pytest.raises(NoAlternative, match="take the skipped households to 3, over skip_failed_households"):
+                go()
+        return
+    whole.simulate()
+    whole.save(tmp_path / "whole")
+    rest.finish().save(tmp_path / "rest")
+    said = [json.loads((tmp_path / run / "run.json").read_text())["skipped"] for run in ("whole", "rest")]
+    assert said[0] == said[1] == {"households": 3, "share": 0.3, "total": 10.0}
+    lists = [pl.read_parquet(tmp_path / run / "outputs" / "skipped_households.parquet") for run in ("whole", "rest")]
+    assert lists[0].equals(lists[1]) and lists[0]["model"].to_list() == ["choose", "choose", "after"]

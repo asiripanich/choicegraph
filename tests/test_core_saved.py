@@ -2,36 +2,19 @@
 
 import shutil
 import warnings
-from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
 import choicegraph
-from citydata import copy_city, copy_loop
-from choicegraph.core.depends import Touched, later_writes
-from choicegraph.core.rounds import Chain
+from choicegraph.core.choices.rounds import Chain
+from choicegraph.core.packages.depends import Touched, later_writes
 from choicegraph.timetable import Timetable
-
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
-CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
 def sort(df):
     return df.sort("key", "alternative")
-
-
-@pytest.fixture()
-def city(tmp_path):
-    proj = tmp_path / "city"
-    return copy_city(proj)
-
-
-@pytest.fixture()
-def loop(tmp_path):
-    proj = tmp_path / "loop"
-    return copy_loop(proj)
 
 
 def test_a_checkpoint_calls_the_model_as_the_run_stood(city, tmp_path):
@@ -47,19 +30,19 @@ def test_a_checkpoint_calls_the_model_as_the_run_stood(city, tmp_path):
 def test_what_steps_attach_and_scheduling_fills_in_is_saved_and_comes_back(city, tmp_path):
     cg = choicegraph.open(city, options={"households": 50})
     cg.run_until("tour_mode")
-    cg._extra["persons"] = pl.DataFrame({"person_id": [1, 2], "shoe": [3, 4]})
+    cg.attach("persons", pl.DataFrame({"person_id": [1, 2], "shoe": [3, 4]}))
     alts = pl.DataFrame({"tdd": [1, 2, 3], "start": [5, 6, 7], "end": [8, 9, 9]})
     tt = Timetable.from_alternatives(alts, [10, 20])
     tt.windows[0, 2:4] = 7
-    cg._timetables["persons", "tdd"] = tt
-    cg._chains["tours", "household", "tdd"] = Chain([1, 2], [5, 7])
+    cg._held.timetables["persons", "tdd"] = tt
+    cg._held.chains["tours", "household", "tdd"] = Chain([1, 2], [5, 7])
     cg.save(tmp_path / "ck")
     back = choicegraph.load(tmp_path / "ck")
-    assert back._extra["persons"].equals(cg._extra["persons"])
-    got = back._timetables["persons", "tdd"]
+    assert back.view("persons").equals(cg.view("persons")) and back.view("persons")["shoe"].max() == 4
+    got = back._held.timetables["persons", "tdd"]
     assert np.array_equal(got.windows, tt.windows) and np.array_equal(got.owners, tt.owners)
     assert np.array_equal(got.fp, tt.fp)
-    assert back._chains == cg._chains
+    assert back._held.chains == cg._held.chains
 
 
 def test_a_finished_run_is_called_on_the_rows_that_chose_and_the_skims_they_read(loop, tmp_path):

@@ -53,7 +53,7 @@ def test_use_needs_a_pack(tmp_path):
 def test_an_input_without_an_extension_takes_parquet_before_csv(tmp_path):
     import polars as pl
 
-    from choicegraph.core.inputs import input_file, read_input
+    from choicegraph.core.world.inputs import input_file, read_input
 
     def read_table(folder, name):
         return read_input(input_file(folder / name))

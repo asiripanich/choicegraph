@@ -1,5 +1,5 @@
 """`choicegraph estimate`: a survey of the test city whose people chose by its own coefficients, asked for them back
-(core.estimate; the numbers behind it are tests/test_fit.py's)."""
+(core.estimation.estimate; the numbers behind it are tests/test_fit.py's)."""
 
 import json
 from pathlib import Path
@@ -11,12 +11,12 @@ import pytest
 
 import choicegraph as cg
 from choicegraph.cli import main
-from choicegraph.core import estimate, estimation, parameters
-from choicegraph.core.fit import Fitted, ScaleOrder
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.estimation import estimate, estimation, parameters
+from choicegraph.core.estimation.fit import Fitted, ScaleOrder
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.engine import _normalise_coefs
-from choicegraph.spec import SpecError
-from test_estimation import make_city, make_survey
+from choicegraph.errors import SpecError
+from surveydata import ask, make_city, make_survey
 
 SPEC = "packages/travel/models/tour_mode.yaml"
 HOUSEHOLDS = 1200
@@ -32,11 +32,6 @@ BODY = (
 fixed: {tour_mode: "asc[*/ferry]"}
 """
 )
-
-
-def ask(city: Path, body: str) -> None:
-    (city / "estimations/modes").mkdir(parents=True, exist_ok=True)
-    (city / "estimations/modes/estimation.yaml").write_text(body)
 
 
 @pytest.fixture(scope="module")

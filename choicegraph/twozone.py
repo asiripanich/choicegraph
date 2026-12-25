@@ -24,11 +24,11 @@ from pathlib import Path
 
 import numpy as np
 
-from .data import PARALLEL_GATHER_MIN, DataError, Skims
-from .skimstore import ALL, IndexedSkims, SkimStack, SkimStore, _check_name
+from .data import PARALLEL_GATHER_MIN, Skims
+from .errors import DataError
+from .skimstore import ALL, SkimStack, SkimStore, check_name
 
 FORMAT = "choicegraph-small-zones/1"
-_overlay_kernel = None
 
 
 @dataclass
@@ -45,7 +45,9 @@ class PairSkim:
         if not len(self.dest):
             return
         if o.size >= PARALLEL_GATHER_MIN:
-            _compiled_overlay()(
+            from .kernels.gather import overlay
+
+            overlay(
                 np.asarray(self.start),
                 np.asarray(self.dest),
                 np.asarray(self.values),
@@ -74,29 +76,6 @@ class PairSkim:
         v = self.values[at]
         ok = ~np.isnan(v)
         out[row[ok], self.dest[at][ok]] = v[ok]
-
-
-def _compiled_overlay():
-    global _overlay_kernel
-    if _overlay_kernel is None:
-        import numba
-
-        @numba.njit(parallel=True, cache=True, nogil=True)
-        def kernel(start, dest, values, o, d, out):
-            for i in numba.prange(o.size):
-                lo, end = start[o[i]], start[o[i] + 1]
-                hi = end
-                while lo < hi:
-                    mid = (lo + hi) >> 1
-                    if dest[mid] < d[i]:
-                        lo = mid + 1
-                    else:
-                        hi = mid
-                if lo < end and dest[lo] == d[i] and not np.isnan(values[lo]):
-                    out[i] = values[lo]
-
-        _overlay_kernel = kernel
-    return _overlay_kernel
 
 
 @dataclass
@@ -148,11 +127,11 @@ class SmallZonesWriter:
             raise DataError("small zone ids are not unique")
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / "manifest.json").unlink(missing_ok=True)
-        self._index = IndexedSkims(self.zone_ids, {})
+        self._zones = Skims(self.zone_ids, {})
         self._entries: list[dict] = []
         self._files: list[str] = []
         self._lists = 0
-        self.source: list[dict] = []  # the files the skims are from (skimstore.file_records)
+        self.source: list[dict] = []  # the files the skims are from (omx.file_records)
 
     def _save(self, name: str, array: np.ndarray) -> None:
         np.save(self.folder / name, array)
@@ -162,10 +141,10 @@ class SmallZonesWriter:
         """Skims known for the same pairs of small zones, each pair listed once, in any
         order. A NaN is a pair that skim lacks."""
         for name in skims:
-            _check_name(name)
+            check_name(name)
             if any(e["name"] == name for e in self._entries):
                 raise DataError(f"pair skim {name} added twice")
-        o, d = self._index.positions(orig), self._index.positions(dest)
+        o, d = self._zones.positions(orig), self._zones.positions(dest)
         if o.ndim != 1 or any(np.shape(v) != o.shape for v in (d, *skims.values())):
             raise DataError("pairs: orig, dest and every skim need one value per pair")
         order = np.lexsort((d, o))
@@ -213,7 +192,7 @@ def write_two_zone_store(
     file or the zones changed (``overwrite`` writes them always).
 
     folder/large is a store of the OMX files' skims between the large zones the model has
-    zones in (``skimstore.convert_omx``, so each matrix is checked for what float32
+    zones in (``omx.convert_omx``, so each matrix is checked for what float32
     storage changed; ``ignore`` lists name patterns to leave out). folder/small holds each
     small zone's large zone (``zones`` and ``large_zones``, one of each per small zone) and
     the skims of each CSV in ``pairs`` ({file: its columns}), with a row per pair of small
@@ -221,7 +200,8 @@ def write_two_zone_store(
     """
     import polars as pl
 
-    from .skimstore import convert_omx, file_records, files_changed, writing
+    from .omx import convert_omx, file_records, files_changed
+    from .skimstore import writing
 
     folder = Path(folder)
     zones, large_zones = np.asarray(zones), np.asarray(large_zones)
@@ -259,7 +239,7 @@ def write_two_zone_store(
     return folder
 
 
-class TwoZoneSkims(IndexedSkims):
+class TwoZoneSkims(Skims):
     """Skims between small zones, read from skims between large zones and from pairs of
     small zones. A pair's own value comes first, then the value between the two large
     zones, then 0 when there is no skim of that name between large zones."""

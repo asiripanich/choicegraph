@@ -1,24 +1,26 @@
 """Blank (NaN) utilities stop a run, naming the model and the term, instead of becoming probability 0
 and picking the first alternative."""
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
-HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent), str(HERE)]
-
-import choicegraph  # noqa: E402
+import choicegraph
+import joint_project
 from choicegraph import DataError
+from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
+from choicegraph.no_alternative import BlankUtilities, NoAlternative
 from choicegraph.spec import parse_spec
-from choicegraph.data import DataContext  # noqa: E402
-from choicegraph.no_alternative import BlankUtilities, NoAlternative  # noqa: E402
-from test_utility_kernel import _bind, plain  # noqa: E402, F401
-from test_utility_plan import _model, ctx  # noqa: E402, F401
+from kerneldata import bind_tours, run_plain, table_context, table_model
+from toy_models import PLACE_OD, place_spec
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    return table_context()
 
 
 def tours(x, bad=None):
@@ -83,33 +85,33 @@ def test_a_term_that_is_nan_with_no_empty_column_is_named_too():
     assert e.value.ids.tolist() == [1]
 
 
-def test_a_compiled_kernel_stops_on_blank_utilities_too(ctx, plain):  # noqa: F811
-    model = _model(["p.b * chooser.via", "p.c * dest.jobs"])  # via is empty for about a third of the tours
+def test_a_compiled_kernel_stops_on_blank_utilities_too(ctx, plain_utilities):
+    model = table_model(["p.b * chooser.via", "p.c * dest.jobs"])  # via is empty for about a third of the tours
     blank = int(ctx.table("tours")["via"].is_null().sum() + ctx.table("tours")["via"].is_nan().sum())
     assert blank
     for terms in (True, False):  # NumPy, then the kernel
         with pytest.raises(BlankUtilities) as e:
-            _bind(model, ctx, terms)
+            bind_tours(model, ctx, terms)
         assert f"m: {blank} choosers have blank utilities (NaN)" in str(e.value)
         assert "b * chooser.via" in str(e.value)
 
 
-def test_a_blank_in_an_unavailable_zone_is_not_blank_for_the_kernel(ctx, plain):  # noqa: F811
-    model = _model(["p.b * log(dest.jobs - 1000)"], availability="dest.jobs > 1000")
+def test_a_blank_in_an_unavailable_zone_is_not_blank_for_the_kernel(ctx, plain_utilities):
+    model = table_model(["p.b * log(dest.jobs - 1000)"], availability="dest.jobs > 1000")
     with np.errstate(invalid="ignore"):
         for terms in (True, False):
-            bound = _bind(model, ctx, terms)
+            bound = bind_tours(model, ctx, terms)
             assert not np.isnan(bound.utilities()).any()
 
 
 def test_joint_members_with_a_blank_term_stop_the_run():
-    from test_ext_activitysim_joint import MEMBERS, joint, member_model
-    from test_ext_activitysim_joint import ctx as joint_ctx
     from choicegraph.extensions.activitysim.joint import compile_joint
 
-    members = MEMBERS.with_columns(pl.when(pl.col("person_id") == 3).then(None).otherwise(pl.col("x")).alias("x"))
+    members = joint_project.MEMBERS.with_columns(
+        pl.when(pl.col("person_id") == 3).then(None).otherwise(pl.col("x")).alias("x")
+    )
     with pytest.raises(BlankUtilities, match="mem: 1 choosers have blank utilities"):
-        compile_joint(joint(), member_model()).bind(joint_ctx(members), members)
+        compile_joint(joint_project.joint(), joint_project.member_model()).bind(joint_project.ctx(members), members)
 
 
 def test_skip_failed_households_skips_the_households_of_blank_choosers(tmp_path):
@@ -141,9 +143,8 @@ def test_a_sample_model_with_blank_utilities_stops_the_sample(fused, rule, monke
     """The model that draws a sample names the term whether NumPy or the compiled sample kernel computes it; a sample to
     fit coefficients to leaves those choosers out and draws for the others."""
     from choicegraph import engine
-    from choicegraph.rng import RandomStreams
     from choicegraph.engine import SAMPLE_KEY
-    from test_zone_sampling import OD, _dest
+    from choicegraph.rng import RandomStreams
     from toy_data import build_context
 
     base = build_context(n_tours=200)
@@ -161,7 +162,7 @@ def test_a_sample_model_with_blank_utilities_stops_the_sample(fused, rule, monke
             {
                 "model": "place_sample",
                 "unit": "tours",
-                "od": OD,
+                "od": PLACE_OD,
                 "alternatives_from": "zones",
                 "alternatives": ["zone"],
                 "utilities": ["log(dest.jobs)", "p.b_dist * chooser.x"],
@@ -170,19 +171,38 @@ def test_a_sample_model_with_blank_utilities_stops_the_sample(fused, rule, monke
         ),
         {"b_dist": -0.3},
     )
-    model = compile_model(_dest(["log(dest.jobs)"], sample=4), {"b_dist": -0.3}, {SAMPLE_KEY: sampler})
+    model = compile_model(place_spec(["log(dest.jobs)"], sample=4), {"b_dist": -0.3}, {SAMPLE_KEY: sampler})
     if fused:
-        from test_utility_kernel import _plain
-        from choicegraph import logsum_numba
+        from choicegraph.kernels import runtime
 
-        monkeypatch.setattr(logsum_numba, "_load", _plain)
+        monkeypatch.setattr(runtime, "_load", run_plain)
         monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
     what = "an availability that a blank value decides" if rule else r"blank utilities \(NaN\)"
     draws = RandomStreams(1).step("place.sample")
     with pytest.raises(DataError, match=rf"place_sample: \d+ choosers have {what}") as e:
         model.bind(data, draws=draws)
     assert f"{rule or 'b_dist * chooser.x'} reads tours.x" in str(e.value)
+    assert not fused or "place_sample: 8 choosers" in str(e.value)  # all of them, not one for each group of like ones
     bound = model.bind(data, draws=draws, observed=np.zeros(200, int), skip_stranded=True)
     assert f"place_sample: 8 choosers have {what[:15]}" in str(bound.stranded_error)
     assert np.array_equal(np.flatnonzero(bound.blank), np.arange(0, 200, 25))
     assert np.array_equal(bound.picks.sum(axis=1), np.where(bound.blank, 0, 5))
+
+
+@pytest.mark.parametrize("terms", [True, False])  # whether anyone's reasons are kept
+def test_a_blank_logsum_stops_a_run_that_skips_failed_households(terms):
+    """And not a fit, which asks to go past it."""
+    from toy_data import build_context
+
+    data = build_context(n_tours=40)
+    x = pl.Series([None if i % 10 == 3 else 1.0 for i in range(40)])
+    data = data.with_table("tours", data.table("tours").with_columns(x=x))
+    raw = {"model": "mode", "unit": "tours", "alternatives": ["a", "b"], "utilities": ["chooser.x"]}
+    raw["od"] = {**PLACE_OD, "dest": "chooser.dest_zone"}
+    spec = place_spec(["log(dest.jobs)", "logsum.mode"], logsums={"mode": "mode.yaml"})
+    model = compile_model(spec, {}, {"mode": compile_model(parse_spec(raw), {})})
+    with pytest.raises(BlankUtilities, match="mode: 4 choosers have blank utilities"):
+        model.bind(data, skip_stranded=True, terms=terms)
+    if terms:
+        bound = model.bind(data, skip_stranded=True, past_blanks=True)
+        assert np.array_equal(np.flatnonzero(bound.blank), np.arange(3, 40, 10))

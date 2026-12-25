@@ -3,8 +3,9 @@
 import pytest
 
 import choicegraph
-from choicegraph.core.graph import describe
-from choicegraph.spec import SpecError
+from choicegraph.core.lint.graph import describe
+from choicegraph.errors import SpecError
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -45,13 +46,7 @@ def build(world, **_):
 
 
 def make(tmp_path, entities=ENTITIES):
-    pkg = tmp_path / "packages" / "travel"
-    pkg.mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("run: [travel]\ndata: data.py:build\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(entities)
-    (pkg / "package.yaml").write_text("package: travel\nsteps: []\n")
-    return tmp_path
+    return write_project(tmp_path, DATA, entities)
 
 
 def test_aggregates_over_back_and_many_links(tmp_path):
@@ -138,9 +133,21 @@ def test_a_column_that_reads_itself_through_another_table_is_a_loop(tmp_path):
       busy: household.n_people > 2
 """,
     ).replace("      n_people: count(members)", "      n_people: count(members, busy)")
-    snap = choicegraph.open(make(tmp_path, loop)).world.snapshot()
-    with pytest.raises(choicegraph.DataError, match="n_people.*loop"):
-        snap.table("households")
+    with pytest.raises(choicegraph.DataError, match="households.n_people: .* in a loop: .*n_people -> persons.busy"):
+        choicegraph.open(make(tmp_path, loop))
+    problems = describe(tmp_path).problems
+    assert any("households.n_people -> persons.busy -> households.n_people" in str(p) for p in problems)
+
+
+def test_columns_of_two_tables_may_read_each_other_in_turn(tmp_path):
+    """Households count persons by a person column that reads another household column: no column reads itself."""
+    turns = ENTITIES.replace(
+        "    attrs: [age, worker]\n",
+        "    attrs: [age, worker]\n    derived: {busy: household.n_people > 2, two: household.few}\n",
+    ).replace("      n_people: count(members)", "      few: count(members, busy) < 2\n      n_people: count(members)")
+    snap = choicegraph.open(make(tmp_path, turns)).world.snapshot()
+    assert snap.table("persons").sort("person_id")["two"].to_list() == [False, False, False, True]
+    assert snap.table("households").sort("hh_id")["few"].to_list() == [False, True, True]
 
 
 def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
@@ -149,10 +156,7 @@ def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
     ids = list(range(1, len(ages) + 1))
     answers = []
     for order in (ids, ids[::-1], [3, 1, 8, 5, 2, 7, 4, 6]):
-        root = tmp_path / f"order{len(answers)}"
-        (root / "packages" / "travel").mkdir(parents=True)
-        (root / "project.yaml").write_text("run: [travel]\ndata: data.py:build\n")
-        (root / "data.py").write_text(
+        data = (
             "import polars as pl\n"
             "def build(world, **_):\n"
             '    world.add("households", pl.DataFrame({"hh_id": [1]}))\n'
@@ -160,13 +164,13 @@ def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
             '    world.add("persons", pl.DataFrame({"person_id": ids, "age": [ages[i] for i in ids]}))\n'
             '    world.link("persons.household", ids, [1] * len(ids))\n'
         )
-        (root / "packages" / "travel" / "entities.yaml").write_text(
+        entities = (
             "entities:\n  households:\n    key: hh_id\n    attrs: []\n"
             "    derived: {total: 'sum(members, age)', avg: 'mean(members, age)'}\n"
             "  persons:\n    key: person_id\n    attrs: [age]\n"
             "    links: {household: {to: households, back: members}}\n"
         )
-        (root / "packages" / "travel" / "package.yaml").write_text("package: travel\nsteps: []\n")
+        root = write_project(tmp_path / f"order{len(answers)}", data, entities)
         hh = choicegraph.open(root).world.snapshot().table("households")
         answers.append((hh["total"][0], hh["avg"][0]))
     assert answers[0] == answers[1] == answers[2]
@@ -174,10 +178,10 @@ def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
 
 def test_batch_size_does_not_change_aggregates(tmp_path, monkeypatch):
     """Batches of one aggregate give the same columns as the default batch."""
-    from choicegraph.core import store
+    from choicegraph.core.world import snapshot
 
     def run(batch):
-        monkeypatch.setattr(store, "AGGREGATE_BATCH", batch)
+        monkeypatch.setattr(snapshot, "AGGREGATE_BATCH", batch)
         folder = tmp_path / str(batch)
         folder.mkdir()
         snap = choicegraph.open(make(folder, ENTITIES)).world.snapshot()
@@ -261,6 +265,5 @@ def test_two_columns_of_one_table_that_read_each_other_are_a_loop(tmp_path):
     loop = ENTITIES.replace(
         "    attrs: [age, worker]\n", "    attrs: [age, worker]\n    derived: {p: q + 1, q: p + 1}\n"
     )
-    snap = choicegraph.open(make(tmp_path, loop)).world.snapshot()
-    with pytest.raises(choicegraph.DataError, match="[pq]: derived attribute.*loop|derived attribute 'p'.*loop"):
-        snap.table("persons")
+    with pytest.raises(choicegraph.DataError, match="persons.p: .* in a loop: persons.p -> persons.q -> persons.p"):
+        choicegraph.open(make(tmp_path, loop))

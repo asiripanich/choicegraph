@@ -5,71 +5,21 @@ import numpy as np
 import polars as pl
 import pytest
 
-
-from choicegraph import SpecError
-from choicegraph.engine import compile_model
-from choicegraph.spec import parse_spec
-from choicegraph.data import DataError
-from choicegraph.engine import SAMPLE_KEY
+from choicegraph import SpecError, zonesample
+from choicegraph.engine import SAMPLE_KEY, compile_model
+from choicegraph.errors import DataError
 from choicegraph.rng import RandomStreams
-from choicegraph.spec import Ref, load_sample_spec, load_spec
+from choicegraph.spec import parse_spec
+from choicegraph.spec_files import load_sample_spec, load_spec
+from choicegraph.spec_tree import Ref
+from projects import write_project
 from toy_data import build_context
-
-OD = {"orig": "chooser.home_zone", "period": "chooser.period"}
-PLACE = ["log(dest.jobs)", "p.b_dist * od.dist"]
+from toy_models import PLACE, PLACE_OD, mode_model, place_sampler, place_spec
 
 
 @pytest.fixture(scope="module")
 def ctx():
     return build_context(n_tours=3000)
-
-
-def _dest(utility, sample=None, logsums=None, method=None):
-    raw = {
-        "model": "place",
-        "unit": "tours",
-        "od": OD,
-        "alternatives_from": "zones",
-        "alternatives": ["zone"],
-        "utilities": utility,
-    }
-    if sample is not None:
-        raw["sample"] = {"size": sample, "spec": "place_sample.yaml"} | ({"method": method} if method else {})
-    if logsums:
-        raw["logsums"] = logsums
-    return parse_spec(raw)
-
-
-def _sampler():
-    return compile_model(
-        parse_spec(
-            {
-                "model": "place_sample",
-                "unit": "tours",
-                "od": OD,
-                "alternatives_from": "zones",
-                "alternatives": ["zone"],
-                "utilities": PLACE,
-            }
-        ),
-        {"b_dist": -0.3},
-    )
-
-
-def _mode():
-    return compile_model(
-        parse_spec(
-            {
-                "model": "mode",
-                "unit": "tours",
-                "od": {**OD, "dest": "chooser.dest_zone"},
-                "alternatives": ["walk", "car"],
-                "utilities": ["is_walk * p.b_walk * od.dist", "is_car * p.b_time * od.car_time"],
-                "attributes": {"walk": {"is_walk": 1}, "car": {"is_car": 1}},
-            }
-        ),
-        {"b_walk": -1.0, "b_time": -0.1},
-    )
 
 
 def _by_zone(bound, values=None):
@@ -85,23 +35,23 @@ def _by_zone(bound, values=None):
 def test_with_the_same_model_each_zone_is_chosen_as_often_as_it_was_drawn(ctx):
     # V_i + log(n_i / p_i) = logsum + log(n_i), so the choice probability is n_i / draws:
     # exact per chooser, and the true probability on average
-    model = compile_model(_dest(PLACE, sample=4), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    model = compile_model(place_spec(PLACE, sample=4), {"b_dist": -0.3}, {SAMPLE_KEY: place_sampler()})
     bound = model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
     assert bound.J == 4 and bound.utilities().shape == (3000, 4)  # only the zones drawn, of 8
     assert (bound.picks.sum(axis=1) == 4).all()
     assert np.allclose(bound.probabilities(), bound.picks / 4)
-    full = compile_model(_dest(PLACE), {"b_dist": -0.3}).bind(ctx).probabilities()
+    full = compile_model(place_spec(PLACE), {"b_dist": -0.3}).bind(ctx).probabilities()
     assert np.abs(_by_zone(bound, bound.probabilities()).mean(axis=0) - full.mean(axis=0)).max() < 0.01
 
 
 def test_logsums_are_worked_out_for_drawn_zones_only(ctx):
     utility = [*PLACE, "p.theta * logsum.mode"]
     coefs = {"b_dist": -0.3, "theta": 0.6}
-    subs = {"mode": _mode()}
+    subs = {"mode": mode_model()}
     sampled = compile_model(
-        _dest(utility, sample=3, logsums={"mode": "mode.yaml"}), coefs, {**subs, SAMPLE_KEY: _sampler()}
+        place_spec(utility, sample=3, logsums={"mode": "mode.yaml"}), coefs, {**subs, SAMPLE_KEY: place_sampler()}
     ).bind(ctx, draws=RandomStreams(5).step("s"))
-    full = compile_model(_dest(utility, logsums={"mode": "mode.yaml"}), coefs, subs).bind(ctx)
+    full = compile_model(place_spec(utility, logsums={"mode": "mode.yaml"}), coefs, subs).bind(ctx)
     drawn = sampled.picks > 0
     correction = np.log(sampled.picks / np.where(drawn, sampled.pick_prob, 1.0), where=drawn, out=np.zeros(drawn.shape))
     U_s, U_f = sampled.utilities(), np.take_along_axis(full.utilities(), sampled.drawn, axis=1)
@@ -114,15 +64,15 @@ def test_a_chooser_with_nothing_to_draw_is_told_so_when_the_model_reads_a_logsum
         {
             "model": "place_sample",
             "unit": "tours",
-            "od": OD,
+            "od": PLACE_OD,
             "alternatives_from": "zones",
             "alternatives": ["zone"],
             "utilities": PLACE,
             "availability": {"zone": "chooser.tour_id % 7 != 1"},
         }
     )
-    spec = _dest([*PLACE, "logsum.mode"], sample=3, logsums={"mode": "mode.yaml"})
-    subs = {"mode": _mode(), SAMPLE_KEY: compile_model(closed, {"b_dist": -0.3})}
+    spec = place_spec([*PLACE, "logsum.mode"], sample=3, logsums={"mode": "mode.yaml"})
+    subs = {"mode": mode_model(), SAMPLE_KEY: compile_model(closed, {"b_dist": -0.3})}
     model, draws = compile_model(spec, {"b_dist": -0.3}, subs), RandomStreams(5).step("s")
     bound = model.bind(ctx, draws=draws, terms=False, skip_stranded=True)  # as with skip_failed_households
     none = bound.ids % 7 == 1
@@ -132,7 +82,7 @@ def test_a_chooser_with_nothing_to_draw_is_told_so_when_the_model_reads_a_logsum
 
 
 def test_draws_depend_only_on_the_chooser(ctx):
-    model = compile_model(_dest(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    model = compile_model(place_spec(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: place_sampler()})
     streams = RandomStreams(9)
     whole = model.simulate(ctx, streams)
     chunked = model.simulate(ctx, streams, chunk_size=700)
@@ -144,7 +94,7 @@ def test_the_sample_model_computes_like_choosers_once(ctx, monkeypatch):
     each pair of them, in blocks, and every chooser still draws their own sample."""
     from choicegraph import engine
 
-    model = compile_model(_dest(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    model = compile_model(place_spec(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: place_sampler()})
     draws = RandomStreams(9).step("place.sample")
     tours = ctx.table("tours")
     pairs = tours.select("home_zone", "period").n_unique()
@@ -160,7 +110,7 @@ def test_the_sample_model_computes_like_choosers_once(ctx, monkeypatch):
     monkeypatch.setattr(engine.CompiledModel, "bind", bind)
     whole = model.bind(ctx, draws=draws)
     assert computed == [pairs]
-    monkeypatch.setattr(engine, "SAMPLE_BLOCK_MB", 0)  # a block of one group
+    monkeypatch.setattr(zonesample, "SAMPLE_BLOCK_MB", 0)  # a block of one group
     blocks = model.bind(ctx, draws=draws)
     assert computed[1:] == [1] * pairs
     alone = [model.bind(ctx, tours[i : i + 1], draws=draws) for i in (0, 7, 2999)]
@@ -177,7 +127,7 @@ def test_a_run_in_chunks_computes_each_group_once(ctx, monkeypatch):
     chunk that holds one of its choosers. The choices are those of one chunk."""
     from choicegraph import engine
 
-    model = compile_model(_dest(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    model = compile_model(place_spec(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: place_sampler()})
     pairs = ctx.table("tours").select("home_zone", "period").n_unique()
     computed = []
     real = engine.CompiledModel.bind
@@ -195,14 +145,14 @@ def test_a_run_in_chunks_computes_each_group_once(ctx, monkeypatch):
     assert sum(computed) == pairs and len(computed) <= 6
     del computed[:]
     monkeypatch.setattr(
-        engine, "SAMPLE_BLOCK_MB", 0
+        zonesample, "SAMPLE_BLOCK_MB", 0
     )  # no room to keep a row: every chunk computes utilities for its groups
     assert model.simulate(ctx, RandomStreams(9), chunk_size=500).equals(whole)
     assert sum(computed) > 3 * pairs
 
 
 def test_a_sampled_model_needs_draws_and_a_destination_model(ctx):
-    model = compile_model(_dest(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    model = compile_model(place_spec(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: place_sampler()})
     with pytest.raises(DataError, match="needs random draws"):
         model.bind(ctx)
     with pytest.raises(SpecError, match="sample needs a destination model"):
@@ -216,9 +166,9 @@ def test_a_sampled_model_needs_draws_and_a_destination_model(ctx):
             }
         )
     with pytest.raises(SpecError, match="whole number"):
-        _dest(PLACE, sample=0)
+        place_spec(PLACE, sample=0)
     with pytest.raises(SpecError, match="sample.method: expected replacement or poisson; got 'gibbs'"):
-        _dest(PLACE, sample=3, method="gibbs")
+        place_spec(PLACE, sample=3, method="gibbs")
 
 
 def test_the_sample_model_must_choose_among_the_same_zones_for_the_same_choosers(tmp_path):
@@ -236,28 +186,25 @@ def test_the_sample_model_must_choose_among_the_same_zones_for_the_same_choosers
 
 def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
     import choicegraph
-    from choicegraph.engine import BoundModel
-    from choicegraph.core.graph import describe
+    from choicegraph.core.lint.graph import describe
 
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\nmethod: monte_carlo\n")
-    (tmp_path / "data.py").write_text(
+    data = (
         "import polars as pl\n\ndef build(world, **_):\n"
         "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}))\n"
         "    world.add('persons', pl.DataFrame({'person_id': list(range(1, 4001))}))\n"
     )
-    (pkg / "entities.yaml").write_text(
+    entities = (
         "entities:\n  zones: {key: zone_id, attrs: [jobs]}\n"
         "  persons: {key: person_id, attrs: [], links: {work_zone: {to: zones}}}\n"
     )
     zone = "alternatives_from: zones\nalternatives: [zone]\nutilities: [log(dest.jobs)]\ncoefficients: coef.csv\n"
-    (pkg / "models" / "place.yaml").write_text(
-        "model: place\nunit: persons\nsample: {size: 2, spec: place_sample.yaml}\n" + zone
-    )
-    (pkg / "models" / "place_sample.yaml").write_text("model: place_sample\nunit: persons\n" + zone)
-    (pkg / "models" / "coef.csv").write_text("name,value\n")
-    (pkg / "package.yaml").write_text("package: travel\nsteps:\n  - model: models/place.yaml\n    link: work_zone\n")
+    models = {
+        "place.yaml": "model: place\nunit: persons\nsample: {size: 2, spec: place_sample.yaml}\n" + zone,
+        "place_sample.yaml": "model: place_sample\nunit: persons\n" + zone,
+        "coef.csv": "name,value\n",
+    }
+    steps = "  - model: models/place.yaml\n    link: work_zone\n"
+    write_project(tmp_path, data, entities, steps, models, project="method: monte_carlo\n")
     g = describe(tmp_path)
     assert not g.problems
     assert any("draws 2 zones from place_sample" in line for n in g.nodes.values() for line in n.detail)
@@ -269,8 +216,8 @@ def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
     assert abs((option == 5).mean() - 5 / 15) < 0.03
     # with error terms a sample that names no method is a poisson sample
     used = []
-    real = BoundModel._poisson_sample
-    monkeypatch.setattr(BoundModel, "_poisson_sample", lambda self, *a: used.append(1) or real(self, *a))
+    real = zonesample._Sampling.poisson_draws
+    monkeypatch.setattr(zonesample._Sampling, "poisson_draws", lambda self, *a: used.append(1) or real(self, *a))
     cg.run_package("travel")
     assert not used
     (tmp_path / "project.yaml").write_text((tmp_path / "project.yaml").read_text().replace("monte_carlo", "eet"))
@@ -286,7 +233,7 @@ def test_cap_at_available_draws_no_more_than_the_zones_a_chooser_can_choose(ctx)
     raw = {
         "model": "place",
         "unit": "tours",
-        "od": OD,
+        "od": PLACE_OD,
         "alternatives_from": "zones",
         "alternatives": ["zone"],
         "utilities": PLACE,
@@ -309,7 +256,7 @@ def test_cap_at_available_draws_no_more_than_the_zones_a_chooser_can_choose(ctx)
 
 
 def test_explain_shows_a_sampled_choosers_own_sample_and_error_terms(ctx):
-    model = compile_model(_dest(PLACE, sample=4), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    model = compile_model(place_spec(PLACE, sample=4), {"b_dist": -0.3}, {SAMPLE_KEY: place_sampler()})
     bound = model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
     stream = RandomStreams(1).step("place")
     chosen = bound.choose(stream, "eet")
@@ -325,7 +272,7 @@ def test_correction_false_leaves_the_correction_out(ctx):
     raw = {
         "model": "place",
         "unit": "tours",
-        "od": OD,
+        "od": PLACE_OD,
         "alternatives_from": "zones",
         "alternatives": ["zone"],
         "utilities": PLACE,
@@ -348,7 +295,7 @@ def test_correction_false_leaves_the_correction_out(ctx):
 
 # ---------------------------------------------------------------- method: poisson
 def _poisson(ctx, size=6, seed=1, **kw):
-    model = compile_model(_dest(PLACE, sample=size, **kw), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    model = compile_model(place_spec(PLACE, sample=size, **kw), {"b_dist": -0.3}, {SAMPLE_KEY: place_sampler()})
     return model, RandomStreams(seed).step("place.sample")
 
 
@@ -356,14 +303,14 @@ def test_a_poisson_sample_takes_each_zone_on_its_own_draw(ctx):
     model, draws = _poisson(ctx, method="poisson")
     bound = model.bind(ctx, draws=draws)
     assert set(np.unique(bound.picks)) == {0, 1} and (bound.picks.sum(axis=1) >= 1).all()
-    Q = _sampler().bind(ctx).probabilities()
+    Q = place_sampler().bind(ctx).probabilities()
     picks, pick_prob = _by_zone(bound), _by_zone(bound, bound.pick_prob)
     kept = (picks > 0) & (~np.isclose(pick_prob, 1.0) | (Q > 0.99))  # not the few whose sample came up empty
     assert np.allclose(pick_prob[kept], (1 - (1 - Q) ** 6)[kept])  # drawn at least once in 6 draws
     assert abs(picks.mean() - (1 - (1 - Q) ** 6).mean()) < 0.01
     assert np.allclose(bound.sample_correction()[bound.picks > 0], -np.log(bound.pick_prob[bound.picks > 0]))
     # close to choosing among every zone (not exact, as drawing with replacement from the same model is)
-    full = compile_model(_dest(PLACE), {"b_dist": -0.3}).bind(ctx).probabilities()
+    full = compile_model(place_spec(PLACE), {"b_dist": -0.3}).bind(ctx).probabilities()
     assert np.abs(_by_zone(bound, bound.probabilities()).mean(axis=0) - full.mean(axis=0)).max() < 0.02
     # the spec's method wins; a spec that names none takes the run's
     assert (_by_zone(model.bind(ctx, draws=draws, sample_method="replacement")) == picks).all()
@@ -396,7 +343,7 @@ def test_a_zone_stays_in_a_poisson_sample_when_other_zones_change(ctx):
 def test_an_empty_poisson_sample_takes_the_most_likely_zones(ctx):
     model, draws = _poisson(ctx, size=1, method="poisson")
     bound = model.bind(ctx, draws=draws)
-    Q = _sampler().bind(ctx).probabilities()
+    Q = place_sampler().bind(ctx).probabilities()
     fell_back = np.isclose(bound.pick_prob, 1.0).any(axis=1) & (Q.max(axis=1) < 0.99)
     assert fell_back.any() and (bound.picks.sum(axis=1) >= 1).all()
     assert (bound.picks[fell_back].sum(axis=1) == 1).all()  # as many as they would have drawn
@@ -406,13 +353,13 @@ def test_an_empty_poisson_sample_takes_the_most_likely_zones(ctx):
 def test_a_chooser_with_one_zone_to_draw_takes_it_without_a_warning(ctx):
     lone = pl.when(pl.col("zone_id") == 101).then(pl.col("jobs")).otherwise(0.0)
     only = ctx.with_table("zones", ctx.table("zones").with_columns(jobs=lone))
-    spec = _dest(["log(dest.jobs + 1)", "p.b_dist * od.dist"], sample=3, method="poisson")
+    spec = place_spec(["log(dest.jobs + 1)", "p.b_dist * od.dist"], sample=3, method="poisson")
     sampler = compile_model(
         parse_spec(
             {
                 "model": "place_sample",
                 "unit": "tours",
-                "od": OD,
+                "od": PLACE_OD,
                 "alternatives_from": "zones",
                 "alternatives": ["zone"],
                 "utilities": ["0"],
@@ -430,6 +377,17 @@ def test_a_chooser_with_one_zone_to_draw_takes_it_without_a_warning(ctx):
     )
 
 
+def test_explain_shows_the_sample_a_caller_drew(ctx):
+    model = compile_model(place_spec(PLACE, sample=4), {"b_dist": -0.3}, {SAMPLE_KEY: place_sampler()})
+    zones = ctx.table("zones")["zone_id"].to_list()
+    counts = np.zeros((ctx.table("tours").height, len(zones)), dtype=np.int64)
+    counts[:, 1:4] = 1
+    bound = model.bind(ctx, picks=(counts, np.full(counts.shape, 0.2)))
+    table = bound.explain(bound.ids[3]).filter(pl.col("term") == "= utility")
+    assert table.filter(pl.col("available"))["alternative"].to_list() == [str(z) for z in zones[1:4]]
+    assert np.allclose(table["contribution"], bound.utilities()[3])
+
+
 def test_explain_draws_the_sample_the_runs_method_drew(ctx):
     model, draws = _poisson(ctx)  # the spec names no method
     bound = model.bind(ctx, draws=draws, sample_method="poisson")
@@ -442,13 +400,12 @@ def test_explain_draws_the_sample_the_runs_method_drew(ctx):
 @pytest.mark.slow  # compiles the Numba kernel
 def test_a_large_poisson_sample_draws_the_same_zones_compiled(ctx, monkeypatch):
     """Past PARALLEL_PICK_MIN cells the poisson sample runs compiled, with the same draws."""
-    import choicegraph.engine as engine
-    from choicegraph import _eet
+    from choicegraph.kernels import eet as _eet
     from choicegraph.rng import alt_keys
 
     model, draws = _poisson(ctx, method="poisson")
     small = model.bind(ctx, draws=draws)
-    monkeypatch.setattr(engine, "PARALLEL_PICK_MIN", 1)
+    monkeypatch.setattr(zonesample, "PARALLEL_PICK_MIN", 1)
     large = model.bind(ctx, draws=draws)
     assert (large.picks == small.picks).all() and np.allclose(large.pick_prob, small.pick_prob, rtol=1e-12, atol=0)
     # the kernel against StepStream.uniform, with zones certain, impossible and very unlikely
@@ -473,10 +430,10 @@ def test_a_sample_to_fit_coefficients_to(ctx, method):
     """At the coefficients people chose by among every zone, the choice among the samples has no slope: summed over the
     zones each could have chosen, by their chance, so that only the draws are random."""
     truth, streams = {"b_dist": -0.9}, RandomStreams(1)
-    every = compile_model(_dest(PLACE), truth).bind(ctx)
-    P, U, Q = every.probabilities(), every.utilities(), _sampler().bind(ctx).probabilities()
-    x = np.stack([np.broadcast_to(every._resolve(Ref("dest", "jobs"), True), P.shape), every.X[:, :, 0]])
-    model = compile_model(_dest(PLACE, sample=4, method=method), truth, {SAMPLE_KEY: _sampler()})
+    every = compile_model(place_spec(PLACE), truth).bind(ctx)
+    P, U, Q = every.probabilities(), every.utilities(), place_sampler().bind(ctx).probabilities()
+    x = np.stack([np.broadcast_to(every.resolve(Ref("dest", "jobs"), True), P.shape), every.X[:, :, 0]])
+    model = compile_model(place_spec(PLACE, sample=4, method=method), truth, {SAMPLE_KEY: place_sampler()})
     draws = streams.step("place.sample")
     drawn = _by_zone(model.bind(ctx, draws=draws, sample_method="replacement")) if method == "replacement" else None
     slope, when_missing = np.zeros((2, every.n)), np.zeros((2, every.n))
@@ -494,3 +451,17 @@ def test_a_sample_to_fit_coefficients_to(ctx, method):
         when_missing += P[:, zone] * (x[:, :, zone] - (w * x).sum(axis=2) / w.sum(axis=1))
     z, z_missing = (s.mean(axis=1) / s.std(axis=1) * every.n**0.5 for s in (slope, when_missing))
     assert np.abs(z).max() < 3 and abs(z_missing[1]) > 8, (z, z_missing)  # the distance coefficient would be off
+
+
+def test_the_observed_zone_has_its_probability_when_the_sample_model_reads_a_logsum(ctx):
+    """It is worked out for that zone and a drawn one alone, each with its own logsum."""
+    logsums, coefs, utility = {"mode": "mode.yaml"}, {"b_dist": -0.3}, [*PLACE, "logsum.mode"]
+    sampler = compile_model(place_spec(utility, logsums=logsums), coefs, {"mode": mode_model()})
+    spec = place_spec(utility, sample=4, logsums=logsums)
+    model = compile_model(spec, coefs, {"mode": mode_model(), SAMPLE_KEY: sampler})
+    Q = sampler.bind(ctx).probabilities()
+    observed = np.arange(len(Q)) % Q.shape[1]
+    bound = model.bind(ctx, draws=RandomStreams(3).step("place.sample"), observed=observed)
+    drawn = bound.picks > 0
+    assert (bound.picks.sum(axis=1) == 5).all()
+    assert np.allclose(bound.pick_prob[drawn], np.take_along_axis(Q, bound.drawn, axis=1)[drawn], rtol=1e-12, atol=0)

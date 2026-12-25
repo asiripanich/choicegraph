@@ -13,20 +13,27 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, fields, replace
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TextIO
+from typing import Any, TextIO
 
-from ..spec import SpecError
-from . import interrupt, runlog
-from .options import given as given_options
-from .runplan import LoopEntry
-
-if TYPE_CHECKING:
-    from . import blocks, budget, runs
-    from .board import Board
-    from .checkpoints import Checkpoint
-    from .graph import SystemGraph
-    from .project import Project
-    from .project_decl import ProjectDecl
+from ..errors import DataError, SpecError
+from ..machine import cores as _cores, interrupt
+from ..machine.memory import memory, parse_memory
+from .lint.graph import SystemGraph, describe
+from .packages.runplan import LoopEntry
+from .parallel import blocks, budget
+from .parallel.block_plan import Plan, make_plan
+from .project import Project
+from .reporting import failure, runlog
+from .reporting.board import Board
+from .reporting.progress import parse_heartbeat, rows_to, working
+from .reporting.screen import wanted
+from .saved import checkpoints, runs, seeds, warm
+from .settings import coefficient_rows, extends, local
+from .settings.options import given as given_options
+from .settings.project_decl import ProjectDecl
+from .settings.save import Checkpoint, parse_checkpoints
+from .status import checkpoint_before_stale, format_text, status
+from .world.layout import Layout
 
 
 def package_list(text: str | None) -> list[str] | None:
@@ -52,154 +59,9 @@ def option_pairs(items: list[str] | None, flag: str) -> dict:
     return out
 
 
-def run_each(args) -> int:
-    """`run --scenario a,b` and `run --seeds N`: each scenario with each seed in a process of its own, as many at
-    once as fit the memory budget, else one after another (core.side_by_side). A run that fails is reported and the
-    others still run; the exit code is 1 when any failed. NotRun, before any starts, when one of them is refused."""
-    from . import runs, seeds
-    from .graph import describe
-    from .project_decl import ProjectDecl
-    from .side_by_side import Run, run_all
-    from .warm import base_name
-
-    names: list[str | None] = [n.strip() for n in args.scenario.split(",")] if args.scenario else [None]
-    if args.scenario and (any(not n for n in names) or len(set(names)) < len(names)):
-        raise NotRun(f"--scenario {args.scenario}: name each scenario once, separated by commas (a,b)")
-    several = "several scenarios" if len(names) > 1 else "--seeds"
-    wrong = [("--out", args.out), ("--until", args.until), ("--name", args.name if len(names) > 1 else None)]
-    given = [flag for flag, value in wrong if value]
-    if given:
-        where = "runs/<its name>" if len(names) > 1 else "runs/NAME/seed_K"
-        raise NotRun(
-            f"{', '.join(given)} cannot go with {several}: each is saved to {where}, "
-            f"so run them one by one to {'name them' if '--name' in given else 'do that'}"
-        )
-    if args.at_once is not None and args.at_once < 1:
-        raise NotRun("--at-once is at least 1")
-    if args.seeds is not None and (args.seeds < 1 or args.no_save):
-        why = "is at least 1" if args.seeds < 1 else "needs the runs saved, so it cannot go with --no-save"
-        raise NotRun(f"--seeds {args.seeds}: --seeds {why}")
-    # a misspelt name stops the lot before anything runs
-    decls = {n: ProjectDecl.load(args.project, flow=args.flow, scenario=n, seed=args.seed) for n in names}
-    folders = {n: runs.run_folder(d.root, args.name or runs.default_name(d)) for n, d in decls.items()}
-    own = _without(args.argv, "--scenario", "--seeds", "--seed", "--name", "--at-once")
-    todo: list[tuple[str, str | None, int | None, list[str]]] = []  # what it is, scenario, seed, command
-    for n, folder in folders.items():
-        chosen = [*own, "--scenario", n] if n else own
-        if args.seeds is None:
-            todo.append((f"scenario {n}", n, None, [*chosen, *_seed(args.seed)]))
-            continue
-        for seed in range(decls[n].seed, decls[n].seed + args.seeds):
-            out = ["--out", str(seeds.folder_of(folder, seed))]
-            todo.append((f"{folder.name}, seed {seed}", n, seed, [*chosen, *_seed(seed), *out]))
-    for n in names if args.seeds is not None else []:  # checked before the runs they replace are cleared
-        options = option_pairs(args.option, "--option")
-        problems = describe(args.project, package_list(args.packages), options, flow=args.flow, scenario=n).problems
-        if problems:
-            raise NotRun("lint found problems, so nothing was run:", problems)
-    replaced = {n: runs.prepare(folders[n]) for n in names if args.seeds is not None}
-    for old in replaced.values():
-        if old is not None:
-            print(old.note, flush=True)
-    each = {}  # Run -> its scenario and seed
-    todo_runs = []
-    for what, n, k, argv in todo:
-        saved_to = None if args.no_save else folders[n] if k is None else seeds.folder_of(folders[n], k)
-        todo_runs.append(Run(what, argv, saved_to))
-        each[id(todo_runs[-1])] = (n, k)
-    records: dict[str | None, seeds.Record] = {}
-
-    def began(run: Run) -> None:
-        n, k = each[id(run)]
-        if k is not None and n not in records:
-            ks = [seed for _, m, seed, _ in todo if m == n and seed is not None]
-            records[n] = seeds.Record(folders[n], decls[n].root, folders[n].name, n, ks)
-
-    def ended(run: Run) -> None:
-        n, k = each[id(run)]
-        if k is not None:
-            records[n].add(k, "finished" if run.code == 0 else "failed")
-
-    t = time.perf_counter()
-    try:
-        run_all(todo_runs, _machine(args, list(decls.values())), began=began, ended=ended)
-    except KeyboardInterrupt:
-        for record in records.values():
-            if "pid" in record.meta:
-                record.end("stopped")
-        _settle_seeds(replaced)
-        raise
-    _settle_seeds(replaced)
-    print(f"== {len(todo_runs)} runs in {time.perf_counter() - t:.0f} s:")
-    for run in todo_runs:
-        ok = "finished" if run.code == 0 else f"failed (exit code {run.code})"
-        print(f"  {run.what}: {ok} in {run.seconds:.0f} s, {run.folder or 'not saved'}")
-    if args.seeds is not None and args.scenario:
-        base = runs.run_folder(decls[names[0]].root, base_name(decls[names[0]]))
-        have = set(seeds.finished(base)) if seeds.is_seeds(base) else set()
-        if not {k for _, _, k, _ in todo} <= have:
-            print(
-                f"{base} was not run with these seeds; choicegraph compare needs it: run the same --seeds without --scenario"
-            )
-    return 0 if all(run.code == 0 for run in todo_runs) else 1
-
-
-def _settle_seeds(replaced: dict[str | None, runs.Replaced | None]) -> None:
-    """`Saved.end`, for the runs of several seeds that the new ones replace."""
-    from . import seeds
-
-    for old in replaced.values():
-        if old is None:
-            continue
-        ended = seeds.run_metas(old.folder).values()
-        if all(m.get("no_step") for m in ended):
-            old.put_back()
-            print(f"no step ran, so {old.folder} is left as it was")
-        elif seeds.read(old.folder)["status"] == "finished":
-            old.delete()
-        elif said := old.after_a_failure():
-            print(said)
-
-
-def _machine(args, decls: list):
-    """The memory and the cores that several runs share (core.side_by_side), and what one of them is estimated to
-    take. A run that is given its own blocks or workers has the machine to itself."""
-    from .. import _cores
-    from . import budget
-    from .side_by_side import Machine
-
-    asked = budget.parse_memory(args.memory, "--memory")
-    if asked is None:
-        asked = decls[0].memory_gb
-    budget_gb = asked if asked is not None else budget.default_budget_gb()
-    if args.at_once is None and (args.blocks is not None or args.workers is not None):
-        return Machine(budget_gb, _cores.available(), None, 1)
-    options = option_pairs(args.option, "--option")
-    counts = [budget.count_households(d, options) for d in decls]
-    known = [budget.one_piece_gb(n, loop=has_loop(d)) for n, d in zip(counts, decls) if n is not None]
-    return Machine(budget_gb, _cores.available(), max(known) if len(known) == len(decls) else None, args.at_once)
-
-
 def has_loop(decl) -> bool:
     """Whether the flow the project runs has a loop of demand and supply."""
     return any(isinstance(entry, LoopEntry) for entry in decl.run or ())
-
-
-def _seed(seed: int | None) -> list[str]:
-    return [] if seed is None else ["--seed", str(seed)]
-
-
-def _without(argv: list[str], *flags: str) -> list[str]:
-    """The command line without these flags and their values."""
-    out, skip = [], False
-    for a in argv:
-        if skip:
-            skip = False
-        elif a in flags:
-            skip = True
-        elif not a.startswith(tuple(f"{f}=" for f in flags)):
-            out.append(a)
-    return out
 
 
 class NotRun(SpecError):
@@ -252,8 +114,6 @@ class RunRequest:
         )
 
     def decl(self) -> ProjectDecl:
-        from .project_decl import ProjectDecl
-
         assert self.project is not None
         return ProjectDecl.load(self.project, flow=self.flow, scenario=self.scenario, seed=self.seed)
 
@@ -300,8 +160,6 @@ class RunResult:
 
     def load(self) -> Project:
         """The saved run, opened, as `choicegraph.load(folder)` opens it."""
-        from .project import Project
-
         if self.folder is None:
             raise SpecError("the run was not saved, so there is nothing to load")
         return Project.load(self.folder)
@@ -331,8 +189,6 @@ def execute(request: RunRequest) -> RunResult:
 
 
 def _lint(request: RunRequest) -> SystemGraph:
-    from .graph import describe
-
     assert request.project is not None
     options = None if request.resume_from else request.options  # a checkpoint's were checked when it ran
     graph = describe(request.project, request.packages, options, flow=request.flow, scenario=request.scenario)
@@ -344,8 +200,6 @@ def _lint(request: RunRequest) -> SystemGraph:
 def _check_steps(request: RunRequest, graph: SystemGraph) -> None:
     """The steps that --until and --checkpoint (or save: checkpoints:) name are in the run. Said before it starts, so
     a misspelt name neither replaces a finished run nor leaves out a checkpoint."""
-    from .project import Project
-
     decl = request.decl()
     named = [("--until", request.until)] if request.until else []
     try:
@@ -360,9 +214,7 @@ def _check_steps(request: RunRequest, graph: SystemGraph) -> None:
 
 def _checkpoints(request: RunRequest, decl: ProjectDecl) -> Checkpoint:
     """The checkpoints asked for: --checkpoint and --checkpoint-keep, else save: in project.yaml."""
-    from .checkpoints import parse
-
-    every = parse(request.checkpoint, "--checkpoint") if request.checkpoint else decl.save.checkpoints
+    every = parse_checkpoints(request.checkpoint, "--checkpoint") if request.checkpoint else decl.save.checkpoints
     return replace(every, keep=request.checkpoint_keep) if request.checkpoint_keep else every
 
 
@@ -400,7 +252,7 @@ def _carry_out(
         done = body(request, decl, saved, kernels_ready)
         saved.end(done.status, peak=None if done.peak_gb is None else done.peak_gb * 1e9)
         return RunResult(done.status, saved.folder, saved.seconds(), done.peak_gb)
-    except BaseException as exc:  # noqa: BLE001 - whatever stopped the run is said, and kept in run.json and run.log
+    except BaseException as exc:  # whatever stopped the run is said, and kept in run.json and run.log
         saved.over(exc)
         return RunResult("failed", saved.folder, saved.seconds(), error=exc)
     finally:
@@ -413,10 +265,6 @@ def _carry_out(
 def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, graph: SystemGraph) -> _Done:
     """Every household in this process. Choices and reasons go to disk as each step logs them, so memory holds one
     step; when the run doesn't keep them, they go to a folder that is deleted when it ends."""
-    from . import runs
-    from .layout import Layout
-    from .project import Project
-
     mode = request.mode or "micro"
     with tempfile.TemporaryDirectory(prefix="choicegraph-run-", ignore_cleanup_errors=True) as scratch:
         project = Project(
@@ -436,32 +284,28 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
         print(f"running {decl.name} ({mode})", flush=True)
         flows = f"flow {decl.flow} of {', '.join(decl.flows)}: " if len(decl.flows) > 1 else ""
         print(f"run order: {flows}{project.plan.order(project.declarations)}", flush=True)
+        project.warm = warm.find(project, mode, cold=request.cold, into=saved.folder)
+        _say_start(project.warm)
         if request.until:
-            return _walk(request, project, saved, mode, partial(project.run_until, request.until, mode=mode))
-        return _walk(request, project, saved, mode, partial(project.simulate, mode=mode))
+            return _walk(request, project, saved, partial(project.run_until, request.until, mode=mode))
+        return _walk(request, project, saved, partial(project.simulate, mode=mode))
 
 
 def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, checkpoint: Path) -> _Done:
     """The rest of a run, from a checkpoint of it."""
-    from .project import Project
-
-    project = Project.resume(checkpoint, saved.folder)
+    project = Project._resume(checkpoint, saved.folder, cold=request.cold)
     try:
         print(f"resuming {project.decl.name} from {checkpoint}", flush=True)
-        return _walk(request, project, saved, project._mode, project.finish)
+        _say_start(project.warm)
+        return _walk(request, project, saved, project.finish)
     finally:
         if saved.folder is None:  # it made a temporary folder: gone when this ends
             shutil.rmtree(project.run_dir, ignore_errors=True)
 
 
-def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Callable[[], object]) -> _Done:
+def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], object]) -> _Done:
     """Run a project that is ready, in this process, say how it went and save it."""
-    from .layout import Layout
-    from .progress import memory, rows_to, working
-
     project.name = saved.name
-    project._config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
-    project._warm = warm_start(request, project, mode, saved.folder)
     every = _checkpoints(request, project.decl)
     if every.on and not request.until:
         if saved.folder is not None:
@@ -497,22 +341,13 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
 
 
 def _say_skipped(n: dict, saved: Saved) -> None:
-    from .layout import Layout
-
-    where = (
-        f": {Layout(saved.folder).outputs / 'skipped_households.parquet'}"
-        if saved.folder
-        else " (--no-save keeps no list of them)"
-    )
+    where = f": {Layout(saved.folder).skipped}" if saved.folder else " (--no-save keeps no list of them)"
     print(f"skipped {n['households']:,} households ({n['share']:.4%}) with no available alternative{where}")
 
 
 def _checkpoint(request: RunRequest) -> tuple[RunRequest, Path] | None:
     """The checkpoint to carry on from, and the request with the project, flow and scenario its run ran. None when it
     is to start at the first stale step and nothing is stale (it says so)."""
-    from . import checkpoints, runs
-    from .layout import Layout
-
     source = Path(request.resume_from or "")
     try:
         if request.save:
@@ -542,8 +377,6 @@ def _checkpoint(request: RunRequest) -> tuple[RunRequest, Path] | None:
 def _before_stale(run: Path) -> Path | None:
     """The checkpoint to carry on from after an edit: the latest before the first stale step. None when nothing is
     stale. Says which steps are."""
-    from .status import checkpoint_before_stale, format_text, status
-
     st = status(run)
     print(format_text(st))
     if not st.stale:
@@ -565,7 +398,7 @@ def _before_stale(run: Path) -> Path | None:
 class _Split:
     """A run in blocks, decided: the plan, how many blocks, and how many run at once."""
 
-    plan: blocks.Plan
+    plan: Plan
     blocks: int
     at_once: int
     picked: budget.Pick | None  # the memory estimate
@@ -574,11 +407,8 @@ class _Split:
 def _asked(request: RunRequest) -> tuple[float | None, int | str | None]:
     """The memory (GB) and the workers the request asks for, None where it does not; refused beside what only a run
     in one piece does."""
-    from .. import _cores
-    from . import budget
-
     try:
-        memory = budget.parse_memory(request.memory, "--memory")
+        memory = parse_memory(request.memory, "--memory")
         workers = parse_workers(request.workers)
     except SpecError as exc:
         raise NotRun(str(exc)) from None
@@ -603,13 +433,10 @@ ONE_PIECE = ("until", "checkpoint", "checkpoint_keep")  # what only a run in one
 
 
 def _split(request: RunRequest, memory: float | None, workers: int | str | None) -> _Split | None:
-    """Whether the run goes in blocks, by the memory it may use (core.budget): None to run in one piece. A run in one
-    piece that fits the budget is not announced unless the budget was asked for (`--memory`, `memory:`).
+    """Whether the run goes in blocks, by the memory it may use (core.parallel.budget): None to run in one piece. A run
+    in one piece that fits the budget is not announced unless the budget was asked for (`--memory`, `memory:`).
     `--workers N` runs N blocks at once, in blocks even when one piece would fit; `--blocks` overrides the number of
     blocks."""
-    from . import budget
-    from ..data import DataError
-
     if request.blocks is not None and request.blocks < 1:
         raise NotRun("--blocks is at least 1")
     try:
@@ -619,19 +446,17 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None)
         if request.memory is None and request.blocks is None and workers is None:
             return None  # the run reports it
         raise NotRun(str(exc)) from None
-    asked = memory if memory is not None else decl.memory_gb
-    budget_gb = asked if asked is not None else budget.default_budget_gb()
-    how = "asked for" if asked is not None else budget._default_how
+    limit = budget.settle(memory, decl)
     if request.given(*ONE_PIECE):  # these run in one piece; still say the memory the run has
-        if budget_gb is not None:
+        if limit is not None:
             count = f"; {households:,} households" if households is not None else ""
-            runlog.say(f"memory: {budget_gb:.1f} GB ({how}){count}; this run goes in one piece")
+            runlog.say(f"memory: {limit.gb:.1f} GB ({limit.how}){count}; this run goes in one piece")
         return None
     if request.blocks is None and workers is None:
-        if budget_gb is None:
+        if limit is None:
             return None
         if households is None:
-            if asked is not None:
+            if limit.asked:
                 print(
                     "memory: the households cannot be counted before the run (inputs: has no households file), so the "
                     "run is in one piece; give --blocks B to run in blocks",
@@ -639,13 +464,13 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None)
                 )
             return None
         one_piece = budget.one_piece_gb(households, loop=has_loop(decl))
-        if one_piece <= budget_gb:
+        if one_piece <= limit.gb:
             runlog.say(
-                f"memory: {budget_gb:.1f} GB ({how}); {households:,} households fit in one piece "
+                f"memory: {limit.gb:.1f} GB ({limit.how}); {households:,} households fit in one piece "
                 f"(about {one_piece:.1f} GB)"
             )
             return None
-    return _divide(request, decl, workers, households, budget_gb, asked is not None)
+    return _divide(request, decl, workers, households, limit)
 
 
 def _divide(
@@ -653,82 +478,83 @@ def _divide(
     decl: ProjectDecl,
     workers: int | str | None,
     households: int | None,
-    budget_gb: float | None,
-    asked: bool,
+    limit: budget.Budget | None,
 ) -> _Split | None:
-    """How many blocks, and how many at once. None: the plan cannot split (or blocks would not help), so the run goes
-    on in one piece."""
-    from . import blocks, budget
-    from .project import Project
-    from ..data import DataError
-
-    def say_plan(plan: blocks.Plan) -> None:
-        for line in plan.lines():  # what each phase runs is a detail
-            runlog.say(line, request.verbose or plan.split is None or line in plan.notes)
-
-    def say_pick(picked: budget.Pick) -> None:
-        for line in picked.lines():  # what each phase should take is a detail
-            runlog.say(line, request.verbose or not line.startswith(picked.ESTIMATE))
-
+    """How many blocks, and how many at once: as --workers or --blocks asks, else as the budget picks. None: blocks
+    cannot split the plan, or would not help, so the run goes on in one piece."""
     graph = _lint(request)
     try:
-        plan = blocks.make_plan(Project(decl, request.packages, request.options, build=False), graph)
+        plan = make_plan(Project(decl, request.packages, request.options, build=False), graph)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         raise NotRun(str(exc)) from None
-    count = request.blocks
-    auto = count is None and workers is None  # the budget picks the blocks
-    if plan.problems and not auto:
+    if plan.problems and (request.blocks is not None or workers is not None):
         raise NotRun("blocks cannot run this project, so nothing was run:", plan.problems)
-    estimate = None  # what the budget says of the plan, when the households and the budget are known
-    if households is not None and budget_gb is not None:
-        estimate = partial(budget.pick, households, budget_gb, plan=plan, given=asked)
-    picked = None
     if workers is not None:
-        if plan.split is None:
-            say_plan(plan)
-            print(
-                f"--workers {workers}: every step of this project has households meet, so blocks cannot split it; "
-                "the run goes in one piece",
-                flush=True,
-            )
+        return _by_workers(request, plan, workers, households, limit)
+    picked = None  # what the budget says of the plan, when the households and the budget are known
+    if households is not None and limit is not None:
+        picked = budget.pick(households, limit, plan=plan, blocks=request.blocks)
+    if request.blocks is not None:
+        _say_plan(request, plan)
+        if plan.split is None:  # every step meets: one piece, as without the flag
             return None
-        # --workers auto: what the budget picks, when one piece does not fit
-        by_budget = estimate() if workers == "auto" and estimate is not None and households else None
-        notes: list[str] = []
-        if by_budget is not None and by_budget.blocks is not None:
-            count, at_once = by_budget.blocks, by_budget.at_once
-        else:  # a number of workers, or auto with one piece that fits: as many as the cores
-            want = workers if isinstance(workers, int) else budget.cores_at_once()
-            count, at_once, notes = budget.for_workers(households, budget_gb, want, count, shared=not plan.shared_alone)
-        if estimate is not None:
-            picked = estimate(blocks=count, at_once=at_once)
-            picked.notes += notes
-            say_pick(picked)
-        else:
-            for line in notes:
-                runlog.say(line)
-        say_plan(plan)
-        return _Split(plan, count, min(at_once, count), picked)
-    if estimate is not None:
-        picked = estimate(blocks=count)
-        if auto:
-            say_pick(picked)
-            count = picked.blocks
-    if count is None:
+        if picked is not None:
+            _say_pick(request, picked)
+        return _Split(plan, request.blocks, picked.at_once if picked else 1, picked)
+    if picked is None:
         return None
-    say_plan(plan)
-    if plan.split is None:  # every step meets: one piece, as without the flag
+    _say_pick(request, picked)
+    if picked.blocks is None:
         return None
-    if picked is not None and not auto:
-        say_pick(picked)
-    return _Split(plan, count, min(picked.at_once if picked else 1, count), picked)
+    _say_plan(request, plan)
+    return _Split(plan, picked.blocks, picked.at_once, picked)
+
+
+def _by_workers(
+    request: RunRequest, plan: Plan, workers: int | str, households: int | None, limit: budget.Budget | None
+) -> _Split | None:
+    """`--workers N`: N blocks at once, even when one piece would fit. `--workers auto`: what the budget picks, and as
+    many as the cores when one piece fits."""
+    if plan.split is None:
+        _say_plan(request, plan)
+        print(
+            f"--workers {workers}: every step of this project has households meet, so blocks cannot split it; "
+            "the run goes in one piece",
+            flush=True,
+        )
+        return None
+    picked = None
+    notes: list[str] = []
+    cores = budget.cores_at_once()
+    if households is not None and limit is not None and workers == "auto":  # which asks for as many at once as fit
+        asked = replace(limit, asked=True)
+        picked = budget.pick(households, asked, plan=plan, cores=cores, blocks=request.blocks)
+    if picked is not None and picked.blocks is not None:
+        blocks, at_once = picked.blocks, picked.at_once
+    else:
+        want = workers if isinstance(workers, int) else cores
+        shared = not plan.shared_alone
+        blocks, at_once, notes = budget.for_workers(households, limit, want, request.blocks, shared=shared)
+    if households is not None and limit is not None:
+        picked = budget.pick(households, limit, plan=plan, blocks=blocks, at_once=at_once)
+        picked.notes += notes
+        _say_pick(request, picked)
+    _say_plan(request, plan)
+    return _Split(plan, blocks, at_once, picked)
+
+
+def _say_plan(request: RunRequest, plan: Plan) -> None:
+    for line in plan.lines():  # what each phase runs is a detail
+        runlog.say(line, request.verbose or plan.split is None or line in plan.notes)
+
+
+def _say_pick(request: RunRequest, picked: budget.Pick) -> None:
+    for line in picked.lines():  # what each phase should take is a detail
+        runlog.say(line, request.verbose or not line.startswith(picked.ESTIMATE))
 
 
 def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, split: _Split) -> _Done:
-    """The project in three phases (core.blocks), each in processes of its own."""
-    from . import blocks, budget, runs
-    from .project import Project
-
+    """The project in three phases (core.parallel.blocks), each in processes of its own."""
     kernels_ready()  # compiled before the blocks start, so that they do not all compile
     mode = request.mode or "micro"
     print(f"running {decl.name} ({mode}) in {split.blocks} blocks, {split.at_once} at once", flush=True)
@@ -736,34 +562,25 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
         print(f"every step of every block: {saved.folder / runlog.FILE}", flush=True)
     probe = Project(decl, request.packages, request.options, build=False)
     probe.world.skim_catalog.build_stores()  # here, once, and not by the first block that needs it
-    warm = warm_start(request, probe, mode, saved.folder)
+    start = warm.find(probe, mode, cold=request.cold, into=saved.folder)
+    _say_start(start)
     if decl.save.checkpoints.on:
         print("project.yaml asks for checkpoints, which a run in blocks does not make")
-    assert request.project is not None
     board = saved.board(
         f"{split.blocks} blocks, {split.at_once} at once",
-        budget=None if split.picked is None else split.picked.budget_gb,
+        budget=None if split.picked is None else split.picked.budget.gb,
         ahead=() if split.plan.loop is not None else ("shared", "blocks", "combine"),
     )
     with board:
         outcome = blocks.run(
-            request.project,
-            request.packages,
+            request,
             split.plan,
             split.blocks,
             split.at_once,
-            mode=mode,
-            run_id=request.name or runs.default_name(decl),
             out=saved.folder,
             name=saved.name,
-            options=request.options,
-            quiet=request.quiet,
+            warm=start,
             board=board,
-            flow=request.flow,
-            scenario=request.scenario,
-            seed=request.seed,
-            warm=warm,
-            warm_prices=probe._warm_prices,
         )
     print(f"done in {saved.seconds():.1f} s: {blocks.describe(outcome)}")
     report = budget.report(split.picked, outcome.phase_peaks_gb, outcome.block_peaks_gb, outcome.block_households)
@@ -777,21 +594,10 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
 
 
 # ----------------------------------------------------------------------------------------- shared pieces
-def warm_start(request: RunRequest, project: Project, mode: str, into: Path | None):
-    """Where a scenario's loop starts (core.warm): the base run's final road times, or the project's skims with
-    --cold or when there is no base to start from; and where its shadow prices start (project._warm_prices). Says
-    which on the run's first lines."""
-    from . import warm
-
-    about = (project.decl, project.packages, project.options, mode)
-    found, line = warm.find(*about, loop=bool(project.plan.loops), cold=request.cold, into=into)
-    if line:
+def _say_start(start: warm.Warm) -> None:
+    """Where a scenario's loop and its shadow prices start, on the run's first lines."""
+    for line in start.lines:
         print(line, flush=True)
-    prices, said = warm.base_prices(*about, cold=request.cold, into=into)
-    if said:
-        print(said, flush=True)
-    project._warm_prices = prices
-    return found
 
 
 def parse_workers(value) -> int | str | None:
@@ -814,8 +620,7 @@ def compile_ahead(request: RunRequest):
     """Start compiling the kernels the cache lacks, in the background, while the run loads its data
     (`--no-compile` skips it). None when the store cannot be built or looked at: then the kernels
     compile when a step first needs them."""
-    from ..compile_kernels import start
-    from .project import Project
+    from .compile_kernels import start  # here: it loads Numba, 0.2 s that the commands which run no model do without
 
     try:
         return start(Project(request.decl(), request.packages, request.options, build=False))
@@ -826,18 +631,14 @@ def compile_ahead(request: RunRequest):
 
 def heartbeat(request: RunRequest, decl: ProjectDecl) -> float | None:
     """`--heartbeat`, else `heartbeat:` in local.yaml (None: the default, 120 s). A wrong value raises SpecError."""
-    from .progress import parse_heartbeat
-
     return decl.heartbeat if request.heartbeat is None else parse_heartbeat(request.heartbeat, "--heartbeat")
 
 
 class Saved:
     """Where a run is saved, and the run.json that says how it is going: running when it starts,
-    then finished, failed or stopped (core.runs). No folder when the run is not saved (--no-save)."""
+    then finished, failed or stopped (core.saved.runs). No folder when the run is not saved (--no-save)."""
 
     def __init__(self, request: RunRequest, decl: ProjectDecl, protect: tuple[Path, ...] = ()):
-        from . import runs, seeds
-
         if request.name:
             runs.check_name(request.name)
         default = runs.default_name(decl)  # the flow's name, unless it is the default flow: then base
@@ -867,9 +668,7 @@ class Saved:
 
     def begin(self) -> None:
         """Set the run this one replaces aside, say so, and write run.json as running. run.log keeps what
-        is printed from here (core.runlog)."""
-        from . import runs
-
+        is printed from here (core.reporting.runlog)."""
         if self.folder is None:
             return
         say_local(self.root)
@@ -885,9 +684,6 @@ class Saved:
 
     def board(self, how: str = "", budget: float | None = None, ahead: Sequence[str] = ()) -> Board:
         """What says how far the run is: a screen on a terminal, else lines. how: the way it runs."""
-        from .board import Board
-        from .screen import wanted
-
         self._board = Board(
             show=not self.quiet,
             verbose=self.verbose,
@@ -938,10 +734,8 @@ class Saved:
         self.failed(exc)  # also Polars' PanicException, which is no Exception
 
     def failed(self, exc: BaseException) -> None:
-        """Say where the run stopped and why (core.failure), mark it failed, and keep the traceback in run.log. A run
-        that is not saved prints it, unless the error's text says all."""
-        from . import failure
-
+        """Say where the run stopped and why (core.reporting.failure), mark it failed, and keep the traceback in
+        run.log. A run that is not saved prints it, unless the error's text says all."""
         sys.stdout.flush()
         print(failure.report(exc, self.root), file=sys.stderr, flush=True)
         trace, offered = failure.trace(exc), not failure.of(exc).expected
@@ -988,9 +782,8 @@ def run(
 
     Returns a RunResult: `folder`, `seconds`, `peak_gb`, and `load()` for the saved run opened as a Project. Raises
     what stopped the run, or NotRun when it was refused before it started."""
-    from .. import _cores
-    from .project_decl import ProjectDecl
-
+    # absolute: the working folder may change before the run is loaded
+    project, out = Path(project).absolute(), None if out is None else Path(out).absolute()
     _, note = _cores.apply(ProjectDecl.load(project, flow=flow, scenario=scenario).cores, None)
     if note:
         print(note, flush=True)
@@ -1021,8 +814,6 @@ def run(
 
 def say_local(root) -> None:
     """The first line of a run or lint: what this machine's local.yaml sets."""
-    from . import local
-
     here = local.read(root)
     if sets := {**here.options, **here.given}:
         print(f"local.yaml sets {', '.join(f'{k}={v}' for k, v in sets.items())}")
@@ -1032,7 +823,5 @@ def say_local(root) -> None:
 
 def say_extends(decl, say: Callable[[str], None] = print) -> None:
     """The first lines of a run or lint about extends: the chain, and every file the project replaces or adds."""
-    from . import coefficient_rows, extends
-
     for line in extends.report(decl.chain, decl.packages, decl.step_changes) + coefficient_rows.said(decl.changed_rows):
         say(line)

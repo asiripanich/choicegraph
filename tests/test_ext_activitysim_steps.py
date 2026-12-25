@@ -8,11 +8,17 @@ import pytest
 import yaml
 
 import choicegraph
-from choicegraph.core.decl import load_package
-from choicegraph.core.extensions import package_roots
-from choicegraph.core.steps import PythonStep
+from blockdata import plan_of, whole_run
+from choicegraph.core.launch import RunRequest
+from choicegraph.core.packages.extensions import package_roots
+from choicegraph.core.packages.phases import BLOCKS, SHARED
+from choicegraph.core.parallel import blocks
+from choicegraph.core.project import load
+from choicegraph.core.steps.package_files import load_package
+from choicegraph.core.steps.steps import PythonStep
+from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim import STEPS
-from choicegraph.spec import SpecError
+from projects import write_project
 
 STARTERS = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects"
 
@@ -57,6 +63,11 @@ def test_a_step_says_what_it_reads_writes_and_the_skims_it_needs_from_its_settin
             {"templates": {}, "origins": {"link": "home"}, "columns": {}, "nearest": {"skim": "D"}},
             r"names a link",
         ),
+        (
+            "disaggregate_accessibility",
+            {"templates": {}, "origins": {"link": "hh.home"}, "columns": {"a": {}}, "nearest": {"skim": "D"}},
+            r"columns: maps each households column to \{step: ...\}",
+        ),
     ],
 )
 def test_settings_are_checked_when_the_package_is_read(name, given, match):
@@ -66,7 +77,7 @@ def test_settings_are_checked_when_the_package_is_read(name, given, match):
 
 @pytest.mark.slow  # lints every MTC model, about 6 s
 def test_lint_names_the_step_a_retry_or_a_matrix_file_points_at(tmp_path):
-    from choicegraph.core.graph import describe
+    from choicegraph.core.lint.graph import describe
 
     project = tmp_path / "p"
     project.mkdir()
@@ -76,5 +87,56 @@ def test_lint_names_the_step_a_retry_or_a_matrix_file_points_at(tmp_path):
     }
     (project / "project.yaml").write_text("extends: activitysim/mtc\n" + yaml.safe_dump({"steps": changes}))
     problems = [p for p in describe(project).problems if "trip_purpos" in p or "trip_matrix" in p]
+    at = {(p.file, p.line) for p in problems if "with:" in p}
+    assert at == {(str(project / "project.yaml"), line) for line in (3, 6)}
     assert any("with: purpose: 'trip_purpos' is not a model step of the project" in p for p in problems), problems
     assert any("with: matrices: no od_matrices step sums 'trip_matrix'" in p for p in problems), problems
+
+
+VEHICLES = """
+entities:
+  households: {key: household_id, attrs: [cars]}
+  vehicles:
+    key: vehicle_id
+    attrs: [vehicle_num, auto_operating_cost]
+    links: {household: {to: households}}
+"""
+
+VEHICLE_DATA = """
+import polars as pl
+
+def build(world, households=None, **_):
+    hh = pl.DataFrame({"household_id": list(range(1, 41)), "cars": [1] * 40})
+    hh = world.sample("households", hh, households)
+    world.add("households", hh)
+    ids = hh["household_id"].to_list()
+    vehicles = pl.DataFrame({"vehicle_id": [10 * h + 1 for h in ids], "vehicle_num": [1] * len(ids),
+        "auto_operating_cost": [float(h) for h in ids]})
+    world.add("vehicles", vehicles)
+    world.link("vehicles.household", vehicles["vehicle_id"], ids)
+"""
+
+SCALE = """  - use: activitysim.scale_operating_cost
+    with: {mean: 32.5}
+  - python: steps.flag
+    reads: [vehicles]
+    writes: [vehicles.dear]
+"""
+FLAG = "def flag(vehicles):\n    return vehicles.with_columns(dear=vehicles['auto_operating_cost'] > 40)\n"
+
+
+def test_the_operating_costs_are_scaled_on_every_household_together(tmp_path):
+    plan = plan_of(write_project(tmp_path, VEHICLE_DATA, VEHICLES, SCALE, code=FLAG))
+    assert not plan.problems and [s.phase for s in plan.steps] == [SHARED, BLOCKS]
+    assert plan.steps[0].why == "a mean of all vehicles"
+    assert plan.shared_alone == "" and plan.shared_processes(4) == 4  # which add the costs up
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("at_once", [1, 2])
+def test_the_operating_costs_of_a_run_in_blocks_are_those_of_one_piece(tmp_path, at_once):
+    project = write_project(tmp_path / "p", VEHICLE_DATA, VEHICLES, SCALE, code=FLAG)
+    one = whole_run(project, tmp_path / "one").view("vehicles")
+    assert one["auto_operating_cost"].mean() == pytest.approx(32.5)
+    blocks.run(RunRequest(project, quiet=True), plan_of(project), 2, at_once, out=tmp_path / "two")
+    assert load(tmp_path / "two").view("vehicles").sort("vehicle_id").equals(one.sort("vehicle_id"))

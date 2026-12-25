@@ -20,15 +20,16 @@ the sample model; the rest is a key as above (`logsum.mode.asc[walk]`).
 
 from __future__ import annotations
 
-import ast
-import difflib
 import re
+from collections import Counter
 from pathlib import Path
 
 import polars as pl
 
-from .engine import ALT_COLUMN, SAMPLE_KEY, KEY_SEP, CompiledModel, _param_name, _param_nodes, index_patterns
-from .spec import SpecError
+from ._near import near
+from .data import key_text
+from .engine import ALT_COLUMN, KEY_SEP, SAMPLE_KEY, CompiledModel, index_patterns
+from .errors import SpecError
 
 _KEY = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
 _COLUMNS = {"name": pl.String, "index": pl.String, "value": pl.Float64, ALT_COLUMN: pl.String}
@@ -40,18 +41,15 @@ Reads = dict[str, tuple[bool, set[int]]]  # name -> (read with [alt], how many k
 def reads_of(spec) -> Reads:
     """How a spec reads each of its coefficients."""
     out: Reads = {}
-    for node in _param_nodes(spec):
-        elts = []
-        if isinstance(node, ast.Subscript):
-            elts = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
-        by_alt, lengths = out.get(_param_name(node), (False, set()))
-        out[_param_name(node)] = (by_alt or any(hasattr(e, "_alt") for e in elts), lengths | {len(elts)})
+    for read in spec.param_reads:
+        by_alt, lengths = out.get(read.name, (False, set()))
+        out[read.name] = (by_alt or read.by_alt, lengths | {len(read.index)})
     return out
 
 
 def _keys(index: str, alt: str) -> list[tuple[str, ...]]:
     """Every key a row gives, the alternative last."""
-    return [(*keys, alt) if alt else keys for keys in index_patterns(index)]
+    return [(*keys, key_text(alt)) if alt else keys for keys in index_patterns(index)]
 
 
 def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str], changes) -> pl.DataFrame:
@@ -79,10 +77,7 @@ def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str
     rows = []
     for name, keys, value in pairs:
         if name not in have:
-            close = difflib.get_close_matches(name, have, n=1)
-            raise SpecError(
-                f"{model}: no coefficient {name!r}" + (f"; did you mean {close[0]!r}?" if close else f"; have {have}")
-            )
+            raise SpecError(f"{model}: no coefficient {name!r}{near(name, have, f'; have {have}')}")
         keys = keys.strip()
         if (name, frozenset(index_patterns(keys, f"{model}: {name}"))) in as_written:
             rows.append((name, keys, float(value), ""))
@@ -98,16 +93,15 @@ def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str
         if by_alt:
             alt = parts.pop()
             if alt not in alternatives:
-                close = difflib.get_close_matches(alt, alternatives, n=1)
                 raise SpecError(
                     f"{model}: {name}[{keys}] ends in {alt!r}, which is not an alternative"
-                    + (f"; did you mean {close[0]!r}?" if close else f": {list(alternatives)}")
+                    + near(alt, alternatives, f": {list(alternatives)}")
                 )
-        rows.append((name, KEY_SEP.join(parts), float(value), alt))
-    given = [(n, keys) for n, i, _, a in rows for keys in _keys(i, a)]
-    if len(set(given)) != len(given):
-        n, keys = next(g for g in given if given.count(g) > 1)
-        raise SpecError(f"{model}: {n}{f'[{KEY_SEP.join(keys)}]' if keys else ''} is changed twice; give it one row")
+        rows.append((name, KEY_SEP.join(map(key_text, parts)), float(value), alt))
+    times = Counter((name, keys) for name, index, _, alt in rows for keys in _keys(index, alt))
+    twice = [name + (f"[{KEY_SEP.join(keys)}]" if keys else "") for (name, keys), k in times.items() if k > 1]
+    if twice:
+        raise SpecError(f"{model}: changed twice: {', '.join(twice)} (1 and 1.0 are one code)")
     return pl.DataFrame(rows, schema=_COLUMNS, orient="row")
 
 
@@ -162,11 +156,8 @@ def _route(compiled: CompiledModel, changes) -> tuple[object, dict[str, object]]
         if name.startswith("logsum.") or name.startswith("sample."):
             head = name.removeprefix("logsum.").partition(".")[0] if name.startswith("logsum.") else "sample"
             have = [v for k, v in shown.items()]
-            close = difflib.get_close_matches(f"logsum.{head}", have, n=1)
-            raise SpecError(
-                f"{spec.name}: no sub-model for {name!r}"
-                + (f"; did you mean {close[0]!r}?" if close else f"; have {have}")
-            )
+            hint = near(f"logsum.{head}", have, f"; have {have}")
+            raise SpecError(f"{spec.name}: no sub-model for {name!r}{hint}")
         return None, name
 
     own: dict = {}

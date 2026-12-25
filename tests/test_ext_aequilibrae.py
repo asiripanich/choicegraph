@@ -2,8 +2,8 @@
 demand and supply loop around them. AequilibraE has no macOS wheels, so on a Mac the
 assignment tests run in scripts/container_checks.sh."""
 
-import re
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -12,14 +12,12 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.steps.steps import ShippedStep
+from choicegraph.errors import DataError, SpecError
+from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, check, equilibrium, skim
 from citydata import copy_city
-from choicegraph.core.graph import describe
-from choicegraph.core.steps import ShippedStep
-from choicegraph.data import DataError
-from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, _check, equilibrium, skim
-from choicegraph.spec import SpecError
 
-CITY = Path(__file__).resolve().parent / "data" / "city"
 # skipped on a Mac only: on Linux a missing AequilibraE must fail, not skip
 needs_aequilibrae = pytest.mark.skipif(
     sys.platform == "darwin" and importlib.util.find_spec("aequilibrae") is None,
@@ -153,9 +151,9 @@ def settings(**changes) -> dict:
     ],
 )
 def test_bad_settings_are_refused(changes, error):
-    _check("p.assign", settings())
+    check("p.assign", settings())
     with pytest.raises(SpecError, match=error):
-        _check("p.assign", settings(**changes))
+        check("p.assign", settings(**changes))
 
 
 # ------------------------------------------------------------------ in a project
@@ -287,7 +285,7 @@ CLASSES = """classes:
 
 
 def aequilibrae_package(tmp_path: Path, steps: str):
-    from choicegraph.core.decl import load_package
+    from choicegraph.core.steps.package_files import load_package
 
     pkg = tmp_path / "packages" / "aequilibrae"
     pkg.mkdir(parents=True)

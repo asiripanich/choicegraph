@@ -7,9 +7,10 @@ import yaml
 import choicegraph
 from choicegraph import DataError, SpecError
 from choicegraph.cli import main as cli
-from choicegraph.core.checks import column_problems
-from choicegraph.core.columns import ColumnDecl, parse_attrs, parse_checks
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages.columns import ColumnDecl, parse_attrs, parse_checks
+from choicegraph.core.world.checks import column_problems
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -41,22 +42,15 @@ PEOPLE = {
 
 
 def project(tmp_path, households=(), persons=(), homes=(1, 1, 2), entities=ENTITIES):
-    pkg = tmp_path / "packages" / "p"
-    pkg.mkdir(parents=True, exist_ok=True)
-    (tmp_path / "project.yaml").write_text("run: [p]\ndata: data.py:build\n")
-    (pkg / "package.yaml").write_text("package: p\n")
-    (pkg / "entities.yaml").write_text(entities)
     hh, people = {**HH, **dict(households)}, {**PEOPLE, **dict(persons)}
-    (tmp_path / "data.py").write_text(
-        f"""import polars as pl
+    data = f"""import polars as pl
 
 def build(world, **_):
     world.add("households", pl.DataFrame({hh!r}, strict=False))
     world.add("persons", pl.DataFrame({people!r}, strict=False))
     world.link("persons.household", {people["person_id"]!r}, {list(homes)!r})
 """
-    )
-    return tmp_path
+    return write_project(tmp_path, data, entities, package="p")
 
 
 def report(tmp_path, **kw):
@@ -147,6 +141,26 @@ def test_lint_reports_codes_in_a_spec(tmp_path):
     problems = [p for p in describe(proj).problems if "codes" in p]
     assert len(problems) == 2, describe(proj).problems
     assert "chooser.ptype with 7" in " ".join(problems) and "chooser.plan with 'Q'" in " ".join(problems)
+
+
+@pytest.mark.parametrize("wrong, right", [("a", "b"), ("b", "a")])
+def test_lint_reports_codes_in_an_attribute_of_any_alternative(tmp_path, wrong, right):
+    """Every alternative's utility has the same text; the attribute it names differs."""
+    proj = project(tmp_path)
+    pkg = proj / "packages" / "p"
+    (pkg / "package.yaml").write_text("package: p\nsteps:\n  - {model: m.yaml, as: choice}\n")
+    spec = {
+        "model": "m",
+        "unit": "persons",
+        "alternatives": ["a", "b"],
+        "attributes": {wrong: {"x": "chooser.ptype == 9"}, right: {"x": "chooser.ptype == 2"}},
+        "utilities": ["p.b * where(x, 1, 2)"],
+        "coefficients": "m.csv",
+    }
+    (pkg / "m.yaml").write_text(yaml.safe_dump(spec))
+    (pkg / "m.csv").write_text("name,value\nb,1\n")
+    problems = describe(proj).problems
+    assert len(problems) == 1 and "compares chooser.ptype with 9, which is not one of the codes" in problems[0]
 
 
 def test_packages_share_a_column(tmp_path):

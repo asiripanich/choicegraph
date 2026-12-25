@@ -6,13 +6,18 @@ import polars as pl
 import pytest
 
 from choicegraph import SkimStore, convert_omx, export_omx
-from choicegraph.engine import compile_model
-from choicegraph.skimstore import SkimStoreWriter
-from choicegraph.spec import load_spec
 from choicegraph.data import CodedMatrix, DataContext
-from choicegraph.skimstore import MAX_CODES, store_digest, sync_store
-from test_logsum_kernel import _binds, ctx, plain  # noqa: F401
+from choicegraph.engine import compile_model
+from choicegraph.skimstore import MAX_CODES, SkimStoreWriter, store_digest, sync_store
+from choicegraph.spec_files import load_spec
+from kerneldata import bind_both, named_context
 from toy_data import SPECS
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    return named_context()
+
 
 h5py = pytest.importorskip("h5py")
 
@@ -116,9 +121,7 @@ def test_a_converted_store_reads_like_the_float_store_and_is_smaller(tmp_path):
         assert np.array_equal(
             coded.block(name, "AM", [1, 5], [2, 7, 9]), plain_store.block(name, "AM", [1, 5], [2, 7, 9])
         )
-    assert coded.memory_plan()["bytes"] < 0.6 * plain_store.memory_plan()["bytes"]
-    assert coded.memory_plan(["A"])["bytes"] == 300 * 300 + 4 * 40  # codes and the table of values
-    assert plain_store.memory_plan(["A"])["bytes"] == 300 * 300 * 4
+    assert coded.manifest["data"]["bytes"] < 0.7 * plain_store.manifest["data"]["bytes"]
     assert coded.prefetch() >= 0  # reads every file
     copy = sync_store(tmp_path / "coded", tmp_path / "copy")  # a copy keeps the tables of values
     assert np.array_equal(_bits(SkimStore(copy).matrix("A", "AM")[:]), _bits(mats["A__AM"]))
@@ -141,7 +144,7 @@ def test_a_skim_version_written_by_a_run_stays_float32(tmp_path):
     assert "codes" not in SkimStore(tmp_path / "v").manifest["matrices"][0]
 
 
-def test_the_kernels_read_coded_skims_and_give_the_same_numbers(ctx, plain, tmp_path):  # noqa: F811
+def test_the_kernels_read_coded_skims_and_give_the_same_numbers(ctx, plain_logsums, tmp_path):
     """A mode choice's utilities and logsums, computed by the kernel, are the same bits whether the
     skims are float32 or (the ones with few values) uint8 or uint16 codes, and none is decoded whole."""
     zones = ctx.skims.zone_ids
@@ -161,8 +164,8 @@ def test_the_kernels_read_coded_skims_and_give_the_same_numbers(ctx, plain, tmp_
     for folder in folders.values():
         context = DataContext(ctx.tables, ctx.ids, ctx.relations, SkimStore(folder), ctx.zones)
         before = CodedMatrix.decoded
-        _, kernel = _binds(mode, context)
-        results.append((kernel._linear, kernel.fixed, kernel.avail, kernel.logsums()))
+        _, kernel = bind_both(mode, context)
+        results.append((*kernel._accumulate(), kernel.logsums()))
         assert CodedMatrix.decoded == before
     for a, b in zip(*results):
         assert np.array_equal(a, b, equal_nan=True)

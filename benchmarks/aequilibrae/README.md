@@ -4,19 +4,18 @@ ActivitySim's MTC example (25 zones of downtown San Francisco, 5,000 households)
 choicegraph's ActivitySim models making the trips and AequilibraE assigning them to MTC's
 own 2015 road network. The congested times go back to the models until the trips settle.
 
-```bash
-python benchmarks/aequilibrae/network.py CACHE_DIR WORK/links.parquet   # downloads 11 MB once
-python benchmarks/aequilibrae/run_loop.py MTC_DATA WORK                 # the sample's trips, scaled to every household
-python benchmarks/aequilibrae/run_loop.py MTC_DATA WORK --traffic 120   # the same on full roads
-```
-
-It needs AequilibraE (docs/install.md); `MTC_DATA` is the data folder
-of `activitysim create -e prototype_mtc`.
+Two example projects hold the loop, and their READMEs say how to run it:
+[`examples/mtc_small`](../../examples/mtc_small/README.md) on the 25 zones and
+[`examples/mtc_region`](../../examples/mtc_region/README.md) on a sample of the whole region.
+This folder keeps the scripts that make their data (`network.py`, `transit.py`, `region.py`),
+the checks of the network, and the figures of the loop's first runs.
 
 ## What was run
 
 2026-12-14, in a Linux container on a laptop that was doing other work, so read the times
-as rough. `results/mtc_sample.json` and `results/mtc_full_roads.json` hold every number.
+as rough. `results/mtc_sample.json` and `results/mtc_full_roads.json` hold every number. The
+script that made these runs is gone: `examples/mtc_small` scales its trips as the second column
+does, and as the first with `scale: 9.7486` in its `assign.yaml`.
 
 | | sample's trips | 120 times the trips |
 | --- | --- | --- |
@@ -45,12 +44,12 @@ as rough. `results/mtc_sample.json` and `results/mtc_full_roads.json` hold every
 ## The whole region
 
 `region.py` draws a sample of households from ActivitySim's full MTC example (1,454 zones,
-2.8 million households) as a data folder for `run_loop.py`, which scales its trips to
-every household:
+2.8 million households). `examples/mtc_region/build.py` calls it, and makes a project that
+scales the sample's trips to every household:
 
 ```bash
-python benchmarks/aequilibrae/region.py CACHE_DIR REGION --households 30000   # downloads 1.0 GB once
-python benchmarks/aequilibrae/run_loop.py REGION WORK --iterations 2
+python examples/mtc_region/build.py WORK --households 30000 --passes 2   # downloads 1.0 GB once
+choicegraph run WORK/project --out WORK/run
 ```
 
 On a sample, school and workplace location run without shadow pricing. ActivitySim's

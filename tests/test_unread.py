@@ -1,12 +1,12 @@
 """What `choicegraph lint` says of a project that holds something nothing uses, or that it could not check: a package
-no flow runs, a coefficient row no term reads, an input file that is not there (core.unread)."""
+no flow runs, a coefficient row no term reads, an input file that is not there (core.lint.unread)."""
 
 import polars as pl
 import pytest
 
-from choicegraph.core.catalog import build_catalog, parse_catalog
-from choicegraph.core.graph import describe
-from choicegraph.data import DataError
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.world.catalog import build_catalog, parse_catalog
+from choicegraph.errors import DataError
 from citydata import copy_city
 
 

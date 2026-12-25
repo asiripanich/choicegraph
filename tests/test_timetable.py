@@ -1,15 +1,11 @@
 """Timetable features (tt namespace), round-by-round scheduling and
 sub-model logsums per alternative attributes (logsum_inputs)."""
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
-
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT)]
 
 from choicegraph import DataError, SpecError
 from choicegraph.data import DataContext
@@ -19,16 +15,10 @@ from choicegraph.timetable import (
     FEATURES,
     Timetable,
     footprints,
-    schedule_rounds,
 )
+from toy_data import tdd_alts
 
 DATA = Path(__file__).parent / "data"
-
-
-def tdd_alts(first=5, last=23):
-    rows = [(s, e) for s in range(first, last + 1) for e in range(s, last + 1)]
-    df = pl.DataFrame({"start": [r[0] for r in rows], "end": [r[1] for r in rows]})
-    return df.with_row_index("tdd").with_columns(pl.col("tdd").cast(pl.Int64), duration=pl.col("end") - pl.col("start"))
 
 
 # ---------------------------------------------------------------- timetable object
@@ -94,71 +84,10 @@ def test_union_and_subtour_mask():
     assert (fits == inside.to_numpy()).all()
 
 
-# ---------------------------------------------------------------- rounds
-def test_schedule_rounds_fills_previous_and_never_overlaps():
-    alts = tdd_alts()
-    tours = pl.DataFrame({"tour_id": [1, 2, 3, 4], "person_id": [5, 5, 6, 5], "tour_num": [1, 2, 1, 3]})
-    tt = Timetable.from_alternatives(alts, [5, 6])
-    seen = []
-
-    def choose(df, t):  # earliest alternative that fits, starting after previous end
-        seen.append(df.select("tour_id", "start_previous", "end_previous").rows())
-        fits = t.feature("fits", df["person_id"].to_numpy())
-        ok = fits & (alts["start"].to_numpy()[None, :] >= df["end_previous"].to_numpy()[:, None] + 1)
-        return ok.argmax(axis=1)
-
-    res = schedule_rounds(
-        tours,
-        id_col="tour_id",
-        rounds="tour_num",
-        owner="person_id",
-        previous_by="person_id",
-        timetable=tt,
-        alts=alts,
-        choose=choose,
-    )
-    assert seen[0] == [(1, 5, 5), (3, 5, 5)]  # first alternative before any choice
-    got = dict(zip(res["tour_id"].to_list(), res["alt_pos"].to_list()))
-    s, e = alts["start"].to_numpy(), alts["end"].to_numpy()
-    assert (s[got[1]], e[got[1]]) == (6, 6) and seen[1] == [(2, 6, 6)]
-    assert (s[got[2]], e[got[2]]) == (7, 7) and (s[got[4]], e[got[4]]) == (8, 8)
-    assert tt.windows[tt.rows([5])[0]][tt._col[7]] == 6
-
-
-def test_schedule_rounds_joint_members():
-    alts = tdd_alts()
-    persons = Timetable.from_alternatives(alts, [1, 2, 3])
-    busy = int(alts.filter((pl.col("start") == 5) & (pl.col("end") == 12))["tdd"][0])
-    persons.assign([2], [busy])
-    first_fit = int(persons.feature("fits", [2])[0].argmax())
-    tours = pl.DataFrame({"tour_id": [50], "household_id": [9], "tour_num": [1]})
-    members = pl.DataFrame({"owner": [50, 50], "member": [1, 2]})
-
-    def choose(df, t):
-        return t.feature("fits", df["tour_id"].to_numpy()).argmax(axis=1)
-
-    res = schedule_rounds(
-        tours,
-        id_col="tour_id",
-        rounds="tour_num",
-        owner="tour_id",
-        previous_by="household_id",
-        timetable=persons,
-        alts=alts,
-        choose=choose,
-        members=members,
-    )
-    p = res["alt_pos"][0]
-    assert p == first_fit  # the union carries person 2's tour
-    assert (persons.windows[persons.rows([1])[0]] == persons.fp[p]).all()
-    assert (persons.windows[persons.rows([2])[0]] == (persons.fp[busy] | persons.fp[p])).all()
-    assert persons.windows[persons.rows([3])[0]].sum() == 0
-
-
 # ---------------------------------------------------------------- engine
 def _ctx(alts, tours, extra=None):
     tables = {"tours": tours, "tdd_alts": alts, **(extra or {})}
-    ids = {"tours": "tour_id", "tdd_alts": "tdd", **{k: "tour_id" for k in (extra or {})}}
+    ids = {"tours": "tour_id", "tdd_alts": "tdd", **dict.fromkeys(extra or {}, "tour_id")}
     return DataContext(tables=tables, ids=ids, relations={})
 
 

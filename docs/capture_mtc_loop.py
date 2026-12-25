@@ -13,7 +13,6 @@ overwrites its outputs/aequilibrae/links.parquet every pass, so the run is watch
 appears. It also writes run-facts.txt: the run's time, passes and peak memory as the run counted them.
 """
 
-from html import escape
 import re
 import shutil
 import subprocess
@@ -21,12 +20,14 @@ import sys
 import tempfile
 import threading
 import time
+from html import escape
 from pathlib import Path
 
-import choicegraph as cg
 import numpy as np
 import polars as pl
 import yaml
+
+import choicegraph as cg
 
 UNTIL = 0.01  # the loop's `until:` in package.yaml
 ROOT = Path(__file__).resolve().parents[1]

@@ -44,13 +44,13 @@ def _key(*parts: object) -> np.uint64:
 
 
 class RandomStreams:
-    """Entry point: one per model run."""
+    """Entry point: one per model run. suffix: ends every name, for draws of the same steps that are others."""
 
-    def __init__(self, seed: int):
-        self.seed = int(seed)
+    def __init__(self, seed: int, suffix: str = ""):
+        self.seed, self.suffix = int(seed), suffix
 
     def step(self, name: str) -> "StepStream":
-        return StepStream(_key(self.seed, name))
+        return StepStream(_key(self.seed, name + self.suffix))
 
 
 class StepStream:
@@ -115,7 +115,8 @@ def _inverse_cdf(P: np.ndarray, U: np.ndarray) -> np.ndarray:
             cum /= cum[:, -1:]
         return np.stack([np.argmax(cum > U[:, d : d + 1], axis=1) for d in range(U.shape[1])], axis=1)
     import numba
-    from ._pick import inverse_cdf  # imported only for large problems
+
+    from .kernels.pick import inverse_cdf  # imported only for large problems
 
     out = np.empty(U.shape, dtype=np.int64)
     inverse_cdf(
@@ -152,7 +153,7 @@ def sample_rows(Q: np.ndarray, row: np.ndarray, U: np.ndarray, k: np.ndarray):
         cum /= cum[:, -1:]
     row, k = np.asarray(row, dtype=np.int64), np.asarray(k, dtype=np.int64)
     if n * Q.shape[1] >= PARALLEL_PICK_MIN:
-        from . import _pick  # imported only for large problems
+        from .kernels import pick as _pick  # imported only for large problems
 
         out = np.empty((n, size), np.int64), np.empty((n, size), np.int64), np.empty((n, size))
         _pick.sample_rows(cum, np.ascontiguousarray(Q, dtype=np.float64), row, np.ascontiguousarray(U), k, *out)
@@ -189,7 +190,7 @@ def nest_keys(names: Iterable[str]) -> np.ndarray:
 
 
 def _log_stable(alpha: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """_eet.log_stable for arrays."""
+    """kernels.eet.log_stable for arrays."""
     one = alpha >= 1.0
     al = np.where(one, 0.5, alpha)
     t = np.pi * a
@@ -233,7 +234,7 @@ def pick_with_errors(
     stream, ids[i] and keys[j] (alt_keys). A column at -inf is never chosen and costs no
     draw. With nests, a column in a nest scales its draw by the nest's scale and adds a
     term its nest shares for each nest above it, which gives the nested logit shares
-    exactly (_eet). Large problems run in a compiled loop on all cores that keeps nothing
+    exactly (kernels.eet). Large problems run in a compiled loop on all cores that keeps nothing
     of size (n, J) besides U; it and the numpy branch below make the same draws, and could
     differ only where two totals are equal to the last bit of a logarithm."""
     n, J = U.shape  # keys may be (n, J) too, when each row holds alternatives of its own
@@ -251,14 +252,14 @@ def pick_with_errors(
         top = np.partition(T, J - 2, axis=1)[:, J - 2 :]
         with np.errstate(invalid="ignore"):  # a row with nothing available has no margin
             return idx, top[:, 1] - top[:, 0]
-    from . import _eet  # imported only for large problems
+    from .kernels import eet  # imported only for large problems
 
     out, margin = np.empty(n, dtype=np.int64), np.empty(n)
     U = np.ascontiguousarray(U, dtype=np.float64)
     if nests is None:
-        _eet.argmax_with_errors(U, ids, keys, stream.key, out, margin)
+        eet.argmax_with_errors(U, ids, keys, stream.key, out, margin)
     else:
-        _eet.argmax_with_nested_errors(
+        eet.argmax_with_nested_errors(
             U, ids, keys, stream.key, nests.parent, nests.mu, nests.keys, nests.leaf, out, margin
         )
     return out, margin

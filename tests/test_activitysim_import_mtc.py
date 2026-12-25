@@ -12,12 +12,12 @@ from pathlib import Path
 import polars as pl
 import pytest
 import yaml
-from mtcdata import asim_configs, copy_slice, copy_starter
 
-from choicegraph.core.decl import load_package
-from choicegraph.core.parameters import cells, groups, parse
+from choicegraph.core.estimation.parameters import cells, groups, parse
+from choicegraph.core.steps.package_files import load_package
 from choicegraph.engine import load_coefficients
 from choicegraph.extensions.activitysim.importer.project import import_project
+from mtcdata import asim_configs, copy_slice, copy_starter
 
 pytestmark = pytest.mark.slow
 
@@ -366,7 +366,7 @@ def test_arc_imports_whole_and_lints_clean(tmp_path):
     """ARC's stop frequency specs do not all list the same alternatives (a segment lacks 1out_2in): the merged
     spec has 0 for the segments that lack it. Its configs have no representative hours for the tour scheduling
     logsum (tour_departure_and_duration_segments.csv), so the logsum reads each alternative's own duration."""
-    from choicegraph.core.graph import describe
+    from choicegraph.core.lint.graph import describe
 
     report = import_project([_configs("prototype_arc")], tmp_path / "arc")
     stop = next(m for m in report.models if m.model == "stop_frequency")
@@ -378,7 +378,7 @@ def test_arc_imports_whole_and_lints_clean(tmp_path):
 def test_the_import_skill_works_on_prototype_mtc(tmp_path):
     """The commands of choicegraph-import-activitysim: import, a report with nothing left, the outputs it says are made, lint clean."""
     from choicegraph import cli
-    from choicegraph.core.graph import describe
+    from choicegraph.core.lint.graph import describe
 
     skill = Path(__file__).parents[1] / "choicegraph/skills/choicegraph-import-activitysim/SKILL.md"
     out = tmp_path / "prototype_mtc"

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "choicegraph"
-version = "0.1.0"
+version = "0.1.1"
 description = "Fast, low-memory choice simulation for strategic transport models, with ActivitySim-style specs"
 readme = "README.md"
 license = "BSD-3-Clause"
@@ -71,7 +71,7 @@ include = ["choicegraph*"]
 
 [tool.setuptools.package-data]
 choicegraph = ["py.typed"]   # type checkers read the package's own hints
-"choicegraph.core" = ["graph_page/*"]   # what `choicegraph graph -o page.html` is made of
+"choicegraph.core.lint" = ["graph_page/*"]   # what `choicegraph graph -o page.html` is made of
 "choicegraph.skills" = ["*/SKILL.md", "*/reference/*.md"]   # the agent skills (scripts/update_skills.py writes reference/)
 # Starter projects ship (about 1.9 MB of YAML and CSV), but only their tracked parts: the project file, its
 # packages and the Python files of its inputs. Data a user downloads next to them (prototype_mtc/, skims/) stays out of the wheel.
@@ -94,22 +94,30 @@ addopts = "--durations=5 -n auto --dist worksteal"   # tests run on every core (
 [tool.ruff]
 target-version = "py311"
 line-length = 120
+src = [".", "tests"]  # the tests' helper modules are ours, for the order of imports
 
 [tool.ruff.lint]
-# Bug rules only: syntax errors, pyflakes (undefined or unused names) and bugbear.
-# Style is left to the formatter.
-select = ["E9", "F", "B"]
+# Bug rules: syntax errors, pyflakes (undefined or unused names) and bugbear; noqa and type: ignore comments that
+# are unused or say no code; a few spellings with one plain form; and the order of imports. Style is left to the
+# formatter.
+select = [
+    "E7", "E9", "F", "B", "I", "PLE", "PGH", "RUF013", "RUF100",
+    "UP033", "UP035", "C416", "C420", "PIE794", "PIE796", "PIE800", "RET501", "PLR1711",
+]
 ignore = [
     "B007",   # unused loop variable: style, not a bug
     "B905",   # zip() without strict=: too noisy for array code
+    "E731",   # a lambda given a name: often the plainest form
+    "E741",   # one-letter names such as l: the maths uses them
 ]
 
-[tool.ruff.lint.per-file-ignores]
-"tests/**" = ["F811"]   # pytest fixtures imported and then named as arguments
+[tool.ruff.lint.isort]
+combine-as-imports = true
 
 [tool.mypy]
 python_version = "3.11"
 files = ["choicegraph"]
+check_untyped_defs = true
 warn_unused_ignores = true
 
 [[tool.mypy.overrides]]

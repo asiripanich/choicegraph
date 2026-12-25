@@ -9,44 +9,25 @@ The import writes each cell of a coefficients CSV by itself, so this module reco
     held               ActivitySim does not estimate it: constrain T, a number, a segment the term leaves out
 
 and writes `<model>.parameters.yaml`: a `parameters:` entry for each free coefficient that ties its cells (one
-number), and a `fixed:` list of the cells that stay at their value. The block is `core.parameters`' format, ready for an
+number), and a `fixed:` list of the cells that stay at their value. The block is `core.estimation.parameters`' format, ready for an
 estimation to read, and the importer checks that every pattern picks exactly its cells before it writes the file.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 import polars as pl
+import yaml
 
-from ....core.parameters import groups as pick_groups
-from ....core.parameters import parse as parse_parameters
+from ....core.estimation.parameters import groups as pick_groups, parse as parse_parameters
 from ....engine import _normalise_coefs
 
 SCHEMA = {"name": pl.String, "index": pl.String, "alt": pl.String, "source": pl.String, "held": pl.Boolean}
-HELD = {"t", "true", "1", "yes", "y"}  # a `constrain` cell that holds the coefficient
 NEST = "nest "  # a nest's scale is named for the coefficients down its path: "nest coef_nest_a x coef_nest_b"
 UNAVAILABLE = 999.0
 SPECIAL = set("*?[]| {}")  # a character a row pattern reads for itself
-
-
-class Coefficients(dict):
-    """ActivitySim's coefficient name -> value, and the names its `constrain` column holds."""
-
-    held: frozenset[str] = frozenset()
-
-
-def read(path, frame: pl.DataFrame) -> Coefficients:
-    """A coefficients file as a Coefficients: `frame` is the file read with every column as text."""
-    out = Coefficients()
-    names = [(n or "").strip() for n in frame["coefficient_name"].to_list()]
-    values = frame["value"].to_list()
-    out.update({n: float(v) for n, v in zip(names, values) if n})
-    if "constrain" in frame.columns:
-        flags = [str(c or "").strip().lower() for c in frame["constrain"].to_list()]
-        out.held = frozenset(n for n, flag in zip(names, flags) if n and flag in HELD)
-    return out
 
 
 def empty() -> pl.DataFrame:
@@ -95,7 +76,7 @@ def to_long(sources: pl.DataFrame, index_of: dict[str, str]) -> pl.DataFrame:
     return records(out)
 
 
-def rename_alts(sources: pl.DataFrame, rename: dict) -> pl.DataFrame:
+def rename_alts(sources: pl.DataFrame, rename: Mapping[str, str | int]) -> pl.DataFrame:
     """`sources` after the alternatives' columns were renamed."""
     names = {str(a): str(b) for a, b in rename.items()}
     return sources.with_columns(pl.col("alt").replace(names))
@@ -171,7 +152,7 @@ def block(model: str, frame: pl.DataFrame, sources: pl.DataFrame) -> Block:
 
 
 def check(model: str, frame: pl.DataFrame, found: Block) -> list[str]:
-    """What is wrong with a block, read back with core.parameters against the model's coefficients: a pattern that
+    """What is wrong with a block, read back with core.estimation.parameters against the model's coefficients: a pattern that
     picks a cell it should not, or misses one. An empty list when every pattern picks exactly its cells. A model
     whose cells are all plain text (no `*`, `|` or brackets in a name, key or alternative) is not read back: each
     pattern is then its cell written out, and picks no other."""
@@ -198,9 +179,7 @@ def check(model: str, frame: pl.DataFrame, found: Block) -> list[str]:
 
 
 def text(model: str, source: str, found: Block) -> str:
-    """`<model>.parameters.yaml`: the block, with a comment on what it is."""
-    import yaml
-
+    """The block, with a comment on what it is."""
     about = [
         "# parameters: one entry for each ActivitySim coefficient; its rows are the cells that coefficient fills, so they",
         "#   are one number (group: one). A coefficient that fills one cell is an entry of one cell.",
@@ -223,18 +202,12 @@ def text(model: str, source: str, found: Block) -> str:
     return "\n".join(lines) + "\n" + yaml.dump(body, sort_keys=False, width=110, default_flow_style=None)
 
 
-def write(
-    folder, model: str, source: str, frame: pl.DataFrame, sources: pl.DataFrame
-) -> tuple[Block | None, list[str]]:
-    """Write `<model>.parameters.yaml` beside the spec. Returns the block, or None with the reasons when a pattern
-    would pick another cell than its coefficient's (a wrong tie is worse than none)."""
-    from pathlib import Path
-
+def file(model: str, source: str, frame: pl.DataFrame, sources: pl.DataFrame) -> tuple[Block, str] | str | None:
+    """The block and the text of `<model>.parameters.yaml`; what is wrong, when a pattern would pick another cell than
+    its coefficient's (a wrong tie is worse than none); None for a model with no coefficients."""
     found = block(model, frame, sources)
     if not found.entries and not found.fixed:
-        return None, []
-    problems = check(model, frame, found)
-    if problems:
-        return None, [f"{model}: no parameters file, {problems[0]} ({len(problems)} problems)"]
-    (Path(folder) / f"{model}.parameters.yaml").write_text(text(model, source, found))
-    return found, []
+        return None
+    if problems := check(model, frame, found):
+        return f"{model}: no parameters file, {problems[0]} ({len(problems)} problems)"
+    return found, text(model, source, found)

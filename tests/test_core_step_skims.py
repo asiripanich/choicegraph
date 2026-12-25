@@ -5,10 +5,9 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import copy_city
-from choicegraph.core.graph import describe
-from choicegraph.data import DataError
-
+from choicegraph.core.lint.graph import describe
+from choicegraph.errors import DataError
+from citydata import add_step, copy_city
 
 STEP = """
 
@@ -24,19 +23,9 @@ def sneaky(step):
 
 
 def project(tmp_path, name="dist", declared="[dist]", target="far_tours"):
-    proj = tmp_path / "proj"
-    copy_city(proj)
-    pkg = proj / "packages" / "travel"
-    (pkg / "steps.py").write_text((pkg / "steps.py").read_text() + STEP.replace("{name}", name))
-    text = (pkg / "package.yaml").read_text()
-    extra = f"  - python: steps.{target}\n    reads: [tours]\n    writes: [tours.far]\n"
-    extra += f"    skims: {declared}\n" if declared else ""
-    (pkg / "package.yaml").write_text(
-        text.replace("  - model: models/tour_mode.yaml", extra + "  - model: models/tour_mode.yaml")
-    )
-    y = (proj / "project.yaml").read_text()
-    (proj / "project.yaml").write_text(y)
-    return proj
+    step = f"  - python: steps.{target}\n    reads: [tours]\n    writes: [tours.far]\n"
+    step += f"    skims: {declared}\n" if declared else ""
+    return add_step(copy_city(tmp_path / "proj"), step, STEP.replace("{name}", name))
 
 
 def test_declared_skim_is_read(tmp_path):

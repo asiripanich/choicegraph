@@ -6,11 +6,11 @@ import numpy as np
 import polars as pl
 import pytest
 
-
 from choicegraph import DataError, SpecError
 from choicegraph.engine import compile_model
 from choicegraph.rng import RandomStreams
-from choicegraph.spec import load_spec, parse_spec
+from choicegraph.spec import parse_spec
+from choicegraph.spec_files import load_spec
 from toy_data import SPECS, build_context
 
 
@@ -263,7 +263,7 @@ def test_choosers_with_no_alternative_are_reported(ctx):
 def test_destination_logsum_matches_mode_model(ctx, mode):
     dest = compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode})
     b = dest.bind(ctx)
-    ls = b._resolve(next(r for r in dest.spec.requires() if r.ns == "logsum"), template=True)
+    ls = b.resolve(next(r for r in dest.spec.requires() if r.ns == "logsum"), template=True)
     j = 4
     one = b.choosers.head(1).with_columns(dest_zone=pl.lit(int(b.alt_ids[j])))
     direct = mode.bind(ctx, one, apply_filter=False).logsums()[0]

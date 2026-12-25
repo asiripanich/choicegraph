@@ -8,8 +8,9 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core import choice, extensions
-from choicegraph.core.store import KeyIndex
+from choicegraph.core.packages import extensions
+from citydata import chunk_counts
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -73,7 +74,7 @@ def build(world, **_):
 
 KINDS = """
 import polars as pl
-from choicegraph.core.extensions import Kind, never
+from choicegraph.core.packages.extensions import Kind, never
 
 SEEN = []
 
@@ -108,21 +109,16 @@ KINDS = {n: Kind(run=f, meets=never) for n, f in (("keeping", keeping), ("bindin
 
 
 def make(tmp_path, chunk=None, kind=None):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\n")
-    (tmp_path / "local.yaml").write_text("" if chunk is None else f"chunk_mb: {chunk}\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "steps.py").write_text(STEPS)
     go = "  - model: models/go.yaml\n    as: going\n" + ("" if kind is None else f"    kind: prep.{kind}\n")
-    (pkg / "package.yaml").write_text(
-        "package: travel\nsteps:\n" + go + "  - model: models/purpose.yaml\n    as: purpose\n"
-    )
-    (pkg / "models" / "go.yaml").write_text(GO)
-    (pkg / "models" / "purpose.yaml").write_text(PURPOSE)
-    (pkg / "models" / "coef.csv").write_text("name,index,value,note\nbig,*,2,\nsmall,*,-0.05,\n")
-    (pkg / "models" / "purpose.csv").write_text("adult,age_from,age_to,work,shop\nTrue,18,40,3,1\nTrue,41,120,1,3\n")
+    models = {
+        "go.yaml": GO,
+        "purpose.yaml": PURPOSE,
+        "coef.csv": "name,index,value,note\nbig,*,2,\nsmall,*,-0.05,\n",
+        "purpose.csv": "adult,age_from,age_to,work,shop\nTrue,18,40,3,1\nTrue,41,120,1,3\n",
+    }
+    steps = go + "  - model: models/purpose.yaml\n    as: purpose\n"
+    write_project(tmp_path, DATA, ENTITIES, steps, models, code=STEPS)
+    (tmp_path / "local.yaml").write_text("" if chunk is None else f"chunk_mb: {chunk}\n")
     return tmp_path
 
 
@@ -132,16 +128,9 @@ def _run(root):
     return cg
 
 
-def _chunks(monkeypatch):
-    seen: list[int] = []
-    concat = choice._concat_results
-    monkeypatch.setattr(choice, "_concat_results", lambda parts: (seen.append(len(parts)), concat(parts))[1])
-    return seen
-
-
 def test_choices_do_not_depend_on_chunk_size(tmp_path, monkeypatch):
     whole = _run(make(tmp_path / "whole")).view("persons").sort("person_id")
-    seen = _chunks(monkeypatch)
+    seen = chunk_counts(monkeypatch)
     cg = _run(make(tmp_path / "small", chunk=0.003))
     small = cg.view("persons").sort("person_id")
     assert seen and min(seen) > 10  # both models ran in many chunks
@@ -179,19 +168,6 @@ def test_a_kind_keeps_prepare_columns_and_binds_prepared_chunks(tmp_path, kinds)
     assert all({"lucky", "adult", "hh_cars", "lucky_adult"} <= set(c.columns) for c in chunks)
 
 
-@pytest.mark.parametrize(
-    "ids", [[5, 3, 4, 1, 2], [10, 5_000_000, 70, 3, 99]]
-)  # near-consecutive: an array; sparse: a search
-def test_a_key_index_gives_what_a_left_join_gives(ids):
-    table = pl.DataFrame({"id": ids, "v": [1, 2, 3, 4, 5], "label": ["a", "b", "c", "d", "e"]})
-    keys = pl.Series("k", [ids[2], None, 12345678, ids[0], ids[2], -1], dtype=pl.Int64)
-    index = KeyIndex(table, "id")
-    joined = pl.DataFrame({"id": keys}).join(table, on="id", how="left", maintain_order="left")
-    assert index.values(table["v"], keys).to_list() == joined["v"].to_list()
-    assert index.values(table["label"], keys).to_list() == joined["label"].to_list()
-    assert index.values(table["v"], keys.slice(1, 1)).to_list() == [None]  # nothing found
-
-
 def test_a_handle_runs_often_on_all_rows_or_some_and_replaces_a_prepared_column(tmp_path, kinds):
     _run(make(tmp_path, chunk=0.003, kind="handle"))
     whole, again, some, chunks, contexts = sys.modules["prep_kinds"].SEEN[-1]
@@ -215,30 +191,42 @@ PATHS_DATA = """
 import polars as pl
 
 def build(world, **_):
-    hh = [7, 900_000_000, 12, 55]  # far apart: found by a search, not read off an array
-    people = [10, 4_000_000_000, 30, 77, 5]
-    world.add("households", pl.DataFrame({"hh_id": hh, "cars": [0, 1, 2, 3], "income": [1.5, 2.5, None, 4.5]}))
-    world.add("persons", pl.DataFrame({"person_id": people, "age": [30, 40, 50, 60, 70], "works": [True, False] * 2 + [True]}))
-    world.add("tours", pl.DataFrame({"tour_id": list(range(1, 9)), "stops": [0, 1, 2, 3, 0, 1, 2, 3]}))
-    world.link("persons.household", people[:4], [55, 7, 7, 900_000_000])  # the last person has no household
-    world.link("tours.person", [1, 2, 3, 4, 5, 6], [77, 5, 10, 10, 4_000_000_000, 30])  # two tours have no person
+    hh, people = {ids}
+    world.add("households", pl.DataFrame({{"hh_id": hh, "cars": [0, 1, 2, 3], "income": [1.5, 2.5, None, 4.5]}}))
+    world.add("persons", pl.DataFrame({{"person_id": people, "age": [30, 40, 50, 60, 70], "works": [True, False] * 2 + [True]}}))
+    world.add("tours", pl.DataFrame({{"tour_id": list(range(1, 9)), "stops": [0, 1, 2, 3, 0, 1, 2, 3]}}))
+    a, b, c, d, e = people  # the last person has no household, and tours 7 and 8 have no person
+    world.link("persons.household", [a, b, c, d], [hh[3], hh[0], hh[0], hh[1]])
+    world.link("tours.person", [1, 2, 3, 4, 5, 6], [d, e, a, a, b, c])
 """
 
 
-def test_link_paths_of_a_chunk_read_through_indexes_are_what_joins_give(tmp_path):
-    pkg = tmp_path / "packages" / "travel"
-    pkg.mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("run: [travel]\ndata: data.py:build\n")
-    (tmp_path / "data.py").write_text(PATHS_DATA)
-    (pkg / "entities.yaml").write_text(PATHS_ENTITIES)
-    (pkg / "package.yaml").write_text("package: travel\nsteps: []\n")
+@pytest.mark.parametrize(
+    "ids", ["[7, 9, 12, 5], [10, 4, 30, 7, 5]", "[7, 900_000_000, 12, 55], [10, 4_000_000_000, 30, 77, 5]"]
+)  # near each other: read off an array; far apart: found by a search
+def test_link_paths_of_a_chunk_of_rows_in_their_own_order(tmp_path, ids):
+    write_project(tmp_path, PATHS_DATA.format(ids=ids), PATHS_ENTITIES)
     snap = choicegraph.open(tmp_path).world.snapshot()
-    df = snap.columns("tours", {"stops"}).sort("tour_id", descending=True).slice(1, 6)  # a chunk, in its own order
-    paths = ["person.age", "person.household.income", "person.works", "person.household.cars", "stops"]
-    got = [snap.path_values("tours", df, path, None, {}).alias(path) for path in paths]
-    assert [s.name for s in got] == paths
-    for path, series in zip(paths, got, strict=True):
-        alone = snap.path_values("tours", df, path)  # by joins
-        assert series.dtype == alone.dtype and series.to_list() == alone.to_list(), path
-    # tours 7 to 2: no person, persons 30, 4,000,000,000, 10 and 10, and person 5, who has no household
-    assert got[1].to_list() == [None, 1.5, 1.5, 4.5, 4.5, None]
+    df = snap.columns("tours", {"stops"}).sort("tour_id", descending=True).slice(1, 6)  # tours 7 to 2
+    want = {
+        "person.age": [None, 50, 40, 30, 30, 70],
+        "person.household.income": [None, 1.5, 1.5, 4.5, 4.5, None],
+        "person.works": [None, True, False, True, True, True],
+        "person.household.cars": [None, 0, 0, 3, 3, None],
+        "stops": [2, 1, 0, 3, 2, 1],
+    }
+    got = snap.path_values("tours", df, want)
+    assert {path: series.to_list() for path, series in got.items()} == want
+    assert [series.name for series in got.values()] == list(want)
+    assert got["person.household.cars"].dtype == snap.table("households")["cars"].dtype
+
+    for rows in (slice(2, None), slice(None, None, -1), slice(None)):
+
+        def table(name, rows=rows):  # as a step hands it in: with a column of its own, and maybe other rows
+            return snap.table(name).with_columns(half=pl.col("age") / 2)[rows]
+
+        there = set(table("persons")["person_id"])
+        halves = snap.path_values("tours", df, ["person.half", "person.age"], table)
+        ages = [age if person in there else None for person, age in zip(df["person"], want["person.age"], strict=True)]
+        assert halves["person.half"].to_list() == [None if age is None else age / 2 for age in ages]
+        assert halves["person.age"].to_list() == want["person.age"]

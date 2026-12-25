@@ -1,4 +1,4 @@
-"""The fit of core.fit: its likelihood and derivatives against others worked out here, and choices made at known values."""
+"""The fit of core.estimation.fit: its likelihood and derivatives against others worked out here, and choices made at known values."""
 
 from types import SimpleNamespace
 
@@ -6,7 +6,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.core import fit
+from choicegraph.core.estimation import fit
 
 ALTS = ["car", "bus", "train", "walk"]
 COEFFICIENTS = {  # as a bundle writes them; the last two are the nests' scales
@@ -31,7 +31,7 @@ ALL = 9
 
 def bundle(n: int, nests: list = NESTS, seed: int = 0, weight=None, parts: int = 3, household: int = 3, **others):
     """A bundle in memory, its choices drawn at VALUES (others: in place of those): what fit.Data reads of
-    core.bundle.Bundle."""
+    core.estimation.bundle.Bundle."""
     values = VALUES | others
     rng = np.random.default_rng(seed)
     group = rng.integers(0, 2, n)

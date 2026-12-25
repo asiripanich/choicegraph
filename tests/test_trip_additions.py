@@ -1,20 +1,13 @@
 """Trip-model additions: indexed parameter lookup with memo, allow_stranded, dp. (detour second leg)."""
 
-import sys
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT)]
-
 from choicegraph import DataError, SpecError
-from choicegraph.data import DataContext
+from choicegraph.data import DataContext, Skims
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
-from choicegraph.data import Skims
 
 
 def _coefs(rows):

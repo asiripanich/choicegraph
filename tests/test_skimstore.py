@@ -8,13 +8,13 @@ import numpy as np
 import polars as pl
 import pytest
 
-from toy_data import SPECS, build_context
-
-from choicegraph import DataError, SkimStore, convert_omx, export_omx, skimstore
+from choicegraph import DataError, SkimStore, convert_omx, export_omx, omx as omx_files
 from choicegraph.data import DataContext, Skims
 from choicegraph.engine import compile_model
-from choicegraph.skimstore import SkimStoreWriter, make_store, omx_changed, store_digest, sync_store
-from choicegraph.spec import load_spec
+from choicegraph.omx import make_store, omx_changed, write_omx
+from choicegraph.skimstore import SkimStoreWriter, store_digest, sync_store
+from choicegraph.spec_files import load_spec
+from toy_data import SPECS, build_context
 
 h5py = pytest.importorskip("h5py")
 
@@ -147,6 +147,29 @@ def test_export_back_to_omx_round_trips(omx, tmp_path):
         assert np.allclose(f["data/CAR_TIME__AM"][:], mats["CAR_TIME__AM"], rtol=1e-6)
 
 
+def test_write_omx_gives_back_every_cell(tmp_path):
+    """The chunks are compressed outside HDF5, so what it reads must be the matrices, bit for bit."""
+    rng = np.random.default_rng(0)
+    Z = 150  # two chunks of 64 rows and a part of one
+    trips = np.zeros((Z, Z))
+    trips[3, 5] = trips[140, 149] = 2.0  # nothing in the second chunk
+    mats = {
+        "trips": trips,
+        "odd": np.where(rng.random((Z, Z)) < 0.5, -0.0, np.nan),
+        "counts": rng.integers(-300, 300, (Z, Z)).astype(np.int16),
+        "columns": np.asfortranarray(rng.random((Z, Z), dtype=np.float32)),
+    }
+    out = write_omx(tmp_path / "trips.omx", np.arange(1, Z + 1), mats.items(), mapping="TAZ")
+    with h5py.File(out, "r") as f:
+        assert list(f["lookup/TAZ"]) == list(range(1, Z + 1)) and list(f.attrs["SHAPE"]) == [Z, Z]
+        for name, m in mats.items():
+            ds = f["data"][name]
+            assert ds[()].dtype == m.dtype and ds[()].tobytes() == m.tobytes(), name
+            assert (ds.chunks, ds.compression, ds.compression_opts, ds.shuffle) == ((64, Z), "gzip", 1, True)
+    with pytest.raises(DataError, match=r"half has shape \(75, 150\), expected \(150, 150\)"):
+        write_omx(tmp_path / "half.omx", np.arange(1, Z + 1), [("half", trips[::2])])
+
+
 def test_half_written_store_is_not_a_store(tmp_path):
     w = SkimStoreWriter(tmp_path / "s", [1, 2])
     w.add("X", "AM", np.ones((2, 2)))
@@ -218,34 +241,33 @@ def test_a_store_is_made_again_only_when_its_files_changed(omx, tmp_path):
 
 def test_one_of_several_that_want_a_store_makes_it_and_the_others_wait(omx, tmp_path, monkeypatch):
     path, mats, _ = omx
-    made, convert = [], skimstore.convert_omx
+    made, convert = [], omx_files.convert_omx
 
     def slowly(*args, **kwargs):
         made.append(1)
         time.sleep(0.1)  # the others ask meanwhile
         return convert(*args, **kwargs)
 
-    monkeypatch.setattr(skimstore, "convert_omx", slowly)
+    monkeypatch.setattr(omx_files, "convert_omx", slowly)
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda _: make_store(tmp_path / "store", [path]), range(4)))
     assert len(made) == 1
     assert np.allclose(SkimStore(tmp_path / "store").matrix("DIST", "AM"), mats["DIST"])
 
 
-def test_memory_plan_and_prefetch(omx, tmp_path):
+def test_prefetch_reads_the_skims_asked_for(omx, tmp_path):
     path, *_ = omx
     s = SkimStore(convert_omx(path, tmp_path / "store", codes="off"))
-    plan = s.memory_plan(names={"CAR_TIME", "DIST"}, periods={"AM"})
-    assert plan["matrices"] == 2 and plan["bytes"] == 2 * 36 * 4
+    assert s.keys_for({"CAR_TIME", "DIST"}, {"AM"}) == [("CAR_TIME", "AM"), ("DIST", "ALL")]
     assert s.prefetch(names={"CAR_TIME"}) >= 0
     with pytest.raises(DataError, match="not in store"):
-        s.memory_plan(names={"NOPE"})
+        s.prefetch(names={"NOPE"})
 
 
 def test_store_and_in_memory_skims_give_the_same_engine_results(tmp_path):
     ctx = build_context(n_tours=300)
-    zones = ctx.skims.zone_ids
-    with SkimStoreWriter(tmp_path / "store", zones, dtype="float64") as w:
+    ctx.skims = Skims(ctx.skims.zone_ids, {k: m.astype(np.float32) for k, m in ctx.skims._m.items()})
+    with SkimStoreWriter(tmp_path / "store", ctx.skims.zone_ids) as w:
         for (n, p), m in ctx.skims._m.items():
             w.add(n, p, m)
     store = SkimStore.open(tmp_path / "store")
@@ -259,7 +281,7 @@ def test_store_and_in_memory_skims_give_the_same_engine_results(tmp_path):
 
 def test_float32_store_changes_probabilities_negligibly(tmp_path):
     ctx = build_context(n_tours=300)
-    with SkimStoreWriter(tmp_path / "store", ctx.skims.zone_ids) as w:  # float32 default
+    with SkimStoreWriter(tmp_path / "store", ctx.skims.zone_ids) as w:
         for (n, p), m in ctx.skims._m.items():
             w.add(n, p, m)
     ctx2 = DataContext(ctx.tables, ctx.ids, ctx.relations, SkimStore(tmp_path / "store"), ctx.zones)
@@ -448,7 +470,7 @@ def test_every_matrix_starts_on_a_boundary_and_regions_do_not_overlap(tmp_path):
     assert all(a_end <= b_start for (_, a_end), (b_start, _) in zip(spans, spans[1:])) and spans[-1][1] <= data["bytes"]
     for (n, p), want in mats.items():  # every cell, bit for bit, coded or not
         assert np.array_equal(np.asarray(store.matrix(n, p)).view(np.uint32), want.view(np.uint32))
-    assert store.memory_plan()["matrices"] == len(mats)
+    assert len(store.manifest["matrices"]) == len(mats)
 
 
 def test_a_view_of_the_pack_has_the_type_a_memory_mapped_file_had(tmp_path):
@@ -496,8 +518,13 @@ def test_a_version_over_a_packed_store_reads_its_own_matrices_and_the_stores_oth
     assert stack.warm({"S0", "S1"}, ["AM"]) >= 0
 
 
-def test_release_unmaps_so_that_a_deleted_version_frees_its_space(tmp_path):
-    store, _ = _packed(tmp_path, n=2)
-    store.matrix("S1", "AM")
+@pytest.mark.parametrize("in_use", [False, True])
+def test_release_unmaps_so_that_a_deleted_version_frees_its_space(tmp_path, in_use):
+    store, mats = _packed(tmp_path, n=2)
+    held = store.matrix("S1", "AM") if in_use else store.matrix("S1", "AM").copy()
     store.release()
     assert store._map is None and store._open == {}
+    assert np.array_equal(held, mats["S1", "AM"])  # an array in use stays good
+    for read in (store.matrix, store.transposed, lambda name, period: store.warm({name}, [period])):
+        with pytest.raises(DataError, match="this skim version was deleted .*keep_versions"):
+            read("S1", "AM")  # for a snapshot from before the version that replaced it

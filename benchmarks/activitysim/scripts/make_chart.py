@@ -1,6 +1,7 @@
 """Chart: tour mode choice step time by setup, one panel per population size."""
 
 import csv
+
 import matplotlib
 
 matplotlib.use("Agg")

@@ -1,10 +1,10 @@
-"""`parameters:`: which coefficients may change (core/parameters.py), read the same for calibration and estimation."""
+"""`parameters:`: which coefficients may change (core.estimation.parameters), read the same for calibration and estimation."""
 
 import polars as pl
 import pytest
 
 from choicegraph import SpecError
-from choicegraph.core import parameters
+from choicegraph.core.estimation import parameters
 
 TABLE = pl.DataFrame(
     {
@@ -75,6 +75,13 @@ def test_rows_are_written_with_the_index_of_the_file_and_the_digits_of_a_small_v
     found, _ = parameters.groups(every, {"m": table})
     got = parameters.rows(found, [1 / 3, 0.5, 3.21e-12], add=False)["m"]
     assert got.rows() == [("asc", "low|mid/bus", 0.3333333333), ("b_len", "*", 0.5), ("b_far", "", 3.21e-12)]
+
+
+def test_a_code_is_picked_however_it_is_written():
+    table = pl.DataFrame({"name": ["b", "b", "c"], "index": ["1.0", "2", "true"], "value": 1.0, "alt": ""})
+    for text, index in {"b[1]": ["1.0"], "b[1.0]": ["1.0"], "b[2.0|1]": ["1.0", "2"], "c[True]": ["true"]}.items():
+        found = parameters.parse([{"rows": {"m": text}}], "here")
+        assert [c.index for c in parameters.groups(found, {"m": table})[0][0].cells] == index
 
 
 def test_the_row_of_a_lone_star_is_picked_by_stars_for_all_its_keys():

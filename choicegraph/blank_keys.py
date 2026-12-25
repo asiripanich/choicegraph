@@ -5,28 +5,20 @@ and leaves the choosers out. An empty value in a term is no key: the utility is 
 
 from __future__ import annotations
 
-import ast
 import functools
-from typing import Any
 
 import numpy as np
 import polars as pl
 
-from .data import DataContext, DataError
-from .engine import SAMPLE_KEY, CompiledModel, _param_nodes
+from .data import DataContext, factorise, key_text
+from .engine import SAMPLE_KEY, CompiledModel
+from .errors import DataError
 from .narrow import wide_numpy
-from .spec import VIA_NS, Ref
+from .spec_tree import LEGS, VIA_NS, Ref
 
-_OUT, _BACK = ("orig", "dest", "period"), ("orig", "dest", "back_period")
 # the entries of od: a namespace is read by; a leg through od.via may lack a zone, and is blank then
-_READ_BY: dict[str, tuple[str, ...]] = {
-    "od": _OUT,
-    "do_out": _OUT,
-    "do": _BACK,
-    "od_back": _BACK,
-    "dp": ("dest", "primary", "period"),
-}
-_READ_BY |= {"orig": ("orig",), "dest": ("dest",)} | {ns: (period,) for ns, (_, _, period) in VIA_NS.items()}
+_READ_BY = {ns: leg[-1:] if ns in VIA_NS else leg for ns, leg in LEGS.items()}
+_READ_BY |= {"orig": ("orig",), "dest": ("dest",)}
 
 
 def blank_keys(
@@ -89,27 +81,19 @@ def blank_keys(
                 continue  # one period or zone for all, or the alternatives
             if not (end.endswith("period") and (ref.pinned or _has_no_periods(ctx, ref))):
                 note(key, _empty(read(key)))
-    for node in _param_nodes(spec):
-        if not isinstance(node, ast.Subscript):
-            continue
-        assert isinstance(node.value, ast.Attribute)
-        keys: list[Any] = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
-        refs = [Ref(k.value.id, k.attr) for k in keys if isinstance(k, ast.Attribute) and isinstance(k.value, ast.Name)]
+    for param in spec.param_reads:
+        refs = [k for k in param.index if isinstance(k, Ref)]
         if not all(map(has_row, refs)):
             continue
         blank = {ref: _empty(read(ref)) for ref in refs}
         some = np.flatnonzero(np.any([no, *blank.values()], axis=0))
         if not len(some):
             continue
-        columns = iter(refs)
         texts = [  # the keys of each, as the bind writes them
-            [str(k.value)] * len(some)
-            if isinstance(k, ast.Constant)
-            else wide_numpy(read(next(columns)))[some].astype(str).tolist()
-            for k in keys
+            _written(read(k))[some].tolist() if isinstance(k, Ref) else [str(k)] * len(some) for k in param.index
         ]
         lost = no.copy()
-        lost[some] = [compiled._match(node.value.attr, key) is None for key in zip(*texts)]
+        lost[some] = [compiled.match(param.name, tuple(map(key_text, key))) is None for key in zip(*texts)]
         for ref, rows in blank.items():
             note(ref, rows & lost)
     logsums = {r.name for r in needs if r.ns == "logsum"}
@@ -128,6 +112,11 @@ def blank_keys(
 
 def _empty(values: pl.Series) -> np.ndarray:
     return (values.fill_nan(None) if values.dtype.is_float() else values).is_null().to_numpy()
+
+
+def _written(values: pl.Series) -> np.ndarray:
+    labels, codes = factorise(wide_numpy(values))
+    return labels[codes]
 
 
 def _has_no_periods(ctx: DataContext, ref: Ref) -> bool:

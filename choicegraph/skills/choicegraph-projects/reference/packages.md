@@ -271,7 +271,7 @@ A run's folder has two parts. `outputs/` is what you open in other tools and is 
 
 By default a run also keeps the world and the choice log, which `choicegraph explain`
 reads and which take most of the disk. `state: false` leaves them out, and that run
-can't be explained or loaded again. To decide for one run, use
+can't be explained or loaded again (a checkpoint that `--until` saves has them all the same). To decide for one run, use
 `--option save.state=false`. A study can then keep its base run whole and only the
 tables of its scenarios. Everything in `outputs/` is always kept.
 
@@ -400,16 +400,18 @@ steps can read them.
 
 An extension lists its kinds in its module's `KINDS`, each a `choicegraph.extend.Kind`.
 `run(step, model, compiled)` runs the step. A kind that reads or writes more than its spec
-says tells `graph` and `lint` so, with functions of the step's parsed spec and `with:` options:
+says tells `graph` and `lint` so, with functions of the step's parsed spec and its settings:
 
 | field of `Kind` | is |
 |---|---|
 | `run` | `(step, model, compiled)`: the ChoiceResult to log, or `None` for a kind that only writes columns |
+| `options` | `(model, given, decl)` to the step's settings, checked and with the defaults filled in, from what it has under `with:` (`given`); a `SpecError` it raises is a problem in `lint` and stops the run. `run` gets the settings as `step.options`, the functions below as `options`. A kind without it takes no `with:` |
 | `writes` | `(model, options)` to the names a python step lists under `writes:`: `tours.stops` for a column or a link, `tours` for new rows |
 | `reads` | the same, for what the kind reads that the spec doesn't name |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` for a kind that makes one plain choice per chooser, so `cg.model` can compute utilities for it alone |
 | `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](workers-memory-chunks.md) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here. Every kind gives it: `meets=never` when they never do |
+| `summed` | `True` when `run` adds up what they meet over with `step.team`, so that several processes can run the step together (default `False`: one process runs it) |
 
 ```python
 from choicegraph.extend import Kind, never
@@ -425,7 +427,7 @@ def writes(model, options):
 KINDS = {"my_kind": Kind(run=run, writes=writes, meets=never)}
 ```
 
-A `writes` or `reads` that raises, or returns anything but `{table: [names]}`, is an error, and so is a kind without `meets`:
+A `writes` or `reads` that raises, or returns anything but a list of names, is an error, and so is a kind without `meets`:
 `lint` reports it against the step, and a run stops with it.
 
 An extension can also add a type of spec that the core does not run. The module lists

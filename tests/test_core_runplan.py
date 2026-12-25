@@ -3,12 +3,12 @@
 import pytest
 
 import choicegraph
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages import runplan
+from choicegraph.core.packages.depends import Touched
+from choicegraph.core.steps.package_files import load_package
+from choicegraph.errors import SpecError
 from citydata import copy_city, copy_loop
-from choicegraph.core import runplan
-from choicegraph.core.decl import load_package
-from choicegraph.core.depends import Touched
-from choicegraph.core.graph import describe
-from choicegraph.spec import SpecError
 
 
 def test_the_plan_lists_each_loaded_package_in_run_order_with_its_loop_span(tmp_path):
@@ -63,14 +63,14 @@ def test_run_until_inside_a_loop_says_so_and_holds_the_stop(tmp_path):
 
 
 def test_a_step_context_knows_the_loop_that_runs_it(tmp_path):
-    from choicegraph.core.project import _LoopState
-    from choicegraph.core.step_context import StepContext
+    from choicegraph.core.steps.loop import LoopState
+    from choicegraph.core.steps.step_context import StepContext
 
     cg = choicegraph.open(copy_loop(tmp_path / "loop"), options={"households": 20})
     pkg = cg.declarations.packages["travel"]
     ctx = StepContext(cg, pkg, pkg.steps[1], "micro")
     assert ctx.loop is None
-    cg._loop = _LoopState(cg.plan.loops[0])
+    cg._loop = LoopState(cg.plan.loops[0])
     assert ctx.loop == "demand_supply"
 
 

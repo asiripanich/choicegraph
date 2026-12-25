@@ -1,4 +1,4 @@
-"""Estimation bundles (core.estimation, core.bundle): what a survey's people chose beside what each model computes."""
+"""Estimation bundles (core.estimation): what a survey's people chose beside what each model computes."""
 
 import json
 from pathlib import Path
@@ -9,49 +9,13 @@ import pytest
 
 import choicegraph as cg
 from choicegraph.cli import main
-from choicegraph.core import bundle, estimation
-from choicegraph.core.bundle import Bundle, positions
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.spec import SpecError
+from choicegraph.core.estimation import bundle, estimation
+from choicegraph.core.estimation.bundle import Bundle, positions
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.errors import SpecError
 from citydata import copy_city, copy_loop
 from mtcdata import copy_slice, copy_starter
-
-HOUSEHOLDS = 300
-
-
-def make_city(at: Path, households: int = HOUSEHOLDS) -> Path:
-    """The city's travel package, a few hundred households, the mode a column of tours."""
-    city = copy_city(at)
-    project, package = city / "project.yaml", city / "packages/travel/package.yaml"
-    assert "households: 3000" in project.read_text() and "tour_mode.yaml\n" in package.read_text()
-    project.write_text(project.read_text().replace("households: 3000", f"households: {households}"))
-    package.write_text(package.read_text().replace("tour_mode.yaml\n", "tour_mode.yaml\n    as: tour_mode\n"))
-    return city
-
-
-def make_survey(at: Path, project: cg.Project, tours: pl.DataFrame, attrs: str = "") -> Path:
-    """A survey project beside the city, whose tours are these, with more columns declared (attrs: ", name")."""
-    travel = at / "packages" / "travel"
-    travel.mkdir(parents=True)
-    (at / "inputs").mkdir()
-    tours.write_parquet(at / "inputs" / "tours.parquet")
-    (at / "project.yaml").write_text(
-        "name: survey\nextends: ../city\ninputs:\n  tours: {file: tours.parquet, links: {person: person}}\n"
-    )
-    (travel / "package.yaml").write_text("package: travel\ndescription: the survey's tours, as they were made\n")
-    declared = (project.decl.root / "packages/travel/entities.yaml").read_text()
-    assert "attrs: [purpose, period]" in declared
-    (travel / "entities.yaml").write_text(
-        declared.replace("attrs: [purpose, period]", f"attrs: [purpose, period{attrs}]")
-    )
-    return at
-
-
-def ask(city: Path, body: str, name: str = "modes") -> Path:
-    folder = city / "estimations" / name
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "estimation.yaml").write_text(body)
-    return folder / "estimation.yaml"
+from surveydata import ask, make_city, make_survey
 
 
 @pytest.fixture(scope="module")
@@ -252,7 +216,7 @@ def test_choosers_without_a_link_or_a_period_are_left_out(ran, tours, tmp_path, 
     ask(city, BODY + "  tour_mode: {observed: tours.said}\n")
     assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0, capsys.readouterr()
     left = pl.read_parquet(city / "runs/modes/estimation/tour_mode/left_out.parquet")
-    assert dict(left.select("tour_id", "reason").iter_rows()) == {k: bundle.BLANK for k in gone.values()}
+    assert dict(left.select("tour_id", "reason").iter_rows()) == dict.fromkeys(gone.values(), bundle.BLANK)
     out = capsys.readouterr().out
     assert "tours.person is empty for 1\n" in out and "tours.period is empty for 1\n" in out
     b = bundle.Written("m", 9, 9, 4, {bundle.BLANK: 2, bundle.NOT_AVAILABLE: 3}, blank=["tours.x is empty for 2"])
@@ -393,7 +357,7 @@ def test_a_survey_needs_no_package_yaml_whatever_our_run_says(ran, tours, tmp_pa
     """The stages and loops of our run: are not the survey's."""
     city = copy_loop(tmp_path / "city")
     project = city / "project.yaml"
-    project.write_text(project.read_text().replace("households: 3000", f"households: {HOUSEHOLDS}"))
+    project.write_text(project.read_text().replace("households: 3000", "households: 300"))
     survey = make_survey(tmp_path / "survey", ran[1], tours, ", tour_mode")
     (survey / "packages/travel/package.yaml").unlink()
     ask(city, BODY + "  tour_mode:\n")
@@ -434,6 +398,29 @@ def test_what_the_survey_lacks_is_told_with_the_step_that_makes_it(ran, tours, t
     assert "survey/packages/travel/package.yaml: the models read what the survey lacks: incomes makes " in said, said
     assert "households.income" in said and "households.wealth" in said and "write this file, with that step" in said
     assert "households.parquet has no 'income'" not in said  # said once
+
+
+def test_a_survey_package_that_does_not_load_is_the_only_problem(ran, tours, tmp_path, capsys):
+    """The column its step makes is not called missing: the file already lists that step."""
+    city = make_city(tmp_path / "city")
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    spec.write_text(spec.read_text().replace("+ dest.parking_cost", "+ dest.parking_cost + 0 * dest.shops"))
+    extra = city / "packages/extra"
+    (extra / "models").mkdir(parents=True)
+    (extra / "entities.yaml").write_text("entities:\n  zones: {key: zone_id, attrs: [shops]}\n")
+    (extra / "package.yaml").write_text("package: extra\nsteps: [make_shops]\n")
+    (extra / "steps.py").write_text("def make_shops(step): ...\n")
+    (extra / "models/make_shops.yaml").write_text("python: steps.make_shops\nreads: [zones]\nwrites: [zones.shops]\n")
+    project = city / "project.yaml"
+    assert "run: [travel]" in project.read_text()
+    project.write_text(project.read_text().replace("run: [travel]", "run: [extra, travel]"))
+    survey = make_survey(tmp_path / "survey", ran[1], tours, ", tour_mode")
+    (survey / "packages/extra").mkdir()
+    (survey / "packages/extra/package.yaml").write_text("package: extra\nsteps: [make_shops, nope]\n")
+    ask(city, BODY + "  tour_mode:\n")
+    assert main(["lint", str(city), "--estimation", "modes"]) == 1
+    said = capsys.readouterr().out
+    assert "there is no models/nope.yaml" in said and "what the survey lacks" not in said, said
 
 
 def test_an_input_that_only_our_runs_need_may_be_missing(lint):

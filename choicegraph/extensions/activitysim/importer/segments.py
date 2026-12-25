@@ -23,14 +23,16 @@ from pathlib import Path
 import polars as pl
 import yaml
 
+from choicegraph._yaml import load_yaml
+
 from . import ties
 
 TERM = re.compile(r"^p\.(\w+)(\[alt\])?(?: \* (.+))?$", re.S)
 
 
-def _lit(x: str) -> str:
-    """A segment value as a literal: whole numbers stay numbers, text is quoted."""
-    return x if re.fullmatch(r"-?\d+", x) else repr(x)
+def segment_value(segment: str) -> int | str:
+    """A segment as its column holds it: a whole number is a number."""
+    return int(segment) if re.fullmatch(r"-?\d+", segment) else segment
 
 
 def terms(utilities: list) -> list[tuple[str, bool, str | None]]:
@@ -41,7 +43,7 @@ def terms(utilities: list) -> list[tuple[str, bool, str | None]]:
             continue
         m = TERM.match(str(t).strip())
         if not m:
-            raise SystemExit(f"cannot read term {t!r}")
+            raise ValueError(f"cannot read term {t!r}")
         out.append((m.group(1), bool(m.group(2)), m.group(3)))
     return out
 
@@ -131,13 +133,13 @@ def merge(
                 )
             rows.append(row)
     named = [c for c in columns if c != "value"]
-    schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **{c: pl.Float64 for c in named}}
+    schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **dict.fromkeys(named, pl.Float64)}
     return utilities or [0], pl.DataFrame(rows, schema=schema), ties.records(merged_from)
 
 
 def segment_key(by: str, segments: list[str]) -> dict:
     """The keys: entry for the column the segments are read from."""
-    return {by.split(".")[-1]: {"from": by, "values": segments}}
+    return {by.split(".")[-1]: {"from": by, "values": [segment_value(x) for x in segments]}}
 
 
 def combine(
@@ -163,11 +165,11 @@ def combine(
             continue
         if len(by_expr) == 2 and None in by_expr:  # the segments name every value of BY
             expr = next(e for e in by_expr if e is not None)
-            availability[alt] = " or ".join(f"{by} == {_lit(x)}" for x in by_expr[None]) + f" or ({expr})"
+            availability[alt] = " or ".join(f"{by} == {segment_value(x)!r}" for x in by_expr[None]) + f" or ({expr})"
             continue
         parts: list[str] = []
         for cond, ss in by_expr.items():
-            who = " or ".join(f"{by} == {_lit(x)}" for x in ss)
+            who = " or ".join(f"{by} == {segment_value(x)!r}" for x in ss)
             parts.append(f"({who})" if cond is None else f"(({who}) and ({cond}))")
         availability[alt] = " or ".join(parts)
     spec = {k: v for k, v in first.items() if k not in ("utilities", "availability")}
@@ -188,7 +190,7 @@ def main(argv=None):
     specs, tables = {}, {}
     for seg, d in segs:
         (y,) = Path(d).glob("*.yaml")
-        specs[seg] = yaml.safe_load(y.read_text())
+        specs[seg] = load_yaml(y.read_text())
         tables[seg] = pl.read_csv(next(Path(d).glob("*.csv")), schema_overrides={"index": pl.String})
     spec, table, _ = combine(specs, tables, o.by)
     out = Path(o.out)

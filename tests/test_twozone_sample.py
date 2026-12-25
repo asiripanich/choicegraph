@@ -6,16 +6,16 @@ import polars as pl
 import pytest
 
 from choicegraph import SkimStore
+from choicegraph.core.choices.choice import choosing, run_prepared
+from choicegraph.core.choices.chunks import chunked
 from choicegraph.data import DataContext
-from choicegraph.engine import compile_model
-from choicegraph.skimstore import SkimStoreWriter
-from choicegraph.spec import parse_spec
-from choicegraph.core.choice import choosing, chunked, run_named
-from choicegraph.data import DataError
-from choicegraph.engine import SAMPLE_KEY
-from choicegraph.no_alternative import BlankUtilities
+from choicegraph.engine import SAMPLE_KEY, compile_model
+from choicegraph.errors import DataError
+from choicegraph.no_alternative import BlankUtilities, InfiniteUtilities, NoAlternative
 from choicegraph.rng import RandomStreams
 from choicegraph.shadow import ShadowPrices
+from choicegraph.skimstore import SkimStoreWriter
+from choicegraph.spec import parse_spec
 from choicegraph.twozone import SmallZones, TwoZoneSkims
 
 LARGE = np.array([30, 10, 20, 50])
@@ -186,6 +186,49 @@ def test_a_sample_to_fit_coefficients_to(skims):
     assert (two.picks.sum(axis=1) == 6).all() and (spread(two, two.picks)[np.arange(80), chosen] >= 1).all()
 
 
+@pytest.mark.filterwarnings("ignore:divide by zero")
+@pytest.mark.parametrize(
+    ("utilities", "more", "why"),
+    [
+        ([*SIZE, *DIST], {"availability": {"zone": "od.DIST < 6"}}, "od.DIST < 6 leaves 0 of 24"),
+        (["log(dest.jobs * (chooser.low > 0.2))", *DIST], {}, "above minus infinity leaves 0 of 24"),
+    ],
+)
+def test_a_sample_with_nothing_to_draw_stops_or_is_skipped_as_every_small_zone_is(skims, utilities, more, why):
+    model = place(sampler=spec("place_sample", utilities, **more))
+    errors = []
+    for one in skims:
+        with pytest.raises(NoAlternative, match=why) as e:
+            both(model, [one])
+        errors.append(e.value)
+    assert 0 < len(errors[0].ids) < 80 and set(errors[0].ids) == set(errors[1].ids)
+    assert errors[0].lines() == errors[1].lines() and errors[0].model == "place_sample"
+    two, full = both(model, skims, skip_stranded=True)
+    same(two, full)
+    for bound in (two, full):
+        assert bound.stranded_error is not None and set(bound.stranded_error.ids) == set(errors[0].ids)
+
+
+def test_a_blank_utility_of_the_sample_model_stops_unless_its_zone_is_closed(skims):
+    def bind(one, model, tours=slice(None)):
+        ctx = make(one)
+        zones = ctx.table("zones").with_columns(pl.when(pl.col("zone_id") != 109).then(pl.col("jobs")))
+        ctx = ctx.with_table("zones", zones)
+        return model.bind(ctx, ctx.table("tours")[tours], draws=RandomStreams(4).step("place.sample"))
+
+    for one in skims:
+        with pytest.raises(BlankUtilities, match="place_sample: 80 choosers .*(\n.*)*reads dest.jobs, empty for 80"):
+            bind(one, place())
+        with pytest.raises(InfiniteUtilities, match=r"place_sample: \d+ choosers have infinite utilities"):
+            bind(one, place(sampler=spec("place_sample", ["1 / (od.DIST * 0)"])))
+    # zone 109 is alone in its large zone: the choosers it is too far from never meet the blank
+    far = make(skims[0]).table("tours")
+    far = np.flatnonzero(skims[1].lookup("DIST", far["home_zone"].to_numpy(), np.full(80, 109), "AM") >= 12)
+    assert 0 < len(far) < 80
+    near = spec("place_sample", [*SIZE, *DIST], availability={"zone": "od.DIST < 12"})
+    same(*(bind(one, place(sampler=near), far) for one in skims))
+
+
 def test_shadow_prices_are_drawn_with(skims):
     values = np.random.default_rng(6).normal(0, 1, (2, 24))
     values[0, 3] = values[1, 9:10] = -np.inf  # closed; zone 9 is alone in its large zone
@@ -195,8 +238,8 @@ def test_shadow_prices_are_drawn_with(skims):
 @pytest.mark.parametrize("method", ["monte_carlo", "eet"])
 def test_a_model_step_logs_the_same_choices_and_reasons(skims, method):
     model = place()
-    run = lambda s: run_named(  # noqa: E731
-        model, make(s), make(s).table("tours"), streams=RandomStreams(4), entity="zones"
+    run = lambda s: run_prepared(
+        model, lambda tours: (tours, make(s)), make(s).table("tours"), streams=RandomStreams(4), entity="zones"
     )
     with choosing(method):
         two, full = (run(s) for s in skims)

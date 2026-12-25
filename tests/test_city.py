@@ -2,10 +2,10 @@
 
 import polars as pl
 import pytest
-from citydata import CITY
 
 import choicegraph
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
+from citydata import CITY
 
 
 @pytest.fixture(scope="module")

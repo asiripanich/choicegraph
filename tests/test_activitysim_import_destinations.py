@@ -5,14 +5,15 @@ import shutil
 
 import pytest
 import yaml
-from mtcdata import asim_configs
 
 from choicegraph import SpecError
 from choicegraph.cli import main as cli
-from choicegraph.extensions.activitysim.importer import location
-from choicegraph.extensions.activitysim.importer import spec as imp
+from choicegraph.extensions.activitysim.importer import location, spec as imp
+from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
 from choicegraph.extensions.activitysim.importer.configs import Configs
 from choicegraph.extensions.activitysim.importer.project import import_project
+from choicegraph.extensions.activitysim.importer.translator import ImportError_
+from mtcdata import asim_configs
 
 SIZES = """model_selector,segment,JOBS,SHOPS,PUPILS
 workplace,low,1,0.5,0
@@ -30,7 +31,7 @@ def rewritten(folder, rows, selector="workplace", yml=YML, columns="low,high", t
     (folder / "destination_choice_size_terms.csv").write_text(SIZES)
     (folder / "settings.yaml").write_text("models: []\n")
     (folder / "s.csv").write_text(f"Label,Description,Expression,{columns}\n" + "\n".join(rows) + "\n")
-    got = imp.import_spec(folder / "s.csv", {}, model="m", unit="persons", **more)
+    got = imp.import_spec(imp.read_spec(folder / "s.csv"), Coefficients(), model="m", unit="persons", **more)
     corrected = then(got, yml, Configs([folder]), **({"selector": selector} if selector else {}))
     return got, corrected
 
@@ -78,7 +79,7 @@ def test_a_999_row_is_a_rule_of_availability_for_the_segments_that_have_it(tmp_p
     got, _ = rewritten(tmp_path, rows, names={"DIST": "od.DIST"})
     rules = "not (od.DIST > 60) and not ((od.DIST > 9) and (chooser.segment == 1))"
     assert got.yaml["availability"] == {"zone": f"{SOME_JOBS} and {rules}"}
-    assert [(label, alt) for label, alt, *_ in got.unavailable] == [("far", "zone"), ("near", "zone")]
+    assert [(u.label, u.alternative) for u in got.unavailable] == [("far", "zone"), ("near", "zone")]
 
 
 @pytest.mark.parametrize(
@@ -95,7 +96,7 @@ def test_a_row_the_engine_has_no_place_for_is_reported(tmp_path, row, why):
 
 
 def test_a_size_term_that_the_configs_do_not_have_stops_the_model(tmp_path):
-    with pytest.raises(imp.ImportError_, match="no size terms for the selector 'jobs'"):
+    with pytest.raises(ImportError_, match="no size terms for the selector 'jobs'"):
         rewritten(tmp_path, STANDARD, selector="jobs")
 
 

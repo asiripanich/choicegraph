@@ -1,7 +1,7 @@
 """The steps the activitysim extension ships whole: ActivitySim's code between its models.
 
 A package lists one by name, with its settings under `with:` in models/<step>.yaml, and gives no reads:, writes: or skims:: the step
-says them, from its settings (core.extensions, "Extension steps"). Lint checks the settings before a run:
+says them, from its settings (core.packages.extensions, "Extension steps"). Lint checks the settings before a run:
 
     # models/school_escort_tours.yaml
     with: {order: time_home_to_school}
@@ -28,7 +28,7 @@ from typing import Any
 
 from choicegraph.extend import ExtensionStep, SpecError
 
-from . import disaggregate, escorting, external, matrices, summaries, trips, vehicles
+from . import disaggregate, escorting, external, matrices, settings, summaries, trips, vehicles
 from .tables import WRITE_TABLES
 
 Find = Callable[[str], Path | None]
@@ -38,15 +38,10 @@ def _settings(name: str, allowed: tuple[str, ...] = (), needs: tuple[str, ...] =
     """A check of a step's with: that allows `allowed` keys and needs `needs`; `says` says what they are."""
 
     def options(given: dict, find: Find, where: str) -> dict[str, Any]:
-        extra = sorted(set(given) - set(allowed))
-        missing = [k for k in needs if k not in given]
-        if extra or missing:
-            takes = f"with: takes {says}" if allowed else "takes no with:"
-            raise SpecError(
-                f"{where}: activitysim.{name} {takes}"
-                + (f"; unknown: {', '.join(extra)}" if extra else "")
-                + (f"; missing: {', '.join(missing)}" if missing else "")
-            )
+        try:
+            settings.takes(given, allowed, says, needs)
+        except SpecError as exc:
+            raise SpecError(f"{where}: activitysim.{name} {exc}") from None
         return dict(given)
 
     return options
@@ -77,15 +72,6 @@ def _tries_options(given: dict, find: Find, where: str) -> dict[str, Any]:
             f"{where}: activitysim.trip_purpose_and_destination: max_iterations: is 1 or more, not {tries!r}"
         )
     return opts
-
-
-def _tries_check(options: dict, decl, known, models) -> list[str]:
-    labels = {s.label for p in decl.packages.values() for s in p.models}
-    return [
-        f"with: {k}: {options[k]!r} is not a model step of the project"
-        for k in ("purpose", "destination")
-        if str(options[k]) not in labels
-    ]
 
 
 def _distance_options(given: dict, find: Find, where: str) -> dict[str, Any]:
@@ -127,7 +113,12 @@ def _accessibility_options(given: dict, find: Find, where: str) -> dict[str, Any
         raise SpecError(
             f"{where}: activitysim.disaggregate_accessibility: origins: link: names a link such as households.home_zone_id"
         )
-    if not isinstance(opts["columns"], dict) or not opts["columns"]:
+    columns = opts["columns"]
+    if (
+        not isinstance(columns, dict)
+        or not columns
+        or not all(isinstance(how, dict) and "step" in how for how in columns.values())
+    ):
         raise SpecError(
             f"{where}: activitysim.disaggregate_accessibility: columns: maps each households column to {{step: ...}}"
         )
@@ -153,6 +144,8 @@ STEPS = {
         lambda options: ["vehicles"],
         lambda options: ["vehicles.auto_operating_cost"],
         "scale what a mile costs in each vehicle to the mean the skims assume",
+        meets=lambda options: "a mean of all vehicles",
+        summed=True,
     ),
     "school_escort_participants": ExtensionStep(
         escorting.participants,
@@ -204,7 +197,7 @@ STEPS = {
         lambda options: ["trips", "log"],
         lambda options: ["trips", "log"],
         "another try for the legs whose stops found no zone; what still fails is dropped",
-        check=_tries_check,
+        check=trips.check,
     ),
     "write_trip_matrices": ExtensionStep(
         matrices.write_trip_matrices,
@@ -228,6 +221,7 @@ STEPS = {
         lambda options: ["zones", "households"],
         _accessibility_writes,
         "destination choice logsums of made-up households in each zone, averaged onto the households",
+        check=disaggregate.check,
         skims=_skims_of_nearest,
     ),
     "nearest_external_station": ExtensionStep(

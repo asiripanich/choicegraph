@@ -39,7 +39,7 @@ def accessibility(step, model, compiled):
             f"leave out alternatives_from, every {zones} row is a destination"
         )
     table = step.table(zones)
-    key = step.project.declarations.entities[zones].key
+    key = step.key(zones)
     data = step.snapshot.context(zones, choosers=table, table=step.table)
     out = {key: table[key]}
     for alt in model.alternatives:
@@ -49,7 +49,6 @@ def accessibility(step, model, compiled):
         each = CompiledModel(one, compiled.coefficients)
         out[alt.name] = np.concatenate([np.log1p(b.utilities().sum(axis=1)) for b in step.chunks(each, data, table)])
     step.attach(zones, pl.DataFrame(out))
-    return None
 
 
 def writes(model, options) -> list[str]:

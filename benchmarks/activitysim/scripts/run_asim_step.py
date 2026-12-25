@@ -5,7 +5,11 @@ ActivitySim computes (for cross-checking against stmchoice).
 usage: python run_asim_step.py OUT_DIR CAPTURE(0/1) -- <activitysim run args>
 Prints one JSON line with timings and peak RSS."""
 
-import sys, time, json, resource, os
+import json
+import os
+import resource
+import sys
+import time
 
 # same single-thread environment the activitysim CLI sets before importing numpy/numba
 for _v in [

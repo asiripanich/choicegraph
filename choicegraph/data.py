@@ -19,7 +19,55 @@ import polars as pl
 
 from .errors import DataError as DataError
 from .narrow import is_narrow, wide_numpy, widen_series
-from .spec import Ref, SKIM_NS
+from .spec_tree import SKIM_NS, Ref
+
+
+class RowIndex:
+    """The row of each id of a table, for many lookups. `find` gives the rows of keys of any shape: the first one of
+    an id given twice, and -1 for a key that no row has.
+
+    Ids that are whole numbers near each other are read straight off an array with a place for every number up to
+    the largest; others are searched in sorted order, which is several times slower and takes 16 bytes a row.
+    That array may have 4 places of 8 bytes for each row, and 1,024 more; with roomy, for the few tables that are
+    looked up all the time, 50 for each row and a million more."""
+
+    def __init__(self, ids, roomy: bool = False):
+        ids = np.asarray(ids)
+        most = 50 * len(ids) + 1_000_000 if roomy else 4 * len(ids) + 1024
+        self._row_of: np.ndarray | None = None  # the row of each number, -1 where it is no id
+        self._sorted: tuple[np.ndarray, np.ndarray] | None = None  # the ids in order, and the row of each
+        if ids.dtype.kind in "iu" and len(ids) and ids.min() >= 0 and ids.max() < most:
+            self._row_of = np.full(int(ids.max()) + 1, -1, np.int64)
+            self._row_of[ids[::-1]] = np.arange(len(ids))[::-1]  # the first row of an id is written last
+        else:
+            order = np.argsort(ids, kind="stable")
+            self._sorted = ids[order], order
+
+    def find(self, keys) -> np.ndarray:
+        keys, row_of = np.asarray(keys), self._row_of
+        if row_of is not None and keys.dtype.kind in "iu":
+            if not keys.size or (keys.min() >= 0 and keys.max() < len(row_of)):
+                return row_of[keys]
+            inside = (keys >= 0) & (keys < len(row_of))
+            return np.where(inside, row_of[np.where(inside, keys, 0)], -1)
+        if self._sorted is None:  # keys of another type than the ids, such as whole numbers held as floats
+            assert row_of is not None
+            ids = np.flatnonzero(row_of >= 0)
+            self._sorted = ids, row_of[ids]
+        ids, rows = self._sorted
+        if not len(ids):
+            return np.full(keys.shape, -1, np.int64)
+        at = np.minimum(np.searchsorted(ids, keys), len(ids) - 1)
+        return np.where(ids[at] == keys, rows[at], -1)
+
+
+def positions(keys, wanted) -> np.ndarray:
+    """The row of each `wanted` key in `keys`, which are in any order and all different. Stops with a DataError
+    when one is not there."""
+    at = RowIndex(keys).find(wanted)
+    if (at < 0).any():
+        raise DataError(f"{int((at < 0).sum())} keys have no row, e.g. {np.asarray(wanted)[at < 0][:5].tolist()}")
+    return at
 
 
 # ---------------------------------------------------------------- skims
@@ -77,33 +125,65 @@ class CodedMatrix:
 
 
 PARALLEL_GATHER_MIN = 200_000  # rows; below this numpy's single-threaded gather is quicker than starting threads
-_gather_kernel = None
-_gather_coded_kernel = None
 
 
 def gather_od(m: "np.ndarray | CodedMatrix", o: np.ndarray, d: np.ndarray, rows: np.ndarray, out: np.ndarray) -> None:
-    """out[rows] = m[o[rows], d[rows]], on all cores for large row sets.
+    """out[rows] = m[o[rows], d[rows]], on all cores for large row sets. rows: positions in order, each once.
 
     A large OD lookup is one random read per row from a matrix far bigger than
     the CPU cache, so it waits on memory, and several cores wait in parallel.
     12M lookups at 5,000 zones: 1.5 s with numpy on one core."""
-    global _gather_kernel, _gather_coded_kernel
     if rows.size < PARALLEL_GATHER_MIN:
-        out[rows] = m[o[rows], d[rows]]
+        if rows.size == out.size:  # every row, as when all are in one period: nothing to pick
+            out[:] = m[o, d]
+        else:
+            out[rows] = m[o[rows], d[rows]]
         return
+    from .kernels.gather import gather, gather_coded  # Numba is loaded only for large lookups
+
     o, d, rows = (np.ascontiguousarray(a, dtype=np.int64) for a in (o, d, rows))
     if isinstance(m, CodedMatrix):
-        if _gather_coded_kernel is None:
-            from ._gather import gather_coded
+        gather_coded(np.asarray(m.codes), np.asarray(m.values), o, d, rows, out)
+    else:
+        gather(np.asarray(m), o, d, rows, out)
 
-            _gather_coded_kernel = gather_coded
-        _gather_coded_kernel(np.asarray(m.codes), np.asarray(m.values), o, d, rows, out)
-        return
-    if _gather_kernel is None:
-        from ._gather import gather  # imported only for large lookups
 
-        _gather_kernel = gather
-    _gather_kernel(np.asarray(m), o, d, rows, out)
+_TRUTH = {"true": "True", "false": "False"}
+
+
+def key_text(value: object) -> str:
+    """A value as the text that rows are looked up by. A whole number has no .0: NumPy reads a column of codes with an
+    empty cell as floats, and its 1.0 is still the code 1. True and False are as Python writes them, for true too."""
+    text = _TRUTH.get(str(value), str(value))
+    whole = text.removesuffix(".0")
+    return whole if whole.removeprefix("-").isdecimal() else text
+
+
+def factorise(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(the distinct values as text, floats as `key_text` writes them, in the order of the numbers or of the text; the
+    position in them of each value)."""
+    if values.dtype.kind == "O":  # a text column: Polars finds the few distinct texts and sorts only those
+        try:
+            text = pl.Series(values)
+        except TypeError:  # text and other things, such as NaN for a blank
+            text = pl.Series(values.astype(str))
+        if text.dtype == pl.String and not text.null_count():
+            distinct = text.unique().sort()
+            coded = text.cast(pl.Enum(distinct)).to_physical().to_numpy()
+            return distinct.to_numpy().astype(str), coded.astype(np.int64)
+    if values.dtype.kind not in "iubf":
+        values = values.astype(str)
+    labels, codes = np.unique(values, return_inverse=True)
+    if values.dtype.kind == "f":  # + 0.0 as -0.0 is the number 0 too
+        labels = np.array([key_text(v) for v in (labels + 0.0).astype(str).tolist()], dtype=str)
+    return labels.astype(str), codes.ravel()
+
+
+def key_texts(column: pl.Series) -> pl.Series:
+    """The values of a column as `key_text` writes them; an empty cell stays empty."""
+    labels, codes = factorise(column.to_numpy())
+    text = pl.Series([key_text(label) for label in labels.tolist()], dtype=pl.String)
+    return text.gather(pl.Series(codes).set(column.is_null(), None))
 
 
 class PeriodGroups:
@@ -113,15 +193,22 @@ class PeriodGroups:
         self.labels, self.codes = np.asarray(labels), np.asarray(codes)
         self._rows = None
 
+    @classmethod
+    def of(cls, period, shape: tuple[int, ...]) -> "PeriodGroups":
+        """The periods of an array of this shape: one label for all of it, an array of labels, or groups made before."""
+        if isinstance(period, PeriodGroups):
+            return period if period.codes.shape == shape else period.broadcast(shape)
+        period = np.asarray(period)
+        labels, codes = factorise(period.ravel())
+        return cls(labels, np.broadcast_to(codes.reshape(period.shape), shape))
+
     def broadcast(self, shape):
         return PeriodGroups(self.labels, np.broadcast_to(self.codes.reshape(-1, *([1] * (len(shape) - 1))), shape))
 
     def rows(self):
         if self._rows is None:
             flat = self.codes.ravel()
-            order = np.argsort(flat, kind="stable")
-            bounds = np.searchsorted(flat[order], np.arange(len(self.labels) + 1))
-            self._rows = [(str(self.labels[i]), order[bounds[i] : bounds[i + 1]]) for i in range(len(self.labels))]
+            self._rows = [(str(label), np.flatnonzero(flat == i)) for i, label in enumerate(self.labels)]
         return self._rows
 
 
@@ -130,8 +217,7 @@ class Skims:
 
     def __init__(self, zone_ids, matrices: dict[tuple[str, str], np.ndarray]):
         self.zone_ids = np.asarray(zone_ids)
-        self._order = np.argsort(self.zone_ids)
-        self._sorted = self.zone_ids[self._order]
+        self._index = RowIndex(self.zone_ids, roomy=True)
         self._m = matrices
 
     def names(self) -> set[str]:
@@ -159,13 +245,16 @@ class Skims:
         return held[(name, period)]
 
     def positions(self, zones) -> np.ndarray:
-        zones = np.asarray(zones)
-        pos = np.searchsorted(self._sorted, zones.ravel())
-        pos = np.clip(pos, 0, len(self._sorted) - 1)
-        bad = self._sorted[pos] != zones.ravel()
-        if bad.any():
-            raise DataError(f"zone ids not in skim zone system: {_some(zones.ravel()[bad])}")
-        return self._order[pos].reshape(zones.shape)
+        """The row of each zone in the matrices."""
+        pos = self._index.find(zones)
+        if (pos < 0).any():
+            bad = np.ravel(pos < 0)
+            ids = np.unique(np.ravel(zones)[bad])
+            raise DataError(
+                f"zone ids not in skim zone system: {ids[:10].tolist()}{' ...' if len(ids) > 10 else ''} "
+                f"(first at positions {np.flatnonzero(bad)[:5].tolist()})"
+            )
+        return pos
 
     @property
     def whole(self) -> "Skims":
@@ -183,19 +272,13 @@ class Skims:
         return self.gather(name, self.positions(orig), self.positions(dest), period)
 
     def gather(self, name: str, o: np.ndarray, d: np.ndarray, period) -> np.ndarray:
-        """lookup() for zones given as positions (arrays of one shape)."""
-        if isinstance(period, PeriodGroups):  # tuned path: no per-call string sort
-            out, of, df = np.empty(o.size, dtype=float), o.ravel(), d.ravel()
-            for label, rows in period.rows():
-                if len(rows):
-                    gather_od(self.matrix(name, label), of, df, rows, out)
-            return out.reshape(o.shape)
-        period = np.broadcast_to(np.asarray(period, dtype=object), o.shape)
-        out = np.empty(o.shape, dtype=float)
-        for p in np.unique(period):
-            mask = period == p
-            out[mask] = self.matrix(name, p)[o[mask], d[mask]]
-        return out
+        """lookup() for zones given as positions."""
+        o, d = np.broadcast_arrays(o, d)
+        out, of, df = np.empty(o.size, dtype=float), o.ravel(), d.ravel()
+        for label, rows in PeriodGroups.of(period, o.shape).rows():
+            if len(rows) or not o.size:  # a lookup of no rows still refuses a skim that is not there
+                gather_od(self.matrix(name, label), of, df, rows, out)
+        return out.reshape(o.shape)
 
 
 def _has_period(skims: "Skims", period: str) -> bool:
@@ -261,27 +344,13 @@ class DataContext:
         """Row positions in `table` for the given ID values."""
         cached = self._pos_cache.get(table)
         if cached is None or cached[0] is not self.tables[table]:
-            ids = wide_numpy(self.table(table)[self.id_column(table)])
-            order = np.argsort(ids, kind="stable")
-            dense = None  # ids that are small whole numbers: each id's row, read straight off
-            if ids.dtype.kind in "iu" and len(ids) and ids.min() >= 0 and ids.max() < 50 * len(ids) + 1_000_000:
-                dense = np.full(int(ids.max()) + 1, -1, np.int64)
-                dense[ids[order[::-1]]] = order[::-1]  # the first row of an id, as the search below finds
-            cached = (self.tables[table], ids[order], order, dense)
-            self._pos_cache[table] = cached
-        _, sorted_ids, order, dense = cached
-        keys = np.asarray(keys)
-        if dense is not None and keys.dtype.kind in "iu":
-            inside = (keys >= 0) & (keys < len(dense))
-            pos = dense[keys] if inside.all() else np.where(inside, dense[np.where(inside, keys, 0)], -1)
-            if (pos < 0).any():
-                raise _no_match(table, keys[pos < 0])
-            return pos
-        pos = np.clip(np.searchsorted(sorted_ids, keys), 0, len(sorted_ids) - 1)
-        bad = sorted_ids[pos] != keys
-        if bad.any():
-            raise _no_match(table, keys[bad])
-        return order[pos]
+            index = RowIndex(wide_numpy(self.table(table)[self.id_column(table)]), roomy=True)
+            cached = self._pos_cache[table] = (self.tables[table], index)
+        pos = cached[1].find(keys)
+        if (pos < 0).any():
+            lost = np.asarray(keys)[pos < 0]
+            raise DataError(f"{lost.size} keys have no match in {table}: {_some(lost)}")
+        return pos
 
     def check(
         self, choosers: pl.DataFrame, refs: set[Ref], submodels: set[str] | frozenset[str] = frozenset()
@@ -290,6 +359,7 @@ class DataContext:
         problems = []
         chooser_cols = set(choosers.columns)
         zone_cols = set(self.table(self.zones).columns) if self.zones in self.tables else set()
+        skims = set() if self.skims is None else self.skims.names()
         for r in sorted(refs, key=str):
             if r.ns == "chooser" and r.name not in chooser_cols:
                 problems.append(f"{r}: no column {r.name!r} on the chooser table")
@@ -305,7 +375,7 @@ class DataContext:
                         problems.append(f"{r}: no column {r.name!r} on {table}")
             elif r.ns in ("orig", "dest") and r.name not in zone_cols:
                 problems.append(f"{r}: no column {r.name!r} on {self.zones}")
-            elif r.ns in SKIM_NS and (self.skims is None or r.skim not in self.skims.names()):
+            elif r.ns in SKIM_NS and r.skim not in skims:
                 problems.append(f"{r}: no skim named {r.skim!r}")
             elif r.ns in SKIM_NS and r.pinned and self.skims is not None and not _has_period(self.skims, r.pinned):
                 problems.append(f"{r}: the skims have no period {r.pinned!r} (they have {self.skims.periods()})")
@@ -341,26 +411,18 @@ class DataContext:
         return _gathered(self.table(self.zones)[column], self.positions(self.zones, zone_ids))
 
 
-def _no_match(table: str, keys: np.ndarray) -> DataError:
-    return DataError(f"{keys.size} keys have no match in {table}: {_some(keys)}")
-
-
 def _some(keys: np.ndarray, show: int = 5) -> str:
-    """`12, 40, empty, ...`: the first of these keys, each once. An empty link among numbers makes floats of them all."""
-
-    def said(k) -> str:
-        return "empty" if k is None or k != k else str(int(k)) if isinstance(k, float) and k.is_integer() else str(k)
-
-    found = list(dict.fromkeys(map(said, keys.ravel().tolist())))
+    """`12, 40, empty, ...`: the first of these keys, each once."""
+    found = list(dict.fromkeys("empty" if k is None or k != k else key_text(k) for k in keys.ravel().tolist()))
     return ", ".join(found[:show] + ["..."] * (len(found) > show))
 
 
 def _gathered(column: pl.Series, positions: np.ndarray) -> np.ndarray:
     """The column's values at `positions` (any shape), as a NumPy array that is safe to compute with
     (narrow integers as int64, labels as text). A table may hold the column in a narrow type: the rows
-    asked for are taken first and then widened, so the whole column is never cast. NumPy makes floats of
-    whole numbers with nulls among them, so those are taken first too: only a null that was asked for does."""
-    if not column.dtype.is_integer() and (not is_narrow(column.dtype) or column.null_count()):
+    asked for are taken first and then widened, so the whole column is never cast. A column with nulls
+    is cast whole, as NumPy turns an integer column into floats only when it is read with them."""
+    if not is_narrow(column.dtype) or column.null_count():
         return wide_numpy(column)[positions]
     positions = np.asarray(positions)
     taken = widen_series(column.gather(positions.reshape(-1))).to_numpy()

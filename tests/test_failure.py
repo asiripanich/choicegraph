@@ -1,4 +1,5 @@
-"""A run that fails says where: the block or phase, the step, and the line of the project's own Python (core.failure)."""
+"""A run that fails says where: the block or phase, the step, and the line of the project's own Python
+(core.reporting.failure)."""
 
 import contextlib
 import json
@@ -8,19 +9,17 @@ import signal
 
 import polars as pl
 import pytest
-from citydata import copy_city, copy_loop
 
+from blockdata import empty_job
 from choicegraph.cli import main
-from choicegraph.core import failure, interrupt
+from choicegraph.core.parallel.processes import run_alone
 from choicegraph.core.project import Project
-from choicegraph.core.team import PLACE, Job, TeamError, run_alone
+from choicegraph.core.reporting import failure
+from choicegraph.errors import TeamError
+from choicegraph.machine import interrupt
+from citydata import copy_loop
 
 OPT = ["--option", "households=30", "--no-compile"]
-
-
-@pytest.fixture()
-def city(tmp_path):
-    return copy_city(tmp_path / "city")
 
 
 @pytest.fixture()
@@ -107,16 +106,15 @@ def test_a_ctrl_c_that_a_library_loses_stops_the_run_at_the_next_step(city, ctrl
 
 
 def _dies(rank, size, job, team):
-    from choicegraph.core import progress
+    from choicegraph.core.reporting import progress
 
     progress._working["tell"](progress.At("travel", "accessibility", 2, 9, 0.0))
     os._exit(3)
 
 
 def test_a_process_that_dies_names_the_step_it_was_in(tmp_path):
-    job = Job("p", None, "run", "micro", {}, str(tmp_path), "", extra={PLACE: "shared phase"})
     with pytest.raises(TeamError, match="died") as caught:
-        run_alone(job, _dies)
+        run_alone(empty_job(tmp_path, place="shared phase"), _dies)
     assert failure.report(caught.value).splitlines() == [
         "FAILED in shared phase, step 2 of 9: travel.accessibility",
         "  the process died (exit code 3); it may have run out of memory",

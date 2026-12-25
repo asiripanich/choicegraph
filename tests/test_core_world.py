@@ -2,13 +2,15 @@
 
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.core.decl import Declarations, load_package
-from choicegraph.core.store import World, child_keys
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
+from choicegraph.core.packages.decl import Declarations
+from choicegraph.core.steps.package_files import load_package
+from choicegraph.core.world.links import end_households, household_links
+from choicegraph.core.world.store import World, child_keys
+from choicegraph.errors import DataError, SpecError
 
 
 # ===================================================================== world
@@ -49,6 +51,59 @@ def test_snapshot_reads_links_and_derived_paths(world):
     assert b["zone_rent"].to_list() == [10.0, 10.0, 20.0]
     assert b["big"].to_list() == [False, True, True]
     assert "weight" not in b.columns  # a weight of 1.0 on every row is not stored
+
+
+def _derived_from(tmp_path, zones="{}", buildings="{}", firms="{}") -> World:
+    """Two zones, three buildings (the second in no zone) and three firms (the last in no building), with these
+    derived columns."""
+    root = _pkg(
+        tmp_path,
+        f"""
+entities:
+  zones: {{key: zone_id, attrs: [rent], derived: {zones}}}
+  buildings: {{key: bldg_id, attrs: [floorspace], derived: {buildings}, links: {{zone: {{to: zones, back: buildings}}}}}}
+  firms: {{key: firm_id, attrs: [employees], derived: {firms}, links: {{building: {{to: buildings}}}}}}
+""",
+    )
+    decl = Declarations()
+    decl.add(load_package(root))
+    w = World(decl)
+    w.add("zones", pl.DataFrame({"zone_id": [1, 2], "rent": [10.0, 20.0]}))
+    w.add("buildings", pl.DataFrame({"bldg_id": [1, 2, 3], "floorspace": [50.0, 150.0, 300.0]}))
+    w.link("buildings.zone", [1, 3], [1, 2])
+    w.add("firms", pl.DataFrame({"firm_id": [1, 2, 3], "employees": [5.0, 9.0, 1.0]}))
+    w.link("firms.building", [1, 2], [3, 2])
+    return w
+
+
+def test_a_link_path_may_end_at_the_key_of_its_table(tmp_path):
+    world = _derived_from(
+        tmp_path,
+        buildings="{z: zone.zone_id}",
+        firms="{b: building.bldg_id, z: building.zone.zone_id, both: building.zone.zone_id + building.zone.rent}",
+    )
+    assert world.snapshot().table("buildings")["z"].to_list() == [1, None, 2]
+    firms = world.snapshot().table("firms")  # one link is missing for the last firm, the second one for the second
+    assert firms["b"].to_list() == [3, 2, None]
+    assert firms["z"].to_list() == [2, None, None]
+    assert firms["both"].to_list() == [22.0, None, None]  # beside another column of that table
+    world.link("buildings.zone", [1], [7])  # a zone that has no row
+    assert world.snapshot().table("buildings")["z"].to_list() == [None, None, 2]
+
+
+def test_a_formula_reads_the_weight_that_is_not_stored(tmp_path):
+    world = _derived_from(
+        tmp_path,
+        zones="{n: 'sum(buildings, weight)', most: 'count(buildings, zone.weight > 1)'}",
+        buildings="{twice: weight * 2, by_zone: zone.weight}",
+    )
+    for weight, twice in ((1.0, [2.0, 2.0, 2.0]), (4.0, [8.0, 2.0, 2.0])):
+        buildings = world.snapshot().table("buildings")
+        assert "weight" in buildings.columns if weight > 1 else "weight" not in buildings.columns
+        assert buildings["twice"].to_list() == twice and buildings["by_zone"].to_list() == [1.0, None, 1.0]
+        assert world.snapshot().table("zones")["n"].to_list() == [weight, 1.0]
+        assert world.snapshot().formula("buildings", "weight + zone.weight").to_list() == [weight + 1, None, 2.0]
+        world.update("buildings", pl.DataFrame({"bldg_id": [1], "weight": [4.0]}))
 
 
 def test_a_one_target_link_is_a_column_of_its_table_from_the_first_add(world):
@@ -115,6 +170,45 @@ def test_removing_a_target_nulls_the_links_to_it_and_drops_the_pairs(world):
     assert world.snapshot().raw("firms")["firm_id"].to_list() == [2]
 
 
+def test_ending_households_takes_everything_linked_to_them(tmp_path):
+    root = _pkg(
+        tmp_path,
+        """
+entities:
+  trips: {key: trip_id, links: {tour: {to: tours}}}
+  tours: {key: tour_id, links: {person: {to: persons}, vehicle: {to: vehicles}}}
+  zones: {key: zone_id}
+  vehicles: {key: vehicle_id, links: {household: {to: households}}}
+  persons: {key: person_id, links: {household: {to: households}}}
+  households: {key: household_id, links: {home: {to: zones}}}
+""",
+    )
+    decl = Declarations()
+    decl.add(load_package(root))
+    assert list(household_links(decl)) == ["vehicles", "persons", "tours", "trips"]
+    w = World(decl)
+    for name, n in {"zones": 1, "households": 3, "persons": 3, "vehicles": 3, "tours": 4, "trips": 5}.items():
+        w.add(name, pl.DataFrame({decl.entities[name].key: range(1, n + 1)}))
+    w.link("households.home", [1, 2, 3], [1, 1, 1])
+    w.link("persons.household", [1, 2, 3], [1, 2, 3])
+    w.link("vehicles.household", [1, 2, 3], [1, 2, 3])
+    w.link("tours.person", [1, 2, 3], [1, 2, 3])  # tour 4 is no one's
+    w.link("tours.vehicle", [1, 2, 3], [2, 2, 3])  # tour 1 is made in the car of the household that ends
+    w.link("trips.tour", [1, 2, 3, 4], [1, 2, 2, 4])
+
+    def left():
+        return {name: w._rows[name][decl.entities[name].key].to_list() for name in w._rows}
+
+    end_households(w, {2})
+    want = {"households": [1, 3], "persons": [1, 3], "vehicles": [1, 3], "tours": [1, 3, 4], "trips": [1, 4, 5]}
+    assert left() == {"zones": [1], **want}
+    assert w._rows["tours"]["vehicle"].to_list() == [None, 3, None]
+    w.add("persons", pl.DataFrame({"person_id": [9]}))  # a step that makes rows for a household already gone
+    w.link("persons.household", [9], [2])
+    end_households(w, {2})
+    assert left() == {"zones": [1], **want}
+
+
 def test_rows_added_again_replace_the_earlier_ones_and_their_links(world):
     world.add("firms", pl.DataFrame({"firm_id": [1001, 1002], "employees": [1.0, 2.0]}))
     world.link("firms.building", [1001, 1002], [2, 2])
@@ -130,6 +224,17 @@ def test_rows_added_again_replace_the_earlier_ones_and_their_links(world):
         (1003, 8.0, 3),
     ]
     assert world.snapshot().links("firms.sites").height == 0
+
+
+def test_add_rows_takes_the_links_and_leaves_what_the_rows_lack_empty(world):
+    links = {"building": pl.Series([3, None], dtype=pl.Int64)}
+    world.add_rows("firms", pl.DataFrame({"firm_id": [7, 8]}), links)
+    f = world.snapshot().table("firms").filter(pl.col("firm_id") > 2)
+    assert f.select("firm_id", "employees", "building").rows() == [(7, None, 3), (8, None, None)]
+    world.add_rows("firms", pl.DataFrame({"firm_id": [9], "employees": [4.0]}), {"building": np.array([1])})
+    assert world.snapshot().table("firms").filter(pl.col("firm_id") == 9)["building"].to_list() == [1]
+    with pytest.raises(DataError, match="columns .'staff'. are not declared"):
+        world.add_rows("firms", pl.DataFrame({"firm_id": [10], "staff": [1]}))
 
 
 def test_a_link_needs_a_row_for_its_source(world):
@@ -174,6 +279,13 @@ def test_unknown_columns_and_entities_are_refused(world):
         world.add("zones", pl.DataFrame({"zone_id": [3], "colour": ["red"]}))
     with pytest.raises(DataError):
         world.add("cars", pl.DataFrame({"car_id": [1]}))
+
+
+def test_a_key_given_twice_is_refused(world):
+    with pytest.raises(DataError, match="firms: key 'firm_id' has duplicates"):
+        world.add("firms", pl.DataFrame({"firm_id": [7, 8, 7], "employees": [1.0, 2.0, 3.0]}))
+    with pytest.raises(DataError, match="firms: key 'firm_id' has duplicates"):
+        world.update("firms", pl.DataFrame({"firm_id": [1, 1], "employees": [1.0, 2.0]}))
 
 
 def test_declarations_must_fit_together(tmp_path):
@@ -290,6 +402,64 @@ def test_a_write_keeps_the_derived_columns_that_do_not_read_it(world):
     world.snapshot().table("buildings")
     assert world._derived["buildings", "zone_rent"] is zone_rent
     assert world._derived["buildings", "big"] is not big
+
+
+def test_a_snapshot_from_before_a_write_keeps_nothing_for_those_after_it(world):
+    old = world.snapshot()
+    old.columns("buildings", set())
+    world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [500.0]}))
+    old.columns("buildings", {"big"})  # worked out from the rows it holds, of before the write
+    assert world.snapshot().table("buildings")["big"].to_list() == [True, True, True]
+
+
+WRITES = {
+    "update": lambda w: w.update("zones", pl.DataFrame({"zone_id": [1, 2], "rent": [90.0, 90.0]})),
+    "link": lambda w: w.link("buildings.zone", [1], [2]),
+    "unlink": lambda w: w.unlink("firms.building", [1]),
+    "remove": lambda w: w.remove("buildings", [1]),  # the rows after it move up
+    "add": lambda w: w.add("zones", pl.DataFrame({"zone_id": [3, 1], "rent": [30.0, 90.0]})),
+}
+
+
+@pytest.mark.parametrize("seen", ["", "zones", "firms buildings zones"])
+@pytest.mark.parametrize("write", WRITES)
+def test_a_snapshot_held_across_a_write_goes_on_giving_the_tables_of_before(tmp_path, write, seen):
+    world = _derived_from(
+        tmp_path,
+        zones="{n: count(buildings), space: 'sum(buildings, floorspace)', dear: rent > 15}",
+        buildings="{big: floorspace > 100, rent: zone.rent}",
+        firms="{space: building.floorspace, rent: building.zone.rent}",
+    )
+
+    def read(snap) -> dict:
+        return {
+            "table": [snap.table(name).to_dict(as_series=False) for name in ("firms", "buildings", "zones")],
+            "raw": snap.raw("buildings").to_dict(as_series=False),
+            "links": snap.links("buildings.zone").rows(),
+            "formula": snap.formula("firms", "building.zone.rent + 1").to_list(),
+        }
+
+    before = read(world.snapshot())
+    world._snapshot, world._derived = None, {}
+    held = world.snapshot()
+    for name in seen.split():  # what it had read when the tables changed
+        held.columns(name, set())
+    WRITES[write](world)
+    after = read(world.snapshot())
+    assert after != before
+    assert read(held) == before
+    world._snapshot = None
+    assert read(world.snapshot()) == after  # nothing the held one worked out is kept for the tables of now
+
+
+def test_a_part_of_the_world_has_its_own_derived_columns(world):
+    world.link("firms.sites", [1, 2, 2], [1, 2, 3])
+    whole = world.snapshot().table("buildings")
+    part = world._part({"buildings": np.array([False, True, True])}, {"firms.sites": np.array([True, False, True])})
+    assert part.snapshot().table("buildings").equals(whole[1:])
+    assert part.snapshot().links("firms.sites").rows() == [(1, 1), (2, 3)]
+    assert part._rows["firms"] is world._rows["firms"]  # what is not named is shared
+    assert not part._derived and world.snapshot().table("buildings").equals(whole)
 
 
 # ===================================================================== a copy-free view

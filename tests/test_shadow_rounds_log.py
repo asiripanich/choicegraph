@@ -6,9 +6,7 @@ import pytest
 
 import choicegraph
 from choicegraph.cli import main
-
-from test_core_shadow_expected import core
-from test_ext_activitysim_shadow import make
+from shadow_project import core, make
 
 
 @pytest.mark.parametrize("method", ["expected", "ctramp", "daysim", "simulation"])

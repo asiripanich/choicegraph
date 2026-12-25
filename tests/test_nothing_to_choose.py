@@ -6,15 +6,18 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.core.choice import _entity_part, choosing, parse_entity_choice
+from choicegraph.core.choices.capacity import Solve
+from choicegraph.core.choices.choice import choosing
+from choicegraph.core.choices.entity_choice import _choices, parse_entity_choice, prices
 from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, compile_model
-from choicegraph.no_alternative import InfiniteUtilities, NoAlternative
+from choicegraph.no_alternative import BlankUtilities, InfiniteUtilities, NoAlternative
 from choicegraph.rng import RandomStreams
 from choicegraph.shadow import ShadowPrices
 from choicegraph.spec import parse_spec
-from test_zone_sampling import OD, _dest
+from choicegraph.spec_tree import Ref
 from toy_data import build_context
+from toy_models import PLACE_OD, mode_model, place_sampler, place_spec
 
 pytestmark = [
     pytest.mark.filterwarnings("ignore:divide by zero"),
@@ -71,10 +74,24 @@ def test_plus_infinity_stops_and_names_the_term(terms):
     assert "is plus infinity for 1" in str(e.value)
 
 
+def test_the_term_is_named_whole_when_a_quoted_value_holds_the_mark_of_an_alternative():
+    """explain ends a term in " @ <alternative>"."""
+    m = compile_model(
+        parse_spec(
+            {"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": ["p.g['x @ y'] / chooser.x"]}
+        ),
+        pl.DataFrame({"name": ["g"], "index": ["x @ y"], "value": [1.0]}),
+    )
+    with pytest.raises(InfiniteUtilities) as e:
+        m.bind(table(x=[0.0]))
+    assert "g[x @ y] * 1.0 / chooser.x (a) is plus infinity for 1" in str(e.value)
+    assert m.bind(table(x=[2.0])).explain(1)["term"][0] == "g[x @ y] * 1.0 / chooser.x @ a"
+
+
 def sampled(method):
-    raw = {"model": "place_sample", "unit": "tours", "od": OD, "alternatives_from": "zones"}
+    raw = {"model": "place_sample", "unit": "tours", "od": PLACE_OD, "alternatives_from": "zones"}
     sampler = compile_model(parse_spec({**raw, "alternatives": ["zone"], "utilities": [SIZE, DIST]}), COEFS)
-    return compile_model(_dest([SIZE, DIST], sample=4, method=method), COEFS, {SAMPLE_KEY: sampler})
+    return compile_model(place_spec([SIZE, DIST], sample=4, method=method), COEFS, {SAMPLE_KEY: sampler})
 
 
 @pytest.mark.parametrize(
@@ -88,7 +105,7 @@ def sampled(method):
 )
 def test_a_size_of_zero_everywhere_stops_a_zone_model_and_its_sample(ctx, monkeypatch, method, cells):
     monkeypatch.setattr("choicegraph.engine.UTILITY_KERNEL_MIN_CELLS", cells)
-    model = compile_model(_dest([SIZE, DIST]), COEFS) if method is None else sampled(method)
+    model = compile_model(place_spec([SIZE, DIST]), COEFS) if method is None else sampled(method)
     draws = RandomStreams(1).step("s")
     with pytest.raises(NoAlternative, match="choosers have no available alternative") as e:
         model.bind(ctx, draws=draws, terms=False)
@@ -100,10 +117,38 @@ def test_a_size_of_zero_everywhere_stops_a_zone_model_and_its_sample(ctx, monkey
     assert np.allclose(bound.probabilities().sum(axis=1), np.where(odd, 0.0, 1.0))
 
 
+def sampled_with_logsum(utilities, **more):
+    raw = {"model": "place", "unit": "tours", "od": PLACE_OD, "alternatives_from": "zones", "alternatives": ["zone"]}
+    raw |= {"sample": {"size": 4, "spec": "place_sample.yaml"}, "logsums": {"mode": "mode.yaml"}}
+    spec = parse_spec({**raw, "utilities": utilities, **more})
+    return compile_model(spec, COEFS, {"mode": mode_model(), SAMPLE_KEY: place_sampler()})
+
+
+@pytest.mark.parametrize("cells", [4_000_000, 100])  # in a block of the diagnosis: every chooser, or 25 of them
+def test_a_sampled_model_that_reads_a_logsum_says_who_has_nothing_to_choose(ctx, monkeypatch, cells):
+    monkeypatch.setattr("choicegraph.no_alternative.DIAGNOSE_CELLS", cells)
+    draws = RandomStreams(1).step("s")
+    whole = sampled_with_logsum([DIST, "logsum.mode"]).bind(ctx, draws=draws)
+    far = ~((whole.resolve(Ref("od", "dist"), True) < 5) & (whole.picks > 0)).any(axis=1)
+    assert 0 < far.sum() < N
+    model = sampled_with_logsum([DIST, "logsum.mode"], availability={"zone": "od.dist < 5"})
+    with pytest.raises(NoAlternative, match=f"place: {far.sum()} choosers have no available alternative") as e:
+        model.bind(ctx, draws=draws)
+    assert "od.dist < 5 leaves 0" in str(e.value) and np.array_equal(e.value.ids, whole.ids[far])
+    kept = model.bind(ctx, draws=draws, skip_stranded=True)
+    assert kept.stranded_error is not None and np.array_equal(kept.stranded_error.ids, whole.ids[far])
+    # a blank term beside the logsum is named for the choosers of every block
+    x = np.where(np.arange(N) % 9 == 5, np.nan, 1.0)
+    blank = ctx.with_table("tours", ctx.table("tours").with_columns(x=pl.Series(x)))
+    with pytest.raises(BlankUtilities, match=r"b_dist \* chooser.x reads tours.x, empty for 44") as e:
+        sampled_with_logsum(["logsum.mode", "p.b_dist * chooser.x"]).bind(blank, draws=draws)
+    assert np.array_equal(e.value.ids, whole.ids[np.isnan(x)])
+
+
 @pytest.mark.parametrize("sample", [False, True])
 def test_shadow_prices_that_close_every_zone_in_reach_stop_and_say_so(ctx, sample):
     zones = ctx.table("zones")[ctx.id_column("zones")].to_numpy()
-    raw = {"model": "place", "unit": "tours", "od": OD, "alternatives_from": "zones", "alternatives": ["zone"]}
+    raw = {"model": "place", "unit": "tours", "od": PLACE_OD, "alternatives_from": "zones", "alternatives": ["zone"]}
     raw |= {"utilities": [DIST], "shadow_pricing": {"supply": "dest.jobs"}}
     raw |= {"sample": {"size": 2, "spec": "place_sample.yaml"}} if sample else {"availability": {"zone": "od.dist < 4"}}
     subs = {}
@@ -130,6 +175,6 @@ def test_households_whose_dwellings_have_no_room_stop_the_run():
     )
     keys = {"households": "household_id", "dwellings": "dwelling_id"}
     data = DataContext({"households": homes, "dwellings": dwellings}, keys, zones="dwellings")
-    compiled = compile_model(model.spec, {"b": -1.0})
+    bound = compile_model(model.spec, {"b": -1.0}).bind(data, homes)
     with choosing("eet"), pytest.raises(NoAlternative, match=r"home: 4 choosers .* ids \[7, 8, 9, 10\]"):
-        _entity_part(model, compiled, compiled.bind(data, homes), dwellings, RandomStreams(1), "micro")
+        _choices(model, bound, RandomStreams(1), "micro", prices(model, bound, dwellings, Solve()))

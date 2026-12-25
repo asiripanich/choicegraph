@@ -1,23 +1,21 @@
 """Projects on the core: the entity choice grammar, running packages, logs and saved runs (travel only)."""
 
-from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.choices.entity_choice import _with_measures, parse_entity_choice
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.errors import SpecError
 from citydata import CITY
-from choicegraph.core.choice import parse_entity_choice
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.spec import SpecError
-
-CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
 # ===================================================================== entity choice grammar
 def test_entity_choice_values_come_from_a_coefficient_csv(tmp_path):
-    from choicegraph.core.choice import load_model, compile_any
+    from choicegraph.core.choices.models import compile_any, load_model
 
     head = "model: firm_location\nchooser: firms\nalternatives: buildings\nutility:\n  - p.rent * price\n"
     spec = tmp_path / "firm_location.yaml"
@@ -33,6 +31,28 @@ def test_entity_choice_values_come_from_a_coefficient_csv(tmp_path):
     spec.write_text(head + "coefficients: firm_location.csv\n")
     (tmp_path / "firm_location.csv").write_text("name,index,value\nrent,,-0.01\n")
     assert compile_any(load_model(spec)).parameter("rent", ()) == -0.01
+
+
+@pytest.mark.parametrize(
+    "term, shown",
+    [
+        ("p.b * (floorspace + 1)", "b * (dest.floorspace + 1)"),
+        ("p.k * boxcox(age, c.lam)", "k * boxcox(dest.age, c.lam)"),
+        ("p.a", "a"),
+        ("floorspace / 2", "dest.floorspace / 2"),
+    ],
+)
+def test_entity_choice_shows_its_terms_as_they_are_read(term, shown):
+    raw = {
+        "model": "m",
+        "chooser": "firms",
+        "alternatives": "buildings",
+        "utility": [term],
+        "available": "cost < c.cap",
+    }
+    (alternative,) = parse_entity_choice(raw).spec.alternatives
+    assert [t.source for t in alternative.terms] == [shown]
+    assert alternative.available.source == "dest.cost < c.cap"
 
 
 def test_entity_choice_grammar():
@@ -78,6 +98,18 @@ def test_entity_choice_grammar():
         parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "price": "price"}})
     with pytest.raises(SpecError):
         parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "max_iter": 50}})
+
+
+@pytest.mark.parametrize("by", ["1", "1.0"])
+@pytest.mark.parametrize("dtype", [pl.Int64, pl.Float64])
+def test_a_measure_is_found_by_its_code_however_its_table_holds_it(by, dtype):
+    raw = {"model": "m", "chooser": "firms", "alternatives": "buildings"}
+    model = parse_entity_choice({**raw, "utility": [f"p.a * travel.logsum(zone, segment={by})"]})
+    values = pl.DataFrame({"key": [7, 8, 7, 8], "segment": [1, 1, 2, 2], "value": [0.1, 0.2, 0.3, 0.4]})
+    world = SimpleNamespace(measure=lambda name: values.with_columns(pl.col("segment").cast(dtype)))
+    sites = pl.DataFrame({"building": [1, 2, 3], "zone": [8, 7, 8]})
+    got = _with_measures("m", model.measures, sites, "buildings", world)
+    assert got[model.measures[0].column].to_list() == [0.2, 0.1, 0.2]
 
 
 @pytest.fixture(scope="module")

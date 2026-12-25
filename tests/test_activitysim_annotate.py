@@ -3,6 +3,7 @@
 import pytest
 
 from choicegraph.extensions.activitysim.importer import annotate
+from choicegraph.extensions.activitysim.importer.periods import Periods
 
 COLUMNS = {
     "persons": {"age", "ptype", "pemploy", "pstudent", "workplace_zone_id", "is_worker", "adult"},
@@ -26,9 +27,7 @@ def run(tmp_path, table, rows, renames=None, columns=None):
     state = annotate.State(
         constants=CONSTANTS, columns={t: set(c) for t, c in (columns or COLUMNS).items()}, renames=renames or {}
     )
-    result = annotate.Annotated()
-    annotate.translate_file(str(csv), table, state, result)
-    return result
+    return annotate.translate_file(str(csv), table, state)
 
 
 def test_households_count_their_persons(tmp_path):
@@ -80,9 +79,7 @@ def test_persons_read_their_household_and_zone(tmp_path):
         == "where(workplace_zone_id >= 0, skim('DIST', 'MD', home_zone_id, workplace_zone_id), None)"
     )
     assert got.derived["time"] == "skim('SOV_TIME', 'MD', home_zone_id, workplace_zone_id)"
-    assert got.implied == {
-        "persons": {"home_zone_id": "household.home_zone_id"}
-    }  # persons have no home zone of their own
+    assert got.implied == {"home_zone_id": "household.home_zone_id"}  # persons have no home zone of their own
 
 
 def test_a_reassigned_column_reads_the_one_before_it(tmp_path):
@@ -175,23 +172,25 @@ def test_a_tour_reads_counts_of_its_household_and_person_and_the_period_of_an_ho
         ",in_peak,_peak\n"
         ",dist,od_skims['DIST']\n"
         ",dist_md,\"od_skims[('SOV_TIME', 'MD')]\"\n"
+        ",dist_back,od_skims.reverse('DIST')\n"
+        ",dist_any,od_skims.reverse(df.tour_type)\n"
     )
     columns = {"persons": {"age"}, "households": {"hhsize"}, "tours": {"tour_type", "start"}}
     state = annotate.State(
         constants={"ADULT": 16},
         columns=columns,
-        periods=[(5, "EA"), (9, "AM"), (24, "PM")],
+        periods=Periods(3, ((5, "EA"), (9, "AM"), (24, "PM"))),
         skim_ends=("person.home_zone_id", "destination"),
     )
-    result = annotate.Annotated()
-    annotate.translate_file(str(csv), "tours", state, result)
-    assert result.skipped == []
+    result = annotate.translate_file(str(csv), "tours", state)
+    assert [(target, reason[:11]) for target, _, reason in result.skipped] == [("dist_any", "skim lookup")]
     assert result.derived["num_adult"].startswith("person.household.n_age_16")
     assert result.derived["num_work_tours"].startswith("person.n_tour_type_work")
     assert result.derived["hh_work_tours"].startswith("person.household.n_")
     assert result.derived["in_peak"] == "where(start <= 5, 'EA', where(start <= 9, 'AM', 'PM')) == 'AM'"
     assert result.derived["dist"] == "skim('DIST', 'MD', person.home_zone_id, destination)"
     assert result.derived["dist_md"] == "skim('SOV_TIME', 'MD', person.home_zone_id, destination)"
+    assert result.derived["dist_back"] == "skim('DIST', 'MD', destination, person.home_zone_id)"
     assert result.aggregates["persons"].popitem()[1] == "count(tours, tour_type == 'work')"
 
 
@@ -211,8 +210,7 @@ def test_a_counting_lambda_that_fills_its_own_query_counts_what_the_call_names(t
         constants={"PEMPLOY_FULL": 1},
         columns={"persons": {"ptype", "cdap_activity"}, "households": {"hhsize"}},
     )
-    result = annotate.Annotated()
-    annotate.translate_file(str(csv), "households", state, result)
+    result = annotate.translate_file(str(csv), "households", state)
     assert result.skipped == []
     assert result.derived["home_nonwork"] == "min(max(count(members, ptype == 4 and cdap_activity == 'H'), 0), 3)"
     assert result.derived["home_full"] == "count(members, ptype == 1 and cdap_activity == 'N')"
@@ -250,8 +248,7 @@ def test_a_tour_set_and_the_participants_of_joint_tours_are_counted_for_their_ow
     state = annotate.State(
         constants={}, columns={"persons": {"age"}, "households": set(), "tours": {"tour_type", "tour_category"}}
     )
-    result = annotate.Annotated()
-    annotate.translate_file(str(csv), "persons", state, result)
+    result = annotate.translate_file(str(csv), "persons", state)
     assert result.skipped == []
     assert result.derived["num_hh_joint"].startswith("household.n_n_")
     assert "count(tours, tour_category == 'joint' and tour_type == 'shopping')" in result.aggregates["persons"].values()
@@ -264,8 +261,7 @@ def test_a_tour_set_and_the_participants_of_joint_tours_are_counted_for_their_ow
         ",num_disc,\"reindex_i(_PARTICIPANTS[_PARTICIPANTS.tour_type=='othdiscr'].groupby('person_id').size(), df.person_id)\"\n"
     )
     state = annotate.State(constants={}, columns={"tours": {"tour_type"}, "persons": set(), "households": set()})
-    result = annotate.Annotated()
-    annotate.translate_file(str(csv), "tours", state, result)
+    result = annotate.translate_file(str(csv), "tours", state)
     assert result.skipped == []
     assert result.derived["num_joint"] == "person.n_joint"
     assert result.derived["num_disc"].startswith("person.n_joint_")
@@ -308,8 +304,7 @@ def test_a_table_without_listed_columns_takes_the_columns_that_are_read(tmp_path
     csv = tmp_path / "a.csv"
     csv.write_text("Description,Target,Expression\n,old,persons.age >= 65\n")
     state = annotate.State(constants={}, columns={"persons": {"person_id"}}, open={"persons"})
-    result = annotate.Annotated()
-    annotate.translate_file(str(csv), "persons", state, result)
+    result = annotate.translate_file(str(csv), "persons", state)
     assert result.skipped == []
     assert state.discovered == {"persons": ["age"]}
 
@@ -328,6 +323,20 @@ def test_self_reads_are_the_columns_an_expression_reads_before_it_assigns_them(t
     )
     assert self_reads(str(csv), "land_use") == ["GC_Acres"]
     assert self_reads(str(csv), "persons") == []
+
+
+def test_a_commented_out_row_is_not_read(tmp_path):
+    from choicegraph.extensions.activitysim.importer.tables import identity_targets, self_reads, targets
+
+    csv = tmp_path / "annotate.csv"
+    csv.write_text(
+        "Description,Target,Expression\n"
+        "#old,pstudent,persons.pstudent\n"
+        '#old,grade,"np.where(persons.grade > 5, 5, persons.grade)"\n'
+        ',home is urban,"reindex(land_use.area_type, persons.home_zone_id) < 4"\n'
+    )
+    assert targets(csv) == ["home_is_urban"]
+    assert identity_targets(csv) == set() and self_reads(csv, "persons") == []
 
 
 def test_a_row_that_copies_its_own_column_is_no_derived_column(tmp_path):

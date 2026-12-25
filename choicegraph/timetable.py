@@ -11,19 +11,14 @@ alternatives table. Three things in such a model are not plain data:
 3. *Order*: tours are chosen round by round (first tours, then second tours),
    and each round sees the choices of the rounds before.
 
-This module covers all three with one data object and one driver:
-
-* `Timetable` holds one window row per owner (a person, a joint tour, a
-  parent work tour), with ActivitySim's period states, and the footprint of
-  every alternative. `feature(name, owners)` returns a (rows x alternatives)
-  array. A DataContext exposes it to specs as a namespace (`tt.fits`,
-  `tt.adjacent_before`, ...) through `DataContext.timetables`; the spec says
-  nothing about where the windows come from (person, joint tour, parent tour).
-* `schedule_rounds(...)` chooses round by round: after each round the chosen
-  footprints are written to the timetable and the `<col>_previous` columns of
-  the next round are filled from the previous choice in the same chain.
-  Joint tours read the union of their members' windows and write to every
-  member (`members=`).
+`Timetable` covers the first two: it holds one window row per owner (a person,
+a joint tour, a parent work tour), with ActivitySim's period states, and the
+footprint of every alternative. `feature(name, owners)` returns a (rows x
+alternatives) array. A DataContext exposes it to specs as a namespace
+(`tt.fits`, `tt.adjacent_before`, ...) through `DataContext.timetables`; the
+spec says nothing about where the windows come from (person, joint tour, parent
+tour). The rounds are core/choices/rounds.py, which writes each choice's footprint to
+the timetable before the next round reads it.
 
 The states follow ActivitySim's core/timetable.py so results can be compared
 period by period:
@@ -35,10 +30,12 @@ period by period:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, cast
+from typing import cast
 
 import numpy as np
 import polars as pl
+
+from .data import RowIndex
 
 I_EMPTY, I_START, I_END, I_START_END, I_MIDDLE = 0, 2, 4, 6, 7
 
@@ -104,8 +101,7 @@ class Timetable:
             np.concatenate([self.fp == f for f in _COLLIDING], axis=1).astype(np.float32).T
         )
         self._col = {int(p): i for i, p in enumerate(self.periods)}
-        self._sorted = np.argsort(self.owners, kind="stable")
-        self._sorted_ids = self.owners[self._sorted]
+        self._rows = RowIndex(self.owners)
 
     @classmethod
     def from_alternatives(
@@ -118,11 +114,8 @@ class Timetable:
     def empty_like(self, owners) -> "Timetable":
         return Timetable(np.asarray(owners), self.alt_ids, self.starts, self.ends, self.periods)
 
-    def copy(self) -> "Timetable":
-        return Timetable(self.owners.copy(), self.alt_ids, self.starts, self.ends, self.periods, self.windows.copy())
-
     def fork(self) -> "Timetable":
-        """A scratch copy a call fills without touching this one: the windows are copied, the owners'
+        """A copy to fill without touching this one: the windows are copied, the owners'
         index and the footprints (the larger part) are shared, as nothing changes them."""
         out = object.__new__(Timetable)
         out.__dict__.update(self.__dict__)
@@ -131,16 +124,14 @@ class Timetable:
 
     # ---- rows -----------------------------------------------------------
     def rows(self, owner_ids) -> np.ndarray:
-        keys = np.asarray(owner_ids)
-        pos = np.clip(np.searchsorted(self._sorted_ids, keys), 0, len(self._sorted_ids) - 1)
-        if len(keys) and (self._sorted_ids[pos] != keys).any():
-            raise KeyError(f"{int((self._sorted_ids[pos] != keys).sum())} owners have no window row")
-        return self._sorted[pos]
+        pos = self._rows.find(owner_ids)
+        if (pos < 0).any():
+            raise KeyError(f"{int((pos < 0).sum())} owners have no window row")
+        return pos
 
     def alt_positions(self, alt_ids) -> np.ndarray:
-        order = np.argsort(self.alt_ids)
-        pos = order[np.searchsorted(self.alt_ids[order], np.asarray(alt_ids))]
-        if (self.alt_ids[pos] != np.asarray(alt_ids)).any():
+        pos = RowIndex(self.alt_ids).find(alt_ids)
+        if (pos < 0).any():
             raise KeyError("unknown alternative ids")
         return pos
 
@@ -235,60 +226,3 @@ class Timetable:
             run = np.where(free[:, c], run + 1, 0)
             best = np.maximum(best, run)
         return np.broadcast_to(best[:, None], (len(W), len(self.alt_ids)))
-
-
-# ---------------------------------------------------------------- rounds
-def schedule_rounds(
-    choosers: pl.DataFrame,
-    *,
-    id_col: str,
-    rounds: str,
-    owner: str,
-    previous_by: str,
-    timetable: Timetable,
-    alts: pl.DataFrame,
-    choose: Callable,
-    members: pl.DataFrame | None = None,
-    carry=("start", "end"),
-    initial_previous: int = 0,
-) -> pl.DataFrame:
-    """Choose one alternative per chooser, round by round.
-
-    choosers     one row per tour, with `rounds` (e.g. tour_num), `owner` (the window row
-                 the tour reads, e.g. person_id) and `previous_by` (the chain whose last
-                 choice fills `<carry>_previous`, e.g. person_id or household_id).
-    choose       f(round_choosers, timetable) -> chosen alternative positions; it binds the
-                 model with the timetable exposed in the data context.
-    members      for joint tours: rows (owner, member) where `owner` is the joint tour and
-                 `member` a person row of `timetable`; the round reads the union of the
-                 members' windows and writes the choice to every member.
-    initial_previous  alternative position used as "previous" before a chain's first choice
-                 (ActivitySim uses the first alternative).
-    Returns id_col, alt position and alternative id per chooser.
-    """
-    alt_cols = {c: alts[c].to_numpy() for c in carry}
-    last: dict = {}
-    out_ids, out_pos = [], []
-    for r in sorted(choosers[rounds].unique().to_list()):
-        df = choosers.filter(pl.col(rounds) == r)
-        keys = df[previous_by].to_numpy()
-        prev = np.array([last.get(k, initial_previous) for k in keys.tolist()], dtype=np.int64)
-        df = df.with_columns(**{f"{c}_previous": pl.Series(v[prev]) for c, v in alt_cols.items()})
-        if members is None:
-            tt = timetable
-        else:
-            m = members.filter(pl.col("owner").is_in(df[owner].implode()))
-            tt = timetable.union(df[owner].to_numpy(), m["owner"].to_numpy(), m["member"].to_numpy(), timetable)
-        pos = np.asarray(choose(df, tt), dtype=np.int64)
-        if members is None:
-            timetable.assign(df[owner].to_numpy(), pos)
-        else:
-            by_owner = dict(zip(df[owner].to_list(), pos.tolist()))
-            timetable.assign(m["member"].to_numpy(), np.array([by_owner[o] for o in m["owner"].to_list()]))
-        for k, p in zip(keys.tolist(), pos.tolist()):
-            last[k] = p
-        out_ids.append(df[id_col].to_numpy())
-        out_pos.append(pos)
-    ids = np.concatenate(out_ids) if out_ids else np.array([], dtype=np.int64)
-    pos = np.concatenate(out_pos) if out_pos else np.array([], dtype=np.int64)
-    return pl.DataFrame({id_col: ids, "alt_pos": pos, "alt_id": timetable.alt_ids[pos]})

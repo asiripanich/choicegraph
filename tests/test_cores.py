@@ -1,18 +1,17 @@
-"""--cores / cores: how many cores a run may use (choicegraph/_cores.py): threads, processes, --workers and blocks."""
+"""--cores / cores: how many cores a run may use (choicegraph/machine/cores.py): threads, processes, --workers and
+blocks."""
 
 import os
 
 import pytest
 
-from choicegraph import _cores
-from choicegraph._spawn import python
-from choicegraph.core import budget
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.core.team import threads_for
-from choicegraph.spec import SpecError
-from blockdata import city_project
-from test_blocks import shadow_with_tours
-from test_budget import fake_blocks
+from blockdata import city_project, fake_blocks, plan_of, shadow_with_tours
+from choicegraph.core.parallel import budget
+from choicegraph.core.parallel.processes import threads_for
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.errors import SpecError
+from choicegraph.machine import cores
+from choicegraph.machine.spawn import python
 
 
 @pytest.fixture
@@ -20,7 +19,7 @@ def capped(monkeypatch):
     """The environment of a run started with --cores N, as the restarted command and every process it starts see it."""
 
     def cap(n: int) -> None:
-        for name, value in _cores.pools(n).items():
+        for name, value in cores.pools(n).items():
             monkeypatch.setenv(name, value)
 
     return cap
@@ -28,60 +27,60 @@ def capped(monkeypatch):
 
 @pytest.fixture
 def uncapped(monkeypatch):
-    for name in (*_cores.POOLS, _cores.ENV):
+    for name in (*cores.POOLS, cores.ENV):
         monkeypatch.delenv(name, raising=False)
 
 
 @pytest.mark.parametrize("value, want", [(None, None), (1, 1), ("4", 4), (" 2 ", 2)])
 def test_cores_is_a_whole_number_from_one(value, want):
-    assert _cores.parse(value, "--cores") == want
+    assert cores.parse(value, "--cores") == want
 
 
 @pytest.mark.parametrize("value", [0, -1, "0", "many", "1.5", 2.0, True, ""])
 def test_cores_that_are_not_a_whole_number_from_one_are_refused(value):
     with pytest.raises(SpecError, match="cores is the number of cores"):
-        _cores.parse(value, "project.yaml")
+        cores.parse(value, "project.yaml")
 
 
 def test_a_cap_sizes_every_thread_pool_and_is_never_above_the_machine(capped, uncapped):
-    assert not _cores.capped() and _cores.available() == _cores.machine()
-    env = _cores.pools(3)
+    assert not cores.capped() and cores.available() == cores.machine()
+    env = cores.pools(3)
     assert {"NUMBA_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"} <= set(env)
     assert {"VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS", "POLARS_MAX_THREADS", "RAYON_NUM_THREADS"} <= set(env)
     assert set(env.values()) == {"3"}
     capped(1)
-    assert _cores.capped() and _cores.available() == 1
-    capped(_cores.machine() + 5)
-    assert _cores.available() == _cores.machine()
+    assert cores.capped() and cores.available() == 1
+    capped(cores.machine() + 5)
+    assert cores.available() == cores.machine()
 
 
 def test_the_command_starts_itself_again_with_the_pools_sized_to_the_cap(monkeypatch, uncapped):
-    if _cores.machine() < 2:
+    if cores.machine() < 2:
         pytest.skip("one core: there is nothing to cap")
     calls = []
     monkeypatch.setattr(os, "environ", os.environ.copy())  # apply sets the variables; leave the test run's alone
     monkeypatch.setattr(os, "execv", lambda exe, argv: calls.append(argv))
-    code, note = _cores.apply(1, ["run", "p", "--cores", "1"])
+    code, note = cores.apply(1, ["run", "p", "--cores", "1"])
     assert code == 1 and note is None and len(calls) == 1  # (the mock returns; the real execv does not)
     assert calls[0] == python("-m", "choicegraph", "run", "p", "--cores", "1")
-    assert os.environ["NUMBA_NUM_THREADS"] == os.environ["POLARS_MAX_THREADS"] == os.environ[_cores.ENV] == "1"
+    assert os.environ["NUMBA_NUM_THREADS"] == os.environ["POLARS_MAX_THREADS"] == os.environ[cores.ENV] == "1"
     calls.clear()
-    assert _cores.apply(1, ["run", "p"]) == (None, None) and calls == []  # the pools are sized already: no second start
+    assert cores.apply(1, ["run", "p"]) == (None, None) and calls == []  # the pools are sized already: no second start
 
 
 def test_nothing_starts_again_for_every_core_or_for_no_cap(monkeypatch, uncapped):
     monkeypatch.setattr(os, "environ", os.environ.copy())
     monkeypatch.setattr(os, "execv", lambda exe, argv: pytest.fail("restarted"))
-    assert _cores.apply(None, ["run", "p"]) == (None, None)
-    assert _cores.apply(_cores.machine(), ["run", "p"]) == (None, None)
-    assert _cores.ENV not in os.environ
+    assert cores.apply(None, ["run", "p"]) == (None, None)
+    assert cores.apply(cores.machine(), ["run", "p"]) == (None, None)
+    assert cores.ENV not in os.environ
 
 
 def test_more_cores_than_the_machine_has_use_the_machines_and_say_so(monkeypatch, uncapped):
     monkeypatch.setattr(os, "environ", os.environ.copy())
     monkeypatch.setattr(os, "execv", lambda exe, argv: pytest.fail("restarted"))
-    code, note = _cores.apply(_cores.machine() + 7, ["run", "p"])
-    assert code is None and f"this machine has {_cores.machine()}" in note
+    code, note = cores.apply(cores.machine() + 7, ["run", "p"])
+    assert code is None and f"this machine has {cores.machine()}" in note
 
 
 def test_the_blocks_share_the_cap_not_the_machine(capped, uncapped, monkeypatch):
@@ -89,23 +88,36 @@ def test_the_blocks_share_the_cap_not_the_machine(capped, uncapped, monkeypatch)
     assert budget.cores_at_once() == min(4, budget.MAX_AT_ONCE)
     assert threads_for(2) == dict.fromkeys(("POLARS_MAX_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"), "2")
     assert threads_for(8)["POLARS_MAX_THREADS"] == "1"  # never below one
-    assert _cores.share_numba_threads()  # the cap sets NUMBA_NUM_THREADS; blocks cut it further
+    assert cores.share_numba_threads()  # the cap sets NUMBA_NUM_THREADS; blocks cut it further
     capped(1)
     assert budget.cores_at_once() == 1
+
+
+def test_a_process_uses_the_threads_a_block_cut_numba_to(uncapped):
+    import numba
+
+    before = numba.get_num_threads()
+    try:
+        numba.set_num_threads(1)
+        assert cores.threads() == 1
+    finally:
+        numba.set_num_threads(before)
+    assert cores.threads() == before
 
 
 def test_threads_the_user_set_themselves_are_left_alone_without_a_cap(uncapped, monkeypatch):
     monkeypatch.setenv("NUMBA_NUM_THREADS", "2")
     monkeypatch.setenv("MKL_NUM_THREADS", "3")
-    assert not _cores.share_numba_threads()
+    assert not cores.share_numba_threads()
     assert threads_for(2, cores=8) == {"POLARS_MAX_THREADS": "4", "OPENBLAS_NUM_THREADS": "4"}
 
 
-def test_one_core_picks_one_block_at_a_time_whatever_the_memory(capped, uncapped):
+def test_one_core_picks_one_block_at_a_time_whatever_the_memory(tmp_path, capped, uncapped):
     capped(1)
-    pick = budget.pick(2_875_192, 16.0, plan=None, given=True)
-    assert pick.at_once == 1
-    assert budget._several_at_once(2_875_192, 16.0, budget.cores_at_once(), None) is None
+    plan = plan_of(city_project(tmp_path))
+    for blocks in (None, 8):
+        pick = budget.pick(2_875_192, budget.Budget(10.0, "asked for", asked=True), plan=plan, blocks=blocks)
+        assert pick.blocks is not None and pick.blocks > 1 and pick.at_once == 1
 
 
 def test_cores_in_local_yaml(tmp_path):
@@ -145,6 +157,9 @@ def test_the_command_line_wins_over_local_yaml(tmp_path):
     (project / "local.yaml").write_text("cores: 2\n")
     parse = build_parser().parse_args
     assert _wanted_cores(parse(["run", str(project)])) == 2
+    (project / "runs" / "base").mkdir(parents=True)
+    (project / "runs" / "base" / "run.json").write_text('{"project": "../.."}')
+    assert _wanted_cores(parse(["run", "--from", str(project / "runs" / "base")])) == 2  # the project of that run
     assert _wanted_cores(parse(["run", str(project), "--cores", "1"])) == 1
     assert _wanted_cores(parse(["compile", str(project), "--cores", "3"])) == 3
 

@@ -9,11 +9,12 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.engine import compile_model
-from choicegraph.spec import load_spec, parse_spec
 from choicegraph.data import DataContext
+from choicegraph.engine import compile_model
+from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim import escorting
-from choicegraph.spec import SpecError
+from choicegraph.spec import parse_spec
+from choicegraph.spec_files import load_spec
 
 MODELS = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/mtc/packages/activitysim/models"
 
@@ -63,7 +64,7 @@ def test_children_youngest_first_and_chauffeurs_by_type_sex_and_age():
 
 
 def test_a_chauffeur_is_over_18():
-    aged = lambda age: PERSONS.with_columns(age=pl.when(pl.col("person_id") == 8).then(age).otherwise("age"))  # noqa: E731
+    aged = lambda age: PERSONS.with_columns(age=pl.when(pl.col("person_id") == 8).then(age).otherwise("age"))
     assert run(aged(18)).links["households.chauf1"] == {1: 6}  # the next adult
     assert run(aged(19)).links["households.chauf1"] == {1: 8}
 
@@ -80,11 +81,7 @@ def test_children_are_dropped_off_nearest_school_first_and_picked_up_farthest_fi
     }
     tables["households"] = tables["households"].with_columns(pl.lit(9).alias(link) for _, link in escorting.STAGES)
     keys = {"households": "hh", "tours": "tour", "escort_alts": "Alt"}
-    entities = {name: types.SimpleNamespace(key=key) for name, key in keys.items()}
-    ctx = types.SimpleNamespace(
-        table=tables.__getitem__,
-        project=types.SimpleNamespace(declarations=types.SimpleNamespace(entities=entities)),
-    )
+    ctx = types.SimpleNamespace(table=tables.__getitem__, key=keys.__getitem__)
     tours = pl.DataFrame({"tour": [11, 12, 13], "person": [1, 2, 3], "destination": [21, 22, 23]}).with_columns(
         tour_type=pl.lit("school"), tour_category=pl.lit("mandatory"), tour_num=1, start=8, end=15
     )
@@ -133,7 +130,7 @@ def _inbound_availability(text: str, **chooser) -> np.ndarray:
     hh = pl.DataFrame({"household_id": [1], **{k: [v] for k, v in row.items()}})
     ctx = DataContext({"households": hh, "escort_alts": alts}, {"households": "household_id", "escort_alts": "Alt"})
     empty = pl.DataFrame({"name": [], "value": []}, schema={"name": pl.String, "value": pl.Float64})
-    return compile_model(spec, empty).bind(ctx)._accumulate()[1][0]
+    return compile_model(spec, empty).bind(ctx)._accumulate()[2][0]
 
 
 def test_inbound_pure_escort_cannot_end_before_the_same_chauffeurs_ride_share():

@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .constants import Summary
+from .spec import Unavailable
 
 
 @dataclass
@@ -33,7 +34,7 @@ class Report:
     rows: list[Row] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     outputs: list[str] = field(default_factory=list)  # what the run writes at its end, and what it leaves out
-    unavailable: list[tuple] = field(default_factory=list)  # (model, file, label, alternative, coefficient, segments)
+    unavailable: list[tuple[str, str, Unavailable]] = field(default_factory=list)  # (model, file, what was -999)
     constants: Summary = field(default_factory=Summary)  # the named constants made, renamed and inlined
     ties: list[tuple] = field(
         default_factory=list
@@ -118,9 +119,11 @@ class Report:
                 "| model | file | row | alternative | coefficient or value | segments |",
                 "|---|---|---|---|---|---|",
             ]
-            for model, file, label, alt, coef, segs in self.unavailable:
-                where = ", ".join(map(str, segs)) if segs else "all"
-                out.append(f"| {model} | {file} | {_cell(str(label))} | {alt} | {_cell(str(coef))} | {where} |")
+            for model, file, u in self.unavailable:
+                where = ", ".join(map(str, u.segments)) if u.segments else "all"
+                out.append(
+                    f"| {model} | {file} | {_cell(u.label)} | {u.alternative} | {_cell(u.coefficient)} | {where} |"
+                )
         if self.rows:
             out += [
                 "",

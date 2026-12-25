@@ -9,8 +9,8 @@ from choicegraph.data import DataContext, Skims
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.errors import ChoicegraphError
 from choicegraph.spec import parse_spec
-from test_zone_sampling import _dest, _mode, _sampler
 from toy_data import build_context
+from toy_models import mode_model, place_sampler, place_spec
 
 OD = {"orig": "hh.home", "dest": "chooser.dest_zone", "period": "chooser.period"}
 
@@ -65,12 +65,20 @@ def test_a_key_of_a_coefficient_that_a_row_covers_is_not_missed(cover, lost):
     assert find(context(), ["p.b[k] * 1"], coefs, keys={"k": "chooser.kind"}) == lost
 
 
+def test_a_key_that_the_csv_writes_another_way_is_not_missed():
+    """`true` and `True` are one code: a chooser who has it, and an empty key that a `*` row covers, lacks nothing."""
+    ctx = context()
+    ctx = ctx.with_table("tours", ctx.table("tours").with_columns(f=pl.lit("true")))
+    coefs = pl.DataFrame({"name": "b", "index": ["true/*", "false/*"], "value": [1.0, 2.0]})
+    assert find(ctx, ["p.b[chooser.f, chooser.kind] * 1"], coefs) == {}
+
+
 def test_the_models_a_model_reads_are_asked_too():
     """The logsum's destination is each zone; the sample model is one for the same choosers."""
     ctx = build_context(n_tours=6)
     gone = pl.DataFrame({"period": [None, *["AM"] * 5], "dest_zone": [None] * 6}, schema_overrides={"dest_zone": int})
     tours = ctx.table("tours").with_columns(gone).with_columns(late=pl.Series([*["AM"] * 5, None]))
-    spec = _dest(["log(dest.jobs)", "logsum.mode"], sample=2, logsums={"mode": "mode.yaml"})
-    model = compile_model(spec, {}, {"mode": _mode(), SAMPLE_KEY: _sampler()})
+    spec = place_spec(["log(dest.jobs)", "logsum.mode"], sample=2, logsums={"mode": "mode.yaml"})
+    model = compile_model(spec, {}, {"mode": mode_model(), SAMPLE_KEY: place_sampler()})
     found = blank_keys(model, ctx, tours, "tours")
     assert {column: rows.tolist() for column, rows in found.items()} == {"tours.period": [True] + [False] * 5}

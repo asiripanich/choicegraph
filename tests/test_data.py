@@ -4,9 +4,8 @@ import numpy as np
 import polars as pl
 import pytest
 
-
 from choicegraph import DataError
-from choicegraph.data import Skims
+from choicegraph.data import RowIndex, Skims
 from toy_data import build_context
 
 
@@ -18,17 +17,29 @@ def test_relations_resolve_through_id_columns_not_row_order():
     assert np.array_equal(ctx.related(tours, "hh", "cars"), ctx2.related(tours, "hh", "cars"))
 
 
-def test_whole_numbers_stay_whole_where_none_asked_for_is_empty():
-    """A coefficient is looked up by them: b[3], not b[3.0]."""
-    ctx = build_context(n_tours=50)
-    tours = ctx.table("tours")
-    one = ctx.related(tours, "person", "hh_id")[0]
-    kind = pl.when(pl.col("hh_id") != one).then(3)
-    ctx = ctx.with_table("households", ctx.table("households").with_columns(kind=kind.cast(pl.Int8)))
-    kinds = ctx.related(tours, "hh", "kind")
-    assert np.isnan(kinds[0]) and set(kinds[~np.isnan(kinds)]) == {3.0}
-    whole = ctx.related(tours.filter(pl.Series(~np.isnan(kinds))), "hh", "kind")
-    assert whole.dtype == np.int64 and set(whole) == {3}
+@pytest.mark.parametrize(
+    "ids",
+    [
+        [3, 1, 2, 7, 1],  # near each other: read off an array
+        [3, 1, 10**9, 7, 1],  # far apart: searched for
+        [3, 1, -2, 7, 1],
+        np.array([3, 1, 2, 7, 1], np.uint8),
+        [3.0, 1.0, 2.5, 7.0, 1.0],
+        ["c", "a", "b", "g", "a"],
+    ],
+)
+def test_a_row_index_finds_the_first_row_of_an_id_or_minus_one(ids):
+    index = RowIndex(ids)
+    ids = np.asarray(ids)
+    assert index.find(ids).tolist() == [0, 1, 2, 3, 1]
+    assert index.find(ids[:4].reshape(2, 2)).tolist() == [[0, 1], [2, 3]]
+    assert index.find([]).tolist() == [] and index.find(ids[3]) == 3
+    if ids.dtype.kind == "U":
+        assert index.find(["g", "h", ""]).tolist() == [3, -1, -1]
+    else:
+        assert index.find([7, 8, -1, 10**12]).tolist() == [3, -1, -1, -1]
+        assert index.find([7.0, 3.5, np.nan]).tolist() == [3, -1, -1]  # a column with gaps is one of floats
+    assert RowIndex(ids[:0]).find(ids[:2]).tolist() == [-1, -1]
 
 
 def test_positions_are_the_rows_of_the_ids_whatever_their_type():
@@ -46,8 +57,6 @@ def test_positions_are_the_rows_of_the_ids_whatever_their_type():
             ctx.positions("zones", np.array([ids[0], missing]))
     with pytest.raises(DataError, match="3 keys have no match in zones: empty, 990$"):
         ctx.positions("zones", np.array([ids[0], np.nan, 990, np.nan]))
-    with pytest.raises(DataError, match=r"not in skim zone system: 990, 991, 992, 993, 994, \.\.\.$"):
-        Skims([1, 2], {}).positions(np.arange(990, 999))
     with pytest.raises(DataError, match=r"skim 'dist' has no period 'None' \(has \['AM'\]\)"):
         Skims([1, 2], {("dist", "AM"): np.zeros((2, 2))}).matrix("dist", "None")
     twice = ctx.with_table("zones", pl.concat([zones, zones[:2]]))
