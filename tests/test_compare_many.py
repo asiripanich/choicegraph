@@ -25,7 +25,7 @@ def city(two_runs, tmp_path):
 
 
 def files(folder):
-    return {str(p.relative_to(folder)): p.read_text() for p in folder.rglob("*") if p.is_file()}
+    return {p.relative_to(folder).as_posix(): p.read_text() for p in folder.rglob("*") if p.is_file()}
 
 
 def row(out: str, label: str) -> list[str]:

@@ -32,6 +32,7 @@ import json
 import os
 import shlex
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -882,7 +883,8 @@ def cmd_estimate(args) -> int:
     if done.scenario is not None:
         here = runs.find_project()  # the command finds the project by itself only from inside it
         inside = here is not None and here.resolve() == Path(args.project).resolve()
-        given = "" if inside else f" {shlex.quote(args.project)}"
+        quoted = subprocess.list2cmdline([args.project]) if sys.platform == "win32" else shlex.quote(args.project)
+        given = "" if inside else f" {quoted}"
         print(
             f"wrote {done.scenario}: run the project with the new values by --scenario {done.scenario.stem}, or make "
             f"them its own with `choicegraph estimate {args.name}{given} --accept`"

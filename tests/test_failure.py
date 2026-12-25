@@ -25,7 +25,8 @@ OPT = ["--option", "households=30", "--no-compile"]
 @pytest.fixture()
 def ctrl_c():
     """Python's own answer to Ctrl-C, which a shell turns off for a command it starts in the background."""
-    before = signal.signal(signal.SIGINT, signal.default_int_handler)
+    before = interrupt.answer()
+    signal.signal(signal.SIGINT, signal.default_int_handler)
     yield
     signal.signal(signal.SIGINT, before)
 
@@ -106,6 +107,36 @@ def test_a_ctrl_c_that_a_library_loses_stops_the_run_at_the_next_step(city, ctrl
     log = (folder / "run.log").read_text()
     assert "make_tours" in log and "tour_mode" not in log[log.index("make_tours") :]
     assert signal.getsignal(signal.SIGINT) is before and not interrupt.asked()
+
+
+def of_cysignals(number, frame):
+    """The answer to Ctrl-C of the library that AequilibraE brings along, once another was put in its place."""
+
+
+of_cysignals.__module__ = "cysignals.signals"
+
+
+def test_a_library_that_answers_ctrl_c_itself_keeps_nobody_from_stopping(ctrl_c):
+    signal.signal(signal.SIGINT, of_cysignals)  # imported before the command
+    with pytest.raises(KeyboardInterrupt), interrupt.noted():
+        signal.raise_signal(signal.SIGINT)
+    assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+    with interrupt.noted():
+        signal.signal(signal.SIGINT, of_cysignals)  # by a step
+        interrupt.check()  # the next one
+        with pytest.raises(KeyboardInterrupt):
+            signal.raise_signal(signal.SIGINT)
+        assert interrupt.asked()
+
+
+def test_a_command_can_run_in_another_one(ctrl_c):
+    """Each listens on Windows for another process that asks it to stop, and stops to listen as it ends."""
+    with interrupt.noted():
+        with interrupt.noted():
+            pass
+        with pytest.raises(KeyboardInterrupt):
+            signal.raise_signal(signal.SIGINT)
+        assert interrupt.asked()
 
 
 def _dies(rank, size, job, team):

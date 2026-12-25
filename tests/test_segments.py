@@ -48,7 +48,7 @@ def test_a_project_has_the_segments_of_the_one_it_extends_by_name(tmp_path):
         "low": {"households": "income < 2"},  # whole, not mixed with the other's persons
         "old": {"persons": "age > 64"},
     }
-    assert found["old"].description == "who is old" and found["low"].at.endswith("own/segments.yaml:1")
+    assert found["old"].description == "who is old" and Path(found["low"].at).as_posix().endswith("own/segments.yaml:1")
     with pytest.raises(SpecError, match="no segment 'lwo'; did you mean 'low'\\?; it has low, old"):
         segments.one(extends.chain_of(own)[0], "lwo")
 
@@ -324,7 +324,7 @@ def test_compare_a_segment(city, capsys):
     line = next(x for x in out.splitlines() if x.strip().startswith("walk "))
     assert line.split()[1:4] == [f"{walk[0]:.1%}", f"{walk[1]:.1%}", f"{100 * (walk[1] - walk[0]):+.1f}"]
     assert "a segment does not reach these" in out and "oldest" in out.split("does not reach")[1]
-    assert all(len(line) <= 100 for line in out.splitlines() if "/" not in line)
+    assert all(len(line) <= 100 for line in out.splitlines() if str(city) not in line)
     folder = runs / "short_walks" / "compare" / "low_income"
     assert sorted(p.name for p in folder.iterdir()) == ["compare.json", "models", "summaries"]
     assert not (folder / "summaries" / "oldest.csv").exists()

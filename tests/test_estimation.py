@@ -59,7 +59,7 @@ def lint(ran, tours, tmp_path, capsys):
         ask(copy, body)
         code = main(["lint", str(copy), "--estimation", "modes"])
         said = capsys.readouterr()
-        return said.out + said.err, code
+        return (said.out + said.err).replace("\\", "/"), code
 
     return run
 

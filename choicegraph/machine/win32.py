@@ -19,6 +19,19 @@ _kernel = ctypes.WinDLL("kernel32", use_last_error=True)
 _kernel.OpenProcess.restype = wintypes.HANDLE
 _kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
 _kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+_kernel.WaitForMultipleObjects.restype = wintypes.DWORD
+_kernel.WaitForMultipleObjects.argtypes = [
+    wintypes.DWORD,
+    ctypes.POINTER(wintypes.HANDLE),
+    wintypes.BOOL,
+    wintypes.DWORD,
+]
+_kernel.QueryFullProcessImageNameW.argtypes = [
+    wintypes.HANDLE,
+    wintypes.DWORD,
+    wintypes.LPWSTR,
+    ctypes.POINTER(wintypes.DWORD),
+]
 _kernel.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
 _kernel.GetProcessTimes.argtypes = [wintypes.HANDLE, *[ctypes.POINTER(wintypes.FILETIME)] * 4]
 _kernel.CloseHandle.argtypes = [wintypes.HANDLE]
@@ -91,6 +104,26 @@ def began_at(pid: int) -> float | None:
     return ((began.dwHighDateTime << 32) + began.dwLowDateTime) / 1e7 - _SINCE_1601
 
 
+def _is_of_python(pid: int) -> bool:
+    """Whether the program that a process runs is `sys.executable`."""
+    name = ctypes.create_unicode_buffer(32_768)  # the longest path there is
+    size = wintypes.DWORD(len(name))
+    with _process(pid, _QUERY) as handle:
+        if not handle or not _kernel.QueryFullProcessImageNameW(handle, 0, name, ctypes.byref(size)):
+            return False
+    try:
+        return os.path.samefile(name.value, sys.executable)
+    except OSError:  # a program in a folder that we may not read
+        return False
+
+
+def _known_as() -> list[int]:
+    """The ids by which others know this process: its own, and that of the python.exe of a virtual environment, which
+    starts the real Python and waits for it. Whoever started this process was given that one."""
+    own, parent = os.getpid(), os.getppid()
+    return [own, parent] if _is_of_python(parent) and not _is_of_python(own) else [own]
+
+
 def _asked_by(pid: int) -> str:
     """The name of the event that asks a process to stop."""
     return f"Local\\choicegraph-stop-{pid}"
@@ -99,11 +132,12 @@ def _asked_by(pid: int) -> str:
 @contextmanager
 def heeding(stop: Callable[[], object]) -> Iterator[None]:
     """In the block, `stop()` each time another process asks this one to stop (`ask_to_stop`)."""
-    event = _kernel.CreateEventW(None, False, False, _asked_by(os.getpid()))
-    over = threading.Event()
+    over = _kernel.CreateEventW(None, True, False, None)  # its own: a block inside this one listens to the same asking
+    asked = [_kernel.CreateEventW(None, False, False, _asked_by(pid)) for pid in _known_as()]
+    events = (wintypes.HANDLE * (1 + len(asked)))(over, *asked)
 
     def heed() -> None:
-        while _kernel.WaitForSingleObject(event, _FOR_EVER) == 0 and not over.is_set():
+        while 0 < _kernel.WaitForMultipleObjects(len(events), events, False, _FOR_EVER) < len(events):
             stop()
 
     listens = threading.Thread(target=heed, name="choicegraph-stop", daemon=True)
@@ -111,10 +145,10 @@ def heeding(stop: Callable[[], object]) -> Iterator[None]:
     try:
         yield
     finally:
-        over.set()
-        _kernel.SetEvent(event)
+        _kernel.SetEvent(over)
         listens.join()
-        _kernel.CloseHandle(event)
+        for event in events:
+            _kernel.CloseHandle(event)
 
 
 def ask_to_stop(pid: int) -> bool:
