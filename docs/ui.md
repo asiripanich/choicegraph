@@ -129,6 +129,8 @@ the old value and the new, with:
 In a project that [extends](concepts/packages.md#extending-another-project) a starter, a change is any difference from the
 starter, also one made by hand or before the app started. In
 a project that owns its files, it is any difference from what the file held before the app first wrote it, for as long as the app runs.
+The order of the terms does not change the utility, so a
+term deleted and typed again elsewhere is no change.
 
 A revert asks before it takes back what was changed by hand or before the app started. **Revert only what changed since** leaves those, and a
 number that was changed before and again since goes back to what it was when the app started. A step taken out that had changed settings

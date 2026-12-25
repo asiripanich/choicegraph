@@ -361,6 +361,55 @@ def test_a_term_that_nobody_changed_is_in_no_list_when_ones_beside_it_read_like_
     assert starter[4] not in said_of and all(c["here"] for c in items_of(ws))
 
 
+def test_a_term_that_is_deleted_and_typed_again_elsewhere_is_no_change(ws):
+    starter = terms_of(ws)
+    ws.edit(MODE, None, "delete_term", {"index": 1})
+    ws.edit(MODE, None, "add_term", {"text": "p.b_pass * x"})
+    ws.edit(MODE, None, "add_term", {"text": starter[1]})
+    assert terms_of(ws) == [starter[0], *starter[2:], "p.b_pass * x", starter[1]]
+    (item,) = items_of(ws)
+    assert (item["was"], item["now"]) == (None, "p.b_pass * x")
+    ws.undo({"items": [item["id"]]})
+    assert Counter(terms_of(ws)) == Counter(starter) and items_of(ws) == []
+    assert not (ws.root / SPEC_FILE).exists()  # it says what the starter's does
+
+
+def test_a_change_beside_a_term_that_moved_is_said_and_taken_back_alone(ws):
+    starter = terms_of(ws)
+    ws.edit(MODE, None, "delete_term", {"index": 1})
+    ws.edit(MODE, None, "set_term", {"index": 4, "text": starter[1]})  # the last, which is gone now
+    (item,) = items_of(ws)
+    assert (item["was"], item["now"], item["here"], item["older"]) == (starter[5], None, True, False)
+    ws.undo({"items": [item["id"]]})
+    assert sorted(terms_of(ws)) == sorted(starter) and items_of(ws) == []
+
+
+def test_a_term_moved_before_the_app_started_and_taken_out_since_is_the_apps_change(ws):
+    starter = terms_of(ws)
+    ws.edit(MODE, None, "add_term", {"text": "p.b_pass * x"})
+    ws.edit(MODE, None, "delete_term", {"index": 0})
+    ws.edit(MODE, None, "add_term", {"text": starter[0]})
+    again = Workspace(ws.root)
+    again.edit(MODE, None, "set_term", {"index": 6, "text": "p.b_pass * y"})
+    said_of = {(c["was"], c["now"]): (c["here"], c["older"]) for c in items_of(again)}
+    assert said_of == {
+        (starter[0], None): (True, False), (None, "p.b_pass * y"): (True, False), (None, "p.b_pass * x"): (False, True),
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_whatever_the_order_of_the_terms_the_changes_are_what_the_texts_hold_otherwise(seed):
+    r = random.Random(seed)
+    names = "abcdef"
+    for _ in range(50):
+        base, now = ([r.choice(names) for _ in range(r.randrange(1, 7))] for _ in range(2))
+        a, b, changes = Counter(base), Counter(now), changes_between(terms(*base), terms(*now), ".yaml")
+        assert Counter(c.was for c in changes if c.was) == Counter({f"p.{n} * x": k for n, k in (a - b).items()})
+        assert Counter(c.now for c in changes if c.now) == Counter({f"p.{n} * x": k for n, k in (b - a).items()})
+        back = without(terms(*base), terms(*now), ".yaml", [c.id for c in changes])
+        assert Counter(back.splitlines()) == Counter(terms(*base).splitlines())
+
+
 def value_of(ws: Workspace, name: str) -> str:
     return next(r["values"]["value"] for r in ws.step(MODE)["model"]["rows"] if r["name"] == name)
 
