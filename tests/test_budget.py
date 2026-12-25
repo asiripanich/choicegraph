@@ -1,7 +1,9 @@
 """The memory budget (core.parallel.budget): how many blocks of households, and how many at once, fit the memory a run
 is given."""
 
+import sys
 from dataclasses import replace
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
@@ -10,7 +12,7 @@ from blockdata import city_project, fake_blocks, plan_of, shadow_with_tours, two
 from choicegraph.core.parallel import budget
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
-from choicegraph.machine import cores, memory
+from choicegraph.machine import cores, limits, memory
 
 
 def gb(n: float, asked: bool = False) -> budget.Budget:
@@ -301,6 +303,24 @@ def test_workers_that_do_not_fit_are_lowered_and_it_is_said():
     blocks_n, at_once, notes = budget.for_workers(2_875_192, gb(3.0), 8)
     assert at_once < 8 and notes and "would not fit 3.0 GB" in notes[0]
     assert budget.blocks_gb(2_875_192, blocks_n, at_once) <= 6.0
+
+
+def test_windows_with_an_older_python_runs_at_most_60_blocks_at_once(tmp_path, monkeypatch, capsys):
+    from choicegraph.cli import main
+
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    asked = fake_blocks(monkeypatch)
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
+    monkeypatch.setattr(cores, "available", lambda: 96)
+    many = ["run", str(project), "--memory", "2000", "--no-compile", "-q"]
+    for python, most in (((3, 12), 60), ((3, 13), 96)):
+        monkeypatch.setattr(limits, "sys", SimpleNamespace(platform="win32", version_info=python, maxsize=sys.maxsize))
+        assert main([*many, "--workers", "96"]) == 0
+        said = capsys.readouterr().out
+        assert ("--workers 96: Python before 3.13" in said and "so 60 at once" in said) == (most == 60)
+        assert main([*many, "--blocks", "96"]) == 0
+        assert asked == [(most, most), (96, most)]
+        asked.clear()
 
 
 def test_shared_processes_divide_the_blocks_the_budget_rounds_up_and_the_user_is_left_alone(tmp_path):

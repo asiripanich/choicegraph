@@ -16,6 +16,7 @@ from typing import Any, TextIO
 from ..errors import DataError, SpecError
 from ..machine import cores as _cores, interrupt
 from ..machine.files import discard, scratch
+from ..machine.limits import most_processes
 from ..machine.memory import memory, parse_memory
 from .lint.graph import SystemGraph, describe
 from .packages.runplan import LoopEntry
@@ -418,6 +419,13 @@ def _asked(request: RunRequest) -> tuple[float | None, int | str | None]:
             flush=True,
         )
         workers = cores if cores > 1 else None  # one core: one process
+    if isinstance(workers, int) and workers > most_processes():
+        most = most_processes()
+        print(
+            f"--workers {workers}: Python before 3.13 can wait for no more than {most} processes on Windows, so {most} at once",
+            flush=True,
+        )
+        workers = most
     asked = {"--workers": workers, "--blocks": request.blocks, "--memory": memory}
     flags = [flag for flag, value in asked.items() if value is not None]
     others = request.given("resume_from", *ONE_PIECE)

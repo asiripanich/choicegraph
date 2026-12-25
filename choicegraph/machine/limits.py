@@ -1,4 +1,5 @@
-"""The open-file limit: raised at the start of a run, and checked against what a skim store needs.
+"""The open-file limit: raised at the start of a run, and checked against what a skim store needs; and how many
+processes a run can have at once.
 
 Every memory-mapped matrix holds one file handle, so a run with many skims needs more handles than
 the usual soft limit of 256 (macOS Terminal) or 1,024 (Linux). ``uv run`` raises the limit for its
@@ -40,6 +41,12 @@ def raise_open_file_limit() -> int | None:
         except (ValueError, OSError):
             continue
     return resource.getrlimit(resource.RLIMIT_NOFILE)[0]
+
+
+def most_processes() -> int:
+    """The most processes that one can start and hear at once. Windows waits for at most 64 things at a time, which Python
+    gets round from 3.13 on. A few of them are left for what Python itself waits for."""
+    return 60 if sys.platform == "win32" and sys.version_info < (3, 13) else sys.maxsize
 
 
 def ensure_open_files(needed: int, purpose: str) -> None:

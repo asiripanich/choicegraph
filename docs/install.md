@@ -37,7 +37,8 @@ older Windows PowerShell 5.1, write `curl.exe` where the docs say `curl`. Four t
 - **A run holds more memory.** The MTC starter on 5,000 households peaked at 0.78 GB, and at 0.37 GB on Linux; four
   blocks at once took 1.8 GB, and 1.2 GB on Linux. A [memory budget](workers-memory-chunks.md) is worked out from what
   Windows has free, but its estimates were measured on Linux. The largest run tried on Windows has these 5,000 households.
-- **At most 60 blocks at once** on Python 3.11 and 3.12. Newer ones have no such limit.
+- **At most 60 blocks at once** on Python 3.11 and 3.12: a larger `--workers` is cut to 60 with a note. Newer ones have no
+  such limit.
 
 ## Make a project
 
