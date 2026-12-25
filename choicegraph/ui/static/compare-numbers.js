@@ -110,7 +110,7 @@ export function largest(panel, columns) {
   }
   if (!best || !best.row) return null;
   const d = delta(panel, best.row, best.column.name);
-  if (!d) return null;
+  if (!d || d.x !== null && Math.abs(d.x) < 0.005) return null;  // clear, and too small to name
   return { column: best.column, label: best.row.said, text: d.x === null ? words(d, best.column).text : signed(d.x) + (isShare(panel) ? "" : "%") };
 }
 

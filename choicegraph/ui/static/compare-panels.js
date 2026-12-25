@@ -217,7 +217,7 @@ function Numbers({ panel, rows, columns, base }) {
 export const byChange = (panels, columns) => panels.map((p, i) => ({ p, i, m: moved(p, columns) })).sort((a, b) => b.m - a.m || a.i - b.i).map((x) => x.p);
 
 // what the marks mean, said once for all panels
-export function Legend({ columns, base, view }) {
+export function Legend({ columns, base, view, open }) {
   const study = columns.some((c) => c.kind === "study");
   const seeds = columns.some((c) => c.kind !== "study" && c.n > 2);
   const ranged = study || seeds;
@@ -226,7 +226,7 @@ export function Legend({ columns, base, view }) {
     <span><${Mark} slot=${-1} /><span class="mono">${base}</span></span>${columns.map((c) => html`<span key=${c.name}><${Mark} slot=${c.slot} /><span class="mono">${c.name}</span></span>`)}
     ${view === "change" && columns.length ? html`${ranged ? html`<span class="mut"><svg width="28" height="10" aria-hidden="true"><path d="M1 5h26" stroke=${BASE} stroke-width="2" stroke-opacity=".6" /><circle cx="14" cy="5" r="4" fill=${BASE} /></svg>a clear change, with its range over ${over}</span>` : null}
       <span class="mut"><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="#fff" stroke=${BASE} stroke-width="2" /></svg>${ranged ? "could be chance, or no range to tell" : "a change without a range, which could be chance"}</span>
-      <span class="mut cnote">${seeds ? "With a 95% range, about 1 change in 20 looks clear by chance. " : ""}${study ? "The range of a study holds 9 in 10 of its runs." : ""}
+      <span class="mut cnote">${seeds ? "With a 95% range, about 1 change in 20 looks clear by chance. " : ""}${study ? "The range of a study holds 9 in 10 of its runs. " : ""}${study && open ? "Under it stands the input that moves the row most." : ""}
         ${ranged ? "" : html`Run the base and the others with <span class="mono">--seeds 4</span> to see which changes are clear.`}</span>` : null}
   </div>`;
 }

@@ -205,7 +205,7 @@ function Results({ view, columns, state, go, open, charts, runs }) {
       <div class="cviews" role="group" aria-label="What the charts show">${Object.entries(VIEWS).map(([k, name]) => html`<button aria-pressed=${shows === k} disabled=${alone && k === "change"} onClick=${() => go({ view: k })}>${name}</button>`)}</div>
       ${one ? html`<button class="btn" onClick=${() => go({ open: "" })}>Every decision</button>` : html`<label class="mut sm">Order <select value=${state.order} disabled=${alone} onChange=${(e) => go({ order: e.target.value })}>
         <option value="run">Run order</option><option value="moved">Biggest clear change</option></select></label>`}
-      <${Legend} columns=${columns} base=${view.base} view=${shows} />
+      <${Legend} columns=${columns} base=${view.base} view=${shows} open=${!!one} />
     </div>
     <section class=${one ? "cpanels one" : "cpanels"} aria-label="Decisions">${panels.map((p) => html`<${Panel} key=${p.name + (one ? "|open" : "")} panel=${p} columns=${columns} base=${view.base} view=${shows} open=${!!one} onOpen=${() => open(p.name)} />`)}</section>
     ${!one && left.length ? html`<p class="mut sm">Without a panel: ${left.map(([name, why], i) => html`${i ? "; " : ""}<span class="mono">${name}</span>, as ${why}`)}.</p>` : null}`;
