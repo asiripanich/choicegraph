@@ -66,7 +66,7 @@ def squares(counts: dict[str, list[int]]) -> str:
     y = 80
     for (name, n), high in zip(counts.items(), rows, strict=True):
         out.append(f'<text x="16" y="{y + 12}" fill="{INK}" font-weight="600">{KINDS[name]}</text>')
-        out.append(f'<text x="16" y="{y + 30}">{sum(n)} targets, {n[0] or 'none'} met as shipped</text>')
+        out.append(f'<text x="16" y="{y + 30}">{sum(n)} targets, {n[0] or "none"} met as shipped</text>')
         for i, look in enumerate(look for (_, look), k in zip(looks, n, strict=False) for _ in range(k)):
             x, down = left + i % ROW * step, y + i // ROW * step
             out.append(f'<rect x="{x}" y="{down}" width="{CELL}" height="{CELL}" rx="3" {look}/>')
