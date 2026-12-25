@@ -561,13 +561,13 @@ def _indented(block: list[str], like: str) -> list[str]:
     return [" " * want + s[had:] if s.strip() else s for s in block]
 
 
-def _entry_without(base: str, now: str, path: Path_) -> str:
+def _entry_without(base: str, now: str, path: Path_, written: list[str] | None = None) -> str:
     """The text with the entry at path as base has it, or taken out when base has none, with the mappings above it
-    that hold nothing else."""
+    that hold nothing else. written: the entry's lines, when they are not to be those of base."""
     a, b = _entries(base).entries, _entries(now).entries
     theirs, lines = base.splitlines(keepends=True), now.splitlines(keepends=True)
     was, new = a.get(path), b.get(path)
-    block = theirs[was.first : was.last] if was is not None else []
+    block = written or (theirs[was.first : was.last] if was is not None else [])
     if new is not None and was is not None:
         return _applied(lines, [(new.first, new.last, _indented(block, lines[new.first]))])
     if new is not None:
@@ -584,7 +584,8 @@ def _entry_without(base: str, now: str, path: Path_) -> str:
         depth -= 1
     parent, top = path[:depth], path[: depth + 1]
     beside = _inside(a, parent)
-    above = next((p for p in reversed(beside[: beside.index(top)]) if p in b), None)
+    late = moved(beside, _inside(b, parent))
+    above = next((p for p in reversed(beside[: beside.index(top)]) if p in b and p not in late), None)
     if above is not None:
         at, start = b[above].last, a[above].last
     else:
@@ -596,13 +597,34 @@ def _entry_without(base: str, now: str, path: Path_) -> str:
 
 
 def as_it_stood(base: str, now: str, path: Path_, other: str) -> str:
-    """`now`, which lacks the entry at path, with the entry as base writes it and where it stands there; `other`, which
-    has it elsewhere, when that does not come out saying the same."""
+    """`now` with the entry at path as base writes it, and where it stands there when now lacks it; `other`, which has
+    the entry too, when that does not come out saying the same."""
     try:
         text = _entry_without(base, now, path)
         return text if load_yaml(text) == load_yaml(other) else other
     except (yaml.YAMLError, LookupError, ValueError, _Unlike):
         return other
+
+
+def where_it_stood(base: str, now: str, path: Path_) -> str:
+    """`now` with the entry at path, as it is written there, in the place that it has in base."""
+    try:
+        lines, e = now.splitlines(keepends=True), _entries(now).entries[path]
+        return _entry_without(base, _applied(lines, [(e.first, e.last, [])]), path, lines[e.first : e.last])
+    except (yaml.YAMLError, LookupError, ValueError, _Unlike):
+        raise EditError(f"{path[-1]} could not be put back where it was; put it right in the file by hand") from None
+
+
+def moved(then: list, now: list) -> set:
+    """What stands in another order now, of what is in both: all but the most that kept their order. Of two that changed
+    places it is the last, where the app writes the entry of a step that it moves."""
+    place = {x: k for k, x in enumerate(then) if x in now}
+    rows: list[list] = [[]]  # for each, the longest row that is still in order and ends with it
+    for x in (x for x in now if x in place):
+        above = max((r for r in rows if not r or place[r[-1]] < place[x]), key=len)
+        rows.append([*above, x])
+    kept = max(rows, key=len)
+    return place.keys() - set(kept)
 
 
 def _inside(entries: dict[Path_, _Entry], parent: Path_) -> list[Path_]:

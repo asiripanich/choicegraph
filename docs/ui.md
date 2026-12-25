@@ -130,9 +130,10 @@ In a project that [extends](concepts/packages.md#extending-another-project) a st
 starter, also one made by hand or before the app started. In
 a project that owns its files, it is any difference from what the file held before the app first wrote it, for as long as the app runs.
 That is so too for a step that `steps:` in project.yaml adds, with `use:`, `python:` or `model:` or by its place alone (`{after: cdap}`): that the step is there is no change, and a setting,
-a move or a take out of it that you make in the app is one. The order of the terms does not change the utility, so a
+a move or a take out of it that you make in the app is one. So is a move that changes only the order of the lines of `steps:`,
+as of two steps that both go `after: free_parking`. The order of the terms does not change the utility, so a
 term deleted and typed again elsewhere is no change. **Revert this model** and **Revert all** put what the list leaves out back as well:
-the term where it stood, with the comment that names it.
+the term where it stood, with the comment that names it. **Revert this model** leaves the lines of other steps in project.yaml as they are.
 
 A revert asks before it takes back what was changed by hand or before the app started. **Revert only what changed since** leaves those, and a
 number that was changed before and again since goes back to what it was when the app started. A step taken out that had changed settings
@@ -161,7 +162,8 @@ project. When a revert leaves the copy the same as the starter's file, the copy 
 - **Drag a step** to another place in its package, or use **Move up**, **Move down** and **Take out** in its **⋯** menu.
   A line shows where it lands, and the steps it cannot go beside fade.
   The steps the project took out are listed under the run order, each with **Put back**. A step that you took out since the app
-  started comes back with the settings and the place that `steps:` in project.yaml gave it. In a package the project owns
+  started comes back with the settings and the place that `steps:` in project.yaml gave it, or at the starter's place when
+  that place was beside a step that is out of the run too. In a package the project owns
   these are the steps taken out since the app started, those of the starter it is a copy of, and models of your own that its list does not name.
   A step that `steps:` in project.yaml adds comes back with **Undo**, where it was.
   A step that now reads a column before it is written does not fit.

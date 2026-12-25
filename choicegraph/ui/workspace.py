@@ -1041,7 +1041,9 @@ class Workspace:
     def _put_back(self, step_id: str) -> Change:
         """Put what the project's own steps: said of a step back in place of its `null` there (nothing, for one that
         was null when the app started: the step runs where its files put it); or name it again in the project's own
-        package.yaml."""
+        package.yaml. When its place cannot be had there, such as after a step that is out of the run too, the entry
+        goes after the others, or says its settings alone."""
+        from ..core.step_changes import PLACES
         from .changes import as_it_stood
         from .files import put_back
         from .history import entries_of
@@ -1060,10 +1062,17 @@ class Workspace:
         key, project = self._key(loaded, step_id), self.root / "project.yaml"
         out = self.session.nulled.get(step_id)
         before = plain((out and out.before) or self.session.original(project) or "")
-        entry = entries_of(self, loaded, before).get(step_id)
+        held = entries_of(self, loaded, before).get(step_id)
+        settings = {k: v for k, v in (held or {}).items() if k not in PLACES}
+        ways = [(held, False), (held, True), (settings, False)]
+        package = step_id.partition(".")[0]
+        reads = (w for w in ways if self._order(loaded, package, step_id, w[0] or _GONE, w[1]) is not None)
+        entry, last = next(reads, ways[0])
 
         def put(text: str) -> str:
-            back = set_step_change(text, key, entry)
+            back = set_step_change(set_step_change(text, key, None) if last else text, key, entry)
+            if last or entry != held:
+                return back
             whole = put_back(before, plain(out.after or ""), text, apart=False) if out else None  # comments and all
             with suppress(yaml.YAMLError):  # the lines beside it are others now
                 if whole is not None and load_yaml(whole) == load_yaml(back):

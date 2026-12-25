@@ -22,10 +22,10 @@ import yaml
 from .._yaml import load_yaml
 from ..core.step_changes import KINDS, PLACES, merge
 from ..spec import SpecError, named_file
-from .changes import Difference, as_it_stood, changes_between, origins, same, without
+from .changes import Difference, as_it_stood, changes_between, moved, origins, same, where_it_stood, without
 from .edits import Change, EditError
 from .files import as_was, plain, read
-from .step_edits import TAKE_OUT, flow, label_of, set_step_change
+from .step_edits import TAKE_OUT, _steps_as_block, flow, label_of, set_step_change
 
 if TYPE_CHECKING:
     from .workspace import Workspace, _Loaded
@@ -275,7 +275,8 @@ def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
     extends, original = len(loaded.decl.chain) > 1, ws.session.original(path)
     text = read(path)
     old = _parts(ws, loaded, original if original is not None else text)
-    mine, now_ = (_parts(ws, loaded, t, old) for t in (ws.session.mine(path) or text, text))
+    now_, apps = _parts(ws, loaded, text, old), ws.session.mine(path) or text
+    mine = now_ if apps == text else _parts(ws, loaded, apps, old)
     entries = entries_of(ws, loaded, original if original is not None else text)
     out: list[Item] = []
     for sid, said in now_.items():
@@ -330,7 +331,8 @@ Parts = dict[str, dict[str, tuple]]  # a step -> the key of each thing its entry
 def _parts(ws: "Workspace", loaded: "_Loaded", text: str, other: Parts | None = None) -> Parts:
     """What steps: says in a text of project.yaml. other: what it says in another, to compare with: a mapping that
     stands where the other has one value is one thing here too, a step that only the other adds is taken out here, and
-    one that only this adds is no change."""
+    one that only this adds is no change. A place that both say in the same words is another one when the order of the
+    entries, in which they apply, makes the run another."""
     entries = entries_of(ws, loaded, text)
     if other is None:
         return {sid: dict(_entry_parts(ws, loaded, sid, entry)) for sid, entry in entries.items()}
@@ -339,6 +341,33 @@ def _parts(ws: "Workspace", loaded: "_Loaded", text: str, other: Parts | None = 
         theirs = other.get(sid, {})
         said = dict(_entry_parts(ws, loaded, sid, entry, theirs.keys()))
         out[sid] = said if _adds(ws, loaded, sid, theirs) or not _adds(ws, loaded, sid, said) else {}
+    for sid, beside in _moved_by_order(ws, loaded, entries, out, other).items():
+        kind, name, was, now = out[sid][PLACE]
+        out[sid][PLACE] = (kind, name, was, f"{now}, {beside}")
+    return out
+
+
+def _moved_by_order(
+    ws: "Workspace", loaded: "_Loaded", entries: dict[str, Any], parts: Parts, other: Parts
+) -> dict[str, str]:
+    """The steps that run elsewhere because their entry stands elsewhere among those that say the same place as in the
+    other text -> the step that each runs beside now, in words."""
+    out = {}
+    held = [sid for sid, p in parts.items() if PLACE in p and p[PLACE] == other.get(sid, {}).get(PLACE)]
+    late = [sid for sid in moved(list(other), list(entries)) if sid in held]
+    turn = iter([sid for sid in other if sid in held])
+    before = {sid: entries[sid] for sid in (next(turn) if sid in held else sid for sid in entries)}
+    for package in {sid.partition(".")[0] for sid in late}:
+        run = ws._arranged(loaded, package, entries)
+        if run is None or run == ws._arranged(loaded, package, before):
+            continue
+        labels = [label for label, _ in run]
+        for sid in (sid for sid in late if sid.startswith(f"{package}.")):
+            k = labels.index(sid.partition(".")[2])
+            if "before" in entries[sid]:
+                out[sid] = f"after {labels[k - 1]}" if k else "first"
+            else:
+                out[sid] = f"before {labels[k + 1]}" if k + 1 < len(labels) else "last"
     return out
 
 
@@ -447,10 +476,12 @@ def take_back(
     if loaded is None or not items:
         raise EditError("the change is not there any more; the list has been read again")
     bases = _bases(ws, loaded)
+    every = wanted is None and step is None
     others: list[Path] = []  # with changes in no list; not those that someone else wrote in beside the app's lines
     if wanted is None:
-        of = {ws.root / PROJECT: list(loaded.ids), **{path: steps for path, (_, steps, _) in bases.items()}}
-        its = [path for path, steps in of.items() if step is None or step in steps]
+        its = [path for path, (_, steps, _) in bases.items() if step is None or step in steps]
+        if every:  # project.yaml is of every step: what one step's revert leaves there is not of that step
+            its.append(ws.root / PROJECT)
         others = [path for path in its if ws.session.mine(path) == read(path)]
     made: list[Change] = []
     for path in dict.fromkeys([*(i.path for i in items), *others]):
@@ -460,6 +491,9 @@ def take_back(
         # with everything the app changed goes the file as it was before, byte for byte, unless someone else changed
         # it on or beside the same lines, or something is back as the starter has it: that is in no list, and stays
         whole = original is not None and ws.session.mine(path) == text and all(i in mine for i in there if i.here)
+        if whole and path == ws.root / PROJECT and not every:  # nor is a move of another step, listed or not, of these
+            then, now_ = (list(entries_of(ws, loaded, t)) for t in (original or "", text))
+            whole = moved(then, now_) <= {i.steps[0] for i in mine}
         if made_here:
             as_it_was = whole and _all_since(ws, loaded, path, mine)
         else:
@@ -468,7 +502,7 @@ def take_back(
         if original is not None and as_it_was:
             left = original
         elif path == ws.root / PROJECT:
-            left = as_was(text, _project_without(ws, loaded, plain(text), mine, made_here))
+            left = as_was(text, _project_without(ws, loaded, plain(text), mine, made_here, every))
         else:
             base, now, suffix = bases[path][0], plain(text), path.suffix
             before = plain(original) if original is not None else now
@@ -515,9 +549,12 @@ def _held_only(ws: "Workspace", loaded: "_Loaded", path: Path, bases: dict, stay
     return had == {(i.steps[0], i.of, i.now) for i in stay}
 
 
-def _project_without(ws: "Workspace", loaded: "_Loaded", text: str, items: list[Item], made_here: bool) -> str:
+def _project_without(
+    ws: "Workspace", loaded: "_Loaded", text: str, items: list[Item], made_here: bool, every: bool
+) -> str:
+    """every: with these go all changes, and so does an order of the entries that no change says."""
     own, path = ws._own_changes(loaded), ws.root / PROJECT
-    original = plain(ws.session.original(path) or "")
+    original = _steps_as_block(plain(ws.session.original(path) or ""))  # as an edit writes steps:
     apps = plain(ws.session.mine(path) or "") == text  # nobody else wrote beside the app's lines
     old = entries_of(ws, loaded, original)
     named = dict(zip(old, (load_yaml(original) or {}).get("steps") or {}))
@@ -525,10 +562,20 @@ def _project_without(ws: "Workspace", loaded: "_Loaded", text: str, items: list[
     for sid in dict.fromkeys(i.steps[0] for i in items):
         there = sid in old and (not starter or old[sid] is not None and not ws.lists(loaded, sid))
         was = old[sid] if there else None
-        entry = _dropped(own.get(sid, {}), was, [i.of for i in items if i.steps[0] == sid])
+        keys = [i.of for i in items if i.steps[0] == sid]
+        entry = _dropped(own.get(sid, {}), was, keys)
         name = named[sid] if there and sid not in own else ws._key(loaded, sid)
         put = set_step_change(text, name, TAKE_OUT if there and entry is None and was is None else entry)
         if there and entry == was and apps:  # steps: moves and adds in the order it writes them
-            put = as_it_stood(original, set_step_change(text, name, None), ("steps", name), put)
+            # back to its place among the others, unless it is one of those that kept their order: another has moved then
+            goes = sid not in own or PLACE in keys or "" in keys and sid in moved(list(old), list(own))
+            put = as_it_stood(original, set_step_change(text, name, None) if goes else text, ("steps", name), put)
+        elif there and PLACE in keys and entry is not None:
+            put = where_it_stood(original, put, ("steps", name))
         text = put
+    if every and apps:
+        then, now = (list((load_yaml(t) or {}).get("steps") or {}) for t in (original, text))
+        late = moved(then, now)
+        for name in (n for n in then if n in late):
+            text = where_it_stood(original, text, ("steps", str(name)))
     return text
