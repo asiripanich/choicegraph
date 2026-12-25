@@ -5,9 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## 0.2.0 (unreleased)
 
-Calibration, uncertainty studies, `explain` in plain sentences, and a review of the whole code: bugs put right, faster
-start and lookups, and modules in folders. Models choose as they did in 0.1.0, except where a fix below says otherwise.
-The first run after the update compiles the kernels once more.
+Calibration, uncertainty studies, `explain` in plain sentences, faster roads and transit, and a review of the whole code:
+bugs put right, faster start and lookups, and modules in folders. Models choose as they did in 0.1.0, except where a fix below
+says otherwise. The first run after the update compiles the kernels once more.
 
 ### Studies and scenarios
 
@@ -55,6 +55,24 @@ The first run after the update compiles the kernels once more.
   region. The `volume` of links.parquet now counts vehicles in every class; `volume_to_capacity` still uses `pce:`.
 - `examples/mtc_region/build.py --other-traffic` puts trucks, commercial vehicles, cars from outside the region, ride hail and taxis on
   the roads, and [a new page](docs/bay-area-counts.md) sets the whole Bay Area beside the traffic counts of 2015.
+
+### Roads and transit
+
+- The `aequilibrae` extension finds paths, road equilibria and the riders' lines with code of its own. It no longer calls
+  AequilibraE, so there is nothing more to install (the `aequilibrae` extra is gone) and nothing to compile on a Mac. The tests
+  compare its answers with AequilibraE's.
+- A demand and supply loop is about twice as fast with roads alone, and about six times with transit. For 50,000 households of the Bay
+  Area on 4 cores, a run on the roads takes 199 s, where it took 384 s, and a pass with transit 72 s, where it took about 7 minutes.
+- In a loop, each road assignment starts from the volumes that the last pass ended with, and the first pass, whose trips the
+  second replaces, stops at 10 times `gap:`.
+- `algorithm:` and `cores:` are no longer settings of the `aequilibrae` steps: take them out. The steps use every core that the run may
+  (`--cores`), and the results do not depend on how many.
+- Trips with no open path stop the run and say whose they are and from where to where.
+- Results that change: road times and volumes differ from 0.1.0's by less than `gap:` leaves open. Between zones where several ways by
+  transit feel equally short, riders take one of them, where AequilibraE split them over some or all; how long a trip feels is the
+  same. A zone with stops in reach only on the way out, or only on the way back, has transit skims; they were 0.
+- For steps: `step.keep(value)` keeps something for the step's next pass of a loop, `step.kept()` gives it back, and `step.goes_on` says
+  whether this is the first pass of a loop that may run more.
 
 ### Added
 

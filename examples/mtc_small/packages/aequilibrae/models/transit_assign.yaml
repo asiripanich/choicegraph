@@ -12,5 +12,4 @@ with:
   key_within: 3
   perceived: {walk: 2, wait: 2, transfer: 5}
   buses: assigned      # buses on streets take the times of the last road assignment
-  cores: 4
   scale: 9.7486        # the example's households to every household of the 25 zones (see README.md)

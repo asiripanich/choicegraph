@@ -1,14 +1,11 @@
 """The AequilibraE extension's transit assignment: riders split between lines by how often they run,
 classes ride only their lines, and trips that no line joins are counted, on networks worked out by hand."""
 
-import importlib.util
-import sys
-
 import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.errors import SpecError
+from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.aequilibrae.transit import (
     Graph,
     Riding,
@@ -24,10 +21,18 @@ from choicegraph.extensions.aequilibrae.transit import (
     with_road_times,
 )
 
-needs_aequilibrae = pytest.mark.skipif(
-    sys.platform == "darwin" and importlib.util.find_spec("aequilibrae") is None,
-    reason="AequilibraE has no macOS wheels",
-)
+# plain Python warns where a compiled kernel goes on with inf
+pytestmark = pytest.mark.filterwarnings("ignore:divide by zero:RuntimeWarning")
+
+
+@pytest.fixture(autouse=True)
+def plain_strategies(monkeypatch):
+    """The kernels run as plain Python, which needs no compiling (test_ext_aequilibrae_hyperpaths.py compiles them)."""
+    from choicegraph.extensions.aequilibrae import hyperpaths
+
+    for name in ("_find_labels", "_find_shares", "_find_exits", "_follow", "_load", "_solve"):
+        monkeypatch.setattr(hyperpaths, name, getattr(hyperpaths, name).py_func)
+
 
 # Zone 1 walks a quarter mile to stop 10, zone 2 to stop 20, zone 3 to stop 30. Lines A (every 10 minutes) and
 # B (every 30) both run 10 -> 20 in 15 minutes; C runs 20 -> 30. Zone 4 is a mile from anything.
@@ -72,7 +77,7 @@ def graph(headway_b: float = 30.0) -> Graph:
 
 def assign(demand: dict, headway_b: float = 30.0):
     g = graph(headway_b)
-    done = {name: assign_class(g, m, g.usable(lines), {}, cores=1) for name, (m, lines) in demand.items()}
+    done = {name: assign_class(g, m, g.usable(lines), {}) for name, (m, lines) in demand.items()}
     by_segment: dict = {}
     for name, (riders, _) in done.items():
         mine = by_segment.setdefault(name, {})
@@ -137,8 +142,6 @@ def test_a_graphs_edges_are_the_walks_and_then_each_pieces_in_the_lines_order():
     ]
 
 
-@needs_aequilibrae
-@pytest.mark.slow
 def test_riders_split_between_lines_by_how_often_they_run():
     riders, stranded = assign({"all": (trips(t12=100), ["local", "heavy_rail"])})
     assert riders["all"][("board", 1)] == pytest.approx(75)  # three times as often as B
@@ -149,8 +152,6 @@ def test_riders_split_between_lines_by_how_often_they_run():
     assert riders["all"][("board", 2)] == pytest.approx(50)  # as often: half each
 
 
-@needs_aequilibrae
-@pytest.mark.slow
 def test_a_class_rides_only_its_lines_and_transfers_on_the_way():
     riders, _ = assign({"bus": (trips(t13=40), ["local"]), "rail": (trips(t12=10), ["heavy_rail"])})
     assert riders["bus"][("board", 1)] == pytest.approx(40) and riders["bus"][("board", 2)] == 0
@@ -158,18 +159,54 @@ def test_a_class_rides_only_its_lines_and_transfers_on_the_way():
     assert riders["rail"][("board", 2)] == pytest.approx(10) and riders["rail"][("board", 1)] == 0
 
 
-@needs_aequilibrae
-@pytest.mark.slow
 def test_trips_no_line_joins_are_counted_and_none_walks_the_whole_way():
     riders, stranded = assign({"all": (trips(t14=7, t41=3, t12=5), ["local", "heavy_rail"])})
     assert stranded == {"all": pytest.approx(10)}  # zone 4 has no stop in reach
     assert sum(v for (kind, _), v in riders["all"].items() if kind == "board") == pytest.approx(5)
 
 
+def test_a_class_whose_lines_do_not_run_goes_nowhere():
+    riders, stranded = assign({"ferry": (trips(t12=5), ["ferry"])})
+    assert stranded == {"ferry": 5.0} and not any(riders["ferry"].values())
+    got = skims({"ferry": ["ferry"]})["ferry"]
+    assert not any(got[m].any() for m in MEASURES)
+
+
+def test_a_zone_that_can_only_be_left_or_reached_still_has_its_trips():
+    near = walks(WALKS, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
+    one_way = Walks(tuple(a[:1] for a in near.access), tuple(e[1:] for e in near.egress), near.transfer)  # 1 out, 2 in
+    g = transit_graph(segments(), "AM", one_way, ZONES, wait=0.5)
+    got, _ = transit_skims(g, Riding(), ["total"])
+    assert sorted(zip(*np.nonzero(got["total"]), strict=True)) == [(0, 1), (0, 2)]
+    assert got["total"][0, 1] == pytest.approx(28.75)
+    assert assign_class(g, trips(t12=5, t21=2), g.usable(None), {})[1] == 2
+
+
+def test_of_equally_short_ways_riders_take_one():
+    """A runs 10 -> 20 -> 30 and B 20 -> 30 -> 40: a rider from 10 to 40 may change at 20 or at 30."""
+    seg = pl.DataFrame(
+        [("A", 0, 10, 20, 5.0), ("A", 1, 20, 30, 5.0), ("B", 0, 20, 30, 5.0), ("B", 1, 30, 40, 5.0)],
+        schema=["line", "seq", "from_node", "to_node", "minutes"],
+        orient="row",
+    ).with_columns(
+        pl.Series("segment_id", [1, 2, 3, 4]), type=pl.lit("bus"), board=True, alight=True, headway_AM=pl.lit(10.0)
+    )
+    stops = np.array([10, 20, 30, 40])
+    near = Walks(
+        (np.array([1]), np.array([10]), np.zeros(1)),
+        (np.array([40]), np.array([2]), np.zeros(1)),
+        (stops, stops, np.zeros(4)),
+    )
+    g = transit_graph(seg, "AM", near, np.array([1, 2]), wait=0.5)
+    riders, _ = assign_class(g, np.array([[0.0, 8.0], [0.0, 0.0]]), g.usable(None), {})
+    again = g.edges.with_columns(pl.Series("riders", riders)).filter(kind="board again")
+    assert again["riders"].to_list() == [0, 0, 0, 8]  # to B at 30, the last stop of A where the change is as good
+
+
 @pytest.mark.parametrize(
     "changes, error",
     [
-        ({"cores": None}, r"needs \['cores'\]"),
+        ({"walk": None}, r"needs \['walk'\]"),
         ({"speed": 3}, r"unknown keys \['speed'\]"),
         ({"periods": {"AM": 3}}, "periods: lists the periods"),
         ({"walk": {"speed": 3, "access": 0.5}}, "walk: is"),
@@ -187,7 +224,6 @@ def test_bad_settings_are_refused(changes, error):
         "periods": ["AM"],
         "classes": {"bus": {"modes": ["WALK_LOC"], "lines": ["local"]}},
         "walk": {"speed": 3, "access": 0.75, "transfer": 0.75},
-        "cores": 1,
     }
     left_out = {"wait": 0.5, "ride_share": 0, "key_within": 0, "scale": 1}
     assert check("p.transit_assign", good) == good | left_out
@@ -207,11 +243,9 @@ def skims(classes: dict, seg: pl.DataFrame | None = None, **more) -> dict:
     given = {k: v if isinstance(v, dict) else {"lines": v} for k, v in classes.items()}
     given = {k: {**c, "skims": {m: f"{k} {m}" for m in MEASURES}} for k, c in given.items()}
     settings = check_skims("p.assign", {"classes": given, "walk": walk, **more})
-    return dict(skim_transit(segments() if seg is None else seg, "AM", near, ZONES, settings, cores=2))
+    return dict(skim_transit(segments() if seg is None else seg, "AM", near, ZONES, settings))
 
 
-@needs_aequilibrae
-@pytest.mark.slow
 def test_skims_add_up_the_walks_waits_and_rides_a_rider_expects():
     got = skims({"all": ["local", "heavy_rail"], "bus": ["local"]})["all"]
     one_two = {m: got[m][0, 1] for m in MEASURES}
@@ -238,8 +272,6 @@ def test_skims_add_up_the_walks_waits_and_rides_a_rider_expects():
     assert got["total"][0, 0] == 0 and got["total"][0, 3] == 0 and got["total"][3, 0] == 0  # within, and no stop
 
 
-@needs_aequilibrae
-@pytest.mark.slow
 def test_time_on_a_line_type_counts_where_enough_riders_take_it():
     got = skims({"all": ["local", "heavy_rail"]}, ride_share=0.5)["all"]  # a quarter of riders take B
     assert got["in_vehicle on heavy_rail"][0, 1] == 0 and got["in_vehicle"][0, 1] == pytest.approx(15)
@@ -247,16 +279,26 @@ def test_time_on_a_line_type_counts_where_enough_riders_take_it():
     assert got["in_vehicle on heavy_rail"][0, 1] == pytest.approx(3.75)
 
 
-@needs_aequilibrae
-@pytest.mark.slow
+@pytest.mark.parametrize("headway", [9.0, 11.0])
+def test_just_enough_riders_are_enough(headway):
+    """Two of five buses alike are heavy rail, which 40% of the riders take; as numbers their shares may add up to a hair less."""
+    five = pl.concat([segments()[:1]] * 5).with_columns(
+        segment_id=pl.Series([1, 2, 3, 4, 5]),
+        line=pl.Series(["A", "B", "C", "D", "E"]),
+        type=pl.Series(["local", "heavy_rail", "local", "heavy_rail", "local"]),
+        headway_AM=pl.lit(headway),
+    )
+    c = {"lines": ["local", "heavy_rail"], "key": ["heavy_rail"]}
+    got = skims({"rail": c}, five, ride_share=0.4, key_within=100)["rail"]
+    assert got["in_vehicle on heavy_rail"][0, 1] == pytest.approx(0.4 * 15)  # not 0, and not the heavy rail alone
+
+
 def test_a_class_skims_only_its_lines():
     got = skims({"bus": ["local"]})["bus"]
     assert got["first_wait"][0, 1] == pytest.approx(5)  # A alone: half of 10 minutes
     assert got["in_vehicle on heavy_rail"][0, 1] == 0 and got["total"][0, 1] == pytest.approx(30)
 
 
-@needs_aequilibrae
-@pytest.mark.slow
 def test_riders_pick_routes_by_perceived_minutes_and_skims_keep_the_real_ones():
     # a minute on a local bus feels like 3: B alone (15 wait + 15 ride) beats taking the first to come
     got = skims({"all": ["local", "heavy_rail"]}, perceived={"ride": {"local": 3}})["all"]
@@ -282,8 +324,6 @@ def test_perceived_minutes_weigh_walks_waits_rides_and_later_boardings():
     assert with_perceived(edges, {})["cost"].to_list() == edges["minutes"].to_list()
 
 
-@needs_aequilibrae
-@pytest.mark.slow
 def test_a_class_takes_its_key_lines_alone_where_they_come_close():
     # a quarter of riders take B (heavy rail): under ride_share 0.5 the best strategy has no rail time; B
     # alone (a 15-minute wait for it) feels 11.25 minutes longer than taking the first to come
@@ -302,6 +342,26 @@ def test_a_class_takes_its_key_lines_alone_where_they_come_close():
     how = Riding(["local", "heavy_rail"], key=["heavy_rail"], ride_share=0.5, key_within=12.0)
     use = transit_skims(graph(), how, [])[1]
     assert use[0, 1] and use.sum() == 1  # only 1 -> 2 (the lines run one way): the riders transit_assign puts on B
+
+
+@pytest.mark.parametrize(
+    "column, value, error",
+    [
+        ("minutes", None, "1 pieces have no minutes, or not 0 or more, such as line B, seq 1 .AM."),
+        ("minutes", -1.0, "have no minutes, or not 0 or more"),
+        ("minutes", float("inf"), "have no minutes, or not 0 or more"),
+        ("headway_AM", float("nan"), "have a headway_AM that is not a number of minutes"),
+        ("from_node", 10, "end at a node that the line's next piece does not start from, such as line B, seq 0"),
+    ],
+)
+def test_pieces_that_nothing_can_run_are_refused(column, value, error):
+    one_line = segments().with_columns(line=pl.lit("B"), seq=pl.Series([0, 2, 1]), from_node=pl.Series([10, 10, 20]))
+    one_line = one_line.with_columns(to_node=pl.Series([20, 30, 30]))
+    here = pl.col("seq") == 1
+    changed = pl.when(here).then(pl.lit(value, one_line.schema[column])).otherwise(pl.col(column)).alias(column)
+    near = walks(WALKS, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
+    with pytest.raises(DataError, match=error):
+        transit_graph(one_line.filter(pl.col("seq") < 2).with_columns(changed), "AM", near, ZONES, wait=0.5)
 
 
 def test_buses_on_roads_take_the_roads_times_plus_their_delay():

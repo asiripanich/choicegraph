@@ -17,7 +17,7 @@ run side by side on one machine when they fit in memory. The whole region with t
 - **Compiled kernels.** The MTC starter's larger models compute their utilities in 29 Numba kernels, and NumPy
   computes the rest, such as accessibility. `choicegraph compile --list` says which, and `choicegraph compile`
   builds them ahead of a run.
-- **Demand and supply loop.** [AequilibraE road assignment](extensions/aequilibrae.md), shown on the
+- **Demand and supply loop.** [Road assignment](extensions/aequilibrae.md), shown on the
   [MTC example](mtc-loop.md), a 50,000-household sample of the whole Bay Area. Walk to transit skims come from
   the lines each pass (buses on the congested roads), and transit riders are assigned to the lines after the
   loop. Fares and drive to transit skims stay the input ones.

@@ -10,7 +10,7 @@ docs/mtc_loop_output/ and made again with this script when the example changes.
 It runs the project, lints it, explains its choices, and draws the charts and network.svg: the roads'
 PM flows in the last pass, and how much each link's time moved from one pass to the next. The assignment
 overwrites its outputs/aequilibrae/links.parquet every pass, so the run is watched and each version copied as it
-appears. It also writes run-facts.txt: the run's time, passes and peak memory as the run counted them.
+appears.
 """
 
 import os

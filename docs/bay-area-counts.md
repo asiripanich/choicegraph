@@ -58,7 +58,7 @@ trips, where MTC's target is 2.8%) and by taxi and ride hail (6.5%, where it is 
 
 ## Run it yourself
 
-You need a clone of the repository (`uv sync --extra aequilibrae`), about 10 GB of disk and 16 GB of memory. The first command
+You need a clone of the repository (`uv sync`), about 10 GB of disk and 16 GB of memory. The first command
 downloads 1.0 GB. `WORK` is a folder of your choosing.
 
 ```console

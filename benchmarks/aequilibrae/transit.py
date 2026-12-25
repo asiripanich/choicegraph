@@ -1,4 +1,4 @@
-"""MTC's 2015 transit network (Travel Model One) as the tables of the AequilibraE extension's transit steps.
+"""MTC's 2015 transit network (Travel Model One) as the tables of the aequilibrae extension's transit steps.
 
     python benchmarks/aequilibrae/transit.py CACHE_DIR OUT_DIR
 

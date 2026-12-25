@@ -197,6 +197,15 @@ def plain_utilities(monkeypatch):
 
 
 @pytest.fixture
+def plain_paths(monkeypatch):
+    """The kernels of the least-cost paths on roads run as plain Python, which needs no compiling."""
+    from choicegraph.extensions.aequilibrae import paths
+
+    for name in ("_weigh", "_mark", "_search", "_load", "_unpack", "_sum_arcs", "_skim"):
+        monkeypatch.setattr(paths, name, getattr(paths, name).py_func)
+
+
+@pytest.fixture
 def nan_is_compared(monkeypatch):
     """A blank (NaN) utility does not stop a bind, for tests that compare engines on such values too."""
     from choicegraph import no_alternative

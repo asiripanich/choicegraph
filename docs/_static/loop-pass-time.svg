@@ -1,0 +1,17 @@
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 172" role="img" aria-label="One pass of the loop: before 426 s, of which models 35 s, roads 58 s, transit 333 s; now 72 s, of which models 43 s, roads 9 s, transit 20 s">
+<text class="cg-title" x="0" y="16">One pass of the loop, 50,000 households and transit</text>
+<rect class="cg-f1" x="0" y="28" width="12" height="12"/><text class="cg-tick" x="18" y="38">models</text>
+<rect class="cg-f2" x="88" y="28" width="12" height="12"/><text class="cg-tick" x="106" y="38">roads</text>
+<rect class="cg-f3" x="168" y="28" width="12" height="12"/><text class="cg-tick" x="186" y="38">transit</text>
+<text class="cg-label" x="60" y="78" text-anchor="end">before</text>
+<rect class="cg-f1" x="70.0" y="60" width="41.2" height="26"><title>models: 35 s</title></rect>
+<rect class="cg-f2" x="112.7" y="60" width="69.3" height="26"><title>roads: 58 s</title></rect>
+<rect class="cg-f3" x="183.5" y="60" width="405.0" height="26"><title>transit: 333 s</title></rect>
+<text class="cg-value" x="598.0" y="78">426 s</text>
+<text class="cg-label" x="60" y="124" text-anchor="end">now</text>
+<rect class="cg-f1" x="70.0" y="106" width="51.0" height="26"><title>models: 43 s</title></rect>
+<rect class="cg-f2" x="122.5" y="106" width="9.5" height="26"><title>roads: 9 s</title></rect>
+<rect class="cg-f3" x="133.5" y="106" width="22.9" height="26"><title>transit: 20 s</title></rect>
+<text class="cg-value" x="165.9" y="124">72 s</text>
+<text class="cg-tick" x="0" y="164">Bay Area, 1,454 zones, five periods, 4 cores, 25 December 2026</text>
+</svg>

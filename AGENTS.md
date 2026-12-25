@@ -9,7 +9,7 @@ are stale) and edit the rest by hand.
 
 <!-- BEGIN GENERATED: commands -->
 ```
-uv sync                                                            # setup: environment from uv.lock, Python >=3.11; add --extra (aequilibrae) or --group (docs)
+uv sync                                                            # setup: environment from uv.lock, Python >=3.11; add --group (docs)
 uv run pytest                                                      # quick suite on every core; run this while developing (tiers in tests/conftest.py)
 uv run pytest -n 0                                                 # the same in one process, for pdb or a single test
 uv run pytest --runslow                                            # also run tests marked slow (Numba compilation, large examples)
@@ -62,14 +62,6 @@ ignoring it.
 Run `uv run pre-commit install` once per clone. Its hook runs `ruff check --fix` and
 `ruff format` on the files you stage (`.pre-commit-config.yaml`, the same ruff version as
 the dev group). It is a fast local check only; CI's `ruff check .` and `ruff format --check .` stay the gate.
-
-AequilibraE on a Mac compiles from source (under a minute): `brew install libomp`, then `uv sync --extra aequilibrae`.
-No llvm, `CC` or `CXX`. A sandboxed agent (error: `Unknown linker(s)`, or `~/.cache/uv` not writable) needs:
-
-```
-export UV_CACHE_DIR="$TMPDIR/uv-cache"    # keep it set for later uv commands
-AR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin/ar" uv sync --extra aequilibrae
-```
 
 Agent skills (`choicegraph/skills/<name>/SKILL.md`, in the wheel) are for the agents of people who use choicegraph, not for working on this repo. `reference/` holds
 the docs pages they read, copied as plain Markdown, and the help of every command: never edit it, change `docs/` or the parser and run `python scripts/update_skills.py`
@@ -136,14 +128,14 @@ choicegraph/extensions/activitysim/importer/         # `choicegraph import activ
 choicegraph/extensions/activitysim/projects/mtc/     # starter project on prototype_mtc data: a demo and parity check
 choicegraph/extensions/activitysim/projects/mwcog/   # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
 choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)
-choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
+choicegraph/extensions/aequilibrae/                  # road and transit assignment inside a demand and supply loop
 choicegraph/kernels/                                 # Compiled kernels: the plan of a spec, the Numba source written from it, and the cache folder of what was compiled.
 choicegraph/machine/                                 # The machine a run is on: its cores, memory and open files, new processes, locks on files and Ctrl-C.
 choicegraph/skills/                                  # agent skills that ship in the package (SKILL.md by hand, reference/ by scripts/update_skills.py)
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
 examples/                                            # the example projects: mtc_region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc_small is its 25-zone base, which it extends
 examples/mtc_region/                                 # mtc_small for all 1,454 zones, the docs' MTC loop example: build.py downloads the data and makes the project, with a household count and a loop pass limit (docs/mtc-loop.md)
-examples/mtc_small/                                  # prototype_mtc's 5,000 households with an AequilibraE road assignment loop: the small version, and the project mtc_region extends (needs data and a download)
+examples/mtc_small/                                  # prototype_mtc's 5,000 households with a road assignment loop: the small version, and the project mtc_region extends (needs data and a download)
 examples/own_code/                                   # the MTC starter with a project Python step (cars_per_worker), summaries and the pip extension cg_av (kind av.target_share, AV ownership); its README has the commands (needs data)
 scripts/                                             # repository tooling, such as update_agents_md.py
 tests/                                               # pytest suite; tiers and markers in tests/conftest.py; data/ and toy_data.py hold what tests read
@@ -299,7 +291,7 @@ pass is a shared phase (`phase_work.SharedPass`, loop steps up to the last meeti
 once-step, and a child for the once-steps (`phase_work.OncePass`: adds the blocks' `sums/` shares, Msa average, `supply.assign`, returns the skim
 version records). `LoopState.row` (`core/steps/loop.py`) decides whether the demand has settled. Carried between passes: skim versions
 (`SkimCatalog.set_versions`, children never delete them), averaged matrices, the shared phase's shadow prices (`iteration_before` raises in a
-block), skipped households. After the last pass the steps after the loop run in blocks again and `combine.finish(looped=)` writes `log.loops`,
+block), what steps keep (`step.keep`: the once-a-pass steps' only), skipped households. After the last pass the steps after the loop run in blocks again and `combine.finish(looped=)` writes `log.loops`,
 demand, the merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` (the run in blocks equals the run of one
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
 

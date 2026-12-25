@@ -1,4 +1,4 @@
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 200" role="img" aria-label="One pass of the MTC loop: the MTC models run on the skims and make the day's trips; od_matrices.road_trips sums the drivers' trips into a matrix for each class and period; the assign step has AequilibraE load them onto the roads; the congested times become new skims, which the models read in the next pass.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 200" role="img" aria-label="One pass of the MTC loop: the MTC models run on the skims and make the day's trips; od_matrices.road_trips sums the drivers' trips into a matrix for each class and period; the assign step loads them onto the roads; the congested times become new skims, which the models read in the next pass.">
   <defs><marker id="cg-mtchead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 
   <rect class="cg-cmd" x="10" y="20" width="170" height="70" rx="10"/>
@@ -12,7 +12,7 @@
   <text class="cg-sub" x="325" y="80" text-anchor="middle">road_trips, by period</text>
 
   <rect class="cg-cmd" x="470" y="20" width="170" height="70" rx="10"/>
-  <text class="cg-name" x="555" y="46" text-anchor="middle">3  AequilibraE</text>
+  <text class="cg-name" x="555" y="46" text-anchor="middle">3  Road assignment</text>
   <text class="cg-mono" x="555" y="64" text-anchor="middle">aequilibrae.assign</text>
   <text class="cg-sub" x="555" y="80" text-anchor="middle">5 periods, to a gap of 1e-4</text>
 

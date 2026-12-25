@@ -1,11 +1,9 @@
 """The AequilibraE extension: roads loaded to an equilibrium worked out by hand, and a
-demand and supply loop around them. AequilibraE has no macOS wheels, so on a Mac the
-assignment tests run in scripts/container_checks.sh."""
+demand and supply loop around them. test_ext_aequilibrae_equilibrium.py has more roads, and AequilibraE's own answers."""
 
-import importlib.util
 import re
-import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
@@ -14,28 +12,16 @@ import pytest
 import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.steps.steps import ShippedStep
+from choicegraph.core.tables.matrices import Cells
 from choicegraph.errors import DataError, SpecError
-from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, _refuse_stranded, check, equilibrium, skim
+from choicegraph.extend import OdMatrices, StepContext
+from choicegraph.extensions.aequilibrae import roads as roads_module
+from choicegraph.extensions.aequilibrae.equilibrium import Loaded
+from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, _Last, _Links, check, equilibrium, skim
 from choicegraph.skimstore import SkimStoreWriter
 from citydata import copy_city
 
-# skipped on a Mac only: on Linux a missing AequilibraE must fail, not skip
-needs_aequilibrae = pytest.mark.skipif(
-    sys.platform == "darwin" and importlib.util.find_spec("aequilibrae") is None,
-    reason="AequilibraE has no macOS wheels",
-)
-RUN = {"algorithm": "bfw", "gap": 1e-6, "max_iterations": 500, "cores": 1}
-
-
-def forced_step(done, trips: float) -> float:
-    """Vehicles AequilibraE may move after these small networks reach an exact equilibrium.
-
-    With linear times, BFW lands on the exact equilibrium at its second iteration. Its third
-    then finds no step that improves on it and, unless rounding makes that zero improvement
-    look negative, takes a forced step of 1 / (100 x iterations) of the way to loading every
-    trip on one path. It measures the gap at the times before that step, so the gap still
-    reads 0. Whether the step happens differs by platform (752.5 or 750 cars, say)."""
-    return trips / (100 * done.iterations)
+RUN = {"gap": 1e-6, "max_iterations": 500}
 
 
 # ------------------------------------------------------------------ two routes, by hand
@@ -60,57 +46,49 @@ def cars(trips: float, name="car", cost=None, closed=None, pce=1.0) -> RoadClass
     return RoadClass(name, np.array([[0.0, 0.0], [trips, 0.0]]), cost, closed, pce)
 
 
-@needs_aequilibrae
-@pytest.mark.slow
-def test_two_routes_share_the_traffic_until_they_take_the_same_time():
+def test_two_routes_share_the_traffic_until_they_take_the_same_time(plain_paths):
     # 10 + x / 100 = 15 + (1500 - x) / 100, so x = 1000 by node 3 and 500 by node 4: 20 minutes
     r, c = roads(), cars(1500)
     done = equilibrium(r, [c], **RUN)
-    slack = forced_step(done, 1500)
-    assert done.volumes["car"] == pytest.approx([1000, 1000, 1500, 500, 500, 0], abs=slack)
+    assert done.volumes["car"] == pytest.approx([1000, 1000, 1500, 500, 500, 0])
     assert done.gap <= 1e-6
     assert done.time == pytest.approx(r.time * (1 + r.alpha * done.volumes["car"] / r.capacity))
     length = np.array([0.1, 3, 0.1, 0.1, 2, 7])
-    out = skim(r, c, done.time, {"time": done.time, "length": length, "cost": length}, cores=1)
-    assert out["time"][1, 0] == pytest.approx(20, abs=slack / 100)  # a minute per 100 vehicles
+    out = skim(r, c, done.time, {"time": done.time, "length": length, "cost": length})
+    assert out["time"][1, 0] == pytest.approx(20)
     assert (out["cost"] == out["length"]).all()  # a column of links may have any name
     assert out["time"][0, 1] == 4 and out["length"][0, 1] == 7
     assert out["time"][0, 0] == 2  # within a zone: half the time to the nearest other one
 
 
-@needs_aequilibrae
-@pytest.mark.slow
-def test_costs_closed_links_and_pce_by_class():
+def test_costs_closed_links_and_pce_by_class(plain_paths):
     # a toll worth 5 minutes on node 3's road: 15 + x / 100 = 15 + (1500 - x) / 100
     toll = [0, 5, 0, 0, 0, 0]
     done = equilibrium(roads(), [cars(1500, cost=toll)], **RUN)
-    assert done.volumes["car"][1] == pytest.approx(750, abs=forced_step(done, 1500))
+    assert done.volumes["car"][1] == pytest.approx(750)
     # trucks can't use node 3's road, and each takes the room of two cars:
     # 10 + x / 100 = 15 + (1000 - x + 2 x 250) / 100, so x = 1000 and every car goes by node 3
     closed = [0, 1, 0, 0, 0, 0]
     trucks = cars(250, "truck", closed=closed, pce=2.0)
     done = equilibrium(roads(), [cars(1000), trucks], **RUN)
-    slack = forced_step(done, 1000)
-    assert done.volumes["car"][[1, 4]] == pytest.approx([1000, 0], abs=slack)
-    assert done.volumes["truck"][[1, 4]] == pytest.approx([0, 250], abs=0.01)
-    out = skim(roads(), trucks, done.time, {"time": done.time}, cores=1)
-    assert out["time"][1, 0] == pytest.approx(20, abs=slack / 100)  # the time alone, without the closing cost
+    assert done.volumes["car"][[1, 4]] == pytest.approx([1000, 0], abs=1e-3)
+    assert done.volumes["truck"][[1, 4]] == pytest.approx([0, 250])
+    out = skim(roads(), trucks, done.time, {"time": done.time})
+    assert out["time"][1, 0] == pytest.approx(20)  # the time alone, without the closing cost
 
 
-@needs_aequilibrae
-@pytest.mark.slow
-def test_no_trips_and_no_way_through():
+def test_no_trips_and_no_way_through(plain_paths):
     done = equilibrium(roads(), [cars(0)], **RUN)
     assert done.time.tolist() == roads().time.tolist() and done.volumes["car"].sum() == 0
     # a class with no trips is left out of the assignment and loads nothing
     done = equilibrium(roads(), [cars(1500), cars(0, "truck", closed=[0, 1, 0, 0, 0, 0])], **RUN)
-    assert done.volumes["car"][1] == pytest.approx(1000, abs=forced_step(done, 1500))
+    assert done.volumes["car"][1] == pytest.approx(1000)
     assert done.volumes["truck"].tolist() == [0.0] * len(LINKS)
     with pytest.raises(DataError, match=r"class car: no open path for 1 zone pairs, such as \[\(10, 20\)\]"):
         closed = cars(0, closed=[0, 0, 1, 0, 0, 0])
-        skim(roads(), closed, roads().time, {"time": roads().time}, cores=1)
+        skim(roads(), closed, roads().time, {"time": roads().time})
     jammed = roads().time * 1e6  # a jam is not a closed road
-    assert skim(roads(), cars(0), jammed, {"time": jammed}, cores=1)["time"][1, 0] == pytest.approx(1e7)
+    assert skim(roads(), cars(0), jammed, {"time": jammed})["time"][1, 0] == pytest.approx(1e7)
 
 
 # ------------------------------------------------------------------ the settings
@@ -122,10 +100,8 @@ WITH = """
             bpr: {alpha: 0.5, beta: 4}
             classes:
               car: {cost: "toll_{period}", skims: {time: car_time}}
-            algorithm: bfw
             gap: 1e-5
             max_iterations: 200
-            cores: 1
 """
 
 
@@ -148,8 +124,8 @@ def settings(**changes) -> dict:
         ({"classes": {"car": {}}}, "class car needs skims:"),
         ({"classes": {"car": {"toll": 1, "skims": {"time": "T"}}}}, r"unknown keys \['toll'\]"),
         ({"classes": {"a": {"skims": {"time": "T"}}, "b": {"skims": {"time": "T"}}}}, r"two classes write the skims"),
+        ({"classes": {"car": {"pce": 0, "skims": {"time": "T"}}}}, "class car: pce: is how many cars"),
         ({"classes": {"truck": {"skims": {"time": "T"}, "trips": []}}}, "class truck: trips: names a matrix"),
-        ({"classes": {f"c{i}": {"skims": {"time": f"T{i}"}} for i in range(53)}}, "takes 52 at most"),
     ],
 )
 def test_bad_settings_are_refused(changes, error):
@@ -242,16 +218,24 @@ def build(world, **options):
     return proj
 
 
-@needs_aequilibrae
 @pytest.mark.slow
-def test_a_loop_with_road_assignment_settles(tmp_path):
+def test_a_loop_with_road_assignment_settles(tmp_path, monkeypatch):
     proj = project(tmp_path, capacity=10.0)
     assert not describe(proj).problems
+    starts, found = [], []
+
+    def spy(*args, start=None, **more):
+        starts.append(start)
+        found.append(equilibrium(*args, start=start, **more))
+        return found[-1]
+
+    monkeypatch.setattr(roads_module, "equilibrium", spy)
     cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 300})
     cg.simulate()
     loops = cg.log.loops
     assert loops["converged"][-1] and loops.height > 2
-    assert loops["gap"].max() <= 1e-5 and loops["vehicle_hours"].min() > 0
+    assert loops["gap"][0] <= 1e-4 and loops["gap"][1:].max() <= 1e-5  # the first pass may stop at 10 times gap:
+    assert loops["vehicle_hours"].min() > 0
     links = pl.read_parquet(tmp_path / "run" / "outputs" / "aequilibrae" / "links.parquet")
     assert 999_999 not in links["from_node"].to_list() + links["to_node"].to_list()
     assert (links["distance"] == 0.5).all()  # links: distance:, for choicegraph compare's vehicle distance
@@ -262,15 +246,57 @@ def test_a_loop_with_road_assignment_settles(tmp_path):
     zones = cg.world.skim_catalog.base().zone_ids.tolist()
     demand = cg.log.demand.filter(pl.col("origin") != pl.col("destination"))["trips"].sum()
     assert links.filter(pl.col("from_node").is_in(zones))["volume"].sum() == pytest.approx(demand, rel=1e-6)
+    # each pass started from the volumes of the one before
+    n = len(found) // loops.height  # periods
+    assert starts[:n] == [None] * n and all(s.loaded is f for s, f in zip(starts[n:], found, strict=False))
+    # and it ends where a pass that starts from empty roads does
+    monkeypatch.setattr(StepContext, "kept", lambda step: None)
+    cg = choicegraph.open(proj, run_dir=tmp_path / "fresh", options={"households": 300})
+    cg.simulate()
+    fresh = pl.read_parquet(tmp_path / "fresh" / "outputs" / "aequilibrae" / "links.parquet")
+    assert cg.log.loops["demand_change"].to_list() == pytest.approx(loops["demand_change"].to_list(), abs=1e-3)
+    assert links["time"].to_numpy() == pytest.approx(fresh["time"].to_numpy(), rel=1e-3)
 
 
-@needs_aequilibrae
+@pytest.mark.slow
+def test_an_assignment_that_stops_early_says_so(tmp_path):
+    proj = project(tmp_path, capacity=1.0, loop=LOOP.replace("max_iterations: 200", "max_iterations: 3"))
+    cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 300})
+    with pytest.warns(
+        UserWarning, match="assign: AM: the assignment stopped after 3 iterations at a gap of .*, above 1.0e-05"
+    ):
+        cg.simulate()
+
+
+def test_a_pass_on_other_roads_or_with_other_trips_from_a_file_starts_afresh():
+    links = pl.DataFrame({"link_id": [1, 2], "closed": [False, False]})
+    demand = OdMatrices("demand", ZONES, {("car", "AM"): Cells(np.array([1, 2]), np.array([3.0, 1.0]))})
+    file = {"OUTSIDE": np.array([[0.0, 5.0], [0.0, 0.0]])}
+    whole = SimpleNamespace(has=lambda name, period: period == "AM", matrix=lambda name, period: file[name])
+    step = SimpleNamespace(skims=SimpleNamespace(whole=whole))
+    opts = {"scale": 2.0, "classes": {"car": {"trips": ["OUTSIDE"]}, "truck": {"trips": []}}}
+
+    def a_pass(table):
+        now = _Links(table, opts, "assign")
+        return now, {c.name: c.demand.tolist() for c in now.classes(step, "AM", demand, 2)}
+
+    then, trips = a_pass(links)
+    assert trips == {"car": [[0, 11], [2, 0]], "truck": [[0, 0], [0, 0]]}  # scale: is not for the file's
+    last = _Last(links, then.given, demand, {"AM": Loaded(np.ones(2))})
+    start = last.start(step, "AM", a_pass(links.clone())[0])
+    assert start is not None and start.loaded is last.loaded["AM"]
+    assert {name: start.demand(name).tolist() for name in trips} == trips
+    assert last.start(step, "AM", a_pass(links.with_columns(closed=pl.Series([False, True])))[0]) is None
+    file["OUTSIDE"] = np.array([[0.0, 4.0], [1.0, 0.0]])  # as a truck model in the loop would write them
+    assert last.start(step, "AM", a_pass(links)[0]) is None
+
+
 @pytest.mark.slow
 def test_trips_from_a_file_join_the_traffic(tmp_path):
     """Trucks of a file of their own, laid over the skims, and cars from outside added to the run's: neither is
     scaled, and a class with no skims writes none."""
     with_trips = LOOP.replace("skims: {time: car_time}}", "skims: {time: car_time}, trips: OUTSIDE}\n" + TRUCK).replace(
-        "cores: 1", "cores: 1\n            scale: 2"
+        "max_iterations: 200", "max_iterations: 200\n            scale: 2"
     )
     proj = project(tmp_path, capacity=10.0, loop=with_trips)
     base = choicegraph.open(proj, options={"households": 1}).world.current_skims()
@@ -302,23 +328,16 @@ def test_trips_from_a_file_join_the_traffic(tmp_path):
     assert np.allclose(links["volume_to_capacity"], room)
 
 
-@needs_aequilibrae
 @pytest.mark.slow
-def test_a_class_with_no_skims_writes_no_version_and_refuses_trips_with_no_way_through(tmp_path):
+def test_a_class_with_no_skims_writes_no_version(tmp_path):
     proj = project(tmp_path, capacity=1e6, loop=LOOP.replace("skims: {time: car_time}", "trips: car_time"))
     text = (proj / "project.yaml").read_text().replace("demand_change: 0.05", "demand_change: 1")
     (proj / "project.yaml").write_text(text)
     cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 50})
     cg.simulate()
     assert cg.world.skim_catalog.record()["version"] is None  # an empty one would hide the times of the step before it
-    closed = [0, 0, 1, 0, 0, 0]
-    _refuse_stranded(roads(), cars(5), roads().time, 1)
-    _refuse_stranded(roads(), cars(0, closed=closed), roads().time, 1)
-    with pytest.raises(DataError, match=r"class car: 5 trips have no open path, such as between \[\(10, 20\)\]"):
-        _refuse_stranded(roads(), cars(5, closed=closed), roads().time, 1)
 
 
-@needs_aequilibrae
 @pytest.mark.slow
 def test_a_class_the_matrices_do_not_have_is_refused(tmp_path):
     proj = project(tmp_path, capacity=15.0, loop=LOOP.replace("              car: {cost", "              cars: {cost"))

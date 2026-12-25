@@ -1,6 +1,6 @@
-$ head -5 WORK/project/runs/base/steps.csv
+$ head -5 WORK/run/steps.csv
 package,step,name,loop,iteration,ended,seconds,rows,chunks,engine,kernel_pairs,numpy_pairs,kernel_note,all_at_once,memory_gb,memory_with_files_gb,peak_gb
-activitysim,1,accessibility_peak,,,2026-12-22T00:26:14.166,0.864,,4,numpy,0,8468096,,,0.205,0.366,0.205
-activitysim,2,accessibility_offpeak,,,2026-12-22T00:26:15.284,1.117,,4,numpy,0,12702144,,,0.188,0.382,0.513
-activitysim,3,school_location,,,2026-12-22T00:26:18.781,3.496,37187,2,kernel,19358916,152122,school_location: given logsum.tour_mode_choice,,0.428,1.428,0.513
-activitysim,4,workplace_location,,,2026-12-22T00:26:22.582,3.8,69795,2,kernel,24907465,132467,workplace_location: given logsum.tour_mode_choice,,0.473,1.865,0.544
+aequilibrae,1,free_flow,,,2026-12-25T12:20:00.321,3.827,,,,,,,,0.307,0.44,0.307
+activitysim,1,accessibility_peak,demand_supply,1,2026-12-25T12:20:00.978,0.656,,4,numpy,0,8468096,,,0.307,0.505,0.525
+activitysim,2,accessibility_offpeak,demand_supply,1,2026-12-25T12:20:01.846,0.868,,4,numpy,0,12702144,,,0.302,0.537,0.525
+activitysim,3,school_location,demand_supply,1,2026-12-25T12:20:03.145,1.298,37187,2,kernel,10833073,1230336,school_location: given logsum.tour_mode_choice,,0.468,1.473,0.525

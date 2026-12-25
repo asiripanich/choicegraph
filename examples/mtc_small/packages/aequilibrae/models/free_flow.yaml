@@ -4,10 +4,8 @@ with:
   links: {time: free_flow_time, capacity: capacity, distance: distance}
   bpr: {alpha: alpha, beta: 6}
   classes: classes.yaml#classes
-  algorithm: bfw
   gap: 1.0e-4
   max_iterations: 500
-  cores: 4
   # and the walk to transit skims, on these roads: a bus on a street takes a car's time plus MTC's delay
   transit:
     classes: classes.yaml#transit

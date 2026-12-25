@@ -1,4 +1,4 @@
-"""MTC's 2015 road network (Travel Model One) as a links table for the AequilibraE extension.
+"""MTC's 2015 road network (Travel Model One) as a links table for the aequilibrae extension.
 
     python benchmarks/aequilibrae/network.py CACHE_DIR links.parquet
 
@@ -124,7 +124,7 @@ def links_table(raw: pl.DataFrame) -> pl.DataFrame:
         # connectors don't congest: alpha is 0 and the capacity is only a number above 0
         "capacity": pl.when(connector).then(1e6).otherwise(pl.col("CAP") * pl.col("LANES")),
         # MTC's freeway curve, 1 + 0.2 (v / 0.75 c)^6, on every road that congests. MTC uses
-        # Akcelik's on other roads; AequilibraE takes one kind of curve at a time.
+        # Akcelik's on other roads; the road assignment knows one kind of curve.
         "alpha": pl.when(connector | fixed).then(0.0).otherwise(0.2 / 0.75**6),
     }
     for period in PERIODS:
