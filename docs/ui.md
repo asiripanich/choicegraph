@@ -210,7 +210,7 @@ move past the starter's place, where it needs no line, has them again on its nex
 
 ## Running
 
-![the Run screen while accessibility runs: steps done and running, and what the run prints](ui-run.png)
+![the Run screen while non_mandatory_tour_frequency runs: steps done and running, and what the run prints](ui-run.png)
 
 The **Run** tab starts `choicegraph run` with a name, and a flow, scenario, memory budget and number of workers
 when you give them. It shows the command it runs, the same as you would type. A run saves to `runs/NAME` like any
@@ -237,7 +237,7 @@ A [study](studies.md) made by `choicegraph study` is listed too; read it with th
 
 ### A calibration
 
-![the Run screen while a calibration goes on: the steps of pass 1 done, workplace_location of pass 2 running, and what the calibration prints](ui-calibrate.png)
+![the Run screen while a calibration goes on: the steps of pass 1 done, mandatory_tour_scheduling_work of pass 2 running, and what the calibration prints](ui-calibrate.png)
 
 Start a [calibration](calibration.md) from the command line; the app does not start one. The Run screen follows it as it
 follows any run, with each step's pass beside its name, and **Stop** puts the last result back. A finished calibration

@@ -10,7 +10,7 @@ import pytest
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core.saved import runs
+from choicegraph.core.saved import runs, study_runs
 from citydata import dies_after
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
@@ -425,3 +425,18 @@ def test_the_size_of_a_run_is_read_while_the_run_takes_files_away(tmp_path, monk
     assert runs.list_runs(tmp_path)[0]["bytes"] == 5
     monkeypatch.setattr(os, "lstat", gone)
     assert runs.list_runs(tmp_path)[0]["bytes"] == 2
+
+
+def test_a_run_goes_while_the_process_that_wrote_it_last_is_there(tmp_path):
+    """A study that is carried on, or a run that is saved again, began before the process that now writes it."""
+    folder, long_ago = tmp_path / "runs" / "base", "2026-01-01T00:00:00+00:00"
+    runs.Record.start(folder, tmp_path, "base", 1)
+    runs.write(folder, {**runs.read(folder), "started": long_ago})
+    meta = runs.read(folder)
+    assert meta["started"] == long_ago and runs.going(meta) and runs.status(meta) == "running"
+    # the number of its process is another's by now, one that began later
+    assert not runs.going({**meta, "written": long_ago}) and runs.status({**meta, "written": long_ago}) == "stopped"
+    runs.write(folder, {**meta, "status": "finished"})
+    assert not {"pid", "host", "written"} & runs.read(folder).keys()
+    record = study_runs.Record(tmp_path / "runs" / "limits", tmp_path, {}, {"started": long_ago, "runs": {}})
+    assert record.meta["started"] == long_ago and runs.going(record.meta)

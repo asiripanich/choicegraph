@@ -10,7 +10,7 @@ first, and only a folder that holds a run.json is ever cleared.
 
 `finished` is the last thing a save writes, so a folder that says so has every file. The `key` in run.json is new
 each time a run begins or is saved in the folder (`Record.start`). It tells a run from another that took its
-folder (`claim`). While a run goes, run.json also names its process, by id and machine.
+folder (`claim`). While a run goes, run.json also names its process, by id and machine, and when that process wrote it (`going`).
 
 A run folder also keeps `config/`: a copy of what the run was made from (project.yaml, the input adapter
 and the project's own packages/), so a run opens with the specs and coefficients that made it even after
@@ -279,7 +279,7 @@ def write(folder: Path, meta: dict) -> None:
 
 
 def _dump(folder: Path, meta: dict) -> None:
-    said = {k: v for k, v in meta.items() if k not in ("pid", "host")}
+    said = {k: v for k, v in meta.items() if k not in process()}
     if meta["status"] == "running":
         said.update(process())
     put(folder / "run.json", said)
@@ -294,8 +294,8 @@ def put(marker: Path, said: dict) -> None:
 
 
 def process() -> dict:
-    """What says which process writes a run. Two containers may both have a process 1."""
-    return {"pid": os.getpid(), "host": _HOST}
+    """What says which process writes a run, and when it wrote so. Two containers may both have a process 1."""
+    return {"pid": os.getpid(), "host": _HOST, "written": now()}
 
 
 def read(folder: str | Path) -> dict:
@@ -331,12 +331,12 @@ def status(meta: dict) -> str | None:
     return meta.get("status")
 
 
-SLACK = 10.0  # seconds a run's process may seem to have begun after the run did: both times are rounded
+SLACK = 10.0  # seconds a run's process may seem to have begun after it wrote its run.json: both times are rounded
 
 
 def going(meta: dict) -> bool:
     """Whether the run of this run.json (or seeds.json) still goes: it says running, and the process that wrote it is
-    there. The number of a process that is gone can be another program's by now, one that began after the run did.
+    there. The number of a process that is gone can be another program's by now, one that began after this was written.
     Of a run of another machine (runs/ on a shared drive) it cannot say, so a process of that number counts as the run's."""
     pid = meta.get("pid")
     if meta.get("status") != "running" or not isinstance(pid, int) or not _alive(pid):
@@ -347,10 +347,10 @@ def going(meta: dict) -> bool:
     if ended:
         return False
     try:
-        started = datetime.fromisoformat(str(meta.get("started"))).timestamp()
+        written = datetime.fromisoformat(str(meta.get("written") or meta.get("started"))).timestamp()
     except ValueError:
         return True
-    return began is None or began <= started + SLACK
+    return began is None or began <= written + SLACK
 
 
 def _process(pid: int) -> tuple[bool, float | None]:
@@ -714,7 +714,7 @@ def replaceable(folder: Path, protect: tuple[Path, ...] = (), study: bool = Fals
     except (OSError, ValueError):
         meta = {}
     # one of this process is over, or was given up; one of this id and machine was killed, as when a container restarts
-    given_up = process() == {"pid": meta.get("pid"), "host": meta.get("host")}
+    given_up = (meta.get("pid"), meta.get("host")) == (os.getpid(), _HOST)
     if going(meta) and not given_up:
         raise SpecError(
             f"{folder} is being written by a run that is still going (process {meta['pid']}); "

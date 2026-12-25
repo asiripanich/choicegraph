@@ -72,7 +72,9 @@ def test_the_peaks_of_the_blocks_are_added_up_as_steps_csv_has_them(tmp_path):
 
 def saved(folder, **meta):
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "run.json").write_text(json.dumps({"status": "running", "started": runs.now(), **process(), **meta}))
+    (folder / "run.json").write_text(
+        json.dumps({"status": "running", "started": runs.now(), "host": process()["host"], **meta})
+    )
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="processes")
@@ -132,12 +134,13 @@ def test_a_run_in_blocks_goes_until_its_combine_phase_has_ended(tmp_path):
     root = copy_loop(tmp_path / "city")
     argv = ["run", str(root), "--name", "b", "--workers", "2", "--no-compile", "-q"]
     proc = subprocess.Popen([sys.executable, "-P", "-m", "choicegraph", *argv], start_new_session=True)
-    seen, folder, whole = set(), root / "runs" / "b", []
+    seen, began, folder, whole = set(), set(), root / "runs" / "b", []
     try:
         while proc.poll() is None:
             row = next((r["meta"] for r in runs.list_runs(root)), {"status": None})
             if proc.poll() is None:
                 seen.add(row["status"])
+            began.add(row.get("started"))
             if row["status"] in ("checkpoint", "finished"):  # nothing is left to write but how it ended
                 whole.append((folder / "graph.html").exists() and not (folder / "blocks").exists())
             time.sleep(0.01)
@@ -145,6 +148,7 @@ def test_a_run_in_blocks_goes_until_its_combine_phase_has_ended(tmp_path):
         proc.kill()
     # the run ends a moment after it wrote every file (checkpoint) and that it finished
     assert proc.returncode == 0 and seen <= {None, "running", "checkpoint", "finished"} and all(whole)
+    assert len(began - {None}) == 1  # the start of the run, not of a block
     meta = json.loads((root / "runs" / "b" / "run.json").read_text())
     assert meta["status"] == "finished" and "pid" not in meta and meta["seconds"] > 0
 
