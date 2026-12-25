@@ -171,6 +171,15 @@ def _wider(old: pl.Series, new: pl.Series) -> pl.DataType:
     return pl.concat(both, how="vertical_relaxed")["x"].dtype
 
 
+def _asked_for(only: dict[str, set[str] | None], kind: str, name: str) -> bool:
+    """Whether a load of `only` these tables and columns reads the file of a table, or of a link to many rows."""
+    if kind == "entity":
+        return name in only
+    source, _, link = name.partition(".")
+    wanted = only.get(source, set())
+    return kind == "link" and (name in only or wanted is None or link in wanted)
+
+
 class World:
     """The state of a run: the rows of every table, the links between them, the measures and the skims."""
 
@@ -648,9 +657,10 @@ class World:
     ) -> "World":
         """A saved world. slice=(rank, blocks): only that block's households and what belongs to them
         (the world of a block that starts from a save: core.parallel.blocks); the other tables whole. only: the tables
-        to read, each with the columns wanted besides its key and links (None: every column), and the links to many rows,
-        by name (tours.participants); the others are left out, as are the other columns of a table (what a step that
-        writes a file reads)."""
+        to read, each with the columns wanted besides its key and links to one row (None: every column); the other tables
+        are left out, as are the other columns of a table (what a step that writes a file reads). A link to many rows is
+        read when `only` names it (tours.participants), or it is among the columns wanted of its table (`depends.stored`
+        names it for a column that counts over it)."""
         folder = Path(folder)
         world = cls(decl, skims, streams=streams)
         keep: dict[str, np.ndarray] = {}
@@ -662,14 +672,14 @@ class World:
         for kind, tables in (("entity", world._rows), ("link", world._links), ("measure", world._measures)):
             for path in sorted((folder / kind).glob("*.parquet")):
                 name = path.stem
-                if only is not None and (kind == "measure" or name not in only):
+                if only is not None and not _asked_for(only, kind, name):
                     continue
                 lazy = pl.scan_parquet(path)
                 if kind == "entity" and name in keep:
                     lazy = lazy.filter(pl.col(decl.entities[name].key).is_in(pl.Series(keep[name]).implode()))
                 elif kind == "link" and name in decl.links and decl.links[name].source in keep:
                     lazy = lazy.filter(pl.col("source").is_in(pl.Series(keep[decl.links[name].source]).implode()))
-                if only is not None and only[name] is not None:
+                if only is not None and kind == "entity" and only[name] is not None:
                     have = lazy.collect_schema().names()
                     wanted = {decl.entities[name].key, WEIGHT, *only[name]}  # type: ignore[misc]
                     wanted |= {link.name for link in decl.one_links(name)}

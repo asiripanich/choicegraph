@@ -1,0 +1,431 @@
+"""The index of a run (choicegraph.core.dashboard.index): its panels under any filter are what the plain way gives, which filters
+the run's tables with Polars and works the summaries out of the rows left; it is made once, kept beside the run, and made
+again when the run is another one."""
+
+import json
+import os
+import shutil
+from collections.abc import Collection, Mapping
+
+import numpy as np
+import polars as pl
+import pytest
+
+import dashboard_project
+from choicegraph.core.dashboard import arrays, coded, counting
+from choicegraph.core.dashboard.index import Index
+from choicegraph.core.dashboard.panels import panels
+from choicegraph.core.project import Project
+from choicegraph.core.tables import expr as cexpr
+from choicegraph.core.tables.summaries import compute, counted_rows, merged
+from choicegraph.errors import DataError, SpecError
+from mtcdata import copy_slice, copy_starter
+
+
+class Plain:
+    """The plain way: every table filtered with Polars, and each panel worked out of the rows left."""
+
+    def __init__(self, project: Project) -> None:
+        self.project, self.decl = project, project.declarations
+        self.shown = panels(self.decl, project.packages).shown
+
+    def kept(self, filters: Mapping[str, str], without: Collection[int] = ()) -> dict[str, pl.DataFrame]:
+        """table -> the keys of the rows that the filters keep, for the tables of households."""
+        out: dict[str, pl.DataFrame] = {}
+        for table, level in Index(self.project).tree.items():
+            key, links = self.decl.entities[table].key, [link.name for link in self.decl.one_links(table)]
+            tree = cexpr.parse(filters.get(table, "True"))
+            df = self.project._following(table, cexpr.names(tree) | cexpr.paths(tree))
+            df = df.filter(cexpr.to_polars(tree, self.project.world.current_skims(), df.schema, self.decl.constants))
+            if table == "households":
+                df = df.filter(~pl.col(key).is_in(list(without)))
+            elif level.parent is not None:
+                above = out[level.parent].to_series()
+                one = pl.col(str(level.link)).is_in(above.implode()).fill_null(False)
+                if level.any_of is not None:  # any of the people who are on a joint tour keeps it
+                    pairs = self.project.world.snapshot().links(f"{table}.{level.any_of}")
+                    some = pairs.filter(pl.col("target").is_in(above.implode()))["source"]
+                    with_others = pl.col(key).is_in(pairs["source"].implode())
+                    one = pl.when(with_others).then(pl.col(key).is_in(some.implode())).otherwise(one)
+                df = df.filter(one)
+            assert links or table == "households"
+            out[table] = df.select(key)
+        return out
+
+    def tables(
+        self, filters: Mapping[str, str], without: Collection[int] = ()
+    ) -> dict[str, tuple[pl.DataFrame, int | None, bool]]:
+        """name -> the panel's table, the rows it counts, and whether the filters narrow it."""
+        rows, skims = self.kept(filters, without), self.project.world.current_skims()
+        filtered = bool(filters or without)
+        out: dict[str, tuple[pl.DataFrame, int | None, bool]] = {}
+
+        def reached(panel) -> bool:
+            s = panel.summary
+            if s.kind != "python":
+                return s.table in rows
+            return not s.reads and all(reached(self.shown[name]) for name in s.summaries)
+
+        def one(panel, narrowed) -> pl.DataFrame:
+            s = panel.summary
+
+            def table(asked, name):
+                df = self.project._summary_table(asked, name)
+                return df.join(rows[name], on=rows[name].columns, how="semi") if narrowed and name in rows else df
+
+            done = {name: one(self.shown[name], narrowed) for name in s.summaries}
+            return compute(s, self.decl.packages[panel.package], table, skims, done, self.decl.constants)
+
+        for name, panel in self.shown.items():
+            narrowed, s = reached(panel), panel.summary
+            count = None
+            if s.kind != "python":
+                df = self.project._summary_table(s, s.table)
+                df = df.join(rows[s.table], on=rows[s.table].columns, how="semi") if narrowed else df
+                count = counted_rows(s, df, skims, name, self.decl.constants)[0].height
+            try:
+                frame = one(panel, narrowed)
+            except ZeroDivisionError:  # nobody is left
+                frame, narrowed = one(panel, False), False
+            out[name] = frame, count, narrowed or not filtered
+        return out
+
+
+def same(got: pl.DataFrame, want: pl.DataFrame, name: str = "") -> None:
+    assert dict(got.schema) == dict(want.schema) and got.columns == want.columns, name
+    for c in want.columns:
+        if want[c].dtype.is_float():
+            assert got[c].is_null().equals(want[c].is_null()), (name, c)
+            values = (df[c].drop_nulls().to_list() for df in (got, want))
+            assert next(values) == pytest.approx(next(values), rel=1e-9, abs=1e-12, nan_ok=True), (name, c)
+        else:
+            assert got[c].to_list() == want[c].to_list(), (name, c)
+
+
+def check(index: Index, plain: Plain, filters: Mapping[str, str], without: Collection[int] = ()) -> None:
+    masks = index.masks(filters, without)
+    got, want = index.tables(masks), plain.tables(filters, without)
+    assert list(got) == list(want)
+    for name, (frame, rows, narrowed) in want.items():
+        same(got[name].frame, frame, name)
+        assert (got[name].rows, got[name].narrowed) == (rows, narrowed), name
+    kept = plain.kept(filters, without)
+    whole = plain.kept({})
+    assert index.rows(masks) == {table: (df.height, whole[table].height) for table, df in kept.items()}
+
+
+FILTERS = {
+    "everyone": {},
+    "households": {"households": "income < 60000"},
+    "people": {"persons": "age >= 18 and worker"},
+    "tours": {"tours": "purpose == 'work' or start > 20"},
+    "trips": {"trips": "miles > 2"},
+    "vehicles": {"vehicles": "body == 'Van'"},
+    "a column a model made": {"households": "cars == 'two'", "trips": "how in ['BUS', 'RAIL']"},
+    "a derived column": {"households": "income_group == 'low' or num_workers > 1", "tours": "num_people > 1"},
+    "an area": {"households": "home_zone.county == 1", "persons": "work_zone.county == 2"},
+    "a path of two links": {"trips": "tour.person.age < 40"},
+    "every level": {
+        "households": "income > 20000",
+        "persons": "age > 10",
+        "tours": "start < 18",
+        "trips": "number < 3",
+    },
+    "nothing left": {"households": "income < 0"},
+    "nothing left of one table": {"trips": "miles < 0"},
+}
+
+
+@pytest.fixture(scope="module", params=[False, True], ids=["", "weights"])
+def run(request, tmp_path_factory):
+    """A saved run of the small project, and the project itself in memory."""
+    root = dashboard_project.make(tmp_path_factory.mktemp("dashboard"), weights=request.param)
+    return dashboard_project.run(root)
+
+
+@pytest.fixture(scope="module")
+def plain(run):
+    return Plain(Project.load(run))
+
+
+@pytest.mark.parametrize("filters", FILTERS.values(), ids=FILTERS)
+def test_the_index_gives_what_the_filtered_tables_give(run, plain, filters):
+    check(Index.open(run), plain, filters)
+
+
+@pytest.mark.parametrize("filters", FILTERS.values(), ids=FILTERS)
+def test_so_does_that_of_a_run_in_memory(plain, filters):
+    check(Index(plain.project), plain, filters)
+
+
+def test_households_left_out_take_their_people_and_trips_with_them(run, plain):
+    keys = plain.project.view("households")["household_id"].to_list()
+    index = Index.open(run)
+    check(index, plain, {}, keys[:7])
+    check(index, plain, {"persons": "age > 30"}, keys[10:30])
+    check(index, plain, {}, [10**6])  # a household of another run
+
+
+# ---------------------------------------------------------------- how it is worked out
+def test_the_blocks_shares_put_together_are_the_whole(plain):
+    """A run in blocks holds some households in each: their shares of a panel, merged, are the panel of all."""
+    whole = Index(plain.project)
+    keys = plain.project.view("households")["household_id"].to_list()
+    for filters in (FILTERS["everyone"], FILTERS["every level"], FILTERS["nothing left"]):
+        parts = [whole.partial(whole.masks(filters, set(keys) - set(keys[i::3]))) for i in range(3)]
+        want = whole.tables(whole.masks(filters))
+        for name, panel in whole.shown.shown.items():
+            if panel.summary.kind == "python":
+                assert name not in parts[0]
+            elif parts[0][name].narrowed:
+                same(merged(panel.summary, [p[name].frame for p in parts]), want[name].frame, name)
+                assert sum(p[name].rows for p in parts) == want[name].rows
+
+
+@pytest.mark.slow
+def test_the_compiled_loops_give_what_numpy_gives(plain, monkeypatch):
+    """Large tables are counted by compiled loops, a block of rows at a time on several threads."""
+    monkeypatch.setattr(counting, "FEW", 0)
+    monkeypatch.setattr(counting, "BLOCK", 100)
+    monkeypatch.setattr(coded, "ROWS", 64)
+    for filters in FILTERS.values():
+        check(Index(plain.project), plain, filters)
+    r = np.random.default_rng(0)
+    n = 1001  # a last block of one row
+    codes, weight, keep = r.integers(0, 6, n), r.choice([0.0, 0.5, 2.0], n), r.random(n) < 0.5
+    codes[0] = 6  # a group of one row, that has no weight
+    weight[0], keep[0] = 0.0, True
+    for kind, values in ((np.uint8, r.random(n)), (np.uint16, r.random(n).astype(np.float32)), (np.uint32, None)):
+        for w in (None, weight):
+            for k in (None, keep):
+                for extremes in (False, values is not None):
+                    asked = counting.Asked(codes.astype(kind), 7, values, extremes)
+                    fast = counting.counted([asked], k, w)[0]
+                    monkeypatch.setattr(counting, "FEW", 10**9)
+                    slow = counting.counted([asked], k, w)[0]
+                    monkeypatch.setattr(counting, "FEW", 0)
+                    for name in ("rows", "weights", "total", "low", "high"):
+                        a, b = getattr(fast, name), getattr(slow, name)
+                        assert (a is None) == (b is None)
+                        assert a is None or a == pytest.approx(b, rel=1e-6)
+
+
+def test_a_group_takes_a_byte_while_there_are_few():
+    column = pl.Series("x", [7, None, 7, -2], dtype=pl.Int16)
+    codes, values = coded.numbered(column)
+    assert (codes.dtype, codes.tolist(), values.to_list()) == (np.uint8, [2, 0, 2, 1], [None, -2, 7])
+    many = pl.Series("x", np.arange(300)[::-1])
+    codes, values = coded.numbered(many)
+    assert codes.dtype == np.uint16 and values.gather(codes).to_list() == many.to_list()
+    for odd in (
+        ["b", None, "a", "b"],
+        [0.5, float("inf"), None, 0.5],
+        [10**15, 3, None, 3],
+        [None, None],
+        [True, None, False],
+    ):
+        column = pl.Series("x", odd)
+        codes, values = coded.numbered(column)
+        assert values.gather(codes).to_list() == odd and values.n_unique() == len(values)
+
+
+def test_values_are_kept_whole():
+    assert coded._exact(np.array([0.5, 3.0, np.inf])).dtype == np.float32
+    assert coded._exact(np.array([0.1])).dtype == np.float64
+
+
+# ---------------------------------------------------------------- on disk
+@pytest.fixture
+def own(run, tmp_path):
+    """A copy of the project of `run`, to change."""
+    root = tmp_path / "project"
+    shutil.copytree(run.parent.parent, root, ignore=shutil.ignore_patterns("dashboard", "__pycache__"))
+    return root
+
+
+def _files(run) -> dict[str, tuple[int, int]]:
+    folder = arrays.folder_of(run)
+    return {p.name: (p.stat().st_ino, p.stat().st_mtime_ns) for p in folder.iterdir() if p.name != arrays.LOCK}
+
+
+def _never(*_):
+    raise AssertionError("it was made again")
+
+
+def test_a_run_is_worked_out_once(own, plain, monkeypatch):
+    run = own / "runs" / "base"
+    first = Index.open(run)
+    before = _files(run)
+    monkeypatch.setattr(Index, "_make", _never)
+    again = Index.open(run)
+    assert _files(run) == before
+    masks = again.masks(FILTERS["every level"])
+    for name, table in first.tables(first.masks(FILTERS["every level"])).items():
+        same(again.tables(masks)[name].frame, table.frame, name)
+    monkeypatch.undo()
+    check(again, plain, FILTERS["people"])
+
+
+def test_a_question_asked_again_is_answered_from_memory(own, monkeypatch):
+    index = Index.open(own / "runs" / "base")
+    table = index.tables(index.masks({"persons": "age  > 10", "households": "size > 1"}))["how"].frame
+    monkeypatch.setattr(Index, "_reading", _never)
+    monkeypatch.setattr(Index, "partial", _never)
+    masks = index.masks({"households": "size > 1", "persons": "age > 10"})
+    assert index.tables(masks)["how"].frame is table
+
+
+def test_a_run_replaced_under_the_same_name_is_worked_out_again(own):
+    run = own / "runs" / "base"
+    old = Index.open(run)
+    before = set(_files(run))
+    dashboard_project.run(own, homes=30)
+    new = Index.open(run)
+    check(new, Plain(Project.load(run)), FILTERS["every level"])
+    said = json.loads((arrays.folder_of(run) / arrays.INDEX).read_text())
+    assert set(_files(run)) == {*said["files"], arrays.INDEX} and before - set(_files(run))  # the old ones are gone
+    with pytest.raises(SpecError, match="open it again"):
+        old.tables(old.masks({"households": "size > 1"}))
+
+
+def test_so_is_one_whose_summaries_changed(own):
+    run = own / "runs" / "base"
+    Index.open(run)
+    path = run / "config" / "packages" / "travel" / "models" / "summaries.yaml"
+    path.write_text(
+        path.read_text().replace("value: miles, by: how, stat: mean", "value: miles, by: purpose, stat: mean")
+    )
+    assert Index.open(run).tables({})["miles_by_how"].frame.columns == ["purpose", "count", "mean"]
+
+
+@pytest.mark.parametrize("gone", ["an array", "part of an array", arrays.INDEX, arrays.TABLES, "all"])
+def test_a_folder_with_something_missing_is_made_again(own, plain, gone):
+    run = own / "runs" / "base"
+    Index.open(run)
+    folder = arrays.folder_of(run)
+    one = max(folder.glob("*.npy"), key=lambda p: p.stat().st_size)
+    if gone == "all":
+        shutil.rmtree(folder)
+    elif gone == "part of an array":
+        one.write_bytes(one.read_bytes()[:-8])
+    else:
+        (one if gone == "an array" else folder / gone).unlink()
+    check(Index.open(run), plain, FILTERS["people"])
+
+
+def test_a_build_that_is_killed_leaves_nothing_that_is_trusted(own, plain, monkeypatch):
+    run = own / "runs" / "base"
+
+    def dies(*_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(arrays.InFolder, "write", dies)
+    with pytest.raises(KeyboardInterrupt):
+        Index.open(run)
+    monkeypatch.undo()
+    folder = arrays.folder_of(run)
+    (folder / "half.npy.1234.new").write_text("half")
+    assert not (folder / arrays.INDEX).exists()
+    check(Index.open(run), plain, FILTERS["trips"])
+    assert not list(folder.glob("*.new"))
+
+
+def test_runs_share_the_arrays_they_have_in_common(own, monkeypatch):
+    """A scenario leaves the people as they were, so what is worked out of them is one file on disk."""
+    run, other = own / "runs" / "base", own / "runs" / "other"
+    dashboard_project.run(own, name="other")
+    Index.open(run)
+    index = Index.open(other)
+    both, base = _files(other), _files(run)
+    names = [n for n in both if n.endswith(".npy")]
+    assert names and all(both[n] == base[n] for n in names)
+    text = (own / "packages/travel/models/cars.csv").read_text()
+    (own / "packages/travel/models/cars.csv").write_text(text.replace("0.9", "-5.0"))
+    third = dashboard_project.run(own, name="third")
+    check(Index.open(third), Plain(Project.load(third)), FILTERS["a column a model made"])
+    shared = [n for n, at in _files(third).items() if base.get(n) == at]
+    assert 0 < len(shared) < len(names)
+    shutil.rmtree(run)  # the files stay, as long as a run has them
+    assert index.tables(index.masks({"households": "size > 1"}))["cars"].rows
+
+    def no_links(*_):
+        raise OSError("this disk has no links")
+
+    shutil.rmtree(arrays.folder_of(third))
+    monkeypatch.setattr(os, "link", no_links)
+    Index.open(third)
+    assert not {at for at, _ in _files(third).values()} & {at for at, _ in both.values()}
+
+
+def test_a_folder_that_cannot_be_written_is_no_obstacle(own, plain, monkeypatch):
+    def full(*_):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(arrays.np, "save", full)
+    check(Index.open(own / "runs" / "base"), plain, FILTERS["people"])
+
+
+def test_a_run_that_kept_its_results_only_says_so(own):
+    path = own / "runs" / "base" / "run.json"
+    path.write_text(json.dumps({**json.loads(path.read_text()), "saved_run": False}))
+    with pytest.raises(SpecError, match=r"kept its results only .* run it again with --option save\.state=true"):
+        Index.open(path.parent)
+
+
+# ---------------------------------------------------------------- filters
+def test_a_filter_reads_only_the_columns_it_names(own, monkeypatch):
+    index = Index.open(own / "runs" / "base")
+    asked = []
+    load = Project._load.__func__
+    monkeypatch.setattr(Project, "_load", classmethod(lambda cls, f, **k: asked.append(k["only"]) or load(cls, f, **k)))
+    index.masks({"trips": "miles > 1"})
+    index.masks({"households": "home_zone.county == 1"})
+    assert asked == [{"trips": {"miles"}}, {"households": {"home_zone"}, "zones": {"county"}}]
+
+
+def test_filters_kept_in_memory_are_bounded(own, monkeypatch):
+    monkeypatch.setattr("choicegraph.core.dashboard.index.HELD", 3)
+    monkeypatch.setattr("choicegraph.core.dashboard.index.ASKED", 2)
+    index = Index.open(own / "runs" / "base")
+    for size in range(5):
+        index.tables(index.masks({"households": f"size > {size}"}))
+    assert (len(index._filters), len(index._answers)) == (3, 2)
+
+
+@pytest.mark.parametrize(
+    ("table", "text", "error", "says"),
+    [
+        ("zones", "jobs > 1", SpecError, "no filter reaches 'zones'"),
+        ("households", "incme > 1", DataError, "households has no column incme"),
+        ("households", "income", SpecError, "true or false for each row"),
+        ("households", "count(members, age > 5) > 1", SpecError, "make that a column of the table"),
+        ("households", "home_zone.size > 1", DataError, "home_zone.size"),
+        ("households", "income == 'low'", SpecError, "households: income == 'low'"),
+    ],
+)
+def test_a_filter_that_cannot_be_says_what_is_wrong(run, table, text, error, says):
+    with pytest.raises(error, match=says):
+        Index.open(run).masks({table: text})
+
+
+# ---------------------------------------------------------------- a whole region's models
+@pytest.mark.slow
+def test_every_panel_of_the_mtc_starter(tmp_path):
+    """All models and summaries of the starter, on the slice of prototype_mtc, under filters at each level."""
+    from choicegraph.cli import main as cli
+
+    root = copy_starter(tmp_path / "mtc")
+    assert cli(["run", str(root), "--inputs-dir", str(copy_slice(tmp_path / "slice")), "--no-compile"]) in (0, None)
+    run = root / "runs" / "base"
+    plain, index = Plain(Project.load(run)), Index.open(run)
+    assert set(index.shown.left_out) == {"accessibility_peak", "accessibility_offpeak"}
+    for filters in (
+        {},
+        {"households": "income < 50000 and home_zone_id.county_id == 1", "trips": "trip_mode != 'WALK'"},
+        {"persons": "ptype == 1", "tours": "tour_category != 'atwork'"},
+        {"tours": "tour_mode in ['WALK', 'BIKE']"},
+        {"households": "auto_ownership == 0"},
+        {"persons": "workplace_zone_id.area_type < 2 and age > 40"},
+        {"households": "income < -10000000"},
+    ):
+        check(index, plain, filters)
