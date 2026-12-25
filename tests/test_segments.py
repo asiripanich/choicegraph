@@ -184,6 +184,7 @@ def test_a_text_is_checked_where_only_models_and_formulas_give_it(city):
     assert said("mode == 'zepelin'") == []
 
 
+@pytest.mark.slow  # it reads every model of the MTC starter, which takes a slow machine 3 s
 def test_the_steps_say_the_columns_that_lint_finds(monkeypatch):
     found = []
     monkeypatch.setattr(segments, "lint", lambda chain, decl, made: found.append((decl, made)) or [])
