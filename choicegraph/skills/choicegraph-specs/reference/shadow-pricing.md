@@ -66,7 +66,8 @@ The expected method computes the utilities once and then works on numbers alone:
    `damping × ln(target / demand)`. With `balance: match` the target is the zone's
    share of the segment's choosers (the supply scaled to the number choosing); with
    `balance: ceiling` the target is the supply as written, and only a zone over it
-   gets a price. Segments that share a supply share the target and the price.
+   gets a price. Segments that share a supply share the target and the price. The supply of a
+   zone that no chooser can reach is left out of the scaling, as nobody can fill it.
 4. It repeats 2 and 3 on the held utilities until every zone is within `tolerance` of
    its target, then runs the model once with the prices and makes the choices.
 

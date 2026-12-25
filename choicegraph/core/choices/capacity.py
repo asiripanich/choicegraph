@@ -10,6 +10,9 @@ alternative and adjusted until demand fits supply. The spec says what to fit
               alternative is over-subscribed (vacant floorspace, dwellings):
                  c = min(0, c + damping * ln(S / D))
 
+An alternative that no chooser can take is left out of the fit: its supply holds
+nobody, so `match` gives the others all of the demand.
+
 The block also says how to solve it (`Solve`): the method, its rounds, its
 tolerance and its damping.
 
@@ -145,25 +148,27 @@ def balance(
     d = np.asarray(demand, float)
     if not np.isfinite(S).all() or (S < 0).any():
         raise DataError("shadow price supply must be finite and >= 0 for every alternative")
+    asks = d > 0
+    reach = np.isfinite(U0).any(axis=0, where=asks[:, None]) if asks.any() else np.ones(len(S), bool)
     if mode == "match":
-        if S.sum() <= 0:
+        if S[reach].sum() <= 0:
             raise DataError("shadow price supply is zero for every alternative")
-        S = S / S.sum() * d.sum()
-    elif d.sum() > S.sum() * (1 + 1e-12):
+        S = S / S[reach].sum() * d.sum()
+    elif d.sum() > S[reach].sum() * (1 + 1e-12):
         raise DataError(
-            f"total demand {d.sum():,.1f} is more than total supply {S.sum():,.1f}, so no prices can fit it"
+            f"total demand {d.sum():,.1f} is more than total supply {S[reach].sum():,.1f}, so no prices can fit it"
         )
+    ok = reach & (S > 0)
     c = np.zeros(len(S)) if start is None else np.asarray(start, float).copy()
     c = np.where(S > 0, np.nan_to_num(c, neginf=0.0), -np.inf)
     history, converged, D = [], False, None
     for it in range(max_iter + 1):
         D = d @ softmax(U0 + c[None, :])
-        if mode == "match":
-            ok = S > 0
-            err = float(np.max(np.abs(D[ok] - S[ok]) / S[ok])) if ok.any() else 0.0
-        else:
-            over = S > 0
-            err = float(np.max(np.maximum(D[over] - S[over], 0) / S[over])) if over.any() else 0.0
+        gaps = (D[ok] - S[ok]) / S[ok]
+        # under a ceiling, an alternative below its supply is right only without a price: one that a start has too low
+        # holds demand away for nothing
+        gaps = np.abs(gaps) if mode == "match" else np.where(c[ok] < 0, np.abs(gaps), np.maximum(gaps, 0.0))
+        err = float(gaps.max(initial=0.0))
         history.append(err)
         if err <= tol:
             converged = True

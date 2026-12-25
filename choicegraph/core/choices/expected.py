@@ -101,9 +101,12 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
             values = prices.values[row]
             values[:] = np.where(np.isfinite(values) & np.isfinite(was), was, values)
     converged, rounds, log = False, 0, []
+    reach = np.ones(shared.shape, bool)  # the zones that some chooser can take: the others' supply holds nobody
     for rounds in range(1, how.max_iterations + 1):
         demand = team.sum("shadow: expected demand", _demand(held, prices.values))
-        gaps = _over_gaps(demand, shared, prices.values) if ceiling else _off_gaps(demand, scaled(shared, demand))
+        reach = demand > 0
+        target = shared if ceiling else scaled(shared, demand, reach)
+        gaps = _over_gaps(demand, shared, prices.values) if ceiling else _off_gaps(demand, target)
         worst = float(gaps.max(initial=0.0))
         converged = worst <= how.tolerance
         log.append(
@@ -119,7 +122,7 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
         if ceiling:
             prices = _lowered(prices, demand, shared, how.damping)
         else:
-            prices = prices.update(demand, scaled(shared, demand), how.damping)
+            prices = prices.update(demand, target, how.damping)
     ctx.record_shadow(name, METHOD, log)
     del held
     if not converged:
@@ -132,23 +135,24 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
     prices = ShadowPrices(zone_ids, targets.segments, prices.values[group], in_sample=False)
     final = prepared.run(compiled, shadow=prices)
     modelled = targets.chosen(final)
-    aim = S if ceiling else scaled(S, modelled)
+    aim = S if ceiling else scaled(S, modelled, reach[group])
     return dataclasses.replace(final, shadow=targets.table(prices.values, aim, modelled, rounds, converged))
 
 
-def scaled(supply: np.ndarray, demand: np.ndarray) -> np.ndarray:
-    """The supply scaled to each segment's demand: balance: match compares shares."""
-    have, given = demand.sum(axis=1, keepdims=True), supply.sum(axis=1, keepdims=True)
+def scaled(supply: np.ndarray, demand: np.ndarray, reach: np.ndarray) -> np.ndarray:
+    """The supply scaled to each segment's demand: balance: match compares shares. reach: the zones that some chooser of
+    the segment can take, whose supply adds up to the demand."""
+    have, given = demand.sum(axis=1, keepdims=True), np.where(reach, supply, 0.0).sum(axis=1, keepdims=True)
     with np.errstate(divide="ignore", invalid="ignore"):
         return np.where(given > 0, supply * have / given, 0.0)
 
 
 def _over_gaps(demand: np.ndarray, supply: np.ndarray, values: np.ndarray) -> np.ndarray:
     """balance: ceiling. How far each segment and zone is off: over its supply, or held below it by a price it no
-    longer needs (a negative price on a zone under its supply)."""
+    longer needs (a negative price on a zone under its supply). A zone that no chooser can reach is not off."""
     with np.errstate(divide="ignore", invalid="ignore"):
         over = np.where(supply > 0, (demand - supply) / supply, 0.0)
-    held = (values < 0) & np.isfinite(values) & (supply > 0)
+    held = (values < 0) & np.isfinite(values) & (supply > 0) & (demand > 0)
     return np.where(held, np.abs(over), np.maximum(over, 0.0))
 
 

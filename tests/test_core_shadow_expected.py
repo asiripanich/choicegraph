@@ -34,6 +34,19 @@ def test_expected_brings_each_zones_share_to_its_supply(tmp_path, sample):
     assert (z5 < -1).all(), z5
 
 
+def test_a_zone_that_nobody_can_reach_gives_its_share_to_the_others(tmp_path):
+    proj = core(tmp_path, sample=False)
+    spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
+    spec.write_text(spec.read_text().replace(f"zone: {TARGET} > 0", f"zone: {TARGET} > 0 and dest.zone_id != 4"))
+    got, cg = counts(proj)
+    table = cg.results["workplace_location"].shadow
+    assert table["converged"].all() and table["iterations"].max() < 50
+    reached = np.where(np.arange(5) == 3, 0, TARGETS)
+    assert np.all(np.abs(shares(got) - shares(reached)) <= 0.04), shares(got)
+    zones = table.filter(pl.col("zone") != 4)
+    assert np.isclose(zones["target"].sum(), 1000)
+
+
 def test_the_prices_are_saved_and_a_call_uses_them(tmp_path):
     proj = core(tmp_path)
     cg = choicegraph.open(proj)

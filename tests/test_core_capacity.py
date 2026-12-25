@@ -40,7 +40,23 @@ def test_ceiling_balance_only_holds_demand_down():
     assert (res.demand <= S * (1 + 1e-6)).all()
     assert (res.constants <= 0).all()
     assert np.isclose(res.demand.sum(), d.sum())
+    # started from the prices of more demand, it gives back what they hold away for nothing
+    low = balance(U, 1.4 * d, S, "ceiling", tol=1e-6, max_iter=500).constants
+    again = balance(U, d, S, "ceiling", tol=1e-6, max_iter=500, start=low)
+    assert again.converged and (low < res.constants - 0.1).any()
+    np.testing.assert_allclose(again.constants, res.constants, atol=1e-4)
     with pytest.raises(ValueError, match="mode must be one of"):
         balance(U, d, S, "price")
     with pytest.raises(DataError, match="more than total supply"):
         balance(U, d, np.full(6, d.sum() / 10), "ceiling")
+
+
+def test_an_alternative_that_nobody_can_take_is_left_out_of_the_fit():
+    U, d = _utilities()
+    U[:, 5] = -np.inf
+    S = np.array([3.0, 1.0, 1.0, 2.0, 0.5, 1.5])
+    res = balance(U, d, S, "match", tol=1e-6)
+    assert res.converged
+    np.testing.assert_allclose(res.demand[:5], S[:5] / S[:5].sum() * d.sum(), rtol=1e-5)
+    with pytest.raises(DataError, match="more than total supply"):  # room for everybody, but only with the last one's
+        balance(U, d, S / S.sum() * d.sum() * 1.05, "ceiling")

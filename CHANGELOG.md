@@ -26,6 +26,16 @@ can change between releases, and no compatibility shims are kept.
 - The children that one car picks up at school are ordered by the evening's car times, as in ActivitySim, not by the morning's.
   `activitysim.school_escort_tours` takes `with: {drop_off_order: ..., pick_up_order: ...}` instead of `with: {order: ...}`.
 
+- It ends with 0 when nothing differs but by rounding or by a fault of ActivitySim's own that it recognises, so a script can check an
+  import after each change.
+
+### Shadow prices
+
+- `balance: ceiling` started from saved prices (a loop, a scenario, `shadow_prices=`) gives back a price that is lower than the supply
+  asks for. It took any start for settled where no alternative was over its supply, so an earlier, larger demand left its prices behind.
+- `balance: match` settles when no chooser can reach some of the supply. The expected method and a choice among entities aimed at the
+  whole supply, so they never settled and ran every round; the others now get all of the demand.
+
 ### Import from ActivitySim
 
 - `choicegraph import activitysim` converts every row of ActivitySim 1.6's prototype_mtc_extended and production_semcog, and both
