@@ -48,6 +48,22 @@ def test_a_changed_step_is_checked_as_package_yaml_would_be(tmp_path, parent):
         ProjectDecl.load(child).declarations()
 
 
+def test_a_mistake_in_a_change_is_placed_at_its_line_of_project_yaml(tmp_path, parent):
+    first = {"travel.make_tours": {"description": "tours"}}
+    for k, (name, change) in enumerate(
+        (
+            ("travel.tour_mode", {"chunk_mb": "lots"}),
+            ("travel.again", {"model": "models/nope.yaml", "after": "travel.tour_mode"}),
+        )
+    ):
+        child = child_of(parent, tmp_path / f"c{k}", steps={**first, name: change})
+        with pytest.raises(SpecError) as error:
+            ProjectDecl.load(child).declarations()
+        (problem,) = describe(child).problems
+        assert str(error.value).startswith(f"{child / 'project.yaml'}:5: ")
+        assert (problem.file, problem.line) == (str(child / "project.yaml"), 5)
+
+
 def test_a_change_that_names_no_step_is_an_error_lint_reports(tmp_path, parent):
     child = child_of(parent, tmp_path / "c", steps={"travel.tour_mod": {"chunk_mb": 64}})
     with pytest.raises(

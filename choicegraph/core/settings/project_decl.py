@@ -192,7 +192,7 @@ class ProjectDecl:
         project.yaml's steps: says."""
         changes = self.step_changes.get(name)
         rows = self.coefficient_rows
-        pkg = load_package(package_roots(self.folders, name), changes, self._added(name, changes or {}))
+        pkg = load_package(package_roots(self.folders, name), changes, self._change_lines(name, changes or {}))
         if rows:
             pkg.changed = coefficient_rows.apply(rows, pkg)
         return pkg
@@ -205,13 +205,11 @@ class ProjectDecl:
             out[model] = [*out.get(model, []), file]
         return out
 
-    def _added(self, package: str, changes: dict) -> dict[str, tuple[str, int | None]]:
-        """{label: (file, line)} of each step that project.yaml's steps: adds to `package`, for the graph and lint."""
+    def _change_lines(self, package: str, changes: dict) -> dict[str, tuple[str, int | None]]:
+        """{label: (file, line)} of each step of `package` that project.yaml's steps: names, for the graph and lint."""
         files = {layer.label: layer.folder / "project.yaml" for layer in self.chain}
         out: dict[str, tuple[str, int | None]] = {}
-        for label, change in changes.items():
-            if not isinstance(change, dict) or not set(change) & set(step_changes.KINDS):
-                continue
+        for label in changes:
             file = files.get(
                 self.origins.get(f"{step_changes.KEY}.{package}.{label}", ""), self.chain[0].folder / "project.yaml"
             )

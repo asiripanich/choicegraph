@@ -5,6 +5,7 @@ import re
 import pytest
 
 import allocation_project as allocation
+import choicegraph
 import departures_project as departures
 import generation_project as generation
 import leg_departures_project as leg_departures
@@ -14,10 +15,18 @@ import pnr_capacity_project as pnr
 import shadow_project as location
 import stops_project as stops
 from choicegraph.core.lint.graph import describe
+from choicegraph.errors import SpecError
 
 GEN = generation.WITH[:-1]  # the closing brace left off, for one setting more
+SLOTS = "slots: {tour_type: {columns: %s, values: {1: work}}}"
 GOING = "{participate: participate, max_iterations: 5"
 LOTS = "{pnr: {modes: [PNR], spaces: pnr_spaces, full: pnr_lot_full"
+
+
+def _gen(old: str, new: str) -> str:
+    """The generation settings with one part written another way."""
+    assert old in generation.WITH
+    return generation.WITH.replace(old, new)
 
 
 @pytest.mark.parametrize(
@@ -44,12 +53,22 @@ LOTS = "{pnr: {modes: [PNR], spaces: pnr_spaces, full: pnr_lot_full"
         (generation, GEN + ", nope: 1}", "unknown with: keys .'nope'"),
         (generation, GEN + ", add: -1}", "add: is a whole number"),
         (generation, GEN + ", extend: {probs: x.csv}}", "extend: needs probs: .* and by:"),
+        (generation, GEN + ", extend: {probs: x.csv, by: worker}}", "extend: needs probs: .* and by: .a list"),
+        (generation, GEN + ", extend: {probs: x.csv, by: [worker]}}", "extend: probs file x.csv is not in the package"),
         (generation, GEN + ", links: {nope: {work: worker}}}", "links: 'nope' is not a link to one row from tours"),
         (generation, GEN + ", links: {person: {play: worker}}}", "links: person: play: worker needs a type"),
         (generation, GEN + ", last: {nope: {work: worker}}}", "last: 'nope' is not a column of tours"),
-        (generation, generation.WITH.replace("makes: tours", "makes: tour"), "makes 'tour', which is not a declared"),
-        (generation, generation.WITH.replace("link: person", "link: nobody"), "link must name a link from tours"),
-        (generation, generation.WITH.replace("counts: mtf_alts", "counts: alts"), "counts table alts is not declared"),
+        (generation, _gen("num: tour_num", "num: tour_nmu"), "columns: num: 'tour_nmu' is not a column of tours"),
+        (generation, _gen("num: tour_num", "num: 3"), "columns: num: 3 is not a column of tours"),
+        (generation, _gen("tour_category: ", "tour_categry: "), "set: 'tour_categry' is not a column of tours"),
+        (generation, _gen("{tour_category: mandatory}", "3"), "set: maps columns of the new rows to their values"),
+        (generation, _gen("types: [work, school]", "types: [work, scool]"), "mtf_alts table lacks columns .'scool'"),
+        (generation, _gen("types: [work, school]", "types: [work, work]"), "types: lists each count column once"),
+        (generation, _gen("types: [work, school]", SLOTS % "work"), "slots: tour_type: needs columns: .one per slot"),
+        (generation, _gen("types: [work, school]", SLOTS % "[wrk]"), "slots: the mtf_alts table lacks columns .'wrk'"),
+        (generation, _gen("makes: tours", "makes: tour"), "makes 'tour', which is not a declared"),
+        (generation, _gen("link: person", "link: nobody"), "link must name a link from tours"),
+        (generation, _gen("counts: mtf_alts", "counts: alts"), "counts table alts is not declared"),
     ],
     ids=lambda v: None if isinstance(v, str) else f"test_ext_activitysim_{v.__name__.removesuffix('_project')}",
 )
@@ -89,6 +108,18 @@ def test_lint_reports_settings_of_a_kind_that_takes_none(tmp_path):
     package = root / "packages" / "travel" / "package.yaml"
     package.write_text(package.read_text().replace("    as: depart\n", "    as: depart\n    with: {hours: 1}\n"))
     _reports(root, "takes no with:; unknown: hours")
+
+
+def test_a_wrong_setting_under_steps_is_placed_there(tmp_path):
+    root = generation.make(tmp_path)
+    with (root / "project.yaml").open("a") as f:
+        f.write("steps:\n  mtf: {with: {add: -1}}\n")
+    line = (root / "project.yaml").read_text().count("\n")
+    (problem,) = describe(root).problems
+    assert "add: is a whole number" in problem
+    assert (problem.file, problem.line) == (str(root / "project.yaml"), line)
+    with pytest.raises(SpecError, match=f"project.yaml:{line}: mandatory_tour_frequency .*: add: is a whole number"):
+        choicegraph.open(root).simulate()
 
 
 def _reports(root, says: str) -> None:

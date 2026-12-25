@@ -27,7 +27,7 @@ from ...spec_files import load_logsum_spec, load_sample_spec
 from ...spec_tree import SKIM_NS, Ref
 from ...yaml_lines import shown
 from ..choices.models import constants_of
-from ..packages.contract import LOG, Contract
+from ..packages.contract import LOG, LOG_IS_READ, Contract
 from ..packages.decl import Declarations, PackageDecl, StepDecl
 from ..packages.depends import ALL, Touched, label, measure_id, read_by, table_id
 from ..tables import expr as cexpr
@@ -69,6 +69,7 @@ class Code:
     params: list[str] = field(default_factory=list)  # the function's arguments
     log_reads: bool = False  # step.log
     log_records: bool = False  # step.record
+    records_on_log: bool = False  # step.log.record, which there is not
 
 
 def read_code(pkg: PackageDecl, dotted: str) -> Code:
@@ -95,10 +96,28 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
         and item.context_expr.func.attr == "write_skims"
         and isinstance(item.optional_vars, ast.Name)
     }
+    apart: set[str] = set()  # names bound to a sandbox, or to a part of one: made = step.sandbox().world
+
+    def in_sandbox(node: ast.AST) -> bool:
+        """Whether a chain such as sandbox.world.add(...) starts from a step.sandbox(): what it does is not done to the
+        run."""
+        while isinstance(node, (ast.Attribute, ast.Call)):
+            if isinstance(node, ast.Attribute) and node.attr == "sandbox":
+                return True
+            node = node.value if isinstance(node, ast.Attribute) else node.func
+        return isinstance(node, ast.Name) and node.id in apart
+
     for node in ast.walk(func):
+        if isinstance(node, ast.Assign) and in_sandbox(node.value):
+            apart |= {name.id for name in node.targets if isinstance(name, ast.Name)}
+    for node in ast.walk(func):
+        if in_sandbox(node):
+            continue
         if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
             out.log_reads |= node.attr == "log"
             out.log_records |= node.attr == "record" and node.value.id in out.params
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Attribute):
+            out.records_on_log |= (node.value.attr, node.attr) == ("log", "record")
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             out.strings.add(node.value)
         if (
@@ -299,7 +318,9 @@ class StepChecks:
         for name in dict.fromkeys(s.skim_writes):
             if name not in c.skims:
                 miss(f"writes skim {name} (skims.{name})")
-        if s.log_reads and LOG not in c.reads:
+        if s.records_on_log:
+            self.report(f"{c.where}: {LOG_IS_READ}")
+        elif s.log_reads and LOG not in c.reads:
             miss("reads the choice log (log)")
         if s.log_records and not c.log:
             miss("records choices (log)")

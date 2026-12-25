@@ -51,6 +51,23 @@ def record(step):
     step.record(ChoiceResult("extra", "tours", [1], [0], [1.0], [0.0], [1.0], "micro", labels=["a"]))
 
 
+def record_on_the_log(step):
+    step.log.record(None, "again")
+
+
+def try_out(step):
+    sandbox = step.sandbox()
+    made = sandbox.world
+    made.add("persons", step.table("persons").select("person_id", "age", "has_licence", "worker").head(2))
+    sandbox.world.remove("persons", step.table("persons")["person_id"].head(1))
+    assert sandbox.view("persons").height == 1 and sandbox.view("tours").height == 0 and not sandbox.log.models
+
+
+def try_out_and_write(step):
+    step.sandbox().world.remove("persons", [])
+    step.world.add("tours", step.table("tours").head(0))
+
+
 def flag_tours(tours, households):
     """A table step: period is declared, so it is stored; long only lasts the run."""
     return tours.with_columns(period=pl.lit("IP"), long=pl.lit(True))
@@ -126,6 +143,13 @@ def test_the_tables_a_step_writes_are_named_in_the_same_order_in_every_run():
         ("relink", "[tours]", "[tours.period]", "sets link tours.person"),
         ("peek", "[]", "[]", "reads the choice log"),
         ("record", "[]", "[]", "records choices"),
+        ("record_on_the_log", "[]", "[log]", r"step.log only reads the choice log; step.record\(result, name\) logs"),
+        (
+            "record_on_the_log",
+            "[log]",
+            "[log]",
+            r"step.log only reads the choice log; step.record\(result, name\) logs",
+        ),
     ],
 )
 def test_a_step_touches_only_what_it_names(tmp_path, target, reads, writes, match):
@@ -149,6 +173,18 @@ def test_lint_compares_the_code_with_the_names(tmp_path):
     assert any("its code records choices (log), which is not under writes:" in p for p in problems)
     problems = describe(project(tmp_path / "g", "record", "[]", "[log]")).problems
     assert not any("choices" in p or "log" in p for p in problems)
+    for k, reads in enumerate(("[]", "[log]")):
+        problems = describe(project(tmp_path / f"h{k}", "record_on_the_log", reads, "[log]")).problems
+        assert len(problems) == 1 and problems[0].endswith("; step.record(result, name) logs choices")
+
+
+def test_what_a_step_does_in_its_sandbox_needs_no_name(tmp_path):
+    proj = project(tmp_path, "try_out", "[persons]", "[]")
+    assert not describe(proj).problems
+    assert run(proj).view("persons").height > 2
+    # what the function does to the run is still held to the names
+    problems = describe(project(tmp_path / "b", "try_out_and_write", "[persons, tours]", "[]")).problems
+    assert len(problems) == 1 and "its code adds rows of tours, which is not under writes:" in problems[0]
 
 
 def test_a_step_that_names_what_it_touches_runs_and_draws(tmp_path):

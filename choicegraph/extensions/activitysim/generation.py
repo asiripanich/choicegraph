@@ -293,6 +293,10 @@ def options(model, given, decl) -> dict:
     types = opts["types"]
     if not isinstance(types, list) or not types or not all(isinstance(t, str) for t in types):
         raise SpecError("types: lists the count columns, e.g. [work, school]")
+    if len(set(types)) < len(types):
+        raise SpecError(f"types: lists each count column once, not {types}")
+    if not isinstance(opts.get("set") or {}, dict):
+        raise SpecError("set: maps columns of the new rows to their values, e.g. {tour_category: mandatory}")
     if not isinstance(opts.get("add", 0), int) or opts.get("add", 0) < 0:
         raise SpecError("add: is a whole number of rows each type gets more than its count")
     if "type_values" in opts and (
@@ -306,14 +310,17 @@ def options(model, given, decl) -> dict:
             raise SpecError(f"order: lists every one of types: once, {types}")
         opts["types"] = list(opts["order"])
     ext = opts.get("extend")
-    if ext and (not isinstance(ext, dict) or set(ext) != {"probs", "by"}):
-        raise SpecError("extend: needs probs: (a file in the package) and by: (chooser columns)")
+    if ext and (not isinstance(ext, dict) or set(ext) != {"probs", "by"} or not isinstance(ext["by"], list)):
+        raise SpecError("extend: needs probs: (a file in the package) and by: (a list of chooser columns)")
+    # beside the step's settings, which are in package.yaml or in models/<step>.yaml
+    if ext and not any((f / at / str(ext["probs"])).is_file() for f in model.folders for at in ("", "models")):
+        raise SpecError(f"extend: probs file {ext['probs']} is not in the package, beside the file that names it")
     _check_names(model, opts, decl)
     return opts
 
 
 def _check_names(model, opts, decl) -> None:
-    """The tables, links and types that with: names are declared."""
+    """The tables, columns, links and types that with: names are declared."""
     makes, table = opts["makes"], opts["counts"]
     if makes not in decl.entities:
         raise SpecError(f"makes {makes!r}, which is not a declared entity")
@@ -331,13 +338,19 @@ def _check_names(model, opts, decl) -> None:
         raise SpecError("with: needs counts: a table, or a spec with alternatives_from: or files: naming one")
     if table not in decl.entities:
         raise SpecError(f"counts table {table} is not declared in entities.yaml")
+    counts, slots = decl.entities[table], opts.get("slots")
+    need = [c for slot in slots.values() for c in slot["columns"]] if slots else opts["types"]
+    if lacks := [c for c in need if c not in {counts.key, *counts.attrs, *counts.derived}]:
+        raise SpecError(f"{'slots' if slots else 'types'}: the {table} table lacks columns {lacks}")
+    named = [(f"columns: {what}", column) for what, column in opts["columns"].items()]
+    named += [(key, column) for key in ("set", "slots", "last") for column in opts.get(key) or {}]
+    for at, column in named:
+        if column not in decl.entities[makes].attrs:
+            raise SpecError(f"{at}: {column!r} is not a column of {makes}")
     for name in opts.get("links") or {}:
         link = decl.link(makes, name)
         if link is None or link.many:
             raise SpecError(f"links: {name!r} is not a link to one row from {makes}")
-    for name in opts.get("last") or {}:
-        if name not in decl.entities[makes].attrs:
-            raise SpecError(f"last: {name!r} is not a column of {makes}")
     for key in ("links", "last"):
         for name, by_type in (opts.get(key) or {}).items():
             for typ, col in by_type.items():
@@ -360,7 +373,11 @@ def _slot_types(opts) -> list[str]:
         raise SpecError(f"slots: maps column names to {{columns:, values:}}, one of them {cols.get('type')!r}")
     width = None
     for name, slot in slots.items():
-        if not isinstance(slot, dict) or set(slot) != {"columns", "values"} or not isinstance(slot["values"], dict):
+        if (
+            not isinstance(slot, dict)
+            or set(slot) != {"columns", "values"}
+            or not (isinstance(slot["columns"], list) and isinstance(slot["values"], dict))
+        ):
             raise SpecError(f"slots: {name}: needs columns: (one per slot) and values: (code: value)")
         if width is not None and len(slot["columns"]) != width:
             raise SpecError("slots: every entry lists the same number of columns")
@@ -374,8 +391,7 @@ def _slot_types(opts) -> list[str]:
 def _slots(step, model, opts, labels, chosen) -> dict[str, np.ndarray]:
     """Each logged row's slot values, by column: (logged rows x slots), None where empty."""
     slots = opts["slots"]
-    need = [c for slot in slots.values() for c in slot["columns"]]
-    t = _alternatives(step, model, opts, labels, need)
+    t = _alternatives(step, model, opts, labels)
     typ = opts["columns"]["type"]
     filled = None
     out = {}
@@ -391,28 +407,24 @@ def _slots(step, model, opts, labels, chosen) -> dict[str, np.ndarray]:
     return out
 
 
-def _alternatives(step, model, opts, labels, need) -> pl.DataFrame:
-    """The alternatives' columns need, one row per label in order, from the counts table (or
+def _alternatives(step, model, opts, labels) -> pl.DataFrame:
+    """The alternatives' columns, one row per label in order, from the counts table (or
     the spec's alternatives table): its alt column holds the labels, or else its key does."""
     table = opts["counts"]
     t = step.table(table)
     key = step.key(table)
-    where = f"the {table} table"
     if key == "alt" or "alt" not in t.columns:
         t = t.with_columns(pl.col(key).cast(pl.String).alias("alt"))
-    missing = [c for c in ["alt", *need] if c not in t.columns]
-    if missing:
-        raise SpecError(f"{model.name}: {where} lacks columns {missing}")
     t = t.with_columns(pl.col("alt").cast(pl.String))
     absent = sorted(set(labels) - set(t["alt"]))
     if absent:
-        raise SpecError(f"{model.name}: {where} has no row for alternatives {absent}")
+        raise SpecError(f"{model.name}: the {table} table has no row for alternatives {absent}")
     return pl.DataFrame({"alt": labels}).join(t, on="alt", how="left", maintain_order="left")
 
 
 def _counts(step, model, opts, labels) -> np.ndarray:
     """(alternatives x types) counts, in the order of labels."""
-    t = _alternatives(step, model, opts, labels, opts["types"])
+    t = _alternatives(step, model, opts, labels)
     return t.select(opts["types"]).to_numpy().astype(np.int64)
 
 

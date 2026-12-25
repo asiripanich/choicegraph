@@ -10,8 +10,8 @@ from choicegraph.core.world.log import ChoiceLog, choice_column
 from prepare_project import MODEL, make
 
 
-def _run(tmp_path, as_="going", second=None):
-    root = make(tmp_path)
+def _run(tmp_path, as_="going", second=None, first=MODEL):
+    root = make(tmp_path, first)
     if second is not None:  # a second model writes the same column with other labels
         pkg = root / "packages" / "travel"
         (pkg / "models" / "go2.yaml").write_text(
@@ -65,6 +65,17 @@ def test_a_second_model_may_write_the_column_with_other_labels(tmp_path):
     cg = _run(tmp_path, second=MODEL)
     persons = cg.view("persons").sort("person_id")
     assert persons["going"].to_list() == ["go", "stay", "stay", "stay"]  # the later step's labels replaced them
+
+
+@pytest.mark.parametrize(
+    ("as_", "want"),
+    [("going", ["go", "stay", "stay", "stay"]), ("{going: go}", [True, False, False, False])],
+)
+def test_two_models_that_choose_for_different_rows_fill_one_column(tmp_path, as_, want):
+    older, younger = (MODEL.replace("prepare:", f"filter: chooser.age {side} 35\nprepare:") for side in (">=", "<"))
+    cg = _run(tmp_path, as_, first=older, second=younger)
+    assert cg.log.view("go").height == 2 and cg.log.view("go2").height == 2
+    assert cg.view("persons").sort("person_id")["going"].to_list() == want
 
 
 @pytest.mark.parametrize("labels", [["car", "bus", "walk"], ["0", "1", "2"], None])

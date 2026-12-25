@@ -80,30 +80,26 @@ class Held:
         return made | set(self._chosen.get(entity, ()))
 
     def attach(self, entity: str, df: pl.DataFrame) -> None:
-        """The key and columns of df, in place of what those columns held for any row."""
+        """The key and columns of df. The rows that df does not have keep what these columns held, as those of a stored
+        column do, so several steps can each make a part of one."""
         key = self._key(entity)
         if key not in df.columns:
             raise DataError(f"attach {entity}: needs the key column {key!r}")
         have = self._frames.get(entity)
         if have is not None:
-            df = have.drop([c for c in df.columns if c != key], strict=False).join(
-                df, on=key, how="full", coalesce=True
-            )
+            again = [c for c in have.columns if c in df.columns and c != key]
+            if again:
+                others = have.select(key, *again).join(df, on=key, how="anti")
+                if others.height:  # as text: two models' labels have no type in common, and are narrowed below
+                    parts = (part.with_columns(pl.selectors.enum().cast(pl.String)) for part in (df, others))
+                    df = pl.concat(parts, how="diagonal_relaxed")
+            df = have.drop(again).join(df, on=key, how="full", coalesce=True)
         self._frames[entity] = narrow_frame(df, {key})
 
     def attach_choice(self, entity: str, column: str, df: pl.DataFrame, model: str, label: str | None) -> None:
         """attach() for the column `as:` makes of a model's choices. label: the option a flag is True for, so that it is
         False, not null, in the rows the model did not choose for."""
         self._chosen[entity] = {**self._chosen.get(entity, {}), column: (model, label)}
-        self.attach(entity, df)
-
-    def fill(self, entity: str, df: pl.DataFrame) -> None:
-        """attach() for some of the rows: the others keep what these columns held."""
-        key, have = self._key(entity), self._frames.get(entity)
-        there = [c for c in df.columns if have is not None and c in have.columns]
-        if have is not None and len(there) > 1:  # the key and another
-            filled = have.select(there).update(df.select(there), on=key, how="full")
-            df = filled.join(df.select(key, pl.exclude(there)), on=key, how="left", maintain_order="left")
         self.attach(entity, df)
 
     def clear(self, entity: str, keys: pl.Series, columns: Iterable[str]) -> None:

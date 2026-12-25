@@ -41,6 +41,7 @@ if TYPE_CHECKING:
     from .decl import Declarations
 
 LOG = "log"
+LOG_IS_READ = "step.log only reads the choice log; step.record(result, name) logs choices"  # of a step.log.record
 SKIMS = "skims"  # writes: skims.CAR_TIME
 
 

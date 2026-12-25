@@ -91,6 +91,7 @@ class StepDecl:
     options: dict = field(default_factory=dict)
     file: str | None = None  # the file that holds its settings: models/<step>.yaml, or package.yaml
     line: int | None = None  # its line there
+    changed: str = ""  # file:line in project.yaml of the entry of steps: that changes its with: or shadow_pricing:
     stage: str = ""  # the stage it belongs to
     folder: str = ""  # the package's folder its settings' file names start from: "models/" for models/<step>.yaml
     folders: tuple[Path, ...] = ()  # where the package's files are looked up, nearest first: its spec's files too
@@ -99,6 +100,10 @@ class StepDecl:
     def at(self) -> str:
         """file:line of the step's settings, for messages."""
         return f"{shown(self.file)}:{self.line}" if self.file and self.line else ""
+
+    def mistake(self, text: str) -> str:
+        """What is wrong with its settings, with the place in front that a message then shows in place of `at`."""
+        return f"{self.changed}: {text}" if self.changed else text
 
     @property
     def label(self) -> str:
