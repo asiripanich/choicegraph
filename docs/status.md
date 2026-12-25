@@ -39,9 +39,9 @@ region with the road assignment loop.
 - **Named constants** (`constants.yaml`, `c.name`). Numbers and tables of numbers, read in specs and formulas,
   never in a kernel ([constants](models/inputs.md#constants)). The importer keeps an ActivitySim model yaml's
   numbers named, and the starters read theirs as `c.name`.
-- **Ask why.** [`explain`](concepts/choice-log.md#explain) gives the terms behind a choice of any saved run,
-  one that kept no reasons included. Joint tour participation and trip destination need the reasons kept
-  during the run, and CDAP [records none](concepts/choice-log.md#whose-reasons-are-kept).
+- **Ask why.** [`explain`](concepts/choice-log.md#explain) says in plain sentences why a choice of any saved run was made, beside its
+  best rival, or in a table with `--detail`. Joint tour participation and trip destination need reasons kept
+  during the run, and CDAP [keeps none](concepts/choice-log.md#what-explain-cannot-say).
 - **Start a run from Python.** [`choicegraph.run(folder)`](mtc-loop.md#the-same-in-python) does what
   `choicegraph run` does.
 - **Call one model.** [`cg.model(name)`](models/call.md) computes one model's utilities on a saved run, and

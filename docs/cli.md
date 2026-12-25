@@ -538,26 +538,41 @@ error that names the closest one. The order is project.yaml, then local.yaml, th
 
 ## explain
 
-The choices of one household, each with its probability:
-
-```{literalinclude} mtc_loop_output/explain-household.txt
-:language: console
-```
-
-One tour, by its key:
+Why one tour took its mode, and not the likeliest of the others:
 
 ```{literalinclude} mtc_loop_output/explain-tour.txt
 :language: console
 ```
 
-Why the choosers of one option chose it (`--where option=WALK`). This run kept no reasons for them, so `explain`
-[works them out from the saved run](concepts/choice-log.md#reasons-of-a-run-that-kept-none) and says so:
+The same with every number, side by side (`--detail`):
+
+```{literalinclude} mtc_loop_output/explain-detail.txt
+:language: console
+```
+
+Each row is a part of the utility, named by the model's [`labels:`](models/spec.md#labels) or else by its coefficient,
+and the parts add up to the utility. The random draw is the one the run made.
+
+What sets the choosers of one option apart from those that could have taken it and did not (`--where option=WALK`,
+also with `--detail`):
 
 ```{literalinclude} mtc_loop_output/explain-option.txt
 :language: console
 ```
 
-Shares instead of reasons:
+The choices of one household, a line each:
+
+```{literalinclude} mtc_loop_output/explain-household.txt
+:language: console
+```
+
+With no `--where`, every option with how many took it and how many the model expected:
+
+```{literalinclude} mtc_loop_output/explain-model.txt
+:language: console
+```
+
+Weighted shares alone, one row for every option chosen:
 
 ```{literalinclude} mtc_loop_output/explain-shares.txt
 :language: console
@@ -570,7 +585,8 @@ Shares instead of reasons:
 | option | meaning |
 |---|---|
 | `--where name=value` | a filter on the log, the chosen option's attributes, or an entity the choosers link to (`household=165`), repeatable |
-| `--top` | how many reasons to list (default 2) |
+| `--top` | how many reasons to name for and against (default 3) |
+| `--detail` | a table of every part of the utility, beside the best rivals, in place of sentences |
 | `--shares` | weighted shares by option instead of reasons, one row for every option chosen |
 | `--analytic` | with `--shares`: the shares the model's probabilities give, next to the shares the run drew, and their `z` (see below) |
 | `--by column` | with `--analytic`: group by a chooser column, repeatable |
@@ -588,7 +604,7 @@ choice per chooser. Beyond about 3 in many rows is something to look at. A fract
 has `z` 0, as it logs the probabilities themselves. `--where` does not go with it: the
 comparison covers every chooser the run logged, and `--by` makes the groups.
 
-A model the run does not have, or a filter that does not apply, is an error: `explain`
+A model the run does not have, a filter that does not apply, or a key that made no choice is an error: `explain`
 says what it can use (the run's models, or the filters) and exits with 2. See
 [the choice log](concepts/choice-log.md#explain) for how to read the reasons.
 

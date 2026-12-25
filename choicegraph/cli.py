@@ -842,7 +842,8 @@ def add_explain(commands: argparse._SubParsersAction) -> None:
     p.add_argument("run", help="a saved run: its folder, or its name in this project's runs/")
     p.add_argument("model")
     p.add_argument("--where", action="append", help="filter, e.g. chosen_zone=412 or option=bus (repeatable)")
-    p.add_argument("--top", type=int, default=2)
+    p.add_argument("--top", type=int, default=3, help="how many reasons to name for and against (default 3)")
+    p.add_argument("--detail", action="store_true", help="a table of every term, side by side with the best rivals")
     p.add_argument("--shares", action="store_true", help="print shares by option instead")
     p.add_argument(
         "--analytic",
@@ -869,7 +870,7 @@ def cmd_explain(args) -> int:
         raise SpecError(f"{run} has no model {filters['model']!r}{hint}")
     try:
         q = project.log.where(**filters)
-    except (KeyError, ValueError, pl.exceptions.PolarsError) as exc:
+    except (KeyError, TypeError, ValueError, pl.exceptions.PolarsError) as exc:
         message = str(exc.args[0] if exc.args else exc).splitlines()[0]  # polars adds the query plan below
         raise SpecError(f"cannot filter: {message}") from exc
     if args.shares and args.analytic:
@@ -887,7 +888,7 @@ def cmd_explain(args) -> int:
         with pl.Config(tbl_rows=-1):  # every option, however many
             print(q.shares())
         return 0
-    print(why.explain(project, q, top=args.top))
+    print(why.explain(project, args.model, args.top, args.detail, **{k: v for k, v in filters.items() if k != "model"}))
     return 0
 
 

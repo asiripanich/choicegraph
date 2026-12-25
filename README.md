@@ -48,11 +48,12 @@ about a minute, most of it compiling the models' kernels (Numba); they are cache
 
 The run is saved under `runs/base/`: ActivitySim's final tables, its summaries, trip matrices, a
 graph of the steps and the time and memory of each step. [Quickstart](https://cg.amarin.dev/stable/quickstart.html)
-says where to find them. To list the saved runs, see the tour mode shares and draw the model system:
+says where to find them. To list the saved runs, see the tour mode shares, ask why people walked and draw the model system:
 
 ```
 choicegraph list
 choicegraph explain runs/base tour_mode_choice --shares
+choicegraph explain runs/base tour_mode_choice --where option=WALK
 choicegraph graph . -o model.html
 ```
 

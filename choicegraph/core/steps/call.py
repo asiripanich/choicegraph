@@ -39,6 +39,7 @@ from ..choices.capacity import Solve
 from ..choices.choice import reasons_of
 from ..choices.chunks import chunk_rows, cut, opened
 from ..choices.entity_choice import EntityChoice
+from ..choices.weigh import Weighed, weigh
 from ..packages.decl import STREAM_CHUNK_MB, PackageDecl
 from ..packages.extensions import find_kind
 from .steps import ModelStep
@@ -520,6 +521,18 @@ class ModelCall:
             raise SpecError(f"{self.spec.name}: a choice among entities keeps its reasons only as it runs")
         asked = choices.select("key", "option").unique(maintain_order=True)
         return pl.concat(self._each(lambda b: reasons_of(b, asked), asked["key"].implode()))
+
+    def weigh(
+        self, choices: pl.DataFrame, inside: np.ndarray | None = None, rivals: int = 1, draws: bool = False
+    ) -> Weighed:
+        """These choices of the log (key, option, margin, weight), each beside its likeliest rivals
+        (core.choices.weigh). inside: the options asked about, else each chooser's own; draws: also the random draws a
+        run with explicit error terms made."""
+        if self.entity is not None:
+            raise SpecError(f"{self.spec.name}: a choice among entities keeps its reasons only as it runs")
+        stream = self.project.streams.step(self.spec.name) if draws else None
+        keys = choices["key"].implode()
+        return Weighed.together(self._each(lambda b: weigh(b, choices, inside, rivals, stream), keys))
 
     def with_coefficients(self, changes) -> ModelCall:
         """The same call with other coefficients, with utilities computed again without reading the tables or

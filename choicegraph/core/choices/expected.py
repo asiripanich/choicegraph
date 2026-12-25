@@ -238,6 +238,21 @@ def prices_from(saved: pl.DataFrame, bound, term=as_terms) -> ShadowPrices:
     return ShadowPrices(zones, segments, terms, in_sample=methods[0] != METHOD)
 
 
+def saved_prices(project, name: str) -> pl.DataFrame | None:
+    """The prices the run settled on for a model, or None."""
+    saved = getattr(project.results.get(name), "shadow", None)
+    folder = project._saved_from  # the shadow_prices folder of the run it was loaded from
+    if saved is None and folder is not None:
+        path = Path(folder) / f"{name}.parquet"
+        saved = pl.read_parquet(path) if path.exists() else None
+    return saved if saved is not None and saved.height else None
+
+
+def by_simulation(saved: pl.DataFrame | None) -> bool:
+    """Whether zones closed as they filled up, so only those who chose last had the prices the run ended with."""
+    return saved is not None and "simulation" in saved["method"].unique().to_list()
+
+
 def call_inputs(call, shadow, term=as_terms) -> dict:
     """What a call on a step with shadow prices binds besides the spec: the prices the run settled on (the
     last choice of every chooser used them; with the simulation method only those who chose last did)."""
@@ -254,20 +269,15 @@ def call_inputs(call, shadow, term=as_terms) -> dict:
         raise SpecError(f"{spec.name}: shadow= is 'run', None or shadow prices, not {shadow!r}")
     if spec.shadow_pricing is None or "shadow_pricing" not in call.step.options:
         return {}  # the step runs without prices
-    project, name = call.project, spec.name
-    result = project.results.get(name)
-    saved = getattr(result, "shadow", None)
-    folder = project._saved_from  # the shadow_prices folder of the run it was loaded from
-    if saved is None and folder is not None:
-        path = Path(folder) / f"{name}.parquet"
-        saved = pl.read_parquet(path) if path.exists() else None
-    if saved is None or not saved.height:
+    name = spec.name
+    saved = saved_prices(call.project, name)
+    if saved is None:
         call.note(
             f"{name} asks for shadow prices and the run has none yet; "
             f"it has its utilities computed without them (shadow=None says so)"
         )
         return {}
-    if "simulation" in saved["method"].unique().to_list():
+    if by_simulation(saved):
         call.note(
             f"{name} used shadow_pricing: simulation, which moves some choosers again on streams of their own; "
             f"the call computes utilities for every chooser on the first sample and the final prices, so it is not their last choice"

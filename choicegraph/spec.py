@@ -48,6 +48,7 @@ from typing import TYPE_CHECKING, cast
 
 from .data import key_text
 from .errors import SpecError
+from .labels import check_labels, parse_labels
 from .spec_tree import (
     ALT,
     ALT_LEGS,
@@ -285,6 +286,7 @@ class ChoiceModel:
     logsums: dict = field(default_factory=dict)  # logsum.<name> -> spec file of that model
     prepare: Prepare | None = None  # columns this model makes on its choosers
     sample: Sample | None = None  # destination models: choose among a sample of zones
+    labels: dict = field(default_factory=dict)  # what explain calls the terms: {label: the names it takes}
     reasons: Reasons | None = None  # whose reasons the log keeps for this model (None: the project's setting)
     # files: tables this model reads that come from files kept beside its spec, {table: path};
     # the run reads each file into its table before the first step (an alternatives file)
@@ -711,10 +713,12 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         keys=keys,
         sample=_parse_sample(raw.get("sample"), f"{where}.sample"),
         allow_zero_probs=_parse_flag(raw.get("allow_zero_probs"), f"{where}.allow_zero_probs"),
+        labels=parse_labels(raw.get("labels"), f"{where}.labels"),
         reasons=_parse_model_reasons(raw.get("reasons"), where),
         files=_parse_files(raw.get("files"), f"{where}.files"),
     )
     _check_via(model, where)
+    check_labels(model, attributes.names)
     return model
 
 

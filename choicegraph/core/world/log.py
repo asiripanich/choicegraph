@@ -10,12 +10,13 @@ Columns such as tours.tour_mode are views of the log, not stored columns, so
 explain, calibration and appraisal read one source:
 
     log.view("tour_mode")                     # key, tour_mode, prob
-    log.where(model="firm_location", chosen_zone=412).explain()
+    log.where(model="firm_location", chosen_zone=412).shares()
 
 Options are stored as integers: the alternative's entity key when the
 alternatives are entities (buildings, zones), otherwise the position of a
 named alternative, decoded through the model's labels. Why each option was
-chosen is kept as reasons: for each term of the utility, its value at the
+chosen is worked out from the saved run (core.saved.why), or kept as reasons
+where a run asks for them: for each term of the utility, its value at the
 chosen option minus its probability-weighted mean over all options.
 """
 
@@ -34,6 +35,7 @@ import polars as pl
 
 from ..._near import near
 from ...errors import SpecError
+from ..reporting.words import count, percent, rows_of, table
 from ..tables.matrices import DEMAND_SCHEMA
 from ..tables.stack import link_file
 from .links import link_target, linked_keys
@@ -407,6 +409,35 @@ class ChoiceLog:
             parts.append(sub)
         return pl.concat(parts) if parts else df.with_columns(label=pl.lit(None, pl.String))
 
+    def _options_of(self, model: str, name: str, value) -> list[int]:
+        """The options of a model that a filter leaves, as the log stores them: option="bus" the one of that name,
+        chosen_<attribute>=value the rows of its alternatives' table with that value."""
+        info, world = self.models[model], self.world
+        if name == "option" and info.labels is not None:
+            return [i for i, label in enumerate(info.labels) if str(label) == str(value)]
+        if name == "option" and not _WHOLE.fullmatch(str(value)):
+            return []
+        if world is None:
+            if name == "option":
+                return [int(value)]
+            raise SpecError("chosen_<attribute> filters need the world; open the project instead of the log alone")
+        if info.alternatives is None:
+            raise SpecError(f"{model}: options are named alternatives, so {name} does not apply")
+        table, key = world.snapshot().table(info.alternatives), world.decl.entities[info.alternatives].key
+        attribute, wanted = (key, int(value)) if name == "option" else (name.removeprefix("chosen_"), value)
+        if attribute not in table.columns:
+            raise SpecError(f"{info.alternatives} has no attribute {attribute!r}")
+        return table.filter(pl.col(attribute) == wanted)[key].to_list()
+
+    def _names(self, model: str) -> Names:
+        """What to call a model's choosers and options."""
+        info = self.models[model]
+        entities = self.world.decl.entities if self.world is not None else {}
+        key = entities[info.chooser].key if info.chooser in entities else "key"
+        return Names(
+            info.chooser, key, info.labels, entities[info.alternatives].key if info.alternatives in entities else None
+        )
+
     def view(self, model: str, run: str | None = None, name: str | None = None) -> pl.DataFrame:
         """A model's choices as a column: key, <name>, prob (and weight for fractional runs).
 
@@ -595,17 +626,56 @@ def _files(folder: Path, kind: str, model: str | None) -> list[Path]:
     return sorted((folder / kind).glob(f"iteration=*/model={m}/*.parquet"))
 
 
-def _signed(v: float) -> str:
-    """One decimal (+1.5), or two significant digits for a value below 1 (+0.026)."""
-    return f"{v:+.2g}" if 0 < abs(v) < 1 else f"{v:+.1f}"
-
-
 def _short(term: str, width: int = 60) -> str:
     """The start of a long expression, such as a zone size; coefficient names stay whole."""
     return f"{term[: width - 3]}..." if "(" in term and len(term) > width else term
 
 
 EACH = 10  # explain lists each choice when it covers this many or fewer
+
+
+@dataclass(frozen=True)
+class Names:
+    """What a model's choosers and options are called."""
+
+    choosers: str  # tours
+    key: str  # tour_id
+    labels: list[str] | None  # the options' names, by position
+    alternatives: str | None  # the key of the table the options are rows of: zone_id
+    about: dict[str, str] = field(default_factory=dict)  # what to add to an option's name: start 8, end 17
+
+    def chooser(self, key: int) -> str:
+        return f"{self._one()} {key}"
+
+    def many(self, n: float) -> str:
+        """1 tour, 12 tours."""
+        said = count(n)
+        return f"{said} {self._one() if said == '1' else self.choosers}"
+
+    def _one(self) -> str:
+        """One of the choosers: a household, also where the key is hh_id."""
+        plural = self.choosers.endswith("s") and not self.choosers.endswith(("ies", "ss"))
+        return self.choosers[:-1] if plural and self.key != "key" else _noun(self.key)
+
+    def option(self, option: int) -> str:
+        if self.labels is not None:
+            more = self.about.get(self.labels[option])
+            return f"{self.labels[option]} ({more})" if more else self.labels[option]
+        return f"{_noun(self.alternatives)} {option}" if self.alternatives else str(option)
+
+    def raw(self, option: int) -> str:
+        """An option as option= takes it."""
+        return str(option) if self.labels is None else self.labels[option]
+
+    def filter(self, name: str, value) -> str:
+        """An option= or chosen_<attribute>= filter, as the options it leaves."""
+        if name != "option" and name != f"chosen_{self.alternatives}":
+            return f"{name.removeprefix('chosen_')} {value}"
+        return str(value) if self.labels is not None else self.option(value)
+
+
+def _noun(key: str) -> str:
+    return key.removesuffix("_id").replace("_", " ")
 
 
 @dataclass
@@ -633,11 +703,12 @@ class LogQuery:
         for k, v in filters.items():
             if k in ("model", "run", "chooser", "key"):
                 df = df.filter(pl.col(k) == v)
-            elif k == "option":
-                self._known_option(df, v)
-                df = self.log.labelled(df).filter(pl.col("label") == str(v)).drop("label")
-            elif k.startswith("chosen_"):
-                df = self._chosen(df, k[len("chosen_") :], v)
+            elif k == "option" or k.startswith("chosen_"):
+                if k == "option":
+                    self._known_option(df, v)
+                parts = df.partition_by("model", as_dict=True, maintain_order=True).items()
+                took = [sub.filter(pl.col("option").is_in(self.log._options_of(m, k, v))) for (m,), sub in parts]
+                df = pl.concat(took) if took else df
             elif self.log.world is not None and (target := link_target(self.log.world.decl, k)) is not None:
                 df = self._linked_to(df, target, v)
             else:
@@ -671,23 +742,6 @@ class LogQuery:
             keep.append(sub.filter(pl.col("key").is_in(pl.Series(keys, dtype=pl.Int64).implode())))
         return pl.concat(keep) if keep else df.head(0)
 
-    def _chosen(self, df: pl.DataFrame, attr: str, value) -> pl.DataFrame:
-        world = self.log.world
-        if world is None:
-            raise SpecError("chosen_<attribute> filters need the world; open the project instead of the log alone")
-        keep = []
-        for (model,), sub in df.partition_by(["model"], as_dict=True, maintain_order=True).items():
-            info = self.log.models[model]
-            if info.alternatives is None:
-                raise SpecError(f"{model}: options are named alternatives, so chosen_{attr} does not apply")
-            t = world.snapshot().table(info.alternatives)
-            key = world.decl.entities[info.alternatives].key
-            if attr not in t.columns:
-                raise SpecError(f"{info.alternatives} has no attribute {attr!r}")
-            ok = t.filter(pl.col(attr) == value)[key].implode()
-            keep.append(sub.filter(pl.col("option").is_in(ok)))
-        return pl.concat(keep) if keep else df.head(0)
-
     # ---------------------------------------------------------------- summaries
     def count(self) -> float:
         """Weighted number of choices (in a fractional run, expected choices)."""
@@ -702,14 +756,48 @@ class LogQuery:
             .sort("model", "weight", "label", descending=[False, True, False])
         )
 
-    def explain(self, top: int = 2, reasons: pl.DataFrame | None = None) -> Explanation:
-        """Why these choices were made: each utility term's mean pull toward the
-        chosen option (its value there minus its expected value over all
-        options), weighted by the rows' weights. reasons: worked out afterwards (Project.explain),
-        instead of those the log kept."""
+    def explain(self, top: int = 3) -> Explanation:
+        """What was chosen, and the reasons the run kept for it (`save: reasons:`): each term's mean pull toward the
+        option taken, its value there less its expected value over all options. Project.explain says more: it computes
+        the utilities again, so it needs no reasons kept and names each choice's rivals."""
+        told = self.told(top)
+        if told.terms.height or not told.count:
+            return told
+        note = (
+            f"no reasons were kept for these choices; Project.explain works them out, or run with {self.how_to_keep()}"
+        )
+        if not any(self.log.models[m].reasons for m in self.frame["model"].unique()):
+            note = "this kind of model keeps no reasons"
+        return Explanation(f"{told.text}\n\nNote: {note}.", told.terms, told.count)
+
+    def how_to_keep(self) -> str:
+        """The run option that keeps reasons for these choices: their households when the choosers are households, else
+        all of them."""
+        keys = self.frame["key"].unique().sort().to_list()
+        if self.frame["chooser"].unique().to_list() == ["households"] and len(keys) <= 5:
+            return f'--option save.reasons="{{households: {keys}}}"'
+        return "--option save.reasons=all"
+
+    def told(self, top: int = 3, reasons: pl.DataFrame | None = None) -> Explanation:
+        """`explain`, without a word on reasons that are not there. reasons: in place of those the run kept."""
+        df, n = self.frame, self.count()
+        terms, explained = self._terms(reasons)
+        text = self._head(df, n)
+        if terms.height:
+            pulls = [(t, v) for t, v in terms.iter_rows() if v]
+            rows = [
+                ("For it", ", ".join([_short(t) for t, v in pulls if v > 0][:top])),
+                ("Against it", ", ".join([_short(t) for t, v in pulls if v < 0][:top])),
+            ]
+            rows = [row for row in rows if row[1]]
+            text += f"\n\nCompared with the average option:\n{rows_of(rows)}" if rows else ""
+            if explained < df.height:  # save: reasons: kept a sample or households
+                text += f"\n\nNote: from the {explained:,} of {df.height:,} choices whose reasons {'were kept' if reasons is None else 'are worked out'}."
+        return Explanation(text, terms, n)
+
+    def _terms(self, reasons: pl.DataFrame | None) -> tuple[pl.DataFrame, int]:
+        """(term, mean: its mean pull toward the option taken, the largest first; how many choices have reasons)."""
         df = self.frame
-        n = self.count()
-        kept = reasons is None
         held = [self.log.reasons_for(m) for m in df["model"].unique()] if reasons is None else [reasons]
         on = ["run", "model", "key", "option"]
         # a choice made in several iterations (keep_iterations) has one row here, of their total weight
@@ -730,69 +818,39 @@ class LogQuery:
             .agg((pl.col("value") * pl.col("weight")).sum().alias("total"))
             .join(over, on="term")
             .select("term", mean=pl.col("total") / pl.col("over"))
-            .sort(pl.col("mean").abs(), descending=True)
+            .sort(pl.col("mean").abs(), "term", descending=[True, False])
         )
-        models = df["model"].unique().to_list()
+        return terms, int(explained["rows"].sum())
+
+    def _head(self, df: pl.DataFrame, n: float) -> str:
+        """How many chose what, with a line for each of a few choices, or for each of the options most taken."""
+        models = df["model"].unique(maintain_order=True).to_list()
         if not models and self.filters.get("model") in self.log.models:  # no rows, so name the model asked about
             models = [self.filters["model"]]
-        chooser = self.log.models[models[0]].chooser if len(models) == 1 else "choosers"
+        names = self.log._names(models[0]) if len(models) == 1 else Names("choosers", "key", None, None)
         what = self._describe()
-        count = f"{n:,.0f}" if abs(n - round(n)) < 1e-9 else f"{n:,.1f}"
-        each = self._each(df) if 0 < df.height <= EACH else []
-        if df.height == 1:  # one chooser: name it, what it chose and how likely that was
-            text = each[0]
-        elif what:
-            text = f"{count} {chooser} chose {what}"
-        else:
-            text = f"{count} {chooser} made the {', '.join(models) or 'model'} choice"
-        if terms.height:
-            text += "; top reasons: " + ", ".join(f"{_short(t)} {_signed(v)}" for t, v in terms.head(top).iter_rows())
-            if (n_explained := int(explained["rows"].sum())) < df.height:  # save: reasons: kept a sample or households
-                text += (
-                    f" (from the {n_explained:,} of {df.height:,} choices{' whose reasons were kept' if kept else ''})"
-                )
-        elif n and not any(self.log.models[m].reasons for m in models):
-            text += f" ({', '.join(models)} {'does' if len(models) == 1 else 'do'} not record reasons)"
-        elif n:
-            text += f" (no reasons were kept for these choices; rerun with {self._reasons_option(df, chooser)})"
-        if df.height > 1 and each:  # a few choosers, such as one household's tours: list them
-            text += "".join(f"\n  {line}" for line in each)
-        return Explanation(text, terms, n)
-
-    def _reasons_option(self, df: pl.DataFrame, chooser: str) -> str:
-        """The run option that keeps reasons for these choices: their households when the
-        choosers are households, else all of them (reasons are off unless a run asks)."""
-        keys = df["key"].unique().sort().to_list()
-        if chooser == "households" and 0 < len(keys) <= 5:
-            return f'--option save.reasons="{{households: {keys}}}"'
-        return "--option save.reasons=all (or a percent such as 1%, or {households: [ids]})"
-
-    def _each(self, df: pl.DataFrame) -> list[str]:
-        """One line per choice: tour_id 584 chose shared_ride (p 0.489). A choice made with
-        error terms adds the margin it won by: (p 0.489, ahead by 0.31)."""
-        df = self.log.labelled(df).sort("model", "key")
-        world = self.log.world
-        many_models = df["model"].n_unique() > 1
-        lines = []
-        cols = ("model", "key", "label", "prob", "margin")
-        for model, key, label, prob, margin in df.select(cols).iter_rows():
-            chooser = self.log.models[model].chooser
-            name = world.decl.entities[chooser].key if world is not None and chooser in world.decl.entities else "key"
-            alts = self.log.models[model].alternatives
-            if alts is not None and world is not None and alts in world.decl.entities:
-                label = f"{world.decl.entities[alts].key} {label}"  # chose zone_id 423
-            where = model if many_models else ""
-            ahead = ""
-            if margin is not None and np.isfinite(margin):  # 0.139, 12.3, 1,005: no exponents
-                ahead = f", ahead by {margin:,.0f}" if margin >= 1000 else f", ahead by {margin:.3g}"
-            lines.append(f"{where + ': ' if where else ''}{name} {key} chose {label} (p {prob:.3g}{ahead})")
-        return lines
+        head = f"{names.many(n)} took {what}." if what else f"{names.many(n)} chose."
+        if 0 < df.height <= EACH:
+            lines = [
+                f"{f'{model}: ' if len(models) > 1 else ''}{self.log._names(model).chooser(key)} took "
+                f"{self.log._names(model).option(option)} ({percent(prob)})"
+                for model, key, option, prob in df.sort("model", "key")
+                .select("model", "key", "option", "prob")
+                .iter_rows()
+            ]
+            return f"{lines[0][0].upper()}{lines[0][1:]}." if len(lines) == 1 else "\n  ".join([head, *lines])
+        if what or len(models) != 1 or not df.height:
+            return head
+        shares = self.shares()
+        by = df.group_by("option").agg(pl.col("weight").sum()).sort("weight", "option", descending=[True, False])
+        rows = [[f"  {names.option(o)}", count(w), percent(w / n)] for o, w in by.head(EACH).iter_rows()]
+        more = f"\n\n{shares.height - EACH:,} more options were taken less often." if shares.height > EACH else ""
+        return f"{head}\n\n{table([['', 'took it', 'share']], rows)}{more}"
 
     def _describe(self) -> str:
-        parts = []
-        for k, v in self.filters.items():
-            if k.startswith("chosen_"):
-                parts.append(f"{k[len('chosen_') :]} {v}")
-            elif k == "option":
-                parts.append(str(v))
-        return " and ".join(parts)
+        """What the filters on the choice made leave, in words."""
+        models = self.frame["model"].unique()
+        names = self.log._names(models[0]) if len(models) == 1 else Names("choosers", "key", [], None)
+        return " and ".join(
+            names.filter(k, v) for k, v in self.filters.items() if k == "option" or k.startswith("chosen_")
+        )
