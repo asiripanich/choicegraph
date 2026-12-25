@@ -4,7 +4,8 @@ import json
 
 import pytest
 
-from choicegraph.core import budget, side_by_side
+from choicegraph.core import side_by_side
+from choicegraph.core.parallel import budget
 from choicegraph.core.side_by_side import Machine, Run, fit, run_all
 
 

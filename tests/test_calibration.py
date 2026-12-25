@@ -12,14 +12,16 @@ import yaml
 import choicegraph
 from choicegraph import SpecError
 from choicegraph.cli import main
-from choicegraph.core import calibrate, calibration, coefficient_rows, summaries
-from choicegraph.core.calibration_solve import loss, solve
-from choicegraph.core.graph import describe
-from choicegraph.core.options import INPUTS_OPTION
+from choicegraph.core.calibration import calibrate
+from choicegraph.core.calibration.solve import SpsaState, log_ratio, loss, solve, spsa
+from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import Project
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.core.summaries import merge_files, parse_summaries
-from choicegraph.core.targets import against, parse_targets
+from choicegraph.core.settings import calibration, coefficient_rows
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.tables import summaries
+from choicegraph.core.tables.summaries import _parse, merge_files, parse_summaries
+from choicegraph.core.tables.targets import Target, against, parse_targets, sample_scale
+from choicegraph.core.world.catalog import INPUTS_OPTION
 from citydata import copy_city
 
 OPT = ["--option", "households=600"]
@@ -73,7 +75,7 @@ def test_a_summary_is_set_beside_its_target_row_by_row(tmp_path):
     s = _summary({"from": "trips", "share_of": "mode"})
     (tmp_path / "models").mkdir()
     (tmp_path / "models" / "t.csv").write_text("mode,target,tolerance,note\ncar,0.7,,\nwalk,0.2,10%,few\nbus,0.1,,\n")
-    find = lambda rel: tmp_path / rel  # noqa: E731
+    find = lambda rel: tmp_path / rel
     target = parse_targets({"s": {"file": "t.csv", "tolerance": 0.02}}, {"s": s}, find, "summaries.yaml")["s"]
     table = pl.DataFrame({"mode": ["car", "walk"], "count": [75.0, 25.0], "share": [0.75, 0.25]})
     out = against(s, target, table).to_dicts()
@@ -371,7 +373,7 @@ def test_the_solve_has_its_moves_left_after_measuring_more_shifts_than_it_has_ca
     rng = np.random.default_rng(1)
     effect = np.eye(n) + 0.1 * rng.normal(size=(n, n)) / n**0.5
     truth = rng.uniform(-1, 1, n)
-    values = lambda x: effect @ np.tanh(x / 2)  # noqa: E731
+    values = lambda x: effect @ np.tanh(x / 2)
     limits = np.full(n, 5.0)
     found = solve(values, np.zeros(n), -limits, limits, values(truth), np.full(n, 0.01))
     assert found.reason == "inside" and np.abs(found.x - truth).max() < 0.05
@@ -382,7 +384,7 @@ def test_the_solve_has_its_moves_left_after_measuring_more_shifts_than_it_has_ca
 
 def test_an_absolute_loss_lets_one_value_that_cannot_be_met_stay_far():
     # three values answer one shift alike; the third's target is one no shift reaches together with the others
-    values = lambda x: np.array([x[0], x[0], x[0]])  # noqa: E731
+    values = lambda x: np.array([x[0], x[0], x[0]])
     target, tolerance, weight = np.array([1.0, 1.0, 3.0]), np.full(3, 0.1), np.ones(3)
     args = (values, np.zeros(1), np.array([-5.0]), np.array([5.0]), target, tolerance)
     squared = solve(*args)
@@ -951,7 +953,6 @@ parameters:
 
 
 def test_spsa_lowers_the_same_loss_within_the_limits_and_is_repeatable():
-    from choicegraph.core.calibration_solve import SpsaState, spsa
 
     truth = np.array([0.6, -0.4, 0.2])
 
@@ -979,7 +980,6 @@ def test_spsa_lowers_the_same_loss_within_the_limits_and_is_repeatable():
 
 
 def test_spsa_with_a_scale_for_each_shift_copes_with_shifts_of_unlike_effect():
-    from choicegraph.core.calibration_solve import spsa
 
     truth = np.array([0.5, 0.5])
 
@@ -989,7 +989,7 @@ def test_spsa_with_a_scale_for_each_shift_copes_with_shifts_of_unlike_effect():
     args = (values, np.zeros(2), np.full(2, -2.0), np.full(2, 2.0), values(truth), np.full(2, 0.01))
     one = spsa(*args, iterations=100)
     each = spsa(*args, iterations=100, per_parameter=True)
-    gap = lambda found: np.abs(found.x - truth).max()  # noqa: E731
+    gap = lambda found: np.abs(found.x - truth).max()
     assert gap(each) < gap(one) / 3
     assert each.reason == "inside" and each.calls <= 1 + 2 + 2 * 5 + 2 * 100 + 1  # one call more for each shift
 
@@ -1029,7 +1029,6 @@ def test_method_names_the_solve_and_its_options(city, capsys):
 
 
 def test_log_ratio_moves_each_shift_by_the_rows_it_is_linked_to():
-    from choicegraph.core.calibration_solve import log_ratio
 
     truth = np.array([0.6, -0.4, 0.2])
 
@@ -1059,7 +1058,7 @@ def test_log_ratio_moves_each_shift_by_the_rows_it_is_linked_to():
     held = log_ratio(shares, np.zeros(3), lo, np.array([0.2, 2.0, 2.0]), shares(truth), tolerance, links)
     assert held.x[0] == pytest.approx(0.2) and held.reason != "inside" and abs(held.x[1]) > 0.1
     # direction: down, for a value that falls as its shift rises; without it the shift moves away and nothing is kept
-    falls = lambda x: np.array([np.exp(-x[0])])  # noqa: E731
+    falls = lambda x: np.array([np.exp(-x[0])])
     one = (np.zeros(1), [-2.0], [2.0], [0.5], [0.005], np.array([[True]]))
     assert log_ratio(falls, *one, down=[True]).x[0] == pytest.approx(np.log(2), abs=1e-3)
     assert log_ratio(falls, *one).x[0] == 0
@@ -1242,8 +1241,6 @@ def test_a_count_on_a_sample_is_held_to_the_samples_share_of_its_target(city, ca
 
 
 def test_a_targets_count_or_sum_is_scaled_by_a_samples_share_and_a_share_is_not():
-    from choicegraph.core.summaries import _parse
-    from choicegraph.core.targets import Target, sample_scale
 
     count = _parse("c", {"from": "tours", "stat": "count", "by": ["m"]}, "x")
     share = _parse("s", {"from": "tours", "share_of": "m"}, "x")
@@ -1291,7 +1288,7 @@ def test_lint_on_the_mtc_slice_fits_other_tour_frequency_time_of_day_and_day_pat
 
 # ------------------------------------------------------------------ models that choose in rounds
 def test_a_summary_of_what_rounds_keep_is_worked_out_from_each_rounds_probabilities(tmp_path):
-    from test_core_sequence import ENTITIES, make
+    from sequence_project import ENTITIES, make
 
     root = make(tmp_path)
     pkg = root / "packages" / "travel"
@@ -1334,7 +1331,7 @@ def test_a_summary_of_what_rounds_keep_is_worked_out_from_each_rounds_probabilit
 
 # ------------------------------------------------------------------ rows a model makes from its choice
 def test_summaries_of_the_rows_a_frequency_makes_are_worked_out_from_its_probabilities(tmp_path):
-    from test_ext_activitysim_generation import ENTITIES, make
+    from generation_project import ENTITIES, make
 
     root = make(tmp_path)
     pkg = root / "packages" / "travel"
@@ -1390,7 +1387,7 @@ def drops(step):
 def test_the_rows_of_a_chooser_that_a_later_step_took_away_count_as_they_are_now(tmp_path, capsys):
     """Trips per tour after school escorting: the choosers whose rows a later step took away or gave new keys count
     as the run left them and answer no shift; the others' rows are made again for each alternative."""
-    from test_ext_activitysim_generation import ENTITIES, make
+    from generation_project import ENTITIES, make
 
     root = make(tmp_path)
     pkg = root / "packages" / "travel"
@@ -1439,7 +1436,7 @@ def test_the_rows_of_a_chooser_that_a_later_step_took_away_count_as_they_are_now
 
 # ------------------------------------------------------------------ choosers who choose together
 def test_a_day_pattern_chosen_together_is_fitted_from_each_members_own_probabilities(tmp_path, capsys):
-    from test_ext_activitysim_cdap import CDAP, DATA, ENTITIES, INDIV
+    from cdap_project import CDAP, DATA, ENTITIES, INDIV
 
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
@@ -1579,7 +1576,7 @@ files: {other_alts: other_counts.csv}
 def test_rows_two_frequencies_make_are_each_ones_own_and_a_persons_count_weights_the_earlier_draw(tmp_path):
     """Tours by type from two frequencies: each model's tours are its own, worked out from its own probabilities. A
     person's count of all tours reads both: the later frequency is worked out, the earlier one's draw weights it."""
-    from test_ext_activitysim_generation import ENTITIES, WITH, make
+    from generation_project import ENTITIES, WITH, make
 
     root = make(tmp_path)
     pkg = root / "packages" / "travel"

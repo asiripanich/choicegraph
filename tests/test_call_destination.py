@@ -1,55 +1,23 @@
 """cg.model(name) on a destination model (every zone, in chunks), on a model that reads another
 model's logsum (changing that model's coefficients), and on a choice among entities with shadow prices."""
 
+from dataclasses import replace
+
 import numpy as np
 import polars as pl
 import pytest
 
 import choicegraph
-from citydata import CITY, copy_city
 from choicegraph import coef_edit
-from dataclasses import replace
-
-from choicegraph.core import call
-from choicegraph.core.call import ModelCall
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
-
-
-DEST = """
-model: tour_destination
-unit: tours
-alternatives: [zone]
-alternatives_from: zones
-logsums: {tour_mode: tour_mode.yaml}
-utilities:
-  - p.b_ls * logsum.tour_mode
-  - p.b_cbd * dest.is_cbd
-coefficients: tour_destination.csv
-"""
-
-
-def project(tmp_path, spec=DEST):
-    proj = tmp_path / "proj"
-    copy_city(proj)
-    pkg = proj / "packages" / "travel"
-    (pkg / "models" / "tour_destination.yaml").write_text(spec)
-    (pkg / "models" / "tour_destination.csv").write_text("name,index,value,note\nb_ls,*,1.0,\nb_cbd,*,0.3,\n")
-    text = (pkg / "package.yaml").read_text()
-    (pkg / "package.yaml").write_text(
-        text.replace(
-            "  - model: models/tour_mode.yaml",
-            "  - model: models/tour_destination.yaml\n  - model: models/tour_mode.yaml",
-        )
-    )
-    y = (proj / "project.yaml").read_text()
-    (proj / "project.yaml").write_text(y)
-    return proj
+from choicegraph.core.steps import call
+from choicegraph.core.steps.call import ModelCall
+from choicegraph.errors import DataError, SpecError
+from citydata import CITY, DESTINATION, copy_with_destination
 
 
 @pytest.fixture(scope="module")
 def made(tmp_path_factory):
-    return project(tmp_path_factory.mktemp("dest"))
+    return copy_with_destination(tmp_path_factory.mktemp("dest") / "proj", b_cbd=0.3)
 
 
 @pytest.fixture()
@@ -113,10 +81,10 @@ def test_terms_of_a_destination_chooser_add_up_to_its_utility(stopped):
 
 
 def test_every_zone_is_the_default_and_the_run_sample_is_asked_for(tmp_path):
-    sampled = DEST.replace("logsums:", "sample: {size: 3, spec: dest_sample.yaml}\nlogsums:")
+    sampled = DESTINATION.replace("logsums:", "sample: {size: 3, spec: dest_sample.yaml}\nlogsums:")
     sample = "model: dest_sample\nunit: tours\nalternatives: [zone]\nalternatives_from: zones\n"
     sample += "utilities:\n  - p.b_cbd * dest.is_cbd\ncoefficients: tour_destination.csv\n"
-    proj = project(tmp_path, sampled)
+    proj = copy_with_destination(tmp_path / "proj", sampled, b_cbd=0.3)
     (proj / "packages" / "travel" / "models" / "dest_sample.yaml").write_text(sample)
     y = proj / "project.yaml"
     y.write_text(y.read_text() + "\nmethod: monte_carlo\n")  # a sample of three draws (eet takes a Poisson sample)
@@ -145,7 +113,7 @@ def test_a_logsum_models_coefficients_change_by_prefix(made, stopped, tmp_path):
     assert m.coefficients(of="logsum.tour_mode").equals(sub)  # the call it came from is unchanged
 
     # the same as a project whose CSVs hold those values
-    other = project(tmp_path)
+    other = copy_with_destination(tmp_path / "proj", b_cbd=0.3)
     models = other / "packages" / "travel" / "models"
     alts = m.compiled.submodels["tour_mode"].spec.alternative_names
     coef_edit.write_csv(got, alts, models / "tour_mode.csv")
@@ -220,9 +188,9 @@ def test_shadow_prices_among_entities_are_found_as_a_run_finds_them():
     zones = cg.view("zones").select("zone_id")
     movers = cg.model("residential_location").choosers.height
     tight = zones.with_columns(vacant_dwellings=pl.lit(np.ceil(movers / zones.height * 1.3)))
-    cg._extra["zones"] = tight  # the column the python step wrote, tighter
+    cg.attach("zones", tight)  # the column the python step wrote, tighter
     m = cg.model("residential_location")
-    demand = lambda c: c.shares(weight=None).join(tight, left_on="alternative", right_on="zone_id")  # noqa: E731
+    demand = lambda c: c.shares(weight=None).join(tight, left_on="alternative", right_on="zone_id")
     free = ModelCall(m.project, m.package, m.step, m.spec, m.compiled, replace(m.entity, shadow_pricing=None))
     assert (demand(free)["weight"] > demand(free)["vacant_dwellings"] * 1.01).any()  # without it, a zone is over
     held = demand(m)
@@ -244,10 +212,10 @@ def test_a_choice_among_entities_changes_by_coefficient_and_has_no_sample(city):
 
 
 def test_the_sample_models_coefficients_change_what_is_drawn(tmp_path):
-    sampled = DEST.replace("logsums:", "sample: {size: 3, spec: dest_sample.yaml}\nlogsums:")
+    sampled = DESTINATION.replace("logsums:", "sample: {size: 3, spec: dest_sample.yaml}\nlogsums:")
     sample = "model: dest_sample\nunit: tours\nalternatives: [zone]\nalternatives_from: zones\n"
     sample += "utilities:\n  - p.b_cbd * dest.is_cbd\ncoefficients: tour_destination.csv\n"
-    proj = project(tmp_path, sampled)
+    proj = copy_with_destination(tmp_path / "proj", sampled, b_cbd=0.3)
     (proj / "packages" / "travel" / "models" / "dest_sample.yaml").write_text(sample)
     y = proj / "project.yaml"
     y.write_text(y.read_text() + "\nmethod: monte_carlo\n")  # a sample of three draws (eet takes a Poisson sample)

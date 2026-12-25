@@ -4,7 +4,8 @@ import numpy as np
 import polars as pl
 
 import choicegraph
-from choicegraph.core.graph import describe
+from cdap_project import CDAP, make
+from choicegraph.core.lint.graph import describe
 from choicegraph.extensions.activitysim.cdap import cdap_rank
 
 
@@ -20,73 +21,8 @@ def test_rank_puts_two_workers_then_three_children_first():
     assert rank.tolist() == [7, 6, 2, 1, 3, 8, 5, 4, 2, 1]
 
 
-ENTITIES = """
-entities:
-  households:
-    key: household_id
-    attrs: []
-    derived: {n_home: "count(members, cdap_activity == 'H')"}
-  persons:
-    key: person_id
-    attrs: [ptype, age, x, cdap_activity]
-    links: {household: {to: households, back: members}}
-"""
-
-CDAP = """
-model: cdap
-type: activitysim.joint
-group: household
-member: person_id
-order: cdap_rank
-member_type: ptype
-member_alternatives: [M, N, H]
-max_members: 2
-member_model: cdap_indiv.yaml
-overflow_model: cdap_indiv.yaml
-coefficients: cdap.csv
-interactions:
-  - {alt: H, types: [1, 1], coef: coef_H_11}
-"""
-
-INDIV = """
-model: cdap_indiv
-unit: persons
-alternatives: [M, N, H]
-attributes:
-  M: {is_M: 1}
-  N: {is_N: 1}
-utilities:
-  - is_M * p.b_m * chooser.x
-  - is_N * p.asc_n
-coefficients: cdap.csv
-"""
-
-DATA = """
-import polars as pl
-
-def build(world, **_):
-    world.add("households", pl.DataFrame({"household_id": [10, 20]}))
-    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4, 5], "ptype": [1, 1, 7, 1, 4],
-                                       "age": [40, 38, 8, 50, 70], "x": [0.5, -0.2, 0.1, 0.3, -0.4],
-                                       "cdap_activity": [None] * 5}))
-    world.link("persons.household", [1, 2, 3, 4, 5], [10, 10, 10, 20, 20])
-"""
-
-
 def test_kind_ranks_members_and_stores_the_pattern(tmp_path):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("seed: 2\ndata: data.py:build\nrun: [travel]\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "package.yaml").write_text(
-        "package: travel\nsteps:\n  - model: models/cdap.yaml\n"
-        "    kind: activitysim.cdap\n"
-        "    with: {workers: [1, 2], children: [6, 7, 8]}\n    as: cdap_activity\n"
-    )
-    (pkg / "models" / "cdap.yaml").write_text(CDAP)
-    (pkg / "models" / "cdap_indiv.yaml").write_text(INDIV)
-    (pkg / "models" / "cdap.csv").write_text("name,index,value\nb_m,,1.5\nasc_n,,-0.3\ncoef_H_11,,4.0\n")
+    make(tmp_path)
     assert not describe(tmp_path).problems
     cg = choicegraph.open(tmp_path)
     cg.simulate()
@@ -98,25 +34,11 @@ def test_kind_ranks_members_and_stores_the_pattern(tmp_path):
 
 
 def test_joint_tour_option_is_stored_on_households(tmp_path):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("seed: 2\ndata: data.py:build\nrun: [travel]\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "package.yaml").write_text(
-        "package: travel\nsteps:\n  - model: models/cdap.yaml\n"
-        "    kind: activitysim.cdap\n"
-        "    with: {workers: [1, 2], children: [6, 7, 8]}\n    as: cdap_activity\n"
-    )
     option = (
         "group_option:\n  label: J\n  requires: \"n('M') + n('N') >= 2\"\n"
         "  terms:\n    - {when: \"n('M') + n('N') >= 2\", coef: coef_joint}\n"
     )
-    (pkg / "models" / "cdap.yaml").write_text(CDAP + option)
-    (pkg / "models" / "cdap_indiv.yaml").write_text(INDIV)
-    (pkg / "models" / "cdap.csv").write_text(
-        "name,index,value\nb_m,,1.5\nasc_n,,3.0\ncoef_H_11,,-4.0\ncoef_joint,,5.0\n"
-    )
+    make(tmp_path, CDAP + option, "name,index,value\nb_m,,1.5\nasc_n,,3.0\ncoef_H_11,,-4.0\ncoef_joint,,5.0\n")
     d = describe(tmp_path)
     assert not d.problems, d.problems
     cg = choicegraph.open(tmp_path)
@@ -137,11 +59,7 @@ def test_ties_in_the_rank_break_by_person_id_not_row_position(tmp_path):
     x = {1: 0.5, 2: -0.2, 3: 0.1, 4: 0.3, 5: -0.4, 6: 0.9}
     found = []
     for n, order in enumerate((ids, ids[::-1], [4, 1, 6, 3, 5, 2])):
-        root = tmp_path / f"order{n}"
-        pkg = root / "packages" / "travel"
-        (pkg / "models").mkdir(parents=True)
-        (root / "project.yaml").write_text("seed: 2\ndata: data.py:build\nrun: [travel]\n")
-        (root / "data.py").write_text(
+        data = (
             "import polars as pl\n"
             "def build(world, **_):\n"
             '    world.add("households", pl.DataFrame({"household_id": [10, 20]}))\n'
@@ -150,16 +68,7 @@ def test_ties_in_the_rank_break_by_person_id_not_row_position(tmp_path):
             '        "age": [40] * len(ids), "x": [x[i] for i in ids], "cdap_activity": [None] * len(ids)}))\n'
             '    world.link("persons.household", ids, [10 if i <= 4 else 20 for i in ids])\n'
         )
-        (pkg / "entities.yaml").write_text(ENTITIES)
-        (pkg / "package.yaml").write_text(
-            "package: travel\nsteps:\n  - model: models/cdap.yaml\n"
-            "    kind: activitysim.cdap\n"
-            "    with: {workers: [1, 2], children: [6, 7, 8]}\n    as: cdap_activity\n"
-        )
-        (pkg / "models" / "cdap.yaml").write_text(CDAP)
-        (pkg / "models" / "cdap_indiv.yaml").write_text(INDIV)
-        (pkg / "models" / "cdap.csv").write_text("name,index,value\nb_m,,1.5\nasc_n,,-0.3\ncoef_H_11,,4.0\n")
-        cg = choicegraph.open(root)
+        cg = choicegraph.open(make(tmp_path / f"order{n}", data=data))
         cg.simulate()
         persons = cg.view("persons").sort("person_id")
         found.append(persons["cdap_activity"].to_list())

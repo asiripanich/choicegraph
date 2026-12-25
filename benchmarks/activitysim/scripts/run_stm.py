@@ -17,15 +17,19 @@ for v in (
     "POLARS_MAX_THREADS",
 ):
     os.environ[v] = "1"
-import json, resource, sys, time
+import json
+import resource
+import sys
+import time
 
 t_import = time.perf_counter()
 import polars as pl
+
 from choicegraph import SkimStore
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.rng import RandomStreams
-from choicegraph.spec import load_spec
+from choicegraph.spec_files import load_spec
 
 
 def load(input_dir, skim_dir):

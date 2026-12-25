@@ -13,35 +13,29 @@ import ast
 import re
 from pathlib import Path
 
-import polars as pl
-
-from . import spec as imp
+from .configs import expression_rows
+from .translator import ImportError_, Translator
 
 
 def import_accessibility(csv: Path, constants: dict, *, model: str) -> tuple[dict, list, int]:
     """The accessibility spec, the rows not converted as (target, expression, reason), and the rows read."""
-    df = pl.read_csv(csv, infer_schema=False, comment_prefix=None, truncate_ragged_lines=True)
-    df = df.rename({c: c.strip() for c in df.columns})
-    temps: dict[str, ast.AST] = {}
+    translator = Translator(constants, default_ns="dest")
     options: dict[str, str] = {}
     skipped: list = []
     rows = 0
-    for r in df.iter_rows(named=True):
-        desc = (r.get("Description") or "").strip()
-        target = (r.get("Target") or "").strip()
-        expr = (r.get("Expression") or "").strip()
-        if desc.startswith("#") or not target or not expr:
+    for target, expr in expression_rows(csv):
+        if not expr:
             continue
         rows += 1
         expr = re.sub(r"(?<![\w.])(exp|log|sqrt)\(", r"np.\1(", expr)  # the rows call numpy's by their bare names
         try:
-            tree = imp.translate(expr, constants, {}, temps, default_ns="dest")
-        except (imp.ImportError_, SyntaxError, KeyError) as exc:
+            tree = translator.translate(expr)
+        except ImportError_ as exc:
             skipped.append((target, expr, str(exc)))
-            temps.pop(target, None)  # a row read by the next ones is no longer what they expect
+            translator.made.pop(target, None)  # a row read by the next ones is no longer what they expect
             continue
         if target.startswith("_"):
-            temps[target] = tree
+            translator.made[target] = tree
         else:
             options[target] = ast.unparse(tree)
     spec = {  # each option is a term of its own, an attribute that only that option has

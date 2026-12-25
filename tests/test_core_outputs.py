@@ -8,16 +8,16 @@ import pytest
 from polars.testing import assert_frame_equal
 
 import choicegraph
-from blockdata import city_project, whole_run
-from citydata import copy_loop
+from blockdata import city_project, plan_of, whole_run
 from choicegraph import DataError, SpecError
 from choicegraph.cli import main as cli
-from choicegraph.core import blocks
-from choicegraph.core.graph import describe
-from choicegraph.core.outputs import parse_tables
-from choicegraph.core.project_decl import ProjectDecl
-
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+from choicegraph.core.launch import RunRequest
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages.phases import BLOCKS
+from choicegraph.core.parallel import blocks
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.steps.outputs import parse_tables
+from citydata import copy_loop
 
 STEP = """  - stage: outputs
     use: activitysim.write_tables
@@ -116,7 +116,7 @@ def test_only_is_false_unless_the_file_says_true():
 def test_fill_writes_a_number_for_an_empty_link_and_a_name_ending_in_id_is_kept(tmp_path):
     from types import SimpleNamespace
 
-    from choicegraph.core.outputs import column_of, fill_of, written_name
+    from choicegraph.core.steps.outputs import column_of, fill_of, written_name
 
     assert fill_of("fill(work_zone, -1)") == ("work_zone", -1) and fill_of("work_zone") is None
     assert column_of("fill(work_zone, -1)") == "work_zone" and column_of("age") == "age"
@@ -145,7 +145,7 @@ def test_a_table_writes_every_column_stored_then_derived_and_columns_only_come_f
     people = read(out, "persons")
     assert people.columns[:2] == ["person_id", "licensed_adult"]
     assert set(e.derived) <= set(people.columns) and {*e.attrs, "household_id", "weight"} <= set(people.columns)
-    rest = [c for c in people.columns[2:]]
+    rest = list(people.columns[2:])
     assert rest == [
         *(c for c in rest if c not in e.derived),
         *(c for c in rest if c in e.derived),
@@ -174,14 +174,12 @@ def test_the_tables_are_the_same_in_any_number_of_chunks(tmp_path, chunk_mb):
 
 @pytest.mark.slow
 def test_a_run_in_blocks_writes_the_tables_a_run_of_one_process_writes(tmp_path):
-    from test_blocks import plan_of
-
     proj = with_tables(city_project(tmp_path), TABLES)
     one = whole_run(proj, tmp_path / "one")
     plan = plan_of(proj)
     assert not plan.problems, plan.problems
-    assert plan.steps[-1].phase == blocks.BLOCKS and "the combine phase puts them together" in plan.steps[-1].why
-    blocks.run(proj, None, plan, 3, 2, out=tmp_path / "many", quiet=True)
+    assert plan.steps[-1].phase == BLOCKS and "the combine phase puts them together" in plan.steps[-1].why
+    blocks.run(RunRequest(proj, quiet=True), plan, 3, 2, out=tmp_path / "many")
     assert not (tmp_path / "many" / "blocks").exists()
     for name in ("final_households", "tours", "persons", "zones"):
         a, b = read(tmp_path / "one", name), read(tmp_path / "many", name)
@@ -283,11 +281,6 @@ def test_bad_settings_are_refused(raw, says):
 
 
 # ------------------------------------------------------------------ the MTC starter's final tables
-LEFT_OUT = {  # what ActivitySim's final tables hold that choicegraph's do not (docs/extensions/activitysim/final-tables.md)
-    "final_households": {"sample_rate"},
-    "final_tours": {"tdd", "destination_logsum", "origin"},
-    "final_trips": {"destination_logsum"},
-}
 ENTITY = {
     "final_joint_tour_participants": "joint_tour_participants",
     "final_land_use": "zones",

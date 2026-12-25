@@ -4,9 +4,8 @@ name: docs
 # copy per version on the gh-pages branch:
 #   dev      every push to main
 #   X.Y.Z    every tag vX.Y.Z (also copied to stable)
-# Set Settings > Pages > Source to the gh-pages branch once the repository is
-# public. Until then run it by hand (Actions > docs > Run workflow) to check
-# the build; a manual run builds only and publishes nothing.
+# Settings > Pages > Source must name the gh-pages branch. A run started by hand
+# (Actions > docs > Run workflow) builds only and publishes nothing.
 on:
   push:
     branches: [main]

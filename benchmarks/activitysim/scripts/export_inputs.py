@@ -10,7 +10,11 @@ ActivitySim run checkpointed at non_mandatory_tour_scheduling:
 
 usage: export_inputs.py PIPELINE_DIR OUT_DIR [CAPTURE_RUN_DIR]"""
 
-import sys, os, numpy as np, pandas as pd
+import os
+import sys
+
+import numpy as np
+import pandas as pd
 
 pipe, out = sys.argv[1], sys.argv[2]
 cap = sys.argv[3] if len(sys.argv) > 3 else None

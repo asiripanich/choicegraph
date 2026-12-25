@@ -1,6 +1,6 @@
-"""`choicegraph compile` and what it stands on: the compile lock (choicegraph/_cache.py),
-the first call of a kernel under it (logsum_numba) and the kernels a project's models need
-(choicegraph/compile_kernels.py)."""
+"""`choicegraph compile` and what it stands on: the compile lock (choicegraph/kernels/cache.py),
+the first call of a kernel under it (kernels.runtime) and the kernels a project's models need
+(choicegraph/core/compile_kernels.py)."""
 
 import os
 import subprocess
@@ -12,14 +12,15 @@ import numba
 import numpy as np
 import pytest
 
-from choicegraph import SkimStore, _cache, logsum_numba, logsum_plan
-from choicegraph.engine import compile_model
-from choicegraph.skimstore import SkimStoreWriter
-from choicegraph.spec import load_spec, parse_spec
+from choicegraph import SkimStore
 from choicegraph.cli import main as cli
-from choicegraph.compile_kernels import find
-from choicegraph.logsum_plan import plan_logsums
-from choicegraph.logsum_plan import inputs
+from choicegraph.core.compile_kernels import find
+from choicegraph.engine import compile_model
+from choicegraph.kernels import cache, logsum_numba, logsum_plan
+from choicegraph.kernels.logsum_plan import inputs, plan_logsums
+from choicegraph.skimstore import SkimStoreWriter
+from choicegraph.spec import parse_spec
+from choicegraph.spec_files import load_spec
 from citydata import CITY
 from toy_data import SPECS, build_context
 
@@ -30,7 +31,7 @@ OD = {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "choos
 
 @pytest.fixture
 def folder(tmp_path, monkeypatch):
-    monkeypatch.setattr(_cache, "_FOLDER", tmp_path)
+    monkeypatch.setattr(cache, "_FOLDER", tmp_path)
     (tmp_path / "kernels").mkdir()
     return tmp_path
 
@@ -39,7 +40,7 @@ def test_the_lock_lets_one_process_in_at_a_time(folder):
     order, inside = [], threading.Event()
 
     def first():
-        with _cache.lock("k"):
+        with cache.lock("k"):
             inside.set()
             order.append("first in")
             waiting.wait(5)  # the second is queued behind the lock
@@ -51,7 +52,7 @@ def test_the_lock_lets_one_process_in_at_a_time(folder):
     assert inside.wait(5)
 
     def second():
-        with _cache.lock("k", waited):
+        with cache.lock("k", waited):
             order.append("second in")
 
     waited = lambda: (order.append("second waits"), waiting.set())
@@ -60,18 +61,18 @@ def test_the_lock_lets_one_process_in_at_a_time(folder):
     held.join(5)
     queued.join(5)
     assert order == ["first in", "second waits", "first out", "second in"]
-    with _cache.lock("k"), _cache.lock("other"):  # a lock for each kernel, and a free one is taken at once
+    with cache.lock("k"), cache.lock("other"):  # a lock for each kernel, and a free one is taken at once
         pass
 
 
 def test_a_stale_kernel_takes_its_lock_file_with_it(folder):
-    old = f"{_cache.PREFIX}old"
+    old = f"{cache.PREFIX}old"
     (folder / "kernels" / f"{old}.py").write_text("")
-    with _cache.lock(old):
+    with cache.lock(old):
         pass
     assert (folder / "kernels" / f"{old}.lock").exists()
     os.utime(folder / "kernels" / f"{old}.py", (10, 10))
-    assert _cache.prune_kernels(10**9) == [old]
+    assert cache.prune_kernels(10**9) == [old]
     assert list((folder / "kernels").iterdir()) == []
 
 
@@ -169,8 +170,8 @@ def test_scenarios_that_start_together_compile_a_new_kernel_once(tmp_path):
     code = (
         "import sys\n"
         f"sys.path.insert(0, {str(TESTS)!r})\n"
-        "from choicegraph import logsum_numba\nfrom choicegraph.spec import load_spec\n"
-        "from choicegraph.logsum_plan import plan_logsums\n"
+        "from choicegraph.kernels import logsum_numba\nfrom choicegraph.spec_files import load_spec\n"
+        "from choicegraph.kernels.logsum_plan import plan_logsums\n"
         "from toy_data import SPECS\n"
         "seconds, compiled = logsum_numba.warm(plan_logsums(load_spec(SPECS / 'tour_mode.yaml')))\n"
         "print('compiled' if compiled else 'loaded')\n"
@@ -204,7 +205,7 @@ def test_compile_on_the_mtc_project(monkeypatch, capsys):
     assert "vehicle_type_choice: utilities over a table" in out and "non_mandatory_tour_frequency: utilities" in out
     assert "trip_destination@sample: sample over a table" in out  # the kernel that draws the zone sample
 
-    from choicegraph import compile_kernels
+    from choicegraph.core import compile_kernels
 
     helpers = 5  # gather, gather_coded for each of two code types, the draws of choices and of zone samples
 
@@ -227,7 +228,7 @@ def test_compile_on_the_mtc_project(monkeypatch, capsys):
 def test_compile_stops_when_the_skim_store_cannot_be_built(monkeypatch, capsys):
     """Kernels are built for the types of the skims a run reads, and a store keeps them as codes: with no store
     to read the types from, compile says so and builds nothing, rather than building for float32 skims."""
-    from choicegraph import compile_kernels
+    from choicegraph.core import compile_kernels
 
     def never(*args, **kwargs):
         raise AssertionError("nothing may compile for skims of unknown types")
@@ -274,15 +275,15 @@ def test_a_check_looks_at_the_cache_and_compiles_nothing(tmp_path):
     code = (
         "import sys\n"
         f"sys.path.insert(0, {str(TESTS)!r})\n"
-        "from choicegraph import logsum_numba\nfrom choicegraph.spec import load_spec\n"
-        "from choicegraph.logsum_plan import plan_logsums\n"
+        "from choicegraph.kernels import logsum_numba, runtime\nfrom choicegraph.spec_files import load_spec\n"
+        "from choicegraph.kernels.logsum_plan import plan_logsums\n"
         "from toy_data import SPECS\n"
         "plan = plan_logsums(load_spec(SPECS / 'tour_mode.yaml'))\n"
         "say = lambda *r: print(*r, flush=True)\n"
         "say('before', logsum_numba.warm(plan, check=True))\n"
         "say('warm', logsum_numba.warm(plan)[1])\n"
         "say('after', logsum_numba.warm(plan, check=True)[1])\n"
-        "say('once more', logsum_numba._in_cache(logsum_numba._load(logsum_numba.source(plan)), ()))\n"
+        "say('once more', runtime._in_cache(runtime._load(logsum_numba.source(plan), 'compute'), ()))\n"
     )
     env = {**os.environ, "CHOICEGRAPH_CACHE": str(tmp_path / "root")}
     env.pop("NUMBA_CACHE_DIR", None)
@@ -303,7 +304,7 @@ class _Ahead:
 
 
 def test_a_run_compiles_the_missing_kernels_before_its_steps(monkeypatch, capsys):
-    from choicegraph import compile_kernels
+    from choicegraph.core import compile_kernels
 
     asked = []
     monkeypatch.setattr(compile_kernels, "start", lambda project, processes=None: asked.append(project) or _Ahead())
@@ -317,7 +318,7 @@ def test_a_run_compiles_the_missing_kernels_before_its_steps(monkeypatch, capsys
 
 
 def test_a_run_goes_on_when_it_cannot_tell_which_kernels_are_missing(monkeypatch, capsys):
-    from choicegraph import compile_kernels
+    from choicegraph.core import compile_kernels
 
     def broken(project, processes=None):
         raise OSError("no cache folder")
@@ -350,8 +351,8 @@ def test_compile_builds_the_skim_store_and_the_helpers_take_the_types_a_run_read
     skims; and each helper is warmed with arrays of the types the run's own lookups hand it (data.gather_od)."""
     from types import SimpleNamespace
 
-    from choicegraph.compile_kernels import _helper_call, built_coding, helpers
-    from choicegraph.core.catalog import SkimCatalog, SkimSource
+    from choicegraph.core.compile_kernels import _helper_call, built_coding, helpers
+    from choicegraph.core.world.catalog import SkimCatalog, SkimSource
 
     catalog = SkimCatalog()
     catalog.add(SkimSource(store=tmp_path / "store", omx=[_omx_with_coded_skims(tmp_path / "skims.omx")]))
@@ -390,18 +391,18 @@ def test_a_run_compiles_no_helper_after_compile_has_warmed_them(tmp_path):
     env = {**os.environ, "CHOICEGRAPH_CACHE": str(root)}
     env.pop("NUMBA_CACHE_DIR", None)
     warm = (
-        "from choicegraph import compile_kernels as ck\n"
+        "from choicegraph.core import compile_kernels as ck\nfrom choicegraph.kernels import runtime\n"
         "hs = ck.helpers({'a': 'uint8', 'b': 'uint16'})\n"
         "print('missing before', len(ck.missing(hs)), 'of', len(hs), flush=True)\n"
         "print('compiled', sum(ck._warm(h).compiled for h in hs), flush=True)\n"
-        "ck._READY.clear()\n"
+        "runtime._READY.clear()\n"
         "print('missing after', len(ck.missing(hs)), flush=True)\n"
     )
     first = subprocess.run([sys.executable, "-I", "-c", warm], env=env, capture_output=True, text=True, check=True)
     assert first.stdout.splitlines() == ["missing before 5 of 5", "compiled 5", "missing after 0"]
     run = (
         "import numpy as np\n"
-        "from choicegraph import _gather, _pick, data, rng\n"
+        "from choicegraph import data, rng\nfrom choicegraph.kernels import gather, pick\n"
         "n, side = data.PARALLEL_GATHER_MIN + 1, 50\n"
         "r = np.random.default_rng(1)\n"
         "o, d, rows = (r.integers(0, side, n), r.integers(0, side, n), np.arange(n))\n"
@@ -416,7 +417,7 @@ def test_a_run_compiles_no_helper_after_compile_has_warmed_them(tmp_path):
         "P = r.random((2000, 600))\n"
         "rng.pick(P, r.random(2000))\n"
         "rng.sample_rows(P[:50], np.arange(2000) % 50, r.random((2000, 8)), np.full(2000, 8))\n"
-        "kernels = (_gather.gather, _gather.gather_coded, _pick.inverse_cdf, _pick.sample_rows)\n"
+        "kernels = (gather.gather, gather.gather_coded, pick.inverse_cdf, pick.sample_rows)\n"
         "print([sum(k.stats.cache_misses.values()) for k in kernels], [sum(k.stats.cache_hits.values()) for k in kernels])\n"
     )
     second = subprocess.run([sys.executable, "-I", "-c", run], env=env, capture_output=True, text=True, check=True)

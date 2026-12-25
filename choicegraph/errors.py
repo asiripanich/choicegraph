@@ -11,3 +11,7 @@ class SpecError(ChoicegraphError):
 
 class DataError(ChoicegraphError):
     """Tables, skims or a saved run that do not hold what is asked of them."""
+
+
+class TeamError(ChoicegraphError):
+    """A phase or block of a run in blocks stopped for a reason other than an error the run would give in one piece."""

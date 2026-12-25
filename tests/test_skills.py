@@ -10,10 +10,10 @@ from pathlib import Path
 
 import pytest
 import yaml
-from citydata import copy_city
 
 from choicegraph.cli import build_parser
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
+from citydata import copy_city
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / "choicegraph" / "skills"

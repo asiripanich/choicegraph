@@ -9,25 +9,28 @@ fails for an entry that has no case here, so a function added to the table comes
 forms for every backend or the suite fails."""
 
 import itertools
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
-
+from choicegraph.core.tables import expr
+from choicegraph.core.tables.constants import Constants
+from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
+from choicegraph.errors import SpecError
+from choicegraph.expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, NODES, OPERATIONS, UNARY
 from choicegraph.spec import parse_spec
-from choicegraph.core import expr  # noqa: E402
-from choicegraph.core.constants import Constants  # noqa: E402
-from choicegraph.data import DataContext  # noqa: E402
-from choicegraph.expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, NODES, OPERATIONS, UNARY  # noqa: E402
-from choicegraph.spec import SpecError  # noqa: E402
-from test_logsum_kernel import A_Z, _by_numpy, _every_pair, _model, ctx, plain  # noqa: E402,F401  (fixtures)
+from kerneldata import A_Z, every_pair, named_context, named_model, numpy_logsums
+
+pytestmark = pytest.mark.usefixtures("nan_is_compared")
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    return named_context()
+
 
 NAN, INF = float("nan"), float("inf")
 NUMBERS = [0.0, 1.0, -1.0, 2.5, 0.5, 3.0, -0.25, NAN, INF, -INF]
@@ -154,7 +157,7 @@ def scalar_value(op, args: list[float]) -> float:
         for a in args
     ]
     with np.errstate(all="ignore"):
-        return float(eval(op.scalar(sources), {"np": np}))  # noqa: S307  our own templates
+        return float(eval(op.scalar(sources), {"np": np}))  # our own templates
 
 
 @pytest.mark.parametrize("name", [n for n, op in OPERATIONS.items() if op.scalar is not None])
@@ -183,7 +186,7 @@ def test_operations_on_any_number_of_values_reduce_left_to_right(name):
 
 
 # ---------------------------------------------------------------- Polars
-@pytest.mark.parametrize("name", [n for n in CASES])
+@pytest.mark.parametrize("name", list(CASES))
 def test_polars_gives_numpys_numbers(name):
     template, kinds = CASES[name]
     op = OPERATIONS[name]
@@ -212,7 +215,7 @@ def test_a_product_of_whole_numbers_does_not_wrap_at_32_bits():
     for text in ("60 * 60 * 24 * 30000 * a", "c.feet * c.feet * 100 * a"):
         tree = expr.to_polars(expr.parse(text, "t"), constants=Constants({"feet": 5280}, {}))
         got = df.select(tree.alias("v"))["v"][0]
-        assert got == eval(text, {"a": 1, "c": SimpleNamespace(feet=5280)})  # noqa: S307  our own text
+        assert got == eval(text, {"a": 1, "c": SimpleNamespace(feet=5280)})  # our own text
 
 
 def test_polars_reads_the_list_after_in():
@@ -229,14 +232,6 @@ def test_min_and_max_take_any_number_of_values_in_polars():
         expr.to_polars(expr.parse("max(a, b, c)", "t")).alias("hi"),
     )
     assert got["lo"].to_list() == [2.0, 0.0] and got["hi"].to_list() == [4.0, 5.0]
-
-
-@pytest.fixture(autouse=True)
-def nan_is_compared(monkeypatch):
-    """These tests compare engines on blank (NaN) values too, so one must not stop the bind."""
-    from choicegraph import engine as _engine
-
-    monkeypatch.setattr(_engine, "BLANK_STOPS", False)
 
 
 # ---------------------------------------------------------------- the NumPy engine
@@ -256,7 +251,7 @@ def bind(text: str, df: pl.DataFrame):
     return model.bind(ctx)
 
 
-@pytest.mark.parametrize("name", [n for n in CASES])
+@pytest.mark.parametrize("name", list(CASES))
 def test_the_engine_gives_the_registrys_numbers(name):
     template, kinds = CASES[name]
     df = rows(kinds)
@@ -301,31 +296,31 @@ def kernel_arguments(kinds: str) -> list[list[str]]:
 
 
 @pytest.mark.parametrize("name", [n for n, op in OPERATIONS.items() if op.scalar is not None or op.lower is not None])
-def test_the_kernel_reads_each_entry_as_the_engine_does(ctx, plain, name):  # noqa: F811  (fixtures)
+def test_the_kernel_reads_each_entry_as_the_engine_does(ctx, plain_logsums, name):
     template, kinds = CASES[name]
     tours = ctx.table("tours")
-    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    zone_ids, row, zone = every_pair(ctx, tours.height)
     for args in kernel_arguments(kinds):
-        m = _model([f"is_a * p.b * ({template.format(*args)})", "is_z * p.b * do.dist"], **A_Z)
+        m = named_model([f"is_a * p.b * ({template.format(*args)})", "is_z * p.b * do.dist"], **A_Z)
         got = m.kernel_logsums(ctx, tours, row, zone_ids, zone)
         assert got is not None, f"{name} has no kernel form: {args}"
         with np.errstate(all="ignore"):
-            want = _by_numpy(m, ctx, tours, zone_ids, row, zone)
+            want = numpy_logsums(m, ctx, tours, zone_ids, row, zone)
         np.testing.assert_allclose(got, want, rtol=1e-12, atol=0, equal_nan=True, err_msg=f"{name} {args}")
 
 
 @pytest.mark.parametrize("name", sorted(LIST_CASES))
-def test_the_kernel_reads_the_list_after_in(ctx, plain, name):  # noqa: F811
+def test_the_kernel_reads_the_list_after_in(ctx, plain_logsums, name):
     tours = ctx.table("tours")
-    zone_ids, row, zone = _every_pair(ctx, tours.height)
-    m = _model([f"is_a * p.b * od.dist * ({'dest.is_cbd'} {name} [0, 1])", "is_z * p.b * do.dist"], **A_Z)
+    zone_ids, row, zone = every_pair(ctx, tours.height)
+    m = named_model([f"is_a * p.b * od.dist * ({'dest.is_cbd'} {name} [0, 1])", "is_z * p.b * do.dist"], **A_Z)
     assert np.array_equal(
-        m.kernel_logsums(ctx, tours, row, zone_ids, zone), _by_numpy(m, ctx, tours, zone_ids, row, zone)
+        m.kernel_logsums(ctx, tours, row, zone_ids, zone), numpy_logsums(m, ctx, tours, zone_ids, row, zone)
     )
 
 
 def test_entity_expressions_and_specs_allow_the_same_functions():
-    from choicegraph.spec import FUNCTIONS as SPEC_FUNCTIONS
+    from choicegraph.spec_tree import FUNCTIONS as SPEC_FUNCTIONS
 
     assert SPEC_FUNCTIONS == set(FUNCTIONS) == expr._FUNCS - {"skim"}
     with pytest.raises(SpecError, match="unknown function"):
@@ -343,7 +338,7 @@ def test_numba_compiles_the_scalar_source_to_numpys_numbers(name):
     args = ", ".join(NAMES[: len(kinds)])
     text = op.scalar(list(NAMES[: len(kinds)]))
     scope: dict = {"np": np}
-    exec(f"def f({args}):\n    return {text}\n", scope)  # noqa: S102  our own templates
+    exec(f"def f({args}):\n    return {text}\n", scope)  # our own templates
     f = numba.njit(error_model="numpy")(scope["f"])
     df = rows(kinds)
     if name in ("pow", "boxcox"):

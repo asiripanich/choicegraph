@@ -92,7 +92,7 @@ works, and disappears when its job ends.
 ## The kernel cache
 
 choicegraph compiles its Numba kernels once and keeps them in `CHOICEGRAPH_CACHE` (see
-`choicegraph/_cache.py`). The image sets that to a folder that the
+`choicegraph/kernels/cache.py`). The image sets that to a folder that the
 `choicegraph-ci-kernels` volume covers, so every job starts with the kernels that earlier
 jobs compiled, on any branch. This is safe to share between runners that work at once:
 Numba writes its cache files whole and keys a kernel on a hash of its own file's text, and

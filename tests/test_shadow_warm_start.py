@@ -1,18 +1,21 @@
 """Shadow prices start warm: a scenario's run from the prices its base run saved, each zone only where its target
-is the same in the scenario (core.warm.base_prices, shadow.same_targets); a choice among entities in a loop from
+is the same in the scenario (core.saved.warm.find, shadow.same_targets); a choice among entities in a loop from
 the prices of its iteration before."""
 
 import json
+import shutil
+import warnings
 
 import numpy as np
 import polars as pl
+import pytest
+from polars.testing import assert_frame_equal
 
+import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import expected
+from choicegraph.core.choices.shadow_targets import ShadowTargets
 from choicegraph.shadow import same_targets
-
-from test_core_shadow_expected import core
-from test_ext_activitysim_shadow import make
+from shadow_project import core, make
 
 QUIET = ["-q", "--no-compile"]
 
@@ -28,6 +31,18 @@ def with_jobs_option(proj):
 def scenario(proj, name, body):
     (proj / "scenarios").mkdir(exist_ok=True)
     (proj / "scenarios" / f"{name}.yaml").write_text(body)
+
+
+def starts(monkeypatch):
+    """The prices each model starts from, (segments, zones) and nan where a zone starts afresh, as the runs ask."""
+    started, real = [], ShadowTargets.saved_prices
+
+    def spy(self, **kw):
+        started.append(real(self, **kw))
+        return started[-1]
+
+    monkeypatch.setattr(ShadowTargets, "saved_prices", spy)
+    return started
 
 
 def saved(proj, run):
@@ -55,13 +70,11 @@ def test_a_scenario_starts_from_the_base_runs_prices(tmp_path, capsys, monkeypat
     (proj / "scenarios" / "pull.csv").write_text("name,index,value\npull,,1.6\n")
     assert main(["run", str(proj), "--scenario", "pull", "--name", "early", *QUIET]) == 0  # no base yet: afresh
     assert main(["run", str(proj), *QUIET]) == 0
-    started = []
-    real = expected._start_from
-    monkeypatch.setattr(expected, "_start_from", lambda p, s, rows: started.append(s) or real(p, s, rows))
+    started = starts(monkeypatch)
     capsys.readouterr()
     assert main(["run", str(proj), "--scenario", "pull", *QUIET]) == 0
     assert "shadow prices: start from those of runs/base; --cold starts afresh" in capsys.readouterr().out
-    assert len(started) == 1 and started[0].height == 10  # every zone of both segments
+    assert len(started) == 1 and np.isfinite(started[0]).sum() == 10  # every zone of both segments
     base, warm, cold = (saved(proj, run) for run in ("base", "pull", "early"))
     assert warm["iterations"][0] < cold["iterations"][0]
     assert json.loads((proj / "runs" / "pull" / "run.json").read_text())["warm_prices"].endswith("shadow_prices")
@@ -76,16 +89,51 @@ def test_a_scenario_starts_from_the_base_runs_prices(tmp_path, capsys, monkeypat
     assert base.height == 10
 
 
+def test_a_scenario_carried_on_says_when_the_prices_it_started_from_are_of_another_run(tmp_path):
+    proj, base = core(tmp_path / "p"), tmp_path / "p" / "runs" / "base" / "run.json"
+    scenario(proj, "pull", "coefficients:\n  workplace_location: pull.csv\n")
+    (proj / "scenarios" / "pull.csv").write_text("name,index,value\npull,,1.6\n")
+    assert main(["run", str(proj), *QUIET]) == 0
+    ck = ["--scenario", "pull", "--until", "workplace_location", "--out", str(tmp_path / "ck")]
+    assert main(["run", str(proj), *ck, *QUIET]) == 0
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        started = choicegraph.resume(tmp_path / "ck").warm.prices
+    assert started is not None
+    base.write_text(json.dumps({**json.loads(base.read_text()), "started": "2999-01-01T00:00:00+00:00"}))
+    with pytest.warns(UserWarning, match="was run again since.*\n.*shadow prices: start from those of runs/base"):
+        assert choicegraph.resume(tmp_path / "ck").warm.prices == started
+    shutil.rmtree(base.parent)
+    with pytest.warns(UserWarning, match="shadow prices: start afresh: there is no base run at runs/base"):
+        assert choicegraph.resume(tmp_path / "ck").warm.prices is None
+
+
+def test_a_run_read_back_and_saved_elsewhere_takes_its_prices_along(tmp_path):
+    proj = core(tmp_path / "p")
+    assert main(["run", str(proj), *QUIET]) == 0
+    choicegraph.load(proj / "runs" / "base").save(proj / "runs" / "copy")
+    assert_frame_equal(saved(proj, "copy"), saved(proj, "base"))
+
+
+def test_a_run_without_prices_leaves_none_of_the_run_it_is_saved_over(tmp_path):
+    """A later scenario would start from them."""
+    proj, prices = core(tmp_path / "p"), tmp_path / "run" / "state" / "shadow_prices"
+    for more, there in (("", True), ("steps: {work.workplace_location: {shadow_pricing: null}}\n", False)):
+        with (proj / "project.yaml").open("a") as f:
+            f.write(more)
+        cg = choicegraph.open(proj, run_dir=tmp_path / "run")
+        cg.simulate()
+        cg.save()
+        assert prices.exists() == there
+
+
 def test_a_scenario_that_moves_jobs_starts_those_zones_afresh(tmp_path, monkeypatch):
     proj = with_jobs_option(core(tmp_path / "p"))
     scenario(proj, "more", "options:\n  z3_jobs: 400\n")
     assert main(["run", str(proj), *QUIET]) == 0
-    started = []
-    real = expected._start_from
-    monkeypatch.setattr(expected, "_start_from", lambda p, s, rows: started.append(s) or real(p, s, rows))
+    started = starts(monkeypatch)
     assert main(["run", str(proj), "--scenario", "more", *QUIET]) == 0
-    kept = started[0].select("segment", "zone").rows()
-    assert ("1", 3) not in kept and ("2", 3) in kept and len(kept) == 9  # segment 1's zone 3 alone starts afresh
+    assert np.argwhere(np.isnan(started[0])).tolist() == [[0, 2]]  # segment 1's zone 3 alone starts afresh
 
 
 def test_the_location_kind_starts_ctramp_from_the_base_and_simulation_afresh(tmp_path, capsys):
@@ -108,8 +156,7 @@ def test_the_location_kind_starts_ctramp_from_the_base_and_simulation_afresh(tmp
 
 def test_a_choice_among_entities_in_a_loop_starts_from_the_iteration_before(tmp_path, monkeypatch):
     import choicegraph
-    from choicegraph.core.step_context import StepContext
-
+    from choicegraph.core.steps.step_context import StepContext
     from citydata import PACKAGES, copy_city
 
     city = copy_city(tmp_path / "city", *PACKAGES)

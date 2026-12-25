@@ -1,6 +1,7 @@
 """The skims catalog: one store, named by project.yaml's skims:, and the versions written over it."""
 
 import os
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -8,14 +9,15 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import copy_city
-from choicegraph.core.blocks import BlockTeam
-from choicegraph.core.catalog import SkimCatalog, SkimSource, build_catalog, parse_catalog
-from choicegraph.core.log import ChoiceLog
 from choicegraph.core.project import Project
-from choicegraph.data import DataError, Skims
-from choicegraph.skimstore import SkimStoreWriter, export_omx, store_digest
-from choicegraph.spec import SpecError
+from choicegraph.core.steps.team import BlockTeam
+from choicegraph.core.world.catalog import SkimCatalog, SkimSource, build_catalog, parse_catalog
+from choicegraph.core.world.log import ChoiceLog
+from choicegraph.data import Skims
+from choicegraph.errors import DataError, SpecError
+from choicegraph.omx import export_omx
+from choicegraph.skimstore import SkimStoreWriter, store_digest
+from citydata import copy_city
 
 
 def store(folder, zones, scale=1.0):
@@ -76,7 +78,7 @@ def test_stores_and_files_are_in_the_folders_a_run_names_and_omx_converts_on_fir
         made.append((paths, folder))
         store(folder, [1, 2])
 
-    monkeypatch.setattr("choicegraph.skimstore.convert_omx", fake_convert)
+    monkeypatch.setattr("choicegraph.omx.convert_omx", fake_convert)
     entry = parse_catalog("skims.omx", "p")
     cat = build_catalog(entry, tmp_path, {"skims_dir": "fast", "inputs_dir": "in"})
     assert not made  # nothing opens until a model needs it
@@ -94,7 +96,7 @@ def test_build_stores_converts_the_omx_ahead_of_the_first_model(tmp_path, monkey
         made.append(folder)
         store(folder, [1, 2])
 
-    monkeypatch.setattr("choicegraph.skimstore.convert_omx", fake_convert)
+    monkeypatch.setattr("choicegraph.omx.convert_omx", fake_convert)
     cat = build_catalog(("store", ["skims.omx"], None), tmp_path, {})
     cat.build_stores()
     cat.build_stores()  # built: opened already
@@ -137,7 +139,7 @@ def test_the_choice_log_records_the_skims_each_model_read(tmp_path):
 
 
 def test_the_mtc_starter_makes_its_store_beside_the_omx_file():
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.settings.project_decl import ProjectDecl
 
     root = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
     decl = ProjectDecl.load(root)
@@ -198,3 +200,18 @@ def test_a_block_refuses_a_store_made_again_since_its_run_started(tmp_path):
         choicegraph.open(proj, options={"households": 10})  # another run of the project starts
     with pytest.raises(DataError, match="skim store changed while the run was going"):
         Project._resume(tmp_path / "shared", tmp_path / "other", team=team)
+
+
+def test_a_resume_says_that_the_skim_store_is_not_the_checkpoints(tmp_path):
+    pytest.importorskip("h5py")
+    proj, write = omx_project(tmp_path)
+    write(1.0, 0)
+    choicegraph.open(proj, options={"households": 30}).run_until("accessibility", save=tmp_path / "ck")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        choicegraph.resume(tmp_path / "ck")
+    write(2.0, 5)
+    with pytest.warns(UserWarning, match="converted again"):
+        choicegraph.open(proj, options={"households": 10})
+    with pytest.warns(UserWarning, match="ck: the skim store is not the one that the steps before the checkpoint read"):
+        choicegraph.resume(tmp_path / "ck")

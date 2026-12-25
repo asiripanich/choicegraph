@@ -3,10 +3,10 @@
 import pytest
 import yaml
 
-from choicegraph.core import local, save
-from choicegraph.core.extends import config_rows
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.spec import SpecError
+from choicegraph.core.settings import local, save
+from choicegraph.core.settings.extends import config_rows
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.errors import SpecError
 
 
 def project(root, more="", machine=""):

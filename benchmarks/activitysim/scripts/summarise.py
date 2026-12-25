@@ -1,6 +1,8 @@
 """Collect ActivitySim and stmchoice timings into results/summary.csv (medians of 3 reps)."""
 
-import csv, json, statistics as st
+import csv
+import json
+import statistics as st
 from collections import defaultdict
 
 N = {"x1": 9103, "x10": 90590, "x40": 363103}

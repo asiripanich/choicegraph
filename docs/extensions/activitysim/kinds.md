@@ -303,7 +303,8 @@ column `origins` is true or above 0, with that zone in the column, and each tour
 one of all the (origin, destination) pairs from a single logit. With `sample:` the
 sample spec is run from every origin, each tour draws sample.size pairs from all of
 them at once, and the spec computes utilities for the drawn pairs with the correction for sampling, as
-ActivitySim samples its od pairs. The choice sets the tours links `origin` and
+ActivitySim samples its od pairs. A tour that can go nowhere from one origin takes a pair of
+another; a tour with no pair at all stops the run. The choice sets the tours links `origin` and
 `destination` (with: can name others) and is logged as `<origin>_<destination>`; with
 `home`, each household moves to its first tour's origin. Micro mode only; the spec has
 no nests.

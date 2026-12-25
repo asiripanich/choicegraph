@@ -6,12 +6,13 @@ import numpy as np
 import pytest
 
 import choicegraph
-from citydata import copy_city
-from choicegraph.core.catalog import SkimCatalog, SkimSource
-from choicegraph.core.graph import describe
-from choicegraph.data import DataError, Skims
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.steps.step_context import StepContext
+from choicegraph.core.world.catalog import SkimCatalog, SkimSource
+from choicegraph.data import Skims
+from choicegraph.errors import DataError, SpecError
 from choicegraph.skimstore import SkimStack, SkimStore, SkimStoreWriter, store_digest
-from choicegraph.spec import SpecError
+from citydata import add_step, copy_city
 
 ZONES = [1, 2, 3]
 
@@ -30,7 +31,7 @@ def base(tmp_path):
 
 def test_a_version_answers_what_it_holds_and_the_base_the_rest(base, tmp_path):
     stack = SkimStack(base, SkimStore(write(tmp_path / "v1", {("CAR_TIME", "AM"): 99})))
-    get = lambda name, period: stack.lookup(name, [1], [2], period)[0]  # noqa: E731
+    get = lambda name, period: stack.lookup(name, [1], [2], period)[0]
     assert (get("CAR_TIME", "AM"), get("CAR_TIME", "PM"), get("WALK", "AM")) == (99, 20, 30)
     assert stack.names() == {"CAR_TIME", "WALK"} and stack.periods() == ["AM", "PM"]
     # each layer prefetches only the matrices it serves
@@ -79,20 +80,8 @@ def congest(step):
 
 
 def project(tmp_path, writes="[skims.car_time]", name="car_time"):
-    proj = tmp_path / "proj"
-    copy_city(proj)
-    pkg = proj / "packages" / "travel"
-    code = (pkg / "steps.py").read_text()
-    code = code if "import numpy as np" in code else "import numpy as np\n" + code
-    (pkg / "steps.py").write_text(code + STEP.replace("{name}", name))
     step = f"  - python: steps.congest\n    reads: [tours]\n    writes: {writes}\n"
-    text = (pkg / "package.yaml").read_text()
-    (pkg / "package.yaml").write_text(
-        text.replace("  - model: models/tour_mode.yaml", step + "  - model: models/tour_mode.yaml")
-    )
-    y = (proj / "project.yaml").read_text()
-    (proj / "project.yaml").write_text(y)
-    return proj
+    return add_step(copy_city(tmp_path / "proj"), step, STEP.replace("{name}", name))
 
 
 def test_a_step_writes_a_version_the_next_model_reads(tmp_path):
@@ -110,6 +99,45 @@ def test_a_step_writes_a_version_the_next_model_reads(tmp_path):
     assert used["version"].to_list() == [str(tmp_path / "run" / "state" / "skims" / "iter_01")]
     cg.run_package("travel")  # a second pass writes the next version
     assert cg.log.skims.filter(model="tour_mode")["iteration"].to_list() == [2]
+
+
+REPEAT = """
+
+def settle(step):
+    other, model, compiled = step.other_step("tour_mode")
+    ready = other.prepare(model)
+    out = {"before": ready.run(compiled).logsum}
+    for minutes in (60, 120):
+        with step.write_skims() as w:
+            for period in ("AM", "IP"):
+                w.add("car_time", period, np.full((25, 25), float(minutes)))
+        again, new = ready.run(compiled), other.prepare(model).run(compiled)
+        out |= {f"again_{minutes}": again.logsum, f"new_{minutes}": new.logsum}
+        step.attach("tours", ready.columns(["mins"]).rename({"mins": f"mins_{minutes}"}))
+    step.attach("tours", pl.DataFrame({"tour_id": again.keys, **out}))
+"""
+
+
+def test_a_prepared_handle_run_again_reads_the_skims_written_since(tmp_path):
+    step = "  - python: steps.settle\n    reads: [tours]\n    writes: [skims.car_time, tours]\n"
+    proj = add_step(copy_city(tmp_path / "proj"), step, REPEAT)
+    spec = proj / "packages" / "travel" / "models" / "tour_mode.yaml"
+    mins = "prepare:\n  derived:\n    mins: skim('car_time', 'AM', home_zone, dest_zone)\n\nkeys:\n"
+    spec.write_text(spec.read_text().replace("keys:\n", mins, 1))
+    cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 100})
+    cg.run_until("tour_mode")
+    tours = cg.view("tours")
+    assert tours["again_60"].equals(tours["new_60"], check_names=False)  # as a handle made after the write
+    assert tours["again_120"].equals(tours["new_120"], check_names=False)
+    assert tours["before"].mean() > tours["again_60"].mean() > tours["again_120"].mean()
+    assert (tours["mins_60"] == 60).all() and (tours["mins_120"] == 120).all()  # and the prepare: formulas agree
+
+
+def test_a_table_that_reads_no_skim_opens_no_skim_store(tmp_path, monkeypatch):
+    cg = choicegraph.open(project(tmp_path), run_dir=tmp_path / "run", options={"households": 50})
+    pkg = cg.declarations.packages["travel"]
+    monkeypatch.setattr(SkimCatalog, "current", lambda catalog: pytest.fail("the skims were opened"))
+    assert StepContext(cg, pkg, pkg.steps[0], "micro", whole=True).table("zones").height == 25
 
 
 def test_a_skim_not_under_writes_is_refused(tmp_path):

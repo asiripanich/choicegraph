@@ -1,9 +1,9 @@
 """What `choicegraph lint` says of a project that holds something nothing uses, or that it could not check: a package
-no flow runs, a coefficient row no term reads, an input file that is not there (core.unread)."""
+no flow runs, a coefficient row no term reads, an input file that is not there (core.lint.unread)."""
 
 import polars as pl
 
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
 from citydata import copy_city
 
 

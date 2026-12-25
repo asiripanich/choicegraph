@@ -6,7 +6,7 @@ OMX is HDF5 with gzip, chunked, usually float64. Every read of any part of a
 matrix decompresses whole chunks on one thread, and the usual loader reads
 every matrix in full into each process's own memory before the model starts.
 This store keeps OMX as the exchange format (convert once, export back when a
-tool needs it) and gives the engine plain float32 arrays that the operating
+tool needs it: `omx`) and gives the engine plain float32 arrays that the operating
 system pages in only where they are touched and shares between processes.
 
 Layout
@@ -47,24 +47,19 @@ import os
 import shutil
 import tempfile
 import time
-import pickle
-import subprocess
-import sys
-from collections.abc import Iterator, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
-from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from . import _cores as _capped
-from ._cache import lock_file
-from ._limits import ensure_open_files
-from .data import CodedMatrix, DataError, PeriodGroups, Skims
+from .data import CodedMatrix, Skims
+from .errors import DataError
+from .machine.limits import ensure_open_files
+from .machine.locks import lock_file
 
 ALIGN = 16384  # each matrix starts at a multiple of this many bytes in skims.bin
 VALUES_ALIGN = 64  # and each table of values at a multiple of this
@@ -73,32 +68,7 @@ ALL = "ALL"
 
 
 # ------------------------------------------------------------------ reading
-class IndexedSkims(Skims):
-    """Skims that find zones in a table indexed by id, when ids are small integers
-    (typical): O(1) and vectorised."""
-
-    def __init__(self, zone_ids, matrices: dict[tuple[str, str], np.ndarray]):
-        super().__init__(zone_ids, matrices)
-        ids = self.zone_ids
-        self._dense = None
-        if ids.dtype.kind in "iu" and len(ids) and ids.min() >= 0 and ids.max() < 50 * len(ids) + 1_000_000:
-            self._dense = np.full(int(ids.max()) + 1, -1, np.int64)
-            self._dense[ids] = np.arange(len(ids))
-
-    def positions(self, zones) -> np.ndarray:
-        zones = np.asarray(zones)
-        if self._dense is not None and zones.dtype.kind in "iu":
-            flat = zones.ravel()
-            if flat.size and (flat.min() < 0 or flat.max() >= len(self._dense)):
-                raise DataError(_bad_zones(flat, self._dense))
-            pos = self._dense[flat]
-            if (pos < 0).any():
-                raise DataError(_bad_zones(flat, self._dense))
-            return pos.reshape(zones.shape)
-        return super().positions(zones)
-
-
-class SkimStore(IndexedSkims):
+class SkimStore(Skims):
     """Lazy, read-only, shareable skims. Drop-in for ``Skims`` in a DataContext.
 
     Nothing is read when the store opens. ``matrix()`` maps the file the first
@@ -107,7 +77,7 @@ class SkimStore(IndexedSkims):
     in the operating system's page cache.
     """
 
-    def __init__(self, folder: str | Path, *, access: str = "normal", prefetch: str = "declared"):
+    def __init__(self, folder: str | Path, *, prefetch: str = "declared"):
         if prefetch not in ("declared", "off"):
             raise DataError(f"prefetch must be 'declared' or 'off', not {prefetch!r}")
         self.folder = Path(folder)
@@ -123,7 +93,6 @@ class SkimStore(IndexedSkims):
             )
         # The data file's map keeps one handle for the run, and so does each transposed matrix made later.
         ensure_open_files(8, f"the skim store {self.folder}")
-        self.access = access
         self._entries = {(e["name"], e["period"]): e for e in self.manifest["matrices"]}
         self._open: dict[tuple[str, str], Any] = {}
         self._transposed: dict[tuple[str, str], Any] = {}
@@ -165,10 +134,6 @@ class SkimStore(IndexedSkims):
                     f"skim {name!r} has no period {period!r}" + (f" (has {have})" if have else " (no such skim)")
                 )
             m = self._view(e["offset"], np.dtype(e["dtype"]), self.shape)
-            if self.access == "random":
-                # no read-ahead. Measured slower for OD lookups at 5,000 zones (59 s vs 6 s for
-                # 1M tours x 12 skims, cold), so only for very sparse use on slow storage
-                _madvise(self._map, e["offset"], m.nbytes)
             if "codes" in e:
                 m = CodedMatrix(m, self._view(e["values_offset"], np.dtype(np.float32), (e["distinct"],)))
             self._open[key] = m
@@ -176,9 +141,16 @@ class SkimStore(IndexedSkims):
 
     def _view(self, offset: int, dtype: np.dtype, shape: tuple[int, ...]) -> np.ndarray:
         """A read-only array over the data file's map: no read, no copy, no new file handle."""
+        return np.frombuffer(self._data(), dtype=dtype, count=int(np.prod(shape)), offset=offset).reshape(shape)
+
+    def _data(self) -> mmap.mmap:
+        """The data file's map, which a released store has no more."""
         if self._map is None:
-            raise DataError(f"{self._data_path} holds no matrices")
-        return np.frombuffer(self._map, dtype=dtype, count=int(np.prod(shape)), offset=offset).reshape(shape)
+            raise DataError(
+                f"{self.folder}: this skim version was deleted when a newer one was written: a run keeps the newest "
+                "few (keep_versions: of its loop, 2 when left out)"
+            )
+        return self._map
 
     def transposed(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         """The matrix with its zone axes swapped (`Skims.transposed`), kept in its own file in
@@ -206,21 +178,6 @@ class SkimStore(IndexedSkims):
             held[key] = CodedMatrix(found, matrix.values) if isinstance(matrix, CodedMatrix) else found
         return held[key]
 
-    def gather(self, name: str, o: np.ndarray, d: np.ndarray, period) -> np.ndarray:
-        if isinstance(period, PeriodGroups):  # periods factorised once per bind
-            return super().gather(name, o, d, period)
-        period = np.asarray(period)
-        if period.ndim == 0:
-            return self.matrix(name, str(period))[o, d].astype(float)
-        period = np.broadcast_to(period, o.shape)
-        labels, code = np.unique(period.ravel(), return_inverse=True)
-        code = code.reshape(o.shape)
-        out = np.empty(o.shape, dtype=float)
-        for k, p in enumerate(labels):
-            mask = code == k
-            out[mask] = self.matrix(name, str(p))[o[mask], d[mask]]
-        return out
-
     # -- run planning -----------------------------------------------------
     def keys_for(self, names=None, periods=None) -> list[tuple[str, str]]:
         names = set(self.names()) if names is None else set(names)
@@ -228,22 +185,6 @@ class SkimStore(IndexedSkims):
         if missing:
             raise DataError(f"skims not in store: {sorted(missing)}")
         return [k for k in self._entries if k[0] in names and (periods is None or k[1] in periods or k[1] == ALL)]
-
-    def memory_plan(self, names=None, periods=None) -> dict:
-        """Bytes the run may touch. Shared by all processes on the machine,
-        held in the page cache (not counted against each process)."""
-        keys = self.keys_for(names, periods)
-        nbytes = sum(self._nbytes(self._entries[k]) for k in keys)
-        return {
-            "matrices": len(keys),
-            "bytes": nbytes,
-            "gb": round(nbytes / 1e9, 2),
-            "per_matrix_mb": round(float(np.prod(self.shape)) * self.dtype.itemsize / 1e6, 1),
-        }
-
-    def _nbytes(self, e: dict) -> int:
-        """Bytes of the data file that hold one matrix: its cells (codes or float) and its table of values."""
-        return int(np.prod(self.shape)) * np.dtype(e["dtype"]).itemsize + (4 * e["distinct"] if "codes" in e else 0)
 
     def prefetch(self, names=None, periods=None) -> float:
         """Read the chosen matrices once, sequentially, into the page cache.
@@ -287,6 +228,8 @@ class SkimStore(IndexedSkims):
         ranges that touch (or sit a padding apart), so the pages are in the shared cache."""
         t = time.perf_counter()
         ranges = []
+        if keys:
+            self._data()  # a released store's file is gone
         for key in keys:
             e = self._entries[key]
             ranges.append((e["offset"], e["offset"] + int(np.prod(self.shape)) * np.dtype(e["dtype"]).itemsize))
@@ -312,14 +255,14 @@ class SkimStore(IndexedSkims):
         return time.perf_counter() - t
 
     def release(self) -> None:
-        """Drop the matrices and close the map (pages stay in the shared cache for other processes).
-        A view still held elsewhere keeps the map open until it is let go."""
+        """Drop the matrices and close the map, for a skim version whose files are about to be deleted: a matrix asked
+        for afterwards is an error that says so. One still held elsewhere keeps the map open until it is let go."""
         self._open.clear()
         self._transposed.clear()
-        if self._map is not None:
+        data, self._map = self._map, None
+        if data is not None:
             try:
-                self._map.close()
-                self._map = None
+                data.close()
             except BufferError:
                 pass  # an array over it is still in use; the map closes when the last one goes
 
@@ -333,12 +276,7 @@ class SkimStore(IndexedSkims):
     # -- copies -----------------------------------------------------------
     @classmethod
     def open(
-        cls,
-        folder: str | Path,
-        *,
-        local_copy: str | Path | None = None,
-        access: str = "normal",
-        prefetch: str = "declared",
+        cls, folder: str | Path, *, local_copy: str | Path | None = None, prefetch: str = "declared"
     ) -> "SkimStore":
         """Open a store. With ``local_copy``, first sync it to that folder (a
         local disk) and open the copy: the right thing when the store sits on
@@ -346,7 +284,7 @@ class SkimStore(IndexedSkims):
         local copy instead of pulling pages across the network."""
         if local_copy is not None:
             folder = sync_store(folder, local_copy)
-        return cls(folder, access=access, prefetch=prefetch)
+        return cls(folder, prefetch=prefetch)
 
 
 class SkimStack(Skims):
@@ -382,9 +320,6 @@ class SkimStack(Skims):
 
     def transposed(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         return self._layer(name, period).transposed(name, period)
-
-    def positions(self, zones) -> np.ndarray:
-        return self.version.positions(zones)
 
     def warm(self, names, periods=None) -> float:
         periods = list(periods) if periods else self.periods()
@@ -441,27 +376,6 @@ def _write_transposed(matrix: np.ndarray, path: Path) -> None:
         raise
 
 
-def _madvise(m: mmap.mmap | None, offset: int, length: int) -> None:
-    """Tell the system a matrix's region is read at random. Advice only: where it is refused, it is skipped."""
-    try:
-        if m is not None:
-            m.madvise(mmap.MADV_RANDOM, offset, length)
-    except (AttributeError, OSError, ValueError):
-        pass
-
-
-def _bad_zones(flat, dense) -> str:
-    ok = (flat >= 0) & (flat < len(dense))
-    bad = ~ok
-    bad[ok] = dense[flat[ok]] < 0
-    vals = np.unique(flat[bad])
-    rows = np.flatnonzero(bad)[:5]
-    return (
-        f"zone ids not in skim zone system: {vals[:10].tolist()}"
-        f"{' ...' if len(vals) > 10 else ''} (first at positions {rows.tolist()})"
-    )
-
-
 @contextmanager
 def writing(folder: str | Path) -> Iterator[None]:
     """Hold a store's folder while writing it, so that of several processes that want the same store one writes it
@@ -498,9 +412,16 @@ def sync_store(src: str | Path, dst: str | Path) -> Path:
     return dst
 
 
+def store_digest(folder: str | Path) -> str:
+    """Short content id of a store's manifest, for run logs."""
+    return hashlib.sha256((Path(folder) / "manifest.json").read_bytes()).hexdigest()[:12]
+
+
 # ------------------------------------------------------------------ writing
 @dataclass
-class _Entry:
+class Entry:
+    """A matrix of a store that is being written."""
+
     name: str
     period: str
     file: str  # its scratch file until close() packs it into skims.bin
@@ -511,6 +432,7 @@ class _Entry:
     offset: int = 0  # where its cells start in skims.bin (set by close)
     dtype: str = ""
     values_offset: int = 0
+    note: dict[str, Any] | None = None  # what else the manifest says of it
 
 
 class SkimStoreWriter:
@@ -523,11 +445,12 @@ class SkimStoreWriter:
     recoded there by ``encode``); ``close()`` packs them one by one into ``skims.bin``, deleting
     each scratch file once it is in, then writes the manifest. The store is valid only when the
     manifest exists. Disk use peaks at the scratch matrices plus the pack, as the loose files did.
+
+    A pickled copy of a writer adds matrices to the same store from another process: it gives back
+    its `entries`, which the writer that closes the store adds to its own.
     """
 
-    def __init__(
-        self, folder: str | Path, zone_ids, *, dtype="float32", source: dict | None = None, overwrite: bool = False
-    ):
+    def __init__(self, folder: str | Path, zone_ids, *, source: dict | None = None, overwrite: bool = False):
         self.folder = Path(folder)
         if (self.folder / "manifest.json").exists() and not overwrite:
             raise FileExistsError(f"{self.folder} already holds a skim store (pass overwrite=True)")
@@ -542,33 +465,21 @@ class SkimStoreWriter:
         self.zone_ids = np.asarray(zone_ids)
         if len(np.unique(self.zone_ids)) != len(self.zone_ids):
             raise DataError("zone ids are not unique")
-        self.dtype = np.dtype(dtype)
         self.source = source or {}
-        self.entries: list[_Entry] = []
-        self.notes: dict[str, dict] = {}
+        self.entries: list[Entry] = []
         Z = len(self.zone_ids)
         self.shape = (Z, Z)
 
-    @classmethod
-    def _part(cls, folder: Path, shape: tuple[int, int], dtype: np.dtype) -> "SkimStoreWriter":
-        """A writer for some of the matrices of a store whose folder `convert_omx` has made: it keeps
-        the entries and notes of the matrices it writes, and writes neither a manifest nor zones."""
-        w = object.__new__(cls)
-        w.folder, w.shape, w.dtype = Path(folder), shape, np.dtype(dtype)
-        w.scratch = w.folder / ".scratch"  # made by the writer of the whole store
-        w.zone_ids, w.source, w.entries, w.notes = np.empty(0), {}, [], {}
-        return w
-
     def target(self, name: str, period: str | None, source: str | None = None) -> np.memmap:
         """A writable, file-backed (Z, Z) array to fill in place."""
-        _check_name(name)
+        check_name(name)
         period = period or ALL
-        _check_name(period)
+        check_name(period)
         if any(e.name == name and e.period == period for e in self.entries):
             raise DataError(f"skim {name}/{period} added twice")
         fname = f"{name}__{period}.npy"
-        self.entries.append(_Entry(name, period, fname, source))
-        return np.lib.format.open_memmap(self.scratch / fname, mode="w+", dtype=self.dtype, shape=self.shape)
+        self.entries.append(Entry(name, period, fname, source))
+        return np.lib.format.open_memmap(self.scratch / fname, mode="w+", dtype=np.float32, shape=self.shape)
 
     def add(self, name: str, period: str | None, array, source: str | None = None) -> None:
         array = np.asarray(array)
@@ -586,8 +497,6 @@ class SkimStoreWriter:
         one has more: the skim stays float32 in every period. The codes of all of a skim's periods
         have one width (uint8 when every period has at most 256 values), so that a kernel, which
         Numba compiles for the types of its arrays, is the same for every pair of periods."""
-        if self.dtype != np.float32:
-            raise DataError("only a float32 store can keep codes")
         entries = [e for e in self.entries if e.name == name]
         found = []
         for e in entries:
@@ -606,7 +515,7 @@ class SkimStoreWriter:
         total = self._pack()
         manifest = {
             "shape": list(self.shape),
-            "dtype": self.dtype.name,
+            "dtype": "float32",
             "zones": {"file": "zones.npy", "count": len(self.zone_ids), "mapping": self.source.get("mapping")},
             "data": {"file": "skims.bin", "bytes": total, "align": ALIGN},
             # to the microsecond: the manifest's digest names the store, so two made one after the other differ
@@ -620,7 +529,7 @@ class SkimStoreWriter:
                     "dtype": e.dtype,
                     **({"source_name": e.source} if e.source else {}),
                     **({"codes": e.codes, "values_offset": e.values_offset, "distinct": e.distinct} if e.codes else {}),
-                    **({"note": self.notes[e.file]} if e.file in self.notes else {}),
+                    **({"note": e.note} if e.note else {}),
                 }
                 for e in self.entries
             ],
@@ -636,7 +545,7 @@ class SkimStoreWriter:
         deleted), then the tables of values (at a multiple of VALUES_ALIGN), and rename it to
         skims.bin. Returns the file's size."""
         partial = self.folder / "skims.bin.partial"
-        tables: list[tuple[_Entry, np.ndarray]] = []
+        tables: list[tuple[Entry, np.ndarray]] = []
         pos = 0
         with open(partial, "wb") as out:
             for e in self.entries:
@@ -684,7 +593,8 @@ def _pad_to(out, pos: int, align: int) -> int:
     return pos + gap
 
 
-def _check_name(s: str) -> None:
+def check_name(s: str) -> None:
+    """Stop for a skim or period name that can't be part of a file's name."""
     if not s or any(c in s for c in '/\\:*?"<>|') or s.startswith("."):
         raise DataError(f"{s!r} can't be used as a skim or period name")
 
@@ -752,351 +662,3 @@ def _write_codes(path: Path, values_path: Path, found: np.ndarray, kind: type) -
     except BaseException:
         Path(scratch).unlink(missing_ok=True)
         raise
-
-
-# ------------------------------------------------------------------ OMX in / out
-def file_records(paths: Sequence[str | Path]) -> list[dict]:
-    """What a manifest keeps of the files a store was made from, for `files_changed`."""
-    return [
-        {
-            "path": str(Path(p).resolve()),
-            "bytes": Path(p).stat().st_size,
-            "modified": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(Path(p).stat().st_mtime)),
-            "mtime": int(Path(p).stat().st_mtime),
-        }
-        for p in paths
-    ]
-
-
-def files_changed(made_from: list[dict], paths: Sequence[str | Path]) -> bool:
-    """Whether these files are others than the ones a store was made from (`file_records`), by name, size and time.
-    False when one of them is not there: a store whose files were put away is used as it is."""
-    if not paths or not all(Path(p).exists() for p in paths):
-        return False
-
-    def known(records: list[dict]) -> list[tuple]:
-        return sorted((Path(r["path"]).name, r["bytes"], r.get("mtime", 0)) for r in records)
-
-    return known(made_from) != known(file_records(paths))
-
-
-def omx_changed(folder: str | Path, omx_paths: Sequence[str | Path]) -> bool:
-    """Whether the store in `folder` was made from other OMX files than these. False when there is no store, and
-    for a store that was not made from OMX files."""
-    try:
-        source = json.loads((Path(folder) / "manifest.json").read_text())["source"]
-    except (FileNotFoundError, KeyError):
-        return False
-    return bool(source.get("omx")) and files_changed(source["omx"], omx_paths)
-
-
-def make_store(folder: str | Path, omx_paths: Sequence[str | Path], *, again: bool = False) -> None:
-    """Convert the OMX files to the store in `folder` if it is not there yet; with `again`, also when it was made
-    from other files than these. One process converts and any other that asks meanwhile waits for it."""
-
-    def wanted() -> bool:
-        return not (Path(folder) / "manifest.json").exists() or (again and omx_changed(folder, omx_paths))
-
-    if not wanted():
-        return
-    with writing(folder):
-        if wanted():  # still, now that no other process is writing it
-            convert_omx(omx_paths, folder, overwrite=True)
-
-
-def convert_omx(
-    omx_paths,
-    folder: str | Path,
-    *,
-    dtype: str = "float32",
-    sep: str = "__",
-    mapping: str | None = None,
-    rename: dict[str, str] | None = None,
-    include=None,
-    exclude=(),
-    zones=None,
-    overwrite: bool = False,
-    check_precision: bool = True,
-    codes: str = "exact",
-    workers: int | None = None,
-) -> Path:
-    """One-off conversion of one or more OMX files to a skim store.
-
-    * Matrix names are split on ``sep`` into (name, period), ActivitySim style:
-      ``CAR_TIME__AM`` -> ("CAR_TIME", "AM"); ``DIST`` -> ("DIST", "ALL").
-      ``rename`` maps original OMX names to new full names first.
-    * Zone ids come from the OMX mapping (``mapping`` names it if there are
-      several; with none, zones are numbered 1..Z and the manifest says so).
-    * ``exclude`` is a pattern (``BIKE__*``) or a list of them: matrices whose names match one
-      are left out, and ``include`` the names of the only ones to take. ``zones`` keeps only those zone ids, in that order (every one must
-      be in the file); then a matrix is read whole, one at a time, to pick them from.
-    * Reads each matrix straight into its float32 file: memory use stays at a
-      few MB whatever the file size (with ``zones``: one matrix of the file).
-    * ``codes="exact"`` keeps the matrices of a skim (all its periods) as integer codes and a
-      table of each one's values when none has more than 65,536 distinct values
-      (``SkimStoreWriter.encode``); every cell reads back the same float32. This is done once
-      every matrix is written (the store holds them all as float32 meanwhile). ``codes="off"``
-      keeps every matrix float32.
-    * Records, per matrix, the largest change float32 storage made, so a
-      modeller can see that nothing important was lost.
-    * Converts a skim (all its periods) at a time, ``workers`` skims at once in separate
-      processes (decompressing the OMX is the slowest part and runs on one core each). The store
-      is the same whatever ``workers`` is. Left out, it is the number of cores (at most 8) for a
-      conversion big enough to repay starting processes, and 1 for a small one; each process
-      holds a few matrices at a time. ``workers=1`` converts in this process.
-    """
-    import h5py
-
-    if codes not in ("exact", "off"):
-        raise DataError(f"codes is 'exact' or 'off', not {codes!r}")
-    if isinstance(omx_paths, (str, Path)):
-        omx_paths = [omx_paths]
-    omx_paths = [Path(p) for p in omx_paths]
-    include = [include] if isinstance(include, str) else include
-    exclude = [exclude] if isinstance(exclude, str) else exclude
-    rename = rename or {}
-    zone_ids = map_name = None
-    shape = None
-    plan = []
-    for p in omx_paths:
-        with h5py.File(p, "r") as f:
-            s = tuple(int(x) for x in f.attrs.get("SHAPE", next(iter(f["data"].values())).shape))
-            if shape is not None and s != shape:
-                raise DataError(f"{p}: shape {s} differs from {shape}")
-            shape = s
-            maps = list(f["lookup"].keys()) if "lookup" in f else []
-            if maps:
-                pick = mapping if mapping is not None else (maps[0] if len(maps) == 1 else None)
-                if pick is None:
-                    raise DataError(f"{p} has mappings {maps}; say which holds zone ids with mapping=")
-                if pick not in maps:
-                    raise DataError(f"{p}: no mapping {pick!r} (has {maps})")
-                ids = np.asarray(f["lookup"][pick])
-                if zone_ids is not None and not np.array_equal(ids, zone_ids):
-                    raise DataError(f"{p}: zone mapping {pick!r} differs from the other files")
-                zone_ids, map_name = ids, pick
-            for k in f["data"].keys():
-                if include is not None and k not in include:
-                    continue
-                if any(fnmatch(k, pattern) for pattern in exclude):
-                    continue
-                full = rename.get(k, k)
-                name, _, period = full.partition(sep)
-                plan.append((p, k, name, period or ALL))
-    if shape is None:
-        raise DataError("convert_omx: no OMX files given")
-    if not plan:
-        raise DataError(f"convert_omx: include= and exclude= leave no matrix of {', '.join(p.name for p in omx_paths)}")
-    if zone_ids is None:
-        zone_ids, map_name = np.arange(1, shape[0] + 1), None
-    rows = None  # with zones=: where each kept zone is in the files
-    if zones is not None:
-        zones = np.asarray(zones)
-        sort = np.argsort(zone_ids)
-        rows = sort[np.minimum(np.searchsorted(zone_ids, zones, sorter=sort), len(zone_ids) - 1)]
-        if (bad := zone_ids[rows] != zones).any():
-            raise DataError(f"{omx_paths[0].name}: no zone {zones[bad][:5].tolist()}")
-        zone_ids = zones
-    seen: dict[tuple[str, str], str] = {}
-    for p, k, n, per in plan:
-        if (n, per) in seen:
-            raise DataError(f"{n}/{per} is in both {seen[(n, per)]} and {p}:{k}")
-        seen[(n, per)] = f"{p}:{k}"
-    source = {
-        "omx": file_records(omx_paths),
-        "mapping": map_name,
-        "zones_from": "omx mapping" if map_name else "numbered 1..Z (no mapping)",
-        **({} if zones is None else {"zones_kept": len(zones), "of": shape[0]}),
-    }
-    w = SkimStoreWriter(folder, zone_ids, dtype=dtype, source=source, overwrite=overwrite)
-    groups: dict[str, list[tuple[int, Path, str, str, str]]] = {}
-    for at, (p, k, n, per) in enumerate(sorted(plan, key=lambda item: omx_paths.index(item[0]))):
-        groups.setdefault(n, []).append((at, p, k, n, per))  # `at`: where the matrix is in the manifest
-    job = dict(
-        folder=Path(folder),
-        shape=w.shape,
-        dtype=w.dtype.str,
-        rows=rows,
-        check_precision=check_precision,
-        encode=codes == "exact" and w.dtype == np.float32,
-    )
-    done = [(g, job) for g in sorted(groups.values(), key=len, reverse=True)]
-    if workers is None:
-        big = len(plan) * w.shape[0] * w.shape[1] >= _PARALLEL_CELLS
-        workers = min(_cores(), 8, len(done)) if big else 1
-    if workers > 1 and len(done) > 1:
-        made = _convert_in_processes(done, min(workers, len(done)))
-    else:
-        made = [_convert_skim(*d) for d in done]
-    entries: dict[int, tuple[_Entry, dict]] = {}
-    for group, result in zip((d[0] for d in done), made):
-        for item, (entry, note) in zip(group, result):
-            entries[item[0]] = (entry, note)
-    for at in sorted(entries):
-        entry, note = entries[at]
-        w.entries.append(entry)
-        w.notes[entry.file] = note
-    return w.close()
-
-
-_PARALLEL_CELLS = 1 << 27  # cells in a conversion (matrices x zones^2) that repay starting processes
-
-
-def _cores() -> int:
-    try:
-        n = len(os.sched_getaffinity(0))
-    except AttributeError:  # macOS
-        n = os.cpu_count() or 1
-    return min(n, _capped.available())  # --cores caps it
-
-
-def _convert_in_processes(tasks: list[tuple[list, dict]], workers: int) -> list[list[tuple[_Entry, dict]]]:
-    """Run `_convert_skim` over `tasks` in `workers` new Python processes, each given its share of
-    the tasks (the biggest first, to the one with least so far) and returning its results, which
-    come back in the order of `tasks`."""
-    shares: list[list[int]] = [[] for _ in range(workers)]
-    load = [0] * workers
-    for at in sorted(range(len(tasks)), key=lambda i: -len(tasks[i][0])):
-        i = load.index(min(load))
-        shares[i].append(at)
-        load[i] += len(tasks[at][0])
-    code = (
-        f"import sys; sys.path[:] = {sys.path!r}; from choicegraph.skimstore import _convert_worker; _convert_worker()"
-    )
-
-    def run(share: list[int]) -> list[tuple[int, list[tuple[_Entry, dict]]]]:
-        child = subprocess.Popen(
-            [sys.executable, "-P", "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-        )
-        out, err = child.communicate(pickle.dumps([(at, *tasks[at]) for at in share]))
-        if child.returncode:
-            raise DataError(f"skim conversion process failed:\n{err.decode(errors='replace')[-2000:]}")
-        return pickle.loads(out)
-
-    with ThreadPoolExecutor(workers) as pool:
-        results = dict(pair for part in pool.map(run, [s for s in shares if s]) for pair in part)
-    return [results[at] for at in range(len(tasks))]
-
-
-def _convert_worker() -> None:
-    """The other end of `_convert_in_processes`: read tasks from stdin, convert them, write the
-    results to stdout (which anything else a library prints is kept off by pointing it at stderr)."""
-    out = os.fdopen(os.dup(1), "wb")
-    os.dup2(2, 1)
-    tasks = pickle.loads(sys.stdin.buffer.read())
-    out.write(pickle.dumps([(at, _convert_skim(items, job)) for at, items, job in tasks]))
-    out.flush()
-
-
-def _convert_skim(items: list[tuple[int, Path, str, str, str]], job: dict) -> list[tuple[_Entry, dict]]:
-    """Convert the matrices of one skim from their OMX files to float32 files in the store's folder
-    and, when `job["encode"]`, keep them as codes. Returns each matrix's manifest entry and note,
-    in the order of `items`. The work of one process of `convert_omx`."""
-    import h5py
-
-    w = SkimStoreWriter._part(job["folder"], job["shape"], np.dtype(job["dtype"]))
-    rows, check_precision = job["rows"], job["check_precision"]
-    n_rows = job["shape"][0]
-    for _, path, k, n, per in items:
-        with h5py.File(path, "r") as f:
-            ds = f["data"][k]
-            tgt = w.target(n, per, source=k)
-            note = {"source_dtype": ds.dtype.name}
-            whole = None if rows is None else ds[:][np.ix_(rows, rows)]
-            band = max(1, (64 << 20) // (ds.shape[1] * 8))  # ~64 MB of source rows at a time
-            worst, nan = 0.0, 0
-            for r0 in range(0, n_rows, band):
-                block = ds[r0 : r0 + band] if whole is None else whole[r0 : r0 + band]
-                tgt[r0 : r0 + band] = block
-                if check_precision and block.dtype != w.dtype:
-                    stored = tgt[r0 : r0 + band]
-                    back = stored.astype(block.dtype)
-                    # a cell that came back unchanged changed by 0: look only at the others
-                    off = back != block
-                    if off.any():
-                        was, now = block[off], back[off]
-                        diff = np.abs(now - was)
-                        with np.errstate(invalid="ignore", divide="ignore"):
-                            rel = np.where(was != 0, diff / np.abs(was), diff)
-                        finite = np.isfinite(rel)
-                        if finite.any():
-                            worst = max(worst, float(rel[finite].max()))
-                        if w.dtype.kind == "f":
-                            nan += int(np.count_nonzero(np.isfinite(block) & ~np.isfinite(stored)))
-                nan_src = ds.attrs.get("NA")
-                if nan_src is not None:
-                    note["na_value"] = float(nan_src)
-            tgt.flush()
-            del tgt
-            if check_precision and ds.dtype != w.dtype:
-                note["max_relative_change"] = worst
-                if nan:
-                    note["overflowed_to_inf"] = nan
-            attrs = {a: _jsonable(v) for a, v in ds.attrs.items()}
-            if attrs:
-                note["attrs"] = attrs
-            w.notes[f"{n}__{per}.npy"] = note
-    if job["encode"]:
-        w.encode(items[0][3])
-    return [(e, w.notes[e.file]) for e in w.entries]
-
-
-def _jsonable(v):
-    if type(v).__name__ == "Empty":  # h5py's attribute with a type but no value
-        return None
-    if isinstance(v, bytes):
-        return v.decode(errors="replace")
-    if isinstance(v, np.ndarray):
-        return v.tolist()
-    if isinstance(v, np.generic):
-        return v.item()
-    return v
-
-
-def export_omx(
-    store: SkimStore | str | Path,
-    path: str | Path,
-    *,
-    sep: str = "__",
-    mapping: str | None = None,
-    compression: int | None = 1,
-    dtype: str | None = None,
-) -> Path:
-    """Write a store back to a standard OMX file (chunked, gzip) for tools
-    that still need OMX: Cube, Emme, TransCAD, ActivitySim, viewers."""
-    store = store if isinstance(store, SkimStore) else SkimStore(store)
-
-    def tables():
-        for e in store.manifest["matrices"]:
-            n, per = e["name"], e["period"]
-            key = e.get("source_name") or (n if per == ALL else f"{n}{sep}{per}")
-            m = np.asarray(store.matrix(n, per))  # a coded matrix, one at a time, decoded
-            yield key, m if dtype is None else m.astype(dtype)
-
-    mapping = mapping or store.manifest["zones"].get("mapping") or "zone_number"
-    return write_omx(path, store.zone_ids, tables(), mapping=mapping, compression=compression)
-
-
-def write_omx(path: str | Path, zone_ids, tables, *, mapping: str = "zone_number", compression: int | None = 1) -> Path:
-    """Write (name, matrix) pairs, one at a time, as a standard OMX file (chunked, gzip). For matrices a
-    step has in memory (ActivitySim's trip matrices): no skim store is made on the way."""
-    import h5py
-
-    zone_ids = np.asarray(zone_ids)
-    Z = len(zone_ids)
-    with h5py.File(path, "w") as f:
-        f.attrs["OMX_VERSION"] = np.bytes_("0.2")
-        f.attrs["SHAPE"] = np.array([Z, Z], np.int32)
-        f.create_group("lookup").create_dataset(mapping, data=zone_ids)
-        g = f.create_group("data")
-        kw: dict[str, Any] = dict(chunks=(min(64, Z), Z))
-        if compression:
-            kw.update(compression="gzip", compression_opts=compression, shuffle=True)
-        for key, m in tables:
-            g.create_dataset(key, data=m, **kw)
-    return Path(path)
-
-
-def store_digest(folder: str | Path) -> str:
-    """Short content id of a store's manifest, for run logs."""
-    return hashlib.sha256((Path(folder) / "manifest.json").read_bytes()).hexdigest()[:12]

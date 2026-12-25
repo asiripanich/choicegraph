@@ -5,83 +5,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.spec import SpecError
-
-ENTITIES = """
-entities:
-  zones: {key: zone_id, attrs: [open]}
-  trips:
-    key: trip_id
-    attrs: [tour, outbound, trip_num, trip_count, purpose, failed]
-    links: {origin: {to: zones}, destination: {to: zones}}
-"""
-
-# half the stops are for work, half for shopping
-PURPOSE = """
-model: trip_purpose
-type: mnl
-unit: trips
-filter: chooser.trip_num < chooser.trip_count
-alternatives: [work, shopping]
-utilities:
-  - 0 * chooser.trip_num
-"""
-
-# a work stop goes to any open zone but the one it starts from; a shopping stop finds none
-DEST = """
-model: trip_destination
-type: mnl
-unit: trips
-alternatives_from: zones
-filter: chooser.trip_num < chooser.trip_count
-alternatives: [zone]
-utilities:
-  - 0 * alt.zone_id
-availability:
-  zone: chooser.purpose == 'work' and alt.zone_id != chooser.origin and dest.open
-"""
-
-DATA = """
-import polars as pl
-
-def build(world, **_):
-    world.add("zones", pl.DataFrame({"zone_id": [1, 2, 3, 4], "open": [True, True, True, True]}))
-    # 40 tours from zone 1 to zone 4 and back, with two stops out and one back
-    ids, tour, outbound, num, count = [], [], [], [], []
-    for t in range(1, 41):
-        for d, n, c in ((True, 1, 3), (True, 2, 3), (True, 3, 3), (False, 1, 2), (False, 2, 2)):
-            ids.append(t * 10 + len([i for i in ids if i // 10 == t]))
-            tour.append(t); outbound.append(d); num.append(n); count.append(c)
-    world.add("trips", pl.DataFrame({"trip_id": ids, "tour": tour, "outbound": outbound, "trip_num": num,
-        "trip_count": count, "purpose": [None] * len(ids), "failed": [False] * len(ids)}))
-    origin = [1 if (d and n == 1) else 4 if (not d and n == 1) else 1 for d, n in zip(outbound, num)]
-    dest = [4 if (d and n == c) else 1 for d, n, c in zip(outbound, num, count)]
-    world.link("trips.origin", ids, origin)
-    world.link("trips.destination", ids, dest)
-"""
-
-STEPS = """
-  - model: models/purpose.yaml
-    as: purpose
-  - model: models/dest.yaml
-    kind: activitysim.stops
-    link: destination
-    with: {{round: trip_num, leg: [tour, outbound], next: origin}}
-  - use: activitysim.trip_purpose_and_destination
-    with: {{purpose: purpose, destination: dest, max_iterations: {tries}}}
-"""
-
-
-def make(tmp_path, tries=8, steps=STEPS, seed=1):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(f"seed: {seed}\ndata: data.py:build\nrun: [travel]\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "models" / "purpose.yaml").write_text(PURPOSE)
-    (pkg / "models" / "dest.yaml").write_text(DEST)
-    (pkg / "package.yaml").write_text("package: travel\nsteps:" + steps.format(tries=tries))
-    return tmp_path
+from choicegraph.errors import SpecError
+from trips_project import ENTITIES, PURPOSE, STEPS, make
 
 
 def run(proj):
@@ -124,8 +49,15 @@ def test_with_names_the_two_steps(tmp_path):
         run(proj)
 
 
+@pytest.mark.parametrize("kept", ["", "    as: {{is_work: work}}\n"], ids=["no column", "a flag"])
+def test_the_purpose_step_has_to_keep_the_purpose_as_a_column(tmp_path, kept):
+    models, use, again = STEPS.replace("    as: purpose\n", kept).partition("  - use:")
+    with pytest.raises(SpecError, match="the purpose step keeps no purpose column"):
+        run(make(tmp_path, steps=use + again + models))  # first, as the stops would miss the purpose too
+
+
 def test_the_world_is_written_once_however_many_tries_there_are(tmp_path, monkeypatch):
-    from choicegraph.core.store import World
+    from choicegraph.core.world.store import World
 
     def writes(tries):
         count = {"n": 0}
@@ -142,3 +74,17 @@ def test_the_world_is_written_once_however_many_tries_there_are(tmp_path, monkey
         return count["n"]
 
     assert writes(2) == writes(5)  # each try used to write its purposes, zones, origins and failed flags
+
+
+def test_a_try_draws_purposes_from_where_the_stops_start_now(tmp_path):
+    """A purpose model that reads the origin through a derived column chooses as one that reads the origin itself."""
+    found = []
+    for i, reads in enumerate(("chooser.at_home", "chooser.origin == 1")):
+        proj = make(tmp_path / str(i))
+        pkg = proj / "packages" / "travel"
+        (pkg / "entities.yaml").write_text(
+            ENTITIES.replace("    links:", "    derived: {at_home: origin == 1}\n    links:")
+        )
+        (pkg / "models" / "purpose.yaml").write_text(PURPOSE + f"availability: {{shopping: {reads}}}\n")
+        found.append(run(proj)[1].drop("at_home"))
+    assert found[0].equals(found[1])

@@ -173,9 +173,9 @@ utilities:
   - p.b_fare * c.fare_factor[alt] * od.FARE        # a table, by the alternative
 ```
 
-Where `c.name` can be read: spec utilities, attributes, availability, filters and `prepare:`
-formulas, and the derived columns and `checks:` of `entities.yaml`. A table needs a value for each key the
-data or the alternatives take; one with no value is an error that names the key.
+Where `c.name` can be read: spec utilities, attributes, availability, filters, the `supply:` of
+`shadow_pricing:` and `prepare:` formulas, and the derived columns and `checks:` of `entities.yaml`. A table needs
+a value for each key the data or the alternatives take; one with no value is an error that names the key.
 
 A constant is not an estimate. Calibration changes coefficients, never a constant, and `p.` is the
 name of a number to calibrate. A constant is read at run time from the same array as the coefficients, so a

@@ -15,9 +15,9 @@ uv run pytest -n 0                                                 # the same in
 uv run pytest --runslow                                            # also run tests marked slow (Numba compilation, large examples)
 uv run pytest --runbenchmark                                       # also run tests marked benchmark (need external data)
 uv run pytest -q --runslow                                         # every test, as CI runs them (Python versions below)
-uv run ruff check .                                                # lint (bug rules only); CI fails on any finding
+uv run ruff check .                                                # lint (bug rules, unused noqa comments, import order); CI fails on any finding
 uv run ruff format --check .                                       # formatting; run `uv run ruff format .` to fix
-uv run mypy                                                        # mypy on choicegraph/ at its default level; CI fails on any error
+uv run mypy                                                        # mypy on choicegraph/, untyped functions included; CI fails on any error
 uv run pytest -q --runslow --cov                                   # tests with coverage; a manual CI job fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
@@ -52,8 +52,8 @@ Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run lint, the format check and mypy
-before pushing; CI runs the same commands. Ruff checks bug rules only, and
-`uv run ruff format .` sets the style (config in `pyproject.toml`). Fix a finding
+before pushing; CI runs the same commands. Ruff checks for bugs, unused `noqa` comments and the order of
+imports, and `uv run ruff format .` sets the style (config in `pyproject.toml`). Fix a finding
 rather than silencing it; a `# noqa` or `# type: ignore[code]` needs a reason after it.
 Type new functions' parameters and returns; narrow `X | None` with a check instead of
 ignoring it.
@@ -74,7 +74,8 @@ Agent skills (`choicegraph/skills/<name>/SKILL.md`, in the wheel) are for the ag
 the docs pages they read, copied as plain Markdown, and the help of every command: never edit it, change `docs/` or the parser and run `python scripts/update_skills.py`
 (`tests/test_skills.py` fails while it is stale and checks that each spec example lints and each `choicegraph ...` a skill names exists). `.claude/skills/<name>` links to the
 package copy, so this repo's agents use the same skills.
-Importing ActivitySim configs: `choicegraph import activitysim CONFIGS_DIR OUT_DIR` (`extensions/activitysim/importer/`: `spec.py` converts one spec, `project.py` a whole folder, `annotate.py` annotate and preprocessor CSVs,
+Importing ActivitySim configs: `choicegraph import activitysim CONFIGS_DIR OUT_DIR` (`extensions/activitysim/importer/`: `spec.py` converts one spec, `model.py` one model, `project.py` a whole folder, `annotate.py` annotate and preprocessor CSVs,
+`tables.py` knows which columns each table has, `folder.py` holds the models' files until all are known and writes them once,
 `wiring.yaml` holds what ActivitySim's names and configs don't say). Porting one ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
 CSV and its coefficients into a choicegraph spec and CSV (one term per row, one CSV
 column per alternative), and
@@ -86,24 +87,28 @@ A change that stores, copies or keeps data runs `benchmarks/memory/` (README: wh
 `uv run pytest --runbenchmark tests/test_memory_held.py`, whose ceilings it lowers, and records the figures in its PR.
 Try the CLI on `examples/mtc_small` (`lint` and `graph` need no data; `run` needs the data its README sets up).
 To get the MTC region's data (skim store, households, network, ActivitySim env lock) from a prebuilt data pack, run `CHOICEGRAPH_DATA_PACK=<pack folder> scripts/data_pack.sh use ~/data`; its header says how and how to build a pack.
-What runs, and in which order, is `Project.plan` (`core/runplan.py`): one flat list of steps with the loops over them, made
+What runs, and in which order, is `Project.plan` (`core/packages/runplan.py`): one flat list of steps with the loops over them, made
 from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared only there, never in a package.yaml; `run:` may name several flows, and `--flow` takes one). Walk it;
 never read `run:` or a package's loops directly, and never name a saved step by its index (`package.label`).
 A package.yaml holds the run order alone: step names under stages (`steps: {tours: [make_tours, tour_mode]}`). A step's settings are top-level keys
-of `models/<step>.yaml`, beside its spec (`_yaml.STEP_KEYS`, `decl._named_step`), and its file names start from that file: read them with `StepContext.file`.
+of `models/<step>.yaml`, beside its spec (`_yaml.STEP_KEYS`, `_named_step` in `core/steps/package_files.py`), and its file names start from that file: read them with `StepContext.file`.
 Read a spec with `_yaml.read_spec_yaml`, which drops those keys. How shadow prices are found (`method:` ...) is in the spec's `shadow_pricing:` block and reaches the
 step as `options["shadow_pricing"]`. A step written out in package.yaml still loads (the test city uses it), but starters, examples and docs use names.
-An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `core/extensions.py`); a package named after the extension lists one by
+An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `core/packages/extensions.py`); a package named after the extension lists one by
 name, another says `use: <extension>.<step>` in its file, with settings under `with:`. Its reads, writes and skims come from its settings, which lint checks.
 ActivitySim's code between its models (vehicles, school escorting, trip retries, trip matrices, ...) is such steps (`extensions/activitysim/steps.py`):
 a starter lists the step's name, never `python:` with hand-written reads:/writes: for the extension's own code.
-Tables a run writes for other tools are one such step, `write_tables` (`core/outputs.py`; `core/save.py` reads `save:`, what a run keeps: reasons, checkpoints, state); what a package writes for people goes flat in `runs/NAME/outputs/<package>/` (`Layout.of_package`, `core/layout.py`; summaries in its `summaries/`), core's own files (`loop.parquet`, `skipped_households.parquet`) at `outputs/`, everything else in `state/`; a run writes them only when its `run:` has the step. A step that gives `ExtensionStep.join` runs in every block and the combine phase joins its files.
+Tables a run writes for other tools are one such step, `write_tables` (`core/steps/outputs.py`; `core/settings/save.py` reads `save:`, what a run keeps: reasons, checkpoints, state); what a package writes for people goes flat in `runs/NAME/outputs/<package>/` (`Layout.of_package`, `core/world/layout.py`; summaries in its `summaries/`), core's own files (`loop.parquet`, `skipped_households.parquet`) at `outputs/`, everything else in `state/`; a run writes them only when its `run:` has the step. A step that gives `ExtensionStep.join` runs in every block and the combine phase joins its files.
 A model kind binds models only through `step.chunks`/`step.row_chunks`, or `step.all_at_once(reason)`; a bind
 outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `tests/test_core_bind_gate.py`).
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in
 `tests/citydata.py`), never `examples/` and never a download. The MTC starter and `examples/mtc_small`'s loop are run whole on a checked-in slice
 of prototype_mtc (`tests/data/mtc`, helpers in `tests/mtcdata.py`, `tests/test_mtc_slice.py`), and the importer tests read ActivitySim's configs in
 `tests/data/asim_configs`. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
+A test that needs a tiny project of its own writes it with `write_project` (`tests/projects.py`); one that several test files run is a module
+`tests/<name>_project.py`, and `citydata.add_step` puts one more step in a copy of the city. No test module imports another
+(`tests/test_layout.py`): what two of them share is in a helper module (`citydata.py`, `blockdata.py`, `toy_models.py`, `kerneldata.py` for the
+compiled kernels) or a fixture of `tests/conftest.py`.
 
 ## Map
 
@@ -111,15 +116,27 @@ of prototype_mtc (`tests/data/mtc`, helpers in `tests/mtcdata.py`, `tests/test_m
 ```
 benchmarks/                                          # activitysim, aequilibrae and skims comparisons, and kernels (step timing, parity), with results
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
-choicegraph/core/                                    # general core: declarations (project_decl), steps (the types of step a package lists, one class each), store, choice log, capacity, project (step_context: what a step sees), graph (lint), render (graph drawings), launch (`execute`: the one way a run starts, from `choicegraph run` and `choicegraph.run`), rounds
-choicegraph/core/graph_page/                         # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
+choicegraph/core/                                    # A project and its run: what its files declare, the tables, the steps, and what a run leaves.
+choicegraph/core/choices/                            # Running a choice model on rows of choosers: in chunks, in rounds, among entities, with shadow prices.
+choicegraph/core/lint/                               # The model system as a graph, without its data: its problems (`choicegraph lint`), its drawings and its traces.
+choicegraph/core/lint/graph_page/                    # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
+choicegraph/core/packages/                           # What a package of a project declares, and the checks of it: tables, links, steps, extensions and the run order.
+choicegraph/core/parallel/                           # One run in blocks of households, on several processes: the plan, the phases, the processes and the memory budget.
+choicegraph/core/reporting/                          # What a run says while it goes: the lines and the screen, run.log, the time and memory of each step, and its
+choicegraph/core/saved/                              # Runs on disk: run.json, seeds, the saved state and checkpoints, and carrying on from them.
+choicegraph/core/settings/                           # What a project's own files set: project.yaml along `extends:`, local.yaml, scenarios and the options of a run.
+choicegraph/core/steps/                              # The types of step, a package's files read into them, what a step sees (`StepContext`), and a model called alone.
+choicegraph/core/tables/                             # What is worked out from tables alone, with no knowledge of a project: formulas, named numbers, summaries, trip
+choicegraph/core/world/                              # What a run holds: its tables, its skims and its choice log, how the inputs fill them, and where each lies on disk.
 choicegraph/extensions/                              # extensions that ship with choicegraph, one folder each
 choicegraph/extensions/activitysim/                  # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
-choicegraph/extensions/activitysim/importer/         # `choicegraph import activitysim`: spec.py converts one spec, project.py a whole configs folder, wiring.yaml
+choicegraph/extensions/activitysim/importer/         # `choicegraph import activitysim`: spec.py converts one spec, model.py one model, project.py a whole configs folder, wiring.yaml
 choicegraph/extensions/activitysim/projects/mtc/     # starter project on prototype_mtc data: a demo and parity check
 choicegraph/extensions/activitysim/projects/mwcog/   # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
 choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)
 choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
+choicegraph/kernels/                                 # Compiled kernels: the plan of a spec, the Numba source written from it, and the cache folder of what was compiled.
+choicegraph/machine/                                 # The machine a run is on: its cores, memory and open files, new processes, locks on files and Ctrl-C.
 choicegraph/skills/                                  # agent skills that ship in the package (SKILL.md by hand, reference/ by scripts/update_skills.py)
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
 examples/                                            # the example projects: mtc_region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc_small is its 25-zone base, which it extends
@@ -137,12 +154,12 @@ tests/data/mtc/                                      # a slice of prototype_mtc 
 A project is a folder with `project.yaml`; read `docs/concepts/packages.md` before
 changing how packages, extensions or kinds are found.
 A package's files are found first match wins, except `entities.yaml`: every folder's file is used, nearest first, and each adds to the
-ones below (`core/entity_files.py`: keys agree, columns, derived columns, links and checks are united), so a project adds its region's columns in
+ones below (`core/packages/entity_files.py`: keys agree, columns, derived columns, links and checks are united), so a project adds its region's columns in
 `packages/activitysim/entities.yaml` (the starters do) or a road network's in `packages/aequilibrae/entities.yaml` without copying the extension's file. Never make a
 package only to carry columns. A project changes one step's settings with `steps: {<package>.<label>: {...}}` in project.yaml
-(`core/step_changes.py`, merged into the step as JSON merge patch, null deletes), never by copying a `package.yaml`.
-A calibration is `calibrations/<name>/calibration.yaml` with its target CSVs beside it (`core/calibration.py` reads it, `core/calibrate.py` runs it, `docs/calibration.md` is the guide).
-Named numbers are `constants.yaml` at a project's root (`core/constants.py`), merged along `extends:` (nearest wins per name), read as `c.name` / `c.name[code or alt]` in specs and entity expressions.
+(`core/packages/step_changes.py`, merged into the step as JSON merge patch, null deletes), never by copying a `package.yaml`.
+A calibration is `calibrations/<name>/calibration.yaml` with its target CSVs beside it (`core/settings/calibration.py` reads it, `core/calibration/calibrate.py` runs it, `docs/calibration.md` is the guide).
+Named numbers are `constants.yaml` at a project's root (`core/tables/constants.py`), merged along `extends:` (nearest wins per name), read as `c.name` / `c.name[code or alt]` in specs and entity expressions.
 `c.x` is rewritten to a parameter leaf `p.c.x` so constants ride the parameter-slot path (changing one never recompiles a kernel); they are not coefficients (`CompiledModel.constants`, never calibrated). Call `with_constants`, not `with_coefficients`.
 
 ## Locked rules
@@ -169,7 +186,7 @@ These were decided by the project owner. Don't change them without being asked.
 - **Python only in four places a YAML file names:** steps with `reads`/`writes`,
   `prepare` functions, input adapters, summary functions.
 - **Inputs are named in YAML.** `inputs:` in project.yaml says which file fills which table
-  (`core/inputs.py`: file, rename, links, draw, sample); Python is one `python:` adapter per table. A new
+  (`core/world/inputs.py`: file, rename, links, draw, sample); Python is one `python:` adapter per table. A new
   starter or example has no inputs.py; `data:` stays for data that no file holds (the tests' synthetic city).
 - **No skim names in Python code.** Skims are named in YAML. Use `od.X` for the
   outbound leg and `do.X` for the return leg.
@@ -196,36 +213,96 @@ These were decided by the project owner. Don't change them without being asked.
   starter project is a demo and parity check.
 - **Extensions use deep modules and shared APIs**, so there is less code to review.
 
+## Where code goes
+
+- The folders of `core/` are layers, in the order the docstring of `core/__init__.py` lists: a module imports from its own folder and the
+  ones before it, and `tests/test_layout.py` checks it. A function that needs a later layer goes there, or takes what it needs as an argument;
+  an import inside a function is not a way round it. A module at the package root is one a user may import; code that only choicegraph uses
+  goes in `core/`, `kernels/` or `machine/`. An `__init__.py` re-exports nothing.
+- A spec is read in three modules: `spec_tree.py` (expressions; its `LEGS` is the one table of skim legs), `spec.py` (the model and its blocks)
+  and `spec_files.py` (finding, loading and keeping specs). `evaluator.py` gives the values of references and expressions without utilities.
+- `kernels/plan.py` is what the plans of both kernels share and `kernels/runtime.py` compiles and runs them; `*_plan.py` and `*_numba.py` add
+  only what is their own. `zonesample.draw` is the only way to draw the sample of a model with `sample:`.
+- Read a YAML file with `_yaml.read_yaml(path, kind=...)` inside `yaml_lines.at_file`: it is checked against its schema there, so the reader needs no
+  guards against wrong types. A new key gets its type in `schema.py`. `at_file` goes inside a cache of what is read, never around it.
+- A cache with no bound over the text of a project's files is made with `spec_files.until_forgotten`, so that `spec_files.forget` empties it.
+  Inside `reuse_loaded_specs()` spec and coefficients files are read once and shared: change none of what they give.
+- A package's files are read in `core/steps/package_files.py` (`load_package`), beside the step classes it makes, and `entities.yaml` in
+  `core/packages/entity_files.py`; `core/packages/decl.py` holds the declarations only and knows no step class.
+- `core/world/store.py` is the state of a run and its writes, `core/world/snapshot.py` how a table is read: derived columns, sums over related
+  rows, link paths (ask `Snapshot.path_values` for all the paths you need at once). What a derived column is worked out from is
+  `depends.stored`; nothing else follows formulas for it. A `Snapshot` goes on giving the tables, links and skims it was made with: ask for a
+  new one after a write, and read nothing of the world as it is now inside `snapshot.py`. The world drops its snapshot when a step starts and
+  ends, so keep nothing on one that a later step needs. A handle from `step.prepare` keeps its rows and reads the skims as they are at each run.
+- A file format has one owner, which also puts the files of blocks together: the choice log's is `core/world/log.py`, the state's
+  `core/saved/state.py`. `core/parallel/merge.py` calls both and knows neither.
+- Whatever a step leaves outside the tables goes in a checkpoint too: a resumed run ends with the files of one that never stopped
+  (`tests/test_resume.py` compares every file). A checkpoint, and a part of a run in blocks, always keeps its tables and choices;
+  `save: {state: ...}` is about a finished run.
+- A run has its folder (`run_dir`) to itself from when it starts: `runs.prepare` (`core/saved/runs.py`) sets aside what an earlier run left
+  there, and nothing else removes it. The code that writes a run only writes. `run.json` says `running` before the first file is written and
+  `finished` after the last, and holds a new `key` at each start and save: what goes on using a run's files later asks `runs.claim(folder)`
+  first, which raises once the key is another's. Write run.json with `runs.write` and delete a run's folder with `runs.clear`, which takes
+  run.json last, so what a killed process leaves can still be replaced.
+- A command is in one place in `cli.py`: `add_NAME` declares its flags right above `cmd_NAME`, which does the work and returns the exit code;
+  `build_parser` only lists them, in the order of the help.
+- `core/launch.py` starts one run; several at once (`--seeds`, `--scenario a,b`) are in `core/side_by_side.py`.
+- The lines of `lint --verbose` are worked out when first read: add them with `graph.make_details.append(...)`.
+- A message never follows the order of a set, which differs from one process to the next: sort the names, or keep the file's order with
+  `dict.fromkeys`.
+- To find the rows of ids use `data.RowIndex` (extensions: `extend.positions`), not another argsort and searchsorted. For sparse keys in random
+  order a Polars join can be faster, so measure.
+- A value becomes the text it is looked up by (a coefficient's index, a segment, a period, a mode) through `data.key_text`, a column through
+  `data.key_texts` or `data.factorise`, never with `str()` or a cast: a column of codes with an empty cell can be held as floats, and 1.0 is
+  the code 1. `engine.index_patterns` does it for a CSV's index.
+- A step that makes rows uses `world.add_rows(name, rows, links)`; filling missing columns with null by hand loses the draws of a `draw:` column.
+- A step's id in the graph is made by `depends.node_id`, a saved run's by `runplan.step_id`; neither is ever taken apart.
+- An extension works through `StepContext` (`step.declarations`, `step.key(table)`, `step.streams`, `step.outputs`, `step.rederive(...)`), with no
+  private names of the core. A model kind checks its settings and fills in defaults in `Kind.options` only. A way of finding shadow prices takes
+  its targets and saved prices from `ShadowTargets` (`core/choices/shadow_targets.py`) and saves through its `table`.
+
 ## Blocks
 
-`choicegraph run --workers N` / `--blocks B` (N blocks at once; `core/blocks.py`, `core/combine.py`, `core/share.py`, `core/merge.py`) is a run in
-three phases: **shared**, **blocks** and **combine** (a household goes to a block by a keyed draw, `World.in_slice`: the households `inputs:` fills take their share in `load_inputs`, an adapter by
-calling `world.sample("households", ...)`; a household and everything linked to it, `partitioned_entities`, is in one block and other tables are whole in every block): the shared phase runs every household together up to the last step where households meet inside the step
-(`Kind.meets`, or `shadow_pricing:` on a choice among entities) and the steps at the start that touch no household table, in a child process (with `--workers N`, on N processes, and each pass's shared phase of a loop (`core/passes.py`) the same way,
-`core/team.py` `run_team`: each holds a keyed share of the households and the hub adds up `team.sum`/`gather`/`once`, the shadow price rounds'
-zone counts; each saves to `shared/<rank>/` and a block loads the one that holds its households, so N divides the blocks:
-`Plan.shared_processes`, `Plan.shared_alone` says when the shared phase stays one process),
-and saves a checkpoint; the blocks phase starts B blocks, K at a time, each `Project.resume(shared, team=BlockTeam)`: it loads only its
-share of the save (`World.load(slice=)`, `core/share.py`), runs the rest, streams its log, saves its own files and exits (every process adds its steps to `run.log`, `core/runlog.py`, and sends the hub its error marked with the step and the line, `core/failure.py`; Ctrl-C is kept by `core/interrupt.py`, as Polars can lose it; `core/board.py` knows how far the run is, and says it in lines or, on a terminal, as the screen of `core/screen.py`, the only module that imports Rich);
-the combine phase stacks the blocks' saves file by file (`merge.stack_files`), adds up what blocks left for the whole (`od_matrices` sums,
-`BlockTeam.sum` writes each block's share to `<save>/sums/`), runs the python steps put off (`team.once` does nothing in a
-block) and works out summaries from only the tables and columns they read (`combine.needed`). `blocks.make_plan` decides the phase of every
-step from the declarations and refuses, before anything runs, what a block cannot do (a step that reads what the combine phase
-adds up or what the shared phase chose, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after the shared phase). Every kind says whether
-households meet in it (`Kind.meets`, `never` when they do not; leaving it out is an error).
+`choicegraph run --workers N` / `--blocks B` (N blocks at once) is a run in three phases: **shared**, **blocks** and **combine**.
+`core/parallel/` holds it: `block_plan.make_plan` decides the phase of every step, `blocks.run` starts the run, `Hub` (`hub.py`) runs the phases
+and keeps their time, peaks and saves, `processes.py` starts the processes, and `phase_work.py` is what each of them does, called as
+`work(rank, size, job, team)`. A `Job` is a frozen dataclass (the request, the plan, the phase's place); what one phase starts from is a field of its
+work. What the phases already over leave to the next is `Carried` (`core/steps/team.py`). No module but `project.py` sets a private field of a `Project`.
 
-A loop that reaches past the shared phase runs in passes (`core/passes.py`, the hub: `run_passes`): steps before the loop in one child
-(`_shared` with `loop_first`); each pass is the shared phase in a child (`passes._shared_pass`, loop steps up to the last meeting step, saved to
-`passes/k/shared`), the blocks (`blocks._block` with `job.extra["block"]`, `Project.run_range`) to the first once-step, and a
-child for the once-steps (`passes._once`: adds the blocks' `sums/` shares, Msa average, `supply.assign`, returns the skim
-version records); the hub decides `done`. Carried between passes: skim versions (`SkimCatalog.set_versions`, children never
-delete them), averaged matrices, the shared phase's shadow prices (`iteration_before` raises in a block), skipped households. After the
-last pass the steps after the loop run in blocks again (`tail`) and `combine.finish(looped=)` writes `log.loops`, demand, the
-merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` (the run in blocks equals the run of one
+- A household goes to a block by a keyed draw, `World._in_slice`: the households `inputs:` fills take their share in `load_inputs`, an adapter
+  by calling `world.sample("households", ...)`. A household and everything linked to it (`links.partitioned_entities`) is in one block; other
+  tables are whole in every block.
+- **shared** (`phase_work.shared`) runs every household together, up to the last step where households meet inside the step (`Kind.meets`,
+  `ExtensionStep.meets`, or `shadow_pricing:` on a choice among entities), and the steps at the start that touch no household table. With `--workers N` it is a team of N
+  processes (`processes.run_team`): each holds a keyed share, the hub adds up `team.sum`/`gather`/`once` and the zone counts of shadow prices, and
+  each saves to `shared/<rank>/`, of which a block loads the one that holds its households, so N divides the blocks (`Plan.shared_processes`).
+  It stays one process (`Plan.shared_alone` says why) when households meet in a step that does not say `summed=True` (its `step.team` adds up
+  what they meet over), or when a step in it writes skims or cannot run on a share of the households.
+- **blocks** (`phase_work.Block`) starts B blocks, K at a time. Each loads only its share of the save (`core/world/share.py`), runs the rest,
+  streams its log, saves its own files and exits. Its `BlockTeam.sum` writes its share to `<save>/sums/`, and `team.once` does nothing.
+- **combine** (`combine.finish`) stacks the blocks' saves file by file (`stack.stack_files`), adds up what blocks left for the whole
+  (`od_matrices` sums), runs the python steps put off, and works out summaries from only the tables and columns they read (`combine.needed`).
+
+Every process adds its steps to `run.log` (`core/reporting/runlog.py`) and sends the hub its error marked with the step and the line
+(`core/reporting/failure.py`). `Board` knows how far the run is, and says it in lines or, on a terminal, as the screen of
+`core/reporting/screen.py`, the only module that imports Rich. `machine/interrupt.py` keeps Ctrl-C, as Polars can lose it.
+
+`make_plan` works from the declarations and refuses, before anything runs, what a block cannot do (a step that reads what the combine phase
+adds up or what the shared phase chose, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after the shared
+phase). Every kind says whether households meet in it (`Kind.meets`, `never` when they do not; leaving it out is an error). An
+extension's step may say it with `meets(options)`; without it the step runs once per block, on that block's households.
+
+A loop that reaches past the shared phase runs in passes (`passes.run_passes`): the steps before the loop in one child (`phase_work.shared`); each
+pass is a shared phase (`phase_work.SharedPass`, loop steps up to the last meeting step, saved to `passes/k/shared`), the blocks up to the first
+once-step, and a child for the once-steps (`phase_work.OncePass`: adds the blocks' `sums/` shares, Msa average, `supply.assign`, returns the skim
+version records). `LoopState.row` (`core/steps/loop.py`) decides whether the demand has settled. Carried between passes: skim versions
+(`SkimCatalog.set_versions`, children never delete them), averaged matrices, the shared phase's shadow prices (`iteration_before` raises in a
+block), skipped households. After the last pass the steps after the loop run in blocks again and `combine.finish(looped=)` writes `log.loops`,
+demand, the merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` (the run in blocks equals the run of one
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
 
 The user does not choose B and K: `memory: 16` in local.yaml or `--memory 16` (GB of own memory, skims not counted; default
-the memory available at start less 10% of the machine's) is the budget, and `core/budget.py` picks (`core/launch.py` `_split`): one piece when its estimate fits, else the
+the memory available at start less 10% of the machine's) is the budget (`budget.settle`: never work it out elsewhere), and `core/parallel/budget.py` picks (`core/launch.py` `_split`): one piece when its estimate fits, else the
 fewest blocks that fit, then K up while K blocks fit, counting the shared phase and the combine phase too. Its estimates are the numbers in
 `budget.FIGURES`, the only place they live: re-fit them from `benchmarks/memory/blocks.py` runs when steps change; `run`
 prints each phase's real peak beside its estimate to show when they have drifted. `--workers N` runs N blocks at once, in blocks even when one piece fits (`budget.for_workers`: the fewest blocks, at least N, that fit; `--workers auto` is what `budget.pick` gives), and `--blocks` overrides the count. In

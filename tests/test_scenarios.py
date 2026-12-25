@@ -1,4 +1,4 @@
-"""Scenarios: scenarios/<name>.yaml, the project run with a few things changed (core.scenarios)."""
+"""Scenarios: scenarios/<name>.yaml, the project run with a few things changed (core.settings.scenarios)."""
 
 import json
 import shutil
@@ -11,14 +11,13 @@ import yaml
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core import side_by_side
-from choicegraph.core.extends import config_rows
-from choicegraph.core.graph import describe
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings.extends import config_rows
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 from citydata import Ended, copy_city, copy_loop
 
-TESTS = Path(__file__).resolve().parent
 OPT = ["--option", "households=30", "-q", "--no-compile"]
 
 
@@ -214,6 +213,20 @@ def test_a_scenario_loop_starts_from_the_base_run_final_road_times(loop, capsys)
     assert "run the base again, or this run with --cold" in capsys.readouterr().err
 
 
+def test_a_scenario_carried_on_from_a_checkpoint_starts_its_loop_where_its_run_did(loop, capsys):
+    runs, first = loop / "runs", "state/checkpoints/001_travel_make_tours"
+    scenario = ["run", str(loop), "--scenario", "dear", "--checkpoint", "make_tours", *OPT]
+    assert main(["run", str(loop), *OPT]) == 0
+    assert main([*scenario, "--name", "warm"]) == main([*scenario, "--name", "cold", "--cold"]) == 0
+    capsys.readouterr()
+    choicegraph.resume(runs / "warm" / first).finish().save(runs / "warm2")
+    assert main(["run", "--from", str(runs / "cold" / first), "--name", "cold2", "-q"]) == 0
+    assert "starts from the project's skims (as the run it carries on from did)" in capsys.readouterr().out
+    started = {n: json.loads((runs / n / "run.json").read_text())["warm_start"] for n in ("warm", "warm2", "cold2")}
+    assert started["warm"] == started["warm2"] and started["cold2"] is None
+    assert passes(runs / "warm2") == passes(runs / "warm") < passes(runs / "cold") == passes(runs / "cold2")
+
+
 def test_a_scenario_starts_cold_when_the_base_ran_otherwise(loop, capsys):
     assert main(["run", str(loop), *OPT]) == 0
     assert main(["run", str(loop), "--scenario", "dear", "--no-save", "--option", "households=20", "-q"]) == 0
@@ -225,7 +238,7 @@ def test_a_scenario_starts_cold_when_the_base_ran_otherwise(loop, capsys):
 def test_several_scenarios_run_each_in_a_process(loop, capsys, monkeypatch):
 
     ran: list[list[str]] = []
-    done = lambda argv, console: ran.append(argv) or Ended(3 if "dear" in argv else 0)  # noqa: E731
+    done = lambda argv, console: ran.append(argv) or Ended(3 if "dear" in argv else 0)
     monkeypatch.setattr(side_by_side, "start", done)
     one = ["--at-once", "1"]
     assert main(["run", str(loop), "--scenario", "dear,cheap", "-q", "--no-compile", *one]) == 1  # one of them failed
@@ -238,6 +251,66 @@ def test_several_scenarios_run_each_in_a_process(loop, capsys, monkeypatch):
     assert main(["run", str(loop), "--scenario", "dear,cheap", "--name", "x"]) == 2
     assert "--name cannot go with several scenarios" in capsys.readouterr().err
     assert main(["run", str(loop), "--scenario", "dear,dear"]) == 2 and ran == []
+
+
+def test_no_run_is_set_aside_when_one_of_several_or_a_flag_is_refused(loop, capsys, monkeypatch):
+    monkeypatch.setattr(side_by_side, "start", lambda argv, console: pytest.fail("a run started"))
+    runs, several = loop / "runs", ["run", str(loop), "--scenario", "dear,cheap", "--seeds", "2", "-q", "--no-compile"]
+    for name in ("dear", "cheap"):
+        (runs / name).mkdir(parents=True)
+    (runs / "dear" / "run.json").write_text('{"status": "finished"}')
+    (runs / "cheap" / "notes.txt").write_text("no run")
+    assert main(several) == 2
+    assert "cheap already holds files that are not a saved run" in capsys.readouterr().err
+    assert sorted(p.name for p in runs.iterdir()) == ["cheap", "dear"] and (runs / "dear" / "run.json").exists()
+    (runs / "cheap" / "notes.txt").rename(runs / "cheap" / "run.json")
+    assert main([*several, "--memory", "lots"]) == 2
+    assert "--memory: memory: is GB of memory" in capsys.readouterr().err
+    assert sorted(p.name for p in runs.iterdir()) == ["cheap", "dear"]
+
+
+def test_runs_set_aside_go_back_when_the_new_ones_cannot_start(loop, capsys, monkeypatch):
+    def full(argv, console):
+        raise OSError("no more processes")
+
+    monkeypatch.setattr(side_by_side, "start", full)
+    before = loop / "runs" / "base" / "run.json"
+    before.parent.mkdir(parents=True)
+    before.write_text('{"status": "finished"}')
+    with pytest.raises(OSError, match="no more processes"):
+        main(["run", str(loop), "--seeds", "2", "-q", "--no-compile"])
+    assert "no step ran, so" in capsys.readouterr().out
+    assert [p.name for p in (loop / "runs").iterdir()] == ["base"] and before.exists()
+
+
+def test_runs_set_aside_stay_so_while_one_of_the_new_ones_is_still_going(loop, monkeypatch):
+    """The second cannot start: how the first ends is waited for, and the old seeds are not mixed with it."""
+    base, started = loop / "runs" / "base", []
+
+    class Going:
+        def __init__(self, argv):
+            if started:
+                raise OSError("no more processes")
+            started.append(Path(argv[argv.index("--out") + 1]))
+
+        def poll(self):
+            return None
+
+        def wait(self):
+            started[0].mkdir()
+            (started[0] / "run.json").write_text('{"status": "finished", "name": "new"}')
+
+    monkeypatch.setattr(side_by_side, "start", lambda argv, console: Going(argv))
+    for seed in (42, 43):
+        (base / f"seed_{seed}").mkdir(parents=True)
+        (base / f"seed_{seed}" / "run.json").write_text('{"status": "finished", "name": "old"}')
+    (base / "seeds.json").write_text('{"status": "finished", "seeds": [42, 43]}')
+    with pytest.raises(OSError, match="no more processes"):
+        main(["run", str(loop), "--seeds", "2", "--at-once", "2", "-q", "--no-compile"])
+    names = {p.parent: json.loads(p.read_text())["name"] for p in (loop / "runs").rglob("run.json")}
+    kept = loop / "runs" / "base.before"
+    assert names == {started[0]: "new", kept / "seed_42": "old", kept / "seed_43": "old"}
+    assert json.loads((base / "seeds.json").read_text())["status"] == "stopped"
 
 
 @pytest.mark.slow

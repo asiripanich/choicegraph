@@ -27,7 +27,15 @@ region's data folder and skim store. HOUSEHOLDS: a number, or all. Linux only.
 Run warm (a first run compiles kernels and adds about 0.6 GB that is not the model's).
 """
 
-import argparse, gc, importlib.util, json, os, sys, tempfile, threading, time
+import argparse
+import gc
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]

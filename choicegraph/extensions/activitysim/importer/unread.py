@@ -37,11 +37,10 @@ SAME = {  # a setting whose usual value is what choicegraph's step does
 }
 
 
-def notes(cfgs: Configs, models: list[str], report: Report) -> None:
-    """Add a line to the report for the settings of each of these models that the import leaves out, and for shadow
-    pricing."""
-    for model in dict.fromkeys(models):
-        yml = cfgs.yaml(model)
+def notes(cfgs: Configs, models: dict[str, dict], report: Report) -> None:
+    """Add a line to the report for the settings in each of these models' yamls that the import leaves out, and for
+    shadow pricing."""
+    for model, yml in models.items():
         left = [
             f"`{key}: {' '.join(str(value).split())[:60]}`"
             for key, value in yml.items()

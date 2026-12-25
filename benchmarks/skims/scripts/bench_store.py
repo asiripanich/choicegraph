@@ -1,10 +1,16 @@
-"""SkimStore lookups, cold: access=random (no read-ahead) vs normal. usage: bench_store.py ACCESS N"""
+"""SkimStore lookups, cold. usage: bench_store.py N"""
 
-import sys, os, time, json, re
+import json
+import os
+import re
+import sys
+import time
+
 import numpy as np
+
 from choicegraph import SkimStore
 
-access, n = sys.argv[1], int(sys.argv[2])
+n = int(sys.argv[1])
 os.sync()
 open("/proc/sys/vm/drop_caches", "w").write("3\n")
 rng = np.random.default_rng(7)
@@ -26,14 +32,13 @@ M = [
     "BIKE_TIME",
 ]
 t = time.perf_counter()
-s = SkimStore(os.path.join(os.environ.get("SKIM_DATA", "data"), "store"), access=access)
+s = SkimStore(os.path.join(os.environ.get("SKIM_DATA", "data"), "store"))
 out = [s.lookup(m, o, d, per) for m in M]
 el = time.perf_counter() - t
 st = open("/proc/self/status").read()
 print(
     json.dumps(
         {
-            "access": access,
             "n": n,
             "seconds": round(el, 2),
             "anon_mb": int(re.search(r"RssAnon:\s+(\d+)", st).group(1)) // 1024,

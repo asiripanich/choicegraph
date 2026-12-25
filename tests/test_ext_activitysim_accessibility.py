@@ -4,9 +4,8 @@ import numpy as np
 import pytest
 
 import choicegraph
+from choicegraph.core.lint.graph import describe
 from citydata import copy_city
-from choicegraph.core.graph import describe
-
 
 SPEC = """model: access
 unit: zones

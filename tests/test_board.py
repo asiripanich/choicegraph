@@ -1,20 +1,19 @@
-"""What a run in blocks says on the console (core.board): short, the rest in its log."""
+"""What a run in blocks says on the console (core.reporting.board): short, the rest in its log."""
 
 import io
 import re
 import time
 
 import pytest
-from citydata import copy_loop
 
 from choicegraph.cli import main
-from choicegraph.core import board as boards
-from choicegraph.core import runlog
-from choicegraph.core.blocks import _left
-from choicegraph.core.board import Board, Lines
-from choicegraph.core.decl import PackageDecl
-from choicegraph.core.progress import At
-from choicegraph.core.steps import PythonStep
+from choicegraph.core.packages.decl import PackageDecl
+from choicegraph.core.parallel.processes import _left
+from choicegraph.core.reporting import board as boards, runlog
+from choicegraph.core.reporting.board import Board, Lines
+from choicegraph.core.reporting.progress import At
+from choicegraph.core.steps.steps import PythonStep
+from citydata import copy_loop
 
 STEPS = [PythonStep("p", f"steps.{n}") for n in ("a", "slow_one")]
 PKG = PackageDecl("p", [], {}, {}, STEPS)

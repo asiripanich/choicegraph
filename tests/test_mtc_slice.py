@@ -10,11 +10,11 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 import pytest
-from mtcdata import copy_slice, copy_starter, toy_roads, toy_transit
 
 from choicegraph.cli import main as cli
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
 from choicegraph.skimstore import SkimStore
+from mtcdata import copy_slice, copy_starter, toy_roads, toy_transit
 
 pytestmark = pytest.mark.slow
 
@@ -61,7 +61,7 @@ def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path, 
     tours, and trips that leave at the same hours. Each block adds up its share of
     the summaries, so the combine phase loads no household table for them, and what they add up to is what the
     summaries of the saved run's whole tables are."""
-    from choicegraph.core import combine
+    from choicegraph.core.parallel import combine
     from choicegraph.core.project import Project
 
     project = copy_starter(tmp_path / "mtc")

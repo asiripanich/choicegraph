@@ -1,5 +1,5 @@
-"""Convert ActivitySim's skims.omx to a choicegraph skim store (float32, one .npy per
-matrix, memory-mapped on open). Skims without a period (DIST, DISTWALK, ...) are stored
+"""Convert ActivitySim's skims.omx to a choicegraph skim store (one skims.bin and a
+manifest, memory-mapped on open). Skims without a period (DIST, DISTWALK, ...) are stored
 once and serve every period. ActivitySim's transit names WLK_LOC_WLK_X and WLK_HVY_WLK_X
 become WALK_LOC_X and WALK_HVY_X, the names the MTC-lite spec uses.
 

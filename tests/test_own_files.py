@@ -6,8 +6,8 @@ import pytest
 
 from choicegraph.cli import main
 from choicegraph.core import own_files
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.spec import SpecError
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.errors import SpecError
 from citydata import copy_city
 
 MODELS = Path("packages/travel/models")

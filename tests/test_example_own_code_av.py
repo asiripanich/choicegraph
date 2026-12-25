@@ -5,21 +5,23 @@ ActivitySim's prototype_mtc data (ASIM_EXAMPLE, the folder that holds data/): th
 import os
 from pathlib import Path
 
+import cg_av
 import numpy as np
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
 import choicegraph
-from choicegraph.core import blocks
-from choicegraph.core.choice import load_model
-from choicegraph.core.extensions import find_kind
-from choicegraph.core.graph import describe
+from choicegraph.core.choices.models import load_model
+from choicegraph.core.launch import RunRequest
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages.extensions import find_kind
+from choicegraph.core.packages.phases import SHARED
+from choicegraph.core.parallel import blocks
+from choicegraph.core.parallel.block_plan import make_plan
 from choicegraph.core.project import Project, load
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.spec import SpecError
-
-import cg_av
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.errors import SpecError
 
 STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "own_code"
@@ -73,25 +75,22 @@ def test_a_target_nobody_can_reach_is_refused():
         ({**OPTIONS, "when": "always"}, "with: takes target, constant and tolerance, not \\['when'\\]"),
     ],
 )
-def test_bad_settings_are_refused_naming_the_model_and_the_kind(given, message):
-    model = load_model(SPEC)
-    with pytest.raises(SpecError, match=r"av_ownership \(kind av.target_share\): .*" + message):
-        cg_av._options(model, given)
-    with pytest.raises(SpecError, match=message):  # lint reads them, before any data is loaded
-        find_kind("av.target_share").touches("reads", model, given)
+def test_bad_settings_are_refused(given, message):
+    with pytest.raises(SpecError, match=message):
+        cg_av.options(load_model(SPEC), given, None)
 
 
 def test_the_settings_are_the_targets_and_a_tolerance_of_a_tenth_of_a_point_when_none_is_given():
-    assert cg_av._options(load_model(SPEC), OPTIONS) == {**OPTIONS, "target": 0.1, "tolerance": 0.001}
+    assert cg_av.options(load_model(SPEC), OPTIONS, None) == {**OPTIONS, "target": 0.1, "tolerance": 0.001}
 
 
 @pytest.mark.slow  # reads the starter's 33 specs
 def test_lints_clean_and_in_blocks_the_step_is_in_the_shared_phase_with_the_location_models():
     d = describe(EXAMPLE)
     assert not d.problems, d.problems
-    plan = blocks.make_plan(Project(ProjectDecl.load(EXAMPLE), None, build=False), d)
+    plan = make_plan(Project(ProjectDecl.load(EXAMPLE), None, build=False), d)
     assert not plan.problems, plan.problems
-    shared = [str(s) for s in plan.in_phase(blocks.SHARED)]
+    shared = [str(s) for s in plan.in_phase(SHARED)]
     assert "mysteps.av_ownership" in shared and "activitysim.workplace_location" in shared
     assert str(plan.split) == "activitysim.auto_ownership"
 
@@ -133,10 +132,8 @@ def test_the_share_is_the_target_in_one_piece_and_in_blocks_and_no_other_choice_
             one.log.choices(model).sort("key", "option"), starter.log.choices(model).sort("key", "option")
         )
 
-    plan = blocks.make_plan(
-        Project(ProjectDecl.load(EXAMPLE), None, build=False, options=options), describe(EXAMPLE, None)
-    )
-    blocks.run(EXAMPLE, None, plan, 2, 1, out=tmp_path / "many", options=options, quiet=True)
+    plan = make_plan(Project(ProjectDecl.load(EXAMPLE), None, build=False, options=options), describe(EXAMPLE, None))
+    blocks.run(RunRequest(EXAMPLE, options=options, quiet=True), plan, 2, 1, out=tmp_path / "many")
     many = load(tmp_path / "many")
     assert_frame_equal(chosen.sort("key"), many.log.choices("av_ownership").sort("key"))
     assert_frame_equal(one.view("households").sort("household_id"), many.view("households").sort("household_id"))

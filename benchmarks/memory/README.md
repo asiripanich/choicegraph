@@ -4,14 +4,15 @@ How much memory a run holds, and by what. Memory is the limit on how many househ
 scenarios fit on a machine, so every change that stores, copies or keeps data runs this
 and records the figure.
 
-Two tools and a test:
+The tools and a test:
 
 | | What it does |
 |---|---|
 | `measure.py` | Runs a project as `choicegraph run` does and, after each step, records the process's own memory and an inventory of every Polars column and NumPy array the project holds. `held(project)` is the inventory in bytes by holder. |
 | `analyze.py` | Prints one step's inventory by holder, by table and by dtype. |
 | `peak.py` | Peak own memory inside each step (what `measure.py` misses between steps) and a trail of where it rose. See Peak inside steps below. |
-| `blocks.py` | Runs `choicegraph run` in one piece or in `--blocks B` or with `--workers N` and adds up the own memory of the command and every process it starts, every 20 ms: the peak over all live processes, the peak of each part (for a loop, of each pass's parts), wall time and the DIGEST. |
+| `digest.py` | Prints the DIGEST of saved runs, one line each: runs that made the same choices print the same. |
+| `blocks.py` | Runs `choicegraph run` in one piece or in `--blocks B` or with `--workers N` and adds up the own memory of the command and every process it starts, every 20 ms: the peak over all live processes, the peak of each phase (for a loop, of each pass's phases), wall time and the DIGEST. |
 | `tests/test_memory_held.py` | Runs the MTC starter on its 5,000 households and fails when held bytes per household, or the trip matrices, pass a ceiling. |
 
 ## Run it
@@ -110,6 +111,10 @@ Labels as Enums (a text column with up to 255 labels, or more while each is used
 more, is a Polars `Enum`, 1 or 2 bytes a row; a write with a new label makes a new Enum type): digest
 unchanged. MTC ceiling test 3,288 -> 1,919 B per household (ceiling 2,110). At 50,000 households,
 end of run, inventory 0.24 -> 0.11 GB, `world.rows` 117 -> 64 MB, `snapshot.partial` 93 -> 25 MB.
+
+A step's snapshot is let go when the step ends (the next one takes the derived columns still wanted from the
+cache): digest and run time unchanged. MTC ceiling test, now counted before anything is viewed, 3,447 -> 903 B per
+household (ceiling 1,000). At 10,000 households of the region, end of run, snapshot 37 -> 0 MB.
 
 ## Baseline before the one-state store
 

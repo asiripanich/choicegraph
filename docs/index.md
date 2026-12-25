@@ -5,7 +5,7 @@ ones, written as YAML specs with CSV coefficients. A run is usually a demand and
 and a road assignment repeat until trips settle. These docs are written for people who know ActivitySim.
 
 :::{note}
-choicegraph v0.1.0 is an **early release**: names and file formats may still change, with no backward
+choicegraph v0.2.0 is an **early release**: names and file formats may still change, with no backward
 compatibility. Much of the code and these docs were written with Claude, an AI model, and not all of it has
 been reviewed by a person. Check results against a model you trust before relying on them
 ([more](status.md#about-this-project)). [Status](status.md) says what works today.

@@ -5,8 +5,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.data import DataError
-from test_core_sequence import make_vehicles
+from choicegraph.errors import DataError
+from sequence_project import make_vehicles
 
 COEFS = "name,index,value,note\nb_van,*,0.5,\nb_second_van,*,1.0,\n"  # a real chance for both kinds
 
@@ -42,7 +42,7 @@ def test_the_probability_of_each_logged_choice_is_the_one_the_run_logged(done):
 def test_a_call_leaves_no_trace(done):
     p = done
     frames = dict(p.world._rows)
-    extra, views = dict(p._extra), {k: dict(v) for k, v in p._views.items()}
+    made = {name: p._held.stamp(name) for name in ("vehicles", "households")}
     vehicles = p.view("vehicles").sort("vehicle_id")
     households = p.view("households").sort("household_id")
     rows = p.log.frame.height
@@ -53,7 +53,7 @@ def test_a_call_leaves_no_trace(done):
     assert p.view("vehicles").sort("vehicle_id").equals(vehicles)
     assert p.view("households").sort("household_id").equals(households)
     assert p.world._rows.keys() == frames.keys() and all(p.world._rows[n] is df for n, df in frames.items())
-    assert p._extra == extra and {k: dict(v) for k, v in p._views.items()} == views
+    assert all(is_ is was for name in made for is_, was in zip(p._held.stamp(name), made[name]))
     assert p.log.frame.height == rows
 
 
@@ -84,7 +84,7 @@ def test_a_call_before_the_step_has_run_is_refused_with_what_to_do(tmp_path):
 
 
 def test_tiny_chunks_give_the_same_results(tmp_path, done):
-    from choicegraph.core.choice import chunked
+    from choicegraph.core.choices.chunks import chunked
 
     first = probabilities(done.model("vehicle_kind")).sort("key", "option")
     with chunked(0.000001):
@@ -95,3 +95,11 @@ def test_tiny_chunks_give_the_same_results(tmp_path, done):
 def test_shares_logsums_and_terms_work_on_vehicles(done):
     m = done.model("vehicle_kind")
     assert m.shares().height and m.logsums().height == 6 and m.terms([11]).height
+
+
+def test_a_vehicle_added_after_the_run_has_no_probabilities(done):  # the call answers for the choices the run made
+    late = pl.DataFrame({"vehicle_id": [40], "vehicle_num": [1], "kind": pl.Series([None], dtype=pl.Int64)})
+    done.world.add_rows("vehicles", late, {"household": [2]})
+    m = done.model("vehicle_kind")
+    assert sorted(m.choosers["vehicle_id"].to_list()) == [10, 11, 20, 30, 31, 32]
+    assert probabilities(m)["key"].unique().sort().to_list() == [10, 11, 20, 30, 31, 32]
