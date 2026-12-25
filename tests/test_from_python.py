@@ -49,6 +49,31 @@ def test_a_save_that_fails_puts_the_run_before_it_back(city, monkeypatch):
     assert everything(base) == was and [p.name for p in base.parent.iterdir()] == ["base"]
 
 
+def test_a_project_and_its_run_stay_where_they_are_when_the_working_folder_changes(city, tmp_path, monkeypatch):
+    for name in ("here", "there"):
+        (tmp_path / name).mkdir()
+    choicegraph.open(city, options={"households": 20}).run_until("tour_mode", save=tmp_path / "here" / "ck")
+
+    def from_here(function, *args, **options):
+        monkeypatch.chdir(tmp_path / "here")
+        project = function(*args, **options)
+        monkeypatch.chdir(tmp_path / "there")
+        return project
+
+    for _ in range(2):  # the second time the first run is set aside
+        project = from_here(choicegraph.open, "../city", options={"households": 30}, run_dir="run")
+        project.simulate()
+        assert project.save() == tmp_path / "here" / "run"
+        assert from_here(choicegraph.resume, "ck", into="rest").finish().save() == tmp_path / "here" / "rest"
+    loaded = from_here(choicegraph.load, "run", project="../city")
+    assert loaded.log.count() == project.log.count() > 0 and loaded.save() == tmp_path / "here" / "run"
+    project = from_here(choicegraph.open, "../city", options={"households": 30})
+    project.simulate()
+    assert project.save().resolve() == city / "runs" / "base"
+    assert sorted(p.name for p in (tmp_path / "here").iterdir()) == ["ck", "rest", "run"]
+    assert not list((tmp_path / "there").iterdir())
+
+
 def test_a_saved_project_takes_along_what_its_steps_wrote(tmp_path):
     """The skims a loop made: in the run's own folder, and there when the project that made them is gone."""
     loop = copy_loop(tmp_path / "loop")

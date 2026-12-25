@@ -993,7 +993,7 @@ class Project:
         The specs and coefficients are read from the run's own config/, so editing the project later
         does not change what the run says; the inputs (the skim store) are read from the project folder
         run.json names, or `project` when another is given. To carry on from a checkpoint use resume."""
-        return cls._load(folder, project)
+        return cls._load(Path(folder).absolute(), None if project is None else Path(project).absolute())
 
     @classmethod
     def _load(
@@ -1023,9 +1023,11 @@ class Project:
         `choicegraph.open`; a new temporary folder when left out.
         A change to a file that a step the checkpoint holds read (a spec, a coefficient file, a
         Python module) is refused, naming the file and the step; core.saved.resume says what is covered."""
+        folder = Path(folder).absolute()
         if into is None:
             return cls._resume(folder)
-        replaced = runs.prepare(into, protect=(Path(folder),))
+        into = Path(into).absolute()
+        replaced = runs.prepare(into, protect=(folder,))
         try:
             project = cls._resume(folder, into)
         except BaseException:
@@ -1200,7 +1202,9 @@ def open(
     run_dir: the run's own folder: the steps write their files there as they run, and `save` saves to it. A run that is
     there is set aside as NAME.before until this one is saved, and a folder with other files is refused. Left out, the
     steps write to a temporary folder: nothing is written to the project until `save`, and runs/base stays the run it was."""
-    decl = ProjectDecl.load(project, flow=flow, scenario=scenario, seed=seed)
+    # absolute: the working folder may change before the run is saved
+    decl = ProjectDecl.load(Path(project).absolute(), flow=flow, scenario=scenario, seed=seed)
+    run_dir = None if run_dir is None else Path(run_dir).absolute()
     opened = Project(decl, packages, given_options(options, sample, inputs_dir, skims_dir), run_dir=run_dir)
     if run_dir is None:
         opened._write_to_scratch(Path(tempfile.mkdtemp(prefix="choicegraph-open-")))
