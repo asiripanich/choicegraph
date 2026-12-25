@@ -941,9 +941,13 @@ class Workspace:
         it now reads (None when it was taken out)."""
         with self._at_once():  # from reading the files to writing them, so two edits at once are both kept
             made = self._put_back(step_id) if op == "put_back_step" else self._plan_step_edit(step_id, op, args)
+            lost = self._loses(step_id, made) if made.path.name == "project.yaml" else None
             self._write_if_it_loads([made], self.session.write)
             if made.path.name == "project.yaml":
                 self.session.nulled.pop(step_id, None)
+                self.session.lost.pop(step_id, None)
+                if lost:
+                    self.session.lost[step_id] = lost
                 if op == "take_out_step":
                     self.session.nulled[step_id] = made
             elif op == "take_out_step" and made.before is not None:
@@ -951,6 +955,34 @@ class Workspace:
         loaded = self.state().loaded
         there = op != "take_out_step" and (loaded is None or step_id in loaded.ids)
         return {"step": self.step(step_id) if there else None, "changes": self.changes()}
+
+    def _entry_change(self, step_id: str, name: str, entry: object, last: bool = False) -> Change:
+        """The step's entry in steps: of project.yaml set to this (step_edits.set_step_change), with the comments that
+        it lost before."""
+        from .step_edits import set_step_change
+
+        def put(text: str) -> str:
+            key, text = self._fuller(step_id, name, text) if entry is not None else (name, text)
+            return set_step_change(text, key, entry, last)
+
+        return change(self.root / "project.yaml", put)
+
+    def _fuller(self, step_id: str, name: str, text: str) -> tuple[str, str]:
+        """(the key of the step's entry in steps:, project.yaml's text) with the comments that the entry lost to the
+        app's edits, unless someone wrote in it since."""
+        from .changes import with_its_comments
+
+        lost = self.session.lost.get(step_id)
+        return with_its_comments(text, name, *lost) if lost else (name, text)
+
+    def _loses(self, step_id: str, made: Change) -> tuple[str, str, str] | None:
+        """What to keep in Session.lost of an edit of the step's entry; None when no comment of it goes."""
+        from .step_edits import _comments
+
+        loaded, after = self._current().loaded, plain(made.after or "")
+        name = self._key(loaded, step_id) if loaded else step_id
+        key, fuller = self._fuller(step_id, name, plain(made.before or ""))
+        return (key, fuller, after) if len(_comments(after)) < len(_comments(fuller)) else None
 
     def _plan_step_edit(self, step_id: str, op: str, args: dict) -> Change:
         from .step_edits import (
@@ -960,7 +992,6 @@ class Workspace:
             reorder,
             reorder_stage,
             set_file_with,
-            set_step_change,
             set_step_with,
             with_value,
         )
@@ -968,7 +999,6 @@ class Workspace:
         loaded, package, index, pkg, step = self._find(step_id)
         if not step.file:
             raise EditError(f"{step_id} is not listed in a package.yaml or in project.yaml")
-        project = self.root / "project.yaml"
         name = self._key(loaded, f"{package}.{step.label}")
         if op in ("set_setting", "unset_setting", "restore_setting"):
             key = str(args.get("key") or "").strip()
@@ -985,7 +1015,7 @@ class Workspace:
                 op = "unset_setting"
             if key == PRICES:
                 entry = self._prices_change(loaded, package, step, op, value)
-                return change(project, lambda text: set_step_change(text, name, entry or None))
+                return self._entry_change(step_id, name, entry or None)
             written, base, own = self._with(loaded, package, step)
             desired = dict(written)
             if op == "set_setting":
@@ -1016,7 +1046,7 @@ class Workspace:
                 entry = {k: v for k, v in own.items() if k != "with"}
                 if patch:
                     entry["with"] = patch
-                made = change(project, lambda text: set_step_change(text, name, entry or None))
+                made = self._entry_change(step_id, name, entry or None)
         elif op in ("move_step", "take_out_step"):
             if op == "take_out_step" and len(pkg.steps) == 1:
                 raise EditError(f"it is the only step of package {package}; take the package out of run: instead")
@@ -1037,11 +1067,7 @@ class Workspace:
                     what = "move" if op == "move_step" else "take out"
                     raise EditError(f"this {what} can't be written as one line of steps: in project.yaml; {said}")
                 place, last = found
-
-                def put(text: str) -> str:
-                    return set_step_change(text, name, place, last)
-
-                made = change(project, put)
+                made = self._entry_change(step_id, name, place, last)
         else:
             raise EditError(f"no step edit {op}")
         return made

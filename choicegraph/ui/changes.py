@@ -30,7 +30,15 @@ from ..yaml_lines import key_lines
 from .edits import EditError, _written
 from .files import carried, header_at, plain
 from .model import NOTE, TERM_KEYS, _term_spans
-from .step_edits import entries_with_comments, flow, with_comments
+from .step_edits import (
+    TAKE_OUT,
+    _steps_as_block,
+    entries_with_comments,
+    flow,
+    list_as_it_was,
+    set_step_change,
+    with_comments,
+)
 
 Path_ = tuple  # the keys to an entry: ("prepare", "derived", "tour_hour")
 Edit = tuple[int, int, list[str]]  # the lines from the first number to before the second become these
@@ -513,7 +521,8 @@ def _yaml_without(base: str, now: str, back: list[Difference], through: str | No
         terms = [held[s][k].value for s, k in at.items() if k is not None]
     for c in back:
         if not isinstance(c.where, _Slot):
-            text = _entry_without(base, text, c.where)
+            other = _entry_without(base, text, c.where)
+            text = list_as_it_was(base, text, c.where, other) if c.where[0] == "steps" else other
             was = theirs.entries.get(c.where)
             want = _with(want, c.where, was is not None, _by_name(was.value) if was is not None else None)
     got = _entries(text)
@@ -618,6 +627,19 @@ def as_it_stood(base: str, now: str, path: Path_, other: str, late: set[str] | N
         return text if load_yaml(text) == load_yaml(other) else other
     except (yaml.YAMLError, LookupError, ValueError, _Unlike):
         return other
+
+
+def with_its_comments(text: str, name: str, key: str, fuller: str, left: str) -> tuple[str, str]:
+    """(the entry's key, project.yaml's text) with the entry of steps: named so as `fuller` writes it under that key,
+    comments and all, when the text has it as `left` does: as the edit left it that a comment was lost to."""
+    now, then = (_steps_as_block(t) for t in (text, left))
+    at, was = (_spans(now) or {}).get(name, (0, 0)), (_spans(then) or {}).get(key, (0, 0))
+    if now.splitlines()[slice(*at)] != then.splitlines()[slice(*was)]:
+        return name, text
+    fuller = _steps_as_block(fuller)
+    said = load_yaml(fuller)["steps"][key]
+    there = set_step_change(text, key, TAKE_OUT if said is None else said)
+    return key, as_it_stood(fuller, there, ("steps", key), there)
 
 
 def where_it_stood(base: str, now: str, path: Path_, late: set[str] | None = None) -> str:

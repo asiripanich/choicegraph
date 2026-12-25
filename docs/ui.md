@@ -185,7 +185,8 @@ Where it writes:
   that file in place: the step's name moves in its stage's list. Such moves stay inside a stage.
 
 In both files a step's comments are those on its lines and those right above it. They go where the step's lines go: along with a move, out when
-the lines go, and back with **Put back**, **Undo** and **Bring my changes back**. A comment that a blank line sets apart stays where it is, as does one right above a `- stage:` line.
+the lines go, and back with **Put back**, **Undo** and **Bring my changes back**. The app remembers those of a line that went, for as long as it runs: a step that you
+move past the starter's place, where it needs no line, has them again on its next line. A comment that a blank line sets apart stays where it is, as does one right above a `- stage:` line.
 
 ## Running
 

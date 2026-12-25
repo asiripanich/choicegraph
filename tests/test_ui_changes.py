@@ -10,6 +10,7 @@ import pytest
 from choicegraph._yaml import load_yaml
 from choicegraph.ui.changes import changes_between, moved, moved_since, same, steps_carried, where_it_stood, without
 from choicegraph.ui.edits import EditError, edit_terms
+from choicegraph.ui.step_edits import reorder, reorder_stage
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
@@ -1098,6 +1099,61 @@ def test_a_comment_in_an_entry_is_there_once_after_a_move_and_an_undo(tmp_path):
         assert project.read_text().count("# see memo") == 1
         ws.undo({"step": ACCESS, "made_here": True})
         assert project.read_text() == now
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "accessibility: {after: make_tours}  # see memo 12\n",
+        "travel.accessibility:  # late\n    # see memo 12\n    after: make_tours  # and 13\n    # and 14\n",
+        "accessibility:\n    with: {q: 3}  # Bo\n    after: make_tours  # see memo 12\n",
+    ],
+)
+def test_a_step_that_passes_the_starters_place_keeps_its_comments(ws, entry):
+    project = ws.root / "project.yaml"
+    was = project.read_text() + "steps:\n  # agreed with Ana\n  " + entry
+    project.write_text(was)
+    ws.edit(ACCESS, None, "move_step", {"to": 2})  # where the starter has it: the line of its place goes
+    assert "make_tours" not in project.read_text()
+    if "with:" in entry:  # what is done between leaves them known
+        ws.edit(ACCESS, None, "set_setting", {"key": "q", "value": "4"})
+        was = was.replace("q: 3", "q: 4")
+    ws.edit(ACCESS, None, "move_step", {"to": 0})
+    assert project.read_text() == was.replace("after: make_tours", "first_in: travel")
+    ws.edit(ACCESS, None, "move_step", {"to": 2})
+    ws.edit(ACCESS, None, "take_out_step", {})
+    ws.edit(ACCESS, None, "put_back_step", {})
+    ws.edit(ACCESS, None, "move_step", {"to": 1})
+    now, before = (Counter(s.replace("{", "").replace("}", "").split()) for s in (project.read_text(), was))
+    assert now == before  # the lines are others: a step out of the run is one line
+
+
+def test_the_comments_a_step_lost_do_not_take_the_place_of_what_a_person_wrote_since(ws):
+    project = ws.root / "project.yaml"
+    top = project.read_text()
+    project.write_text(top + "steps:\n  accessibility: {after: make_tours}  # see memo 12\n")
+    ws.edit(ACCESS, None, "move_step", {"to": 2})
+    project.write_text(top + "steps:\n  travel.accessibility: {before: tour_mode}  # memo 15\n")
+    ws.edit(ACCESS, None, "move_step", {"to": 0})
+    assert project.read_text() == top + "steps:\n  travel.accessibility: {first_in: travel}  # memo 15\n"
+
+
+@pytest.mark.parametrize("stage", [False, True])
+@pytest.mark.parametrize("how", ["move", "out"])
+@pytest.mark.parametrize("name", ["b", "c"])
+def test_the_steps_of_a_list_go_back_each_with_its_own_comments_beside_a_hand_edit(stage, how, name):
+    top, pad = ("steps:\n  s:\n", "    ") if stage else ("steps:\n", "  ")
+    item = {
+        "a": "- a\n",
+        "b": "# b: the survey\n- b  # b: 2023\n  # b: end\n",
+        "c": "\n# apart\n\n- c\n  # c: end\n",
+    }
+    text = top + "".join(pad + s if s.strip() else s for s in "".join(item.values()).splitlines(keepends=True))
+    text += "\n# the end\n"
+    k, to = "abc".index(name), 0 if how == "move" else None
+    now = (reorder_stage(text, "s", k, to) if stage else reorder(text, k, to)).replace("- a\n", "- a  # by hand\n")
+    (change,) = changes_between(text, now, ".yaml")
+    assert without(text, now, ".yaml", [change.id]) == text.replace("- a\n", "- a  # by hand\n")
 
 
 def test_a_step_that_goes_back_last_has_its_comments(ws):

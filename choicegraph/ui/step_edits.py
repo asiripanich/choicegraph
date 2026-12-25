@@ -644,6 +644,37 @@ def reorder_stage(text: str, stage: str, index: int, to: int | None) -> str:
     return _check(out, raw, "steps", {**raw["steps"], stage: [items[k] for k in order]})
 
 
+def _listed(text: str, path: tuple) -> list[tuple[Any, tuple[int, int]]]:
+    """Each item of the list of steps at path, `steps:` or a stage of it, with its lines and the comments that go with
+    it; empty for a list on one line."""
+    if len(path) == 2:
+        return list(zip(load_yaml(text)["steps"][path[1]], _stage_list(text, path[1])[1]))
+    _, items, spans = _items(text)
+    return list(zip(items, _with_comments(text, items, spans)))
+
+
+def list_as_it_was(base: str, now: str, path: tuple, other: str) -> str:
+    """package.yaml's text `now` with the list of steps at path as base has it, step by step: one that says the same in
+    both goes as it is written now, comments and all, any other as base writes it. `other`, which has the list too,
+    when that does not come out saying the same."""
+    try:
+        theirs, mine = _listed(base, path), _listed(now, path)
+        lines, was = _ended(now), _ended(base)
+        text, spans = (now, mine) if len(mine) == len(theirs) else (base, theirs)  # what is between the steps
+        ends = [key_lines(text)[path], *(last for _, (_, last) in spans)]
+        body, above, end = [], [], mine[-1][1][1]
+        for (item, at), before, (_, (first, _)) in zip(theirs, ends, spans):
+            same, above = next((m for m in mine if m[0] == item), None), _ended(text)[before:first]
+            body += above + (lines[slice(*same[1])] if same else was[slice(*at)])
+        if text == base and not same and lines[end : end + len(above)] == above:  # left when the last step went
+            end += len(above)
+        lines[key_lines(now)[path] : end] = body
+        out = _join(lines, now)
+        return out if load_yaml(out) == load_yaml(other) else other
+    except (yaml.YAMLError, LookupError, ValueError):
+        return other
+
+
 # ---------------------------------------------------------------------- models/<step>.yaml
 def set_file_with(text: str, new: dict | None) -> str:
     """The text of a step's own file with its with: set to new (None or {}: taken out). A with: written as a block

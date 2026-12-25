@@ -80,6 +80,8 @@ class Session:
     known_then: dict[Path, _File] = field(default_factory=dict)  # what was known of the files before that revert
     taken_out: dict[str, str] = field(default_factory=dict)  # a step -> its package.yaml just before it was taken out
     nulled: dict[str, Change] = field(default_factory=dict)  # a step -> the edit of project.yaml that took it out
+    # a step whose entry in steps: lost a comment -> (the entry's key, project.yaml with the comment, and without)
+    lost: dict[str, tuple[str, str, str]] = field(default_factory=dict)
 
     def original(self, path: Path) -> str | None:
         """The file as it was before the app's edits, with the changes made outside the app since; None for a file
