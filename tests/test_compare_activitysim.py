@@ -15,6 +15,7 @@ from choicegraph.cli import main
 from choicegraph.errors import DataError
 from choicegraph.extensions.activitysim.compare.comparison import compare
 from choicegraph.extensions.activitysim.compare.draws import Draws, normals, uniforms
+from choicegraph.extensions.activitysim.compare.known import COLUMNS
 from choicegraph.extensions.activitysim.compare.run import AsimRun
 from mtcdata import ASIM_RUN, asim_configs, copy_slice
 from projects import write_project
@@ -248,15 +249,118 @@ def test_a_run_of_other_households_is_refused(tmp_path):
 
 def test_what_one_side_lacks_and_shadow_prices_are_said(tmp_path):
     persons = pl.DataFrame({"person_id": [1], "telecommute": [0]})
-    log = "shadow_pricing - check_fit\n"
-    run = _write_run(tmp_path / "run", log=log, steps={"telecommute_frequency": {"persons": persons}})
+    steps = {"telecommute_frequency": {"persons": persons}, "workplace_location": {"persons": persons}}
+    run = _write_run(tmp_path / "run", log="shadow_pricing - check_fit\n", steps=steps)
     project = _project(tmp_path / "p")
     package = project / "packages/travel/package.yaml"
-    package.write_text(package.read_text() + "  - {model: models/parking_two.yaml, as: {pass: free}}\n")
-    (package.parent / "models/parking_two.yaml").write_text(PARKING.replace("free_parking", "parking_two"))
-    left_out = compare(run, project).left_out
-    assert left_out["the project has no step for it"] == ["telecommute_frequency"]
-    assert left_out["the ActivitySim run has no step of this name"] == ["parking_two"]
+    for name in ("parking_two", "workplace_location"):
+        package.write_text(package.read_text() + f"  - {{model: models/{name}.yaml, as: {{pass: free}}}}\n")
+        (package.parent / f"models/{name}.yaml").write_text(PARKING.replace("free_parking", name))
+    assert compare(run, project).left_out == {
+        "the ActivitySim run used shadow prices; run it with use_shadow_pricing: False to compare them": [
+            "workplace_location"
+        ],
+        "the project has no step for it": ["telecommute_frequency"],
+        "the ActivitySim run has no step of this name": ["parking_two"],
+    }
+
+
+DAYS = f"""
+import polars as pl
+
+def build(world, **_):
+    ids = list(range(1, {N} + 1))
+    world.add("zones", pl.DataFrame({{"zone_id": [1]}}))
+    world.add("households", pl.DataFrame({{"household_id": ids}}))
+    world.add("persons", pl.DataFrame({{"person_id": ids, "num_escort_tours": [1 + 7 * (i % 2) for i in ids]}}))
+    world.link("persons.household", ids, ids)
+    world.add("hours", pl.DataFrame({{"hour": list(range(12, 20)), "start": list(range(12, 20))}}))
+"""
+DAY_ENTITIES = """
+entities:
+  zones: {key: zone_id}
+  households: {key: household_id}
+  persons:
+    key: person_id
+    attrs: [num_escort_tours]
+    links: {household: {to: households}}
+    derived: {busy: "sum(tours, end - start)"}
+  tours:
+    key: tour_id
+    attrs: [start, end]
+    links: {person: {to: persons, back: tours}}
+    derived: {num_escort_tours: person.num_escort_tours}
+  hours: {key: hour, attrs: [start]}
+"""
+DAY_MODELS = {
+    "non_mandatory_tour_frequency.yaml": """
+model: non_mandatory_tour_frequency
+unit: persons
+alternatives: [0, 1]
+utilities: ["p.b_busy[alt] * chooser.busy"]
+coefficients: busy.csv
+""",
+    "non_mandatory_tour_scheduling.yaml": """
+model: non_mandatory_tour_scheduling
+unit: tours
+alternatives: [hour]
+alternatives_from: hours
+utilities: [p.b_escort * chooser.num_escort_tours * alt.start]
+coefficients: day.csv
+""",
+    "busy.csv": "name,0,1\nb_busy,0,-0.3\n",
+    "day.csv": "name,value\nb_escort,0.01\n",
+}
+DAY_STEPS = """
+  - {model: models/non_mandatory_tour_frequency.yaml, as: tour_frequency}
+  - {model: models/non_mandatory_tour_scheduling.yaml, as: chosen}
+"""
+
+
+def test_old_hours_and_products_in_8_bits_are_known_faults(tmp_path):
+    """School escorting starts half of the tours three hours later, and ActivitySim takes the three hours for busy still;
+    and it works out 8 tours * 16 hours as -128."""
+    ids, hours = np.arange(1, N + 1), np.arange(12, 20)
+    escorts = (1 + 7 * (ids % 2)).astype(np.int8)
+    persons = pl.DataFrame({"person_id": ids, "household_id": ids, "num_escort_tours": escorts})
+    before = pl.DataFrame({"tour_id": ids, "person_id": ids, "start": 9, "end": 15})
+    after = before.with_columns(start=pl.when(pl.col("tour_id") % 4 < 2).then(12).otherwise(9))
+    busy = np.stack([0.0 * ids, -0.3 * 6 * np.ones(N)], axis=1)
+    frequency = _drawn(busy, uniforms(0, "persons", "non_mandatory_tour_frequency", ids, 1)[:, 0])
+    product = (escorts[:, None] * hours.astype(np.int8)).astype(float)
+    chosen = hours[_drawn(0.01 * product, uniforms(0, "tours", "non_mandatory_tour_scheduling", ids, 1)[:, 0])]
+    made = {
+        "initialize_landuse": {"land_use": pl.DataFrame({"zone_id": [1]})},
+        "initialize_households": {"households": persons.select("household_id"), "persons": persons, "tours": before},
+        "school_escorting": {"tours": after},
+        "non_mandatory_tour_frequency": {"persons": persons.with_columns(tour_frequency=frequency)},
+        "non_mandatory_tour_scheduling": {"tours": after.with_columns(chosen=chosen)},
+    }
+    project = write_project(tmp_path / "p", DAYS, DAY_ENTITIES, DAY_STEPS, DAY_MODELS, project="seed: 1\n")
+    found = compare(_save(tmp_path / "run", made, ""), project)
+    assert not found.failed
+    faults = {m.step: m.differ["known_fault"].to_list() for m in found.models}
+    assert all(len(f) > 3 and None not in f for f in faults.values())
+    assert "before school escorting" in faults["non_mandatory_tour_frequency"][0]
+    assert "in 8 bits" in faults["non_mandatory_tour_scheduling"][0]
+
+
+def test_the_wrong_origins_of_escorted_trips_home_are_told_apart():
+    """A child picked up at school 20 starts its way home at home, zone 10; its driver, who takes another child up at
+    school 30 after it, starts at 30. A right origin shows no fault."""
+    trips = pl.DataFrame(
+        {
+            "tour_id": [1, 1, 1, 2, 2, 2, 2, 3, 3],
+            "trip_num": [1, 1, 2, 1, 1, 2, 3, 1, 1],
+            "outbound": [True, False, False, True, False, False, False, True, False],
+            "primary_purpose": ["school"] * 3 + ["escort"] * 4 + ["school"] * 2,
+            "origin": [10, 10, 30, 10, 30, 20, 30, 10, 30],
+            "destination": [20, 30, 10, 30, 20, 30, 10, 30, 10],
+            "school_escort_direction": [None, "inbound", "inbound", None, *["inbound"] * 3, None, "inbound"],
+        }
+    )
+    child, driver = (trips.select(shows)[:, 0].arg_true().to_list() for shows in COLUMNS["trips", "origin"].values())
+    assert (child, driver) == ([1], [4])
 
 
 # ---------------------------------------------------------------- ActivitySim's own run

@@ -5,7 +5,8 @@ compare-activitysim/
                     both choices, the probability our model gives each, the draw, how far the draw lies from the
                     edge of ActivitySim's choice, whether that is rounding, and the known fault of ActivitySim's it
                     comes from; and a row for each tour, trip or other row that one side alone made
-  columns.csv       a row for each value that differs in a column that both sides work out
+  columns.csv       a row for each value that differs in a column that both sides work out, with the known fault of
+                    ActivitySim's it comes from
 """
 
 from __future__ import annotations
@@ -59,7 +60,7 @@ def write(found: Comparison, folder: Path) -> None:
         for part in (m.differ, *(_alone(name, rows) for name, rows in m.rows_alone.items())):
             choices.append(part.select(pl.lit(m.step).alias("model"), pl.all()))
     pl.concat(choices, how="diagonal").write_csv(folder / "differences.csv")
-    names = ("after", "table", "column", "id", "activitysim", "choicegraph")
+    names = ("after", "table", "column", "id", "activitysim", "choicegraph", "known_fault")
     values = [pl.DataFrame(schema=dict.fromkeys(names, pl.String))]
     for c in found.columns:
         where = [pl.lit(v).alias(n) for n, v in zip(names, (c.step, c.table, c.column))]
@@ -105,7 +106,8 @@ def _notes(m: ModelFound) -> list[str]:
         r = m.differ.filter(~pl.col("rounding")).row(0, named=True)
         given = "" if math.isnan(r["p_activitysim"]) else f" (we give it {r['p_activitysim']:.2g})"
         out.append(f"first: {_who(r)}, {r['activitysim']} in ActivitySim{given}, {r['choicegraph']} here")
-    out += [f"{r['count']:,} of these: {r['known_fault']}" for r in _known(m).iter_rows(named=True)]
+    known = _known(m.differ.filter(~pl.col("rounding")))
+    out += [f"{r['count']:,} of these: {r['known_fault']}" for r in known.iter_rows(named=True)]
     if m.rounding:
         out.append(f"{m.rounding:,} more by rounding: the draw is within a millionth of the edge")
     if m.logsums_differ:
@@ -116,8 +118,8 @@ def _notes(m: ModelFound) -> list[str]:
     return out
 
 
-def _known(m: ModelFound) -> pl.DataFrame:
-    return m.differ.filter(~pl.col("rounding"))["known_fault"].drop_nulls().value_counts(sort=True)
+def _known(differ: pl.DataFrame) -> pl.DataFrame:
+    return differ["known_fault"].drop_nulls().value_counts(sort=True)
 
 
 def _differ(models: list[ModelFound]) -> list[str]:
@@ -152,10 +154,9 @@ def _columns(found: list[ColumnFound]) -> list[str]:
     out = []
     for c, *others in list(causes.values())[:COLUMNS]:
         rows, who = c.differ.head(VALUES).rows(), c.table.removesuffix("s")
-        shown = "; ".join(f"{who} {i} has {_value(a)} in ActivitySim, {_value(b)} here" for i, a, b in rows)
+        shown = "; ".join(f"{who} {i} has {_value(a)} in ActivitySim, {_value(b)} here" for i, a, b, _ in rows)
         out.append(f"  {c.table}.{c.column} ({c.differ.height:,} of {c.rows:,}, after {c.step}): {shown}")
-        if c.known_fault:
-            out.append(f"    {c.known_fault}")
+        out += [f"    {r['count']:,} of these: {r['known_fault']}" for r in _known(c.differ).iter_rows(named=True)]
         if others:
             out.append(f"    and so do {', '.join(f'{o.table}.{o.column}' for o in others)}")
     left = sum(len(columns) for columns in list(causes.values())[COLUMNS:])

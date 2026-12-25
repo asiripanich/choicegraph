@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -15,6 +16,7 @@ import polars as pl
 
 from .tables import Tables
 
+LAST_HOUR = 24
 AT_ONCE = {"shopping": "num_hh_shop_tours", "othmaint": "num_hh_maint_tours"}
 
 
@@ -22,9 +24,11 @@ AT_ONCE = {"shopping": "num_hh_shop_tours", "othmaint": "num_hh_maint_tours"}
 class Fault:
     """says: what ActivitySim does. bound: our bound model, wrong in the same way (None where it cannot be made so): a
     choice that then comes out as ActivitySim's is the fault's. rows: which of these choosers hold a choice that the
-    fault put there, told by ActivitySim's tables alone."""
+    fault put there, told by ActivitySim's tables alone. moved_by: the step after which a tour it moved
+    still takes up its old hours: a choice that comes out as ActivitySim's with those hours taken is the fault's."""
 
     says: str
+    moved_by: str = ""
     bound: Callable[[Any, Tables], Any | None] = lambda bound, tables: None
     rows: Callable[[np.ndarray, Tables], np.ndarray] = lambda ids, tables: np.zeros(len(ids), dtype=bool)
 
@@ -61,7 +65,40 @@ def _drivers_with_a_childs_mode(ids: np.ndarray, tables: Tables) -> np.ndarray:
     return np.isin(ids, drivers["trip_id"].to_numpy())
 
 
+def _counts_in_8_bits(bound: Any, tables: Tables) -> Any | None:
+    """A schedule's terms `num_escort_tours * start`: ActivitySim holds both in 8 bits, where 8 * 16 is -128."""
+    tours, persons = tables.theirs("tours"), tables.theirs("persons")
+    small = [] if persons is None else [c for c in persons.columns if c[:4] == "num_" and persons[c].dtype == pl.Int8]
+    if tours is None or persons is None or not small:
+        return None
+    over = pl.any_horizontal(pl.col(c).cast(pl.Int64) * LAST_HOUR > 127 for c in small)
+    many = persons.filter(over)["person_id"]
+    rows = np.flatnonzero(
+        np.isin(bound.ids, tours.filter(pl.col("person_id").is_in(many.implode()))["tour_id"].to_numpy())
+    )
+    if not len(rows):
+        return None
+    P = bound.probabilities().copy()
+    some = bound.compiled.bind(bound.ctx, bound.choosers[rows], apply_filter=False, unit=bound.unit)
+    counts = np.array([np.array_equal(x, np.rint(x)) for x in np.moveaxis(some.X, -1, 0)])
+    wrapped = np.where((some.X > 127) & counts, -256.0, 0.0)
+    P[rows] = some.priced((wrapped * some.beta[:, None, :]).sum(axis=2)).probabilities()
+    return SimpleNamespace(probabilities=lambda: P)
+
+
+OLD_HOURS = Fault(
+    "ActivitySim takes the hours a tour had before school escorting moved it for busy still",
+    moved_by="school_escorting",
+)
 CHOICES = {  # by ActivitySim's step
+    "joint_tour_frequency": OLD_HOURS,
+    "joint_tour_composition": OLD_HOURS,
+    "joint_tour_participation": OLD_HOURS,
+    "non_mandatory_tour_frequency": OLD_HOURS,
+    "non_mandatory_tour_scheduling": Fault(
+        "ActivitySim multiplies a count of tours by an hour in 8 bits, where 8 times 16 is -128",
+        bound=_counts_in_8_bits,
+    ),
     "stop_frequency": Fault(
         "ActivitySim counts the shopping and maintenance tours of the household whose number is the person's",
         bound=_household_of_the_persons_number,
@@ -72,14 +109,32 @@ CHOICES = {  # by ActivitySim's step
     ),
 }
 
-# (table, column) -> what ActivitySim does, and the rows of its table that show it
+FROM_SCHOOL = (pl.col("school_escort_direction") == "inbound") & (pl.col("trip_num") == 1)
+HOME = pl.col("origin").filter("outbound").first().over("tour_id")
+SCHOOL = pl.col("destination").filter("outbound").last().over("tour_id")
+# (table, column) -> what ActivitySim does: the rows of its table that show it
 COLUMNS = {
-    ("tours", "duration"): (
-        "ActivitySim keeps the duration a tour had before its school escort moved it",
-        pl.col("duration") != pl.col("end") - pl.col("start"),
-    ),
-    ("trips", "origin"): (
-        "ActivitySim starts a child's escorted trip home at home, and puts it right in trip_destination",
-        pl.col("origin") == pl.col("destination"),
-    ),
+    ("tours", "duration"): {
+        "ActivitySim keeps the duration a tour had before its school escort moved it": (
+            pl.col("duration") != pl.col("end") - pl.col("start")
+        ),
+    },
+    ("tours", "destination"): {
+        "ActivitySim gives a pick-up tour of several children the last school as its destination, not the first": (
+            pl.col("num_escortees") > 1
+        ),
+    },
+    ("trips", "origin"): {
+        "ActivitySim starts a child's escorted trips home at home, and puts them right in trip_destination": (
+            FROM_SCHOOL & (pl.col("primary_purpose") != "escort") & (pl.col("origin") == HOME)
+        ),
+        "ActivitySim starts the way home of a pick-up tour of several children at the last school": (
+            FROM_SCHOOL & (pl.col("primary_purpose") == "escort") & (pl.col("origin") == SCHOOL)
+        ),
+    },
+    ("trips", "primary_purpose"): {
+        "ActivitySim gives the trips of an escorted university student the purpose school": (
+            pl.col("escort_participants").is_not_null() & (pl.col("primary_purpose") == "school")
+        ),
+    },
 }

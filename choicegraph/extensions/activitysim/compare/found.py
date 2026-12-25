@@ -58,8 +58,13 @@ class ColumnFound:
     table: str
     column: str
     rows: int  # compared
-    differ: pl.DataFrame  # key, activitysim, choicegraph: every row that differs
-    known_fault: str | None = None  # of ActivitySim's, when every row that differs is one
+    differ: pl.DataFrame  # key, activitysim, choicegraph, known_fault: every row that differs
+
+    @property
+    def known_fault(self) -> str | None:
+        """The fault of ActivitySim's that every row that differs comes from, if one does."""
+        faults = self.differ["known_fault"].unique()
+        return faults[0] if len(faults) == 1 else None
 
 
 @dataclass

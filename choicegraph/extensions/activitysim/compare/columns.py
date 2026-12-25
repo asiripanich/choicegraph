@@ -96,7 +96,8 @@ class Columns:
             n = len(self.found)
             self._compare(step, name, column, theirs, ours)
             for found in self.found[n:]:
-                found.known_fault = f"ActivitySim worked it out after {self._made_after[name, column]} and keeps it"
+                says = f"ActivitySim worked it out after {self._made_after[name, column]} and keeps it"
+                found.differ = found.differ.with_columns(known_fault=pl.lit(says))
                 self.at_fault.add((name, column))
         self.hold()
 
@@ -127,17 +128,14 @@ class Columns:
             if (told.table, told.column) == (name, column):
                 differ = differ.filter(~pl.col(differ.columns[0]).is_in(told.differ[:, 0].implode()))
         if differ.height:
-            self.found.append(
-                ColumnFound(step, name, column, both.height, differ, self._known(step, name, column, differ))
-            )
-
-    def _known(self, step: str, name: str, column: str, differ: pl.DataFrame) -> str | None:
-        """The fault of ActivitySim's that every row that differs shows."""
-        theirs = self.tables.theirs(name, self.tables.run.steps.index(step))
-        if (name, column) not in COLUMNS or theirs is None:
-            return None
-        says, shows = COLUMNS[name, column]
-        return says if theirs.join(differ, on=theirs.columns[0], how="semi").select(shows.all()).item() else None
+            theirs = self.tables.theirs(name, self.tables.run.steps.index(step))
+            assert theirs is not None
+            key, says = theirs.columns[0], pl.lit(None, pl.String)
+            for fault, shows in COLUMNS.get((name, column), {}).items():  # the first that ActivitySim's row shows
+                says = pl.coalesce(says, pl.when(shows).then(pl.lit(fault)))
+            shown = theirs.select(key, says.alias("known_fault"))
+            differ = differ.join(shown, on=key, how="left", maintain_order="left")
+            self.found.append(ColumnFound(step, name, column, both.height, differ))
 
 
 def _made(theirs: pl.DataFrame, before: pl.DataFrame | None, column: str) -> pl.DataFrame:

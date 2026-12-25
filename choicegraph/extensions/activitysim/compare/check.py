@@ -26,7 +26,7 @@ from .choices import Theirs, columns_of
 from .columns import Columns
 from .draws import Draws
 from .found import CHOICE_SCHEMA, ModelFound
-from .known import CHOICES
+from .known import CHOICES, Fault
 from .run import AsimRun
 from .tables import WINDOWS, Tables
 from .watch import Choices, Watch
@@ -37,6 +37,7 @@ LOGSUM = 1e-4  # logsums are the same to this: ActivitySim keeps skims in single
 WIRING = Path(__file__).parent.parent / "importer" / "wiring.yaml"
 
 Steps = list[tuple[PackageDecl, StepDecl]]
+Cells = set[tuple[str, str]]  # (table, column)
 
 
 @dataclass(frozen=True)
@@ -125,14 +126,34 @@ class Checker:
         self.explained = []
         with project._scratch():
             try:
-                self._run(found, steps)
+                self.written.hold(found, steps, *self._run(found, steps))
             finally:
                 project.streams = streams
                 chains = project._held.chains
         project._held.chains = chains  # the next step's rounds go on from ActivitySim's last choices
+        fault = CHOICES.get(name)
+        if fault is not None and fault.moved_by and found.faults:
+            found.differ = self._with_both_hours(fault, found, steps)
         return found
 
-    def _run(self, found: ModelFound, steps: Steps) -> None:
+    def _with_both_hours(self, fault: Fault, found: ModelFound, steps: Steps) -> pl.DataFrame:
+        """The differences, those marked that go when a tour that a step moved takes up its old hours too."""
+        moved = self.tables.hours_of_both(fault.moved_by)
+        if not moved.height:
+            return found.differ
+        project, streams, explain, again = self.project, self.project.streams, self.explain, ModelFound(found.step, [])
+        self.explain = 0
+        with project._scratch():
+            try:
+                self.tables.write("tours", moved)
+                self._run(again, steps)
+            finally:
+                project.streams, self.explain = streams, explain
+        gone = ~pl.col("rounding") & ~pl.col("id").is_in(again.differ["id"].implode())
+        return found.differ.with_columns(pl.when(gone).then(pl.lit(fault.says)).alias("known_fault"))
+
+    def _run(self, found: ModelFound, steps: Steps) -> tuple[Cells, Cells, Cells, bool]:
+        """Run the steps and note what differs in `found`. Returns what `Written.hold` has to know of their choices."""
         project, after = self.project, self.tables.at + 1
         special, fault = SPECIAL.get(found.step, Special()), CHOICES.get(found.step)
         chooser = {"": ""}  # the table of the model that draws now
@@ -142,9 +163,9 @@ class Checker:
             table, id_of = special.rows
             draws = Draws(self.base_seed, found.step, lambda stream: table, id_of)
         project.streams = draws
-        chosen: set[tuple[str, str]] = set()  # the columns that hold ActivitySim's choices, taken by the steps
-        own: set[tuple[str, str]] = set()  # those that hold the steps' own choices, which are compared already
-        unseen: set[tuple[str, str]] = set()  # those of models that showed none
+        chosen: Cells = set()  # the columns that hold ActivitySim's choices, taken by the steps
+        own: Cells = set()  # those that hold the steps' own choices, which are compared already
+        unseen: Cells = set()  # those of models that showed none
         follows = False  # whether the steps went on with a choice that is not ActivitySim's
         self._set_windows(steps)
         for n, (pkg, step) in enumerate(steps):
@@ -184,7 +205,7 @@ class Checker:
             else:
                 unseen |= {w for w in self.written.by(step) if w[1] != "*"}
             self._hold_logsums(found, model, watch, after)
-        self.written.hold(found, steps, chosen, unseen, own, follows)
+        return chosen, unseen, own, follows
 
     def _order(self, entity: str, by: tuple[pl.Expr, ...]) -> np.ndarray:
         """The rows of an alternatives' table in ActivitySim's order; as they are where it holds other values."""

@@ -128,6 +128,20 @@ class Tables:
             return pl.Series([None] * len(ids), dtype=pl.Int64)
         return whole(theirs["household_id"])[positions(theirs[:, 0].to_numpy(), ids)]
 
+    def hours_of_both(self, step: str) -> pl.DataFrame:
+        """(key, start, end) of the tours that this ActivitySim step moved: from the first to the last hour of the tour as
+        it was before and as it is now."""
+        now, done = self.theirs("tours"), self.run.steps[: self.at + 1]
+        old = self.theirs("tours", done.index(step) - 1) if step in done else None
+        if now is None or old is None:
+            return pl.DataFrame()
+        key = now.columns[0]
+        old, now = (df.select(whole(df[c]) for c in (key, "start", "end")) for df in (old, now))
+        both = old.join(now, on=key).filter(
+            (pl.col("start") != pl.col("start_right")) | (pl.col("end") != pl.col("end_right"))
+        )
+        return both.select(key, pl.min_horizontal("start", "start_right"), pl.max_horizontal("end", "end_right"))
+
     # ---------------------------------------------------------------- setting
     def keep_own(self, name: str, rows: pl.DataFrame) -> None:
         """Columns that the project's step wrote and ActivitySim's table lacks (a trip's school_escort), by ActivitySim's
