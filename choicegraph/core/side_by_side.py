@@ -179,7 +179,8 @@ def run_each(args) -> int:
     several = [_scenario(args, n) for n in names]  # a misspelt name stops the lot before anything runs
     todo = [run for s in several for run in _runs(args, s)]
     of = {s.name: s for s in several}
-    if args.seeds is not None:
+    machine = _machine(args, [s.decl for s in several])
+    if args.seeds is not None:  # last: nothing after this refuses the runs
         _set_aside(args, several)
 
     def began(run: Run) -> None:
@@ -194,14 +195,14 @@ def run_each(args) -> int:
 
     t = time.perf_counter()
     try:
-        run_all(todo, _machine(args, [s.decl for s in several]), began=began, ended=ended)
+        run_all(todo, machine, began=began, ended=ended)
     except KeyboardInterrupt:
         for s in several:
             if s.record is not None and "pid" in s.record.meta:
                 s.record.end("stopped")
-        _settle_seeds(several)
         raise
-    _settle_seeds(several)
+    finally:
+        _settle_seeds(several)
     print(f"== {len(todo)} runs in {time.perf_counter() - t:.0f} s:")
     for run in todo:
         ok = "finished" if run.code == 0 else f"failed (exit code {run.code})"

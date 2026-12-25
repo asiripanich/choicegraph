@@ -253,16 +253,34 @@ def test_several_scenarios_run_each_in_a_process(loop, capsys, monkeypatch):
     assert main(["run", str(loop), "--scenario", "dear,dear"]) == 2 and ran == []
 
 
-def test_no_run_is_set_aside_when_the_folder_of_one_of_several_is_refused(loop, capsys, monkeypatch):
+def test_no_run_is_set_aside_when_one_of_several_or_a_flag_is_refused(loop, capsys, monkeypatch):
     monkeypatch.setattr(side_by_side, "start", lambda argv, console: pytest.fail("a run started"))
-    runs = loop / "runs"
+    runs, several = loop / "runs", ["run", str(loop), "--scenario", "dear,cheap", "--seeds", "2", "-q", "--no-compile"]
     for name in ("dear", "cheap"):
         (runs / name).mkdir(parents=True)
     (runs / "dear" / "run.json").write_text('{"status": "finished"}')
     (runs / "cheap" / "notes.txt").write_text("no run")
-    assert main(["run", str(loop), "--scenario", "dear,cheap", "--seeds", "2", "-q", "--no-compile"]) == 2
+    assert main(several) == 2
     assert "cheap already holds files that are not a saved run" in capsys.readouterr().err
     assert sorted(p.name for p in runs.iterdir()) == ["cheap", "dear"] and (runs / "dear" / "run.json").exists()
+    (runs / "cheap" / "notes.txt").rename(runs / "cheap" / "run.json")
+    assert main([*several, "--memory", "lots"]) == 2
+    assert "--memory: memory: is GB of memory" in capsys.readouterr().err
+    assert sorted(p.name for p in runs.iterdir()) == ["cheap", "dear"]
+
+
+def test_runs_set_aside_go_back_when_the_new_ones_cannot_start(loop, capsys, monkeypatch):
+    def full(argv, console):
+        raise OSError("no more processes")
+
+    monkeypatch.setattr(side_by_side, "start", full)
+    before = loop / "runs" / "base" / "run.json"
+    before.parent.mkdir(parents=True)
+    before.write_text('{"status": "finished"}')
+    with pytest.raises(OSError, match="no more processes"):
+        main(["run", str(loop), "--seeds", "2", "-q", "--no-compile"])
+    assert "no step ran, so" in capsys.readouterr().out
+    assert [p.name for p in (loop / "runs").iterdir()] == ["base"] and before.exists()
 
 
 @pytest.mark.slow
