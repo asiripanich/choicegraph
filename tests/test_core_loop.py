@@ -250,6 +250,19 @@ def test_without_until_the_loop_runs_every_iteration_and_keeps_all_versions(tmp_
     assert cg.log.loops["iteration"].to_list() == [1, 2, 3]
 
 
+@pytest.mark.parametrize("step", ["tour_mode", "assign"])
+def test_run_until_in_a_loop_that_keeps_one_version_gives_the_skims_the_step_read(tmp_path, step):
+    def stopped(keep):
+        proj = project(tmp_path / keep, n=3, keep=f"      keep_versions: {keep}\n", until=False)
+        cg = choicegraph.open(proj, run_dir=tmp_path / keep / "run", options={"households": 100})
+        return cg.run_until(step)
+
+    one, every = stopped("1"), stopped("all")
+    assert one.world.skim_catalog.versions()[-1].iteration == 2  # the third pass read what the second wrote
+    times = [np.asarray(cg.world.current_skims().matrix("car_time", "AM")) for cg in (one, every)]
+    assert np.array_equal(*times)
+
+
 def test_a_fractional_run_sums_probabilities(tmp_path):
     cg = choicegraph.open(
         project(tmp_path, n=1), run_dir=tmp_path / "run", options={"households": 100, "segment_size": 5}

@@ -222,7 +222,8 @@ in the roads, and the loop settled under 1% at the fourth pass where one draw wa
   loop, the demand the last assignment loaded, as rows of name, class, period,
   origin, destination and trips (cells with trips only), saved as
   `state/log/demand.parquet` in the run folder (`loop.parquet` holds `log.loops`).
-- **Skim versions:** the newest `keep_versions`. The loop starts from the catalog's skims.
+- **Skim versions:** the newest `keep_versions`. The loop starts from the catalog's skims. `run_until` a step of
+  the loop keeps two at least, as the step read the version before the last.
 
 Matrices summed outside a loop last the run: a finished run does not keep them, and a
 [checkpoint](call.md#carrying-on-from-a-checkpoint) does, for the steps still to run.

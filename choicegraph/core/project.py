@@ -617,6 +617,8 @@ class Project:
         hold: a step of the loop to leave the tables before, as its last iteration found them
         (what run_until stops at): the loop runs on to the end, then the tables, the skim
         versions and the averaged matrices of that iteration come back."""
+        if hold is not None and loop.keep_versions == 1:  # the version that iteration read outlives the one it writes
+            loop = replace(loop, settings=replace(loop.settings, keep_versions=2))
         state = self._loop = LoopState(loop)
         self._start_loop(loop)
         out: list[ChoiceResult] = []
