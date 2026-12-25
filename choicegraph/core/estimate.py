@@ -834,7 +834,7 @@ def finish(
     scenario = None
     if all(lot.converged for lot in lots):
         scenario = _write_scenario(root, est.name, est.description, [r for lot in lots for r in lot.told])
-    _write_tables(folder, est.name, lots, scenario, began)
+    _write_tables(folder, est.name, lots, scenario, began, {m.model: m.package for m in found.models})
     first = _report(found, lots, at, scenario, folder)
     report = folder / "report.md"
     report.write_text(first + "\n" + report.read_text(encoding="utf-8"), encoding="utf-8")
@@ -858,7 +858,12 @@ def _value(r: Row) -> float | None:
 
 
 def _write_tables(
-    folder: Path, name: str, lots: list[Lot], scenario: Path | None, began: dict[str, dict[str, str]]
+    folder: Path,
+    name: str,
+    lots: list[Lot],
+    scenario: Path | None,
+    began: dict[str, dict[str, str]],
+    packages: dict[str, str],
 ) -> None:
     rows = [(lot, r) for lot in lots for r in lot.rows]
     pl.DataFrame(
@@ -905,6 +910,7 @@ def _write_tables(
             }
             for lot in lots
         ],
+        "packages": packages,
         "began_with": began,
     }
     (folder / FIT).write_text(json.dumps(says, indent=2) + "\n")
@@ -1118,7 +1124,7 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
     text = {"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
     cells = pl.read_csv(folder / "cells.csv", schema_overrides=text).with_columns(pl.col("index", "alt").fill_null(""))
     project = Project(decl, build=False)
-    _check_unmoved(project, cells, said)
+    _check_unmoved(project, about["packages"], cells, said)
     _check_the_rest(project, about, said)
 
     top = decl.config.resolve() / "project.yaml"
@@ -1126,7 +1132,7 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
     texts: dict[Path, str] = {}  # every file's new text, made before any is written
     lines = []
     for model, file in (read_yaml(path)["coefficients"]).items():
-        package, step = project._step(model)
+        package, step = project._step(f"{about['packages'][model]}.{model}")
         at = _file_of(package, step)  # type: ignore[arg-type]  # _step finds model steps only
         assert at is not None  # it was fitted
         places = coefficient_rows.places(own, package, at)
@@ -1153,7 +1159,9 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
             added = more if more and csv == target else []
             have = texts.get(csv) or csv.read_bytes().decode("utf-8-sig")
             texts[csv] = coefficient_rows.edited(have, new, added)
-            lines.append(f"{csv}: {len(new)} rows changed, {len(added)} added")
+            too = [n.model for n in own if n.file == csv and (package.name, at) not in _files(project, n.model)]
+            shared = f"; they are rows of {', '.join(too)} too, which gets these values" if too else ""
+            lines.append(f"{csv}: {len(new)} rows changed, {len(added)} added{shared}")
     was = {p: p.read_bytes() if p.exists() else None for p in texts}
     folders = [f for f in {p.parent for p in texts} if not f.exists()]
     try:
@@ -1162,7 +1170,7 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
             p.write_bytes(body.encode("utf-8"))
         from .project_decl import ProjectDecl
 
-        _check_there(Project(ProjectDecl.load(decl.root), build=False), cells, said)
+        _check_there(Project(ProjectDecl.load(decl.root), build=False), about["packages"], cells, said)
     except BaseException:
         for p, data in was.items():
             p.unlink(missing_ok=True) if data is None else p.write_bytes(data)
@@ -1174,13 +1182,19 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
     return [*lines, f"{path} taken away: the project itself has the values now"]
 
 
-def _values(project: Project, cells: pl.DataFrame) -> list[tuple[dict, float | None]]:
+def _files(project: Project, model: str) -> list[tuple[str, Path | None]]:
+    """The coefficients files of the models that a name under `coefficients:` stands for."""
+    packages = project.declarations.packages.values()
+    return [(p.name, _file_of(p, step)) for p in packages for step in p.models if step.label == model]
+
+
+def _values(project: Project, packages: dict[str, str], cells: pl.DataFrame) -> list[tuple[dict, float | None]]:
     """The cells, each with its value in the project."""
     tables: dict[str, dict] = {}
     out = []
     for r in cells.iter_rows(named=True):
         if r["model"] not in tables:
-            step = project._step(r["model"])[1]
+            step = project._step(f"{packages[r['model']]}.{r['model']}")[1]
             compiled = project._compiled(step)[1]  # type: ignore[arg-type]  # _step finds model steps only
             tables[r["model"]] = {
                 (n, i or "", a or ""): v
@@ -1194,8 +1208,8 @@ def _shown(r: dict) -> str:
     return parameters.Cell(r["model"], r["name"], r["index"], r["alt"], 0.0).shown
 
 
-def _check_unmoved(project: Project, cells: pl.DataFrame, said: str) -> None:
-    for r, value in _values(project, cells):
+def _check_unmoved(project: Project, packages: dict[str, str], cells: pl.DataFrame, said: str) -> None:
+    for r, value in _values(project, packages, cells):
         if value is None or not math.isclose(value, r["before"], rel_tol=1e-9):
             raise SpecError(
                 f"{said}: {_shown(r)} is {'gone' if value is None else format(value, 'g')} now, not the "
@@ -1203,10 +1217,10 @@ def _check_unmoved(project: Project, cells: pl.DataFrame, said: str) -> None:
             )
 
 
-def fingerprints(project: Project, models: list[str]) -> dict[str, dict[str, str]]:
-    """What the fitted values of each model hang on in a project: (its spec, a coefficient, a constant, a logsum it
-    reads) -> a hash."""
-    steps = [s for package in project.declarations.packages.values() for s in package.models if s.label in models]
+def fingerprints(project: Project, models: dict[str, str]) -> dict[str, dict[str, str]]:
+    """What the fitted values of each model (-> its package) hang on in a project: (its spec, a coefficient, a constant, a
+    logsum it reads) -> a hash."""
+    steps = [s for m, p in models.items() for s in project.declarations.packages[p].models if s.label == m]
     return {s.label: {"its spec": _hash(read_spec_yaml(s.target)), **_hashes(project._compiled(s)[1])} for s in steps}
 
 
@@ -1227,7 +1241,7 @@ def _hash(what: Any) -> str:
 
 def _check_the_rest(project: Project, about: dict, said: str) -> None:
     """The coefficients that were not fitted, the specs and the logsums are those the fit started from."""
-    fitted = [m for lot in about["fits"] if lot["fitted"] for m in lot["models"]]
+    fitted = {m: about["packages"][m] for lot in about["fits"] if lot["fitted"] for m in lot["models"]}
     for model, now in fingerprints(project, fitted).items():
         began = about["began_with"].get(model, {})
         if moved := [what for what in {**began, **now} if began.get(what) != now.get(what)]:
@@ -1237,9 +1251,9 @@ def _check_the_rest(project: Project, about: dict, said: str) -> None:
             )
 
 
-def _check_there(project: Project, cells: pl.DataFrame, said: str) -> None:
+def _check_there(project: Project, packages: dict[str, str], cells: pl.DataFrame, said: str) -> None:
     """The project gives each cell the value it was fitted to."""
-    for r, value in _values(project, cells):
+    for r, value in _values(project, packages, cells):
         if value is None or not math.isclose(value, r["after"], rel_tol=1e-8):
             raise SpecError(f"{said}: {_shown(r)} did not take its new value; nothing was changed")
 

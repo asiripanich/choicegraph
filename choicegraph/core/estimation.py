@@ -737,7 +737,7 @@ def run(found: Survey, root: str | Path, say: Callable[[str], None] = print, fit
         project = Project(decl, run_id=est.name, run_dir=partial / "state", graph=found.graph)
         _alternatives_files(found.project, project)
         began = estimate.fingerprints(
-            Project(found.project, build=False), [m.model for m in found.models] if fit else []
+            Project(found.project, build=False), {m.model: m.package for m in found.models} if fit else {}
         )
         read = {(m.package, m.index) for m in found.models}
         for k, at in enumerate(project.plan.steps):

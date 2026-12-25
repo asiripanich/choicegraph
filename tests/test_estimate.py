@@ -140,6 +140,17 @@ def test_accept_changes_only_the_rows_it_has_new_values_for(city, capsys):
     assert (city / "mine.csv").read_text() == new + f"mu,pt,{scale}\n"
 
 
+def test_accept_tells_of_a_model_whose_changed_rows_are_in_the_same_csv(city, capsys):
+    second_model(city, csv=(city / CSV).read_text())
+    project = city / "project.yaml"
+    project.write_text(project.read_text() + "coefficients: {tour_mode: rows.csv, tour_mode_again: rows.csv}\n")
+    (city / "rows.csv").write_text("name,index,value\nb_cost,,-0.2\n")
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
+    assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
+    assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
+    assert "1 rows changed, 0 added; they are rows of tour_mode_again too, which gets" in capsys.readouterr().out
+
+
 def test_an_accept_that_fails_leaves_no_folder(city, monkeypatch):
     ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
     assert main(["estimate", "modes", str(city)]) == 0
@@ -531,6 +542,14 @@ def test_two_packages_with_a_step_of_one_name(city, capsys):
     ask(city, one + fits)
     said, code = lint(city, capsys)
     assert code == 0 and "other.tour_mode goes by the name of travel.tour_mode" in said, said
+    assert main(["estimate", "modes", str(city)]) == 0
+    text = (city / SPEC).read_text()
+    (city / SPEC).write_text(text.replace("p.b_pass *", "0.5 * p.b_pass *"))
+    capsys.readouterr()
+    assert main(["estimate", "modes", str(city), "--accept"]) == 2
+    assert "tour_mode has changed since the fit: its spec; fit again" in capsys.readouterr().err
+    (city / SPEC).write_text(text)
+    assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
     ask(city, one + "  other.tour_mode: {observed: tours.said}\n" + fits)
     said, code = lint(city, capsys)
     assert code == 2 and "travel.tour_mode and other.tour_mode have one step name" in said
