@@ -1086,6 +1086,7 @@ def build_parser() -> argparse.ArgumentParser:
     for add in (
         add_graph,
         add_lint,
+        add_estimate,
         add_config,
         add_list,
         add_compare,
@@ -1096,7 +1097,6 @@ def build_parser() -> argparse.ArgumentParser:
         add_status,
         add_compile,
         add_run,
-        add_estimate,
         add_explain,
         add_coefficients,
         add_spec,
