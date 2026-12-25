@@ -109,6 +109,28 @@ def test_logsums_are_worked_out_for_drawn_zones_only(ctx):
     assert (sampled.probabilities()[~drawn] == 0).all()
 
 
+def test_a_chooser_with_nothing_to_draw_is_told_so_when_the_model_reads_a_logsum(ctx):
+    closed = parse_spec(
+        {
+            "model": "place_sample",
+            "unit": "tours",
+            "od": OD,
+            "alternatives_from": "zones",
+            "alternatives": ["zone"],
+            "utilities": PLACE,
+            "availability": {"zone": "chooser.tour_id % 7 != 1"},
+        }
+    )
+    spec = _dest([*PLACE, "logsum.mode"], sample=3, logsums={"mode": "mode.yaml"})
+    subs = {"mode": _mode(), SAMPLE_KEY: compile_model(closed, {"b_dist": -0.3})}
+    model, draws = compile_model(spec, {"b_dist": -0.3}, subs), RandomStreams(5).step("s")
+    bound = model.bind(ctx, draws=draws, terms=False, skip_stranded=True)  # as with skip_failed_households
+    none = bound.ids % 7 == 1
+    assert bound.stranded_error is not None and np.array_equal(bound.stranded_error.ids, bound.ids[none])
+    assert "the sample drawn leaves 0 of 3" in str(bound.stranded_error)
+    assert np.allclose(bound.probabilities().sum(axis=1), ~none)
+
+
 def test_draws_depend_only_on_the_chooser(ctx):
     model = compile_model(_dest(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
     streams = RandomStreams(9)
