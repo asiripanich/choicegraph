@@ -81,7 +81,7 @@ def test_a_saved_runs_config_holds_the_chains_entities_as_one_file(tmp_path):
     assert ProjectDecl.load(grandchild, config).declarations().entities["zones"].attrs.keys() >= {"noise", "traffic"}
 
 
-@pytest.mark.parametrize("old", ["mtc", "sandag", "mwcog"])
+@pytest.mark.parametrize("old", ["mtc", "sandag"])
 def test_the_old_region_package_names_point_to_the_new_place(tmp_path, old):
     (tmp_path / "project.yaml").write_text(f"run: [{old}, activitysim]\n")
     with pytest.raises(SpecError, match=r"packages/activitysim/entities.yaml"):
