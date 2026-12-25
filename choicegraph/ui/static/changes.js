@@ -1,6 +1,6 @@
 // The bar at the bottom: what the project changes, each change with its Undo, "Revert this model" and "Revert all".
-import { html, useEffect, useState } from "./vendor/preact-htm.js";
-import { fmt, plural } from "./common.js";
+import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { fmt, focusOn, plural } from "./common.js";
 
 const shown = (c, v) => {
   if (v === null || v === undefined) return c.kind === "term" || c.kind === "row" ? "not there" : "the standard value";
@@ -21,10 +21,18 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
   useEffect(() => { if (!total) setShow(false); setAsking(null); }, [total]);
   const all = groups.flatMap((g) => g.items);
   const here = step && counts[step] || 0;
+  const asked = useRef(null);
   const revert = (what, items) => {
     const older = items.filter((c) => !c.here).length;
-    if (older) setAsking({ what, older, made: items.length - older });
-    else undo(what);
+    if (!older) { undo(what); return; }
+    const from = document.activeElement;
+    setAsking({ what, older, made: items.length - older, from: from && from.textContent });
+    focusOn(() => asked.current && asked.current.querySelector("button:last-child"));
+  };
+  const keep = () => {  // back to the button that asked, which is drawn again
+    const { from } = asking;
+    setAsking(null);
+    focusOn(() => [...document.querySelectorAll(".savebar button, .chlist button")].find((b) => b.textContent === from));
   };
   const go = (more) => { const a = asking; setAsking(null); undo({ ...a.what, ...more }); };
   if (!total) return html`<div class="savebar"><span class="mut">${saving ? "Saving…" : changes.back ? "Everything is back as it was." : idle}</span>
@@ -39,11 +47,12 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
           <span class="old">${shown(c, c.was)}</span><span class="new">${gone(c, c.now)}</span>
           <button class="link" aria-label=${`Undo ${c.name} ${c.at}`} onClick=${() => undo({ items: [c.id] })}>Undo</button></div>`)}`;
     })}</div>` : null}
-  ${asking ? html`<div class="savebar dirty" role="alertdialog" aria-label="Which changes to take back">
-    <span>${asking.made ? `${asking.older} of these ${asking.older + asking.made}` : asking.older === 1 ? "This change" : `These ${asking.older}`} ${asking.older === 1 ? "was" : "were"} made before the app started.</span>
-    <span class="right row-gap">${asking.made ? html`<button class="btn" onClick=${() => go({ made_here: true })}>Only the ${asking.made} made since</button>` : null}
-      <button class="btn strong" onClick=${() => go({})}>${asking.made ? `All ${asking.older + asking.made}` : "Take them back"}</button>
-      <button class="btn" onClick=${() => setAsking(null)}>Cancel</button></span></div>` :
+  ${asking ? html`<div class="savebar dirty" role="alertdialog" aria-label="Revert changes" aria-describedby="revert-asks" ref=${asked} onKeyDown=${(e) => { if (e.key === "Escape") keep(); }}>
+    <b id="revert-asks">${asking.made ? `Revert all ${asking.older + asking.made} changes? ${asking.older} of them ${asking.older === 1 ? "was" : "were"} made before the app started.` :
+      `Revert ${plural(asking.older, "change")} made before the app started?`}</b>
+    <span class="right row-gap">${asking.made ? html`<button class="btn" onClick=${() => go({ made_here: true })}>Revert only the ${asking.made} newer</button>` : null}
+      <button class="btn strong" onClick=${() => go({})}>${asking.made ? `Revert all ${asking.older + asking.made}` : asking.older === 1 ? "Revert it" : `Revert all ${asking.older}`}</button>
+      <button class="btn" onClick=${keep}>${asking.made || asking.older > 1 ? "Keep them" : "Keep it"}</button></span></div>` :
   html`<div class="savebar dirty"><b>${plural(total, wordFor(all))} changed</b><span class="mut">${models ? `in ${plural(models, "model")}` : "in the run order"}${saving ? ", saving…" : ""}</span>
     <button class="link" aria-expanded=${show ? "true" : "false"} onClick=${() => setShow(!show)}>${show ? "Hide changes" : "Show changes"}</button>
     ${changes.can_bring_back ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Undo the last revert</button>` : null}
