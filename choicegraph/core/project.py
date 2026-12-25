@@ -877,9 +877,11 @@ class Project:
             )
         replaced = runs.prepare(folder, protect=() if self._saved_run is None else (self._saved_run,))
         try:
+            runs.Record.start(folder, self.decl.root, self.name, self.decl.seed, git=False)
             checkpoints.copy_outputs(self.run_dir, folder, reuse)
             self._save(folder, reuse, final)
         except BaseException:
+            shutil.rmtree(folder, ignore_errors=True)
             if replaced is not None:
                 replaced.put_back()
             raise
@@ -891,10 +893,11 @@ class Project:
         """The run has run_dir to itself from here on, and its run.json says it is running. replaced: the run that was
         there (runs.prepare), which goes when this one is saved in its place."""
         self._replaced = replaced
-        runs.Record.start(self.run_dir, self.decl.root, self.name, self.decl.seed)
+        runs.Record.start(self.run_dir, self.decl.root, self.name, self.decl.seed, git=False)
 
     def _save_in_place(self, reuse: Any) -> Path:
         """Save into run_dir, which holds nothing but this run: what was there was set aside when it began."""
+        self._begin(self._replaced)  # its files are written over from here on
         if self._upto is None:  # a checkpoint this run saved here before, which the folder would be read as (Layout.of)
             flat = Layout(self.run_dir, flat=True)
             for old in (flat.world, flat.log, flat.shadow, flat.state / "matrices"):
@@ -916,7 +919,8 @@ class Project:
 
     def _save(self, folder: Path, reuse: Any, final: bool) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
-        where = Layout(folder, flat=not (final and self._upto is None))
+        whole = final and self._upto is None  # not a checkpoint, nor a part of a run in blocks
+        where = Layout(folder, flat=not whole)
         kept = self._save_state or where.flat  # a checkpoint, or a part of a run in blocks, is there to go on from
         if kept:
             self.world.save(where.world, reuse)
@@ -924,7 +928,20 @@ class Project:
         else:
             self.log._save_record(where.log, record=where.record)
         self._skip.flush(where)  # skipped_households.parquet
-        runs.write(
+        if (steps := self.progress.frame()).height:  # none when no step ran
+            steps.write_csv(where.steps)
+        before = self._saved_from  # the prices of the steps before those run since
+        if before is not None and before.exists() and before.resolve() != where.shadow.resolve():
+            shutil.copytree(before, where.shadow, dirs_exist_ok=True)
+        for model, result in self.results.items():
+            if result.shadow is not None:
+                where.shadow.mkdir(parents=True, exist_ok=True)
+                result.shadow.write_parquet(where.shadow / f"{model}.parquet")
+        if whole:  # a checkpoint has no summaries, which need a finished run
+            if not (folder / runs.CONFIG).exists():  # the command writes it as the run starts
+                runs.write_config(self.decl, folder)
+            self._write_results(folder)
+        runs.write(  # last: until here run.json says the run is being written
             folder,
             {
                 **runs.identity(
@@ -933,10 +950,10 @@ class Project:
                     self.name,
                     self.decl.seed,
                     self.started,
-                    git=final and self._upto is None,
+                    git=whole,
                 ),
                 "run_id": self.run_id,
-                "status": "finished" if final and self._upto is None else "checkpoint",
+                "status": "finished" if whole else "checkpoint",
                 "ended": runs.now(),
                 "seconds": round(time.perf_counter() - self._t0, 1),
                 "peak_gb": None if (peak := memory().peak) is None else round(peak / 1e9, 3),
@@ -957,20 +974,6 @@ class Project:
                 "state": saved_state.write(self, folder, part=not final),
             },
         )
-        if (steps := self.progress.frame()).height:  # none when no step ran
-            steps.write_csv(where.steps)
-        before = self._saved_from  # the prices of the steps before those run since
-        if before is not None and before.exists() and before.resolve() != where.shadow.resolve():
-            shutil.copytree(before, where.shadow, dirs_exist_ok=True)
-        for model, result in self.results.items():
-            if result.shadow is not None:
-                where.shadow.mkdir(parents=True, exist_ok=True)
-                result.shadow.write_parquet(where.shadow / f"{model}.parquet")
-        if self._upto is not None or not final:  # a checkpoint: summaries need a finished run
-            return folder
-        if not (folder / runs.CONFIG).exists():  # the command writes it as the run starts
-            runs.write_config(self.decl, folder)
-        self._write_results(folder)
         return folder
 
     def _write_results(self, folder: Path, merged: dict[str, dict[str, pl.DataFrame]] | None = None) -> None:
@@ -1029,6 +1032,8 @@ class Project:
         into = Path(into).absolute()
         replaced = runs.prepare(into, protect=(folder,))
         try:
+            # first of all, as a run that stops while the checkpoint is read is one that a later run may replace
+            runs.Record.start(into, runs.project_of(folder), into.name, None, git=False)
             project = cls._resume(folder, into)
         except BaseException:
             shutil.rmtree(into, ignore_errors=True)

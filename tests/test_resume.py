@@ -10,7 +10,9 @@ import pytest
 
 import choicegraph
 from choicegraph.core.project import Project
+from choicegraph.core.saved import runs
 from choicegraph.core.status import status
+from choicegraph.core.world.log import ChoiceLog
 from choicegraph.errors import SpecError
 from citydata import assert_same
 
@@ -256,6 +258,17 @@ def test_a_folder_that_another_process_writes_a_run_to_is_refused(city, tmp_path
     (tmp_path / "run" / "run.json").write_text(json.dumps({"status": "running", "pid": os.getppid()}))
     with pytest.raises(SpecError, match="written by a run that is still going"):
         choicegraph.open(city, run_dir=tmp_path / "run")
+
+
+def test_a_checkpoint_carried_on_in_a_folder_says_so_before_it_is_read(city, tmp_path, monkeypatch):
+    """The session may be stopped then: a later run may replace what it left."""
+    choicegraph.open(city, options={"households": 30}).run_until("tour_mode", save=tmp_path / "ck")
+    said, carry_on = [], ChoiceLog._carry_on
+    monkeypatch.setattr(
+        ChoiceLog, "_carry_on", lambda *a, **k: said.append(runs.read(tmp_path / "rest")["status"]) or carry_on(*a, **k)
+    )
+    choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest")
+    assert said == ["running"]
 
 
 def test_a_run_is_not_carried_on_in_the_folder_that_holds_its_checkpoint(city, tmp_path):

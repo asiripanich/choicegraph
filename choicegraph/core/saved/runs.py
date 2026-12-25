@@ -8,6 +8,8 @@ a reader knows what a folder is without opening anything else, and a second run 
 over one that is still writing. A rerun under the same name replaces the run: the folder is cleared
 first, and only a folder that holds a run.json is ever cleared.
 
+`finished` is the last thing a save writes, so a folder that says so has every file.
+
 A run folder also keeps `config/`: a copy of what the run was made from (project.yaml, the input adapter
 and the project's own packages/), so a run opens with the specs and coefficients that made it even after
 the project is edited, moved or renamed (`Project.load` reads them from there, and the inputs from the
@@ -292,9 +294,11 @@ class Record:
         self._t = time.perf_counter()
 
     @classmethod
-    def start(cls, folder: Path, root: str | Path, name: str, seed: object) -> "Record":
+    def start(cls, folder: Path, root: str | Path, name: str, seed: object, git: bool = True) -> "Record":
+        """Say that a run is being written to `folder` from here on. git: False leaves out the project's commit, for a
+        save, which writes it at its end."""
         folder.mkdir(parents=True, exist_ok=True)
-        meta = {**identity(root, folder, name, seed, now()), "status": "running", "pid": os.getpid()}
+        meta = {**identity(root, folder, name, seed, now(), git), "status": "running", "pid": os.getpid()}
         record = cls(folder, meta)
         record._write()
         return record
