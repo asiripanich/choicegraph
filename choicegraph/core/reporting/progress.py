@@ -23,7 +23,7 @@ Progress.frame(), which Project.save writes as steps.csv.
 steps.csv is written when the run ends. While it runs, a saved run's folder has progress.jsonl, for a program to
 follow (the `choicegraph ui` app does): one JSON object a line, appended by every process of the run as it goes. Each
 has "event", "at" (local time), "where" (null in a run in one piece, else what run.log calls the process: "block 2",
-"shared phase, process 1 of 2", "pass 3, block 1", "pass 3, once"), "pid", "package", "step" (its number in the package), "name",
+"shared phase, process 1 of 2", "pass 3, block 1", "pass 3, once"; in `choicegraph calibrate`, "calibration pass 2"), "pid", "package", "step" (its number in the package), "name",
 "loop" and "iteration":
 
     start    a step began
@@ -161,6 +161,13 @@ def working(
         raise
     finally:
         _working.update(before)
+
+
+@contextmanager
+def within(place: str) -> Iterator[None]:
+    """The steps run inside are `place`'s, in a process that `working` told the rest: a pass of a calibration."""
+    with working(place, *(_working[k] for k in ("tell", "lines", "loop_pass", "events"))):
+        yield
 
 
 _now: dict = {"at": None, "chunks": 0, "inside": False, "told": 0.0}  # the step this process is in, and its chunks

@@ -180,6 +180,18 @@ app, and the app follows a run that is going when it opens, whether an earlier a
 right are the project's saved runs, as `choicegraph list` lists them. A [study](studies.md) made by
 `choicegraph study` is listed too; read it with that command, as Results opens single runs.
 
+### A calibration
+
+![the Run screen while a calibration goes on: the steps of pass 1 done, workplace_location of pass 2 running, and what the calibration prints](ui-calibrate.png)
+
+Start a [calibration](calibration.md) from the command line; the app does not start one. The Run screen follows it as it
+follows any run, with each step's pass beside its name, and **Stop it** puts the last result back. A finished calibration
+is a run and a scenario of its name, to open or compare on the Results screen.
+
+After `choicegraph calibrate NAME --accept`, a model shows its calibrated numbers. In a project that extends a starter they
+are rows of `coefficients/<model>.csv`, which `coefficients:` in project.yaml names. The app does not change the numbers of such a model
+yet: a line over the table says which file to edit.
+
 ## Results
 
 ![a scenario beside its base run: what moved most, time and memory, and each summary side by side](ui-results.png)

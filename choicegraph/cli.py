@@ -51,6 +51,7 @@ from .core.packages.phases import PHASES
 from .core.parallel import budget
 from .core.parallel.block_plan import make_plan
 from .core.project import Project
+from .core.reporting.progress import FILE as EVENTS, working
 from .core.saved import runs, seeds, why
 from .core.saved.warm import base_name
 from .core.settings import calibration, extends
@@ -283,7 +284,8 @@ def cmd_calibrate(args) -> int:
     work = saved.folder / calibrate.FOLDER / "work"
     t = time.perf_counter()
     try:
-        result = calibrate.run(decl, cal, work, passes=args.passes, run_id=name, into=saved.folder, **options)
+        with working(None, events=saved.folder / EVENTS):  # its passes' steps, for programs that follow the run
+            result = calibrate.run(decl, cal, work, passes=args.passes, run_id=name, into=saved.folder, **options)
         project = result.project
         project.name = saved.name
         shutil.rmtree(saved.folder / runs.CONFIG, ignore_errors=True)  # save writes the calibrated project's own

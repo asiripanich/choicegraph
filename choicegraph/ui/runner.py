@@ -39,6 +39,7 @@ from ..errors import SpecError
 
 STOP_WAIT = 20.0
 ASK_AGAIN = 3.0  # seconds before a run that goes on is interrupted again: Polars can lose an interrupt inside a query
+CALIBRATION = "calibration "  # `where` of the steps of `choicegraph calibrate`: "calibration pass 2"
 TAIL = 120  # console lines shown
 TAIL_BYTES = 64_000
 NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
@@ -69,7 +70,7 @@ def command(root: Path, args: dict) -> list[str]:
 
 
 def summarise(path: Path, going: bool = True) -> dict:
-    """progress.jsonl as one row per step (package, step number), in the order the run started them, with how
+    """progress.jsonl as one row per step (package, step number) and pass, in the order the run started them, with how
     many of its processes have started and ended it and its seconds; and the memory held now by the processes that
     are in a step (each one's latest line). going: whether the run still goes; in one that ended, a step with no end
     line stopped (a killed process writes none)."""
@@ -84,14 +85,15 @@ def summarise(path: Path, going: bool = True) -> dict:
             e = json.loads(line)
         except ValueError:
             continue  # a line being written
-        key = (e.get("package"), e.get("step"), e.get("loop"), e.get("iteration"))
+        where = str(e.get("where") or "")
+        part = where.removeprefix(CALIBRATION) if where.startswith(CALIBRATION) else None
+        key = (part, e.get("package"), e.get("step"), e.get("loop"), e.get("iteration"))
         s = steps.setdefault(
             key,
             {"package": e.get("package"), "step": e.get("step"), "name": e.get("name"), "loop": e.get("loop"),
-             "iteration": e.get("iteration"), "running": {}, "ended": 0, "stopped": 0, "seconds": 0.0,
+             "iteration": e.get("iteration"), "part": part, "running": {}, "ended": 0, "stopped": 0, "seconds": 0.0,
              "rows": 0, "peak_gb": None},
         )  # fmt: skip
-        where = str(e.get("where") or "")
         event = e.get("event")
         if event == "start":
             s["running"][where] = e.get("at")

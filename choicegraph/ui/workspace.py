@@ -13,6 +13,7 @@ import hashlib
 import os
 import re
 import threading
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -429,12 +430,19 @@ class Workspace:
             csv_path = Path(view.coefficients_path)
             if _changed_rows(pkg, wanted, csv_path.name) is not None:  # the cache folder's file: name the package's
                 csv_path = pkg.find(pkg.relative(wanted).parent / csv_path.name) or csv_path
-                model["coefficients_changed"] = True
+                model["coefficients_changed"] = self._row_files(loaded, pkg, csv_path)
             model["coefficients_shown"] = self._shown(csv_path)
             model["coefficients_owned"] = self.owned(csv_path)
             model["coefficients_overrides"] = self._overrides(pkg, csv_path)
         out["model"] = model
         return out
+
+    def _row_files(self, loaded: _Loaded, pkg: "PackageDecl", csv_path: Path) -> list[dict]:
+        """The CSVs that coefficients: in project.yaml names for rows of this one, and how many rows each gives."""
+        from ..core.settings import coefficient_rows
+
+        given = coefficient_rows.given(loaded.decl.changed_rows, pkg).get(pkg.relative(csv_path), {})
+        return [{"file": self._shown(f), "rows": n} for f, n in Counter(g.source for g in given.values()).items()]
 
     @staticmethod
     def _brief(loaded: _Loaded, parts: "list[Part]", name: str, meaning: "Meaning") -> str:
