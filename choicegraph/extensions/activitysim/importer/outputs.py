@@ -8,6 +8,7 @@ the project keeps those whose columns it has.
 
 from __future__ import annotations
 
+import itertools
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -32,6 +33,9 @@ SUMMARIES_FILE = "summaries.yaml"
 STEPS = ("write_trip_matrices", "write_tables", "summarize")  # ActivitySim's names for what is made here
 STARTER = "projects/mtc/packages/activitysim/models"  # the MTC starter's, whose columns are named as ActivitySim's
 ZONES = "zones"
+ZONE_IDS = (
+    "land_use.zone_id"  # what decode_columns turns ActivitySim's numbers of the zones back into: those of the file
+)
 # ActivitySim's tables that a choicegraph run keeps in another form
 ELSEWHERE = {"checkpoints": "the run folder's steps.csv lists the steps"}
 
@@ -247,7 +251,7 @@ def _without(name: str, period: str) -> str:
 def _fields(cfgs: Configs, config: dict, periods: dict, report: Report) -> dict[str, tuple[str, dict]]:
     """Each matrix column of the preprocessor: its period, and the class of trips it counts."""
     try:
-        _, rows = cfgs.preprocessor(
+        _, files = cfgs.preprocessor(
             config.get("preprocessor") or {"SPEC": "write_trip_matrices_annotate_trips_preprocessor"}
         )
     except ImportError_ as exc:
@@ -257,7 +261,7 @@ def _fields(cfgs: Configs, config: dict, periods: dict, report: Report) -> dict[
     labels = {p.lower(): p for p in periods}
     counted = False
     out: dict[str, tuple[str, dict]] = {}
-    for target, expr in rows:
+    for target, expr in itertools.chain(*files):
         if target == "tour_participants":
             counted = _PARTICIPANTS.fullmatch(expr) is not None
         if target not in wanted:
@@ -288,6 +292,14 @@ def _tables(
     names: list[str] = []
     for t in given.get("tables") or []:
         names.append(str(t.get("tablename") if isinstance(t, dict) else t))
+        decoded = (
+            (t.get("decode_columns") or {}) if isinstance(t, dict) and settings.get("recode_pipeline_columns") else {}
+        )
+        if other := [f"{c}: {how}" for c, how in decoded.items() if str(how).split("|")[-1].strip() != ZONE_IDS]:
+            report.outputs.append(
+                f"write_tables: {names[-1]}: `decode_columns` ({', '.join(other)}) is not read: the column is written as "
+                "the project has it"
+            )
     starter = extension_yaml(f"{STARTER}/{TABLES_FILE}")
     models = {str(s.label) for p in decl.packages.values() for s in p.models}
     if given.get("action") == "skip" or not names:  # every table but these

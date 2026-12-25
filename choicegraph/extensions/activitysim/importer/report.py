@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -42,7 +43,7 @@ class Report:
         """Models whose step has no spec yet, or no step at all."""
         return [m.model for m in self.models if m.note.startswith(("not imported", "no choicegraph step"))]
 
-    def remark(self, file: str, remarks: list[tuple[str, str]]) -> None:
+    def remark(self, file: str, remarks: Iterable[tuple[str, str]]) -> None:
         """What there is to say of the rows of one file, once for all the rows (their labels) that it is said of."""
         rows: dict[str, list[str]] = {}
         for label, remark in remarks:

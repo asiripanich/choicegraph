@@ -22,7 +22,10 @@ import polars as pl
 import yaml
 
 from .coefficients import Coefficients
-from .translator import ImportError_, Translator, guarded, inlined, note_kind
+from .translator import ImportError_, Translator, guarded, inlined, note_kind, says
+
+# The columns that say what a chooser of a tour mode choice is. A logsum has choosers that are no tours or have no hours
+OF_A_TOUR = ("is_tour", "has_hours")
 
 
 @dataclass
@@ -47,6 +50,7 @@ class Imported:
     labels: list = field(default_factory=list)  # the label of the row each utility term comes from
     remarks: list[tuple[str, str]] = field(default_factory=list)  # (label, what the report says of the row)
     absent: dict[str, Any] = field(default_factory=dict)  # as Preprocessed has it
+    files: dict[str, Imported] = field(default_factory=dict)  # merged from several files: what the report says of each
 
     def insert(self, keys: dict, after: str = "") -> None:
         self.yaml = with_keys(self.yaml, keys, after)
@@ -103,9 +107,10 @@ class Preprocessed:
 
 
 def import_preprocessor(
-    rows: list[tuple[str, str]], translator: Translator, skip: Collection[str] = ()
+    rows: list[tuple[str, str]], translator: Translator, skip: Mapping[str, list[str]] | None = None
 ) -> Preprocessed:
-    """The (target, expression) rows of an ActivitySim preprocessor CSV, but for the targets to skip.
+    """The (target, expression) rows of an ActivitySim preprocessor CSV, but for those to skip: a target and the
+    expressions of it that the project has already.
 
     Each target becomes a local name; later rows may use earlier ones. Targets that are
     assigned more than once get the last definition with earlier ones inlined.
@@ -113,18 +118,24 @@ def import_preprocessor(
     out = Preprocessed(reach=translator.reach, absent=translator.absent)
     trees: dict[str, ast.expr] = {}
     for target, expr in rows:
-        if not expr or target in skip or target in translator.flags:  # a flag is known (e.g. _DF_IS_TOUR)
+        if not expr or says(expr, (skip or {}).get(target, ())):
             continue
         if m := re.fullmatch(rf"df\.{re.escape(target)} if _DF_IS_TOUR else (-?[\d.]+)", expr):
-            out.not_tour[target] = float(m[1]) if "." in m[1] else int(m[1])  # a person's logsum: this
+            out.not_tour[target] = float(m[1]) if "." in m[1] else int(m[1])  # a person's logsum gives the column so
+            expr = f"df.{target}"
         try:
             tree = translator.translate(expr)
         except ImportError_ as exc:
             out.skipped.append((target, expr, str(exc)))
             continue
+        if "in df.columns" in expr and (
+            isinstance(tree, ast.Constant) or ast.unparse(tree) in translator.flags.values()
+        ):
+            translator.made[target] = tree  # _DF_IS_TOUR: known, or a condition that the rows after it hold
+            continue
         note_kind(translator.kinds, target, tree)
-        if translator.remark:
-            out.remarks.append((target, translator.remark))
+        (translator.zeros.add if translator._only_zero(tree) else translator.zeros.discard)(target)
+        out.remarks += [(target, remark) for remark in translator.remarks]
         if target in trees:  # x is given again: the rows so far, and f(x) in x = f(x), read the earlier definition
             old = trees[target]
             tree = inlined(tree, target, old)
@@ -206,6 +217,7 @@ def import_spec(
         kinds=kinds,
         members=members,
         missing=missing,
+        of_alternatives=one is not None,
     )
     translator.made = {name: ast.Name(name, ast.Load()) for name in derived}
     data: list[tuple[str, ast.expr, dict]] = []  # (row label, data, {alternative: (coefficient, factor)})
@@ -217,10 +229,13 @@ def import_spec(
     rows = 0
     for r in sheet.iter_rows(named=True):
         label, expr = ((r.get(c) or "").strip() for c in (label_col, "Expression"))
+        cells = {a: cell for a, c in column_of.items() if (cell := (r.get(c) or "").strip())}
         if not expr:
+            if cells:
+                said = "it has a coefficient and an empty Expression, so ActivitySim leaves the row out, and so does the import"
+                remarks.append((label, said))
             continue
         rows += 1
-        cells = {a: cell for a, c in column_of.items() if (cell := (r.get(c) or "").strip())}
         temporary = re.match(r"^(_\w+)\s*@(.*)$", expr, re.S)
         if not (cells or temporary):
             continue  # a row with no coefficient in any column is no term, whatever its expression reads
@@ -229,11 +244,11 @@ def import_spec(
         except ImportError_ as exc:
             skipped.append((label, expr, str(exc)))
             continue
-        if translator.remark:
-            remarks.append((label, translator.remark))
-            if isinstance(tree, ast.Constant) and tree.value is False:
-                remarks[-1] = label, f"{translator.remark}: the term is 0 for everyone, so it is left out"
-                continue
+        if isinstance(tree, ast.Constant) and tree.value is False:
+            why = ". ".join(translator.remarks) or "it is never true"
+            remarks.append((label, f"{why}: the term is 0 for everyone, so it is left out"))
+            continue
+        remarks += [(label, remark) for remark in translator.remarks]
         if temporary:
             translator.made[temporary[1]] = tree
             continue

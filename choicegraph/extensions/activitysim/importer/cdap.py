@@ -53,7 +53,7 @@ def fixed_proportions(csv: Path, constants: dict, names: dict, kinds: dict[str, 
         terms = []
         for row in df.iter_rows(named=True):
             value = (row[alt] or "").strip()
-            if value in ("", "0", "0.0"):
+            if value in ("", "0", "0.0") or not row["Expression"]:
                 continue
             cond = ast.unparse(translator.translate(row["Expression"]))
             terms.append(f"{value} * ({cond})")
@@ -120,11 +120,15 @@ def import_cdap(
     if "orig." in str(indiv.yaml):  # zone columns of the person's home zone
         indiv.insert({"od": {"orig": "chooser.home_zone_id"}})
     rows = interactions(inter_csv)
-    for r in rows:  # a coefficient cell that is a number (MWCOG) is its own named coefficient
-        if re.fullmatch(r"[-+]?\d*\.?\d+(e[-+]?\d+)?", r["coef"], re.IGNORECASE):
-            name = "coef_" + r["coef"].replace("-", "neg").replace("+", "").replace(".", "_")
+    said = {str(r["name"]): r for r in indiv.coefficients.iter_rows(named=True)}  # cdap.csv is of both
+    for r in rows:
+        if re.fullmatch(r"[-+]?\d*\.?\d+(e[-+]?\d+)?", name := r["coef"], re.IGNORECASE):  # a number (MWCOG)
+            name = "coef_" + name.replace("-", "neg").replace("+", "").replace(".", "_")
             coefs.values[name] = float(r["coef"])
-            r["coef"] = name
+        if name in said and name in coefs and (said[name]["index"] or said[name]["value"] != coefs.value(name)):
+            coefs.values[f"{name}_interaction"] = coefs.values[name]  # a term for some alternatives has the name
+            name = f"{name}_interaction"
+        r["coef"] = name
     shared = pl.DataFrame(
         [{"name": r["coef"], "index": "", "value": coefs.value(r["coef"])} for r in rows if r["coef"] in coefs]
         + [{"name": c, "index": "", "value": v} for c, v in coefs.values.items() if c.startswith("coef_joint")],

@@ -18,7 +18,7 @@ import yaml
 
 from .annotate import LINKS
 from .configs import extension_yaml
-from .spec import Imported, change_strings, dump_yaml, with_keys
+from .spec import OF_A_TOUR, Imported, change_strings, dump_yaml, with_keys
 from .tables import CHOOSER_PARENTS, PERSONS_MERGED, Tables
 
 _READS = (  # (table, how a spec names a column of it)
@@ -157,7 +157,8 @@ class ModelsFolder:
                 # or for one with no such column
                 there = set().union(*map(tables.all_columns, PERSONS_MERGED)) - self.later.get(name, set())
                 absent = {c: v for c, v in self.absent.items() if c not in there}
-                known = {"tour_type": "", **self.not_tour, **absent, **inputs.get(key, {})}
+                none = {"tour_type": "", "tour_category": "", **dict.fromkeys(OF_A_TOUR, False)}
+                known = {**none, **self.not_tour, **absent, **inputs.get(key, {})}
                 if read := {c: v for c, v in known.items() if c in reads.get(logsum, ())}:
                     inputs[key] = read
                     body = with_keys(body, {"logsum_inputs": inputs}, after="logsums")

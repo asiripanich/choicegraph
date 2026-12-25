@@ -29,6 +29,7 @@ from .configs import expression_rows
 from .constants import plain
 from .periods import Periods
 from .translator import (
+    FLAG,
     NUMBER,
     UNREADABLE,
     ImportError_,
@@ -43,8 +44,10 @@ from .translator import (
     note_kind,
     numpy_call,
     parse,
+    says,
     settled,
     skim_of,
+    with_kind,
 )
 from .vehicles import Fleet, OneVehicle, blank_text
 
@@ -156,6 +159,11 @@ class Annotator(Translator):
         return tree
 
     # ---- names
+    def _data(self, name: str, *, column: bool = False, code: bool = False) -> ast.expr:
+        if not column and name in self.state.before and name not in self.made:  # a row of the file gave it
+            return ast.Name(name, ast.Load())
+        return super()._data(name, column=column, code=code)
+
     def own_column(self, name: str) -> ast.expr:
         if self.state.has(self.table, name):
             return ast.Name(self.state.rename(self.table, name), ast.Load())
@@ -166,13 +174,12 @@ class Annotator(Translator):
         raise ImportError_(f"unknown name {name}")
 
     def has_column(self, name: str) -> bool:
-        """A column made so far or one the table reaches (not an open table's file column nothing made)."""
-        return (
-            name in self.made
-            or name in self.constants
-            or self.state.has(self.table, name)
-            or self._parent_column(name) is not None
-        )
+        """A column made before the file or one the table reaches (not an open table's file column nothing made)."""
+        if name in self.state.before:
+            return self.state.before[name] is not None
+        if name in self.state.later.get(self.table, ()):
+            return False
+        return name in self.made or self.state.has(self.table, name) or self._parent_column(name) is not None
 
     def _table(self, node) -> str | None:
         if isinstance(node, ast.Name) and node.id in ("persons", "households", "vehicles", "tours", "trips"):
@@ -202,6 +209,8 @@ class Annotator(Translator):
         if name == "destination" and table == "tours" == self.table:  # a link, not a column
             return ast.Name("destination", ast.Load())
         if table == self.table:
+            if name in self.state.before:
+                return self.state.from_before(table, name)
             if name in self.made:
                 return self.made[name]
             if name == "home_zone_id" and table == "persons" and name not in self.state.columns.get(table, set()):
@@ -248,16 +257,41 @@ class Annotator(Translator):
                 if isinstance(right, ast.Attribute) and right.attr == "columns"
                 else self._table(right)
             )
+            if table == self.table and node.left.value in self.state.sometimes and isinstance(node.ops[0], ast.In):
+                return with_kind(ast.parse(self.state.sometimes[str(node.left.value)], mode="eval").body, FLAG)
             if table is not None:
-                has = self.state.has(table, str(node.left.value))
+                has = self.holds(table, str(node.left.value), merged=ast.unparse(right) == "df.columns")
                 return ast.Constant(has != isinstance(node.ops[0], ast.NotIn))
-        nxt = self.next_tour_type(node)
-        if nxt is not None:
-            return nxt
         return super().visit_Compare(node)
 
-    def next_tour_type(self, node) -> ast.AST | None:
-        return super().next_tour_type(node) if self.table == "tours" else None
+    def holds(self, table: str, name: str, merged: bool) -> bool:
+        """Does ActivitySim's table have this column when the file starts. merged: with those of the tables merged onto it."""
+        if table == self.table and name in self.state.before:
+            return self.state.before[name] is not None
+        if name in self.state.later.get(table, ()):
+            return False
+        if self.state.has(table, name) or (merged and self._parent_column(name) is not None):
+            return True
+        if table in self.state.open:
+            raise ImportError_(
+                f"whether {table} has a column {name}: the settings do not list the table's columns (keep_columns)"
+            )
+        return False
+
+    def next_tour_type(self, column: ast.expr, want: str) -> ast.expr:
+        """Of a table with a row for each tour. ActivitySim lists a person's mandatory tours in order: after a tour of a
+        type that has more comes one of that type, and after the last of its type one of the other."""
+        other = {"work": "school", "school": "work"}.get(want)
+        if self.table != "tours" or other is None:
+            raise ImportError_("shift reads the next row of ActivitySim's table, which may be another person's")
+        self.say(
+            "`df.tour_type.shift(-1)` is the next row of ActivitySim's table, which after a person's last tour is another "
+            "person's. The import reads the person's next mandatory tour, and nothing after the last: a row that asks for "
+            "it must test that there is one (`(df.tour_num == 1) & (df.tour_count > 1)`)"
+        )
+        same = f"tour_type == '{want}' and tour_type_num < tour_type_count"
+        after = f"tour_type == '{other}' and tour_num < tour_count and tour_type_num == tour_type_count"
+        return ast.parse(f"({same}) or ({after})", mode="eval").body
 
     # ---- calls
     def _special(self, node: ast.Call) -> ast.expr | None:
@@ -284,7 +318,7 @@ class Annotator(Translator):
                 return self.reindex(source, key)
             case ast.Call(ast.Name("reindex_i"), [source, key]):  # a whole number, and 0 where there is no such row
                 if not ast.unparse(source).startswith(("tours", "trips")):  # hours and numbers of tours are small
-                    self.remark = (
+                    self.say(
                         "reindex_i is for small whole numbers: in ActivitySim a value over 127, or with a fraction, becomes "
                         "another number. The import keeps the value"
                     )
@@ -357,9 +391,8 @@ class Annotator(Translator):
         link = _LINK_OF_KEY.get(link, link)
         if isinstance(alias := self.made.get(link), ast.Name):  # chauf_id1, a person: the link chauf1
             link = alias.id
-        if table == self.table and col in self.state.derived:
-            # another row's column as the file has made it so far, which has to keep a name when the file goes on
-            col = self.state.keep_so_far(table, col)
+        if table == self.table and col in self.state.before:
+            col = self.state.of_other_row(table, col)
         if (
             link == "origin" and self.table == "tours" and self.state.skim_ends
         ):  # the wiring's origin: a column of its zone
@@ -479,7 +512,7 @@ class Annotator(Translator):
         if of == owner and column == "index" and path is not None:
             return path  # households.index also where ActivitySim's rows are households and the model's its tours
         if mine and path and (owner, column) == ("households", "person_id"):
-            self.remark = (
+            self.say(
                 "ActivitySim counts by household_id here, and then looks the count up by the person's id, which is another "
                 "household's number. The import reads the count of the person's own household"
             )
@@ -727,10 +760,12 @@ class State:
     columns: dict[str, set[str]]  # table -> column names (own and made so far)
     renames: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> {input column: its _input name}
     temps: dict[str, ast.expr] = field(default_factory=dict)
-    defs: dict[str, ast.expr] = field(default_factory=dict)  # the columns this file made, to read inside a count
+    all_defs: dict[str, dict[str, ast.expr]] = field(default_factory=dict)  # table -> the columns its files made
+    defs: dict[str, ast.expr] = field(default_factory=dict)  # those of this file's table, to read inside a count
     periods: Periods = Periods()
     accessibility: set[str] = field(default_factory=set)  # the zone columns the accessibility model makes
-    skip: set[str] = field(default_factory=set)  # targets a python hook makes (wiring.yaml windows:), not translated
+    # targets that a python hook makes (wiring.yaml windows:) -> the expressions that say what it does
+    skip: dict[str, list[str]] = field(default_factory=dict)
     choosers: str = ""  # a model's preprocessor or spec: the test that picks the model's choosers
     skim_ends: tuple[str, str] | None = None  # the zones od_skims[...] reads, as expressions: (origin, destination)
     skim_pairs: dict[str, tuple[str, str]] = field(
@@ -749,6 +784,14 @@ class State:
     fleet: Fleet | None = None  # the vehicles, in a project that has them
     vehicle_temps: dict[str, OneVehicle] = field(default_factory=dict)  # temporaries that say something of one vehicle
     derived: dict[str, str] = field(default_factory=dict)  # the columns that the file has made so far
+    # What the file has given so far -> what the table has under that name while the file runs: the column from before it,
+    # which persons.x reads (ActivitySim gives the table its new columns after the last row); None: it has none
+    before: dict[str, ast.expr | None] = field(default_factory=dict)
+    later: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns that it gets after the file starts
+    again: bool = False  # a later model runs the file again, and the table has its columns by then
+    sometimes: dict[str, str] = field(default_factory=dict)  # a column of the file's table -> the rows that have it
+    files: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> what its annotate files have made so far
+    hides: bool = False  # the file's columns are a model's prepare:, where one hides the table's of the same name
     # _valid_zone = zone.fillna(the commonest zone): a zone to look a skim up with, where the zone itself is missing. It is
     # read as the zone, in np.where(zone > 0, the lookup, 0) alone: `positive` has what the tests around an expression say
     filled: dict[str, ast.expr] = field(default_factory=dict)
@@ -787,8 +830,27 @@ class State:
             return self.renames[table][name]
         return identifier(name)
 
-    def keep_so_far(self, table: str, column: str) -> str:
-        """A name for what the file has made of a column so far."""
+    def from_before(self, table: str, name: str) -> ast.expr:
+        """The table's own column of a name that the file has given: persons.x after x = ..."""
+        old = self.before[name]
+        if old is None:
+            raise ImportError_(
+                f"{table}.{name} is the column from before this file, and there is none: a plain {name} reads what the file "
+                "made"
+            )
+        if isinstance(old, ast.Name) and old.id == name:
+            if not self.hides:
+                raise ImportError_(f"{table}.{name} is read, and the project has one column of that name")
+            old = self.before[name] = ast.Name(self.add(table, f"own_{name}", name), ast.Load())
+        return copy.deepcopy(old)
+
+    def of_other_row(self, table: str, column: str) -> str:
+        """A name for the column that another row has under a name that the file has given: the one from before the file.
+        When the file runs again it is what the file made the first time, so far: a tour of a person comes before the
+        subtours that read it."""
+        if not self.again:
+            old = self.from_before(table, column)
+            return old.id if isinstance(old, ast.Name) else self.add(table, f"own_{column}", ast.unparse(old))
         kept = f"own_{column}"
         self.implied.setdefault(table, {})[kept] = self.derived[column]
         self.columns.setdefault(table, set()).add(kept)
@@ -851,21 +913,64 @@ def _slug(text: str) -> str:
     return re.sub(r"_+", "_", re.sub(r"\W+", "_", text)).strip("_")[:40]
 
 
+def reads(tree: ast.AST | None, name: str) -> bool:
+    """Does an expression read a column of its own table."""
+    return tree is not None and any(isinstance(n, ast.Name) and n.id == name for n in ast.walk(tree))
+
+
 def write_out(name: str, old: ast.expr, table: str, state: State, result: Annotated) -> None:
     """The rows that read `name` before the file gives it again, with what it was then written out."""
-
-    def reads(tree: ast.AST) -> bool:
-        return any(isinstance(n, ast.Name) and n.id == name for n in ast.walk(tree))
-
-    for trees in (state.temps, state.defs):
+    trees: dict[str, ast.expr | None]
+    for trees in (state.temps, state.defs, state.before):  # type: ignore[assignment]
         for key, tree in trees.items():
-            if key != name and reads(tree):
+            if key != name and tree is not None and reads(tree, name):
                 trees[key] = inlined(tree, name, old)
     parents = [parent for parent, (child, _) in CHILDREN.items() if child == table]  # what they count of this table
     for texts in (result.derived, *(state.aggregates.get(parent, {}) for parent in parents)):
         for key, text in texts.items():
-            if key != name and reads(tree := ast.parse(text, mode="eval").body):
-                texts[key] = ast.unparse(inlined(tree, name, old))
+            if key != name and reads(whole := ast.parse(text, mode="eval").body, name):
+                texts[key] = ast.unparse(inlined(whole, name, old))
+
+
+def read_elsewhere(name: str, table: str, state: State) -> list[str]:
+    """The columns of other tables that read this one's `name`, as the annotate files so far have made both."""
+    out = []
+    for other, texts in state.files.items():
+        links = {path.rpartition(".")[2] for path in [LINKS.get(other, {}).get(table, "")]}
+        children = {child for (_, of), child in _BACK.items() if of == table}
+        for column, text in texts.items() if other != table else ():
+            for node in ast.walk(ast.parse(text, mode="eval")):
+                match node:
+                    case ast.Attribute(link, attr) if attr == name and ast.unparse(link).split(".")[-1] in links:
+                        out.append(f"{other}.{column}")
+                    case ast.Call(ast.Name("count" | "sum" | "mean"), [ast.Name(child), *of]) if child in children:
+                        if any(reads(part, name) for part in of):
+                            out.append(f"{other}.{column}")
+    return sorted(set(out))
+
+
+def _given(name: str, tree: ast.expr, table: str, translator: Annotator, result: Annotated) -> ast.expr:
+    """A row gives the table the column `name`: what the rows before it read under that name stays what it was. Returns
+    tree, with the table's own column under another name where this one hides it."""
+    state, first = translator.state, name not in translator.state.before
+    if name in result.derived:
+        old = ast.parse(result.derived[name], mode="eval").body
+        if first and (others := read_elsewhere(name, table, state)):
+            raise ImportError_(
+                f"{', '.join(others)} read {name} as it is before this file, and would read this one: give it another "
+                "name here and in what reads it after this file"
+            )
+        write_out(name, old, table, state, result)
+        if first:
+            state.before[name] = old
+    elif first:
+        there = state.has(table, name) and name not in state.later.get(table, ())
+        state.before[name] = ast.Name(state.rename(table, name)) if there else translator._parent_column(name)
+        if any(reads(one, name) for one in (tree, *state.temps.values(), *state.defs.values())):
+            own = state.from_before(table, name)
+            write_out(name, own, table, state, result)
+            tree = inlined(tree, name, own)
+    return tree
 
 
 def translate_file(csv: str, table: str, state: State, into: Annotated | None = None) -> Annotated:
@@ -877,13 +982,20 @@ def translate_rows(rows: list[tuple[str, str]], table: str, state: State, into: 
     """What rows of (target, expression) make of `table`, in order; the columns are added to state too. into: what the
     table's files before this one gave, which this one's rows read, change and add to."""
     result = into if into is not None else Annotated()
+    for temporary in [name for name in state.temps if name.startswith("_")]:
+        del state.temps[temporary]  # another file's
+    state.before, state.defs = {}, state.all_defs.setdefault(table, {})
     translator = Annotator(table, state)
     for target, expr in rows:
-        if not expr or target in state.skip:  # skip: the python hook of the step makes it
+        if not expr or says(expr, state.skip.get(target, ())):
             continue
         result.rows += 1
         try:
-            state.target, translator.remark = target, ""
+            if target in state.skip:
+                raise ImportError_(
+                    f"the project makes {target} as `{state.skip[target][0]}`, and this row says otherwise"
+                )
+            state.target, translator.remarks = target, []
             state.derived = result.derived
             row = parse(expr, python=True)
             if isinstance(row, ast.Lambda):
@@ -914,14 +1026,14 @@ def translate_rows(rows: list[tuple[str, str]], table: str, state: State, into: 
                 state.temps[target] = ast.parse(result.derived[target], mode="eval").body
             try:
                 tree = translator.visit(row)
+                translator.about_zones(tree)
             finally:
                 if again:
                     state.temps.pop(target, None)
         except UNREADABLE as exc:
             result.skipped.append((target, expr, str(exc)))
             continue
-        if translator.remark:
-            result.remarks.append((target, translator.remark))
+        result.remarks += [(target, remark) for remark in translator.remarks]
         if target.startswith("_"):
             state.temps[target] = tree
             continue
@@ -930,14 +1042,17 @@ def translate_rows(rows: list[tuple[str, str]], table: str, state: State, into: 
             why = f"{target} has a value before this file, and the models that run before it would read this one"
             result.skipped.append((target, expr, f"{why}: give it another name here and in the specs after it"))
             continue
-        if again:  # the rows so far read the earlier definition
-            write_out(target, ast.parse(result.derived[target], mode="eval").body, table, state, result)
+        if isinstance(tree, ast.Name) and tree.id == target:
+            continue  # x = df.x: the table has the column (ARC: home_zone_id = households.home_zone_id)
+        try:
+            tree = _given(target, tree, table, translator, result)
+        except ImportError_ as exc:
+            result.skipped.append((target, expr, str(exc)))
+            continue
         (state.blanks.add if may_be_blank(tree, state.blanks) else state.blanks.discard)(target)
         text = ast.unparse(tree)
         if isinstance(tree, ast.Name) and tree.id.endswith("_zone_id"):
             state.aliases[(table, target)] = tree.id
-        if isinstance(tree, ast.Name) and tree.id == target:
-            continue  # x = df.x: the table has the column (ARC: home_zone_id = households.home_zone_id)
         state.defs[target] = tree
         note_kind(state.kinds, target, tree)
         state.assigned.add((table, target))

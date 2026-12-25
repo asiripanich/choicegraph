@@ -392,7 +392,8 @@ def test_the_import_and_the_starter_make_the_same_choices(imported, tmp_path):
 
 def test_a_logsum_of_a_zone_is_of_a_chooser_that_is_no_tour(tmp_path):
     """ARC's mode choice asks whether its chooser is a tour (`df.tour_type == 'work' if _DF_IS_TOUR else False`), and
-    the choosers that ActivitySim gives it for a zone's logsum are not; a tour's hours are then its periods'."""
+    the choosers that ActivitySim gives it for a zone's logsum are not. A tour's hours are not known either while the
+    model that schedules it asks: ARC has no file of the hours that stand for a pair of periods."""
     import_project([_configs("prototype_arc")], tmp_path / "arc")
     models = tmp_path / "arc" / "packages" / "activitysim" / "models"
     given = {
@@ -401,8 +402,9 @@ def test_a_logsum_of_a_zone_is_of_a_chooser_that_is_no_tour(tmp_path):
     }
     assert given["workplace_location"]["tour_type"] == ""
     assert given["non_mandatory_tour_destination"].items() >= {"tour_type": "", "start": 28, "end": 28}.items()
+    assert not any(given[name][flag] for name in given if name.endswith("ion") for flag in ("is_tour", "has_hours"))
     a_tour = given["mandatory_tour_scheduling_univ"]
-    assert (a_tour["start"], a_tour["end"]) == ("alt.ls_start", "alt.ls_end") and "tour_type" not in a_tour
+    assert a_tour["has_hours"] is False and not {"start", "end", "is_tour", "tour_type"} & set(a_tour)
 
 
 def test_a_stops_two_logsums_read_the_density_at_the_trips_own_origin(imported):

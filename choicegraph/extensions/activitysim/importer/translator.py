@@ -115,7 +115,8 @@ class Translator(ast.NodeTransformer):
     constants:    name -> a number, a list or a table; one with a name of its own (constants.py) is written c.name
     names:        column -> 'ns.column', or the value it has in every row (e.g. {'start': 'alt.start'})
     default_ns:   the namespace of every other column
-    flags:        what the import knows of the chooser: 'has:column' -> whether it has it, 'reindex:table:key' -> the
+    flags:        what the import knows of the chooser: 'has:column' -> whether it has it, or a condition on the
+                  chooser that says so where a spec has choosers of several kinds, 'reindex:table:key' -> the
                   namespace of the table's row that the key names, 'count:column' -> the column that counts the ids that
                   the text of this one joins ...
     coefficients: a coefficient that an expression may read by name -> what it reads there
@@ -124,10 +125,14 @@ class Translator(ast.NodeTransformer):
     members:      a condition on persons -> the name of the households column that counts those who meet it
     missing:      a column that the project has in another form, as 'ns.column' -> when ActivitySim's is a blank, or -1
 
+    of_alternatives: ActivitySim's table has a row for each of a chooser's alternatives
+    on_table:     the rows are of a file that makes columns of df. It gives them to df after its last row, so df.x is the
+                  column from before the file, and the plain x what a row of the file gave
+
     made:   what the rows before this one made, name -> what it reads as: the caller adds each row's
     reach:  the columns that reindex made of the chooser, read through a link: name -> 'link.column'
     absent: the columns that df.get(name, default) read: name -> the value for a chooser that has no such column
-    remark: what the report has to say of the row translated last, which does not do what it seems to
+    remarks: what the report has to say of the row translated last, which does not do what it seems to
     """
 
     BLANK: ast.expr = ast.BinOp(ast.Constant(0), ast.Div(), ast.Constant(0))  # a missing number, which stops a run
@@ -144,22 +149,45 @@ class Translator(ast.NodeTransformer):
         kinds: Mapping[str, str] | None = None,
         members: Callable[[ast.expr], str] | None = None,
         missing: Mapping[str, ast.expr] | None = None,
+        on_table: bool = False,
+        of_alternatives: bool = False,
     ):
         self.constants, self.names, self.default_ns = constants, names or {}, default_ns
         self.flags, self.coefficients = flags or {}, coefficients or {}
         self.kinds, self.members, self.missing = dict(kinds or {}), members, missing or {}
-        self.remark = ""
+        self.on_table = on_table
+        self.of_alternatives = of_alternatives
+        self.remarks: list[str] = []
+        self.python = True  # whether the row is Python's, or pandas.eval's
         self.made: dict[str, ast.expr] = {}
+        self.zeros: set[str] = set()  # those of them that are 0 for every chooser
         self.reach: dict[str, str] = {}
         self.absent: dict[str, Any] = {}
 
     def translate(self, text: str) -> ast.expr:
         """One row's expression in choicegraph's names. An ImportError_ says why it has none."""
-        text, self.remark = text.strip(), ""
-        try:  # an @ row is Python's; the others are pandas.eval's
-            return self.visit(parse(text.removeprefix("@"), python=text.startswith("@")))
+        text, self.remarks = text.strip(), []
+        # an @ row is Python's, as those are that make columns; the others are pandas.eval's
+        self.python = text.startswith("@") or self.on_table
+        try:
+            tree = self.visit(parse(text.removeprefix("@"), python=self.python))
         except UNREADABLE as exc:
             raise ImportError_(str(exc)) from exc
+        self.about_zones(tree)
+        return tree
+
+    def say(self, remark: str) -> None:
+        """Something that the report has to say of the row."""
+        if remark not in self.remarks:
+            self.remarks.append(remark)
+
+    def about_zones(self, tree: ast.expr) -> None:
+        """Say so if a row's expression holds the number of a zone, which is another zone's in ActivitySim. (Once: a later
+        row that reads this one's column holds it too.)"""
+        for node in ast.walk(tree):
+            if _of_zone_numbers(node) and not hasattr(node, "said"):
+                node.said = True  # type: ignore[attr-defined]
+                self.say(ZONE_NUMBERS)
 
     def visit(self, node):
         """A node in choicegraph's names. A column remembers what is known of its values."""
@@ -178,7 +206,7 @@ class Translator(ast.NodeTransformer):
     def _data(self, name: str, *, column: bool = False, code: bool = False) -> ast.expr:
         """What a name reads as. column: it is written df.name, so it is no coefficient and no constant; code: it is
         only compared for being equal, so a constant is its plain number."""
-        if name in self.made:
+        if name in self.made and not (column and self.on_table):
             return self.made[name]
         if name in self.names:
             target = self.names[name]
@@ -213,7 +241,8 @@ class Translator(ast.NodeTransformer):
 
     def has_column(self, name: str) -> bool:
         """Does the chooser have a column of this name (df.get reads it only then)."""
-        return name in self.made or name in self.names or bool(self.flags.get(f"has:{name}"))
+        made = name in self.made and not self.on_table
+        return bool(self.flags.get(f"has:{name}", made or name in self.names))
 
     def _named_table(self, name: str) -> "NamedTable | None":
         """The named table a bare name stands for (a data name of the same spec takes its place)."""
@@ -244,6 +273,8 @@ class Translator(ast.NodeTransformer):
         return call("where", test, self.visit(node.body), self.visit(node.orelse))
 
     def visit_Attribute(self, node):
+        if ast.unparse(node) in ("df.index", "df.shape", "df.size", "df.values"):
+            raise ImportError_(f"{ast.unparse(node)} is of ActivitySim's table, not a column of it")
         if isinstance(node.value, ast.Name) and node.value.id == "df":
             return self._data(node.attr, column=True)
         if isinstance(node.value, ast.Name) and node.value.id == "np" and node.attr in NP_CONSTANTS:
@@ -276,7 +307,7 @@ class Translator(ast.NodeTransformer):
         if isinstance(node.op, (ast.BitAnd, ast.BitOr)) and (_is_number(left) or _is_number(right)):
             out = _of_bits(node.op, left, right)
             if isinstance(out, ast.Constant):
-                self.remark = (
+                self.say(
                     f"Python reads `{ast.unparse(node)}` before the comparison beside it, and it is {out.value!r} for "
                     "every row. The import keeps that; parentheses around the comparison would change it"
                 )
@@ -292,7 +323,29 @@ class Translator(ast.NodeTransformer):
             return ast.BoolOp(ast.Or(), [_as_and(left), _as_and(right)])
         if type(node.op) not in BINARY:
             raise ImportError_(f"operator in {ast.unparse(node)}")
+        if isinstance(node.op, (ast.Mult, ast.Pow)) and any(map(_in_few_bits, (node.left, node.right))):
+            self.say(
+                "ActivitySim works this out in 8 or 16 bits, where a number that is too large becomes another one: 100 * 2 "
+                "is -56 in 8 bits. The import keeps the number"
+            )
+        whole = isinstance(node.op, (ast.FloorDiv, ast.Mod))
+        if whole and self.python and not self._never_zero(node.right, right):
+            return self._whole_division(left, node.op, right)
         return ast.BinOp(left, node.op, right)
+
+    def _never_zero(self, written: ast.expr, divisor: ast.expr) -> bool:
+        """Is a divisor a number that is not 0."""
+        value = getattr(divisor, "value", None)
+        if isinstance(written, ast.Name) and ast.unparse(divisor).startswith("c."):
+            value = plain(self.constants.get(written.id))
+        return bool(value) and isinstance(value, (int, float))
+
+    def _whole_division(self, x: ast.expr, op: ast.operator, y: ast.expr) -> ast.expr:
+        """x // y and x % y of whole numbers where y is 0: pandas gives inf or a blank, and a kernel 0. (pandas.eval gives 0
+        too, so a spec's row without @ stays as it is.)"""
+        zero = ast.Compare(y, [ast.Eq()], [ast.Constant(0)])
+        at_zero = ast.BinOp(x, ast.Div(), y) if isinstance(op, ast.FloorDiv) else self.BLANK
+        return call("where", zero, at_zero, ast.BinOp(x, op, y))
 
     def visit_UnaryOp(self, node):
         operand = self.visit(node.operand)
@@ -303,8 +356,13 @@ class Translator(ast.NodeTransformer):
         return ast.UnaryOp(node.op, operand)
 
     def visit_Compare(self, node):
-        if (nxt := self.next_tour_type(node)) is not None:
-            return self.visit(nxt)
+        match node:
+            case ast.Compare(ast.Call(ast.Attribute(column, "shift"), [by]), [ast.Eq()], [ast.Constant(str(want))]) if (
+                ast.unparse(by) == "-1" and ast.unparse(column) in ("df.tour_type", "tour_type")
+            ):
+                return self.next_tour_type(column, want)
+        if any(isinstance(side, ast.Constant) and side.value is None for side in node.comparators):
+            raise ImportError_("a comparison with None holds for no row, blank or not: .isna() asks for a blank")
         if (
             len(node.ops) == 1
             and isinstance(node.ops[0], ast.In)
@@ -314,9 +372,7 @@ class Translator(ast.NodeTransformer):
             and node.comparators[0].attr == "columns"
         ):
             key = f"has:{node.left.value}"
-            if key not in self.flags:
-                raise ImportError_(f"no flag for {ast.unparse(node)}")
-            return ast.Constant(self.flags[key])
+            return self._flag(key, node)
         if (
             len(node.ops) == 1
             and isinstance(node.ops[0], ast.In)
@@ -324,10 +380,7 @@ class Translator(ast.NodeTransformer):
             and isinstance(node.left.value, str)
             and isinstance(node.comparators[0], ast.Name)
         ):
-            key = f"has:{node.comparators[0].id}.{node.left.value}"
-            if key not in self.flags:
-                raise ImportError_(f"no flag for {ast.unparse(node)}")
-            return ast.Constant(self.flags[key])
+            return self._flag(f"has:{node.comparators[0].id}.{node.left.value}", node)
         exact = [isinstance(op, (ast.Eq, ast.NotEq, ast.In, ast.NotIn)) for op in node.ops]
         left, *comps = (  # a constant that is compared like this is a code
             self.visit_Name(o, code=True)
@@ -343,11 +396,20 @@ class Translator(ast.NodeTransformer):
                 eq = isin(left, c.elts)
                 out.append(ast.UnaryOp(ast.Not(), eq) if isinstance(op, ast.NotIn) else eq)
             elif _is_zone(left) and (no := _NO_ZONE.get(ast.unparse(ast.Compare(_X, [op], [c])))) is not None:
+                if _of_zone_numbers(ast.Compare(left, [op], [c])):  # < 1: ActivitySim's first zone too
+                    self.say(ZONE_NUMBERS)
                 out.append(call("isnull", left) if no else _negated(call("isnull", left)))
             else:
                 out.append(self._compared(left, op, c))
             left = c
         return out[0] if len(out) == 1 else ast.BoolOp(ast.And(), out)
+
+    def _flag(self, key: str, node: ast.expr) -> ast.expr:
+        """Whether a table has a column."""
+        if key not in self.flags:
+            raise ImportError_(f"the import does not know whether {ast.unparse(node)}")
+        flag = self.flags[key]
+        return with_kind(ast.parse(flag, mode="eval").body, FLAG) if isinstance(flag, str) else ast.Constant(flag)
 
     def _compared(self, left: ast.expr, op: ast.cmpop, right: ast.expr) -> ast.expr:
         """left op right. A number is equal to no text in pandas: `industry == '20'` of a column of numbers is never
@@ -362,34 +424,21 @@ class Translator(ast.NodeTransformer):
             if isinstance(op, (ast.Eq, ast.NotEq)) and isinstance(getattr(text, "value", None), str):
                 if kind_of(number) in (NUMBER, FRACTION):
                     column = ast.unparse(number).split(".")[-1]
-                    self.remark = f"`{column}` is a number, and it is compared with a text, which it is never equal to"
+                    self.say(f"`{column}` is a number, and it is compared with a text, which it is never equal to")
                     return ast.Constant(isinstance(op, ast.NotEq))
         return ast.Compare(left, [op], [right])
 
-    def next_tour_type(self, node) -> ast.AST | None:
-        """df.tour_type.shift(-1) == 'work' on a person's mandatory tours (ActivitySim lists them in order: the
-        tour after one of a type that has more is of that type, the tour after the last of its type is the other
-        type): whether the person's next tour is of that type."""
-        left = node.left
-        if not (
-            len(node.ops) == 1
-            and isinstance(node.ops[0], ast.Eq)
-            and isinstance(node.comparators[0], ast.Constant)
-            and isinstance(left, ast.Call)
-            and isinstance(left.func, ast.Attribute)
-            and left.func.attr == "shift"
-            and ast.unparse(left.args[0]) == "-1"
-            and isinstance(left.func.value, ast.Attribute)
-            and left.func.value.attr == "tour_type"
-        ):
-            return None
-        want = str(node.comparators[0].value)
-        other = {"work": "school", "school": "work"}.get(want)
-        if other is None:
-            return None
-        same = f"tour_type == '{want}' and tour_type_num < tour_type_count"
-        after = f"tour_type == '{other}' and tour_num < tour_count and tour_type_num == tour_type_count"
-        return ast.parse(f"({same}) or ({after})", mode="eval").body
+    def next_tour_type(self, column: ast.expr, want: str) -> ast.expr:
+        """df.tour_type.shift(-1) == 'work' in a spec: of a tour's rows, one for each start and end, the next is the same
+        tour's too."""
+        if not self.of_alternatives:
+            raise ImportError_("shift reads the next row of ActivitySim's table, which is another chooser's")
+        self.say(
+            "`df.tour_type.shift(-1)` is the next row of ActivitySim's table, which here has a row for each start and end of "
+            "a tour. So it is the tour's own type (but for the last of its rows, where it is the next chooser's), and the "
+            "import reads it so, not as the type of the person's next tour"
+        )
+        return ast.Compare(self.visit(column), [ast.Eq()], [ast.Constant(want)])
 
     def _reindexed(self, src, key):
         """reindex(land_use.X, key) as the namespace the caller names; reindex(land_use.X * 640, key) reads each
@@ -426,6 +475,8 @@ class Translator(ast.NodeTransformer):
                 out = _negated(self.blank(self.visit(column)))
             case ast.Attribute(column, name):
                 out = _method(self.visit(column), name, args, options)
+            case ast.Name("min" | "max" as name) if len(args) == 1:
+                raise ImportError_(f"{ast.unparse(node)} is one number for the whole of ActivitySim's table")
             case ast.Name("abs" | "min" | "max" as name) if len(args) == 1 or name != "abs":
                 out = call(name, *args)
         if out is None:
@@ -442,7 +493,7 @@ class Translator(ast.NodeTransformer):
                     return self.visit(default)
                 if isinstance(default, ast.Constant):
                     self.absent[name] = default.value
-                return self._data(name)
+                return self.visit(ast.Attribute(ast.Name("df"), name))
             case ast.Call(ast.Attribute(ast.Name("size_terms"), "get"), args):
                 if [ast.unparse(a) for a in args[1:]] != ["df.purpose"]:
                     raise ImportError_("a size term that is not by the trip's purpose")
@@ -480,11 +531,13 @@ class Translator(ast.NodeTransformer):
                 back = attribute(ways[there], skim)
                 return back if how == "reverse" else call("max", attribute(there, skim), back)
             case ast.Call(ast.Attribute(_, "lognormal_for_df"), _, keywords):
-                # MTC's TNC/taxi wait-time sd are all zero: the draw is the mean (scale=True), so it is deterministic
                 given = {k.arg: k.value for k in keywords}
-                if self.flags.get("lognormal_sd_zero") and ast.unparse(given.get("scale", node)) == "True":
-                    return self.visit(given["mu"])
-                raise ImportError_("random draw in an expression")
+                if ast.unparse(given.get("scale", node)) == "True" and self._only_zero(self.visit(given["sigma"])):
+                    return self.visit(given["mu"])  # MTC's waits for a taxi: with scale=True, mu is the draws' mean
+                raise ImportError_(
+                    f"a random draw, with a deviation ({ast.unparse(given.get('sigma', node))}) that is not 0: a mode "
+                    "choice of the project draws none"
+                )
             case ast.Call(ast.Attribute(x, "astype")) if ast.unparse(x) != "np":
                 return _as_type(self.visit(x), node)
             case ast.Call(ast.Attribute(x, "apply"), [ast.Attribute(ast.Name("np")) as function]):
@@ -496,11 +549,25 @@ class Translator(ast.NodeTransformer):
             ):  # ids joined by _: a column of the project counts them
                 if (count := self.flags.get(f"count:{ast.unparse(x).removeprefix('df.')}")) is None:
                     raise ImportError_(f"no column counts the parts of {ast.unparse(x)}")
-                self.remark = (
+                self.say(
                     "ActivitySim counts 1 also for a text without any id (Python splits '' into one part), so it does"
                 )
                 return call("max", self._data(count, column=True), ast.Constant(1))
         return None
+
+    def _only_zero(self, x: ast.expr) -> bool:
+        """Is a translated number 0 for every chooser, or a blank."""
+        match x:
+            case ast.Constant(value):
+                return value == 0
+            case ast.Name(name):
+                return name in self.zeros
+            case ast.Call(ast.Name("where"), [_, *values]):
+                return all(ast.unparse(v) in BLANKS or self._only_zero(v) for v in values)
+            case ast.Attribute(ast.Name("c"), name) | ast.Subscript(ast.Attribute(ast.Name("c"), name), _):
+                value = plain(next(v for v in self.constants.values() if getattr(v, "cname", None) == name))
+                return not any(value.values() if isinstance(value, dict) else [value])
+        return False
 
     def other_than(self, key: ast.expr, cond: ast.expr) -> ast.expr:
         """other_than(df.household_id, cond): is there another person in the household for whom cond holds."""
@@ -698,6 +765,12 @@ def _is_zone(x: ast.expr) -> bool:
 
 
 # What is known of an expression's values. A column's is in the `kind` that Translator.visit gives its node.
+ZONE_ID = "zone"  # the number of a zone, which ActivitySim gives another one, from 0 (Configs.kinds)
+ZONE_NUMBERS = (
+    "the row has the number of a zone in it. ActivitySim numbers the zones itself, from 0 in the order of their "
+    "numbers in the file (recode_columns), so there the number is another zone's, and `> 0` leaves out the first zone. Here a zone has the "
+    "number that the file gives it"
+)
 FLAG = "flag"  # true or false
 ZERO_ONE = "01"  # a flag as a number: (a > 1).astype(int)
 NUMBER, FRACTION = "number", "fraction"  # a whole number, or any
@@ -755,6 +828,26 @@ def _is_number(x: ast.expr) -> bool:
     return kind_of(x) in (NUMBER, FRACTION, CODE)
 
 
+def _of_zone_numbers(x: ast.AST) -> bool:
+    """Is it arithmetic with the number of a zone, or a comparison with a number, but for one that asks if there is a
+    zone at all: a zone's number is 0 or more in ActivitySim, and -1 is none."""
+    match x:
+        case ast.Compare(left, ops, rights):
+            for a, op, b in zip([left, *rights], ops, rights, strict=False):
+                sign = _ARE[type(op)] if type(op) in _ARE else "in"
+                a, b, sign = (b, a, _TURNED.get(sign, sign)) if kind_of(b) == ZONE_ID else (a, b, sign)
+                if kind_of(a) == ZONE_ID and _is_number(b) and f"{sign} {ast.unparse(b)}" not in _ANY_ZONE:
+                    return True
+            return False
+        case ast.BinOp(a, _, b):
+            return ZONE_ID in (kind_of(a), kind_of(b))
+        case ast.Call(ast.Name("min" | "max" | "clip" | "abs" | "log" | "exp" | "sqrt" | "to_number"), args):
+            return any(kind_of(arg) == ZONE_ID for arg in args)
+        case ast.Subscript(_, key):
+            return kind_of(key) == ZONE_ID
+    return False
+
+
 def _as_and(x: ast.expr) -> ast.expr:
     """A flag, with a product of flags as `and`."""
     return ast.BoolOp(ast.And(), [_as_and(x.left), _as_and(x.right)]) if isinstance(x, ast.BinOp) else x
@@ -806,6 +899,14 @@ def _is_whole(x: ast.expr) -> bool:
     return False
 
 
+def _in_few_bits(x: ast.expr) -> bool:
+    """Is it x.astype(np.int8), of a number that is no flag as it is written."""
+    match x:
+        case ast.Call(ast.Attribute(of, "astype"), [kind]):
+            return re.search(r"int(8|16)\b", ast.unparse(kind)) is not None and not isinstance(of, ast.Compare)
+    return False
+
+
 def _truncated(x: ast.expr) -> ast.expr:
     """x as a whole number, towards zero, as numpy makes one."""
     if _is_flag(x):
@@ -845,6 +946,9 @@ def _filled(x: ast.expr, value: ast.expr) -> ast.expr:
     return call("where", call("isnull", x), value, x)
 
 
+_ARE = {ast.Lt: "<", ast.LtE: "<=", ast.Gt: ">", ast.GtE: ">=", ast.Eq: "==", ast.NotEq: "!="}
+_TURNED = {"<": ">", "<=": ">=", ">": "<", ">=": "<="}
+_ANY_ZONE = {"< 0", ">= 0", "<= -1", "> -1", "== -1", "!= -1"}  # there is no zone, or any
 BLANKS = ("None", "0 / 0")
 # Tests of a column of zones for ActivitySim's -1, no zone, which is a blank here: whether they hold for a blank
 _X = ast.Name("x")
@@ -868,7 +972,7 @@ def _with_other(x: ast.expr, value: ast.expr) -> ast.expr | None:
 def isin(obj: ast.expr, elts: list[ast.expr]) -> ast.expr:
     """obj == a or obj == b ...: specs have no `in`."""
     eqs: list[ast.expr] = [ast.Compare(obj, [ast.Eq()], [e]) for e in elts]
-    return eqs[0] if len(eqs) == 1 else ast.BoolOp(ast.Or(), eqs)
+    return ast.BoolOp(ast.Or(), eqs) if len(eqs) > 1 else eqs[0] if eqs else ast.Constant(False)
 
 
 def _pandas_precedence(text: str) -> str:
@@ -932,6 +1036,16 @@ def parse(text: str, *, python: bool = False) -> ast.expr:
                     f"{name}(...) with {', '.join(odd) or f'{given} arguments'}, which the import does not read"
                 )
     return tree
+
+
+def says(expr: str, known: Collection[str]) -> bool:
+    """Is a row's expression one of these."""
+    try:
+        return bool(known) and ast.dump(ast.parse(expr, mode="eval")) in [
+            ast.dump(ast.parse(k, mode="eval")) for k in known
+        ]
+    except SyntaxError:
+        return False
 
 
 class _Settled(ast.NodeTransformer):
@@ -1015,6 +1129,8 @@ def may_be_blank(node: ast.AST, blanks: Collection[str]) -> bool:
             return name in blanks or may_be_blank(link, blanks)
         case ast.Call(ast.Name("isnull" | "count" | "sum")):
             return False
+        case ast.BinOp(_, ast.Div() | ast.FloorDiv() | ast.Mod(), by) if not getattr(by, "value", None):
+            return True  # 0 / 0
         case ast.Call(ast.Name("where"), [test, value, _]) if "isnull(" in ast.unparse(test):
             return may_be_blank(value, blanks)  # x.fillna(value)
         case ast.Call(ast.Name("where"), [_, *values]):
