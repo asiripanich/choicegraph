@@ -111,19 +111,56 @@ LATE = {
         ("p.a * where(chooser.kind == 'meal', alt.start, 0)", "meal", "", None, [5, 6, 7, 8]),
         ("p.a * (not is_meal or alt.start > 6)", "meal", "", 7, []),
         ("p.a * (alt.start == code)", 2, "", 6, []),  # a code is a number in the spec and text in the CSV
+        ("p.a * (chooser.kind in ['shop', 'meal']) * (alt.start == 5)", "meal", "", 5, []),
+        ("p.a * (chooser.kind not in ['shop']) * (alt.start == 5)", "meal", "", 5, []),
+        ("p.a * (chooser.group in [1, 2]) * (alt.start == 6)", 2, "", 6, []),
+        ("p.a * (alt.start in [late, late + 1])", "shop", "", 6, []),
+        ("p.a * (1 - is_meal) * (alt.start == 5)", "shop", "", 5, []),
+        ("p.a * -is_meal * (alt.start == 5)", "meal", "", None, [-1, 0, 0, 0]),
+        ("p.a * (3 - is_meal) * chooser.old * (alt.start == 5)", "meal", "chooser.old", None, [2, 0, 0, 0]),
+        ("p.a * (alt.start == max(late, 5) % 4 + 3)", "meal", "", 6, []),
     ],
 )
 def test_the_hours_of_a_term_may_differ_by_the_picked_key(term, given, who, first, factors):
     before = lane(term, HOURS, LATE)  # nothing is picked
-    assert before is None or "chooser.kind" in before.who
+    assert before is None or "chooser." in before.who
     got = lane(term, HOURS, LATE, {"chooser.kind": given, "chooser.group": given})
     assert (got.by, got.who, got.first, got.factors) == ("start", who, first, factors) and not got.nothing
 
 
-@pytest.mark.parametrize("term", ["p.a * is_meal * (alt.start == 5)", "p.a[kind] * (alt.start > late + 2)"])
+@pytest.mark.parametrize(
+    "term",
+    [
+        "p.a * is_meal * (alt.start == 5)",
+        "p.a[kind] * (alt.start > late + 2)",
+        "p.a * (chooser.kind in ['meal', 'visit']) * (alt.start == 5)",
+        "p.a * (chooser.kind not in ['shop']) * (alt.start == 5)",
+        "p.a * (1 - (chooser.kind == 'shop')) * (alt.start == 5)",
+        "p.a * -is_meal * (alt.start == 5)",
+        "p.a * (is_meal / chooser.cars)",
+    ],
+)
 def test_a_term_may_do_nothing_for_the_picked_key(term):
     got = lane(term, HOURS, LATE, {"chooser.kind": "shop"})
     assert got is not None and got.nothing
+
+
+@pytest.mark.parametrize("part", ["log(chooser.kind)", "(chooser.kind + 1)", "log(0)", "(1 / 0)"])
+def test_a_term_with_a_part_that_cannot_be_worked_out_is_tied_to_no_hour(part):
+    assert lane(f"p.a * {part} * (alt.start == 5)", HOURS, LATE, {"chooser.kind": "shop"}) is None
+
+
+@pytest.mark.parametrize(
+    ("term", "factors"),
+    [
+        ("p.a * 2 * (alt.start == 5)", [2, 0, 0, 0]),
+        ("-(p.a * (alt.start == 5))", [-1, 0, 0, 0]),
+        ("p.a * (alt.start == 5) / 2", [0.5, 0, 0, 0]),
+        ("p.a * (alt.start // 2 == 3) * abs(alt.start - 8)", [0, 2, 1, 0]),
+    ],
+)
+def test_the_numbers_a_term_is_multiplied_by_count_in_each_hour(term, factors):
+    assert lane(term, HOURS, {}).factors == factors
 
 
 def test_the_names_a_term_reads_are_those_behind_its_attributes_and_not_its_keys():
@@ -410,6 +447,14 @@ def test_a_schedule_has_the_hours_of_each_value_of_the_key_they_differ_by(tmp_pa
     assert runs(meal) == {0: 7, 1: 6, 2: 7, 4: 5} and (meal["rest"], meal["off"]) == ([3], [])
     assert all(row["common"] for part in meal["parts"] for row in part["rows"])  # who is a meal is picked already
     assert hours["parts"] == shop["parts"]
+
+
+def test_the_travel_time_terms_of_an_imported_project_are_called_cost_too():
+    """It has the extension's words alone, and its cost terms are written with the coefficient of time."""
+    folder = Path(activitysim.__file__).parent
+    assert words_for([folder]).terms["coef_ivt"] == "Travel time and cost"
+    spec = folder.parents[2] / "tests/data/asim_configs/prototype_mtc/tour_mode_choice.csv"
+    assert re.search(r"cost.*,coef_ivt", spec.read_text(encoding="utf-8"), re.IGNORECASE)
 
 
 @pytest.mark.parametrize(("starter", "name"), [("mtc", "Travel time and cost"), ("sandag", "Travel time")])
