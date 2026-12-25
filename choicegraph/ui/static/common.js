@@ -40,6 +40,16 @@ export function tint(v, scale) {
   return v > 0 ? `rgba(30,99,214,${a})` : `rgba(226,98,20,${a})`;
 }
 
+// The colour of a number as its term uses it (ui/effects.py): turned round where the term takes it away, none where
+// more or less likely has no meaning, and a pale one that says only which way when it multiplies an amount
+export function shade(v, how, scale) {
+  if (!v || !how.sign) return "transparent";
+  return how.amounts.length ? v * how.sign > 0 ? "rgba(30,99,214,.12)" : "rgba(226,98,20,.13)" : tint(v * how.sign, scale);
+}
+
+// one cell over several columns of one width, each with its own colour
+export const bands = (colours) => `linear-gradient(90deg, ${colours.map((c, i) => `${c} ${(100 * i / colours.length).toFixed(3)}% ${(100 * (i + 1) / colours.length).toFixed(3)}%`).join(", ")})`;
+
 export function hourName(h) {
   const at = h % 24;
   if (at === 12) return "noon";

@@ -9,6 +9,7 @@ runs from and to. The page shows the answer under the line the name was clicked 
 
 from __future__ import annotations
 
+import ast
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass, field
@@ -28,6 +29,7 @@ SETTINGS = "settings"  # every other key of the spec
 FORMULAS = frozenset({"filter", "keys", "od", "shadow_pricing", "sequence", "logsum_inputs", "group_option"})
 _FOR = re.compile(r"for\s+(\w+)\s+in\s+(\w+)")
 _TYPES = {"int": "whole number", "float": "number", "bool": "yes or no", "str": "text"}
+_TIMETABLE = frozenset({"tt.fits", "tt.ends_at_start", "tt.begins_at_end"})  # its values that are a yes or no
 _LEGS = {  # docs/models/spec.md: from, to and the period of each level of service name
     "od": ("orig", "dest", "period"),
     "do": ("dest", "orig", "back_period"),
@@ -289,6 +291,88 @@ class Names:
         formula = "".join(t.text for t in found.formula)
         return formula if re.fullmatch(r"\w+\.\w+", formula) else key
 
+    def about(self, text: str, part: Part | None = None) -> Meaning | None:
+        """What a name means, without listing it among those the page shows."""
+        kept = dict(self.found)
+        try:
+            key = next((self.ask(t, part) for t in self.tokens(text)), None)
+            return self.found.get(key) if key else None
+        finally:
+            self.found = kept
+
+    def codes(self, key: str) -> dict[str, str]:
+        """What the values of a key of the coefficients, or of a column (`chooser.ptype`), mean where the project
+        declares it: `codes:` of the column it comes from."""
+        keys = self.raw.get("keys")
+        said = keys.get(key) if isinstance(keys, dict) else None
+        source = said.get("from") if isinstance(said, dict) else said
+        found, part = self.about(str(source or key)), None
+        for _ in range(5):  # a prepared column that is another column by a new name
+            if found is None or found.value is not None or len(found.parts) != 1 or found.kind == "key":
+                break
+            part = self.parts[found.parts[0]]
+            if not re.fullmatch(r"[\w.]+", part.text):
+                break
+            found = self.about(part.text, part if part.section == PREPARE else None)
+        value = found.value if found is not None and found.column else None
+        return {k: str(v) for k, v in value.items()} if isinstance(value, dict) else {}
+
+    def member_codes(self, member: str, column: str) -> dict[str, str]:
+        """The same for a column of a group's members, whose table is the one with the key `member`."""
+        table = next((n for n, e in self.declared.entities.items() if e.key == member), None)
+        attr = self.declared.entities[table].attrs.get(column) if table else None
+        return {str(k): str(v) for k, v in ((attr.codes if attr else None) or {}).items()}
+
+    def yes_no(self, node: ast.AST, where: "Part | str | None" = None, depth: int = 0) -> bool:
+        """Whether an expression is 1 or 0 (yes or no) and nothing else, following the names in it. where: the entry
+        of prepare: it is in, or the table whose formula it is; None for the spec's terms and attributes."""
+        if isinstance(node, (ast.Compare, ast.BoolOp)):
+            return True
+        if isinstance(node, ast.Constant):
+            return node.value in (0, 1)
+        if isinstance(node, ast.UnaryOp):
+            return isinstance(node.op, ast.Not)
+        if isinstance(node, ast.BinOp):
+            if isinstance(node.op, ast.Mult):
+                return self.yes_no(node.left, where, depth) and self.yes_no(node.right, where, depth)
+            some = _sum(node)
+            return len(some) > 1 and _one_at_most(some) and all(self.yes_no(n, where, depth) for n in some)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "where":
+            return len(node.args) == 3 and all(self.yes_no(n, where, depth) for n in node.args[1:])
+        if not isinstance(node, (ast.Name, ast.Attribute)) or depth > 6:
+            return False
+        text = ast.unparse(node)
+        if text in _TIMETABLE:
+            return True
+        if not re.fullmatch(r"[\w.]+", text):  # od[alt].ivt
+            return False
+        if isinstance(where, str):
+            found = self._table_column(text, where, [n for n in text.split(".") if n != "chooser"], "")
+        else:
+            asked = self.about(text, where)
+            if asked is None or asked.kind not in ("attribute", "column", "column made for this step"):
+                return False
+            found = asked
+        if found.column is not None:
+            declared = self.declared.entities[found.column[0]].attrs.get(found.column[1])
+            if declared is not None:
+                only = set(declared.codes) if declared.codes else {declared.min, declared.max}
+                if declared.type == "bool" or declared.type == "int" and only <= {0, 1}:
+                    return True
+        inside: list[tuple[str, Part | str | None]] = [
+            (p.text, p if p.section == PREPARE else None) for p in (self.parts[i] for i in found.parts)
+        ]
+        if found.formula:
+            inside.append(
+                ("".join(t.text for t in found.formula), found.column[0] if found.column else self.home or "")
+            )
+        try:
+            return bool(inside) and all(
+                self.yes_no(ast.parse(said.strip(), mode="eval").body, at, depth + 1) for said, at in inside
+            )
+        except (SyntaxError, RecursionError):
+            return False
+
     def _keep(self, key: str, make: Callable[[], Meaning]) -> str:
         if key not in self.found:
             self.found[key] = make()
@@ -423,6 +507,30 @@ class Names:
         if link is not None:
             return link.target
         return next((n for n, e in self.declared.entities.items() if step in (e.alias, n)), None)
+
+
+def _sum(node: ast.AST) -> list[ast.expr]:
+    """The parts of a + b + c."""
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return [*_sum(node.left), *_sum(node.right)]
+    return [node] if isinstance(node, ast.expr) else []
+
+
+def _one_at_most(some: list[ast.expr]) -> bool:
+    """Whether each part asks another value of the same column (`ptype == 1 and ...`), so that one holds at most."""
+
+    def asks(node: ast.expr) -> dict[str, object]:
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
+            return {**asks(node.left), **asks(node.right)}
+        if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.And):
+            return {k: v for n in node.values for k, v in asks(n).items()}
+        if isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.ops[0], ast.Eq):
+            value = node.comparators[0]
+            return {ast.unparse(node.left): value.value} if isinstance(value, ast.Constant) else {}
+        return {}
+
+    asked = [asks(n) for n in some]
+    return any(all(c in a for a in asked) and len({a[c] for a in asked}) == len(some) for c in asked[0])
 
 
 def _under(name: str, key: str) -> bool:

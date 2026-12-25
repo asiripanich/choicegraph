@@ -1,6 +1,8 @@
 """Plain words for the names in a project's models: what a step does, what an alternative, a key's value or a term is.
 
-An extension may ship them in `words.yaml`, beside its package.yaml (activitysim's says what its models' names mean).
+An extension may ship them in `words.yaml`, beside its package.yaml (activitysim's says what its models' names mean),
+and so may a project or a starter in its package's folder, for what differs by region: the nearest folder's words win,
+and `codes:` in entities.yaml win over all of them (sheet.py).
 A name without words shows as it is written, tidied (`plain_name`), so nothing depends on the file. In a spec, a
 comment at the end of a term's line names the term and wins.
 """
@@ -64,7 +66,7 @@ def plain_name(name: str) -> str:
 
 
 def words_for(folders: Iterable[Path]) -> Words:
-    """The words of the extensions in `folders`, the first one's where two say the same name."""
+    """The words in `folders`, the first one's where two say the same name."""
     said: dict[str, dict] = {}
     for folder in folders:
         path = folder / FILE
@@ -76,8 +78,9 @@ def words_for(folders: Iterable[Path]) -> Words:
 
 @functools.lru_cache(maxsize=8)
 def _read(path: Path, stamp: int) -> dict[str, dict]:
-    raw = load_yaml(path.read_text(encoding="utf-8")) or {}
-    return {key: _by_text(raw[key]) for key in Words.__dataclass_fields__ if isinstance(raw.get(key), dict)}
+    raw = load_yaml(path.read_text(encoding="utf-8"))
+    said = raw if isinstance(raw, dict) else {}
+    return {key: _by_text(said[key]) for key in Words.__dataclass_fields__ if isinstance(said.get(key), dict)}
 
 
 def _by_text(raw: Any) -> Any:

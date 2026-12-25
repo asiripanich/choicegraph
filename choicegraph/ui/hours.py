@@ -11,10 +11,13 @@ logsum is tied to no hour.
 from __future__ import annotations
 
 import ast
+import functools
 import math
 import operator
 from collections.abc import Callable
 from dataclasses import dataclass, field
+
+from .effects import is_coefficient, reads_a_name
 
 BY = ("start", "end", "duration")
 _COMPARE: dict[type, Callable] = {
@@ -49,6 +52,7 @@ class Lane:
     first: int | None = None  # the hours it holds for, when it is 1 there and 0 elsewhere
     last: int | None = None
     factors: list[float] = field(default_factory=list)  # else what the coefficient is multiplied by, hour by hour
+    amounts: list[str] = field(default_factory=list)  # of `who`, what it is multiplied by that need not be a yes or no
 
 
 def hours_of(rows: list[tuple[int, int]]) -> dict[str, list[int]]:
@@ -74,13 +78,64 @@ def lane(text: str, hours: dict[str, list[int]], attributes: dict[str, str]) -> 
         got = [_number(_value(node, by, h)) for h in hours[by]]
     except (_NotByHour, ArithmeticError, ValueError):
         return None
-    who = " and ".join(_who(node))
+    held = _who(node)
+    who = " and ".join(text for text, _ in held)
+    amounts = [text for text, condition in held if not condition]
     on = [h for h, x in zip(hours[by], got) if x]
     if not on:
         return None
     if set(got) <= {0.0, 1.0} and len(on) == on[-1] - on[0] + 1:
-        return Lane(by, who, on[0], on[-1])
-    return Lane(by, who, factors=got)
+        return Lane(by, who, on[0], on[-1], amounts=amounts)
+    return Lane(by, who, factors=got, amounts=amounts)
+
+
+def shape_of(hours: list[int], factors: list[float]) -> dict:
+    """What a term's factors count, so that the page can say it: {is, at, times}. `later`: each hour; `before` and
+    `after`: the hours before or after `at`; `sqrt_before`, `sqrt_after`: their square root; `from`: the hours from
+    `at`, either way; `same`: one number in some hours. `most`: how many hours count at most. {} when it is none of
+    these."""
+    on = [(h, x) for h, x in zip(hours, factors) if x]
+    steps = {round(b - a, 9) for a, b in zip(factors, factors[1:])}
+    if len(steps) == 1 and 0 not in steps:
+        return {"is": "later", "at": None, "times": steps.pop()}
+    if len({x for _, x in on}) == 1:
+        return {"is": "same", "at": None, "times": on[0][1]}
+    for name, side in (("before", -1), ("after", 1)):
+        edge = on[0][0] - 1 if side > 0 else on[-1][0] + 1  # the last hour it leaves at 0
+        if edge not in hours or factors[hours.index(edge)]:
+            continue
+        far = [side * (h - edge) for h, _ in on]
+        top = max((x for _, x in on), key=abs)
+        most = min(d for d, (_, x) in zip(far, on) if x == top)  # where it stops growing
+        for root in (False, True):
+            counted = [min(d, most) ** (0.5 if root else 1) for d in far]
+            each = {round(x / c, 6) for c, (_, x) in zip(counted, on)}
+            if len(each) == 1:
+                more = {"most": most} if most < max(far) else {}
+                return {"is": f"sqrt_{name}" if root else name, "at": edge, "times": each.pop(), **more}
+    low = [h for h, x in zip(hours, factors) if not x]
+    if len(low) == 1:
+        each = {round(x / abs(h - low[0]), 6) for h, x in on}
+        if len(each) == 1:
+            return {"is": "from", "at": low[0], "times": each.pop()}
+    return {}
+
+
+def by_hour_of(text: str, attributes: dict[str, str]) -> str:
+    """The part of a term that reads the hour, as written: what to show when shape_of has no words for it."""
+
+    def parts(node: ast.expr) -> list[ast.expr]:
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
+            return [*parts(node.left), *parts(node.right)]
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            return [*parts(node.left), ast.BinOp(ast.Constant(1), ast.Div(), node.right)]
+        return [node]
+
+    def read(node: ast.expr) -> bool:
+        return not reads_a_name(node) or _by_hour(_inline(ast.parse(ast.unparse(node), mode="eval").body, attributes))
+
+    said = [n for n in parts(ast.parse(text.strip(), mode="eval").body) if read(n)]
+    return ast.unparse(functools.reduce(lambda a, b: ast.BinOp(a, ast.Mult(), b), said)) if said else ""
 
 
 def _is(node: ast.AST, name: str) -> bool:
@@ -171,12 +226,25 @@ def _constant(node: ast.expr) -> float:
     raise _NotByHour
 
 
-def _who(node: ast.expr) -> list[str]:
-    """The parts of a product or an `and` that read no hour and are not the coefficient."""
+def _who(node: ast.expr) -> list[tuple[str, bool]]:
+    """The parts of a product or an `and` that read no hour and are not the coefficient, and whether each is a
+    condition."""
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        return _who(node.operand)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
         return [*_who(node.left), *_who(node.right)]
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        return [*_who(node.left), *((f"1 / ({text})", False) for text, _ in _who(node.right))]
     if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.And):
-        return [w for v in node.values for w in _who(v)]
-    if _by_hour(node) or isinstance(node, ast.Constant) or any(_is(n, "p") for n in ast.walk(node)):
+        return [(text, True) for v in node.values for text, _ in _who(v)]
+    if is_coefficient(node) or (_by_hour(node) and not _of_chooser(node)):
         return []
-    return [ast.unparse(node)]
+    if not reads_a_name(node):
+        return []  # numbers alone
+    return [(ast.unparse(node), isinstance(node, (ast.Compare, ast.BoolOp)))]
+
+
+def _of_chooser(node: ast.expr) -> bool:
+    """Whether a part that reads the hour also reads something of the chooser's (`alt.start / chooser.cars`)."""
+    calls = {n.func.id for n in ast.walk(node) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+    return any(isinstance(n, ast.Name) and n.id != "alt" and n.id not in calls for n in ast.walk(node))

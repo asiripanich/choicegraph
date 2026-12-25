@@ -4,7 +4,7 @@ import { draft, labelOf, leave, plural } from "./common.js";
 import { Flow, Settings } from "./flow.js";
 import { PartRow, useAsked } from "./names.js";
 import { badNests, countNests, Nests } from "./nests.js";
-import { Files, Fixed, Sheet, Together } from "./sheet.js";
+import { Files, Fixed, Legend, Sheet, Together } from "./sheet.js";
 import { Shares, sharesWarning } from "./shares.js";
 
 const PARTS = {
@@ -94,7 +94,7 @@ export function StepPage({ step, open, edit, stepEdit, undo, changes }) {
       ${table && !["fixed", "shares"].includes(sheet.shape) || PARTS[at] ? html`<div class="toolbar">${finder}
         ${table ? (sheet.picks || []).map((p, i) => p.options.length < 2 ? null : p.options.length > 12 ? html`<label class="sm">${p.name} <select value=${picked[i] || 0} onChange=${(e) => { const x = [...picked]; x[i] = Number(e.target.value); setPicked(x); }}>${p.options.map((o, k) => html`<option value=${k}>${o.name}</option>`)}</select></label>` :
           html`<div class="segs" role="group" aria-label=${p.name}>${p.options.map((o, k) => html`<button class=${`seg${k === (picked[i] || 0) ? " on" : ""}`} aria-pressed=${k === (picked[i] || 0) ? "true" : "false"} title=${o.id} onClick=${() => { const x = [...picked]; x[i] = k; setPicked(x); }}>${o.name}</button>`)}</div>`) : null}
-        ${table ? html`<span class="legend"><i class="less"></i>less likely<i class="moreso"></i>more likely</span>` : null}
+        ${table ? html`<${Legend} model=${model} />` : null}
         ${PARTS[at] ? html`<span class="mut sm">${PARTS[at].about}</span>` : null}</div>` : null}
       ${at === "nests" ? html`<${Nests} step=${step} edit=${edit} changes=${changes} />` :
         at === "settings" ? html`<div class="sheet"><div class="setpage"><${Settings} step=${step} edit=${edit} /></div></div>` :
