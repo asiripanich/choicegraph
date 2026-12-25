@@ -200,7 +200,7 @@ Each pass goes round four stops. A pass takes about a minute for 50,000 househol
    roads, is left out of the average) and `scale` scales them up to the region's households.
 3. **They go on the roads.** `aequilibrae.assign` loads each period's matrices onto the
    roads until drivers could save no more than 0.01% of their time and costs on other paths (a gap of 1e-4). From the
-   third pass on it starts from the volumes of the pass before, so ITERATIONS
+   third pass on it starts from the volumes of the pass before, so it soon needs only a few steps
    ([how](extensions/aequilibrae.md#the-assignment-step)).
 4. **The roads feed the skims back.** The congested times and distances between the
    zones become a new version of the skims (`SOV_TIME`, `HOV2_TIME` and the rest), and

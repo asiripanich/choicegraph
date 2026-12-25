@@ -122,7 +122,8 @@ In a loop, the assignment does not start afresh in each pass:
 | second | the times that the first ended with | `gap:` |
 | later ones | the last pass's volumes: the trips that are new are put on the roads, and those that are gone are taken off the paths they were on | `gap:` |
 
-The less the trips change, the less there is left to do. SAVED When more trips are gone between two zones than those paths can
+The less the trips change, the less there is left to do: on the Bay Area's roads with 50,000 households, the third pass looks
+for cheaper paths 7 times and the fourth twice, where an assignment from empty roads needs about 50. When more trips are gone between two zones than those paths can
 give back, part of the volumes stays and the other trips are loaded afresh.
 
 Put an `aequilibrae.free_flow` step before the first model when the project's own

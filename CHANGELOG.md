@@ -43,7 +43,8 @@ can change between releases, and no compatibility shims are kept.
 - The `aequilibrae` extension finds paths, road equilibria and the riders' lines with code of its own. It no longer calls
   AequilibraE, so there is nothing more to install (the `aequilibrae` extra is gone) and nothing to compile on a Mac. The tests
   compare its answers with AequilibraE's.
-- SPEED
+- A demand and supply loop is about twice as fast. On the Bay Area's roads with 50,000 households (4 cores, four passes) a run takes
+  199 s, where it took 385 s, and the assignment is 7 to 12 s of a pass, where it was about 55 s.
 - In a loop, each road assignment starts from the volumes that the last pass ended with, and the first pass, whose trips the
   second replaces, stops at 10 times `gap:`.
 - `algorithm:` and `cores:` are no longer settings of the `aequilibrae` steps: take them out. The steps use every core that the run may

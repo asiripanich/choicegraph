@@ -58,7 +58,7 @@ region. It is the example [the walkthrough](mtc-loop.md) runs and captures.
 **What to look at.** `build.py`, which downloads and checks the data, draws the households and writes
 `WORK/project`, a project that extends `examples/mtc_small`. The folder's `README.md` lists what differs
 (the data paths, the assignment's `scale:`, the household to explain and the loop's passes). Transit is opt-in
-here: `--transit` skims the lines each pass and assigns the riders after the loop; finding the skims adds about 14 s a
+here: `--transit` skims the lines each pass and assigns the riders after the loop; skimming the lines adds about 20 s a
 pass on 4 cores. Without it the models read the input transit skims. Shadow pricing is opt-in too:
 `--shadow-pricing [METHOD]` holds each zone's workers and pupils to its jobs and school places, and the README compares
 the methods.
