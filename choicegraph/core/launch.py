@@ -658,15 +658,14 @@ class Saved:
     def __init__(self, request: RunRequest, decl: ProjectDecl, protect: tuple[Path, ...] = ()):
         if request.name:
             runs.check_name(request.name)
-        default = runs.default_name(decl)  # the flow's name, unless it is the default flow: then base
         self.folder: Path | None = (
             None
             if not request.save
             else Path(request.out)
             if request.out
-            else runs.run_folder(decl.root, request.name or default)
+            else runs.run_folder(decl.root, runs.saved_as(decl, request.name))
         )
-        self.name = request.name or (self.folder.name if request.out and self.folder else default)
+        self.name = request.name or (self.folder.name if request.out and self.folder else runs.default_name(decl))
         if request.out and self.folder and seeds.set_of(self.folder):  # one seed of runs/NAME: NAME/seed_K
             self.name = f"{self.folder.parent.name}/{self.name}"
         self.decl, self.root, self.seed, self.protect = decl, decl.root, decl.seed, protect

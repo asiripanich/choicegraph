@@ -182,7 +182,7 @@ def test_a_study_with_no_drawn_run_yet_says_so(tmp_path):
 
 def test_the_runs_it_takes_to_say_what_moves_a_result():
     x = {**draws(12, "ab"), "still": np.ones(12), "land": NAMES[np.arange(12) % 3]}
-    assert runs_needed(x) == 2 * (1 + 2 + 0 + 2) == ranges({k: run(y=k) for k in range(13)}, x).needed
+    assert runs_needed(x) == 2 * (1 + 2 + 1 + 2) == ranges({k: run(y=k) for k in range(13)}, x).needed
     assert runs_needed({}) == 2
 
 

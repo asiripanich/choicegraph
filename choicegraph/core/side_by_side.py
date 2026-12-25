@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import IO
 
 from ..errors import SpecError
-from ..machine import cores as _cores
+from ..machine import cores as _cores, interrupt
 from ..machine.memory import parse_memory
 from ..machine.spawn import python
 from .launch import NotRun, base_folder, has_loop, option_pairs, package_list
@@ -113,8 +113,11 @@ def run_all(
     brief: bool = False,
 ) -> None:
     """Make every run, several at once when they fit, and fill in how each ended. began and ended are called as a
-    run starts and ends. brief: say only how many go at once and which failed, and print no run's console. When this stops itself, by Ctrl-C (which reaches the runs too) or an error, it waits for the
-    runs still going, so that none writes to its folder afterwards."""
+    run starts and ends. brief: say only how many go at once and which failed, and print no run's console.
+
+    When this stops itself, by Ctrl-C (which reaches the runs too) or an error, it waits for the runs still going, so
+    that none writes to its folder afterwards. Told to end by another signal, which reached this process alone, it stops
+    them first."""
     waiting = list(todo)
     going: dict[subprocess.Popen, tuple[Run, float, IO[str] | None]] = {}
     measured: float | None = None
@@ -147,7 +150,9 @@ def run_all(
                 if console is not None:
                     _tell(run, console, say, brief)
                 ended(run)
-    except BaseException:
+    except BaseException as why:
+        for process in going if isinstance(why, interrupt.Ended) else ():
+            process.terminate()
         for process in going:
             process.wait()
         raise
@@ -261,7 +266,7 @@ def _refuse(args, names: list[str | None]) -> None:
 
 def _scenario(args, name: str | None) -> _Scenario:
     decl = ProjectDecl.load(args.project, flow=args.flow, scenario=name, seed=args.seed)
-    folder = runs.run_folder(decl.root, args.name or runs.default_name(decl))
+    folder = runs.run_folder(decl.root, runs.saved_as(decl, args.name))
     return _Scenario(name, decl, folder, list(range(decl.seed, decl.seed + (args.seeds or 0))))
 
 

@@ -290,14 +290,14 @@ def ranges(runs: Grid | Mapping[int, pl.DataFrame], inputs: Mapping[str, np.ndar
         pl.Series("share", share[fitted].ravel()),
         pl.Series("chance", chance[fitted].ravel()),
     )
-    return Found(table, effects, len(drawn), RUNS_A_TERM * line.count)
+    return Found(table, effects, len(drawn), runs_needed(inputs))
 
 
 def runs_needed(inputs: Mapping[str, np.ndarray]) -> int:
     """The drawn runs it takes to say what moves a result. inputs: input name -> its value in each draw, as `ranges`
     takes them."""
     values = [np.asarray(x) for x in inputs.values()]
-    return RUNS_A_TERM * Terms.of(values, len(values[0]) if values else 0, squares=False).count
+    return RUNS_A_TERM * (1 + sum(max(len(np.unique(x)) - 1, 1) if is_choice(x) else 1 for x in values))
 
 
 def is_choice(x: np.ndarray) -> bool:
@@ -512,6 +512,8 @@ def _small(f: Found, change: bool, order: list[str]) -> list[Table]:
 
 
 def _range_said(f: Found) -> str:
+    if f.runs == 1:
+        return "the one run gives"
     return f"all {f.runs} runs lie between" if f.runs < FEW else "90 in 100 runs lie between"
 
 

@@ -42,7 +42,12 @@ def is_study(folder: str | Path) -> bool:
 
 
 def read(folder: str | Path) -> dict:
-    return json.loads((Path(folder) / FILE).read_text())
+    """study.json; one that says nothing of runs when it can't be read, or was being deleted."""
+    try:
+        meta = json.loads((Path(folder) / FILE).read_text())
+    except ValueError:
+        meta = {}
+    return {**meta, "runs": meta.get("runs") or {}}
 
 
 def run_name(scenario: str, draw: int) -> str:
@@ -70,11 +75,22 @@ def finished(meta: dict) -> list[str]:
     return [name for name, run in meta["runs"].items() if run["status"] == "finished"]
 
 
+def has_numbers(run: Path) -> bool:
+    """Whether the numbers of a run are kept, and whole: a parquet file ends as it begins, with PAR1."""
+    path = run / NUMBERS
+    if not path.is_file():
+        return False
+    with path.open("rb") as f:
+        f.seek(max(0, path.stat().st_size - 4))
+        return f.read() == b"PAR1"
+
+
 def summary(folder: str | Path) -> dict:
     """What `choicegraph list` shows of a study as one row, in the shape of a run.json."""
     meta = read(folder)
-    done = [meta["runs"][name] for name in finished(meta)]
-    whole = f"{len(done)} runs finished" if len(done) >= meta["wanted"] else f"{len(done)} of {meta['wanted']} runs"
+    wanted = meta["wanted"]
+    done = [meta["runs"][name] for name in finished(meta) if name in wanted]
+    whole = f"{len(done)} runs finished" if len(done) == len(wanted) else f"{len(done)} of {len(wanted)} runs"
     return {
         **meta,
         "status": f"study running, {whole}" if runs.status(meta) == "running" else f"study, {whole}",

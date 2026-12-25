@@ -226,6 +226,7 @@ def test_a_scenario_file_in_the_project_moves_with_it_and_carries_on_from_a_chec
         ("studies/made/.yaml.yaml", "a scenario is called as its file is"),
         ("studies/made/out.yaml", "studies/made/out.yaml: coefficients.tour_mode: keep ../a.csv in studies/made/"),
         ("studies/made/odd.yaml", "studies/made/odd.yaml: no key 'constant'"),
+        ("studies/made/base.yaml", "would be saved to runs/base, which is the project's own run: give it a --name"),
         (
             "short_walks,studies/made/dear_007.yaml",
             "a list names files of scenarios/; run a scenario given by its path",
@@ -238,6 +239,7 @@ def test_a_wrong_path_says_so_and_names_the_file_as_given(city, tmp_path, monkey
     (made / ".yaml.yaml").write_text("constants: {walk_limit: 2}\n")
     (made / "out.yaml").write_text("coefficients: {tour_mode: ../a.csv}\n")
     (made / "odd.yaml").write_text("constant: {walk_limit: 2}\n")
+    (made / "base.yaml").write_text("constants: {walk_limit: 2}\n")
     assert main(["run", str(city), "--scenario", given, *OPT]) == 2
     assert problem in capsys.readouterr().err and not (city / "runs").exists()
 

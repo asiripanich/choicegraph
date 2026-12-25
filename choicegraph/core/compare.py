@@ -254,11 +254,16 @@ def edited_between(a: Results, b: Results) -> list[str]:
     own = [s for s in (_scenario(a), _scenario(b)) if s is not None]
     rows = {model for s in own for model in s.coefficients}
     out: list[str] = []
-    for step in [k for k in was["reads"] if k in now["reads"]]:
-        # by name: the scenario's project may read its own copy of a file
-        x, y = ({Path(f).name: digest for f, digest in side["reads"][step].items()} for side in (was, now))
-        by_scenario = step.partition(".")[2] in rows  # its coefficients, and those of the models it reads
-        out += [f for f in _unlike(x, y) if not (by_scenario and f.endswith(".csv"))]
+    # by name: the scenario's project may read its own copy of a file
+    read = {
+        step: _unlike(*({Path(f).name: digest for f, digest in side["reads"][step].items()} for side in (was, now)))
+        for step in was["reads"]
+        if step in now["reads"]
+    }
+    # the coefficients that a scenario changes, which a model that takes a logsum of its model reads too
+    changed = {f for step, files in read.items() if step.partition(".")[2] in rows for f in files if f.endswith(".csv")}
+    for step, files in read.items():
+        out += [f for f in files if f not in changed]
         if was["settings"].get(step) != now["settings"].get(step):
             out.append(f"the settings of {step}")
     out += ["/".join(Path(f).parts[-2:]) for f in _unlike(was["declared"], now["declared"])]

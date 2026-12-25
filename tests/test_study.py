@@ -3,6 +3,7 @@ project's own run is a real one of the test city; the drawn ones are stand-ins, 
 their scenario file changed."""
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -11,8 +12,9 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
-from choicegraph.core import side_by_side
+from choicegraph.core import side_by_side, study_plan
 from choicegraph.core.saved import runs, study_runs
+from choicegraph.machine.locks import lock_file
 from citydata import Ended, copy_city
 
 SMALL = ["--sample", "30", "--at-once", "2"]
@@ -61,6 +63,7 @@ def city(ran, tmp_path, monkeypatch):
         folder = root / "runs" / "limits"
         started: list = []
         fails: set = set()
+        before: dict = {}  # name of a run -> what happens just before it starts
 
         def study(self, *args):
             self.started.clear()
@@ -77,6 +80,7 @@ def city(ran, tmp_path, monkeypatch):
     def start(argv, console):
         City.started.append(argv)
         out = Path(argv[argv.index("--out") + 1])
+        City.before.get(out.name, lambda: None)()
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(made, out)
         meta, failed = json.loads((out / "run.json").read_text()), out.name in City.fails
@@ -86,11 +90,14 @@ def city(ran, tmp_path, monkeypatch):
             says = yaml.safe_load(file.read_text()).get("constants", {})
             walk = says.get("walk_limit", 3)
             meta |= {"scenario": file.stem, "scenario_file": str(file)}
+            (out / "config" / "scenarios").mkdir()
+            for part in file.parent.glob(f"{file.stem}.*"):  # and its coefficients
+                shutil.copy(part, out / "config" / "scenarios")
             (out / "outputs" / "travel" / "summaries" / "tour_count.csv").write_text(f"count\n{1000 + 100 * walk}\n")
         (out / "run.json").write_text(json.dumps(meta))
         return Ended(int(failed))
 
-    City.started, City.fails = [], set()
+    City.started, City.fails, City.before = [], set(), {}
     monkeypatch.setattr(side_by_side, "start", start)
     monkeypatch.setattr(side_by_side.time, "sleep", lambda s: None)
     return City()
@@ -140,11 +147,67 @@ def test_the_same_command_carries_on(city, capsys):
     assert city.study("--runs", "4") == 0 and city.names() == ["short_003"]
     assert "9 of 10 runs are there already; 1 to go" in capsys.readouterr().out
     assert city.study("--runs", "4") == 0 and city.names() == []
-    assert city.study("--runs", "5") == 0 and city.names() == ["base_005", "short_005"]
-    assert city.study("--runs", "2") == 0 and city.names() == []  # the first 2 draws of the 5
-    assert "all 2 runs lie between" in capsys.readouterr().out
+
+
+def test_more_or_fewer_draws(city, capsys):
+    assert city.study("--runs", "2") == 0
+    numbers = city.folder / "runs" / "short_001" / "numbers.parquet"
+    numbers.write_bytes(numbers.read_bytes()[:-9])  # a damaged one is made again
+    assert city.study("--runs", "3") == 0 and city.names() == ["short_001", "base_003", "short_003"]
+    capsys.readouterr()
+    assert city.study("--runs", "1") == 0 and city.names() == []  # the first draw of the 3
+    assert "the one run gives" in capsys.readouterr().out
     assert city.study("--runs", "2", "--plan") == 0
     assert "nothing was run (--plan); 6 of 6 runs are there" in capsys.readouterr().out
+
+
+def test_an_edit_while_the_study_runs_stops_it(city, capsys):
+    """A run of another project is never put beside the others, whether the draws change the edited file or not."""
+    limits = city.root / "studies" / "limits.yaml"
+    study = yaml.safe_load(limits.read_text())
+    study["vary"]["coefficients"] = {"tour_mode": {"b_cost": {"sd": "10%"}}}
+    limits.write_text(yaml.safe_dump(study, sort_keys=False))
+    table = ("packages/travel/models/tour_mode.csv", "-0.35", "-0.3")
+    city.before["short_001"] = lambda: city.edit(*table)
+    assert city.study("--runs", "3") == 1
+    assert (
+        "the project was edited while the study ran (tour_mode.csv), so the study stops here" in capsys.readouterr().out
+    )
+    assert city.study("--runs", "3") == 2 and "coefficients changed: tour_mode.csv" in capsys.readouterr().err
+    city.edit(table[0], table[2], table[1])
+    made = city.folder / "runs" / "base_000" / "run.json"
+    now = made.read_text()
+    city.before["short_001"] = lambda: made.write_text(re.sub(r'(tour_mode.yaml": ")', r"\1x", now))
+    assert city.study("--runs", "3") == 1 and "short_001" in city.names()
+    assert "the project was edited while the study ran (tour_mode.yaml)" in capsys.readouterr().out
+    made.write_text(now)
+    city.before.clear()
+    assert city.study("--runs", "3") == 0
+
+
+def test_a_run_starts_where_the_first_one_ended(city, capsys, monkeypatch):
+    """With a loop or shadow prices the results of the project as it is are those of a run that starts like the others."""
+    monkeypatch.setattr(study_plan, "_starts_warm", lambda decl: True)
+    assert city.study("--runs", "2") == 0
+    assert city.names()[:3] == ["base_000", "base_again", "short_000"] and "7 runs" in capsys.readouterr().out
+    assert yaml.safe_load((city.folder / "changes" / "base_again.yaml").read_text()).keys() == {"description"}
+    totals = pl.read_csv(city.folder / "ranges" / "totals.csv").filter(row="tour_count")
+    assert totals["project"].to_list() == [1300, 1100, -200]
+
+
+def test_one_command_at_a_time(city, capsys):
+    assert city.study("--runs", "1") == 0
+    with lock_file(city.root / "runs" / ".limits.lock"):
+        assert city.study("--runs", "2") == 2
+    assert "is being written by another `choicegraph study limits`" in capsys.readouterr().err
+    # a killed study leaves its runs going: this process is one
+    name = city.folder / "runs" / "base_001"
+    runs.put(name / "run.json", {**runs.read(name), "status": "running", **runs.process()})
+    meta = study_runs.read(city.folder)
+    meta["runs"]["base_001"]["status"] = "running"
+    runs.put(city.folder / "study.json", meta)
+    assert city.study("--runs", "2") == 2
+    assert "runs of a study that was killed are still going" in capsys.readouterr().err
 
 
 def test_a_study_that_was_killed_reads_the_run_that_had_finished(city):
@@ -156,7 +219,13 @@ def test_a_study_that_was_killed_reads_the_run_that_had_finished(city):
     runs.put(city.folder / "study.json", meta | {"status": "running", "pid": 2**22 + 1})
     going = city.folder / "runs" / "base_002" / "run.json"
     going.write_text(going.read_text().replace('"finished"', '"running"'))
+    meta["runs"]["short_001"]["status"] = "running"  # read already, and its folder half thinned
+    runs.put(city.folder / "study.json", meta | {"status": "running", "pid": 2**22 + 1})
+    read, left = city.folder / "runs" / "short_001" / "numbers.parquet", city.folder / "runs" / "short_001" / "state"
+    was = read.stat().st_mtime_ns
+    left.mkdir()
     assert city.study("--runs", "2") == 0 and city.names() == ["base_002"]
+    assert read.stat().st_mtime_ns == was and not left.exists()
 
 
 @pytest.mark.parametrize(
@@ -172,6 +241,13 @@ def test_a_study_that_was_killed_reads_the_run_that_had_finished(city):
             (),
             "the project: coefficients changed: tour_mode.csv",
         ),
+        (
+            "packages/travel/models/summaries.yaml",
+            "stat: count",
+            "stat: count, where: period == 1",
+            (),
+            "the project's summaries",
+        ),
         ("project.yaml", "seed: 42", "seed: 43", (), "seed: 42, now 43"),
         ("project.yaml", "3000", "3000", ("--option", "firms=7"), "option firms: 2000, now 7"),
     ],
@@ -184,7 +260,7 @@ def test_runs_of_another_project_are_not_mixed(city, capsys, file, old, new, arg
     err = capsys.readouterr().err
     assert "the 4 runs in" in err and "--again" in err and f"  - {said}" in err
     assert city.study("--runs", "1", "--again", *args) == 0 and len(city.names()) == 4
-    assert [p.name for p in (city.root / "runs").iterdir()] == ["limits"]  # the one it replaced is gone
+    assert [p.name for p in (city.root / "runs").iterdir() if p.is_dir()] == ["limits"]  # the one it replaced is gone
 
 
 def test_a_study_that_cannot_go_on(city, capsys):
@@ -202,18 +278,50 @@ def test_a_study_that_cannot_go_on(city, capsys):
     assert (city.root / "runs" / "limits.before").is_dir()  # the finished one is kept until this one has its runs
 
 
+def test_a_study_replaced_by_one_that_stops_is_kept_until_the_new_one_is_whole(city, capsys):
+    kept = city.root / "runs" / "limits.before"
+    assert city.study("--runs", "1") == 0
+    first = study_runs.read(city.folder)["started"]
+
+    def stop():
+        raise KeyboardInterrupt
+
+    city.before["short_001"] = stop
+    assert city.study("--runs", "1", "--again") == 130
+    out = capsys.readouterr().out
+    assert "stopped; 3 of 4 runs are kept, and the same command without --again carries on from them" in out
+    assert f"the study it replaces is kept in {kept}" in out and study_runs.read(kept)["started"] == first
+    city.before.clear()
+    assert city.study("--runs", "1") == 0 and city.names() == ["short_001"]
+    assert not kept.exists()
+
+
+def test_draws_that_always_fail_do_not_stop_the_others_twice(city, capsys):
+    city.fails |= {"short_000", "base_001", "short_001"}
+    assert city.study("--runs", "3") == 1 and set(city.names()) >= city.fails
+    assert "drawn runs all failed" in capsys.readouterr().out
+    assert city.study("--runs", "3") == 1
+    assert set(city.names()[-3:]) == city.fails and "3 of 8 runs failed" in capsys.readouterr().out
+
+
 def test_what_a_study_refuses(city, capsys):
     city.edit("constants.yaml", "walk_limit: 3", "walk_limit: three")
     assert city.study() == 2
     city.edit("constants.yaml", "walk_limit: three", "walk_limit: 3")
     city.edit("packages/travel/models/tour_mode.yaml", "c.walk_limit", "c.walk_limits")
     capsys.readouterr()
-    assert city.study() == 2 and "lint found problems in base, so nothing was run" in capsys.readouterr().err
+    assert city.study() == 2 and "lint found problems in the project, so nothing was run" in capsys.readouterr().err
     assert not city.folder.exists()
     city.folder.mkdir(parents=True)
     (city.folder / "run.json").write_text("{}")
     city.edit("packages/travel/models/tour_mode.yaml", "c.walk_limits", "c.walk_limit")
     assert city.study() == 2 and "holds a run, not the study limits" in capsys.readouterr().err
+    assert city.study("--plan") == 2 and "holds a run, not the study limits" in capsys.readouterr().err
+    limits = city.root / "studies" / "limits.yaml"
+    limits.write_text(limits.read_text() + "  options: {firms: {values: [1000, 2000]}}\n")
+    assert city.study("--option", "firms=7") == 2
+    assert "--option firms: the study draws it for every run (studies/limits.yaml:" in capsys.readouterr().err
+    assert city.study("--option", "firm=7") == 2 and "no such option" in capsys.readouterr().err
 
 
 def test_the_other_commands_know_a_study(city, capsys):

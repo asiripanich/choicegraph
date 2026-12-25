@@ -81,6 +81,18 @@ def default_name(decl) -> str:
     return flow or DEFAULT_NAME
 
 
+def saved_as(decl, name: str | None) -> str:
+    """The name a run is saved under: --name, else its default. A scenario called as the project's own run (base.yaml) would
+    replace that run, so it needs a --name."""
+    default = default_name(decl)
+    if name is None and getattr(decl, "scenario", None) and default == default_name(replace(decl, scenario=None)):
+        raise SpecError(
+            f"{decl.scenario.label} would be saved to runs/{default}, which is the project's own run: give it a --name, or "
+            "the file another name"
+        )
+    return name or default
+
+
 def run_folder(root: str | Path, name: str | None) -> Path:
     """`runs/NAME` of a project folder: under the project, or where its local.yaml says."""
     from ..settings.local import runs_folder
@@ -398,7 +410,7 @@ def claim(folder: Path) -> Callable[[], None]:
     def check() -> None:
         if holds(folder):
             return
-        kept, where = _beside(folder), ""
+        kept, where = beside(folder), ""
         if holds(kept):
             back = f"to go on with it, stop the new run, remove {folder} and rename {kept.name} to {folder.name}"
             where = f"; it is in {kept} until the new run is saved ({back})"
@@ -519,11 +531,11 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), study: bool =
     folders the new run reads from (a checkpoint it carries on from), which must not be inside the one replaced. study:
     the folder is a study's, whose many runs only the study itself replaces."""
     folder = Path(folder)
-    meta = _replaceable(folder, protect, study)
+    meta = replaceable(folder, protect, study)
     if meta is None:
         return None
-    kept = _beside(folder)
-    before = _replaceable(kept, protect, study)
+    kept = beside(folder)
+    before = replaceable(kept, protect, study)
     finished = _finished(meta)
     if before is not None and _finished(before) and not finished:
         # the last run of this name failed or was stopped: the finished one before it stays the one kept
@@ -537,15 +549,17 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), study: bool =
     state = meta.get("status") or "unfinished"
     if "seeds" in meta:
         state = f"{len(meta['seeds'])} seeds, {state}"
-    note = f"replacing the run in {folder}" + (f" from {when}" if when else "") + f" ({state})"
+    note = (
+        f"replacing the {'study' if study else 'run'} in {folder}" + (f" from {when}" if when else "") + f" ({state})"
+    )
     return Replaced(folder, kept, note, finished)
 
 
 def prepare_each(folders: list[Path]) -> list[Replaced | None]:
     """`prepare` for each of several runs that go together: when one is refused, none is set aside."""
     for folder in folders:
-        if _replaceable(folder, ()) is not None:
-            _replaceable(_beside(folder), ())
+        if replaceable(folder) is not None:
+            replaceable(beside(folder))
     return [prepare(folder) for folder in folders]
 
 
@@ -566,16 +580,18 @@ def clear(folder: Path) -> None:
     shutil.rmtree(folder)
 
 
-def _beside(folder: Path) -> Path:
+def beside(folder: Path) -> Path:
     """Where the run in `folder` is set aside."""
     return folder.with_name(folder.name + BEFORE)
 
 
 def _finished(meta: dict) -> bool:
+    if "wanted" in meta:  # a study keeps each run that finished, however it ended itself
+        return any(run["status"] == "finished" for run in meta["runs"].values())
     return meta.get("status") in ("finished", "checkpoint")
 
 
-def _replaceable(folder: Path, protect: tuple[Path, ...], study: bool = False) -> dict | None:
+def replaceable(folder: Path, protect: tuple[Path, ...] = (), study: bool = False) -> dict | None:
     """The run.json (or seeds.json) of a folder that a new run may replace; None when there is nothing in the way."""
     if not folder.exists():
         return None

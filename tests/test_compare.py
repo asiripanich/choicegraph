@@ -10,7 +10,7 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
-from choicegraph.core.compare import compare, mean_of, side_by_side
+from choicegraph.core.compare import compare, edited_between, mean_of, side_by_side
 from choicegraph.core.saved.results import Results, key_columns
 from choicegraph.errors import SpecError
 from choicegraph.omx import write_omx
@@ -214,6 +214,22 @@ def test_compare_names_what_was_edited_between_the_two_runs(city, capsys):
     edits, version = compare(scen, base).told
     assert edits == "the project was edited between the two runs: steps.py, method"
     assert version.startswith("choicegraph: base ") and version.endswith(", short_walks 0.0.9")
+
+
+def test_coefficients_that_the_scenario_changes_are_no_edit_in_any_step_that_reads_them(city):
+    """A model that takes a logsum of tour_mode reads the rows that the scenario changes too."""
+    run = city / "runs" / "short_walks"
+    scenario = run / "config" / "scenarios" / "short_walks.yaml"
+    scenario.write_text(scenario.read_text() + "coefficients: {tour_mode: rows.csv}\n")
+    scenario.with_name("rows.csv").write_text("name,index,value\nb_cost,,-0.4\n")
+    for folder, digest in ((city / "runs" / "base", "as they are"), (run, "with the scenario's rows")):
+        meta = json.loads((folder / "run.json").read_text())
+        reads = meta["state"]["reads"]
+        for step in ("travel.tour_mode", next(s for s in reads if s != "travel.tour_mode")):
+            reads[step]["packages/travel/models/tour_mode.csv"] = digest
+        (folder / "run.json").write_text(json.dumps(meta))
+    base, other = (Results.of(city / "runs" / name, "compare") for name in ("base", "short_walks"))
+    assert edited_between(base, other) == []
 
 
 def test_compare_does_not_name_an_option_the_scenario_sets(city):
