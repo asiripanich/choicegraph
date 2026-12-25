@@ -25,7 +25,8 @@ commuters:
 
 A filter is written like the `where:` of a [summary](models/summaries.md), over the columns of its table, those that a model
 made too (`trips: trip_mode == 'WALK'`). It may follow links to one row: `home_zone_id.county_id` is the county a household
-lives in. Several filters of a segment hold together.
+lives in. Several filters of a segment hold together. A row without a value is kept by no comparison, not by `!=` either:
+`isnull(workplace_zone_id)` keeps the persons who have no workplace, and `not isnull(workplace_zone_id)` the others.
 
 **A filter reaches down, never up.** It keeps the rows of its own table and what belongs to them. `low_income` keeps the persons,
 tours and trips of its households. `commuters` keeps some persons, and of these the work tours and their trips, but all

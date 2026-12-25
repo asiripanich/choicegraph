@@ -20,10 +20,10 @@ from __future__ import annotations
 import ast
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import yaml
 
@@ -32,6 +32,7 @@ from ..._yaml import load_yaml, read_yaml
 from ...errors import SpecError
 from ...expressions import FUNCTIONS, NODES
 from ...narrow import WEIGHT
+from ...spec import ChoiceModel
 from ...yaml_lines import at_file, key_lines, shown
 from ..steps.step_checks import BAD_SPEC, Code, read_code
 from ..steps.steps import ModelStep, PythonStep, ShippedStep
@@ -108,26 +109,48 @@ def parse(name: str, filters: object, at: str = "", places: Mapping[str, str] | 
         here = _at(name, str(table), at, places or {})
         if not isinstance(text, str) or not text.strip():
             raise SpecError(f"{here} is a filter over its columns, such as income < 50000, not {text!r}")
-        _readable(cexpr.parse(text, here.removesuffix(":")), here)
-        kept[str(table)] = " ".join(text.split())
+        filter_tree(text, here)
+        kept[str(table)] = cexpr.one_line(text)
     return Segment(name, kept, " ".join(str(said).split()), at, places or {})
 
 
 _OTHER = {ast.BitAnd: "write and, not &", ast.BitOr: "write or, not |", ast.Invert: "write not, not ~"}
+DEEP = 100  # brackets in brackets: what works a filter out calls itself for each
 
 
-def _readable(tree: ast.AST, where: str) -> None:
-    """Refuse what no formula can say, in the words of what to write instead."""
+def filter_tree(text: str, where: str) -> ast.AST:
+    """The checked tree of a filter. where: starts a message about it. Refuses what no formula can say, in the words of what to
+    write instead."""
+    tree = cexpr.parse(text, where.removesuffix(":"))
+    level: list[ast.AST] = [tree]
+    for _ in range(DEEP):
+        level = [inner for n in level for inner in ast.iter_child_nodes(n)]
+    if level:
+        raise SpecError(
+            f"{where} {cexpr.one_line(text)[:60]}... is nested too deep; make a part of it a derived column"
+        )
     for n in ast.walk(tree):
         if isinstance(n, ast.operator | ast.unaryop | ast.boolop | ast.cmpop) and type(n) not in NODES:
             raise SpecError(f"{where} {_OTHER.get(type(n), 'write == or !=, or isnull(column) for a missing value')}")
         if isinstance(n, ast.Compare):
+            if none := next((side for side in (n.left, *n.comparators) if _is_none(side)), None):
+                column = ast.unparse(n.left if none is not n.left else n.comparators[0])
+                raise SpecError(
+                    f"{where} None is no value to compare with; write isnull({column}) for the rows without a value, or "
+                    f"not isnull({column}) for the others"
+                )
             for op, listed in zip(n.ops, n.comparators, strict=True):
                 if isinstance(op, ast.In | ast.NotIn) and not _written_out(listed):
                     raise SpecError(f"{where} in takes a written-out list, as in county_id in [4, 5]")
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in FUNCTIONS:
             if not FUNCTIONS[n.func.id].takes(len(n.args)):
                 raise SpecError(f"{where} {n.func.id} does not take {len(n.args)} values: {ast.unparse(n)}")
+    return tree
+
+
+def _is_none(node: ast.AST) -> bool:
+    """None, or a list that has it."""
+    return any(isinstance(n, ast.Constant) and n.value is None for n in (node, *getattr(node, "elts", ())))
 
 
 def _written_out(node: ast.AST) -> bool:
@@ -212,14 +235,18 @@ def problems(segment: Segment, decl: Declarations, made: Mapping[str, set[str]] 
         out += [f"{where} {table} has no column {n!r}{near(n, have)}" for n in sorted(cexpr.names(tree) - have)]
         made_there = {name: set(columns) for name, columns in made.items()}
         paths = [p for p in sorted(cexpr.paths(tree)) if decl.resolve_path(table, p, made_there) is None]
-        out += [f"{where} {p} leads to no column{_end_of(decl, table, p)}" for p in paths]
+        out += [f"{where} {p} leads to no column{end_of(decl, table, p)}" for p in paths]
         out += [
             f"{where} constants.yaml has no {n!r}{decl.constants.near(n)}"
             for n in sorted(cexpr.constants_read(tree))
             if decl.constants is not None and n not in decl.constants
         ]
-        out += [f"{where} {p}" for p in [*decl.unknown_codes(table, tree), *_not_codes(decl, table, tree)]]
         rows = [ast.unparse(a) for a in cexpr.aggregates(tree)]
+        compared = [] if rows else compared_with(tree)
+        chosen = _chosen(decl) if any(isinstance(value, str) for _, value in compared) else {}
+        for path, value in dict.fromkeys(compared):
+            wrong = _not_a_code(decl, table, path, value) or _not_a_text(decl, table, path, value, chosen)
+            out += [f"{where} {p}" for p in wrong]
         out += [f"{where} a filter can't count other rows; make {a} a derived column in entities.yaml" for a in rows]
         if not rows and _is_flag(decl, table, tree) is False:
             out.append(f"{where} {text} is not true or false; say which rows to keep, such as income < 50000")
@@ -253,7 +280,7 @@ def made_by_steps(decl: Declarations) -> dict[str, set[str]]:
     return out
 
 
-def _end_of(decl: Declarations, table: str, path: str) -> str:
+def end_of(decl: Declarations, table: str, path: str) -> str:
     """What the name at the end of a path may be: a column of the table that its links lead to."""
     links, _, last = path.rpartition(".")
     hops = decl.resolve_path(table, links)
@@ -267,22 +294,108 @@ def _end_of(decl: Declarations, table: str, path: str) -> str:
     return near(last, [*e.attrs, *e.derived, *(li.name for li in decl.one_links(link.target))])
 
 
-def _not_codes(decl: Declarations, table: str, tree: ast.AST) -> list[str]:
-    """The values in a written-out list (county_id in [4, 99]) that are no codes of the column."""
+def compared_with(tree: ast.AST) -> list[tuple[str, object]]:
+    """(column or link path, value) for each value that a filter names: ptype == 1, ptype != 1, county_id in [4, 5]."""
     out = []
     for n in ast.walk(tree):
-        if not (isinstance(n, ast.Compare) and len(n.ops) == 1 and isinstance(n.ops[0], ast.In | ast.NotIn)):
+        if not isinstance(n, ast.Compare):
             continue
-        listed = n.comparators[0]
-        if not isinstance(n.left, ast.Name | ast.Attribute) or not isinstance(listed, ast.List):
-            continue
-        path = ast.unparse(n.left)
-        found = decl.resolve_path(table, path)
-        for value in listed.elts if found is not None else ():
-            if found is not None and isinstance(value, ast.Constant):
-                hops, name = found
-                out += decl.code_problem(hops[-1].target if hops else table, name, value.value, path)
+        sides = [n.left, *n.comparators]
+        for op, a, b in zip(n.ops, sides, sides[1:]):
+            both = isinstance(op, ast.Eq | ast.NotEq)
+            for column, held in ((a, b), (b, a)) if both else ((a, b),) if isinstance(b, ast.List) else ():
+                if isinstance(column, ast.Name | ast.Attribute):
+                    values = held.elts if isinstance(held, ast.List) else [held]
+                    out += [(ast.unparse(column), ast.literal_eval(v)) for v in values if _written_out(ast.List([v]))]
     return out
+
+
+def _not_a_code(decl: Declarations, table: str, path: str, value: object) -> list[str]:
+    """What is wrong with comparing a column with a value that is not one of its codes."""
+    found = decl.resolve_path(table, path)
+    if found is None:
+        return []
+    hops, name = found
+    return decl.code_problem(hops[-1].target if hops else table, name, value, path)
+
+
+class _Texts(NamedTuple):
+    """The texts that a column can hold."""
+
+    its: set[str]
+    whose: str  # what they are, for a message
+    more: Collection[str] = ()  # those in the project's own Python that writes the table: one may be of the column
+
+
+def _not_a_text(
+    decl: Declarations, table: str, path: str, value: object, chosen: Mapping[tuple[str, str], _Texts]
+) -> list[str]:
+    """What is wrong with comparing a column with a text that it never holds. chosen: `_chosen`."""
+    found = _texts(decl, table, cexpr.parse(path), chosen)
+    if not isinstance(value, str) or found is None or value in found.its or value in found.more:
+        return []
+    known = f" ({', '.join(sorted(found.its)[:12])}{', ...' if len(found.its) > 12 else ''})"
+    return [f"compares {path} with {value!r}, which is not one of {found.whose}{near(value, found.its, known)}"]
+
+
+def _texts(decl: Declarations, table: str, tree: ast.AST, chosen: Mapping[tuple[str, str], _Texts]) -> _Texts | None:
+    """The texts that a formula, a column or a link path can give, where that is known."""
+    whose = "the values of its formula"
+    if isinstance(tree, ast.Constant) and isinstance(tree.value, str):
+        return _Texts({tree.value}, whose)
+    if isinstance(tree, ast.Call) and isinstance(tree.func, ast.Name) and tree.func.id == "where":
+        one, other = (_texts(decl, table, end, chosen) for end in tree.args[1:])
+        return _Texts(one.its | other.its, whose, {*one.more, *other.more}) if one and other else None
+    if not isinstance(tree, ast.Name | ast.Attribute):
+        return None
+    *links, name = ast.unparse(tree).split(".")
+    for each in links:
+        link = decl.link(table, each)
+        if link is None:
+            return None
+        table = link.target
+    formula = decl.entities[table].derived.get(name)
+    return chosen.get((table, name)) if formula is None else _texts(decl, table, cexpr.parse(formula), chosen)
+
+
+def _chosen(decl: Declarations) -> dict[tuple[str, str], _Texts]:
+    """The alternatives of each column that models make of their choice (as:), one of them for every row of the table. A
+    model with a filter: leaves the other rows what they had: the purpose home of a trip is no alternative of any."""
+    made: dict[tuple[str, str], dict[str, set[str]]] = {}  # the column -> each model that makes it -> its alternatives
+    whole: set[tuple[str, str]] = set()  # those that a model makes for every row
+    unknown: set[tuple[str, str]] = set()  # a yes or no, a number, or what the project's own Python makes
+    own: dict[str, set[str]] = {}  # table -> every text in the project's own Python that adds its rows
+    for package in decl.packages.values():
+        for step in package.steps:
+            shipped = isinstance(step, ShippedStep) or not isinstance(step, PythonStep)
+            if function := step.options.get("then") if shipped else step.target:
+                writes, code = step.contract(decl)[0], read_code(package, function)
+                unknown |= {(table, column) for table, columns in writes.columns.items() for column in columns}
+                for table in {*writes.rows, *(table for table, _ in code.writes)} - set(writes.columns):
+                    own.setdefault(table, set()).update(code.strings)
+            if not isinstance(step, ModelStep) or step.as_column is None:
+                continue
+            try:
+                model = step.load()
+            except BAD_SPEC:
+                continue  # `lint` says what is wrong with it
+            at, label = (getattr(model, "chooser", None) or model.choosers, step.as_column[0]), step.as_column[1]
+            listed = isinstance(model, ChoiceModel) and model.alternatives_from is None  # or they are rows of a table
+            names = {a.name for a in model.alternatives} if listed else set()
+            made.setdefault(at, {})[step.label] = names
+            if label is not None or all(map(_is_whole, names)):
+                unknown.add(at)
+            elif model.filter is None:
+                whole.add(at)
+    return {
+        at: _Texts(set().union(*models.values()), f"the alternatives of {' and '.join(models)}", own.get(at[0], set()))
+        for at, models in made.items()
+        if at in whole - unknown and at[1] not in own.get(at[0], ())
+    }
+
+
+def _is_whole(name: str) -> bool:
+    return name.lstrip("-").isdigit()
 
 
 def _is_flag(decl: Declarations, table: str, tree: ast.AST) -> bool | None:
@@ -380,7 +493,7 @@ def _says(raw: dict, name: str) -> dict[str, object]:
     mine = out.get(name)
     return {
         **out,
-        name: {str(k): " ".join(str(v).split()) for k, v in mine.items()} if isinstance(mine, dict) else mine,
+        name: {str(k): cexpr.one_line(v) for k, v in mine.items()} if isinstance(mine, dict) else mine,
     }
 
 
@@ -398,18 +511,13 @@ def _changed(block: list[str], segment: Segment, was: object, lines: Mapping[tup
         while stop < len(block) and (not block[stop].strip() or len(block[stop]) - len(block[stop].lstrip()) > deep):
             stop += 1
         if key in said:
-            same = " ".join(str(was.get(key)).split()) == said[key]
+            same = cexpr.one_line(was.get(key)) == said[key]
             pad = " " * deep
             out += [*block[done:start], *(block[start:stop] if same else [f"{pad}{key}: {_scalar(said[key])}"])]
         done = stop
     pad = " " * min((len(block[s]) - len(block[s].lstrip()) for s in starts.values()), default=2)
     out += [f"{pad}{key}: {_scalar(text)}" for key, text in said.items() if key not in starts]
     return [*out, *block[done:]]
-
-
-def meaning(segments: Mapping[str, Segment]) -> dict[str, dict[str, str]]:
-    """name -> its filters: what a run keeps beside the tables it worked out under them."""
-    return {name: dict(s.filters) for name, s in segments.items()}
 
 
 # --------------------------------------------------------------------------- reading the file

@@ -59,6 +59,10 @@ def test_a_project_has_the_segments_of_the_one_it_extends_by_name(tmp_path):
         ({"households": "cars is None"}, "isnull"),
         ({"households": "cars in home_zone"}, "in takes a written-out list, as in county_id in"),
         ({"households": "income <"}, "cannot parse"),
+        ({"persons": "work_zone != None"}, r"write isnull\(work_zone\) for the rows without a value, or not isnull"),
+        ({"persons": "work_zone not in [None]"}, r"write isnull\(work_zone\)"),
+        ({"persons": "not " * 200 + "worker"}, "nested too deep"),
+        ({"persons": "(" * 500 + "worker" + ")" * 500}, "too many nested parentheses"),
         ({"households": ""}, "a filter over its columns, such as income < 50000"),
         ({"households": 5}, "a filter over its columns, such as income < 50000, not 5"),
         ({}, "has a filter for each table it narrows"),
@@ -98,6 +102,8 @@ code:
 number:
   households:
     income / 2
+texts:
+  tours: mode in ['walk', 'Bus']
 symbols:
   tours: mode == 'walk' | mode == 'bike'
 summaries:
@@ -115,8 +121,12 @@ summaries:
         10: ("path: tours:", "person.household.home_zone.county leads to no column"),
         12: ("code: households:", "7"),
         14: ("number: households:", "true or false"),
-        17: ("symbols: tours:", "write or, not |"),
-        18: ("summaries:", "has a folder of this name"),
+        17: (
+            "texts: tours:",
+            "mode with 'Bus', which is not one of the alternatives of tour_mode; did you mean 'bus'?",
+        ),
+        19: ("symbols: tours:", "write or, not |"),
+        20: ("summaries:", "has a folder of this name"),
     }
     assert len(lines) == len(expected)
     for line, (start, says) in expected.items():
@@ -133,6 +143,44 @@ def test_a_column_that_a_step_makes_is_one_to_filter_by(city):
     assert said("mode == 'walk'") == said("mode == 'walk'", made={"*": {"mode"}}) == []
     assert "tours has no column 'mode'" in said("mode == 'walk'", made={})[0]
     assert "tours has no column 'moode'; did you mean 'mode'?" in said("moode == 'walk'")[0]
+
+
+def test_a_text_is_checked_where_only_models_and_formulas_give_it(city):
+    entities, steps = (city / "packages" / "travel" / name for name in ("entities.yaml", "steps.py"))
+    how = "where(mode == 'walk', 'On foot', where(mode == 'bus', 'Bus', mode))"
+    was = entities.read_text()
+    entities.write_text(was.replace("      dest_zone: ", f'      how: "{how}"\n      dest_zone: ', 1))
+    assert entities.read_text() != was
+
+    def said(text: str) -> list[str]:
+        return segments.problems(Segment("s", {"tours": text}), ProjectDecl.load(city).declarations(None))
+
+    assert said("how in ['On foot', 'Bus', 'ferry'] and mode != 'ferry'") == []
+    assert said("how == 'on foot'") == [
+        "s: tours: compares how with 'on foot', which is not one of the values of its formula; did you mean 'On foot'?"
+    ]
+    assert said("mode == 'zeppelin'")[0].endswith(
+        "of tour_mode (bike, bus, drive_alone, ferry, shared_ride, train, walk)"
+    )
+    # a model that leaves some rows as they were does not say what these hold
+    spec = city / "packages" / "travel" / "models" / "tour_mode.yaml"
+    was = spec.read_text()
+    spec.write_text(was + "filter: chooser.period == 'AM'\n")
+    assert said("mode == 'zeppelin'") == []
+    spec.write_text(was)
+    # what the project's own Python writes may be of the column
+    code = steps.read_text()
+    steps.write_text(
+        code
+        + "\n\ndef more(step):\n    step.world.update('tours', step.table('tours').with_columns(mode='zeppelin'))\n"
+    )
+    package = city / "packages" / "travel" / "package.yaml"
+    package.write_text(
+        package.read_text().rstrip("\n") + "\n  - python: steps.more\n    reads: []\n    writes: [tours]\n"
+    )
+    assert said("mode == 'zeppelin'") == [] and said("mode == 'zepelin'")
+    steps.write_text(steps.read_text().replace("(mode='zeppelin')", "(pl.col('a').alias('mode'))"))
+    assert said("mode == 'zepelin'") == []
 
 
 def test_the_steps_say_the_columns_that_lint_finds(monkeypatch):
