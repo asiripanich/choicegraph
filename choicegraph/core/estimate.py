@@ -578,9 +578,12 @@ def fit_lot(
         for g in again:
             why[g] = _too_few(there, g, least)
             support.up[g], support.down[g] = there.up[g], there.down[g]
+        may = free()
+        if (may == left).all():
+            return left
         # the fitted ones first: those that move together with them are the ones to hold
         order = np.argsort(~left, kind="stable")
-        told = dependent(evaluate(data, at).information[np.ix_(order, order)], free()[order])
+        told = dependent(evaluate(data, at).information[np.ix_(order, order)], may[order])
         for i, those in told.items():
             if (g := int(order[i])) in again:
                 why[g] = f"{TOGETHER}: {_names(groups, order[those])}" if those else NOTHING
