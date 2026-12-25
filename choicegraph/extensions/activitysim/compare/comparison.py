@@ -1,8 +1,8 @@
 """Every model and column of a project held against an ActivitySim run (`choicegraph compare activitysim`).
 
 found = compare(asim_output, project)
-found.differs, found.unexplained                      # whether anything does, apart from rounding; and from
-                                                      # ActivitySim's known faults
+found.differs, found.unexplained                      # whether anything does, apart from rounding; and whether that
+                                                      # leaves something to look into, or only ActivitySim's own faults
 print(*report.lines(found, folder), sep="\\n")
 """
 
@@ -17,11 +17,12 @@ import polars as pl
 
 from choicegraph._near import near
 from choicegraph._yaml import read_yaml
+from choicegraph.core.packages.depends import ALL, label
 from choicegraph.core.project import Project, open as open_project
 from choicegraph.core.steps.steps import ModelStep
 from choicegraph.errors import ChoicegraphError, DataError, SpecError
 
-from .check import WIRING, Checker, Matched, Steps
+from .check import WIRING, Alone, Checker, Matched, Steps
 from .columns import Columns
 from .found import Comparison
 from .run import AsimRun
@@ -32,6 +33,7 @@ PRICED = ("school_location", "workplace_location")  # the ActivitySim steps that
 UNLIKE = {  # ActivitySim's steps whose tables hold nothing to compare -> why
     "compute_disaggregate_accessibility": "it works on made-up households, which are in no table of the project"
 }
+FILES = ("write_trip_matrices", "summarize")  # ActivitySim's steps that write files this command does not read
 
 
 def compare(
@@ -53,61 +55,97 @@ def compare(
         raise DataError(f"{run.folder}: this ActivitySim run has no households table")
     p = open_project(project, sample=drawn[drawn.columns[0]].to_list(), options=options)
     p.decl = dataclasses.replace(p.decl, method="monte_carlo")  # one uniform number a choice, as ActivitySim draws it
-    _without_shadow_prices(p)
+    priced = _without_shadow_prices(p)
     matched = Matched(p, run)
     mine = matched.steps
     wanted = _named(models, mine)
     tables = Tables(p, run, base_seed, matched.emptied())
     columns = Columns(tables)
     checker = Checker(tables, columns, base_seed, SHOWN_IN_DETAIL if models else 0)
-    found = Comparison(drawn.height, base_seed)
+    covered = {*read_yaml(WIRING)["covered"], *FILES, "write_tables"}
+    covered |= {s for s in matched.files if not run.changed(run.steps.index(s))}
+    found = Comparison(drawn.height, base_seed, asked=[s for s in run.steps if s not in covered])
     columns.check_inputs()
     tables.draw_inputs()
     last = max((k for k, name in enumerate(run.steps) if name in wanted), default=len(run.steps) - 1)
     for k, name in enumerate(run.steps[: last + 1]):
-        if k and mine[name]:
+        shown = not models or name in wanted
+        if mine[name] and name in UNLIKE:
+            if shown:
+                found.left_out.setdefault(UNLIKE[name], []).append(name)
+        elif k and mine[name]:
             tables.set_to(k - 1)
-            why = _hold(found, checker, columns, name, mine[name], shown=not models or name in wanted)
-            if why:
-                found.left_out.setdefault(why, []).append(name)
+            _hold(found, checker, columns, name, mine[name], shown=shown)
+        elif shown and name in found.asked:
+            if run.changed(k):
+                found.lost.setdefault("the project has no step for it", []).append(name)
+            else:
+                found.left_out.setdefault(
+                    "the project has no step for it, and it changed nothing in the run", []
+                ).append(name)
         tables.set_to(k)
         columns.check(k)
     found.columns, found.columns_compared = columns.found, len(columns.compared)
     if columns.left_out:
-        why = "the project numbers its rows by their ids, which are ActivitySim's here"
+        why = "the project numbers the rows in the order of their ids, and ActivitySim's ids are in another"
         found.left_out[why] = [f"{table}.{column}" for table, column in sorted(columns.left_out)]
     found.left_out |= tables.left()
+    if priced and not run.shadow_prices:
+        found.left_out["the ActivitySim run used none"] = [f"the shadow prices of {name}" for name in priced]
     if not models:
-        covered = read_yaml(WIRING)["covered"]
-        for k, step in enumerate(run.steps):
-            if k and not mine[step] and step not in covered and run.written(k):
-                found.left_out.setdefault(UNLIKE.get(step, "the project has no step for it"), []).append(step)
-        if matched.alone:
-            found.left_out["the ActivitySim run has no step of this name"] = [s.label for s in matched.alone]
+        found.order = matched.out_of_order()
+        _name_alone(found, tables, matched.alone)
+        if files := [name for name in run.steps if name in FILES]:
+            found.left_out["it writes files, which this command does not read"] = files
     return found
 
 
-def _hold(found: Comparison, checker: Checker, columns: Columns, name: str, steps: Steps, *, shown: bool) -> str:
-    """One ActivitySim step, and why it could not be compared, if it could not. shown: whether it was asked for; the
-    others run for what later ones read of theirs."""
+def _name_alone(found: Comparison, tables: Tables, steps: list[Alone]) -> None:
+    """The project's steps that the ActivitySim run has none for: those that change what ActivitySim's models chose or read
+    apart from those that only add to it."""
+    last = len(tables.run.steps) - 1
+    for alone in steps:
+        theirs: dict[str, None] = {}
+        for table, column in sorted(alone.writes):
+            columns = {column} if table == "skims" else tables.columns_of(table, last)
+            if columns and (column == ALL or column in columns):
+                theirs[label(table, column)] = None
+        if theirs:
+            why = "the ActivitySim run has no step of this name, and it changes what ActivitySim's models left: "
+            found.lost.setdefault(why + ", ".join(theirs), []).append(alone.step.label)
+        else:
+            found.left_out.setdefault("the ActivitySim run has no step of this name", []).append(alone.step.label)
+
+
+def _hold(found: Comparison, checker: Checker, columns: Columns, name: str, steps: Steps, *, shown: bool) -> None:
+    """One ActivitySim step. shown: whether it was asked for; the others run for what later ones read of theirs."""
     if name in PRICED and checker.tables.run.shadow_prices:
-        return "the ActivitySim run used shadow prices; run it with use_shadow_pricing: False to compare them"
-    before = len(columns.compared)
+        if shown:
+            why = "the ActivitySim run used shadow prices; run it with use_shadow_pricing: False to compare them"
+            found.left_out.setdefault(why, []).append(name)
+        return
+    at, before = checker.tables.at + 1, len(columns.compared)
     try:
         model = checker.check(name, steps)
     except (ChoicegraphError, pl.exceptions.PolarsError) as exc:
         found.failed[name] = str(exc)
-        return ""
+        return
     model.columns = len(columns.compared) - before
     if not shown:
-        return ""
-    if model.untold:
-        return model.untold
-    if not (model.choices or model.rows_alone or model.columns):
-        return "nobody had this choice to make in the run"
-    found.models.append(model)
+        return
     found.explained += [(name, who, terms) for who, terms in checker.explained]
-    return ""
+    if model.untold:
+        found.lost.setdefault(model.untold, []).append(name)
+    elif model.limit:
+        found.left_out.setdefault(model.limit, []).append(name)
+    elif not (model.choices or model.rows_alone or model.columns):
+        if checker.tables.run.changed(at):
+            found.lost.setdefault("the project has none of the columns that it wrote", []).append(name)
+        else:
+            found.left_out.setdefault("nobody had this choice to make in the run", []).append(name)
+        return
+    if model.differs or not (model.untold or model.limit):
+        found.models.append(model)
 
 
 def _named(models: Collection[str], mine: dict[str, Steps]) -> set[str]:
@@ -120,9 +158,12 @@ def _named(models: Collection[str], mine: dict[str, Steps]) -> set[str]:
     return {names[m] for m in models}
 
 
-def _without_shadow_prices(project: Project) -> None:
-    """The location models as a run without shadow prices has them: those that ActivitySim used are not compared."""
+def _without_shadow_prices(project: Project) -> list[str]:
+    """The location models as a run without shadow prices has them: those that ActivitySim used are not compared.
+    Returns the steps that find some in the project."""
+    priced = []
     for package, i in project.plan.steps:
         step = project.declarations.packages[package].steps[i]
-        if isinstance(step, ModelStep):
-            step.options.pop("shadow_pricing", None)
+        if isinstance(step, ModelStep) and step.options.pop("shadow_pricing", None):
+            priced.append(step.label)
+    return priced

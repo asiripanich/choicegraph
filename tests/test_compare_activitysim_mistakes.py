@@ -1,5 +1,9 @@
 """choicegraph compare activitysim: what a user can do wrong in a project, and that no such mistake passes for a fault of
-ActivitySim's, for nothing, or for a model that could not be compared. Each test makes one in a small project."""
+ActivitySim's, for nothing, or for a model that could not be compared.
+
+The quick tests make one mistake each in a small project. The slow one makes a list of them at once in the import of
+prototype_mtc and holds it against ActivitySim 1.6.0's run on the test slice (tests/data/mtc/README.md): each model is
+compared from ActivitySim's tables, so that each mistake shows in its own place."""
 
 import numpy as np
 import polars as pl
@@ -7,8 +11,10 @@ import pytest
 
 from choicegraph.cli import main
 from choicegraph.errors import DataError
+from choicegraph.extensions.activitysim.compare import report
 from choicegraph.extensions.activitysim.compare.comparison import compare
 from choicegraph.extensions.activitysim.compare.draws import uniforms
+from choicegraph.extensions.activitysim.compare.found import CHOICE_SCHEMA, ColumnFound, Comparison, ModelFound
 from compared_project import N, drawn, make, save, write_run
 from projects import write_project
 
@@ -271,6 +277,7 @@ def test_too_few_mode_choices_to_tell_the_waits_are_said_and_not_guessed(tmp_pat
     run, project = _mode_choices(tmp_path, ("tour_mode_choice_simulate", 4))
     assert main(["compare", "activitysim", str(run), str(project), "-o", str(tmp_path / "out")]) == 0
     said = capsys.readouterr().out
+    assert "\n1 of ActivitySim's 3 models was not compared, for the reasons below.\n" in said
     assert "tour_mode_choice_simulate: tour_mode_choice has too few choices to tell how many random numbers" in said
     assert "All 2 models choose" in said
 
@@ -286,3 +293,89 @@ def test_a_wrong_sign_in_a_model_that_draws_no_waits_shows_with_few_choices(tmp_
     text = MODES.replace("NAME", "joint_tour_composition") + "filter: chooser.person_id <= 8\n"
     (project / TRAVEL / "models/modes.csv").write_text("name,walk,car\nb_town,0,1.5\n")
     assert _differing(compare(run, _model(project, "joint_tour_composition", text)))["joint_tour_composition"] > 1
+
+
+# ---------------------------------------------------------------- the steps
+@pytest.mark.parametrize("reads", [True, False])
+def test_a_step_before_one_whose_columns_it_reads_is_a_difference(tmp_path, reads):
+    """Each step runs from ActivitySim's tables, so that its choices do not show the order. Two steps that have nothing to
+    do with each other may run in any order."""
+    project = make(tmp_path / "p")
+    package = project / TRAVEL / "package.yaml"
+    head, cars, parking = package.read_text().rstrip("\n").rsplit("\n", 2)
+    package.write_text("\n".join([head, parking, cars]) + "\n")
+    if reads:
+        _change(
+            project,
+            (
+                TRAVEL + "models/free_parking.yaml",
+                "chooser.works_in_town",
+                "(household.cars >= 0) * chooser.works_in_town",
+            ),
+        )
+    found = compare(write_run(tmp_path / "run"), project)
+    assert not _differing(found) and found.unexplained == reads
+    said = "free_parking runs before auto_ownership_simulate here and after it in ActivitySim, and reads what "
+    assert found.order == ([said + "auto_ownership_simulate writes: households.cars"] if reads else [])
+
+
+@pytest.mark.parametrize("column, exit_code", [("cars", 1), ("rich", 0)])
+def test_an_own_step_is_named_and_is_a_mistake_where_it_changes_what_activitysim_chose(
+    tmp_path, capsys, column, exit_code
+):
+    code = f"import polars as pl\n\ndef own(households):\n    return households.select('household_id', {column}=pl.lit(0))\n"
+    project = make(tmp_path / "p")
+    (project / TRAVEL / "steps.py").write_text(code)
+    package = project / TRAVEL / "package.yaml"
+    package.write_text(
+        package.read_text() + f"  - {{python: steps.own, reads: [households], writes: [households.{column}]}}\n"
+    )
+    run = write_run(tmp_path / "run")
+    assert main(["compare", "activitysim", str(run), str(project), "-o", str(tmp_path / "out")]) == exit_code
+    said = capsys.readouterr().out
+    assert "All 2 models choose what ActivitySim chose" in said
+    assert "  own: the ActivitySim run has no step of this name" in said
+    assert ("changes what ActivitySim's models left: households.cars" in said) == (exit_code == 1)
+    assert ("There is something to look into" in said) == (exit_code == 1)
+
+
+@pytest.mark.parametrize("chose, exit_code", [(True, 1), (False, 0)])
+def test_a_model_that_the_project_lacks_is_a_mistake_where_activitysims_chose_something(
+    tmp_path, capsys, chose, exit_code
+):
+    run = write_run(tmp_path / "run")
+    persons = pl.read_parquet(run / "pipeline.parquetpipeline/persons/free_parking.parquet")
+    persons = persons.with_columns(cdap_activity=pl.lit("M")) if chose else persons
+    write_run(tmp_path / "run", steps={"cdap_simulate": {"persons": persons}})
+    out = ["-o", str(tmp_path / "out")]
+    assert main(["compare", "activitysim", str(run), str(make(tmp_path / "p")), *out]) == exit_code
+    said = capsys.readouterr().out.splitlines()
+    assert said[1] == "1 of ActivitySim's 3 models was not compared, for the reasons below."
+    assert [line for line in said if "cdap_simulate: the project has no step for it" in line]
+
+
+def test_a_choice_in_a_column_of_another_name_is_told_and_not_passed_over(tmp_path):
+    project = _change(make(tmp_path / "p"), (TRAVEL + "package.yaml", "as: cars", "as: vehicles"))
+    found = compare(write_run(tmp_path / "run"), project)
+    [(why, names)] = found.lost.items()
+    assert names == ["auto_ownership_simulate"] and "households.vehicles" in why and found.unexplained
+
+
+# ---------------------------------------------------------------- the words
+def test_a_column_that_differs_after_two_steps_is_counted_once():
+    differ = pl.DataFrame({"person_id": [1], "activitysim": [1], "choicegraph": [2], "known_fault": [None]})
+    twice = [ColumnFound(step, "persons", "area", 9, differ) for step in ("free_parking", "cdap_simulate")]
+    said = report.lines(Comparison(10, 0, columns=twice, columns_compared=5), report.Path("out"))
+    assert said[0] == "4 of the 5 columns that both sides work out hold the same values."
+    assert said[1] == "There is something to look into, named below."
+
+
+def test_a_choice_whose_probability_no_model_shows_is_told_without_it():
+    """Vehicle allocation draws in a way of its own: its choices are read off the tables."""
+    row = {"table": "tours", "id": 7, "household": 3, "activitysim": "Car_5_Gas", "choicegraph": "Van_9_Gas"}
+    differ = pl.DataFrame([{**dict.fromkeys(CHOICE_SCHEMA), **row, "rounding": False}], schema=CHOICE_SCHEMA)
+    found = Comparison(
+        10, 0, models=[ModelFound("vehicle_allocation", ["vehicle_allocation"], choices=9, differ=differ)]
+    )
+    said = report.lines(found, report.Path("out"))
+    assert "first: tour 7, Car_5_Gas in ActivitySim, Van_9_Gas here" in "\n".join(said)

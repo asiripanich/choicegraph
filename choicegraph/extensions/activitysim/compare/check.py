@@ -18,7 +18,7 @@ import polars as pl
 from choicegraph._yaml import read_yaml
 from choicegraph.core.choices.choice import Tap, tapping
 from choicegraph.core.packages.decl import PackageDecl, StepDecl
-from choicegraph.core.packages.depends import ALL, Names
+from choicegraph.core.packages.depends import ALL, Names, label, stored
 from choicegraph.core.project import Project
 from choicegraph.core.steps.step_context import StepContext
 from choicegraph.core.steps.steps import ModelStep
@@ -62,6 +62,7 @@ def _in_turn(column: str, *values: Any) -> pl.Expr:
 
 
 SPECIAL = {
+    "compute_disaggregate_accessibility": Special(does=("disaggregate_accessibility",)),
     "compute_accessibility": Special(does=("accessibility",)),
     "vehicle_type_choice": Special(
         does=("initialize_vehicles",),
@@ -92,10 +93,19 @@ SPECIAL = {
 }
 
 
-class Matched:
-    """The project's steps that do the work of each ActivitySim step, and what each step writes.
+@dataclass(frozen=True)
+class Alone:
+    """A step of the project's that the ActivitySim run has no step for."""
 
-    steps: ActivitySim's step -> the project's, in run order. alone: the model steps that do none's work."""
+    step: StepDecl
+    writes: Names
+
+
+class Matched:
+    """The project's steps that do the work of each ActivitySim step, and what each step reads and writes.
+
+    steps: ActivitySim's step -> the project's, in run order. alone: those that change a table and do none's work.
+    files: ActivitySim's steps for which the project has one that writes files and changes no table."""
 
     def __init__(self, project: Project, run: AsimRun):
         self.project, self._run = project, run
@@ -104,7 +114,8 @@ class Matched:
         self._empties = {self._called.get(m, m): about.get("empties", {}) for m, about in wiring["models"].items()}
         owner = {name: step for step, special in SPECIAL.items() for name in special.does}
         self.steps: dict[str, Steps] = {s: [] for s in run.steps}
-        self.alone: list[ModelStep] = []
+        self.alone: list[Alone] = []
+        self.files: set[str] = set()
         self._touched = {(t.package, int(t.step.rpartition(":")[2])): t for t in project.graph.touched}
         self._place: dict[int, tuple[str, int]] = {}  # of a step: where its package has it
         for package, i in project.plan.steps:
@@ -114,10 +125,13 @@ class Matched:
             used = str(step.options.get("use") or step.label).rpartition(".")[2]
             names = [owner.get(used), self._called.get(used), used, step.label]
             at = next((n for n in names if n in self.steps), None)
-            if at is not None and any(table in project.declarations.entities for table, _ in self.writes(step)):
+            changes = {w for w in self.writes(step) if w[0] in project.declarations.entities or w[0] == "skims"}
+            if at is not None and changes:
                 self.steps[at].append((pkg, step))
-            elif at is None and isinstance(step, ModelStep):
-                self.alone.append(step)
+            elif at is not None:
+                self.files.add(at)
+            elif changes or isinstance(step, ModelStep):
+                self.alone.append(Alone(step, changes))
 
     def writes(self, step: StepDecl) -> Names:
         return self._touched[self._place[id(step)]].writes
@@ -129,6 +143,45 @@ class Matched:
             written = {column for _, step in self.steps[name] for _, column in self.writes(step)}
             out[name] = [c for c in self._empties[name] if c not in written and ALL not in written]
         return out
+
+    def out_of_order(self) -> list[str]:
+        """A line for each two steps that the project runs in the other order than ActivitySim did, where one reads or
+        writes what the other writes."""
+        order = [self._place[id(step)] for steps in self.steps.values() for _, step in steps]
+        ran = {at: k for k, at in enumerate(self.project.plan.steps)}
+        if [ran[at] for at in order] == sorted(ran[at] for at in order):
+            return []
+        out: dict[tuple[str, str], str] = {}
+        flat = [(name, step) for name, steps in self.steps.items() for _, step in steps]
+        for k, (name, step) in enumerate(flat):
+            for later, other in flat[k + 1 :]:
+                if later == name or ran[self._place[id(step)]] < ran[self._place[id(other)]] or (later, name) in out:
+                    continue
+                writes, others = self.writes(step), self.writes(other)
+                for does, what in (
+                    (f"reads what {name} writes", _both(writes, self._reads(other))),
+                    (f"writes what {name} reads", _both(others, self._reads(step))),
+                    (f"writes what {name} writes too", _both(others, writes)),
+                ):
+                    if what:
+                        cells = ", ".join(what[:3]) + (f" and {len(what) - 3} more" if len(what) > 3 else "")
+                        out[later, name] = (
+                            f"{later} runs before {name} here and after it in ActivitySim, and {does}: {cells}"
+                        )
+                        break
+        return list(out.values())
+
+    def _reads(self, step: StepDecl) -> Names:
+        """What a step reads, a derived column followed to what it is worked out from."""
+        return stored(self.project.declarations, self._touched[self._place[id(step)]].reads)
+
+
+def _both(writes: Names, others: Names) -> list[str]:
+    """What is in both, as text; a step that adds rows to a table touches every column of it."""
+    tables = {table for table, column in others}
+    rows = {table for table, column in others if column == ALL}
+    met = {(t, c) for t, c in writes if (t, c) in others or t in rows or (c == ALL and t in tables)}
+    return sorted(label(*w) for w in met if w[0] not in ("log", "skims"))
 
 
 class Checker:
@@ -224,7 +277,7 @@ class Checker:
             if seen is None and result is not None:
                 seen = self.theirs.of_result(step, model, result, special.stay, after)
             if watch.limit or watch.doubt:
-                found.untold = watch.limit or (
+                found.limit = watch.limit or (
                     f"{model.name} has too few choices to tell how many random numbers ActivitySim drew before them; "
                     f"compare more households"
                 )
@@ -238,12 +291,17 @@ class Checker:
                 follows |= part.height > 0 and not watch.took_theirs
                 chosen |= columns if watch.took_theirs else set()
                 own |= set() if watch.took_theirs else columns
-            elif any(len(ids) for ids, _ in watch.logsums):
-                found.untold = "the run's tables do not say what was chosen"
+            elif any(len(ids) for ids, _ in watch.logsums) or not self._told(columns, after):
+                written = ", ".join(sorted(f"{table}.{column}" for table, column in columns)) or "a column"
+                found.untold = f"ActivitySim's tables have no column of the name that its choice has here ({written})"
             else:
                 unseen |= {w for w in self.written.by(step) if w[1] != "*"}
             self._hold_logsums(found, model, watch, after)
         return chosen, unseen, own, follows
+
+    def _told(self, columns: set[tuple[str, str]], after: int) -> bool:
+        """Whether ActivitySim's tables have one of the columns that a step's choice goes to, if it goes to any."""
+        return not columns or any(column in self.tables.columns_of(table, after) for table, column in columns)
 
     def _order(self, entity: str, by: tuple[pl.Expr, ...]) -> np.ndarray:
         """The rows of an alternatives' table in ActivitySim's order; as they are where it holds other values."""

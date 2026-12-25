@@ -11,7 +11,6 @@ compare-activitysim/
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 import polars as pl
@@ -20,6 +19,7 @@ from .found import CHOICE_SCHEMA, ColumnFound, Comparison, ModelFound
 
 FOLDER = "compare-activitysim"
 COLUMNS, VALUES = 10, 3  # columns that the screen shows, and differing rows of each
+FEW = 100  # choices that are the same and still say little of a model
 TERM = 60  # characters of a term that the utilities of --model show
 
 
@@ -34,6 +34,13 @@ def lines(found: Comparison, folder: Path) -> list[str]:
         ]
     if table := _table(found.models):
         out += ["", *table]
+    if few := [f"{m.step} ({m.choices})" for m in found.models if 0 < m.choices < FEW and not m.differs]:
+        out += ["", f"Few choices to go by, compare more households to be sure of: {', '.join(few)}"]
+    if found.lost:
+        out += ["", "To look into, as the project keeps them from being compared:", *_reasons(found.lost)]
+    if found.order:
+        out += ["", "Run in another order than ActivitySim's:", *(f"  {line}" for line in found.order[:COLUMNS])]
+        out += [f"  and {len(found.order) - COLUMNS} more"] if len(found.order) > COLUMNS else []
     if differ := _differ([m for m in found.models if m.differs]):
         out += ["", *differ]
     for name, why in found.failed.items():
@@ -43,7 +50,7 @@ def lines(found: Comparison, folder: Path) -> list[str]:
     for step, who, terms in found.explained:
         out += ["", *_utilities(next(m for m in found.models if m.step == step), who, terms)]
     if found.left_out:
-        out += ["", "Not compared:", *(f"  {', '.join(names)}: {why}" for why, names in found.left_out.items())]
+        out += ["", "Not compared:", *_reasons(found.left_out)]
     files = {
         "differences.csv": any(m.differ.height or m.rows_alone for m in found.models),
         "columns.csv": found.columns,
@@ -51,6 +58,10 @@ def lines(found: Comparison, folder: Path) -> list[str]:
     if any(files.values()):
         out += ["", "All differences: " + ", ".join(str(folder / name) for name, has in files.items() if has)]
     return out
+
+
+def _reasons(why: dict[str, list[str]]) -> list[str]:
+    return [f"  {', '.join(names)}: {reason}" for reason, names in why.items()]
 
 
 def write(found: Comparison, folder: Path) -> None:
@@ -74,17 +85,24 @@ def _answer(found: Comparison) -> list[str]:
     names = [*(m.step for m in choosing), *found.failed]
     same = sum(not m.differs for m in choosing)
     out = []
-    if len(names) == 1:
-        out.append(f"{names[0]} {'chooses' if same else 'does not choose'}")
-    elif names:
-        out.append(f"All {len(names)} models choose" if same == len(names) else f"{same} of {len(names)} models choose")
-    out = [f"{said} what ActivitySim chose, for {found.households:,} households." for said in out]
-    wrong, every = len(found.columns), found.columns_compared
+    if names:
+        who = f"All {len(names)} models choose" if same == len(names) else f"{same} of {len(names)} models choose"
+        if len(names) == 1:
+            who = f"{names[0]} {'chooses' if same else 'does not choose'}"
+        out.append(f"{who} what ActivitySim chose, for {found.households:,} households.")
+    if left := found.not_compared:
+        were = "was" if len(left) == 1 else "were"
+        out.append(
+            f"{len(left)} of ActivitySim's {len(found.asked)} models {were} not compared, for the reasons below."
+        )
+    wrong, every = len({(c.table, c.column) for c in found.columns}), found.columns_compared
     which = f"{every - wrong} of the {every}" if wrong else f"All {every}"
     out.append(f"{which} columns that both sides work out hold the same values.")
-    if found.differs and not found.unexplained:
+    if found.unexplained:
+        out.append("There is something to look into, named below.")
+    elif found.differs:
         out.append(
-            "What differs comes from faults of ActivitySim's own, named below: nothing to correct in the project."
+            "What differs comes from faults of ActivitySim's own, named below: nothing to correct in what was compared."
         )
     return out
 
@@ -112,8 +130,11 @@ def _notes(m: ModelFound) -> list[str]:
         out.append(f"{m.columns} columns")
     if m.faults:
         r = m.differ.filter(~pl.col("rounding")).row(0, named=True)
-        given = "" if math.isnan(r["p_activitysim"]) else f" (we give it {r['p_activitysim']:.2g})"
-        out.append(f"first: {_who(r)}, {r['activitysim']} in ActivitySim{given}, {r['choicegraph']} here")
+        p = r["p_activitysim"]
+        given = "" if p is None or p != p else f" (we give it {p:.2g})"
+        out.append(
+            f"first: {_who(r)}, {_choice(r['activitysim'])} in ActivitySim{given}, {_choice(r['choicegraph'])} here"
+        )
     known = _known(m.differ.filter(~pl.col("rounding")))
     out += [f"{r['count']:,} of these: {r['known_fault']}" for r in known.iter_rows(named=True)]
     if m.rounding:
@@ -121,9 +142,13 @@ def _notes(m: ModelFound) -> list[str]:
     if m.logsums_differ:
         out.append(f"{m.logsums_differ:,} logsums differ, by up to {m.logsum:.2g}")
     for table, rows in m.rows_alone.items():
-        theirs = rows["choicegraph"].null_count()
-        out.append(f"{theirs:,} {table} made by ActivitySim alone, {rows.height - theirs:,} here alone")
+        theirs = rows["activitysim"].count()
+        out.append(f"{theirs:,} {table} in ActivitySim alone, {rows.height - theirs:,} here alone")
     return out
+
+
+def _choice(option: str | None) -> str:
+    return "no choice" if option is None else option
 
 
 def _known(differ: pl.DataFrame) -> pl.DataFrame:

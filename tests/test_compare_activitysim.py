@@ -187,14 +187,19 @@ def test_what_one_side_lacks_and_shadow_prices_are_said(tmp_path):
     for name in ("parking_two", "workplace_location"):
         package.write_text(package.read_text() + f"  - {{model: models/{name}.yaml, as: {{pass: free}}}}\n")
         (package.parent / f"models/{name}.yaml").write_text(PARKING.replace("free_parking", name))
-    assert compare(run, project).left_out == {
+    found = compare(run, project)
+    assert found.left_out == {
         "the ActivitySim run used shadow prices; run it with use_shadow_pricing: False to compare them": [
             "workplace_location"
         ],
-        "it works on made-up households, which are in no table of the project": ["compute_disaggregate_accessibility"],
-        "the project has no step for it": ["telecommute_frequency"],
-        "the ActivitySim run has no step of this name": ["parking_two"],
     }
+    assert found.lost == {
+        "the project has no step for it": ["compute_disaggregate_accessibility", "telecommute_frequency"],
+        "the ActivitySim run has no step of this name, and it changes what ActivitySim's models left: persons.pass": [
+            "parking_two"
+        ],
+    }
+    assert found.unexplained
 
 
 DAYS = f"""
@@ -330,8 +335,15 @@ def test_the_imported_project_chooses_what_activitysim_chose(imported, capsys):
     fault of ActivitySim's that the report names."""
     assert _compared(imported) == 0
     said = capsys.readouterr().out
-    assert said.startswith("24 of 25 models choose what ActivitySim chose, for 200 households.\nAll 160 columns")
-    assert "nothing to correct in the project" in said
+    assert said.startswith(
+        "24 of 25 models choose what ActivitySim chose, for 200 households.\n"
+        "1 of ActivitySim's 27 models was not compared, for the reasons below.\nAll 160 columns"
+    )
+    assert "nothing to correct in what was compared" in said
+    assert "trip_purpose_and_destination: nobody had this choice to make in the run" in said
+    assert re.search(
+        r"Few choices to go by, compare more households to be sure of: .*joint_tour_composition \(6\)", said
+    )
     table = _table(said)
     assert len(table) == 26 and {m: row[1] for m, row in table.items() if row[1] not in ("0", "columns")} == {
         "stop_frequency": "4"
