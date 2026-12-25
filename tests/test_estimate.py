@@ -543,7 +543,7 @@ def test_two_packages_with_a_step_of_one_name(city, capsys):
     capsys.readouterr()
     assert main(["estimate", "modes", str(city), "--accept"]) == 2
     assert "tour_mode has changed since the fit: its spec; fit again" in capsys.readouterr().err
-    (city / SPEC).write_text(text)
+    (city / SPEC).write_text(text + "\nlabels:\n  money: [b_cost]\n")  # only explain reads these
     assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
     ask(city, one + "  other.tour_mode: {observed: tours.said}\n" + fits)
     said, code = lint(city, capsys)

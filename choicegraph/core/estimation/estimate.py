@@ -1219,7 +1219,7 @@ def fingerprints(project: Project, models: dict[str, str]) -> dict[str, dict[str
     """What the fitted values of each model (-> its package) hang on in a project: (its spec, a coefficient, a constant, a
     logsum it reads) -> a hash."""
     steps = [s for m, p in models.items() for s in project.declarations.packages[p].models if s.label == m]
-    return {s.label: {"its spec": _hash(read_spec_yaml(s.target)), **_hashes(project._compiled(s)[1])} for s in steps}
+    return {s.label: {"its spec": _spec_hash(s.target), **_hashes(project._compiled(s)[1])} for s in steps}
 
 
 def _hashes(compiled: CompiledModel) -> dict[str, str]:
@@ -1229,8 +1229,13 @@ def _hashes(compiled: CompiledModel) -> dict[str, str]:
     out = {what: _hash(those) for what, those in rows.items()}
     for name, sub in compiled.submodels.items():
         if name != SAMPLE_KEY:
-            out[f"the logsum of {name}"] = _hash([read_spec_yaml(compiled.spec.logsums[name]), _hashes(sub)])
+            out[f"the logsum of {name}"] = _hash([_spec_hash(compiled.spec.logsums[name]), _hashes(sub)])
     return out
+
+
+def _spec_hash(path: Path) -> str:
+    """Of what a spec says of its utilities: `labels:` are read by explain alone."""
+    return _hash({key: value for key, value in read_spec_yaml(path).items() if key != "labels"})
 
 
 def _hash(what: Any) -> str:
