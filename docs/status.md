@@ -70,9 +70,9 @@ run side by side on one machine when they fit in memory. The whole region with t
   yet.
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
-- **Linux, macOS and Windows.** Every change is tested on Linux and Windows, with every model of the MTC starter, runs
-  in blocks and the road assignment. On ActivitySim's 5,000 example households a run on Windows chooses the same as on
-  Linux. macOS is used, but has no automatic tests. [What differs on Windows](install.md#on-windows).
+- **Linux, macOS and Windows.** Every change is tested on all three, with every model of the MTC starter, runs in blocks
+  and the road assignment. On ActivitySim's 5,000 example households a run on Windows chooses the same as on Linux.
+  [What differs on Windows](install.md#on-windows).
 
 ## Experimental
 

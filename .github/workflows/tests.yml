@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         # A pull request runs the floor in pyproject.toml alone, to answer soon.
         # main and a run started by hand (which can be on any branch) take every released Python, listed by hand
         # rather than "latest": Numba supports a new Python some months after its release, so add a version here
@@ -86,7 +86,14 @@ jobs:
       - name: Install
         run: uv sync --locked
 
-      # Compiled kernels. On Linux choicegraph refuses a kernel folder that is not private to its user,
+      # It has no macOS wheels, so it is compiled as docs/extensions/aequilibrae.md says. uv's cache keeps what was built.
+      - name: Install AequilibraE on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install --quiet libomp
+          uv sync --locked --extra aequilibrae
+
+      # Compiled kernels. Elsewhere than on Windows choicegraph refuses a kernel folder that is not private to its user,
       # so the folder is made 0700 after the restore.
       - name: Cache compiled kernels
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
