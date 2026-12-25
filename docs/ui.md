@@ -150,7 +150,9 @@ Where it writes:
 
 The **Run** tab starts `choicegraph run` with a name, and a flow, scenario, memory budget and number of workers
 when you give them. It shows the command it runs, the same as you would type. A run saves to `runs/NAME` like any
-other, and lint's check before it starts is the same, so the button waits until every step fits.
+other, and lint's check before it starts is the same, so the button waits until every step fits. In a project with
+several flows, the form starts at the one the app shows (`--flow`), and the run order and the check on this screen follow
+the flow you choose.
 
 The name offered is a free one (`base`, then `run-2`, or the scenario's), so a run you have is never replaced by
 default. Type the name of a saved run to replace it: the button then asks once more, by name. The saved run is kept
@@ -159,23 +161,31 @@ beside the new one as `NAME.before` until the new one finishes, and stays when t
 While it runs, the run order marks each step done, running or stopped, and a table gives each step's seconds,
 rows and peak memory, with the memory the run holds now. All of it comes from the run folder's
 `progress.jsonl`, which every process of the run writes to, so steps that run in blocks show which blocks are in
-them. **Stop it** stops the run as Ctrl-C would, and its run.json says stopped. A run that goes on all the same
+them; the peak of such a step is that of its processes added up, as in `steps.csv`. **Stop** at the top of the run stops
+it as Ctrl-C would, and its run.json says stopped. A run that goes on all the same
 is asked again, and ended after 20 seconds. A run goes on if you stop the
-app, and the app follows a run that is going when it opens, whether an earlier app or a shell started it. On the
-right are the project's saved runs, as `choicegraph list` lists them.
+app, and the app follows a run that is going when it opens, whether an earlier app or a shell started it. Of a run of
+several seeds it shows the seed that started last, and **Stop** stops them all.
+
+A finished run has **See the results**. One that failed says why in a red box at its top, with a link to the step it
+failed in. On the right are the project's saved runs, as `choicegraph list` lists them; click one to see its results.
 
 ## Results
 
 ![a scenario beside its base run: what moved most, time and memory, and each summary side by side](ui-results.png)
 
-The **Results** tab opens a saved run: its summaries as tables, its time per step, and which steps an edit made
-since would recompute (what [`choicegraph status`](cli.md) says), each a link to the step. Pick a second run
-**Beside** it to see the two the way `choicegraph compare SCENARIO --base BASE` does: what moved most first, the
-time and memory of each run, trips, roads and transit when the runs have them, and every summary side by side. A run of several seeds (`--seeds`)
+The **Results** tab opens a saved run, `base` until you click another in the list: its summaries as tables, its time per
+step, and which steps an edit made since would recompute (what [`choicegraph status`](cli.md) says), each a link to the
+step. A run that failed or was stopped opens too, with the message and the steps it got through.
+
+To see two runs side by side, pick the **Base run** and the one to **Compare with** it, or press **Compare with base** on
+an open run. This is `choicegraph compare RUN --base BASE`: what moved most first, the
+time and memory of each run, trips, roads and transit when the runs have them, and every summary side by side. The
+columns have the names of the runs, a change is the run minus its base, and **Swap the two** turns them round. A run of several seeds (`--seeds`)
 is listed with a run for each seed; to compare the seeds as a whole, use `choicegraph compare`.
 Runs of different household samples or seeds are not compared until you press **Compare them anyway**, and whatever
-else the two were told differently is listed above the tables. Nothing is written unless you press **Save these
-tables**, which writes `runs/SCENARIO/compare/` as the command does.
+else the two were told differently is listed above the tables, with the files edited between them. Nothing is written unless you press **Save these
+tables**, which writes `runs/RUN/compare/` as the command does.
 
 ## The files stay the truth
 
