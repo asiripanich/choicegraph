@@ -8,6 +8,7 @@ import polars as pl
 import pytest
 
 from choicegraph.cli import main
+from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings import extends, segments
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.settings.segments import Segment
@@ -122,19 +123,28 @@ summaries:
         assert any(f"segments.yaml:{line}: {start}" in told and says in told for told in lines), line
 
 
-def test_a_column_that_a_step_may_make_is_let_by_until_lint_knows_the_steps(city):
-    """A run asks before its first step, when it does not know what the steps make: `mode` is the as: of tour mode."""
-    decl = ProjectDecl.load(city)
-    declared = decl.declarations(None)
+def test_a_column_that_a_step_makes_is_one_to_filter_by(city):
+    """`mode` is the as: of tour mode. A run and the screen ask without lint, which has gone through the steps."""
+    declared = ProjectDecl.load(city).declarations(None)
 
     def said(text: str, **made) -> list[str]:
         return segments.problems(Segment("s", {"tours": text}), declared, **made)
 
     assert said("mode == 'walk'") == said("mode == 'walk'", made={"*": {"mode"}}) == []
     assert "tours has no column 'mode'" in said("mode == 'walk'", made={})[0]
-    assert said("person.income > 1") == []
-    assert "leads to no column" in said("persn.income > 1")[0]
-    assert "is not true or false" in said("tour_id + 1")[0]
+    assert "tours has no column 'moode'; did you mean 'mode'?" in said("moode == 'walk'")[0]
+
+
+def test_the_steps_say_the_columns_that_lint_finds(monkeypatch):
+    found = []
+    monkeypatch.setattr(segments, "lint", lambda chain, decl, made: found.append((decl, made)) or [])
+    describe(Path(__file__).parent.parent / "examples" / "own_code")
+    decl, made = found[0]
+    mine = segments.made_by_steps(decl)
+    tables = {table for table in (*made, *mine) if not table.startswith("@")}  # @models: the models' names
+    assert {"tours", "*"} <= tables
+    for table in tables:  # the links that steps set are declared, whoever sets them
+        assert {c for c in made.get(table, ()) if f"{table}.{c}" not in decl.links} == mine.get(table, set())
 
 
 def test_a_file_that_is_no_file_of_segments_is_told_by_its_schema(city, capsys):
