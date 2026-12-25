@@ -10,8 +10,8 @@
 Where a change goes:
 
 - A setting of a step whose models/<step>.yaml the project owns: that file, in place (`set_file_with`): the line of
-  the setting in a `with:` written as a block, else the `with:` line. Of a step written out in a package.yaml the
-  project owns: the `with:` line of its item is rewritten as one flow mapping (a comment at its end is kept).
+  the setting, or of the entry of it that differs, in a `with:` written as a block, else the `with:` line. Of a step
+  written out in a package.yaml the project owns: the same in its item (`set_step_with`).
 - A setting of a starter's step: `steps:` in project.yaml (core/step_changes.py), the smallest
   change the grammar has, written as the merge patch from the starter's settings to the ones asked for. The
   starter's file is never copied for a setting. How a spec's shadow prices are found (`shadow_pricing:`) always goes
@@ -25,7 +25,10 @@ Where a change goes:
   places (`reorder_stage`). In one list (`reorder`) a stage is named on its first step (`- stage: long_term`), so when the first step moves or goes, its `stage:` line moves to the step that is first
   now. Comments between items stay where they are.
 
-Like edits.py, every edit is read back: the file must load as exactly what the edit meant.
+A mapping written as a block changes only at the keys that differ (`_rewritten`), so its comments stay; a value on
+one line is written again as one line, with the comment at its end. Comments inside a value of several lines that is
+written again as one go above it. Like edits.py, every edit is read back: the file must load as exactly what the
+edit meant.
 """
 
 from __future__ import annotations
@@ -75,6 +78,18 @@ def merge_patch(old: object, new: object) -> object:
     return new
 
 
+def keeping(own: object, patch: object, value: object) -> object:
+    """The patch, and what the project's own change says already that `value` still has, such as a setting given the
+    starter's value on purpose: an edit of one setting leaves the others as they are written."""
+    if not isinstance(own, dict) or not isinstance(patch, dict) or not isinstance(value, dict):
+        return patch
+    out = {k: keeping(own.get(k), v, value.get(k)) for k, v in patch.items()}
+    for k, v in own.items():
+        if k not in out and (k in value and v == value[k] or k not in value and v is None):
+            out[k] = v
+    return out
+
+
 def _indent(line: str) -> str:
     return line[: len(line) - len(line.lstrip())]
 
@@ -90,15 +105,96 @@ def _join(lines: list[str], original: str) -> str:
     return out
 
 
+def _comments(text: str) -> dict[int, tuple[int, str]]:
+    """The comments of a YAML text: line (from 0) -> (the column it starts at, the comment). The one after a `>-` is
+    part of the text for YAML, and not here."""
+    out = {}
+    at = 0
+    for token in yaml.scan(text):
+        for m in re.finditer(r"#[^\r\n]*", text[at : token.start_mark.index]):
+            start = at + m.start()
+            line = text.count("\n", 0, start)
+            out[line] = (start - (text.rfind("\n", 0, start) + 1), m.group())
+        at = max(at, token.end_mark.index)
+    return out
+
+
+def _is_block(node: object) -> bool:
+    """Whether a value is a mapping written one key to a line."""
+    return isinstance(node, yaml.MappingNode) and not node.flow_style and bool(node.value)
+
+
+def _rewritten(text: str, path: tuple, held: dict, want: dict, add: Any = None) -> str:
+    """The text with the block mapping at `path` holding `want` in place of `held`: only the lines of the keys that
+    differ change, however deep they are. add(indent, key, value): the lines of a new key; one line when not given."""
+    lines, comments = _lines(text), _comments(text)
+    edits: list[tuple[int, int, list[str]]] = []
+
+    def written(first: int, last: int, start: str, value: object) -> list[str]:
+        """The lines that say value, for the key on line `first` (from 1), which starts as `start`."""
+        inner = [comments[n] for n in range(first - 1, last) if n in comments]
+        tail = ""
+        if first == last and inner:
+            before = lines[first - 1][: inner[0][0]]
+            tail, inner = before[len(before.rstrip()) :] + inner[0][1], []
+        elif block := re.search(r":\s+[>|][-+0-9]*(\s+#.*)", lines[first - 1]):
+            tail = block.group(1).rstrip()
+        indent = " " * (len(start) - len(start.lstrip(" -")))
+        above = [f"{indent}{said}\n" for _, said in inner]
+        line = f"{start}: {flow(value)}{tail}\n"
+        return [line, *above] if start.lstrip().startswith("- ") else [*above, line]
+
+    def walk(node: Any, path: tuple, held: dict, want: dict) -> None:
+        kids = _children(text, path)
+        keys = {str(k): k for k in held}
+        for k, v in node.value:
+            name = str(k.value)
+            if name not in keys or name not in kids:
+                raise EditError(f"write {name}: on a line of its own, without an anchor, to change it here")
+            key, (first, last) = keys[name], kids[name]
+            start = lines[first - 1][: k.end_mark.column]
+            if key not in want:
+                if start.lstrip().startswith("- "):
+                    raise EditError(f"its item starts with {name}:; put another key first to change it here")
+                edits.append((first - 1, last, []))
+            elif want[key] == held[key] and flow(want[key]) == flow(held[key]):
+                continue
+            elif _is_block(v) and isinstance(want[key], dict) and want[key]:
+                walk(v, (*path, name), held[key], want[key])
+            else:
+                edits.append((first - 1, last, written(first, last, start, want[key])))
+        new = [k for k in want if k not in held]
+        if new:
+            indent, end = " " * node.value[0][0].start_mark.column, max(last for _, last in kids.values())
+            if not lines[end - 1].endswith("\n"):
+                lines[end - 1] += "\n"
+            for k in new:
+                said = add(indent, k, want[k]) if add else [f"{indent}{k}: {flow(want[k])}\n"]
+                edits.append((end, end, said))
+
+    node: Any = yaml.compose(text)
+    for key in path:
+        node = node.value[key] if isinstance(key, int) else next(v for k, v in node.value if str(k.value) == key)
+    if not _is_block(node):
+        raise EditError(f"write {'.'.join(map(str, path)) or 'the file'} as a block, one key to a line, to change it")
+    walk(node, path, held, want)
+    for first, last, new in sorted(reversed(edits), key=lambda e: (-e[0], e[0] == e[1])):
+        lines[first:last] = new
+    return _join(lines, text)
+
+
 def _check(out: str, raw: dict, key: str, want: object) -> str:
     """out, if it loads as raw with `key` set to want (or without it when want is None), else refused."""
     expect = {k: v for k, v in raw.items() if k != key}
     if want is not None:
         expect[key] = want
+    got: Any = None
     try:
         got = load_yaml(out) or {}
+        if key == "steps" and want is None and not got.get(key, True):  # `steps: {}`, kept for its comment
+            del got[key]
     except yaml.YAMLError:
-        got = None
+        pass
     if got != expect:
         raise EditError("the edit did not read back as meant; nothing was written")
     return out
@@ -139,11 +235,21 @@ def set_step_change(text: str, name: str, change: object) -> str:
         want[name] = change
     else:
         want.pop(name, None)
-    lines = _lines(text)
-    kl = key_lines(text)
+    if want == (steps or {}):
+        return text
+    text = _steps_as_block(text)
+    node: Any = yaml.compose(text)
+    listed: Any = next((v for k, v in node.value if k.value == "steps"), None) if node is not None else None
+    entry = next((v for k, v in listed.value if k.value == name), None) if _is_block(listed) else None
+    if isinstance(change, dict) and change and _is_block(entry):
+        return _check(_rewritten(text, ("steps", name), (steps or {})[name], change), raw, "steps", want)
+    lines, comments = _lines(text), _comments(text)
     kids = _children(text, ("steps",)) if steps else {}
     if steps and len(kids) != len(steps):
         raise EditError("write steps: in project.yaml as a block, one step to a key, to change it here")
+    head = key_lines(text).get(("steps",))
+    said = lines[head - 1][: comments[head - 1][0]] if head and head - 1 in comments else ""
+    tail = said[len(said.rstrip()) :] + comments[head - 1][1] if head and said else ""  # the comment after steps:
     indent = _indent(lines[kids[next(iter(kids))][0] - 1]) if kids else "  "
     if change is TAKE_OUT:
         block = [f"{indent}{name}: null\n"]
@@ -154,26 +260,46 @@ def set_step_change(text: str, name: str, change: object) -> str:
         block = [f"{indent}{name}:\n"] + [f"{indent}  {k}: {flow(v)}\n" for k, v in (change or {}).items()]
     if name in kids:
         first, last = kids[name]
-        lines[first - 1 : last] = block if change else []
-        if not want:  # the last change went: so does steps:
-            at = kl[("steps",)]
-            if lines[at - 1].strip() == "steps:":
-                del lines[at - 1]
-    elif change:
-        if ("steps",) in kl:
-            at = kl[("steps",)]
-            if kids:
-                at = max(last for _, last in kids.values())
+        if change:
+            end = comments.get(last - 1)
+            if end and first == last:  # the comment at the end of its one line
+                before = lines[last - 1][: end[0]]
+                block[0] = block[0].rstrip("\n") + before[len(before.rstrip()) :] + end[1] + "\n"
             else:
-                lines[at - 1] = "steps:\n"  # `steps:` or `steps: {}`
+                block = [f"{indent}{comments[n][1]}\n" for n in range(first - 1, last) if n in comments] + block
+        lines[first - 1 : last] = block if change else []
+        if not want and head:  # the last change went: so does steps:, unless a comment stands there
+            lines[head - 1 : head] = [f"steps: {{}}{tail}\n"] if tail else []
+    elif change:
+        if head:
+            at = max((last for _, last in kids.values()), default=head)
+            if not kids:
+                lines[head - 1] = f"steps:{tail}\n"  # it was `steps:` or `steps: {}`
+            if not lines[at - 1].endswith("\n"):
+                lines[at - 1] += "\n"
             lines[at:at] = block
         else:
             if lines and not lines[-1].endswith("\n"):
                 lines[-1] += "\n"
             lines += ["steps:\n", *block]
-    else:
-        return text
     return _check(_join(lines, text), raw, "steps", want or None)
+
+
+def _steps_as_block(text: str) -> str:
+    """project.yaml's text with a `steps: {a: null}` written on one line written as a block, one step to a line."""
+    node: Any = yaml.compose(text)
+    pair = next(((k, v) for k, v in node.value if k.value == "steps"), None) if node is not None else None
+    if pair is None or not isinstance(pair[1], yaml.MappingNode) or not pair[1].flow_style or not pair[1].value:
+        return text
+    lines, steps = _lines(text), dict(load_yaml(text) or {})["steps"]
+    first, last = _children(text, ())["steps"]
+    said = [c for n, c in _comments(text).items() if first - 1 <= n < last]
+    lines[first - 1 : last] = [
+        "steps:" + "".join(f"  {c}" for _, c in said[:1]) + "\n",
+        *(f"  {c}\n" for _, c in said[1:]),
+        *(f"  {k}: {flow(v)}\n" for k, v in steps.items()),
+    ]
+    return _join(lines, text)
 
 
 # ---------------------------------------------------------------------- package.yaml
@@ -214,30 +340,21 @@ def set_step_with(text: str, index: int, new: dict | None) -> str:
                 return text
             lines.insert(last, f"{ind}  with: {flow(new)}\n")
         else:
-            if at == first:
-                raise EditError("this step's item starts with with:; put another key first to change it here")
-            later = [v for k, v in kl.items() if k[:2] == ("steps", index) and len(k) == 3 and v > at]
-            end = (min(later) - 1) if later else last
-            while end > at and (not lines[end - 1].strip() or lines[end - 1].lstrip().startswith("#")):
-                end -= 1
-            line = lines[at - 1]
-            prefix = line[: line.index("with:")]
-            tail = _comment(line, item.get("with")) if end == at else ""
-            lines[at - 1 : end] = [f"{prefix}with: {flow(new)}{tail}\n"] if new else []
+            held = item.get("with")
+            entry: Any = next(v for k, v in _step_node(text, index).value if k.value == "with")
+            if new and isinstance(held, dict) and _is_block(entry):
+                lines = _lines(_rewritten(text, ("steps", index, "with"), held, new))
+            else:
+                both = {**item, "with": new} if new else {k: v for k, v in item.items() if k != "with"}
+                lines = _lines(_rewritten(text, ("steps", index), item, both))
     want = list(items)
     want[index] = want_item
     return _check(_join(lines, text), raw, "steps", want)
 
 
-def _comment(line: str, value: object, key: str = "with:") -> str:
-    """The comment at the end of a one-line `with: {...}  # ...`, kept when the line is rewritten."""
-    for m in re.finditer(r"\s+#", line):
-        try:
-            if yaml.safe_load(line[: m.start()].split(key, 1)[1]) == value:
-                return line[m.start() :].rstrip("\r\n")
-        except yaml.YAMLError:
-            continue
-    return ""
+def _step_node(text: str, index: int) -> Any:
+    root: Any = yaml.compose(text)
+    return next(v for k, v in root.value if k.value == "steps").value[index]
 
 
 def _stages(items: list) -> list[str | None]:
@@ -338,6 +455,72 @@ def _laid_out(chunks: list[list[str]], gaps: list[list[str]], gone: int | None) 
     return body + trail
 
 
+def add_to_stage(text: str, stage: str, name: str, before: list[str]) -> str:
+    """package.yaml's text, whose steps: is by stage, with a step put in a stage, after the last of the steps
+    `before` it that are there, or first."""
+    raw = load_yaml(text) or {}
+    items = raw["steps"][stage]
+    k = max((n + 1 for n, item in enumerate(items) if label_of(item) in before), default=0)
+    root: Any = yaml.compose(text)
+    listed = next(v for key, v in next(v for key, v in root.value if key.value == "steps").value if key.value == stage)
+    marks = [(n.start_mark.index, n.end_mark.index) for n in listed.value]
+    if listed.flow_style:
+        at, said = (marks[k - 1][1], f", {name}") if k else (marks[0][0], f"{name}, ")
+        out = text[:at] + said + text[at:]
+    else:
+        lines = _lines(text)
+        first = listed.value[k].start_mark.line if k < len(items) else None
+        if first is None:  # after the last, before what follows the list
+            first = _children(text, ("steps",))[stage][1]
+            lines[first - 1] = lines[first - 1].rstrip("\n") + "\n"
+        like = lines[listed.value[0].start_mark.line]
+        lines[first:first] = [f"{_indent(like)}- {name}\n"]
+        out = _join(lines, text)
+    want = {**raw["steps"], stage: [*items[:k], name, *items[k:]]}
+    return _check(out, raw, "steps", want)
+
+
+def add_from(text: str, source: str, index: int) -> str:
+    """package.yaml's text, whose steps: is one list, with step `index` of `source`, the file before it was taken out,
+    put back in its stage, after the steps that stood before it."""
+    _, theirs, spans = _items(source)
+    raw, items, here = _items(text)
+    lo, hi = stage_range(source, index)
+    names = [label_of(item) for item in items]
+    rest = [names.index(label_of(theirs[k])) for k in range(lo, hi + 1) if label_of(theirs[k]) in names]
+    if not rest:
+        raise EditError("its stage is gone from package.yaml; put the step back by hand")
+    above = [names.index(label_of(theirs[k])) for k in range(lo, index) if label_of(theirs[k]) in names]
+    after = max(above) if above else min(rest)
+    lines, source_lines = _lines(text), _lines(source)
+    chunk = source_lines[spans[index][0] - 1 : spans[index][1]]
+    if _starts(theirs[index]):
+        chunk = _strip_stage(chunk)[1]
+    at = here[after][1]
+    if above:  # under the comments it stood under
+        for line in source_lines[spans[index - 1][1] : spans[index][0] - 1]:
+            if at >= len(lines) or lines[at] != line:
+                break
+            at += 1
+    if not lines[at - 1].endswith("\n"):
+        lines[at - 1] += "\n"
+    lines[at:at] = [s if s.endswith("\n") else s + "\n" for s in chunk]
+    item = (
+        {k: v for k, v in theirs[index].items() if k != "stage"} if isinstance(theirs[index], dict) else theirs[index]
+    )
+    out = _check(_join(lines, text), raw, "steps", [*items[: after + 1], item, *items[after + 1 :]])
+    return out if above else reorder(out, after + 1, after)
+
+
+def label_of(item: object) -> str:
+    """The name a list of steps gives one of its steps, by which it is found in another version of the list."""
+    said: object = item
+    if isinstance(item, dict):
+        said = next((item[k] for k in ("name", "use", "model", "python", "od_matrices") if item.get(k)), "")
+        said = said.get("name") if isinstance(said, dict) else said
+    return str(said).removeprefix("models/").removesuffix(".yaml").rpartition(".")[2]
+
+
 def reorder_stage(text: str, stage: str, index: int, to: int | None) -> str:
     """package.yaml's text, whose steps: is by stage, with step `index` of the stage moved to place `to` of it
     (None: taken out)."""
@@ -388,7 +571,6 @@ def set_file_with(text: str, new: dict | None) -> str:
     """The text of a step's own file with its with: set to new (None or {}: taken out). A with: written as a block
     changes only at the settings that differ, so its comments stay."""
     raw = load_yaml(text) or {}
-    old = raw.get("with") or {}
     lines = _lines(text)
     keys = _children(text, ())
     if "with" not in keys:
@@ -400,25 +582,11 @@ def set_file_with(text: str, new: dict | None) -> str:
             lines[at - 1] += "\n"
         lines[at:at] = [f"with: {flow(new)}\n"]
         return _check(_join(lines, text), raw, "with", new)
-    first, last = keys["with"]
-    kids = _children(text, ("with",))
-    if new and kids and min(a for a, _ in kids.values()) > first and len(kids) == len(old):
-        indent = _indent(lines[next(iter(kids.values()))[0] - 1])
-        if any(k not in old for k in new):
-            end = max(b for _, b in kids.values())
-            if not lines[end - 1].endswith("\n"):
-                lines[end - 1] += "\n"
-            lines[end:end] = [f"{indent}{k}: {flow(v)}\n" for k, v in new.items() if k not in old]
-        for k, (a, b) in sorted(kids.items(), key=lambda kid: -kid[1][0]):
-            if k not in new:
-                del lines[a - 1 : b]
-            elif new[k] != old[k]:
-                tail = _comment(lines[a - 1], old[k], f"{k}:") if a == b else ""
-                lines[a - 1 : b] = [f"{indent}{k}: {flow(new[k])}{tail}\n"]
+    if new:
+        want = {**raw, "with": new}
     else:
-        tail = _comment(lines[first - 1], old) if first == last else ""
-        lines[first - 1 : last] = [f"with: {flow(new)}{tail}\n"] if new else []
-    return _check(_join(lines, text), raw, "with", new or None)
+        want = {k: v for k, v in raw.items() if k != "with"}
+    return _check(_rewritten(text, (), raw, want), raw, "with", new or None)
 
 
 # ---------------------------------------------------------------------- one entry of a spec
@@ -433,39 +601,19 @@ def set_value(text: str, path: tuple[str, ...], value: object) -> str:
     if not isinstance(raw, dict) or not path:
         raise EditError("the file is not a mapping")
     want = with_value(raw, path, value)
-    if want == raw:
+    if flow(want) == flow(raw):
         return text
-    lines = _lines(text)
-    node: Any = yaml.compose(text)
-    depth, held, new = 0, raw, want  # down to the last mapping written as a block
-    while True:
-        found = next((v for k, v in node.value if str(k.value) == path[depth]), None)
-        inside = isinstance(found, yaml.MappingNode) and not found.flow_style and depth + 1 < len(path)
-        if not inside or path[depth] not in new:
-            break
-        node, held, new, depth = found, held[path[depth]], new[path[depth]], depth + 1
-    key = path[depth]
-    kids = _children(text, path[:depth])
-    indent = " " * node.value[0][0].start_mark.column if node.value else ""
-    if key in new:
-        line = f"{indent}{key}: {flow(new[key])}"
-        if isinstance(new[key], dict) and key not in held:  # a new key above it: as a block
-            line = "\n".join(f"{indent}{s}" for s in _block({key: new[key]}))
-        if key in kids:
-            first, last = kids[key]
-            tail = _comment(lines[first - 1], held[key], f"{key}:") if first == last else ""
-            lines[first - 1 : last] = [f"{line}{tail}\n"]
-        else:
-            body = [first for name, (first, _) in kids.items() if name in BODY] if depth == 0 else []
-            at = min(body) - 1 if body else max((last for _, last in kids.values()), default=len(lines))
-            while body and at and lines[at - 1].lstrip().startswith("#"):  # its comment stays with the body
-                at -= 1
-            if at and not lines[at - 1].endswith("\n"):
-                lines[at - 1] += "\n"
-            lines[at:at] = [f"{line}\n"]
-    else:
-        first, last = kids[key]
-        del lines[first - 1 : last]
+    new = {k: v for k, v in want.items() if k not in raw}
+    lines = _lines(_rewritten(text, (), raw, {k: v for k, v in want.items() if k in raw}, _added) if raw else text)
+    if new:  # before the spec's body, and the comment above that
+        kids = _children("".join(lines), ())
+        body = [first for name, (first, _) in kids.items() if name in BODY]
+        at = min(body) - 1 if body else max((last for _, last in kids.values()), default=len(lines))
+        while body and at and lines[at - 1].lstrip().startswith("#"):
+            at -= 1
+        if at and not lines[at - 1].endswith("\n"):
+            lines[at - 1] += "\n"
+        lines[at:at] = [s for k, v in new.items() for s in _added("", k, v)]
     out = _join(lines, text)
     try:
         got = load_yaml(out) or {}
@@ -474,6 +622,12 @@ def set_value(text: str, path: tuple[str, ...], value: object) -> str:
     if got != want:
         raise EditError("the edit did not read back as meant; nothing was written")
     return out
+
+
+def _added(indent: str, key: object, value: object) -> list[str]:
+    """The lines of a new entry of a spec: a mapping as a block."""
+    said = _block({key: value}) if isinstance(value, dict) else [f"{key}: {flow(value)}"]
+    return [f"{indent}{s}\n" for s in said]
 
 
 def entry_value(text: str, words: bool) -> object:

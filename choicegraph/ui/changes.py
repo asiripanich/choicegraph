@@ -3,26 +3,35 @@ coefficients CSV, a term, an entry of a spec, a row.
 
 `changes_between(base, now, ...)` compares what the files hold, not their lines, so a comment or a blank line is no
 change. `without(base, now, changes)` gives `now` with some of the changes taken back: the lines of each go back to
-what `base` has and every other line stays. The result is read back: it must hold exactly what was meant, else
-nothing is changed.
+what `base` has, a line that was gone goes back under the lines it stood under, and every other line stays. The
+result is read back: it must hold exactly what was meant, else nothing is changed. `origins` says which of the
+changes were made since a text in between, and which before it.
+
+The terms of two texts are matched in order, the same term with the same term (of two that are the same, the one
+written the same way), then a changed one with the one that has a coefficient of it, and what is left between two
+matches in pairs: term 3 of one became term 3 of the other.
 """
 
 from __future__ import annotations
 
 import csv
-import difflib
 import hashlib
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any
+from functools import lru_cache
+from typing import Any, NamedTuple
 
 import yaml
 
 from .._yaml import load_yaml
-from .edits import EditError, _line, _written
+from ..yaml_lines import key_lines
+from .edits import EditError, _written
+from .files import header_at
 from .model import NOTE, TERM_KEYS, _term_spans
 
 Path_ = tuple  # the keys to an entry: ("prepare", "derived", "tour_hour")
+Edit = tuple[int, int, list[str]]  # the lines from the first number to before the second become these
 
 
 @dataclass
@@ -33,39 +42,77 @@ class Difference:
     now: str | None  # None: it is gone
     at: tuple[str, ...] = ()  # a number's row index and column
     id: str = ""
-    where: Any = field(default=None, repr=False)  # how to take it back
+    where: Any = field(default=None, repr=False)  # a row's key and a number's column, an entry's path, or a _Slot
+
+
+class _Slot(NamedTuple):
+    """One term's places: in the text compared with, in the one in between (the same when there is none), and now."""
+
+    base: int | None
+    through: int | None
+    now: int | None
+
+
+class _Unlike(Exception):
+    """The text does not hold what was meant."""
 
 
 def _named(changes: list[Difference]) -> list[Difference]:
-    """Each change with an id made of what it says, so that an id sent back names the same change or none."""
+    """Each change with an id made of what it says, so that an id sent back names the same change or none. The number
+    of a term is left out: it is another once a term above it goes."""
     seen: dict[str, int] = {}
     for c in changes:
-        words = "\0".join(map(str, (c.kind, c.name, c.at, c.was, c.now)))
+        words = "\0".join(map(str, (c.kind, "" if c.kind == "term" else c.name, c.at, c.was, c.now)))
         n = seen[words] = seen.get(words, 0) + 1
         c.id = hashlib.sha1(f"{words}\0{n}".encode()).hexdigest()[:12]
     return changes
 
 
-def changes_between(base: str, now: str, suffix: str) -> list[Difference]:
+def changes_between(base: str, now: str, suffix: str, through: str | None = None) -> list[Difference]:
+    """through: a text in between, such as the file when the app started; a term is then followed from one to the
+    next."""
     if base == now:
         return []
-    return _named(_csv_changes(base, now) if suffix == ".csv" else _yaml_changes(base, now))
+    return _named(_csv_changes(base, now) if suffix == ".csv" else _yaml_changes(base, now, through))
 
 
-def without(base: str, now: str, suffix: str, ids: Iterable[str]) -> str:
-    """`now` with the changes of these ids taken back."""
+def without(base: str, now: str, suffix: str, ids: Iterable[str], through: str | None = None) -> str:
+    """`now` with the changes of these ids taken back; refused when one of them is not there or cannot be."""
     wanted = set(ids)
-    text = now
-    while True:  # one at a time: each moves the lines of the others
-        left = [c for c in changes_between(base, text, suffix) if c.id in wanted]
-        if not left:
-            return text
-        c = left[-1]
-        got = _csv_without(base, text, c) if suffix == ".csv" else _yaml_without(base, text, c)
-        after = changes_between(base, got, suffix)
-        if len(after) != len(changes_between(base, text, suffix)) - 1:
-            raise EditError(f"{c.name} could not be put back as it was; put it right in the file by hand")
-        text = got
+    back = [c for c in changes_between(base, now, suffix, through) if c.id in wanted]
+    if len(back) != len(wanted):
+        raise EditError("the change is not there any more; the list has been read again")
+    try:
+        return _csv_without(base, now, back) if suffix == ".csv" else _yaml_without(base, now, back, through)
+    except (yaml.YAMLError, LookupError, ValueError, _Unlike):
+        names = ", ".join(dict.fromkeys(c.name for c in back))
+        raise EditError(f"{names} could not be put back as it was; put it right in the file by hand") from None
+
+
+def origins(
+    found: list[Difference], base: str, original: str, now: str, suffix: str
+) -> dict[str, tuple[list[Difference], bool]]:
+    """For each change from base to now (found through `original`): the changes from `original` to now that are part
+    of it, and whether `original` had it already, whatever its value then."""
+    since, before = changes_between(original, now, suffix), changes_between(base, original, suffix)
+    out = {}
+    for c in found:
+        if isinstance(c.where, _Slot):
+            _, i, j = c.where
+            part = [s for s in since if isinstance(s.where, _Slot) and s.where[1:] == (i, j)]
+            old = any(isinstance(s.where, _Slot) and (s.where.base, s.where.now) == c.where[:2] for s in before)
+        else:
+            part, old = [s for s in since if _same_place(s, c)], any(_same_place(s, c) for s in before)
+        out[c.id] = (part, old)
+    return out
+
+
+def _same_place(a: Difference, b: Difference) -> bool:
+    """Whether one of the changes is in the place of the other: a number and its row, an entry and one inside it."""
+    if isinstance(a.where, _Slot) or isinstance(b.where, _Slot):
+        return False
+    n = min(len(a.where), len(b.where))
+    return a.where[:n] == b.where[:n]
 
 
 def same(base: str, now: str, suffix: str) -> bool:
@@ -79,10 +126,37 @@ def _comments(text: str) -> list[str]:
     return [s.split("#", 1)[1].strip() for s in text.splitlines() if "#" in s]
 
 
+# ---------------------------------------------------------------------- lines
+def _applied(lines: list[str], edits: list[Edit]) -> str:
+    """The lines with the edits made, each edit given by the lines' numbers before any of them. Of several that put
+    lines in at one place, the first comes first."""
+    out = list(lines)
+    if out and not out[-1].endswith("\n") and any(first == len(out) for first, _, _ in edits):
+        out[-1] += "\n"
+    for k in sorted(range(len(edits)), key=lambda k: (-edits[k][0], edits[k][1] == edits[k][0], -k)):
+        first, last, new = edits[k]
+        out[first:last] = [s if s.endswith("\n") else s + "\n" for s in new]
+    return "".join(out)
+
+
+def _under(theirs: list[str], first: int, start: int, gone: set[int], lines: list[str], at: int) -> int:
+    """Where what stood on line `first` of `theirs` goes in `lines`: after `at`, the end of the last thing above it
+    that `lines` has too (it ends at `start` in theirs), and after the comments and blank lines that came between.
+    gone: the lines of what `lines` does not have."""
+    for n in range(start, first):
+        if n in gone:
+            continue
+        if at >= len(lines) or lines[at].strip() != theirs[n].strip():
+            break
+        at += 1
+    return at
+
+
 # ---------------------------------------------------------------------- CSV
 @dataclass
 class _Row:
     line: int  # from 0
+    text: str  # the line
     key: tuple[str, int]  # the row's key, and which one of that key
     index: str
     name: str
@@ -90,44 +164,51 @@ class _Row:
     raw: dict[str, str]
 
 
-def _csv_rows(text: str) -> tuple[list[str], list[_Row]]:
+class _Csv(NamedTuple):
+    top: int  # the header's line, from 0
+    header: list[str]
+    rows: dict[tuple[str, int], _Row]
+
+
+@lru_cache(maxsize=32)
+def _csv_rows(text: str) -> _Csv:
     lines = text.splitlines(keepends=True)
-    header = next(csv.reader([lines[0]])) if lines else []
+    top = header_at(lines)
+    header = next(csv.reader([lines[top]])) if top < len(lines) else []
     named = "name" in header
     count: dict[str, int] = {}
-    rows = []
-    for n, line in enumerate(lines[1:], start=1):
+    rows = {}
+    for n, line in enumerate(lines[top + 1 :], start=top + 1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         values = [v.strip() for v in next(csv.reader([line.rstrip("\n")]))]
         cells = dict(zip(header, values + [""] * (len(header) - len(values))))
         name, index = cells.get("name", ""), cells.get("index", "")
-        key = (f"{name}/{index}" if index else name) if named else ",".join(values)
-        count[key] = count.get(key, 0) + 1
-        rows.append(_Row(n, (key, count[key]), index, name, cells, dict(zip(header, _written(line, len(header))))))
-    return header, rows
+        said = (f"{name}/{index}" if index else name) if named else ",".join(values)
+        count[said] = count.get(said, 0) + 1
+        key = (said, count[said])
+        rows[key] = _Row(n, line, key, index, name, cells, dict(zip(header, _written(line, len(header)))))
+    return _Csv(top, header, rows)
 
 
 def _csv_changes(base: str, now: str) -> list[Difference]:
-    head_a, a = _csv_rows(base)
-    head_b, b = _csv_rows(now)
-    of_a, of_b = {r.key: r for r in a}, {r.key: r for r in b}
+    _, head_a, a = _csv_rows(base)
+    _, head_b, b = _csv_rows(now)
     out = []
-    for r in b:
-        old = of_a.get(r.key)
+    for r in b.values():
+        old, at = a.get(r.key), (r.index,) if r.index else ()
         if old is None:
-            out.append(Difference("row", r.name or r.key[0], None, _said(r), (r.index,) if r.index else (), where=r))
+            out.append(Difference("row", r.name or r.key[0], None, _said(r), at, where=(r.key,)))
             continue
         for column in dict.fromkeys([*head_a, *head_b]):
             x, y = old.cells.get(column, ""), r.cells.get(column, "")
             if x != y and not (x and y and _equal(x, y)):
                 kind = "text" if column == NOTE else "number"
-                out.append(
-                    Difference(kind, r.name, x, y, (r.index, column), where=(r, column, old.raw.get(column, "")))
-                )
-    for r in a:
-        if r.key not in of_b:
-            out.append(Difference("row", r.name or r.key[0], _said(r), None, (r.index,) if r.index else (), where=r))
+                out.append(Difference(kind, r.name, x, y, (r.index, column), where=(r.key, column)))
+    for r in a.values():
+        if r.key not in b:
+            at = (r.index,) if r.index else ()
+            out.append(Difference("row", r.name or r.key[0], _said(r), None, at, where=(r.key,)))
     return out
 
 
@@ -144,28 +225,45 @@ def _equal(x: str, y: str) -> bool:
         return False
 
 
-def _csv_without(base: str, now: str, c: Difference) -> str:
-    lines = now.splitlines(keepends=True)
-    if c.kind in ("number", "text"):
-        row, column, raw = c.where
-        line = lines[row.line]
-        header = next(csv.reader([lines[0]]))
-        cells = _written(line, len(header))
-        cells[header.index(column)] = raw
-        lines[row.line] = ",".join(cells) + ("\n" if line.endswith("\n") else "")
-    elif c.was is None:
-        del lines[c.where.line]
-    else:  # after the row that stood before it
-        header = next(csv.reader([lines[0]]))
-        _, mine = _csv_rows(now)
-        here = {r.key: r.line for r in mine}
-        before = [r.key for r in _csv_rows(base)[1]]
-        above = [here[k] for k in before[: before.index(c.where.key)] if k in here]
-        at = (above[-1] if above else 0) + 1
-        if not lines[at - 1].endswith("\n"):
-            lines[at - 1] += "\n"
-        lines.insert(at, _line([c.where.cells.get(h, "") for h in header], "\n"))
-    return "".join(lines)
+def _csv_without(base: str, now: str, back: list[Difference]) -> str:
+    lines, theirs = now.splitlines(keepends=True), base.splitlines(keepends=True)
+    top_a, head_a, a = _csv_rows(base)
+    top, header, b = _csv_rows(now)
+    gone = {r.line for key, r in a.items() if key not in b}
+    order = list(a)
+    edits: list[Edit] = []
+    cells: dict[tuple[str, int], dict[str, str]] = {}  # the rows with numbers to put back
+    want = {key: dict(r.cells) for key, r in b.items()}
+    for c in back:
+        key = c.where[0]
+        if c.kind in ("number", "text"):
+            column = c.where[1]
+            if column not in header:
+                raise _Unlike
+            cells.setdefault(key, dict(b[key].raw))[column] = a[key].raw.get(column, "")
+            want[key][column] = a[key].cells.get(column, "")
+        elif c.was is None:
+            edits.append((b[key].line, b[key].line + 1, []))
+            del want[key]
+        else:
+            row = a[key]
+            above = next((k for k in reversed(order[: order.index(key)]) if k in b), None)
+            at, start = (b[above].line + 1, a[above].line + 1) if above else (top + 1, top_a + 1)
+            at = _under(theirs, row.line, start, gone, lines, at)
+            line = row.text if header == head_a else ",".join(row.raw.get(h, "") for h in header)
+            edits.append((at, at, [line]))
+            want[key] = row.cells
+    for key, raw in cells.items():
+        end = "\n" if b[key].text.endswith("\n") else ""
+        edits.append((b[key].line, b[key].line + 1, [",".join(raw[h] for h in header) + end]))
+    out = _applied(lines, edits)
+    if _filled(r.cells for r in _csv_rows(out).rows.values()) != _filled(want.values()):
+        raise _Unlike
+    return out
+
+
+def _filled(rows: Iterable[dict[str, str]]) -> list[list[tuple[str, str]]]:
+    return sorted(sorted((c, v) for c, v in row.items() if v) for row in rows)
 
 
 # ---------------------------------------------------------------------- YAML
@@ -175,18 +273,28 @@ class _Entry:
     first: int  # its lines, from 0; last is the line after
     last: int
     value: Any
+    lines: tuple[str, ...] = ()  # a term's, without the space around them
+    inside: bool = False  # a mapping whose keys are entries of their own
 
 
-def _entries(text: str) -> tuple[list[_Entry], list[_Entry]]:
-    """(every entry but the terms, the terms), each with the lines it is written on. An entry is a key whose value
-    is not a mapping over several lines; such a mapping's own keys are entries."""
+class _Yaml(NamedTuple):
+    raw: dict
+    entries: dict[Path_, _Entry]  # with the mappings above them, and the list of terms as one
+    terms: list[_Entry]
+    key: str | None  # the terms' key
+
+
+@lru_cache(maxsize=32)
+def _entries(text: str) -> _Yaml:
+    """Every entry of a spec, and its terms, each with the lines it is written on. An entry is a key whose value is
+    not a mapping over several lines; such a mapping's own keys are entries."""
     raw = load_yaml(text) or {}
     root = yaml.compose(text)
     if not isinstance(raw, dict) or not isinstance(root, yaml.MappingNode):
-        return [], []
+        return _Yaml({}, {}, [], None)
     lines = text.splitlines(keepends=True)
     terms_key = next((k for k in TERM_KEYS if isinstance(raw.get(k), list)), None)
-    out: list[_Entry] = []
+    out: dict[Path_, _Entry] = {}
 
     def trimmed(first: int, last: int) -> int:
         while last - 1 > first and (not lines[last - 1].strip() or lines[last - 1].lstrip().startswith("#")):
@@ -195,58 +303,129 @@ def _entries(text: str) -> tuple[list[_Entry], list[_Entry]]:
 
     def walk(node: yaml.MappingNode, value: dict, path: Path_, end: int) -> None:
         keys = [k.start_mark.line for k, _ in node.value]
+        by_name = {str(a): b for a, b in value.items()}
         for n, (k, v) in enumerate(node.value):
             here = (*path, str(k.value))
             last = keys[n + 1] if n + 1 < len(keys) else end
-            held = {str(a): b for a, b in value.items()}[str(k.value)]
-            if not path and k.value == terms_key:
-                continue
-            if isinstance(v, yaml.MappingNode) and not v.flow_style and isinstance(held, dict):
-                walk(v, held, here, last)
-            else:
-                out.append(_Entry(here, keys[n], trimmed(keys[n], last), held))
+            held = by_name.get(str(k.value))
+            inside = isinstance(v, yaml.MappingNode) and not v.flow_style and isinstance(held, dict) and bool(held)
+            out[here] = _Entry(here, keys[n], trimmed(keys[n], last), held, inside=inside)
+            if inside:
+                walk(v, held or {}, here, last)
 
     walk(root, raw, (), len(lines))
     terms = []
     if terms_key is not None:
         spans = _term_spans(text, terms_key, len(raw[terms_key]))
-        terms = [
-            _Entry((terms_key, i), first - 1, last, " ".join(str(item).split()))
-            for i, (item, (first, last)) in enumerate(zip(raw[terms_key], spans))
-        ]
-    return out, terms
+        for i, (item, (first, last)) in enumerate(zip(raw[terms_key], spans)):
+            written = tuple(s.strip() for s in lines[first - 1 : last])
+            terms.append(_Entry((terms_key, i), first - 1, last, " ".join(str(item).split()), written))
+    return _Yaml(raw, out, terms, terms_key)
 
 
-def _yaml_changes(base: str, now: str) -> list[Difference]:
-    (a, terms_a), (b, terms_b) = _entries(base), _entries(now)
-    of_a, of_b = {e.path: e for e in a}, {e.path: e for e in b}
+def _leaves(mine: _Yaml, theirs: _Yaml) -> dict[Path_, _Entry]:
+    """The entries of one text to compare with the other's, but for the terms. A mapping that the other writes as one
+    entry (on one line, say) is one here too."""
+    one = {p for p, e in theirs.entries.items() if not e.inside}
+    return {
+        p: e
+        for p, e in mine.entries.items()
+        if p != (mine.key,) and (not e.inside or p in one) and not any(p[:n] in one for n in range(1, len(p)))
+    }
+
+
+def _yaml_changes(base: str, now: str, through: str | None) -> list[Difference]:
+    held_a, held_b = _entries(base), _entries(now)
+    a, b = _leaves(held_a, held_b), _leaves(held_b, held_a)
     out = []
-    for e in b:
-        old = of_a.get(e.path)
+    for path, e in b.items():
+        old = a.get(path)
         if old is None or old.value != e.value:
-            out.append(Difference("entry", _dotted(e.path), _flow(old), _flow(e), e.path, where=(old, e)))
-    out += [
-        Difference("entry", _dotted(e.path), _flow(e), None, e.path, where=(e, None)) for e in a if e.path not in of_b
-    ]
-    matcher = difflib.SequenceMatcher(a=[t.value for t in terms_a], b=[t.value for t in terms_b], autojunk=False)
-    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
-        if tag == "equal":
-            continue
-        for k in range(max(i2 - i1, j2 - j1)):
-            was = terms_a[i1 + k] if i1 + k < i2 else None
-            new = terms_b[j1 + k] if j1 + k < j2 else None
-            place = min(j1 + k, len(terms_b))  # where a term that is gone goes back
-            n = (new.path[1] if new is not None else was.path[1] if was is not None else 0) + 1
-            out.append(
-                Difference(
-                    "term",
-                    f"term {n}",
-                    was.value if was else None,
-                    new.value if new else None,
-                    where=(was, new, place, terms_b),
-                )
-            )
+            out.append(Difference("entry", _dotted(path), _flow(old), _flow(e), path, where=path))
+    out += [Difference("entry", _dotted(p), _flow(e), None, p, where=p) for p, e in a.items() if p not in b]
+    terms_a, terms_b = held_a.terms, held_b.terms
+    for slot in _slots(base, now, through):
+        was = terms_a[slot.base] if slot.base is not None else None
+        new = terms_b[slot.now] if slot.now is not None else None
+        if was is None or new is None or was.value != new.value:
+            n = (slot.now if slot.now is not None else slot.base or 0) + 1
+            was_, now_ = was.value if was else None, new.value if new else None
+            out.append(Difference("term", f"term {n}", was_, now_, where=slot))
     return out
+
+
+def _slots(base: str, now: str, through: str | None) -> list[_Slot]:
+    """The terms of base and now side by side, in the order they have with every one that is gone put back
+    (`_terms_without`), each followed from one to the other through the text between."""
+    a, b = _entries(base).terms, _entries(now).terms
+    between = a if through is None else _entries(through).terms
+    of_through = {i: h for h, i in _matched(a, between) if h is not None and i is not None}
+    of_now = {j: i for i, j in _matched(between, b) if i is not None and j is not None}
+    of_base = {h: i for i, h in of_through.items()}
+    kept = {of_through[i] for i in of_now.values() if i in of_through}
+    gone = [_Slot(h, of_base.get(h), None) for h in range(len(a)) if h not in kept]
+    out: list[_Slot] = []
+
+    def go_up_to(h: int) -> None:  # one that is gone stands right after the last one before it that is not
+        while gone and (gone[0].base or 0) < h:
+            out.append(gone.pop(0))
+
+    go_up_to(min(kept, default=len(a)))
+    for j in range(len(b)):
+        i = of_now.get(j)
+        h = of_through.get(i) if i is not None else None
+        out.append(_Slot(h, i, j))
+        if h is not None:
+            go_up_to(min((k for k in kept if k > h), default=len(a)))
+    return out
+
+
+WRITTEN_THE_SAME = 1_000_000
+
+
+def _matched(a: list[_Entry], b: list[_Entry]) -> list[tuple[int | None, int | None]]:
+    """Pairs of the terms of two texts, in order: as many of the same as can be, of those as many written the same way
+    as can be, then as many with a coefficient in common as can be; between them the first with the first, the second
+    with the second."""
+    reads_a, reads_b = ([set(re.findall(r"\bp\.\w+", e.value)) for e in side] for side in (a, b))
+
+    def alike(i: int, j: int) -> int:  # one more of a kind is worth more than any number of the next
+        if a[i].value == b[j].value:
+            return WRITTEN_THE_SAME if a[i].lines == b[j].lines else WRITTEN_THE_SAME - 1000
+        return 1 if reads_a[i] & reads_b[j] else 0
+
+    top, end = 0, 0
+    while top < min(len(a), len(b)) and alike(top, top) == WRITTEN_THE_SAME:
+        top += 1
+    while end < min(len(a), len(b)) - top and alike(len(a) - 1 - end, len(b) - 1 - end) == WRITTEN_THE_SAME:
+        end += 1
+    n, m = len(a) - end, len(b) - end
+    best = [[0] * (m - top + 1) for _ in range(n - top + 1)]  # the most that terms i and j and those after give
+    for i in range(n - top - 1, -1, -1):
+        row, below = best[i], best[i + 1]
+        for j in range(m - top - 1, -1, -1):
+            pair = alike(top + i, top + j)
+            row[j] = max(below[j], row[j + 1], below[j + 1] + pair if pair else 0)
+    same = [(k, k) for k in range(top)]
+    i, j = 0, 0
+    while i < n - top and j < m - top:
+        pair = alike(top + i, top + j)
+        if pair and best[i][j] == best[i + 1][j + 1] + pair:
+            same.append((top + i, top + j))
+            i, j = i + 1, j + 1
+        elif best[i][j] == best[i + 1][j]:
+            i += 1
+        else:
+            j += 1
+    same += [(len(a) - k, len(b) - k) for k in range(end, 0, -1)]
+    out: list[tuple[int | None, int | None]] = []
+    i, j = 0, 0
+    for x, y in [*same, (len(a), len(b))]:
+        for k in range(max(x - i, y - j)):
+            out.append((i + k if i + k < x else None, j + k if j + k < y else None))
+        out.append((x, y))
+        i, j = x + 1, y + 1
+    return out[:-1]
 
 
 def _dotted(path: Path_) -> str:
@@ -261,60 +440,121 @@ def _flow(entry: _Entry | None) -> str | None:
     return " ".join(entry.value.split()) if isinstance(entry.value, str) else flow(entry.value)
 
 
-def _yaml_without(base: str, now: str, c: Difference) -> str:
-    lines = now.splitlines(keepends=True)
-    theirs = base.splitlines(keepends=True)
-    was, new = c.where[0], c.where[1]
-    back = [s if s.endswith("\n") else s + "\n" for s in theirs[was.first : was.last]] if was is not None else []
-    if new is not None:
-        if back and c.kind == "term":  # terms may stand at another indent
-            back = _indented(back, lines[new.first])
-        lines[new.first : new.last] = back
-        if not back and c.kind == "entry":
-            lines = _no_empty_parent(lines, now, new)
-        return "".join(lines)
-    if c.kind == "term":
-        _, _, place, mine = c.where
-        at = mine[place - 1].last if place else mine[0].first
-        if not lines[at - 1].endswith("\n"):
-            lines[at - 1] += "\n"
-        lines[at:at] = _indented(back, lines[mine[0].first])
-        return "".join(lines)
-    return _put_in(lines, base, now, was, back)
+def _yaml_without(base: str, now: str, back: list[Difference], through: str | None) -> str:
+    theirs, mine = _entries(base), _entries(now)
+    want = _by_name(mine.raw)
+    terms = [t.value for t in mine.terms]
+    text = now
+    of_terms = {c.where for c in back if isinstance(c.where, _Slot)}
+    if of_terms:
+        slots = _slots(base, now, through)
+        text = _terms_without(base, now, slots, of_terms)
+        at = {s: s.base if s in of_terms else s.now for s in slots}
+        held = {s: theirs.terms if s in of_terms else mine.terms for s in slots}
+        terms = [held[s][k].value for s, k in at.items() if k is not None]
+    for c in back:
+        if not isinstance(c.where, _Slot):
+            text = _entry_without(base, text, c.where)
+            was = theirs.entries.get(c.where)
+            want = _with(want, c.where, was is not None, _by_name(was.value) if was is not None else None)
+    got = _entries(text)
+    if [t.value for t in got.terms] != terms or got.key != mine.key:
+        raise _Unlike
+    if {**_by_name(got.raw), str(got.key): None} != {**want, str(got.key): None}:
+        raise _Unlike
+    return text
+
+
+def _terms_without(base: str, now: str, slots: list[_Slot], back: set[_Slot]) -> str:
+    """The text with these terms as base has them: as it writes them, comments and all."""
+    held_a, held_b = _entries(base), _entries(now)
+    a, b = held_a.terms, held_b.terms
+    if held_a.key is None or held_b.key is None or not b:
+        raise _Unlike
+    theirs, lines = base.splitlines(keepends=True), now.splitlines(keepends=True)
+    here = {s.base: s.now for s in slots if s.base is not None and s.now is not None}
+    gone = {n for h, e in enumerate(a) if h not in here for n in range(e.first, e.last)}
+    edits: list[Edit] = []
+    for s in slots:
+        if s not in back:
+            continue
+        block = theirs[a[s.base].first : a[s.base].last] if s.base is not None else []
+        if s.now is not None:
+            edits.append((b[s.now].first, b[s.now].last, _indented(block, lines[b[s.now].first])))
+            continue
+        assert s.base is not None
+        above = next((h for h in range(s.base - 1, -1, -1) if h in here), None)
+        if above is not None:
+            at, start = b[here[above] or 0].last, a[above].last
+        else:  # under the list's key
+            at, start = key_lines(now)[(held_b.key,)], key_lines(base)[(held_a.key,)]
+        at = _under(theirs, a[s.base].first, start, gone, lines, at)
+        edits.append((at, at, _indented(block, lines[b[0].first])))
+    return _applied(lines, edits)
 
 
 def _indented(block: list[str], like: str) -> list[str]:
+    if not block:
+        return []
     had = len(block[0]) - len(block[0].lstrip())
     want = len(like) - len(like.lstrip())
     return [" " * want + s[had:] if s.strip() else s for s in block]
 
 
-def _no_empty_parent(lines: list[str], text: str, gone: _Entry) -> list[str]:
-    """Without the keys above an entry taken out, when it was their only one."""
-    entries, _ = _entries(text)
-    at = gone.first
-    for depth in range(len(gone.path) - 1, 0, -1):
-        above = gone.path[:depth]
-        if any(e.path[:depth] == above and e.path != gone.path for e in entries):
-            break
-        at -= 1
-        while at > 0 and lines[at].strip().split("#")[0].strip() != f"{above[-1]}:":
-            at -= 1
-        del lines[at]
-    return lines
+def _entry_without(base: str, now: str, path: Path_) -> str:
+    """The text with the entry at path as base has it, or taken out when base has none, with the mappings above it
+    that hold nothing else."""
+    a, b = _entries(base).entries, _entries(now).entries
+    theirs, lines = base.splitlines(keepends=True), now.splitlines(keepends=True)
+    was, new = a.get(path), b.get(path)
+    block = theirs[was.first : was.last] if was is not None else []
+    if new is not None and was is not None:
+        return _applied(lines, [(new.first, new.last, _indented(block, lines[new.first]))])
+    if new is not None:
+        edits: list[Edit] = [(new.first, new.last, [])]
+        while len(path) > 1 and _inside(b, path[:-1]) == [path]:
+            path = path[:-1]
+            edits.append((b[path].first, b[path].first + 1, []))
+        return _applied(lines, edits)
+    if was is None:
+        raise _Unlike
+    depth = len(path) - 1  # of the mapping above it that is there
+    while depth and path[:depth] not in b:
+        block = [theirs[a[path[:depth]].first], *block]
+        depth -= 1
+    parent, top = path[:depth], path[: depth + 1]
+    beside = _inside(a, parent)
+    above = next((p for p in reversed(beside[: beside.index(top)]) if p in b), None)
+    if above is not None:
+        at, start = b[above].last, a[above].last
+    else:
+        at, start = (b[parent].first + 1, a[parent].first + 1) if parent else (0, 0)
+    gone = {n for p in beside if p not in b for n in range(a[p].first, a[p].last)}
+    at = _under(theirs, a[top].first, start, gone, lines, at)
+    mine = _inside(b, parent)
+    return _applied(lines, [(at, at, _indented(block, lines[b[mine[0]].first]) if mine else block)])
 
 
-def _put_in(lines: list[str], base: str, now: str, was: _Entry, back: list[str]) -> str:
-    """An entry that is gone, put back after the one that stood before it, or at the end of its mapping."""
-    order = [e.path for e in _entries(base)[0]]
-    here = {e.path: e for e in _entries(now)[0]}
-    parent = was.path[:-1]
-    beside = [e for e in here.values() if e.path[: len(parent)] == parent]
-    if parent and not beside:
-        raise EditError(f"{'.'.join(parent)}: is gone from the file; put {_dotted(was.path)} back by hand")
-    above = [here[p] for p in order[: order.index(was.path)] if p in here and p[: len(parent)] == parent]
-    at = above[-1].last if above else beside[0].first if beside else len(lines)
-    if at and not lines[at - 1].endswith("\n"):
-        lines[at - 1] += "\n"
-    lines[at:at] = back
-    return "".join(lines)
+def _inside(entries: dict[Path_, _Entry], parent: Path_) -> list[Path_]:
+    """The entries right inside a mapping, in order."""
+    return [p for p in entries if len(p) == len(parent) + 1 and p[: len(parent)] == parent]
+
+
+def _by_name(value: Any) -> Any:
+    """A value with every key as text, as an entry's path names it."""
+    return {str(k): _by_name(v) for k, v in value.items()} if isinstance(value, dict) else value
+
+
+def _with(raw: dict, path: Path_, there: bool, value: Any) -> dict:
+    """raw with the entry at path set to value, or taken out (not there) with the mappings that leaves empty."""
+    out = dict(raw)
+    if len(path) > 1:
+        below = _with(out.get(path[0]) or {}, path[1:], there, value)
+        out[path[0]] = below
+        if not below:
+            del out[path[0]]
+    elif there:
+        out[path[0]] = value
+    else:
+        out.pop(path[0], None)
+    return out

@@ -6,13 +6,16 @@ mark back on the edited text: an edit of one line changes one line of the file.
 
 `put_back` takes one of the app's edits out of a file that may have been edited by hand (or by an agent) since: the
 lines the edit changed go back, every other line stays as it is now. When the same lines were changed since, it is
-None, and nothing is undone.
+None, and nothing is undone. `carried` puts what changed in a file since onto another text of it, but for the lines
+where the two texts already differ.
 """
 
 from __future__ import annotations
 
 import difflib
+import os
 import re
+import secrets
 from pathlib import Path
 
 MARK = "\ufeff"  # what Excel writes in front of "CSV UTF-8"
@@ -24,12 +27,32 @@ def read(path: Path) -> str:
 
 
 def write(path: Path, text: str) -> None:
-    path.write_bytes(text.encode("utf-8"))
+    """Write the file whole or not at all: a new file beside it takes its place once it is on the disk, so a full disk
+    or a stop halfway leaves the old one. It keeps the file's mode, and a link still leads to the same file."""
+    path = path.resolve()
+    new = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
+    try:
+        with new.open("xb") as f:
+            f.write(text.encode("utf-8"))
+            f.flush()
+            os.fsync(f.fileno())
+        if path.exists():
+            new.chmod(path.stat().st_mode & 0o7777)
+        os.replace(new, path)
+    except BaseException:
+        new.unlink(missing_ok=True)
+        raise
 
 
 def plain(text: str) -> str:
     """The text to edit: no byte-order mark, each line ended by a line feed alone."""
     return text.removeprefix(MARK).replace("\r\n", "\n")
+
+
+def header_at(lines: list[str]) -> int:
+    """Which line of a CSV is its header, from 0: the first that is neither blank nor a comment, as a run reads it.
+    The number of lines when there is none."""
+    return next((n for n, s in enumerate(lines) if s.strip() and not s.lstrip().startswith("#")), len(lines))
 
 
 def _lines(text: str) -> list[str]:
@@ -61,22 +84,42 @@ def put_back(before: str, after: str, now: str, apart: bool) -> str | None:
     belong to the one above it); rows of a CSV stand alone."""
     if now == after:
         return before
-    base, theirs = _lines(after), _lines(now)
+    base = _lines(after)
+    ours, since = _hunks(base, _lines(before)), _hunks(base, _lines(now))
+    if any(_touch(a, b, apart) for a in ours for b in since):
+        return None
+    return _with_hunks(base, [*ours, *since])
 
-    def changed(to: list[str]) -> list[tuple[int, int, list[str]]]:
-        ops = difflib.SequenceMatcher(a=base, b=to, autojunk=False).get_opcodes()
-        return [(i1, i2, to[j1:j2]) for tag, i1, i2, j1, j2 in ops if tag != "equal"]
 
-    ours, since = changed(_lines(before)), changed(theirs)
-    for a1, a2, _ in ours:
-        for b1, b2, _ in since:
-            if apart and a1 <= b2 and b1 <= a2:
-                return None
-            if not apart and (a1 < b2 and b1 < a2 or a1 == a2 == b1 == b2):
-                return None
+def carried(other: str, after: str, now: str, apart: bool) -> tuple[str, str]:
+    """`other`, and `after`, each with what changed from `after` to `now`, but for the changes that touch lines where
+    the two differ."""
+    base = _lines(after)
+    ours, since = _hunks(base, _lines(other)), _hunks(base, _lines(now))
+    if not ours:
+        return now, now
+    clear = [b for b in since if not any(_touch(a, b, apart) for a in ours)]
+    return _with_hunks(base, [*ours, *clear]), _with_hunks(base, clear)
+
+
+Hunk = tuple[int, int, list[str]]  # the lines from the first number to before the second become these
+
+
+def _hunks(base: list[str], to: list[str]) -> list[Hunk]:
+    ops = difflib.SequenceMatcher(a=base, b=to, autojunk=False).get_opcodes()
+    return [(i1, i2, to[j1:j2]) for tag, i1, i2, j1, j2 in ops if tag != "equal"]
+
+
+def _touch(a: Hunk, b: Hunk, apart: bool) -> bool:
+    if apart:
+        return a[0] <= b[1] and b[0] <= a[1]
+    return a[0] < b[1] and b[0] < a[1] or a[0] == a[1] == b[0] == b[1]
+
+
+def _with_hunks(base: list[str], hunks: list[Hunk]) -> str:
     out: list[str] = []
     at = 0
-    for i1, i2, new in sorted([*ours, *since], key=lambda c: (c[0], c[1])):
+    for i1, i2, new in sorted(hunks, key=lambda c: (c[0], c[1])):
         out += [*base[at:i1], *new]
         at = i2
     out += base[at:]

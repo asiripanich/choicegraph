@@ -3,7 +3,9 @@
 A file of the project that stands in for a starter's file is compared with the starter's; any other with what it held
 before the app wrote it. `steps:` of project.yaml is compared entry by entry with the project it extends. Each change
 says which steps read the file, so the page can count them for each step, revert one model or all of them, and undo a
-single one. `here` is false for a change the app did not make since it started: a revert asks before it takes those.
+single one. `here` says that the app made the change since it started, `older` that some of it was there before, or was
+made by hand on a line the app had changed: a revert asks before it takes those, and can leave them. A number changed
+before the app started and again since is both, and then goes back to what it was when the app started.
 """
 
 from __future__ import annotations
@@ -18,10 +20,10 @@ import yaml
 
 from .._yaml import load_yaml
 from ..spec import SpecError, named_file
-from .changes import Difference, changes_between, same, without
+from .changes import Difference, changes_between, origins, same, without
 from .edits import Change, EditError
 from .files import as_was, plain, read
-from .step_edits import flow, set_step_change
+from .step_edits import TAKE_OUT, flow, label_of, set_step_change
 
 if TYPE_CHECKING:
     from .workspace import Workspace, _Loaded
@@ -44,9 +46,12 @@ class Item:
     now: str | None
     file: str
     here: bool  # made in the app since it started
+    older: bool  # some of it was there before, or made by hand
+    held: str | None = None  # what it was when the app started, for one that is both
     cell: tuple[str, ...] = ()  # a number's coefficient, row index and column
     path: Path = field(repr=False, default=Path())
     of: str = field(repr=False, default="")  # its id among the changes of its file
+    since: list[str] = field(repr=False, default_factory=list)  # the ids among those the app made since it started
 
 
 def files_of(ws: "Workspace", loaded: "_Loaded") -> dict[Path, list[str]]:
@@ -156,21 +161,26 @@ def changes(ws: "Workspace") -> list[Item]:
         return []
     out: list[Item] = []
     for path, (base, steps, _) in _bases(ws, loaded).items():
-        original = ws.session.original(path)
-        now = plain(read(path))
+        now, original = plain(read(path)), _plain(ws.session.original(path))
+        original = now if original is None else original  # the app has not written it: every change is older
+        mine = _plain(ws.session.mine(path)) or now
         try:
-            found = changes_between(base, now, path.suffix)
-            old = changes_between(base, plain(original) if original is not None else now, path.suffix)
-        except (yaml.YAMLError, SpecError, ValueError, IndexError):  # being edited by hand
+            found = changes_between(base, now, path.suffix, original)
+            when = origins(found, base, original, now, path.suffix)
+            made = {c.id for c in found if mine == now}
+            made |= {c.id for c in changes_between(base, mine, path.suffix, original) if mine != now}
+        except (yaml.YAMLError, SpecError, ValueError, LookupError):  # being edited by hand
             continue
-        before = {c.id for c in old}
         shown, shares = ws._shown(path), "\nprobabilities:" in now
         for c in found:
+            part, older = when[c.id]
+            here = bool(part) and c.id in made
+            name, was, is_ = _said(c, shares, steps[0] == ORDER)
             out.append(
                 Item(
-                    id=_id(shown, c.id), steps=steps, kind=c.kind,
-                    name=_plain(c, shares) if steps[0] != ORDER else " in ".join(["steps", *c.at[1:]]), at=_place(loaded, c.kind, c.at, path.stem),
-                    was=c.was, now=c.now, file=shown, here=c.id not in before, path=path, of=c.id,
+                    id=_id(shown, c.id), steps=steps, kind=c.kind, name=name, at=_place(loaded, c.kind, c.at, path.stem),
+                    was=was, now=is_, file=shown, here=here, older=older or not here, path=path, of=c.id,
+                    held=part[0].was if here and older else None, since=[p.id for p in part] if here else [],
                     cell=(c.name, *c.at) if c.kind in ("number", "row") else (),
                 )
             )  # fmt: skip
@@ -179,7 +189,28 @@ def changes(ws: "Workspace") -> list[Item]:
     return sorted(out, key=lambda i: order.get(i.steps[0], len(order)))
 
 
-def _plain(c: Difference, shares: bool) -> str:
+def _plain(text: str | None) -> str | None:
+    return None if text is None else plain(text)
+
+
+def _said(c: Difference, shares: bool, order: bool) -> tuple[str, str | None, str | None]:
+    """(name, was, now) of a change as the page says it. order: it is of a package's list of steps."""
+    lists = [load_yaml(v or "[]") for v in (c.was, c.now)] if order and c.at[:1] == ("steps",) else []
+    if not lists or not all(isinstance(v, list) for v in lists):
+        return _name(c, shares), c.was, c.now
+    stage = " ".join(c.at[1:])
+    was, now = ([label_of(step) for step in v] for v in lists)
+    if was == now:  # what a step written out there says
+        other = [(a, b) for a, b in zip(*lists) if a != b]
+        names = ", ".join(label_of(a) for a, _ in other)
+        return names, ", ".join(flow(a) for a, _ in other), ", ".join(flow(b) for _, b in other)
+    gone, new = [s for s in was if s not in now], [s for s in now if s not in was]
+    if gone and not new and [s for s in was if s in now] == now:
+        return ", ".join(gone), f"runs in {stage}" if stage else "runs", "taken out"
+    return f"order of {stage}" if stage else "order of the steps", ", ".join(was), ", ".join(now)
+
+
+def _name(c: Difference, shares: bool) -> str:
     """An entry of a spec, named as the page names it."""
     if c.kind != "entry":
         return c.name
@@ -234,24 +265,42 @@ def listing(ws: "Workspace") -> dict:
 # ---------------------------------------------------------------------- steps: of project.yaml
 def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
     """Settings changed, steps moved and steps taken out in `steps:` of the project's own project.yaml."""
-    own = ws._own_changes(loaded)
-    original = ws.session.original(ws.root / PROJECT)
-    if original is not None:
-        raw = (load_yaml(plain(original)) or {}).get("steps") or {}
-        old = ws._full_names(loaded, raw)
-    else:
-        old = own
-    extends = len(loaded.decl.chain) > 1
+    path = ws.root / PROJECT
+    own, extends = ws._own_changes(loaded), len(loaded.decl.chain) > 1
+
+    def parts(text: str | None) -> dict[str, dict[str, tuple]]:
+        if text is None:
+            entries = own
+        else:
+            raw = load_yaml(plain(text)) or {}
+            entries = ws._full_names(loaded, raw.get("steps") or {} if isinstance(raw, dict) else {})
+        return {sid: dict(_entry_parts(ws, loaded, sid, entry)) for sid, entry in entries.items()}
+
+    old, mine = parts(ws.session.original(path)), parts(ws.session.mine(path))
     out: list[Item] = []
-    for sid, entry in own.items():
-        mine = dict(_entry_parts(ws, loaded, sid, entry))
-        theirs = dict(_entry_parts(ws, loaded, sid, old[sid])) if sid in old else {}
-        for key, (kind, name, was, now) in mine.items():
-            here = key not in theirs or theirs[key][3] != now
-            if here or extends:
-                item = _id(PROJECT, sid, key, str(now))
-                out.append(Item(item, [sid], kind, name, "", was, now, PROJECT, here, (), ws.root / PROJECT, key))
+    for sid, held in parts(None).items():
+        theirs = old.get(sid, {})
+        for key, (kind, name, was, now) in held.items():
+            before = next((theirs[k] for k in theirs if _nested(k, key)), None)
+            changed = key not in theirs or theirs[key][3] != now
+            here = changed and mine.get(sid, {}).get(key, ("", "", "", object()))[3] == now
+            older = not here or extends and before is not None
+            if changed or extends:
+                was_then = before[3] if here and before is not None and extends else None
+                out.append(
+                    Item(
+                        _id(PROJECT, sid, key, str(now)), [sid], kind, name, "", was, now, PROJECT, here, older,
+                        was_then, path=path, of=key, since=[key] if here else [],
+                    )
+                )  # fmt: skip
     return out
+
+
+def _nested(a: str, b: str) -> bool:
+    """Whether one key of a step's entry (`with\0n`; "" for the whole) is the other, or holds it."""
+    x, y = (tuple(k.split("\0")) if k else () for k in (a, b))
+    n = min(len(x), len(y))
+    return x[:n] == y[:n]
 
 
 def _entry_parts(ws: "Workspace", loaded: "_Loaded", sid: str, entry: Any) -> Iterator[tuple[str, tuple]]:
@@ -322,10 +371,13 @@ def _without_path(entry: dict, path: tuple[str, ...], was: Any) -> dict:
 
 
 # ---------------------------------------------------------------------- taking back
-def take_back(ws: "Workspace", ids: Iterable[str]) -> int:
-    """Put the changes of these ids back as they were; how many there were. Nothing is written when one cannot be."""
+def take_back(ws: "Workspace", ids: Iterable[str], made_here: bool = False) -> list[Change]:
+    """The changes of the files that put the changes of these ids back as they were; refused when one cannot be.
+    made_here: only what the app changed since it started, so a number changed before that too goes back to what it
+    was then."""
     wanted = set(ids)
-    items = [i for i in changes(ws) if i.id in wanted]
+    found = changes(ws)
+    items = [i for i in found if i.id in wanted and (i.here or not made_here)]
     if not items:
         raise EditError("the change is not there any more; the list has been read again")
     loaded = ws.state().loaded
@@ -334,25 +386,41 @@ def take_back(ws: "Workspace", ids: Iterable[str]) -> int:
     made: list[Change] = []
     for path in dict.fromkeys(i.path for i in items):
         mine = [i for i in items if i.path == path]
-        text = read(path)
-        if path == ws.root / PROJECT:
-            made.append(Change(path, text, as_was(text, _project_without(ws, loaded, plain(text), mine))))
-            continue
-        base, _, starter = bases[path]
-        left = without(base, plain(text), path.suffix, [i.of for i in mine])
-        gone = starter and same(base, left, path.suffix)
-        made.append(Change(path, text, None if gone else as_was(text, left)))
-    ws.session.revert(made)
-    return len(items)
+        there = [i for i in found if i.path == path]
+        text, original = read(path), ws.session.original(path)
+        # with everything the app changed goes the file as it was before, byte for byte, unless someone else changed
+        # it on or beside the same lines
+        whole = original is not None and ws.session.mine(path) == text and all(i in mine for i in there if i.here)
+        if original is not None and whole and (made_here or not any(i.older for i in mine)):
+            left = original
+        elif path == ws.root / PROJECT:
+            left = as_was(text, _project_without(ws, loaded, plain(text), mine, made_here))
+        else:
+            base, now, suffix = bases[path][0], plain(text), path.suffix
+            before = plain(original) if original is not None else now
+            if made_here:
+                left = as_was(text, without(before, now, suffix, {k for i in mine for k in i.since}))
+            elif original is not None and whole and len(mine) == len(there):
+                # what is older goes from the file as it was
+                older = [c.id for c in changes_between(base, before, suffix)]
+                left = as_was(original, without(base, before, suffix, older))
+            else:
+                left = as_was(text, without(base, now, suffix, [i.of for i in mine], before))
+        starter = path in bases and bases[path][2]
+        gone = starter and same(bases[path][0], plain(left), path.suffix)
+        made.append(Change(path, text, None if gone else left))
+    return made
 
 
-def _project_without(ws: "Workspace", loaded: "_Loaded", text: str, items: list[Item]) -> str:
+def _project_without(ws: "Workspace", loaded: "_Loaded", text: str, items: list[Item], made_here: bool) -> str:
     own = ws._own_changes(loaded)
     original = ws.session.original(ws.root / PROJECT)
     old: dict = {}
-    if original is not None and len(loaded.decl.chain) < 2:
+    if original is not None and (made_here or len(loaded.decl.chain) < 2):
         old = ws._full_names(loaded, (load_yaml(plain(original)) or {}).get("steps") or {})
     for sid in dict.fromkeys(i.steps[0] for i in items):
         entry = _dropped(own[sid], old.get(sid), [i.of for i in items if i.steps[0] == sid])
+        if entry is None and sid in old and old[sid] is None:
+            entry = TAKE_OUT
         text = set_step_change(text, ws._key(loaded, sid), entry)
     return text

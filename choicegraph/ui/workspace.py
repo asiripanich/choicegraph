@@ -269,6 +269,8 @@ class Workspace:
 
     def steps(self) -> dict:
         """The run order: every step in the order it runs, with its stage and loop."""
+        from .left_out import left_out
+
         loaded = self.state().loaded
         if loaded is None:
             return {"error": self.state().error, "steps": [], "loops": [], "taken_out": []}
@@ -298,6 +300,10 @@ class Workspace:
             {"id": name, "package": name.partition(".")[0], "label": name.partition(".")[2]}
             for name, change in self._own_changes(loaded).items()
             if change is None
+        ]
+        taken_out += [
+            {"id": sid, "package": sid.partition(".")[0], "label": sid.partition(".")[2]}
+            for sid in left_out(self, loaded)
         ]
         loops = [
             {"name": lp.name, "first": lp.first, "last": lp.last, "max_iterations": lp.max_iterations}
@@ -515,12 +521,30 @@ class Workspace:
         file again goes, so that the starter's later changes reach the project."""
         from .history import needless
 
-        self.session.write(changes)
-        self._reread()
+        self._write_if_it_loads(changes)
         gone = needless(self, [c.path for c in changes])
         if gone:
             self.session.write(gone)
             self._reread()
+
+    def _write_if_it_loads(self, changes: list[Change], revert: bool = False) -> None:
+        """Write the changes and read the files again. When the project loaded before them and does not now, they are
+        taken back at once and refused with the loader's reason."""
+        loaded = self._current().loaded is not None
+        try:
+            with self.session.all_or_nothing(changes):
+                (self.session.revert if revert else self.session.write)(changes)
+                self._reread()
+                if loaded and self._current().loaded is None:
+                    raise EditError(self._current().error or "the project does not load with it")
+        except EditError as exc:
+            self._state = None
+            why = re.sub(r"^\S+?:\d+: ", "", str(exc))  # the line of a starter that the value is merged into
+            what = "taken back" if revert else "written"
+            raise EditError(f"the project would not load, so nothing was {what}: {why}") from None
+        except BaseException:
+            self._state = None
+            raise
 
     def _set_value(self, step_id: str, file: str | None, args: dict) -> dict:
         """One entry of the step's spec, or of the file of a step without one, set to a value ("" takes it out)."""
@@ -816,14 +840,16 @@ class Workspace:
         it now reads (None when it was taken out)."""
         with self._at_once():  # from reading the files to writing them, so two edits at once are both kept
             made = self._put_back(step_id) if op == "put_back_step" else self._plan_step_edit(step_id, op, args)
-            self.session.write([made])
-            self._state = None
+            self._write_if_it_loads([made])
+            if op == "take_out_step" and made.path.name == "package.yaml" and made.before is not None:
+                self.session.taken_out[step_id] = plain(made.before)
         loaded = self.state().loaded
         there = op != "take_out_step" and (loaded is None or step_id in loaded.ids)
         return {"step": self.step(step_id) if there else None, "changes": self.changes()}
 
     def _plan_step_edit(self, step_id: str, op: str, args: dict) -> Change:
         from .step_edits import (
+            keeping,
             merge_patch,
             parse_value,
             reorder,
@@ -845,6 +871,7 @@ class Workspace:
                 raise EditError(f"{key!r} is not a setting's name: letters, digits and _")
             inner = tuple(str(k) for k in args.get("path") or ())
             value = parse_value(str(args.get("value", ""))) if op == "set_setting" and args.get("value") else None
+            entered = value
             if op == "set_setting" and inner:  # one entry of a setting that is a mapping
                 held = self._prices(loaded, package, step)[0] if key == PRICES else None
                 now = step.options.get(PRICES) if key == PRICES else (step.options.get("with") or {}).get(key)
@@ -870,7 +897,9 @@ class Workspace:
                 def put_with(text: str) -> str:
                     now = _at(load_yaml(text), item)
                     new = dict(now.get("with") or {}) if isinstance(now, dict) else {}
-                    if op == "set_setting":
+                    if op == "set_setting" and inner and isinstance(new.get(key), dict):  # as the file writes the rest
+                        new[key] = with_value(new[key], inner, entered)
+                    elif op == "set_setting":
                         new[key] = value
                     else:
                         new.pop(key, None)
@@ -878,7 +907,7 @@ class Workspace:
 
                 made = change(file, put_with)
             else:
-                patch = merge_patch(base, desired)
+                patch = keeping(own.get("with"), merge_patch(base, desired), desired)
                 entry = {k: v for k, v in own.items() if k != "with"}
                 if patch:
                     entry["with"] = patch
@@ -911,7 +940,7 @@ class Workspace:
         """The project's own steps: entry of the step once how its shadow prices are found is set to value, taken out
         (`shadow_pricing: null`, no shadow prices) or put back. It goes there whoever owns the step's file: what the
         prices must fit stays in the spec."""
-        from .step_edits import merge_patch
+        from .step_edits import keeping, merge_patch
 
         own = self._own_changes(loaded).get(f"{package}.{step.label}") or {}
         entry = {k: v for k, v in own.items() if k != PRICES}
@@ -920,19 +949,24 @@ class Workspace:
             if not isinstance(value, dict):
                 raise EditError("shadow_pricing is a mapping, such as {method: simulation, max_iterations: 10}")
             if value != (starter or {}):
-                entry[PRICES] = merge_patch(below, value)
+                entry[PRICES] = keeping(own.get(PRICES), merge_patch(below, value), value)
         elif op == "unset_setting" and starter is not None:
             entry[PRICES] = None
         return entry
 
     def _put_back(self, step_id: str) -> Change:
-        """Drop the project's own `null` of a step in steps:, so the step runs again where its files put it."""
+        """Drop the project's own `null` of a step in steps:, so the step runs again where its files put it; or name
+        it again in the project's own package.yaml."""
+        from .left_out import left_out
         from .step_edits import set_step_change
 
         loaded = self.state().loaded
         if loaded is None:
             raise EditError(self.state().error or "the project could not be read")
         own = self._own_changes(loaded)
+        missing = {} if step_id in own else left_out(self, loaded)
+        if step_id in missing:
+            return change(*missing[step_id])
         if step_id not in own or own[step_id] is not None:
             raise EditError(f"this project's steps: does not take {step_id} out")
         key = self._key(loaded, step_id)
@@ -979,7 +1013,7 @@ class Workspace:
 
         with self._at_once():
             if args.get("bring_back"):
-                self.session.bring_back()
+                self._write_if_it_loads(self.session.brought_back())
             else:
                 ids = args.get("items")
                 if ids is None:
@@ -992,8 +1026,8 @@ class Workspace:
                         for i in found
                         if (args.get("all") or step in i.steps) and (i.here or not args.get("made_here"))
                     ]
-                history.take_back(self, ids)
-            self._reread()
+                changes = history.take_back(self, ids, made_here=bool(args.get("made_here")))
+                self._write_if_it_loads(changes, revert=True)
             return {"changes": self.changes()}
 
     def changes(self) -> dict:
