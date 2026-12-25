@@ -74,6 +74,6 @@ def test_compile_profile_shows_the_passes_of_a_models_kernel():
     done = subprocess.run([*command, "residential_location"], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     assert done.stdout.startswith("residential_location: utilities over a table, 0 skims\ncompiles in ")
-    assert "numba/core/lowering.py" in done.stdout and "(_runPass)" in done.stdout
+    assert str(Path("numba/core/lowering.py")) in done.stdout and "(_runPass)" in done.stdout
     refused = subprocess.run([*command, "tour_mode"], capture_output=True, text=True)
     assert refused.returncode == 1 and "tour_mode has no kernel" in refused.stderr

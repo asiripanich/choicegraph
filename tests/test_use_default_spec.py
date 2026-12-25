@@ -1,6 +1,8 @@
 """A use: step names its spec by default: models/<model>.yaml of its package. The bare
 string form `- activitysim.school_location` is the same step as `- use: activitysim.school_location`."""
 
+from pathlib import Path
+
 import pytest
 
 from choicegraph.core.steps.package_files import load_package
@@ -49,4 +51,4 @@ def test_missing_default_names_the_path_looked_for(tmp_path):
 
 
 def _file(target: str) -> str:
-    return target.rsplit("/", 1)[-1]
+    return Path(target).name

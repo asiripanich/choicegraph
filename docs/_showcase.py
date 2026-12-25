@@ -37,11 +37,11 @@ def build(docs: Path, root: Path) -> None:
     out = docs / "_generated" / "showcase"
     out.mkdir(parents=True, exist_ok=True)
     argv = [sys.executable, "-m", "choicegraph", "coefficients", str(root / SPEC), "coef_asc"]
-    done = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    done = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
     if done.returncode:
         raise RuntimeError(f"choicegraph coefficients failed:\n{done.stdout}")
     shown = "$ choicegraph coefficients " + SPEC + " coef_asc\n" + done.stdout.replace(f"{root}/", "")
-    (out / "coefficients.txt").write_text(shown.rstrip() + "\n")
+    (out / "coefficients.txt").write_text(shown.rstrip() + "\n", encoding="utf-8")
     _explain_figures.draw(docs / "mtc_loop_output", out)
     _compare_figures.draw(docs / "compare_output", out)
     _study_figures.draw(docs / "study_output", out)
@@ -76,6 +76,10 @@ def build(docs: Path, root: Path) -> None:
         "two-zone",
         "tour-trips",
         "asim-stages",
+        "asim-import",
+        "asim-compare",
+        "asim-compare-examples",
+        "windows",
         "estimation-flow",
         "estimation-groups",
         "estimation-order",
@@ -87,4 +91,4 @@ def build(docs: Path, root: Path) -> None:
         "study-flow",
         "study-shapes",
     ):
-        figure(out, diagram, (docs / "_static" / f"{diagram}.svg").read_text())
+        figure(out, diagram, (docs / "_static" / f"{diagram}.svg").read_text(encoding="utf-8"))

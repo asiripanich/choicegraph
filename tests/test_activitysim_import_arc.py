@@ -89,6 +89,22 @@ def test_arc_trip_scheduling_choice_and_trip_departure_choice_are_imported(tmp_p
     )
 
 
+def test_a_joint_tours_composition_reads_the_household_and_not_its_person(tmp_path):
+    """ActivitySim merges the household alone onto a joint tour here. ARC's persons have an is_suburban of their own, which
+    is never true (their annotate file has & where the households' has |)."""
+    from choicegraph.extensions.activitysim.importer.project import import_project
+
+    out = tmp_path / "arc"
+    import_project([_configs()], out)
+    package = out / "packages/activitysim"
+    spec = yaml.safe_load((package / "models/joint_tour_composition.yaml").read_text())
+    assert spec["prepare"]["derived"]["is_suburban"] == "person.household.is_suburban"
+    assert "p.Residential_suburban_area_dummy[alt] * chooser.is_suburban" in spec["utilities"]
+    entities = yaml.safe_load((package / "entities.yaml").read_text())["entities"]
+    assert " or " in entities["households"]["derived"]["is_suburban"]
+    assert " and " in entities["persons"]["derived"]["is_suburban"]
+
+
 def test_arcs_at_work_destination_keeps_its_size_terms(tmp_path):
     """ARC gives the size its own coefficient for each type of at-work subtour, where MTC has one row with 1."""
     from choicegraph.extensions.activitysim.importer.project import import_project

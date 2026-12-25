@@ -13,6 +13,7 @@ from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim import escorting
+from choicegraph.extensions.activitysim.steps import STEPS
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
 
@@ -27,9 +28,9 @@ class World:
         self.links.setdefault(name, {}).update(zip(frm.tolist(), to.tolist(), strict=True))
 
 
-def run(persons):
+def run(persons, **options):
     world = World()
-    ctx = types.SimpleNamespace(table=lambda name: persons, world=world)
+    ctx = types.SimpleNamespace(table=lambda name: persons, world=world, options=options)
     escorting.participants(ctx)
     return world
 
@@ -47,6 +48,20 @@ PERSONS = pl.DataFrame(
         "sex": [1, 2, 1, 2, 1, 2, 1, 1, 1, 2],
     }
 )
+
+
+def test_who_is_escorted_and_by_whom_can_be_set():
+    """ActivitySim's cut-off ages and weights (school_escorting.yaml)."""
+    links = run(PERSONS, escortee_age_cutoff=9, chaperone_age_cutoff=43, person_weight=-1, gender_weight=3).links
+    assert links == {  # 9 and older are too old, and so are 40 and younger; now the retired person comes last
+        "households.child1": {1: 2},
+        "households.child2": {1: 4},
+        "households.chauf1": {1: 7},
+        "households.chauf2": {1: 8},
+    }
+    for given, why in ({"age_wieght": 1}, "unknown: age_wieght"), ({"age_weight": "1"}, "is a number, not '1'"):
+        with pytest.raises(SpecError, match=why):
+            STEPS["school_escort_participants"].options(given, lambda name: None, "here")
 
 
 def test_children_youngest_first_and_chauffeurs_by_type_sex_and_age():
@@ -70,7 +85,8 @@ def test_a_chauffeur_is_over_18():
 
 
 def test_children_are_dropped_off_nearest_school_first_and_picked_up_farthest_first():
-    """One chauffeur takes three children both ways, 5, 20 and 10 minutes from home to school."""
+    """One chauffeur takes three children both ways, 5, 20 and 10 minutes from home to school in the morning; the first
+    one's school is 15 minutes away in the evening, which orders the pick-ups."""
     tables = {
         "households": pl.DataFrame({"hh": [1], "chauf1": [6], "chauf2": [7]}).with_columns(
             pl.Series(f"child{i}", [i]) for i in (1, 2, 3)
@@ -85,9 +101,9 @@ def test_children_are_dropped_off_nearest_school_first_and_picked_up_farthest_fi
     tours = pl.DataFrame({"tour": [11, 12, 13], "person": [1, 2, 3], "destination": [21, 22, 23]}).with_columns(
         tour_type=pl.lit("school"), tour_category=pl.lit("mandatory"), tour_num=1, start=8, end=15
     )
-    time = pl.DataFrame({"child": [1, 2, 3], "_time": [5.0, 20.0, 10.0]})
-    b = escorting._bundles(ctx, time, tours)
-    assert dict(b.select("direction", "escortees").iter_rows()) == {"outbound": [1, 3, 2], "inbound": [2, 3, 1]}
+    times = pl.DataFrame({"child": [1, 2, 3], "outbound": [5.0, 20.0, 10.0], "inbound": [15.0, 20.0, 10.0]})
+    b = escorting._bundles(ctx, times, tours)
+    assert dict(b.select("direction", "escortees").iter_rows()) == {"outbound": [1, 3, 2], "inbound": [2, 1, 3]}
 
 
 def test_missing_person_columns_are_named():

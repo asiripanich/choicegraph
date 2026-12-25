@@ -24,11 +24,9 @@ several seeds it shows the seed that started last, and Stop stops them all.
 
 from __future__ import annotations
 
-import contextlib
 import itertools
 import json
 import os
-import signal
 import subprocess
 import sys
 import tempfile
@@ -39,6 +37,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..errors import SpecError
+from ..machine import interrupt
 
 STOP_WAIT = 20.0
 ASK_AGAIN = 3.0  # seconds before a run that goes on is interrupted again: Polars can lose an interrupt inside a query
@@ -130,11 +129,11 @@ def summarise(path: Path, going: bool = True) -> dict:
 
 def _meta(folder: Path) -> dict:
     """The run.json of a run's folder, or the seeds.json of a run of several seeds."""
-    from ..core.saved import seeds
+    from ..core.saved import runs, seeds
 
     for marker in ("run.json", seeds.FILE):
         try:
-            meta = json.loads((folder / marker).read_text())
+            meta = runs.said(folder / marker)
         except (OSError, ValueError):
             continue
         return meta if isinstance(meta, dict) else {}
@@ -223,7 +222,7 @@ class Runner:
                     stderr=subprocess.STDOUT,
                     stdin=subprocess.DEVNULL,
                     env=env,
-                    start_new_session=True,  # Ctrl-C in the app's terminal stops the app, not the run
+                    **interrupt.apart(),  # Ctrl-C in the app's terminal stops the app, not the run
                 )
             self.flow = cmd[cmd.index("--flow") + 1] if "--flow" in cmd else ""
             self.cmd, self.started, self.ended = cmd, time.time(), None
@@ -251,17 +250,24 @@ class Runner:
             return self._stop_followed()
         self.told_to_stop = True
 
-        def send(sign: int) -> None:
+        def stop(at_once: bool = False) -> None:
             try:
-                os.killpg(proc.pid, sign)
-            except (ProcessLookupError, PermissionError, AttributeError):
-                proc.send_signal(sign)
+                interrupt.stop(proc.pid, self._seeds(self.name), at_once)
+            except OSError:  # it is over, or so new that it does not listen yet
+                proc.terminate()
 
-        send(signal.SIGINT)
-        self._insist(self.name, lambda: proc.poll() is None, send)
+        stop()
+        self._insist(self.name, lambda: proc.poll() is None, stop)
         return self.status()
 
-    def _insist(self, name: str, going: Callable[[], bool], send: Callable[[int], None]) -> None:
+    def _seeds(self, name: str) -> list[int]:
+        """The processes of the seeds that are going, of a run of several: the process of them all waits for them."""
+        from ..core.saved import runs, seeds
+
+        metas = seeds.run_metas(runs.run_folder(self.root, name)).values()
+        return [meta["pid"] for meta in metas if runs.going(meta)]
+
+    def _insist(self, name: str, going: Callable[[], bool], stop: Callable[..., None]) -> None:
         """See, in the background, that the interrupted run ends: ask again while its run.json does not say that it
         is stopping, and terminate it after STOP_WAIT seconds."""
         from ..core.saved import runs
@@ -274,10 +280,10 @@ class Runner:
                 now = time.monotonic()
                 try:
                     if now - first > STOP_WAIT:
-                        send(signal.SIGTERM)
+                        stop(at_once=True)
                         return
                     if now - asked > ASK_AGAIN and _meta(folder).get("status") == "running":
-                        send(signal.SIGINT)
+                        stop()
                         asked = now
                 except OSError:
                     return  # it ended in between
@@ -299,28 +305,19 @@ class Runner:
         return max(found)[1:] if found else None
 
     def _stop_followed(self) -> dict:
-        from ..core.saved import runs, seeds
-
         now = self._going()
         if self.followed is None or now != self.followed:
             raise SpecError("no run is going")
         name, pid = now
 
-        def send(sign: int) -> None:
-            if os.getpgid(pid) == pid:  # a run an app started has a group of its own: its processes with it
-                os.killpg(pid, sign)
-                return
-            for meta in seeds.run_metas(runs.run_folder(self.root, name)).values():
-                if runs.going(meta):  # one seed's run, which the process of them all waits for
-                    with contextlib.suppress(ProcessLookupError):
-                        os.kill(meta["pid"], sign)
-            os.kill(pid, sign)
+        def stop(at_once: bool = False) -> None:
+            interrupt.stop(pid, self._seeds(name), at_once)
 
         try:
-            send(signal.SIGINT)
+            stop()
         except OSError as exc:
             raise SpecError(f"process {pid} could not be stopped: {exc}") from None
-        self._insist(name, lambda: self._going() == now, send)
+        self._insist(name, lambda: self._going() == now, stop)
         return self.status()
 
     def _follow(self) -> dict | None:

@@ -212,7 +212,7 @@ def test_lint_checks_the_specs_a_spec_names(tmp_path):
     (models / "to_work.yaml").write_text(f"{spec}\nwhen: chooser.age > 0\n")
     (models / "tour_mode.yaml").write_text(f"{spec}\nlogsums: {{to_work: to_work.yaml}}\n")
     (problem,) = [p for p in describe(root).problems if "unknown key 'when'" in p]
-    assert "models/to_work.yaml:" in problem
+    assert f"{models / 'to_work.yaml'}:" in problem
 
 
 def test_the_specs_a_spec_names_are_its_sample_its_logsums_and_its_members_models():

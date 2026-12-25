@@ -20,7 +20,7 @@ class Periods:
     @classmethod
     def read(cls, cfgs: Configs) -> Periods:
         spec = cfgs.yaml("network_los").get("skim_time_periods") or {}
-        edges, labels = spec.get("periods") or [], spec.get("labels") or []
+        edges, labels = spec.get("periods") or spec.get("hours") or [], spec.get("labels") or []  # hours: its old name
         if not edges or len(edges) != len(labels) + 1:
             return cls()
         ends: list[tuple[int, str]] = []

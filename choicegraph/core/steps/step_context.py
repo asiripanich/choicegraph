@@ -375,7 +375,7 @@ class StepContext:
     def streams(self) -> RandomStreams:
         """The run's random numbers, one stream per name: step.streams.step(name).uniform(keys). A kind names its
         streams after its model; draw() is shorter for a python step."""
-        return RandomStreams(self.project.streams.seed, f"#{self.stream}") if self.stream else self.project.streams
+        return self.project.streams.apart(f"#{self.stream}") if self.stream else self.project.streams
 
     def other_step(self, name: str, stream: str = "") -> tuple[StepContext, Any, Any]:
         """Another model step of the project, to run inside this one: its context, its model and the model compiled.

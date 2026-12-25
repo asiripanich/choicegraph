@@ -44,6 +44,7 @@ import re
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -54,6 +55,7 @@ import yaml
 from ..._yaml import read_spec_yaml, read_yaml
 from ...engine import ALT_COLUMN, SAMPLE_KEY, CompiledModel
 from ...errors import SpecError
+from ...machine.files import insist
 from ...spec_tree import is_constant_name
 from ..choices.entity_choice import EntityChoice
 from ..packages.extensions import package_roots
@@ -913,13 +915,13 @@ def _write_tables(
         "packages": packages,
         "began_with": began,
     }
-    (folder / FIT).write_text(json.dumps(says, indent=2) + "\n")
+    (folder / FIT).write_text(json.dumps(says, indent=2) + "\n", encoding="utf-8")
 
 
 def _near(file: str, found: Survey) -> str:
     """A file as our project's folder sees it."""
     path, root = Path(file).resolve(), found.project.root.resolve()
-    return f"`{path.relative_to(root) if path.is_relative_to(root) else file}`"
+    return f"`{path.relative_to(root).as_posix() if path.is_relative_to(root) else file}`"
 
 
 def _number(v: float | None) -> str:
@@ -960,7 +962,7 @@ def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, fol
         "",
     ]
     lines += ["To know:", ""]
-    says = {f.parent.name: json.loads(f.read_text()) for f in sorted(folder.glob("*/bundle.json"))}
+    says = {f.parent.name: json.loads(f.read_text(encoding="utf-8")) for f in sorted(folder.glob("*/bundle.json"))}
     nested = any(b.get("nests") for b in says.values())
     scales = any(r.kind == NEST for lot in lots for r in lot.told)
     if nested and not scales:
@@ -1079,8 +1081,8 @@ def clear_scenario(root: str | Path, name: str) -> None:
     if path.exists():
         for file in ((read_yaml(path) or {}).get("coefficients") or {}).values():
             if Path(file).name == file and file.startswith(f"{path.stem}_"):
-                (path.parent / file).unlink(missing_ok=True)
-        path.unlink()
+                insist(partial((path.parent / file).unlink, missing_ok=True), path.parent)
+        insist(path.unlink, path.parent)
 
 
 def _write_scenario(root: str | Path, name: str, description: str | None, told: list[Row]) -> Path | None:
@@ -1112,7 +1114,7 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
     said = f"estimate {name} --accept"
     if not (folder / FIT).is_file():
         raise SpecError(f"{said}: {folder} holds no fit; run `choicegraph estimate {name}` first")
-    about = json.loads((folder / FIT).read_text())
+    about = json.loads((folder / FIT).read_text(encoding="utf-8"))
     if not about["settled"]:
         raise SpecError(f"{said}: the last fit did not settle, so there are no values to accept")
     path = scenario_file(decl.root, name)

@@ -147,7 +147,9 @@ def test_a_study_makes_its_runs_and_says_what_moves_them(city, capsys):
     assert change["scenario"] == "short beside base" and change["high"] == pytest.approx(
         -200 * walk.min() / 3, abs=0.05
     )
-    assert "walk_limit 100%" in out and (city.folder / "report.html").read_text().count("walk_limit") > 2
+    assert (
+        "walk_limit 100%" in out and (city.folder / "report.html").read_text(encoding="utf-8").count("walk_limit") > 2
+    )
     every = pl.read_parquet(city.folder / "values.parquet")
     assert every.select("scenario", "draw").unique().height == 20
 

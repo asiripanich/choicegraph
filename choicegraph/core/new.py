@@ -9,7 +9,6 @@ Either way the folder also gets `inputs/` (with a note on which files go there),
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import tempfile
@@ -19,7 +18,7 @@ import yaml
 
 from ..errors import SpecError
 from .packages import extensions
-from .saved.runs import CONFIG, write_config
+from .saved.runs import CONFIG, relative_to, write_config
 from .settings import extends
 from .world.catalog import parse_catalog
 
@@ -84,17 +83,18 @@ def make(name: str | Path, source: str = "mtc", copy_it: bool = False) -> Path:
                 shutil.copytree(Path(tmp) / CONFIG, folder, dirs_exist_ok=True)
             path = folder / "project.yaml"
             path.write_text(
-                re.sub(r"(?m)^name:.*\n", "", path.read_text(), count=1)
+                re.sub(r"(?m)^name:.*\n", "", path.read_text(encoding="utf-8"), count=1), encoding="utf-8"
             )  # a project goes by its folder's name
             about = (
                 f"A choicegraph project (a copy of {ref or start}).\n\n"
                 "The model specs and coefficients are in `packages/`: edit them there."
             )
         else:
-            ref = ref or Path(os.path.relpath(start, folder.resolve())).as_posix()
+            ref = ref or relative_to(start, folder)
             (folder / "project.yaml").write_text(
                 "# Everything this file does not say comes from the project it extends. `choicegraph config` shows it all.\n"
-                + yaml.safe_dump({"extends": ref}, sort_keys=False)
+                + yaml.safe_dump({"extends": ref}, sort_keys=False),
+                encoding="utf-8",
             )
             about = (
                 f"A choicegraph project that extends {ref}: `project.yaml` and `packages/` hold only what it changes.\n"
@@ -102,13 +102,14 @@ def make(name: str | Path, source: str = "mtc", copy_it: bool = False) -> Path:
                 "step's files here to edit."
             )
         (folder / "inputs").mkdir(exist_ok=True)
-        (folder / "inputs" / "README.md").write_text(_inputs_note(folder))
+        (folder / "inputs" / "README.md").write_text(_inputs_note(folder), encoding="utf-8")
         (folder / "runs").mkdir(exist_ok=True)
-        (folder / ".gitignore").write_text(GITIGNORE)
+        (folder / ".gitignore").write_text(GITIGNORE, encoding="utf-8")
         (folder / "README.md").write_text(
             f"# {label}\n\n{about}\n\n"
             "```\nchoicegraph lint\nchoicegraph run          # saves to runs/base\nchoicegraph list         # lists the runs\n```\n\n"
-            "Put the input files in `inputs/` (its README.md says which).\n"
+            "Put the input files in `inputs/` (its README.md says which).\n",
+            encoding="utf-8",
         )
     except Exception:
         shutil.rmtree(folder, ignore_errors=True)

@@ -11,7 +11,7 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 
 - Declare: `Kind`, `never`, `ExtensionStep`, `SpecError` (the project's files are wrong), `DataError` (its data is),
   `Declarations` (the tables, links and packages of the project, which a check of settings is given).
-- Run a step: `StepContext`, `OdMatrices` (what `step.matrices` gives), `ChoiceResult`, `METHOD`, `combine`,
+- Run a step: `StepContext`, `OdMatrices` (what `step.matrices` gives), `ChoiceResult`, `METHOD`, `TAP`, `combine`,
   `extension_model`, `Layout` (a run's folder, or the save of a block of one).
 - Draw: `RandomStreams`, `StepStream`, `alt_keys`, `pick`, `pick_counts`, `pick_with_errors`.
 - Compute utilities in a way of its own: `compile_model`, `CompiledModel`, `Evaluator`, `DataContext`, `check_bind`,
@@ -26,7 +26,7 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 from ._yaml import read_spec_yaml, read_yaml
 from .core.choices import expected
 from .core.choices.capacity import Solve
-from .core.choices.choice import METHOD, ChoiceResult, combine
+from .core.choices.choice import METHOD, TAP, ChoiceResult, combine
 from .core.choices.chunks import WORKING_COPIES, row_chunks
 from .core.choices.models import ExtensionModel
 from .core.choices.shadow_targets import ShadowTargets
@@ -85,6 +85,7 @@ __all__ = [
     "SpecError",
     "StepContext",
     "StepStream",
+    "TAP",
     "alt_keys",
     "apply_numpy",
     "as_coef_table",

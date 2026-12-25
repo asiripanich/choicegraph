@@ -35,6 +35,7 @@ import polars as pl
 
 from ..errors import DataError, SpecError
 from ..machine import interrupt
+from ..machine.files import insist
 from ..machine.locks import lock_file
 from . import side_by_side, study_results
 from .compare import edited_since
@@ -155,7 +156,7 @@ def _put_back(plan: Plan) -> None:
         if "status" not in there or _ended(plan.folder, there):  # one that can't be read may have runs too
             return
         runs.clear(plan.folder)
-    before.rename(plan.folder)
+    insist(lambda: before.rename(plan.folder), before)
     print(f"no run of the study that was to replace it had finished, so {plan.folder} is as it was", flush=True)
 
 
@@ -181,7 +182,7 @@ def _settle(plan: Plan, record: study_runs.Record) -> None:
         print(f"the study it replaces is kept in {before} until this one has all its runs")
     else:
         runs.clear(plan.folder)
-        before.rename(plan.folder)
+        insist(lambda: before.rename(plan.folder), before)
         print(f"no run finished, so {plan.folder} is left as it was")
 
 

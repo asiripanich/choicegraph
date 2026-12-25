@@ -161,7 +161,7 @@ def _write_study(found: Compared, name: str, b: Beside, folder: Path) -> None:
         "told_differently": found.view.notes.get(name, []),
         **({"segment": _about(found.view, found.segment, found.not_narrowed)} if found.segment else {}),
     }
-    (folder / "compare.json").write_text(json.dumps(about, indent=1))
+    (folder / "compare.json").write_text(json.dumps(about, indent=1), encoding="utf-8")
 
 
 def _of_side(shown: Shown, scenario: str, column: Column) -> pl.DataFrame:

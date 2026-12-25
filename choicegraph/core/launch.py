@@ -5,9 +5,7 @@ everything around the steps (the run's folder, run.json, run.log, the kernels, t
 from __future__ import annotations
 
 import contextlib
-import shutil
 import sys
-import tempfile
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, fields, replace
@@ -17,6 +15,8 @@ from typing import Any, TextIO
 
 from ..errors import DataError, SpecError
 from ..machine import cores as _cores, interrupt
+from ..machine.files import discard, scratch
+from ..machine.limits import most_processes
 from ..machine.memory import memory, parse_memory
 from .calibration.calibrate import killed_trial
 from .lint.graph import SystemGraph, describe
@@ -29,7 +29,7 @@ from .reporting import failure, runlog
 from .reporting.board import Board
 from .reporting.progress import FILE as EVENTS, parse_heartbeat, rows_to, working
 from .reporting.screen import wanted
-from .saved import checkpoints, runs, seeds, warm
+from .saved import checkpoints, runs, seeds, state, warm
 from .settings import calibration, coefficient_rows, extends, local, segments
 from .settings.options import STATE_OPTION, given as given_options
 from .settings.project_decl import ProjectDecl
@@ -326,20 +326,20 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
     """Every household in this process. Choices and reasons go to disk as each step logs them, so memory holds one
     step; when the run doesn't keep them, they go to a folder that is deleted when it ends."""
     mode = request.mode or "micro"
-    with tempfile.TemporaryDirectory(prefix="choicegraph-run-", ignore_cleanup_errors=True) as scratch:
+    with scratch("choicegraph-run-") as folder:
         project = Project(
             decl,
             request.packages,
             request.options,
             run_id=request.name or runs.default_name(decl),
-            run_dir=saved.folder if saved.folder is not None else Path(scratch) / "run",  # skim versions and matrices
+            run_dir=saved.folder if saved.folder is not None else folder / "run",  # skim versions and matrices
             graph=graph,  # the one lint made: the run's cache keeps the columns it says later steps read
         )
         if saved.folder is not None and project._save_state:
             saving = Layout(saved.folder, flat=bool(request.until))  # --until saves a checkpoint
             project.log._stream_to(saving.log, None if saving.flat else saving.record)
         else:
-            project.log._stream_to(Path(scratch) / "log")
+            project.log._stream_to(folder / "log")
         kernels_ready()
         print(f"running {decl.name} ({mode})", flush=True)
         flows = f"flow {decl.flow} of {', '.join(decl.flows)}: " if len(decl.flows) > 1 else ""
@@ -360,7 +360,7 @@ def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready
         return _walk(request, project, saved, project.finish)
     finally:
         if saved.folder is None:  # it made a temporary folder: gone when this ends
-            shutil.rmtree(project.run_dir, ignore_errors=True)
+            discard(project.run_dir)
 
 
 def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], object]) -> _Done:
@@ -398,6 +398,8 @@ def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], 
             print(f"stopped before {request.until}; checkpoint saved to {saved.folder}")
             print(f"carry on with: choicegraph run --from {saved.folder} --name NAME")
         else:
+            if not project._save_state:
+                state.drop(saved.folder)  # nobody calls a model of this project any more
             kept = ["the world and the choice log"] if project._save_state else []
             written = len(list(Layout(saved.folder).tables()))
             kept += [f"{written} tables"] if written else []
@@ -490,6 +492,13 @@ def _asked(request: RunRequest) -> tuple[float | None, int | str | None]:
             flush=True,
         )
         workers = cores if cores > 1 else None  # one core: one process
+    if isinstance(workers, int) and workers > most_processes():
+        most = most_processes()
+        print(
+            f"--workers {workers}: Python before 3.13 can wait for no more than {most} processes on Windows, so {most} at once",
+            flush=True,
+        )
+        workers = most
     asked = {"--workers": workers, "--blocks": request.blocks, "--memory": memory}
     flags = [flag for flag, value in asked.items() if value is not None]
     others = request.given("resume_from", *ONE_PIECE)
@@ -757,7 +766,7 @@ class Saved:
             runs.write_config(self.decl, self.folder)
         self._logging = runlog.logged(self.folder / runlog.FILE)
         self.log = self._logging.__enter__()
-        (self.folder / EVENTS).write_text("")  # each process of the run appends its steps' lines
+        (self.folder / EVENTS).write_text("", encoding="utf-8")  # each process of the run appends its steps' lines
 
     def board(self, how: str = "", budget: float | None = None, ahead: Sequence[str] = ()) -> Board:
         """What says how far the run is: a screen on a terminal, else lines. how: the way it runs."""

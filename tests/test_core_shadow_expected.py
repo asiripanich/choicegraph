@@ -1,6 +1,8 @@
 """The core's expected method for a zone model's shadow prices, on the tiny project of the location kind's
 tests: 1000 workers in two segments, five zones, and a pull toward zone 5 that the supply doesn't share."""
 
+import re
+
 import numpy as np
 import polars as pl
 import pytest
@@ -32,6 +34,110 @@ def test_expected_brings_each_zones_share_to_its_supply(tmp_path, sample):
     # the price of zone 5 holds its pull back, for both segments
     z5 = table.filter(pl.col("zone") == 5)["value"].to_numpy()
     assert (z5 < -1).all(), z5
+
+
+@pytest.mark.parametrize("ruled_out", ["availability", "utility"])
+def test_a_zone_that_nobody_can_reach_gives_its_share_to_the_others(tmp_path, ruled_out):
+    proj = core(tmp_path, sample=False)
+    spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
+    if ruled_out == "availability":
+        spec.write_text(spec.read_text().replace(f"zone: {TARGET} > 0", f"zone: {TARGET} > 0 and dest.zone_id != 4"))
+    else:
+        spec.write_text(spec.read_text().replace("utilities:\n", "utilities:\n  - -999 * (dest.zone_id == 4)\n"))
+    got, cg = counts(proj)
+    table = cg.results["workplace_location"].shadow
+    assert table["converged"].all() and table["iterations"].max() < 50
+    reached = np.where(np.arange(5) == 3, 0, TARGETS)
+    assert np.all(np.abs(shares(got) - shares(reached)) <= 0.04), shares(got)
+    zones = table.filter(pl.col("zone") != 4)
+    assert np.isclose(zones["target"].sum(), 1000)
+
+
+def test_a_zone_far_below_the_others_still_has_its_share(tmp_path):
+    """With no prices nobody takes zone 4, to the last chooser that the rounds can count, and yet anyone could."""
+    proj = core(tmp_path, sample=False)
+    spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
+    spec.write_text(spec.read_text().replace("utilities:\n", "utilities:\n  - -30 * (dest.zone_id == 4)\n"))
+    got, cg = counts(proj)
+    assert cg.results["workplace_location"].shadow["converged"].all()
+    assert np.all(np.abs(shares(got) - shares(TARGETS)) <= 0.04), shares(got)
+
+
+def jobs(proj, share, balance="ceiling"):
+    """The project with this share of the jobs."""
+    spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
+    text = re.sub(
+        r"  supply: .*\n(  balance: .*\n)?", f"  supply: {share} * {TARGET}\n  balance: {balance}\n", spec.read_text()
+    )
+    spec.write_text(text)
+
+
+@pytest.mark.parametrize("sunk", [0, 100])
+def test_a_run_finds_its_way_back_from_the_prices_of_one_with_too_few_jobs(tmp_path, sunk):
+    """Every zone was over its jobs there, so no price held anyone away for nothing. sunk: the prices that the rounds of an
+    earlier version ended on, every one lower by the same."""
+    proj = core(tmp_path, sample=False)
+    jobs(proj, 0.5)
+    cg = choicegraph.open(proj)
+    with pytest.warns(UserWarning, match="add up to 600.0, and the supply they can take to 300.0"):
+        cg.simulate()
+    short = cg.results["workplace_location"].shadow
+    assert not short["converged"].any() and short["iterations"].max() < 10
+    assert short.group_by("segment").agg(pl.col("value").max())["value"].to_list() == [0, 0]
+    cg.save(proj / "runs" / "short")
+    file = proj / "runs" / "short" / "state" / "shadow_prices" / "workplace_location.parquet"
+    short.with_columns(pl.col("value") - sunk).write_parquet(file)
+    jobs(proj, 1.2)
+    found = []
+    for options in ({}, {"shadow_prices": "runs/short"}):
+        again = choicegraph.open(proj, options=options)
+        again.simulate()
+        found.append(again.results["workplace_location"].shadow)
+    cold, warm = found
+    assert cold["converged"].all() and warm["converged"].all() and warm["iterations"].max() < 10
+    assert np.abs(cold["value"] - warm["value"]).max() < 0.02 and (cold["value"] < -1).any()
+    assert np.abs(cold["modelled"] - warm["modelled"]).max() <= 5  # the choosers whose draw is at the edge
+
+
+def test_no_price_brings_a_worker_to_a_zone_that_is_ruled_out_for_them(tmp_path):
+    """Ten workers can take zone 4, which has jobs for fifty. A saved price of 2,000 for it is more than the -999 of the
+    others."""
+    proj = core(tmp_path, sample=False)
+    spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
+    out = "  - -999 * (dest.zone_id == 4) * (chooser.person_id > 10)\n"
+    spec.write_text(spec.read_text().replace("utilities:\n", "utilities:\n" + out))
+    for options in ({}, {"shadow_prices": "runs/high"}):
+        cg = choicegraph.open(proj, options=options)
+        with pytest.warns(UserWarning, match="more than all who can take them, such as 4 with 50.0 where 10.0"):
+            cg.simulate()
+        table = cg.results["workplace_location"].shadow
+        assert not table["converged"].any() and table["iterations"].max() < 20
+        assert cg.view("persons").filter(pl.col("workplace_zone_id") == 4)["person_id"].to_list() == [*range(1, 11)]
+        if not options:
+            cg.save(proj / "runs" / "high")
+            file = proj / "runs" / "high" / "state" / "shadow_prices" / "workplace_location.parquet"
+            high = pl.when(pl.col("zone") == 4).then(2000.0).otherwise(pl.col("value"))
+            table.with_columns(value=high).write_parquet(file)
+
+
+@pytest.mark.parametrize("balance", ["match", "ceiling"])
+def test_a_zone_that_starts_afresh_beside_prices_that_are_far_lower(tmp_path, balance):
+    """As one whose jobs changed does. The first round sees all of the workers there and none in the zones that kept their
+    price: those can be reached all the same."""
+    proj = core(tmp_path, sample=False)
+    jobs(proj, 2, balance)
+    cg = choicegraph.open(proj)
+    cg.simulate()
+    cg.save(proj / "runs" / "low")
+    file = proj / "runs" / "low" / "state" / "shadow_prices" / "workplace_location.parquet"
+    cold = pl.read_parquet(file.read_bytes())  # Windows writes over no file that is mapped
+    cold.with_columns(value=pl.when(pl.col("zone") == 4).then(0.0).otherwise(pl.col("value") - 44)).write_parquet(file)
+    again = choicegraph.open(proj, options={"shadow_prices": "runs/low"})
+    again.simulate()
+    found = again.results["workplace_location"].shadow
+    assert cold["converged"].all() and found["converged"].all()
+    assert np.abs(found["target"] - cold["target"]).max() < 1e-6
+    assert np.abs(found["modelled"] - cold["modelled"]).max() <= 5  # the choosers whose draw is at the edge
 
 
 def test_the_prices_are_saved_and_a_call_uses_them(tmp_path):

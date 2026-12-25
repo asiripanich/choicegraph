@@ -16,6 +16,7 @@ from choicegraph.core.settings.extends import config_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
+from choicegraph.machine.files import discard
 from citydata import Ended, copy_city, copy_loop
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
@@ -251,7 +252,8 @@ def test_the_seeds_of_a_scenario_file_are_named_after_it(city, tmp_path, monkeyp
     given, ran = study_file(tmp_path), []
     monkeypatch.setattr(side_by_side, "start", lambda argv, console: ran.append(argv) or Ended(0))
     assert main(["run", str(city), "--scenario", given, "--seeds", "1", "--at-once", "1", "-q"]) == 0
-    assert ran[0][ran[0].index("--scenario") + 1] == given and ran[0][-1].endswith("runs/dear_007/seed_42")
+    assert ran[0][ran[0].index("--scenario") + 1] == given
+    assert Path(ran[0][-1]).parts[-3:] == ("runs", "dear_007", "seed_42")
     assert json.loads((city / "runs" / "dear_007" / "seeds.json").read_text())["scenario"] == "dear_007"
 
 
@@ -298,7 +300,7 @@ def test_a_scenario_loop_starts_from_the_base_run_final_road_times(loop, capsys)
     assert meta["warm_start"] == {"base": "runs/base", "iteration": 3, "digest": meta["warm_start"]["digest"]}
     assert json.loads((runs / "cold" / "run.json").read_text())["warm_start"] is None
     assert passes(runs / "dear") < passes(runs / "cold") == passes(runs / "base")
-    shutil.rmtree(runs / "base" / "state" / "skims")  # the base's road times went: the run says so and stops
+    discard(runs / "base" / "state" / "skims")  # the base's road times went: the run says so and stops
     assert main(["run", str(loop), "--scenario", "dear", *OPT]) == 1
     assert "run the base again, or this run with --cold" in capsys.readouterr().err
 

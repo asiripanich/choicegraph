@@ -276,6 +276,37 @@ def test_mwcog_does_not_ask_the_input_file_for_columns_a_python_hook_makes(tmp_p
     assert hook["python"] == "windows.household_overlaps" and "time_window_overlap_adult" in hook["adds"]
 
 
+def test_mwcogs_models_read_a_hooks_column_as_the_preprocessor_scales_it(tmp_path):
+    """MWCOG's hours are half hours, and its preprocessors divide the longest free stretch and the overlaps by 2.25
+    (`person_max_window(persons)/2.25`). The import read the undivided hours."""
+    import_project([_configs("prototype_mwcog")], tmp_path / "mwcog")
+    models = tmp_path / "mwcog/packages/activitysim/models"
+    alone, joint = (
+        yaml.safe_load((models / f"{m}_tour_frequency.yaml").read_text()) for m in ("non_mandatory", "joint")
+    )
+    made = alone["prepare"]["derived"]
+    assert (made["max_window_scaled"], made["log_max_window"]) == ("max_window / 2.25", "log(1 + max_window_scaled)")
+    assert joint["prepare"]["derived"]["time_window_overlap_adult_scaled"] == "time_window_overlap_adult / 2.25"
+    assert not [u for u in joint["utilities"] if re.search(r"chooser.time_window_overlap_(adult|child)\b", u)]
+
+
+def test_mwcogs_home_workers_have_no_workplace_for_the_models_after_work_from_home(tmp_path):
+    """work_from_home sets a home worker's workplace_zone_id to -1 in ActivitySim, which the project leaves as it is. And
+    the model asks who else in the household does not work among its choosers, the workers: ActivitySim has no others."""
+    import_project([_configs("prototype_mwcog")], tmp_path / "mwcog")
+    package = tmp_path / "mwcog/packages/activitysim"
+    home, parking, tours = (
+        yaml.safe_load((package / f"models/{m}.yaml").read_text())
+        for m in ("work_from_home", "free_parking", "mandatory_tour_frequency")
+    )
+    households = yaml.safe_load((package / "entities.yaml").read_text())["entities"]["households"]["derived"]
+    count = "n_ptype_4_and_is_worker"
+    assert home["prepare"]["derived"]["nonworking_adult_in_hh"] == f"household.{count} - (ptype == 4) > 0"
+    assert households[count] == "count(members, ptype == 4 and is_worker)"
+    assert parking["filter"] == "chooser.workplace_zone_id >= 0 and not chooser.work_from_home"
+    assert "not chooser.work_from_home and chooser.workplace_zone_id > -1" in tours["availability"]["work1"]
+
+
 def test_the_imported_mtc_project_runs_every_step_on_the_slice(tmp_path):
     """The project imported from prototype_mtc's configs runs end to end on the checked-in slice (200 households
     of its 25 zones): every step runs, the tables it fills have rows, and it writes ActivitySim's outputs."""
@@ -366,6 +397,33 @@ def test_the_import_and_the_starter_make_the_same_choices(imported, tmp_path):
     assert _differ(starter / "runs/same", imported / "runs/same") == []
 
 
+def test_a_logsum_of_a_zone_is_of_a_chooser_that_is_no_tour(tmp_path):
+    """ARC's mode choice asks whether its chooser is a tour (`df.tour_type == 'work' if _DF_IS_TOUR else False`), and
+    the choosers that ActivitySim gives it for a zone's logsum are not. A tour's hours are not known either while the
+    model that schedules it asks: ARC has no file of the hours that stand for a pair of periods."""
+    import_project([_configs("prototype_arc")], tmp_path / "arc")
+    models = tmp_path / "arc" / "packages" / "activitysim" / "models"
+    given = {
+        name: yaml.safe_load((models / f"{name}.yaml").read_text())["logsum_inputs"]["tour_mode_choice"]
+        for name in ("workplace_location", "non_mandatory_tour_destination", "mandatory_tour_scheduling_univ")
+    }
+    assert given["workplace_location"]["tour_type"] == ""
+    assert given["non_mandatory_tour_destination"].items() >= {"tour_type": "", "start": 28, "end": 28}.items()
+    assert not any(given[name][flag] for name in given if name.endswith("ion") for flag in ("is_tour", "has_hours"))
+    a_tour = given["mandatory_tour_scheduling_univ"]
+    assert a_tour["has_hours"] is False and not {"start", "end", "is_tour", "tour_type"} & set(a_tour)
+
+
+def test_a_stops_two_logsums_read_the_density_at_the_trips_own_origin(imported):
+    """The preprocessor's `df[orig_col_name]` is the trip's origin column, also in the logsum from a stop to the end of the
+    half tour, whose skims start at the stop. The import read it at the start of the logsum's leg."""
+    models = imported / "packages/activitysim/models"
+    mode, stop = (yaml.safe_load((models / f"trip_{m}.yaml").read_text()) for m in ("mode_choice", "destination"))
+    density = "(chooser.origin_TOTPOP + chooser.origin_TOTEMP) / (chooser.origin_TOTACRE / 640)"
+    assert mode["attributes"]["origin_density_measure"] == density
+    assert stop["prepare"]["derived"]["origin_TOTPOP"] == "origin.TOTPOP"
+
+
 def test_arc_imports_whole_and_lints_clean(tmp_path):
     """ARC's stop frequency specs do not all list the same alternatives (a segment lacks 1out_2in): the merged
     spec has 0 for the segments that lack it. Its configs have no representative hours for the tour scheduling
@@ -376,6 +434,10 @@ def test_arc_imports_whole_and_lints_clean(tmp_path):
     stop = next(m for m in report.models if m.model == "stop_frequency")
     assert not stop.note.startswith("not imported")
     assert describe(tmp_path / "arc").problems == []
+    # both a person and a household have is_suburban, and ActivitySim merges the household alone onto a joint tour here
+    composition = tmp_path / "arc/packages/activitysim/models/joint_tour_composition.yaml"
+    derived = yaml.safe_load(composition.read_text())["prepare"]["derived"]
+    assert derived["is_suburban"] == "person.household.is_suburban"
     assert _ties_of_two_values(tmp_path / "arc") == []
 
 

@@ -21,8 +21,7 @@ From `pip install choicegraph`, make a project and bring ActivitySim's example d
 ```
 choicegraph new myregion --from mtc
 cd myregion/inputs
-B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
-curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx
+curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
 cd ..
 choicegraph run . --sample 1000
 ```

@@ -18,6 +18,7 @@ from ..settings.extends import Layer
 from ..tables import constants as constants_file
 from . import runs, seeds
 from .results import ZERO_WHEN_MISSING, Results, value_shown
+from .resume import sha256_of
 
 if TYPE_CHECKING:
     from ..settings.scenarios import Scenario
@@ -135,11 +136,11 @@ def edited_between(a: Results, b: Results) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def _copy(side: Results, file: str) -> bytes | None:
-    """A package's file as the run's own config/ has it, which is without the rows that a scenario changes; None for a
-    package that comes with choicegraph, and for a run that keeps no config/."""
+def _copy(side: Results, file: str) -> str | None:
+    """The hash of a package's file as the run's own config/ has it, which is without the rows that a scenario changes;
+    None for a package that comes with choicegraph, and for a run that keeps no config/."""
     path = side.folder / runs.CONFIG / "packages" / file
-    return path.read_bytes() if path.is_file() else None
+    return sha256_of(path) if path.is_file() else None
 
 
 def _own_keys(side: Results, name: str, by: list[Scenario]) -> dict | None:

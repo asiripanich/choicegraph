@@ -84,12 +84,12 @@ def locate(message: str, lines: dict[tuple, int]) -> tuple[int, int] | None:
 
 def shown(path: str | Path) -> str:
     """A path as messages show it: relative to the working folder when it is inside
-    it, the whole path otherwise."""
+    it, with "/" as the project's files write it, the whole path otherwise."""
     try:
-        rel = os.path.relpath(path)
+        rel = Path(os.path.relpath(path))
     except ValueError:  # another drive on Windows
-        return str(path)
-    return str(Path(path).resolve()) if rel.startswith("..") else rel
+        rel = Path("..")
+    return str(Path(path).resolve()) if rel.parts[:1] == ("..",) else rel.as_posix()
 
 
 def located(error: SpecError, files: list[Path]) -> SpecError:
@@ -98,7 +98,7 @@ def located(error: SpecError, files: list[Path]) -> SpecError:
     found = None
     for f in files:
         try:
-            hit = locate(message, key_lines(f.read_text()))
+            hit = locate(message, key_lines(f.read_text(encoding="utf-8")))
         except OSError:
             continue
         if hit is not None and (found is None or hit[0] > found[1][0]):

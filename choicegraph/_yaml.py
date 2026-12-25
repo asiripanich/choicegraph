@@ -123,7 +123,7 @@ def read_spec_yaml(path: str | Path) -> Any:
 def model_file(path: Path) -> tuple[dict, dict, dict]:
     """A model's file in its three parts (`split_step`), parsed once for as long as its text stays the same. Everyone
     who asks gets the same mappings: read them, never change them (`read_spec_yaml` gives a copy to change)."""
-    return _parts(path, path.read_text())
+    return _parts(path, path.read_text(encoding="utf-8"))
 
 
 @functools.lru_cache(maxsize=512)
@@ -147,7 +147,7 @@ def read_yaml(path: str | Path, text: str | None = None, kind: str = "") -> Any:
     what is wrong there`. text: the file's content, when it is read already. kind: the kind of file it is
     (`schema.KINDS`); one that is not made as its kind is a SpecError too (`schema.expect`)."""
     path = Path(path)
-    text = path.read_text() if text is None else text
+    text = path.read_text(encoding="utf-8") if text is None else text
     if kind:
         from .schema import expect  # here, as it reads YAML too
 

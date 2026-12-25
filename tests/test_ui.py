@@ -190,7 +190,7 @@ def test_the_vendored_library_is_the_one_its_readme_names():
 
 def test_the_page_imports_only_files_that_ship():
     for js in Path(STATIC).glob("*.js"):
-        for ref in re.findall(r'from "(\./[^"]+)"', js.read_text()):
+        for ref in re.findall(r'from "(\./[^"]+)"', js.read_text(encoding="utf-8")):
             assert (STATIC / ref).exists(), f"{js.name} imports {ref}"
 
 

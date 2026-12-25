@@ -70,7 +70,7 @@ use() {
     if [ "$part" = skims ]; then
       # skims.bin is one 3 GB file (kept in pieces here): put it together in 8 streams at once, which hides the mount's latency
       mkdir -p "$dest/$part.partial"
-      (cd "$PACK/$part" && ls | grep -v '^skims\.bin' | xargs -P 8 -n 40 cp -rt "$dest/$part.partial")
+      (cd "$PACK/$part" && ls | grep -v '^skims\.bin' | xargs -P 8 -n 40 sh -c 'cp -r "$@" "$0"' "$dest/$part.partial")  # a Mac's cp has no -t
       local pieces
       pieces=$(cd "$PACK/$part" && ls | grep '^skims\.bin' | sort | sed "s|^|$PACK/$part/|")
       if [ -n "$pieces" ]; then
@@ -197,7 +197,7 @@ EOF
     rm -rf "$PACK/$part"
     if [ -f "$out/$part/skims.bin" ]; then  # the shared folder refuses a file over about 500 MB: keep it in pieces
       mkdir "$PACK/$part"
-      (cd "$out/$part" && ls | grep -v '^skims\.bin$' | xargs cp -rt "$PACK/$part" && split -b 128M -d -a 3 skims.bin "$PACK/$part/skims.bin.part")
+      (cd "$out/$part" && ls | grep -v '^skims\.bin$' | xargs sh -c 'cp -r "$@" "$0"' "$PACK/$part" && split -b 128M -d -a 3 skims.bin "$PACK/$part/skims.bin.part")
     else
       cp -r "$out/$part" "$PACK/$part"
     fi

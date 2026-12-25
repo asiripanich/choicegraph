@@ -137,7 +137,8 @@ def run_all(
                     say(f"== run {todo.index(run) + 1} of {len(todo)}: {run.what}")
                 began(run)
                 apart = many > 1 or brief
-                console: IO[str] | None = tempfile.TemporaryFile("w+") if apart else None  # closed when it ends
+                # closed when it ends
+                console: IO[str] | None = tempfile.TemporaryFile("w+", encoding="utf-8") if apart else None
                 argv = [*run.argv, *machine.share(many)]
                 going[start(argv, console)] = (run, time.perf_counter(), console)
             done = [p for p in going if p.poll() is not None]

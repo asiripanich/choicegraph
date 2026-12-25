@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ...errors import SpecError
+from ...machine.files import insist
 from ..packages.runplan import DEFAULT_FLOW
 from ..settings import scenarios
 from ..steps.steps import ModelStep
@@ -75,7 +76,7 @@ class WarmStart:
                 "run the base again, or this run with --cold"
             )
         if folder.exists():
-            shutil.rmtree(folder)
+            insist(lambda: shutil.rmtree(folder), folder)
         folder.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(self.folder, folder, copy_function=link_file)
         return folder

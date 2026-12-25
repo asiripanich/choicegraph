@@ -193,7 +193,7 @@ def test_a_checkpoint_refuses_other_rows_for_a_step_that_ran(tmp_path, parent):
     project.run_package("travel")
     kept = resume.record(project)
     (name,) = {f for files in kept["reads"].values() for f in files if f.endswith("tour_mode.csv")}
-    assert name == f"packages/travel/{TOUR_MODE}"
+    assert name == f"packages/travel/{Path(TOUR_MODE).as_posix()}"
     resume.check(project, kept, tmp_path)
     (child / "tour_mode.csv").write_text("name,value\nb_cost,-0.8\n")
     with pytest.raises(SpecError, match="models/tour_mode.csv changed, read by travel.tour_mode"):

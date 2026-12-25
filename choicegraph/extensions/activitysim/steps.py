@@ -4,7 +4,7 @@ A package lists one by name, with its settings under `with:` in models/<step>.ya
 says them, from its settings (core.packages.extensions, "Extension steps"). Lint checks the settings before a run:
 
     # models/school_escort_tours.yaml
-    with: {order: time_home_to_school}
+    with: {drop_off_order: time_home_to_school, pick_up_order: time_home_to_school_pm}
 
 | step | ActivitySim's | module |
 | --- | --- | --- |
@@ -55,6 +55,14 @@ def _scale_options(given: dict, find: Find, where: str) -> dict[str, Any]:
     if isinstance(mean, bool) or not isinstance(mean, int | float) or mean <= 0:
         raise SpecError(f"{where}: activitysim.scale_operating_cost: mean: is a number above 0, not {mean!r}")
     return opts
+
+
+def _escortees_options(given: dict, find: Find, where: str) -> dict[str, Any]:
+    try:
+        escorting.participants_options(given)
+    except SpecError as exc:
+        raise SpecError(f"{where}: activitysim.school_escort_participants {exc}") from None
+    return dict(given)
 
 
 def _tries_options(given: dict, find: Find, where: str) -> dict[str, Any]:
@@ -149,7 +157,7 @@ STEPS = {
     ),
     "school_escort_participants": ExtensionStep(
         escorting.participants,
-        _settings("school_escort_participants"),
+        _escortees_options,
         lambda options: [f"persons.{c}" for c in escorting.READS],
         lambda options: escorting.PARTICIPANT_LINKS,
         "the children to escort to school and the adults who could take them, for the run",
@@ -157,7 +165,10 @@ STEPS = {
     "school_escort_tours": ExtensionStep(
         escorting.tours,
         _settings(
-            "school_escort_tours", ("order",), ("order",), "order:, the persons column that orders a bundle's children"
+            "school_escort_tours",
+            tuple(escorting.ORDERS.values()),
+            tuple(escorting.ORDERS.values()),
+            "drop_off_order: and pick_up_order:, the persons columns that order the children in a car",
         ),
         escorting.tours_reads,
         lambda options: ["escort_bundles", "tours"],

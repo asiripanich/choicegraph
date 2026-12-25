@@ -174,5 +174,5 @@ def _is_own(frame: traceback.FrameSummary) -> bool:
 def _short(file: str, root: str | Path | None) -> str:
     path = Path(file).resolve()
     if root is not None and path.is_relative_to(Path(root).resolve()):
-        return str(path.relative_to(Path(root).resolve()))
+        return path.relative_to(Path(root).resolve()).as_posix()
     return file

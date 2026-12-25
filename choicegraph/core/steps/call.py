@@ -34,6 +34,7 @@ from ... import coef_edit
 from ...blank_keys import blank_keys
 from ...engine import SAMPLE_KEY, BoundModel, CompiledModel
 from ...errors import DataError, SpecError
+from ...shadow import for_takers
 from ...spec import ChoiceModel
 from ..choices import entity_choice, expected
 from ..choices.capacity import Solve
@@ -241,7 +242,7 @@ class ModelCall:
         if self.entity is not None and self.entity.shadow_pricing is not None:
             how = Solve.of_step(self.step.options, self.spec.name)
             found = entity_choice.prices(self.entity, bound, alts, how)  # what a run settles on, from these tables
-            bound._U0 = bound.utilities() + found.constants[None, :]
+            bound._U0 = bound.utilities() + for_takers(bound.utilities(), found.constants)
         return bound
 
     def _pieces(self, rows: pl.DataFrame) -> list[pl.DataFrame]:
