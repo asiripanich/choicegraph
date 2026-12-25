@@ -1,0 +1,219 @@
+<!-- Copied from docs/studies.md by scripts/update_skills.py. Edit that page, not this copy. -->
+
+# Studies
+
+A forecast rests on numbers nobody knows exactly: the price of fuel, next year's fares, a coefficient estimated from a
+survey. A study says how uncertain they are, runs the project many times with other values of them, and tells you how
+far each result can move and **which number moves it most**:
+
+```text
+studies/fares_and_fuel.yaml        choicegraph study fares_and_fuel        runs/fares_and_fuel/
+which numbers, how uncertain  ──>  the project as it is, then 100 times ──>  report.html: how far each result
+                                   with other values drawn                   can move, and what moves it
+```
+
+## Write one
+
+A study is one file, `studies/NAME.yaml` in the project:
+
+```yaml
+# studies/fares_and_fuel.yaml
+description: how far could transit demand be from our forecast?
+runs: 100
+scenarios: [free_transit]
+vary:
+  constants:
+    costPerMile: {from: -20%, to: +50%}
+  skims:
+    "*_FAR": {from: -20%, to: +20%, name: fares}
+  coefficients:
+    tour_mode_choice: {coef_ivt: {sd: 10%}}
+```
+
+| Key | What it says |
+| --- | --- |
+| `runs:` | how many times to draw. 100 is a good start; 20 or more give a range of 90 in 100 runs |
+| `vary:` | the numbers that are uncertain, each with its range, under the headings of a [scenario file](scenarios.md) |
+| `scenarios:` | scenarios to run with the same draws too, for the range of what each one changes |
+| `keep:` | `results` (the default) keeps each run's summaries and totals and drops the rest; `runs` keeps each run whole |
+| `description:` | the question the study answers |
+
+### The range of a number
+
+| Write | The number is |
+| --- | --- |
+| `{from: -20%, to: +50%}` | anywhere between, each value as likely |
+| `{from: -20%, likely: 0%, to: +50%}` | between, most often near `likely:` |
+| `{sd: 10%}` | on a bell curve around the project's own value, with this standard deviation; `mean: +5%` moves its middle |
+| `{values: [-10%, 0%, +10%]}` | one of these |
+
+**A percent is a change from the project's own value**, so it has a sign. A plain number is the value itself:
+`costPerMile: {from: 15, to: 27}`.
+
+In the runs of a scenario a percent is a change from the scenario's own value, and what the scenario sets to 0 or switches
+off stays as it is. A plain number would undo what the scenario changes, so the study refuses it there.
+
+### What can vary
+
+| Under | Write |
+| --- | --- |
+| `constants:` | a [constant](inputs.md#constants), `costPerMile`; all numbers of a table, `fare_factor`, or one, `fare_factor[bus]` |
+| `skims:` | skims by name without the period, `*` for any text and `a\|b` for either. Always a percent; the skim store stays shared, as when a scenario [scales skims](scenarios.md#scale-skims) |
+| `coefficients:` | by model: a coefficient with all its rows, `coef_ivt`, or some, `coef_ivt[work]` and `asc[*/walk]` (the last key is the alternative) |
+| `options:` | an option of the project, with `values:` |
+
+Every cell of a skim is scaled, also one that stands for "no path", such as 999: with a rule such as `ivt < 999`, a draw
+below 0% would open those pairs.
+
+Every entry is one **input** of the study: all numbers it stands for move by the same percent. `name:` is what the results
+call it. To move two entries together, give one the range and let the other follow it with `as:`:
+
+```yaml
+  coefficients:
+    tour_mode_choice: {coef_ivt: {sd: 10%}}
+    trip_mode_choice: {coef_ivt: {as: tour_mode_choice.coef_ivt}}
+```
+
+## Run it
+
+```console
+$ choicegraph study fares_and_fuel --plan
+$ choicegraph study fares_and_fuel
+```
+
+`--plan` checks the study and says what it would run. Without it, the project runs once as it is, and then with every
+draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory-and-time):
+
+```text
+study fares_and_fuel: how far could transit demand be from our forecast?
+  varies       in the project                  drawn
+  costPerMile  18.29                           from -20% to +50%
+  fares        15 skims                        from -20% to +20%
+  coef_ivt     10 numbers of tour_mode_choice  sd 10%
+100 draws, for the project and for free_transit: 203 runs, saved to runs/fares_and_fuel
+base_000, the project as it is; how far it is: runs/fares_and_fuel/runs/base_000/run.log
+base_000: finished in 19 s, 0.5 GB
+4 runs at once (0.5 GB each estimated, in 14.0 GB), 1 of 4 cores each; 202 to go
+1 of 202 runs done, about 21 min left
+...
+197 of 202 runs done, about 29 s left
+```
+
+- **Stopped, or a run failed?** Give the same command again, without `--again`. It keeps the runs that finished and makes
+  the others.
+- **Want a narrower answer?** `--runs 200` adds 100 runs to the 100 that are there.
+- **Changed the project, or a range?** Runs of two different projects can't be put together, so the command names what
+  changed and stops. `--again` makes them all again. An edit while the study runs stops it too: undo the edit to carry
+  on. (A change to the input data itself is not noticed.)
+- **`choicegraph study`** alone lists the project's studies.
+
+## Read the results
+
+```text
+                               project   90 in 100 runs lie between   moved most by
+person_tours                    19,286   19,260 and 19,294            coef_ivt 84%, fares 6%
+person_trips                    48,411   48,170 and 48,490            coef_ivt 78%, costPerMile 16%
+total_vmt                      237,899   217,000 and 246,000          costPerMile 86%, coef_ivt 13%
+tours_count                     18,847   18,821 and 18,853            coef_ivt 81%, fares 7%
+tours_per_household_count       3.8572   3.8520 and 3.8588            coef_ivt 84%, fares 6%
+trips_count                     47,328   47,090 and 47,400            coef_ivt 75%, costPerMile 18%
+trips_per_household_count        9.682   9.634 and 9.699              coef_ivt 78%, costPerMile 16%
+vmt_per_capita                    18.2   16.6 and 18.8                costPerMile 86%, coef_ivt 13%
+trips_by_mode_count (sum)
+  DRIVEALONEFREE                18,528   17,600 and 18,900            coef_ivt 63%, costPerMile 33%
+  SHARED2FREE                    9,267   8,880 and 9,460              coef_ivt 67%, costPerMile 30%
+  SHARED3FREE                    7,598   7,170 and 7,800              coef_ivt 64%, costPerMile 33%
+  WALK                           5,393   5,240 and 5,810              costPerMile 59%, coef_ivt 38%
+  WALK_LOC                       1,957   1,740 and 2,230              coef_ivt 62%, fares 22%
+  TNC_SINGLE                     1,874   1,830 and 2,030              coef_ivt 54%, costPerMile 42%
+  and 14 more
+```
+
+- **project** is the result with the project's own numbers.
+- **90 in 100 runs lie between** is the range: the 5th and the 95th percentile of the drawn runs. With fewer than 20 runs it is
+  the lowest and the highest.
+- **moved most by** names the inputs that explain the most of a result's ups and downs, with their share. An input that
+  chance alone could have given that share is not named. `no one input ?` marks a result that the inputs one by one explain
+  less than half of: they act together, or the result bends or jumps. It takes at least two runs for each input and two
+  more to say any of this (three inputs, 8 runs).
+What a scenario changes is taken draw by draw, each run of the scenario beside the project's run with the same draw:
+
+```text
+free_transit beside the base, same draws
+                            project   90 in 100 runs lie between                             moved most by
+person_tours                    -46   -49 and -31                  down in 100 of 100 runs   coef_ivt 28%, fares 24%
+person_trips                   -307   -347 and -252                down in 100 of 100 runs   fares 52%, coef_ivt 18%
+total_vmt                   -10,028   -12,000 and -8,900           down in 100 of 100 runs   fares 71%, coef_ivt 13%
+tours_count                     -46   -49 and -31                  down in 100 of 100 runs   coef_ivt 36%, fares 22%
+tours_per_household_count   -0.0092   -0.0098 and -0.0062          down in 100 of 100 runs   coef_ivt 28%, fares 24%
+trips_count                    -307   -349 and -253                down in 100 of 100 runs   fares 50%, coef_ivt 21%
+trips_per_household_count    -0.061   -0.069 and -0.050            down in 100 of 100 runs   fares 52%, coef_ivt 18%
+vmt_per_capita                -0.77   -0.91 and -0.68              down in 100 of 100 runs   fares 71%, coef_ivt 13%
+trips_by_mode_count (sum)
+  DRIVEALONEFREE             -1,128   -1,290 and -990              down in 100 of 100 runs   fares 70%, costPerMile 24%
+  WALK_LOC                     +833   +730 and +1,010              up in 100 of 100 runs     fares 75%, costPerMile 20%
+  WALK_HVY                     +343   +320 and +440                up in 100 of 100 runs     fares 59%, costPerMile 29%
+  WALK                         -346   -420 and -290                down in 100 of 100 runs   fares 40%, costPerMile 31%
+  SHARED2FREE                  -322   -390 and -290                down in 100 of 100 runs   fares 48%, coef_ivt 14%
+  SHARED3FREE                  -236   -340 and -220                down in 100 of 100 runs   fares 54%, coef_ivt 13%
+```
+
+That range is often much narrower than the results' own, as most of what is uncertain moves both sides alike.
+
+The study's folder holds the rest:
+
+| In `runs/NAME/` | |
+| --- | --- |
+| `report.html` | the main results as a page with charts |
+| `ranges/<table>.csv` | the range of every total and of every row of every [summary](https://cg.amarin.dev/stable/models/summaries.html), and what moves it most: [its columns](#the-columns-of-the-files) |
+| `effects.csv` | every input's part in every result |
+| `inputs.csv` | what each draw gave every input |
+| `values.parquet` | every number of every run, to look further yourself |
+| `runs/base_007/` | the project with draw 7; `base_000` is the project as it is, kept whole. `choicegraph compare NAME/free_transit_007 --base NAME/base_007` compares the summaries of one pair |
+| `changes/base_007.yaml` | the scenario file of that run |
+
+To look into one draw, make its run again and keep all of it, with the `--option` and `--sample` that the study had:
+
+```console
+$ choicegraph run . --scenario runs/NAME/changes/base_007.yaml --base NAME/base_000 --name draw_7
+```
+
+### The columns of the files
+
+`ranges/<table>.csv` has a row for the base, for each scenario and for each scenario's change (`free_transit beside base`):
+
+| Column | |
+| --- | --- |
+| `project` | the result with the project's own numbers |
+| `low`, `middle`, `high` | the 5th, 50th and 95th percentile of the drawn runs; the lowest, the median and the highest of fewer than 20 |
+| `mean`, `sd` | the mean and the standard deviation of the drawn runs |
+| `moved_by`, `share` | the input that moves it most, and its share of the ups and downs (0 to 1); empty when no one input can be said to |
+| `explained` | the share that all inputs explain one by one, less what chance would give; under 0.5 is the `?` |
+| `runs` | the drawn runs that have the row. A run without it counts as 0 in a count, a sum or a share, and is left out of a mean |
+
+In `effects.csv`, `effect` is what the result changes by, in its own unit, when the input goes from its 5th percentile
+to its 95th and the others stay. `share` is that input's part of the ups and downs, and `chance` the share that an
+input which does nothing would stay under in 19 of 20 studies.
+
+## What the range is, and is not
+
+- **Every run has the same households and the same random draws**, so runs differ only by the inputs. (A
+  [loop](loops.md) stops when it is close enough, which leaves small differences of its own.) A study doesn't
+  measure the noise of the draws: several [seeds](scenarios.md#is-the-change-real-or-chance) do.
+- **It is the range of your inputs' doubt.** What the study doesn't vary counts as certain, also the model itself.
+- The draws are spread evenly over each range ([randomised Halton
+  points](https://en.wikipedia.org/wiki/Halton_sequence)), so fewer
+  runs are enough: in our tests 100 gave the range about as closely as 300 random ones with up to four inputs, and as 200
+  with ten.
+- A share is found by fitting each result to all inputs at once, with a line and, given enough runs, a curve for each input.
+
+## Memory and disk
+
+The runs share one copy of the skims, and each has its own memory, as [several scenarios](scenarios.md#memory-and-time)
+do. The road times and shadow prices of a run start from those of the project's own run, so a
+loop needs fewer passes. With a loop or shadow prices the project is run once more as it is, `base_again`, from the same
+start as the others, and the results are set beside that run. A run that finished keeps about half a megabyte; the
+project's own run is kept whole.
+
+The study above, of 5,000 Bay Area households without a road loop, made its 203 runs in 20 minutes on a machine with four
+cores: four at once, 0.5 GB each. It left 124 MB.

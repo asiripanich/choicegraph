@@ -98,6 +98,7 @@ draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory
 
 ```{literalinclude} study_output/results.txt
 :language: text
+:end-before: trips_by_purpose_count
 ```
 
 - **project** is the result with the project's own numbers.
@@ -107,8 +108,15 @@ draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory
   chance alone could have given that share is not named. `no one input ?` marks a result that the inputs one by one explain
   less than half of: they act together, or the result bends or jumps. It takes at least two runs for each input and two
   more to say any of this (three inputs, 8 runs).
-- **beside the base** is what a scenario changes, taken draw by draw. That range is often much narrower than the results'
-  own, as most of what is uncertain moves both sides alike.
+What a scenario changes is taken draw by draw, each run of the scenario beside the project's run with the same draw:
+
+```{literalinclude} study_output/results.txt
+:language: text
+:start-at: free_transit beside the base
+:end-before: "  and 14 more"
+```
+
+That range is often much narrower than the results' own, as most of what is uncertain moves both sides alike.
 
 The study's folder holds the rest:
 
@@ -164,3 +172,6 @@ do. The road times and shadow prices of a run start from those of the project's 
 loop needs fewer passes. With a loop or shadow prices the project is run once more as it is, `base_again`, from the same
 start as the others, and the results are set beside that run. A run that finished keeps about half a megabyte; the
 project's own run is kept whole.
+
+The study above, of 5,000 Bay Area households without a road loop, made its 203 runs in 20 minutes on a machine with four
+cores: four at once, 0.5 GB each. It left 124 MB.

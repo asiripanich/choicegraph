@@ -29,7 +29,7 @@ A scenario file holds any of these keys, and only what it changes:
 | `constants:` | a constant of `constants.yaml` (`c.costPerMile`) | the new value; a table may give only the keys it changes, as `fare_factor: {bus: 0.0}` |
 | `coefficients:` | coefficient rows of a model | `model: file.csv`: a CSV beside the scenario file with only the changed rows |
 | `inputs:` | an input file | an `inputs:` entry, which replaces the base's entry for that table whole |
-| `skims:` | the skims | a `skims:` block, which replaces the base's whole; or `times:` alone, which [scales some of the base's](#scale-skims) |
+| `skims:` | the skims | a `skims:` block, which replaces the base's whole; or `times:` alone, which [scales some of the base's](#scale-skims) and replaces the project's own `times:` whole |
 | `options:` | an option the project has (any other name is an error) | the new value |
 | `description:` | nothing | one line saying what the scenario is |
 
@@ -297,6 +297,11 @@ first lines, and `run.json` names the folder under `warm_prices`:
 ```text
 shadow prices: start from those of runs/base; --cold starts afresh
 ```
+
+## Many runs of uncertain numbers
+
+To see how far results move when costs, fares or coefficients are uncertain, write a [study](studies.md) rather than many
+scenarios: one file with the ranges and one command that makes all the runs.
 
 ## Scenario or `extends:`
 
