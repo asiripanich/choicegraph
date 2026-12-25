@@ -17,10 +17,16 @@ rest of the page.
 
 - **One table is the model.** A row is a term of the utility, a column is an option, and a cell is the coefficient:
   blue makes the option more likely, orange less. Click a number to change it.
+- **The colour is what the term does**, not the sign of the number: a coefficient that the term takes away, or that
+  multiplies a cost, has the colour of its effect. It gets stronger up to the number at the end of the scale above
+  the table, and stays the same beyond it. A pale cell multiplies an amount, such as minutes or dollars, so its size
+  does not say how much it matters. A number that makes nothing more or less likely, such as a divisor, has no colour.
 - **Click a term** to read its whole expression, with what each name in it means. **Find** keeps the rows with a word.
 - **A key of the coefficients is a row of buttons** over the table (Work, School, University): the table shows the
   numbers of the one you pick.
 - **A nest is one column** until you open it with ▸, and a row that holds one number for every column shows it once.
+  Where the term is 0 for some options, the row says which ones its number is for. **1 of 5** under a number says that
+  only one option of the closed nest has one.
 - **Fits** or **Does not fit** is what [`choicegraph lint`](cli.md#lint) says about the step; click it to see why.
   **Reads 14 steps, read by 7** opens the links to them.
 
@@ -34,7 +40,11 @@ What the columns are depends on the model:
 | a household's joint day pattern | the options, with a tab each for a person alone, the people together, and the sixth person on |
 | a table of shares | the options, after the keys a row is matched by |
 
-![A work tour's schedule: a column for each hour, with the chance the first row of each part gives on its own](ui-hours.png)
+![A work tour's schedule: a column for each hour, with the chance that the terms for everyone give on their own](ui-hours.png)
+
+In a schedule, a term such as *for each hour before 9* has one number, and each hour is coloured by what the term adds
+there: point at an hour for the sum. The bars show how likely each hour would be if only the terms that hold for everyone counted.
+They leave out the terms of some travellers only, and those that no single hour decides, such as travel time.
 
 ### Match by
 
@@ -47,6 +57,7 @@ Click one to see what it is, the steps that write it, and to take its value from
 ### Nests
 
 **Nests** draws the tree, with each scale in its box to change. A scale of 0 or less, or above its parent's, says so.
+A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other.
 
 ![The nests of tour_mode_choice as a tree, a scale in each nest](ui-nests.png)
 
@@ -78,7 +89,9 @@ A name inside a definition opens too, and the trail at the top (`ivt / ivot / ch
 ### Plain names
 
 *Lives alone* and *Each tour chooses how to travel* come from `words.yaml` in the extension's folder: plain words for
-its steps, alternatives, codes, coefficients and columns. A name that is not in it shows as words made from the name
+its steps, alternatives, codes, coefficients and columns. What a code means may differ by region, so a project's own words come
+first: the `codes:` of a column in `entities.yaml`, then a `words.yaml` in a package folder of the project, then the
+one of the starter it extends, and the extension's last. A name that is in none of them shows as words made from the name
 (`coef_age_16_plus` as *Age 16 plus*). To name a term of your own, put a comment at the end of its line; that comes first:
 
 ```yaml
