@@ -199,10 +199,11 @@ class Watch:
 
     @property
     def doubt(self) -> bool:
-        """Whether nothing says how many waits there were, and no choice differs under some counts but not under others."""
+        """Whether nothing says how many waits there were, and no choice differs under some counts but not under others.
+        Those who had no choice in ActivitySim differ under all of them and say nothing."""
         if self._waits()[1]:
             return False
-        agrees = np.all([(s.ours == s.theirs[:, None]).all(axis=0) for s in self._seen], axis=0)
+        agrees = np.all([(s.ours == s.theirs[:, None])[s.theirs >= 0].all(axis=0) for s in self._seen], axis=0)
         return bool(agrees.any() and not agrees.all())
 
     @property

@@ -223,8 +223,9 @@ def add_compare_activitysim(commands: argparse._SubParsersAction) -> None:
         "before ActivitySim ran that model, with the random numbers ActivitySim drew, and list every choice and column "
         "that differs. The exit code: 0 nothing is left to look into, as all that was compared is the same but for "
         "rounding and known faults of ActivitySim's own (the report says what was not compared), 1 something is: a "
-        "difference, a model that the project lacks or that could not run, a step of its own that changes "
-        "ActivitySim's columns, or steps in another order, 2 the two cannot be compared (the message says why).",
+        "difference, a choice that others had to make, a model that the project lacks or that could not run, a step of "
+        "its own that changes ActivitySim's columns or what a compared model reads, or steps in another order, 2 the two "
+        "cannot be compared (the message says why).",
     )
     p.add_argument("output", help="the output folder of the ActivitySim run, which holds pipeline.parquetpipeline/")
     p.add_argument(

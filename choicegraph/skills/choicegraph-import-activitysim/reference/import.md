@@ -166,7 +166,7 @@ Then give the command its output folder and your project, which must read the sa
 $ choicegraph compare activitysim ASIM_OUTPUT OUT_DIR
 24 of 25 models choose what ActivitySim chose, for 200 households.
 1 of ActivitySim's 27 models was not compared, for the reasons below.
-All 161 columns that both sides work out hold the same values.
+All 161 columns that both sides have hold the same values.
 What differs comes from faults of ActivitySim's own, named below: nothing to correct in what was compared.
 
 model                          choices  differ  logsums off by
@@ -183,28 +183,31 @@ Differ: stop_frequency (4 of 380)
 
 Not compared:
   trip_purpose_and_destination: nobody had this choice to make in the run
+  how many chose in each model, whether several processes shared the run, whether it chose with explicit error terms, whether it used shadow prices: only the run's activitysim.log says it, and ASIM_OUTPUT has none that does
   write_trip_matrices, summarize: it writes files, which this command does not read
 
 All differences: compare-activitysim/differences.csv
 ```
 
-That is prototype_mtc's import on the 200 households of the test data (the table is shortened). The first lines are the
-answer: how many models make all of ActivitySim's choices, how many of ActivitySim's models were not compared, how many
-columns (the annotate files' and the preprocessors' that both sides keep) hold the same values, and whether there is
-something to look into. Then comes a line per model, what differs, and what was not compared and why.
+That is prototype_mtc's import on the 200 households of the test data (the table is shortened), whose ActivitySim run is
+kept without its log. The first lines are the answer: how many models make all of ActivitySim's choices, how many of
+ActivitySim's models were not compared, how many columns (of the input files, the annotate files and the preprocessors)
+hold the same values, and whether there is something to look into. Then comes a line per model, what differs, and what was
+not compared and why.
 
 The exit code says whether something is left for you to do:
 
 | exit code | meaning |
 | --- | --- |
-| 0 | nothing: all that was compared is the same, but for rounding and faults of ActivitySim's own that the command recognises. Read "Not compared", as a model named there was not checked |
-| 1 | there is something to look into: a choice, a logsum or a column that differs, a model that your project lacks or that could not run, a step of your own that changes what ActivitySim's models left, or steps in another order |
+| 0 | nothing: all that was compared is the same, but for rounding and faults of ActivitySim's own that the command recognises. Read "Not compared", as what is named there was not checked |
+| 1 | there is something to look into: a choice, a logsum or a column that differs, a choice that others had to make, a model that your project lacks or that could not run, a step of your own that changes what ActivitySim's models left or what a compared model reads, or steps in another order |
 | 2 | the two cannot be compared, and the message says why: such as a run without the tables of every step, or persons or zones that only one side has |
 
 **The same choices prove little for a model with few choices.** A wrong coefficient moves a few choices in a hundred,
 so a model with 41 choices often makes all of them right with a wrong sign in its spec. Look at the `choices` column:
 the report names the models with fewer than 100. Joint tours are the usual ones. Run ActivitySim on more households, all of
-them if need be, before you rely on those.
+them if need be, before you rely on those. In the same way, a wrong column that your project alone has shows only once it
+changes a choice.
 
 `compare-activitysim/differences.csv` has a row for each differing choice: both choices, the probability your project
 gives each, the random number, and how far that number lies from the edge of ActivitySim's choice. A small distance is a
@@ -232,15 +235,16 @@ differ. To see ActivitySim's side of one, run it again with `trace_hh_id:` set t
 | a model differs in many choices | a coefficient, a rule of availability or a term of its spec is not ActivitySim's |
 | only a model's logsums differ, or its choices and logsums both | the mode choice spec it reads, or what the model gives it (`logsum_inputs:`), such as the period |
 | `Differ and read the logsums of ...` | the fault is in the model whose logsums they read: correct that one first |
-| `N of these had a choice in ActivitySim and none here`, or the reverse | who makes the choice: the model's `filter:` |
+| `N persons had this choice to make in ActivitySim, as its log says, and M here`, or `N of these had a choice in ActivitySim and none here`, or the reverse | who makes the choice: the model's `filter:` |
+| `pay or no choice in ActivitySim` | fewer had the choice to make in ActivitySim, whose table holds the same for one who chose to pay and for one who had nothing to choose: look at the `filter:` first |
 | a column differs | its row of an annotate file; the models after it are compared with ActivitySim's values, so it is counted once |
 | `persons.household`, `households.home_zone_id` or another link differs | the input files, or the column of them that your project reads |
-| `To look into, as the project keeps them from being compared` | your project has no step for a model that ActivitySim ran, or a step of its own that changes ActivitySim's columns; the line says which |
+| `To look into, as the project keeps them from being compared` | your project has no step for a model that ActivitySim ran, or a step of its own that changes ActivitySim's columns or what a compared model reads; the line says which |
 | `Run in another order than ActivitySim's` | the order of the steps in the package's `package.yaml`: a model then reads columns before they are worked out, or after a later step changed them |
 | `N of these: ActivitySim ...` | a fault of ActivitySim's own that the command recognises; nothing to correct in your project |
 | `N more by rounding` | nothing: the random number lies within a millionth of the edge between two alternatives |
 | rows made by one side alone | the step makes other tours or trips, so look at the choice that makes them |
-| nearly every choice differs | ActivitySim's run had an `rng_base_seed`: give it with `--base-seed` |
+| nearly every choice differs | ActivitySim's run had an `rng_base_seed`: give it with `--base-seed`. Or it chose with explicit error terms, and its log, which says so, is not there |
 
 ### What it does not compare
 
@@ -249,21 +253,30 @@ The report lists each of these under "Not compared", so that nothing is passed o
 - **Location models with shadow prices.** Run ActivitySim with `use_shadow_pricing: False` to compare them; the other
   models are compared either way.
 - **Destinations sampled among two-zone small zones** (PSRC, SEMCOG, SANDAG). ActivitySim draws a sample of large zones and then
-  a small zone in each, choicegraph draws small zones at once, so the samples hold other zones.
+  a small zone in each, choicegraph draws small zones at once, so the samples hold other zones. Who has a destination to
+  choose is compared.
 - **A model that nobody in the run had to choose in**, and disaggregate accessibilities, which ActivitySim works out on
   made-up households.
-- **A step that only your project has** and that changes nothing of ActivitySim's.
+- **A step that only your project has**, where it changes no column that ActivitySim has, none that such a column is worked
+  out from, and none that a compared model reads.
 - **Files**, such as trip matrices and summaries: only the tables are read.
 - **Choices that a later part of the same step replaces.** School escorting sets the stops and the modes of its tours after
   they were drawn, and ActivitySim's tables keep the last value only. The model's line says how many.
-- **A mode choice with too few choices** to tell how many random numbers ActivitySim drew before it.
+- **A mode choice with too few choices** to tell how many random numbers ActivitySim drew before it. Who chooses is
+  compared.
+- **What only `activitysim.log` says**, if the output folder has no log: how many chose in each model, and whether the run
+  had several processes, explicit error terms, shadow prices or matched modes of children and drivers. The tables hold the
+  same for a person who chose to pay for parking and for one who had nothing to choose, so only the log's number shows that
+  your project left the first one out. The same goes for those who chose not to work from home, no joint tours or no other
+  tours. ActivitySim logs no number for `trip_scheduling_choice`, whose table holds the same for a tour that got no time
+  for its stops and for one without stops.
 - **Columns that only number rows**, and a workplace that ActivitySim's `work_from_home` empties and your project keeps: the
   value from before is compared, and the line says for how many persons.
 
 For these, compare counts over several seeds of whole runs: a gap that stays over every seed is a real difference.
 
 A run made with several processes, without the tables of every step, or with explicit error terms is refused, and the
-message says which setting to change.
+message says which setting to change. ActivitySim's log says the first and the last, so keep it in the output folder.
 
 ### What is left in ActivitySim's examples
 
@@ -286,12 +299,17 @@ in none, as nobody had this choice, and neither were the disaggregate accessibil
 command ends with 0 for each example, and with 1 for the starter because of its logsum.
 
 The faults of ActivitySim 1.6 that the command recognises, each written beside the choices or the column it changes. It
-names one only where ActivitySim's value is the one that the fault gives and your project's is the right one:
+names one only where the run shows it: your project makes ActivitySim's choice once it has the same fault, or ActivitySim's
+value is the one that the fault gives and your project's is the right one:
 
 - `stop_frequency` looks up a household's shopping and maintenance tours by the person's number
   ([issue 429](https://github.com/asiripanich/choicegraph/issues/429)).
-- `trip_mode_choice` gives a driver who escorts a child to school the mode drawn for the child, not the child the
-  driver's.
+- `trip_mode_choice` is to give the children in a car the mode of their driver, and never does. The driver gets the mode
+  drawn for the last child whose trip comes after the driver's in the trips table. Where the driver's trip comes last,
+  everyone keeps their own. The command names this one only if the log says that ActivitySim matched the modes
+  (`FORCE_ESCORTEE_CHAUFFEUR_MODE_MATCH`) and the tables show it.
+- `trip_scheduling` holds a trip back that found no hour to the last trip out when it tries again, but only as long as some
+  tour of the run has a trip out left to place. So another household decides its hour.
 - `joint_tour_frequency`, `non_mandatory_tour_frequency` and the other models that read a person's free hours take the
   hours a tour had before school escorting moved it for busy still.
 - `non_mandatory_tour_scheduling` multiplies a count of tours by an hour in 8 bits, where 8 times 16 is -128. It

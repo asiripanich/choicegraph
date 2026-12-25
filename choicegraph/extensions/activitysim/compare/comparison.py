@@ -17,15 +17,15 @@ import polars as pl
 
 from choicegraph._near import near
 from choicegraph._yaml import read_yaml
-from choicegraph.core.packages.depends import ALL, label
+from choicegraph.core.packages.depends import ALL, label, stored
 from choicegraph.core.project import Project, open as open_project
 from choicegraph.core.steps.steps import ModelStep
 from choicegraph.errors import ChoicegraphError, DataError, SpecError
 
-from .check import WIRING, Alone, Checker, Matched, Steps
+from .check import WIRING, Checker, Matched, Steps, both, few
 from .columns import Columns
 from .found import Comparison
-from .run import AsimRun
+from .run import LOG, AsimRun
 from .tables import Tables
 
 SHOWN_IN_DETAIL = 3  # choosers whose utilities --model prints
@@ -90,31 +90,39 @@ def compare(
         why = "the project numbers the rows in the order of their ids, and ActivitySim's ids are in another"
         found.left_out[why] = [f"{table}.{column}" for table, column in sorted(columns.left_out)]
     found.left_out |= tables.left()
-    if priced and not run.shadow_prices:
+    if priced and run.shadow_prices is False:
         found.left_out["the ActivitySim run used none"] = [f"the shadow prices of {name}" for name in priced]
+    if unsaid := run.unsaid():
+        found.left_out[f"only the run's {LOG} says it, and {run.folder} has none that does"] = unsaid
     if not models:
         found.order = matched.out_of_order()
-        _name_alone(found, tables, matched.alone)
+        _name_alone(found, tables, matched)
         if files := [name for name in run.steps if name in FILES]:
             found.left_out["it writes files, which this command does not read"] = files
     return found
 
 
-def _name_alone(found: Comparison, tables: Tables, steps: list[Alone]) -> None:
-    """The project's steps that the ActivitySim run has none for: those that change what ActivitySim's models chose or read
-    apart from those that only add to it."""
-    last = len(tables.run.steps) - 1
-    for alone in steps:
-        theirs: dict[str, None] = {}
-        for table, column in sorted(alone.writes):
-            columns = {column} if table == "skims" else tables.columns_of(table, last)
-            if columns and (column == ALL or column in columns):
-                theirs[label(table, column)] = None
-        if theirs:
-            why = "the ActivitySim run has no step of this name, and it changes what ActivitySim's models left: "
-            found.lost.setdefault(why + ", ".join(theirs), []).append(alone.step.label)
-        else:
-            found.left_out.setdefault("the ActivitySim run has no step of this name", []).append(alone.step.label)
+def _name_alone(found: Comparison, tables: Tables, matched: Matched) -> None:
+    """The project's steps that the ActivitySim run has none for. They are not run here, so one that changes a column that
+    ActivitySim has, or one that such a column is worked out from or that a compared step reads, is to look into."""
+    if not matched.alone:
+        return
+    entities = tables.decl.entities
+    theirs = {table: tables.columns_of(table, len(tables.run.steps) - 1) for table in entities}
+    derived = {(t, c): stored(tables.decl, {(t, c)}) for t, e in entities.items() for c in e.derived if c in theirs[t]}
+    for alone in matched.alone:
+        changes = [
+            label(table, column)
+            for table, column in sorted(alone.writes)
+            if table == "skims" or (theirs[table] and column in {ALL, *theirs[table]})
+        ]
+        changes += [label(*at) for at, reads in derived.items() if both(alone.writes, reads)]
+        why, readers = "the ActivitySim run has no step of this name", matched.readers(alone.writes)
+        if changes:
+            why += f", and it changes what ActivitySim's models left: {few(changes)}"
+        elif readers:
+            why += f", and it changes what other steps read here: {few(readers)}"
+        (found.lost if changes or readers else found.left_out).setdefault(why, []).append(alone.step.label)
 
 
 def _hold(found: Comparison, checker: Checker, columns: Columns, name: str, steps: Steps, *, shown: bool) -> None:
@@ -138,13 +146,13 @@ def _hold(found: Comparison, checker: Checker, columns: Columns, name: str, step
         found.lost.setdefault(model.untold, []).append(name)
     elif model.limit:
         found.left_out.setdefault(model.limit, []).append(name)
-    elif not (model.choices or model.rows_alone or model.columns):
+    elif not (model.choices or model.rows_alone or model.columns or model.uneven):
         if checker.tables.run.changed(at):
             found.lost.setdefault("the project has none of the columns that it wrote", []).append(name)
         else:
             found.left_out.setdefault("nobody had this choice to make in the run", []).append(name)
         return
-    if model.differs or not (model.untold or model.limit):
+    if model.differs or model.compared:
         found.models.append(model)
 
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable
+from functools import cached_property
 from pathlib import Path
 
 import polars as pl
@@ -22,10 +23,14 @@ import polars as pl
 from choicegraph.errors import DataError
 
 PIPELINE = "pipeline.parquetpipeline"
-SETTINGS = {"multiprocess": "False", "use_explicit_error_terms": "False"}  # what the log has to say
+LOG = "activitysim.log"
 ZONE_LISTS = ("school_destinations",)  # text columns with the zones of several children, 12_8
 _RUNNING = re.compile(r"#run_model running step (\S+)")
 _SETTING = re.compile(r"SETTING (\w+): (.*)")
+# a model's line of how many choose, a location model's for each segment (Running school_location.i1.simulate.university
+# with 265 persons); not those of a sample or of logsums, nor those of the debug level
+_CHOOSERS = re.compile(r"^(?!.* DEBUG ).*Running (\w+)(?:\.i\d+\.simulate\.\S+)? with (\d+) (?!rows)[^\d\n]*$", re.M)
+_MATCHED = "trip modes of school escortees to match their chauffeur"
 
 
 class AsimRun:
@@ -47,23 +52,26 @@ class AsimRun:
         # after each step: table -> the step whose file holds it ("" and null: not there yet)
         self._files = [{t: r[t] for t in tables if r[t]} for r in made.iter_rows(named=True)]
         self._log = self._read_log()
+        self._settings = dict(_SETTING.findall(self._log))
         self._refuse_what_cannot_be_read()
         self._read: dict[tuple[str, str], pl.DataFrame] = {}
         self._zones = self._own_zone_numbers()
 
     # ---------------------------------------------------------------- how the run was made
     def _read_log(self) -> str:
-        log = self.folder / "activitysim.log"
-        return log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+        out = self.pipeline.parent
+        for log in (out / LOG, out / "log" / LOG):  # ActivitySim writes its logs to a folder log/, if there is one
+            if log.is_file():
+                return log.read_text(encoding="utf-8", errors="replace")
+        return ""
 
     def _refuse_what_cannot_be_read(self) -> None:
-        said = dict(_SETTING.findall(self._log))
-        if said.get("multiprocess") == "True" or any(s.startswith("mp_") for s in self.steps):
+        if self._settings.get("multiprocess") == "True" or any(s.startswith("mp_") for s in self.steps):
             raise DataError(
                 f"{self.folder}: several processes shared this ActivitySim run, so its tables are not kept after every "
                 f"step. Run it with multiprocess: False in settings.yaml (or without -m)"
             )
-        if said.get("use_explicit_error_terms") == "True":
+        if self._settings.get("use_explicit_error_terms") == "True":
             raise DataError(
                 f"{self.folder}: this ActivitySim run chose with explicit error terms, whose random numbers this command "
                 f"does not make. Run it with use_explicit_error_terms: False in settings.yaml"
@@ -78,9 +86,45 @@ class AsimRun:
             )
 
     @property
-    def shadow_prices(self) -> bool:
-        """Whether its location models used shadow prices: it checks how well they fit after each iteration."""
-        return "shadow_pricing - check_fit" in self._log
+    def shadow_prices(self) -> bool | None:
+        """Whether its location models used shadow prices: it keeps a table of them, if the configs name one, and logs how
+        well they fit after each iteration. None where neither says."""
+        if "shadow_pricing - check_fit" in self._log or any("shadow_price" in t for held in self._files for t in held):
+            return True
+        return False if _RUNNING.search(self._log) else None
+
+    @property
+    def matched_modes(self) -> bool:
+        """Whether its trip_mode_choice set out to give the escorted children the mode of their driver
+        (FORCE_ESCORTEE_CHAUFFEUR_MODE_MATCH), as its log says."""
+        return _MATCHED in self._log
+
+    @cached_property
+    def _choosers(self) -> dict[str, dict[str, int]]:
+        _, *parts = _RUNNING.split(self._log)  # the text before the first step, then the name and the text of each
+        out: dict[str, dict[str, int]] = {}
+        for step, text in zip(parts[::2], parts[1::2]):
+            counts = out[step] = {}
+            for model, n in _CHOOSERS.findall(text):
+                counts[model] = counts.get(model, 0) + int(n)
+        return out
+
+    def choosers(self, step: str, column: str) -> int | None:
+        """How many had the choice to make that a step writes to this column, as the log says; None where it does not."""
+        counts = {model.replace("_simulate", ""): n for model, n in self._choosers.get(step, {}).items()}
+        return next(iter(counts.values())) if len(counts) == 1 else counts.get(column)
+
+    def unsaid(self) -> list[str]:
+        """What only the log can say of the run, and does not."""
+        escorting = any("escort_bundles" in held for held in self._files)
+        known = {
+            "how many chose in each model": any(self._choosers.values()),
+            "whether several processes shared the run": "multiprocess" in self._settings,
+            "whether it chose with explicit error terms": "use_explicit_error_terms" in self._settings,
+            "whether it used shadow prices": self.shadow_prices is not None,
+            "whether it matched the modes of children and drivers": not escorting or bool(_RUNNING.search(self._log)),
+        }
+        return [what for what, is_known in known.items() if not is_known]
 
     # ---------------------------------------------------------------- tables
     def before(self, step: str) -> int:

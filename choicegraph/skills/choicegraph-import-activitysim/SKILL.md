@@ -107,22 +107,25 @@ one in an early model does not spread to the models after it.
 3. **Compare.** `choicegraph compare activitysim ASIM_OUTPUT OUT`, where `ASIM_OUTPUT` holds
    `pipeline.parquetpipeline/`. It ends with 0 only when nothing is left to look into: what differs, if anything, is
    rounding or a fault of ActivitySim's own that the report names. It ends with 1 when something is left: any other
-   difference, a model that the project lacks or that could not run, a step of its own that changes ActivitySim's
-   columns, or steps in another order. It ends with 2 when the two cannot be compared (the message says why).
+   difference, a choice that others had to make, a model that the project lacks or that could not run, a step of its own
+   that changes ActivitySim's columns or what a compared model reads, or steps in another order. It ends with 2 when the two cannot be compared (the message says why).
    The first lines say how many models were not compared: a 0 says nothing of those (point 7).
 4. **Clear "To look into" and "Run in another order" first**: give the project the step it lacks, move the step, or
-   explain to the user why a step of its own changes ActivitySim's columns.
+   explain to the user why a step of its own changes ActivitySim's columns or what the models read.
 5. **Correct the columns that differ next, then the models in the order of the run.** The models after a wrong
    column are compared with ActivitySim's values of it. For a model, `--model NAME` prints the terms of the utilities of
    the first choices that differ. Hold them against the rows of ActivitySim's spec: a missing term, another
-   coefficient, a rule of availability. A model whose logsums differ has its fault in the mode choice spec it reads
+   coefficient, a rule of availability. Where the report says that another number of persons or tours had the choice to
+   make, look at the model's `filter:` before anything else. A model whose logsums differ has its fault in the mode choice spec it reads
    or in its `logsum_inputs:`. When that is not enough, run ActivitySim again with `trace_hh_id:` set to the
    `household` in `differences.csv` and compare its traced terms one by one. A spec row you wrote by hand is the first
    suspect.
 6. **Leave ActivitySim's own faults.** A line such as `4 of these: ActivitySim counts ...` names one that the command
    recognises. Do not copy it into the project unless the user asks for it. When nothing else differs the exit code is 0.
 7. **Read "Not compared"** at the end of the report, and compare counts for those models alone: location models with
-   shadow prices, destinations sampled among two-zone small zones, a region's own steps. Run both sides whole on
+   shadow prices, destinations sampled among two-zone small zones, a region's own steps. It also says what is not known
+   of a run without its `activitysim.log`: ask the user for the log, as only its numbers show some choosers that the
+   project left out. Run both sides whole on
    the same households, 3 or more seeds each (`rng_base_seed` in ActivitySim's settings.yaml, `--seeds 3` here), and
    compare the shares in the `final_*` tables. ActivitySim's `households_sample_size` takes the first N households and
    `--sample N` a random N, so cut the input files to the same households. Ranges that overlap are chance; a share that

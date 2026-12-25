@@ -40,7 +40,7 @@ def test_a_project_that_chooses_the_same_ends_with_0(tmp_path, capsys):
     said = capsys.readouterr().out
     assert said.startswith(
         f"All 2 models choose what ActivitySim chose, for {N} households.\n"
-        "All 10 columns that both sides work out hold the same values.\n"
+        "All 10 columns that both sides have hold the same values.\n"
     )
     assert "All differences" not in said
     assert pl.read_csv(tmp_path / "out/differences.csv").height == 0
@@ -181,7 +181,9 @@ def test_what_one_side_lacks_and_shadow_prices_are_said(tmp_path):
         "telecommute_frequency": {"persons": persons},
         "workplace_location": {"persons": persons},
     }
-    run = write_run(tmp_path / "run", log="shadow_pricing - check_fit\n", steps=steps)
+    run = write_run(tmp_path / "run", steps=steps)
+    with (run / "activitysim.log").open("a", encoding="utf-8") as log:
+        log.write("\nshadow_pricing - check_fit\n")
     project = make(tmp_path / "p")
     package = project / "packages/travel/package.yaml"
     for name in ("parking_two", "workplace_location"):
@@ -274,7 +276,7 @@ def test_old_hours_and_products_in_8_bits_are_known_faults(tmp_path):
         "non_mandatory_tour_scheduling": {"tours": after.with_columns(chosen=chosen)},
     }
     project = write_project(tmp_path / "p", DAYS, DAY_ENTITIES, DAY_STEPS, DAY_MODELS, project="seed: 1\n")
-    found = compare(save(tmp_path / "run", made, ""), project)
+    found = compare(save(tmp_path / "run", made), project)
     assert not found.failed
     faults = {m.step: m.differ["known_fault"].to_list() for m in found.models}
     assert all(len(f) > 3 and None not in f for f in faults.values())

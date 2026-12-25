@@ -84,7 +84,9 @@ left draws again, up to 100 times, as in ActivitySim's departure mode. In the la
 trip with no hour leaves at the first hour it may (`choose_most_initial`). ActivitySim's
 version 1 rule that a trip back can't leave before the last trip out is kept, with its
 quirk: a tour with no trip out to draw gives its trips back no hour, so they fail every
-try and leave at the tour's end.
+try and leave at the tour's end. In ActivitySim they do so only while some other tour of the
+run still has a trip out to place. Here they always do, so that the hours of a household do
+not depend on the others.
 
 On ActivitySim's own 93,657 trips over 4 seeds, 20 of our draws predict ActivitySim's
 hours within noise: chi-square 14.7 on 16 degrees of freedom out, 15.2 on 18 back, and

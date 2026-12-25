@@ -7,7 +7,8 @@ project's is the right one. A mistake of the user's in the same column or model 
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
@@ -15,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
+from ..departures import AS_ACTIVITYSIM
 from .tables import Tables
 
 if TYPE_CHECKING:
@@ -28,26 +30,46 @@ AT_ONCE = {"shopping": "num_hh_shop_tours", "othmaint": "num_hh_maint_tours"}
 class Fault:
     """says: what ActivitySim does. bound: our bound model, wrong in the same way (None where it cannot be made so): a
     choice that then comes out as ActivitySim's is the fault's. taken: which of the choices are another chooser's own,
-    from all of the model's choices and (key, of), whose choice the project's later step gives to whom. moved_by: the
-    step after which a tour it moved still takes up its old hours: a choice that comes out as ActivitySim's with those
-    hours taken is the fault's."""
+    from all of the model's choices and (key, of), whose choice the project's later step gives to whom. again: what
+    makes the project's steps wrong in the same way, when they run once more in it: a choice that then comes out as
+    ActivitySim's is the fault's."""
 
     says: str
-    moved_by: str = ""
     bound: Callable[[Any, Tables], Any | None] = lambda bound, tables: None
-    taken: Callable[[Choices, pl.DataFrame], np.ndarray] = lambda seen, over: np.zeros(len(seen.ids), dtype=bool)
+    taken: Callable[[Choices, pl.DataFrame, Tables], np.ndarray] = lambda seen, over, tables: np.zeros(
+        len(seen.ids), dtype=bool
+    )
+    again: Callable[[Tables], AbstractContextManager[None]] | None = None
+
+
+@contextmanager
+def _busy_in_both_hours(tables: Tables) -> Iterator[None]:
+    """The tours that school escorting moved take up the hours they had before too."""
+    if (moved := tables.hours_of_both("school_escorting")).height:
+        tables.write("tours", moved)
+    yield
+
+
+@contextmanager
+def _others_decide(tables: Tables) -> Iterator[None]:
+    """The trips back that draw their hour again are held to the last trip out only while any tour has one to place."""
+    before = AS_ACTIVITYSIM.set(True)
+    try:
+        yield
+    finally:
+        AS_ACTIVITYSIM.reset(before)
 
 
 def _household_of_the_persons_number(bound: Any, tables: Tables) -> Any | None:
     """Stop frequency reads the shopping and maintenance tours of the household whose number is the person's
-    (reindex_i(..., df.person_id) in stop_frequency_annotate_tours_preprocessor.csv). A chooser for whom the project's
-    own count is not that of the household keeps it: ActivitySim's fault does not explain its choice."""
+    (reindex_i(..., df.person_id) in stop_frequency_annotate_tours_preprocessor.csv). Where the project's own counts are
+    not those of the households, ActivitySim's fault explains nothing: a choice may be the same by both mistakes."""
     tours, choosers = tables.theirs("tours"), bound.choosers
     if tours is None or not set(AT_ONCE.values()) <= set(choosers.columns):
         return None
     of = tours.select(pl.col("tour_id").alias("tour"), "person_id", "household_id")
     ids = pl.DataFrame({"tour": bound.ids}).join(of, on="tour", how="left", maintain_order="left")
-    counts, right = {}, pl.Series([True] * ids.height)
+    counts = {}
     for tour_type, column in AT_ONCE.items():
         by_household = tours.filter(pl.col("tour_type") == tour_type)["household_id"].value_counts(name="n")
         n = {
@@ -56,19 +78,22 @@ def _household_of_the_persons_number(bound: Any, tables: Tables) -> Any | None:
             ]
             for whose in ("person_id", "household_id")
         }
-        right &= choosers[column].fill_null(0).cast(pl.Float64) == n["household_id"].fill_null(0).cast(pl.Float64)
+        ours, right = choosers[column].fill_null(0), n["household_id"].fill_null(0)
+        if (ours.cast(pl.Float64) != right.cast(pl.Float64)).any():
+            return None
         counts[column] = n["person_id"].fill_null(0).cast(choosers[column].dtype)
-    wrong = choosers.with_columns(pl.when(right).then(n).otherwise(pl.col(c)).alias(c) for c, n in counts.items())
-    return bound.compiled.bind(bound.ctx, wrong, apply_filter=False, unit=bound.unit)
+    return bound.compiled.bind(bound.ctx, choosers.with_columns(**counts), apply_filter=False, unit=bound.unit)
 
 
-def _a_childs_own(seen: Choices, over: pl.DataFrame) -> np.ndarray:
-    """School escort trips of a driver that hold in ActivitySim what was drawn for a child in the car
-    (force_escortee_trip_modes_to_match_chauffeur joins the trips the wrong way round), where the project's step gives
-    the child the driver's."""
+def _a_childs_own(seen: Choices, over: pl.DataFrame, tables: Tables) -> np.ndarray:
+    """School escort trips of a driver that hold in ActivitySim what was drawn for the child in the car whose trip is the
+    last (`_matched_the_wrong_way`), where the project's step gives the child the driver's."""
+    if not _matched_the_wrong_way(tables, tables.at + 1):
+        return np.zeros(len(seen.ids), dtype=bool)
+    last = over.filter(pl.col("key") > pl.col("of")).group_by("of").agg(pl.col("key").max())
     drawn = (
         pl.DataFrame({"key": seen.ids, "option": seen.ours})
-        .join(over, on="key")
+        .join(last, on="key")
         .select(pl.col("of").alias("key"), "option")
     )
     theirs = pl.DataFrame({"key": seen.ids, "option": seen.theirs}).with_row_index("_at")
@@ -100,7 +125,7 @@ def _counts_in_8_bits(bound: Any, tables: Tables) -> Any | None:
 
 OLD_HOURS = Fault(
     "ActivitySim takes the hours a tour had before school escorting moved it for busy still",
-    moved_by="school_escorting",
+    again=_busy_in_both_hours,
 )
 CHOICES = {  # by ActivitySim's step
     "joint_tour_frequency": OLD_HOURS,
@@ -115,17 +140,48 @@ CHOICES = {  # by ActivitySim's step
         "ActivitySim counts the shopping and maintenance tours of the household whose number is the person's",
         bound=_household_of_the_persons_number,
     ),
+    "trip_scheduling": Fault(
+        "ActivitySim lets a trip back that found no hour try others only once no tour has a trip out to place, so "
+        "another household decides it",
+        again=_others_decide,
+    ),
     "trip_mode_choice": Fault(
-        "ActivitySim gives a driver escorting to school the mode drawn for the child, not the child the driver's",
+        "ActivitySim never gives an escorted child the driver's mode: the driver gets the child's, or both keep their own",
         taken=_a_childs_own,
     ),
 }
 
 
+# what the trips of one car share, but for where they start: ActivitySim may have the driver's begin at another school
+CAR = ["household_id", "outbound", "destination", "depart", "escort_participants"]
+
+
+def _escorted(trips: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """The trips of the escorted children, and those of their drivers."""
+    riding = pl.col("escort_participants").fill_null("").cast(pl.String).str.split("_").list
+    trips = trips.filter(pl.col("escort_participants").fill_null("") != "").with_columns(
+        child=riding.contains(pl.col("person_id").cast(pl.Int64).cast(pl.String))
+    )
+    return trips.filter("child"), trips.filter(~pl.col("child"))
+
+
+def _matched_the_wrong_way(tables: Tables, at: int) -> bool:
+    """Whether ActivitySim's trip_mode_choice, the step at this place, matched the modes in a car, as its tables and its
+    log say. force_escortee_trip_modes_to_match_chauffeur joins the trips the wrong way round: a driver gets the mode of
+    the last trip in the car, a child's or the driver's own, and no child gets the driver's."""
+    trips = tables.theirs("trips", at)
+    if trips is None or not tables.run.matched_modes or not {"trip_mode", *CAR} <= set(trips.columns):
+        return False
+    children, drivers = _escorted(trips)
+    last = children.group_by(*CAR, "origin").agg(pl.col("trip_id", "trip_mode").sort_by("trip_id").last())
+    cars = drivers.join(last, on=[*CAR, "origin"], suffix="_child").filter(pl.col("trip_id_child") > pl.col("trip_id"))
+    return cars["trip_mode"].equals(cars["trip_mode_child"])
+
+
 def rows_of(tables: Tables, name: str, at: int) -> pl.DataFrame:
     """ActivitySim's table after the step at this place, with what `COLUMNS` tells the faults by: the first and last
-    school of a tour made to pick several children up, the ends of a trip's half tour out, and the mode of the driver
-    of an escorted child."""
+    school of a tour made to pick several children up, the ends of a trip's half tour out, whether the one who makes it
+    is a university student, and the mode of the driver of an escorted child."""
     theirs = tables.theirs(name, at)
     assert theirs is not None
     bundles = tables.theirs("escort_bundles", at) if name in ("tours", "trips") else None
@@ -147,17 +203,16 @@ def rows_of(tables: Tables, name: str, at: int) -> pl.DataFrame:
         "school": pl.col("destination").filter("outbound").last(),
     }
     theirs = theirs.with_columns(value.over("tour_id").alias(end) for end, value in out.items())
-    if "trip_mode" not in theirs.columns:
+    persons = tables.theirs("persons", at)
+    if persons is not None and "is_university" in persons.columns:
+        students = persons.select("person_id", "is_university")
+        theirs = theirs.join(students, on="person_id", how="left", maintain_order="left")
+    if not _matched_the_wrong_way(tables, at):
         return theirs
-    riding = pl.col("escort_participants").fill_null("").cast(pl.String).str.split("_").list
-    child = riding.contains(pl.col("person_id").cast(pl.Int64).cast(pl.String))
-    # not where it starts: ActivitySim may have the driver's begin at another school
-    car = ["household_id", "outbound", "destination", "depart", "escort_participants"]
-    escorted = theirs.filter(pl.col("escort_participants").fill_null("") != "")
-    drivers = escorted.filter(~child).select(*car, pl.col("trip_mode").alias("drivers_mode")).unique(car)
-    return theirs.join(drivers, on=car, how="left", maintain_order="left").with_columns(
-        pl.when(child).then("drivers_mode").alias("drivers_mode")
-    )
+    children, drivers = _escorted(theirs)
+    modes = drivers.select(*CAR, pl.col("trip_mode").alias("drivers_mode")).unique(CAR)
+    of = children.join(modes, on=CAR).select("trip_id", "drivers_mode")
+    return theirs.join(of, on="trip_id", how="left", maintain_order="left")
 
 
 FROM_SCHOOL = (pl.col("school_escort_direction") == "inbound") & (pl.col("trip_num") == 1)
@@ -188,8 +243,11 @@ COLUMNS = {
         ),
     },
     ("trips", "primary_purpose"): {
-        "ActivitySim gives the trips of an escorted university student the purpose school": (
-            pl.col("escort_participants").is_not_null() & (THERE == "school") & (HERE == "univ")
+        "ActivitySim gives the school escort trips of a university student the purpose school": (
+            pl.col("escort_participants").is_not_null()
+            & pl.col("is_university")
+            & (THERE == "school")
+            & (HERE == "univ")
         ),
     },
     ("trips", "trip_mode"): {A_CHILDS_MODE: HERE.cast(pl.String) == pl.col("drivers_mode")},

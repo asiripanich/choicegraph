@@ -406,8 +406,8 @@ shared:
    school to the other. choicegraph's side is fixed in [PR 438](https://github.com/asiripanich/choicegraph/pull/438):
    on the full region, broken trip chains went from 28,253 to 0, in 393 s instead of 388 s and with the same 15.5 GB
    of own memory. The comparison above was made before the fix and has not been repeated.
-2. **ActivitySim copies escort trip modes the wrong way.** The driver takes the last child's mode
-   and the children keep their own. Walk is 11.79% of trips in ActivitySim and 11.05% in
+2. **ActivitySim copies escort trip modes the wrong way.** The driver takes the mode of the last child
+   whose trip comes after the driver's in the trips table, and the children keep their own. Walk is 11.79% of trips in ActivitySim and 11.05% in
    choicegraph. Leave out escorted trips and no mode share differs by more than 0.024 points.
 3. **ActivitySim leaves tour durations out of date after school escorting** (255,638 tours), and its
    stop frequency step reads them.

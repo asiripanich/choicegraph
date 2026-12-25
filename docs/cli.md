@@ -211,10 +211,11 @@ this folder). `--model` compares that model alone and prints the utilities of th
 
 The differences go to `differences.csv` and `columns.csv` in `compare-activitysim/`, or in the folder of `--out`. The
 command ends with 0 only when nothing is left for you to look into: all that was compared is the same, but for rounding and
-faults of ActivitySim's own, which the report counts and names. It ends with 1 for any other difference, for a model that
-the project lacks or that could not run, for a step of your own that changes what ActivitySim's models left, and for steps
-in another order. It ends with 2 when the two cannot be compared. The first lines say how many models were not compared, and
-the end of the report says why: a 0 says nothing of those.
+faults of ActivitySim's own, which the report counts and names. It ends with 1 for any other difference, for a choice that
+others had to make, for a model that the project lacks or that could not run, for a step of your own that changes what
+ActivitySim's models left or what a compared model reads, and for steps in another order. It ends with 2 when the two cannot
+be compared. The first lines say how many models were not compared, and the end of the report says why, and what is not
+known of a run without its `activitysim.log`: a 0 says nothing of those.
 [Check that it chooses the same](import-activitysim.md#6-check-that-it-chooses-the-same) says how to run ActivitySim for
 it, how to find a difference's cause, and what it does not compare.
 

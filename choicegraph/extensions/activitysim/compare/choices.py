@@ -17,6 +17,7 @@ from choicegraph.core.choices.choice import ChoiceResult
 from choicegraph.core.steps.steps import ModelStep
 from choicegraph.data import positions
 
+from .columns import differing
 from .tables import Tables, column_of, ids_in, whole
 from .watch import Choices
 
@@ -86,7 +87,8 @@ class Theirs:
     ) -> pl.DataFrame | None:
         """(key, said): the choice of each chooser that had one to make in ActivitySim, in words; None where its tables do
         not say. The others hold an empty value there, or the one that `fills` has for the column. made: only the
-        choices that ActivitySim's step after this place made."""
+        choices that ActivitySim's step made: it wrote another value than was there, or a logsum beside the same one (a
+        trip may choose the zone that its half tour goes to, which it held before)."""
         name = model.choosers
         theirs, before = self.tables.theirs(name, after), self.tables.theirs(name, after - 1)
         sequence, link = getattr(model, "sequence", None), step.options.get("link")
@@ -105,14 +107,8 @@ class Theirs:
         has = pl.Series([False] * theirs.height)
         for c in columns:
             has |= ~empty(theirs[c], fills.get(c, fills.get(str(link))))
-        if made and before is not None and set(columns) <= set(before.columns):
-            same = theirs.select(key, *columns).join(
-                before.select(key, *(pl.col(c).cast(theirs[c].dtype, strict=False) for c in columns)),
-                on=[key, *columns],
-                how="semi",
-                nulls_equal=True,
-            )
-            has &= ~theirs[key].is_in(same[key].implode())
+        if made and before is not None:
+            has &= self._wrote(theirs, before, [*columns, *(c for c in theirs.columns if "logsum" in c)])
         raw = theirs.select(
             pl.col(key).cast(pl.Int64).alias("key"),
             pl.concat_str([whole(theirs[c]).cast(pl.String) for c in columns], separator="_", ignore_nulls=True),
@@ -125,10 +121,24 @@ class Theirs:
         named = chosen.select("key", words.alias("said")).unique("key")
         return out.join(named, on="key", how="left", maintain_order="left").select("key", pl.coalesce("said", "raw"))
 
-    def labels(self, model: Any) -> Callable[[np.ndarray], list[str | None]]:
-        """Options in the words of the tables: a name, a zone's number, a tour's hours."""
+    @staticmethod
+    def _wrote(theirs: pl.DataFrame, before: pl.DataFrame, columns: list[str]) -> pl.Series:
+        """The rows in which one of these columns got a value that it did not hold before."""
+        was = theirs.select(pl.first()).join(before, on=theirs.columns[0], how="left", maintain_order="left")
+        wrote = pl.Series([False] * theirs.height)
+        for c in columns:
+            new = pl.Series(differing(theirs[c], was[c])) if c in was.columns else pl.Series([True] * theirs.height)
+            wrote |= new & ~empty(theirs[c])
+        return wrote
+
+    def labels(self, model: Any, by_value: bool = False) -> Callable[[np.ndarray], list[str | None]]:
+        """Options in the words of the tables: a name, a zone's number, a tour's hours. by_value: an option is the value
+        itself, though the model's alternatives have names (the hour of a trip)."""
         sequence = getattr(model, "sequence", None)
-        if getattr(model, "alternatives_from", None) is None:
+        table: dict[int, str]
+        if by_value:
+            table = {}
+        elif getattr(model, "alternatives_from", None) is None:
             table = dict(enumerate(names_of(model)))
         elif sequence is None or not sequence.keep:
             table = {}

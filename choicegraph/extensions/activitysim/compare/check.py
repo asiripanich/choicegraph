@@ -21,13 +21,13 @@ from choicegraph.core.packages.decl import PackageDecl, StepDecl
 from choicegraph.core.packages.depends import ALL, Names, label, stored
 from choicegraph.core.project import Project
 from choicegraph.core.steps.step_context import StepContext
-from choicegraph.core.steps.steps import ModelStep
+from choicegraph.core.steps.steps import ModelStep, ShippedStep
 from choicegraph.timetable import I_EMPTY, I_END, I_MIDDLE, I_START, I_START_END, Timetable
 
 from .choices import Theirs, columns_of, empty
 from .columns import Columns, differing
 from .draws import AHEAD, Draws
-from .found import CHOICE_SCHEMA, ModelFound
+from .found import CHOICE_SCHEMA, ModelFound, Uneven
 from .known import CHOICES, Fault
 from .run import AsimRun
 from .tables import WINDOWS, Tables, column_of
@@ -108,6 +108,17 @@ class Alone:
     writes: Names
 
 
+@dataclass
+class Asked:
+    """Who made one choice in the project's steps, several of which may make it for some choosers each."""
+
+    step: ModelStep
+    model: Any
+    ids: list[np.ndarray] = field(default_factory=list)
+    hidden: list[np.ndarray] = field(default_factory=list)  # those of them whose choice could not be compared
+    differ: list[pl.DataFrame] = field(default_factory=list)  # of the others, the rows that are not ActivitySim's
+
+
 class Matched:
     """The project's steps that do the work of each ActivitySim step, and what each step reads and writes.
 
@@ -166,14 +177,13 @@ class Matched:
                     continue
                 writes, others = self.writes(step), self.writes(other)
                 for does, what in (
-                    (f"reads what {name} writes", _both(writes, self._reads(other))),
-                    (f"writes what {name} reads", _both(others, self._reads(step))),
-                    (f"writes what {name} writes too", _both(others, writes)),
+                    (f"reads what {name} writes", both(writes, self._reads(other))),
+                    (f"writes what {name} reads", both(others, self._reads(step))),
+                    (f"writes what {name} writes too", both(others, writes)),
                 ):
                     if what:
-                        cells = ", ".join(what[:3]) + (f" and {len(what) - 3} more" if len(what) > 3 else "")
                         out[later, name] = (
-                            f"{later} runs before {name} here and after it in ActivitySim, and {does}: {cells}"
+                            f"{later} runs before {name} here and after it in ActivitySim, and {does}: {few(what)}"
                         )
                         break
         return list(out.values())
@@ -182,8 +192,29 @@ class Matched:
         """What a step reads, a derived column followed to what it is worked out from."""
         return stored(self.project.declarations, self._touched[self._place[id(step)]].reads)
 
+    def readers(self, writes: Names) -> list[str]:
+        """ActivitySim's steps whose work here reads any of this. A step that the extension ships and that takes a whole
+        table knows only the columns that the project declares."""
+        decl = self.project.declarations
+        known = {
+            (table, column)
+            for table, column in writes
+            if column == ALL or column in decl.entities[table].attrs or decl.link(table, column) is not None
+        }
 
-def _both(writes: Names, others: Names) -> list[str]:
+        def meets(step: StepDecl) -> bool:
+            reads = self._reads(step)
+            whole = known if isinstance(step, ShippedStep) else writes
+            return bool(both(writes, {r for r in reads if r[1] != ALL}) or both(whole, reads))
+
+        return [name for name, steps in self.steps.items() if any(meets(step) for _, step in steps)]
+
+
+def few(names: list[str]) -> str:
+    return ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+
+
+def both(writes: Names, others: Names) -> list[str]:
     """What is in both, as text; a step that adds rows to a table touches every column of it."""
     tables = {table for table, column in others}
     rows = {table for table, column in others if column == ALL}
@@ -215,21 +246,23 @@ class Checker:
                 chains = project._held.chains
         project._held.chains = chains  # the next step's rounds go on from ActivitySim's last choices
         fault = CHOICES.get(name)
-        if fault is not None and fault.moved_by and found.faults:
-            found.differ = self._with_both_hours(fault, found, steps)
+        if fault is not None and fault.again is not None and found.faults:
+            found.differ = self._once_more(fault, found, steps)
         return found
 
-    def _with_both_hours(self, fault: Fault, found: ModelFound, steps: Steps) -> pl.DataFrame:
-        """The differences, those marked that go when a tour that a step moved takes up its old hours too."""
-        moved = self.tables.hours_of_both(fault.moved_by)
-        if not moved.height:
-            return found.differ
+    def _once_more(self, fault: Fault, found: ModelFound, steps: Steps) -> pl.DataFrame:
+        """The differences, those marked that go when the steps run again with ActivitySim's fault in them. When they all
+        do, what else the steps wrote is compared too, which followed from those choices."""
+        assert fault.again is not None
         project, streams, explain, again = self.project, self.project.streams, self.explain, ModelFound(found.step, [])
         self.explain = 0
         with project._scratch():
             try:
-                self.tables.write("tours", moved)
-                self._run(again, steps)
+                with fault.again(self.tables):
+                    chosen = self._run(again, steps)
+                if found.apart and not chosen.follows:
+                    found.apart, found.rows_alone = False, {}
+                    self.written.hold(found, steps, chosen)
             finally:
                 project.streams, self.explain = streams, explain
         gone = ~pl.col("rounding") & ~pl.col("id").is_in(again.differ["id"].implode())
@@ -247,7 +280,7 @@ class Checker:
             draws = Draws(self.base_seed, found.step, lambda stream: table, id_of)
         project.streams = draws
         chosen = Chosen(special.fills)
-        asked: dict[tuple, tuple[ModelStep, Any, list[np.ndarray]]] = {}  # the columns of a choice -> who made it here
+        asked: dict[tuple, Asked] = {}  # the columns of a choice -> who made it here
         windows = self._set_windows(steps)
         for n, (pkg, step) in enumerate(steps):
             if not isinstance(step, ModelStep):
@@ -279,7 +312,9 @@ class Checker:
             if waits_of and (count := watch.shows) is not None and watch.choices() is not None:
                 self._waits[waits_of] = count
             columns = {(model.choosers, c) for c in columns_of(step, model)}
-            who = [*(ids for ids, _ in watch.logsums), np.empty(0, np.int64) if result is None else result.keys]
+            who = asked.setdefault((model.choosers, *sorted(columns)), Asked(step, model))
+            ids = [*(ids for ids, _ in watch.logsums), np.empty(0, np.int64) if result is None else result.keys]
+            who.ids += ids
             seen = watch.choices()
             if seen is None and result is not None:
                 seen = self.theirs.of_result(step, model, result, special.stay, after)
@@ -289,14 +324,16 @@ class Checker:
                     f"compare more households"
                 )
                 chosen.follows |= bool(watch.limit)
+                who.hidden += ids
             elif seen is not None:
-                who.append(seen.ids)
+                who.ids.append(seen.ids)
                 found.gain += watch.gain
                 over = self._taken_over(step, model, steps[n + 1 :])
-                part, compared = self._differences(found.step, step, model, seen, over, after)
+                by_value = result is not None and result.labels is None and watch.choices() is None
+                part, compared = self._differences(found.step, step, model, seen, over, after, by_value)
                 found.choices += compared
                 found.replaced += len(seen.ids) - compared
-                found.differ = pl.concat([found.differ, part])
+                who.differ.append(part)
                 chosen.follows |= part.height > 0 and not watch.took_theirs
                 # those that hold ActivitySim's choice agree by themselves
                 told = part["id"] if watch.took_theirs else pl.Series(seen.ids)
@@ -306,17 +343,13 @@ class Checker:
                 found.untold = f"ActivitySim's tables have no column of the name that its choice has here ({written})"
             else:
                 chosen.unseen |= {w for w in self.written.by(step) if w[1] != ALL}
-            _, _, so_far = asked.setdefault((model.choosers, *sorted(columns)), (step, model, []))
-            so_far += who
             if not watch.limit:
                 self._hold_logsums(found, model, watch, after)
-        for step, model, those in asked.values():
-            missed = self._missed(step, model, np.concatenate(those), special, after)
-            found.choices += missed.height
-            found.differ = pl.concat([found.differ, missed])
-            for column in columns_of(step, model):
-                at = (model.choosers, column)
-                chosen.told[at] = pl.concat([missed["id"], chosen.told.get(at, missed["id"].clear())])
+        for who in asked.values():
+            alone = self._choosers_alone(found, who, special, after)
+            for column in columns_of(who.step, who.model):
+                at = (who.model.choosers, column)
+                chosen.told[at] = pl.concat([alone["id"], chosen.told.get(at, alone["id"].clear())])
         if windows and not chosen.follows:
             self._hold_windows(found, windows, after)
         return chosen
@@ -382,15 +415,25 @@ class Checker:
             self.written.columns.add(found.step, "persons", "hours taken", pl.DataFrame({"person_id": ids, **text}))
 
     def _differences(
-        self, name: str, step: ModelStep, model: Any, seen: Choices, over: pl.DataFrame, after: int
+        self,
+        name: str,
+        step: ModelStep,
+        model: Any,
+        seen: Choices,
+        over: pl.DataFrame,
+        after: int,
+        by_value: bool,
     ) -> tuple[pl.DataFrame, int]:
         """The rows of the choices that are not ActivitySim's, and how many were compared: all but those that a later step
-        replaces, unless ActivitySim's table keeps what was drawn."""
+        replaces, unless ActivitySim's table keeps what was drawn. by_value: an option is the value of the column, such as
+        an hour, not the place of an alternative."""
         fault, special = CHOICES.get(name), SPECIAL.get(name, Special())
         replaced = np.zeros(len(seen.ids), dtype=bool) if special.keeps_drawn else np.isin(seen.ids, over["key"])
         at = np.flatnonzero((seen.ours != seen.theirs) & ~replaced)
-        ids, words = seen.ids[at], self.theirs.labels(model)
-        known = np.zeros(len(at), dtype=bool) if fault is None else (seen.known | fault.taken(seen, over))[at]
+        ids, words = seen.ids[at], self.theirs.labels(model, by_value)
+        known = np.zeros(len(at), dtype=bool)
+        if fault is not None and len(at):
+            known = (seen.known | fault.taken(seen, over, self.tables))[at]
         differ = pl.DataFrame(
             {
                 "table": [model.choosers] * len(at),
@@ -412,6 +455,36 @@ class Checker:
             told = differ.select(pl.col("id").alias("key")).join(said, on="key", how="left", maintain_order="left")
             differ = differ.with_columns(pl.coalesce("activitysim", told["said"]).alias("activitysim"))
         return differ, len(seen.ids) - int(replaced.sum())
+
+    def _choosers_alone(self, found: ModelFound, who: Asked, special: Special, after: int) -> pl.DataFrame:
+        """Note in `found` the differences of one choice, with those who had it to make on one side alone: by the tables,
+        and by the number in ActivitySim's log, as one who chose what its table holds for none (to pay, no tours) looks
+        there like one who had no choice. Returns the rows of those who had it in ActivitySim alone."""
+        step, model = who.step, who.model
+        ids = np.unique(np.concatenate(who.ids))
+        missed = self._missed(step, model, ids, special, after)
+        made = self.theirs.said(step, model, special.fills, after, made=True)
+        differ = [*who.differ, missed]
+        if not who.hidden:
+            found.choices += missed.height
+        elif made is not None:
+            here = np.unique(np.concatenate(who.hidden))
+            here = here[~np.isin(here, made["key"].to_numpy())]
+            only = pl.DataFrame({"id": here, "household": self.tables.household(model.choosers, here, after)})
+            alone = {"table": pl.lit(model.choosers), "choicegraph": pl.lit("a choice"), "rounding": pl.lit(False)}
+            differ.append(only.with_columns(**alone))
+        rows = pl.concat(differ, how="diagonal_relaxed").cast(CHOICE_SCHEMA)  # type: ignore[arg-type]
+        # a model that writes in columns of its own (vehicle_allocation) shows its choosers only by them
+        columns = columns_of(step, model)
+        there = self.tables.run.choosers(found.step, min(columns)) if columns else None
+        if there is not None and there != len(ids):
+            found.uneven.append(Uneven(model.name, model.choosers, there, len(ids)))
+            if there < len(ids) and made is not None:
+                unsure = ~pl.col("id").is_in(made["key"].implode())
+                words = pl.when(unsure).then(pl.format("{} or no choice", "activitysim")).otherwise("activitysim")
+                rows = rows.with_columns(words.alias("activitysim"))
+        found.differ = pl.concat([found.differ, rows.select(*CHOICE_SCHEMA)])
+        return missed
 
     def _missed(self, step: ModelStep, model: Any, asked: np.ndarray, special: Special, after: int) -> pl.DataFrame:
         """The choosers for whom ActivitySim's step made this choice and none of the project's steps did: rows of its
