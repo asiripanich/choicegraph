@@ -90,6 +90,10 @@ BEYOND = "the choices want it on the other side of 0, which keep_sign: or bounds
 # what a number is, besides one that multiplies a term
 SIZE, NEST = "size", "nest"
 LEAST_WEIGHT = 1e-3  # of what it starts from: a weight of a size that falls to this goes to 0
+TOO_LARGE = (
+    "a thousand times where it started, the furthest it goes: start it higher, or hold another weight of its size in "
+    "fixed: if the one that is the unit now adds next to nothing"
+)
 
 
 # ---------------------------------------------------------------- what is fitted
@@ -538,6 +542,7 @@ def fit_lot(
     kinds, why = _kinds(bundles, takes, x)
     sizes = np.array([k == SIZE for k in kinds], bool)
     lo = np.where(sizes, np.maximum(lo, LEAST_WEIGHT * x), lo)
+    hi = np.where(sizes, np.minimum(hi, x / LEAST_WEIGHT), hi)
     data = [open_data(b, np.full(b.coefficients.height, -1), N, budget_gb) for b in bundles.values()]
     equal = sum(d.equal_shares() for d in data)
     start = evaluate(data, x)
@@ -601,6 +606,16 @@ def fit_lot(
                 done = fit(data, done.x, lo, hi, left, sizes, say=say)
                 done.steps += steps
             lot.fitted = done
+            while (
+                done.converged and done.flat
+            ):  # what runs away together, or tells nothing there, goes back to its start
+                for g, those in done.flat.items():
+                    why[g] = f"{TOGETHER}: {_names(groups, those)}" if those else NOTHING
+                left, steps, lot.fitted = free(), done.steps, None
+                if not left.any():
+                    break
+                lot.fitted = done = fit(data, x, lo, hi, left, sizes, say=say)
+                done.steps += steps
         except ScaleOrder as exc:
             why_not = (
                 f"{_names(groups, [exc.parameter])} starts at {x[exc.parameter]:g}, and a nest's scale lies between 0 "
@@ -618,8 +633,13 @@ def fit_lot(
             row.estimate = float(done.x[g])
             row.se = float(done.se[g]) if np.isfinite(done.se[g]) and done.se[g] > 0 else None
             if done.at_limit[g]:
-                gone = kinds[g] == SIZE and row.estimate <= 1.001 * LEAST_WEIGHT * x[g]
-                row.why = "it goes to zero: its column adds nothing to the size" if gone else "at its limit"
+                row.why = "at its limit"
+                if kinds[g] == SIZE and row.estimate <= 1.001 * LEAST_WEIGHT * x[g]:
+                    row.why = "it goes to zero: its column adds nothing to the size"
+                elif kinds[g] == SIZE and row.estimate >= 0.999 * x[g] / LEAST_WEIGHT:
+                    row.why = TOO_LARGE
+                elif row.estimate == 0:
+                    row.why = BEYOND
             if not kinds[g] and row.se:
                 row.t = row.estimate / row.se
         _against_parents(data, done, rows)
@@ -775,9 +795,13 @@ def _warnings(rows: list[Row], done: Fitted) -> list[str]:
     groups = [r.group for r in rows]
     for g in done.beyond:
         rows[g].why = BEYOND
-        out.append(f"{rows[g].name}: {BEYOND}")
-    for g, those in done.flat.items():
-        rows[g].why = f"{TOGETHER} where the fit ended" + (f": {_names(groups, those)}" if those else "")
+    for why in (BEYOND, TOO_LARGE):
+        if those := [g for g, r in enumerate(rows) if r.why == why]:
+            out.append(f"{_names(groups, those)}: {why}")
+    for g, those in done.flat.items():  # of a fit that did not settle
+        rows[g].why = f"{TOGETHER if those else NOTHING} where the fit ended" + (
+            f": {_names(groups, those)}" if those else ""
+        )
         out.append(f"{rows[g].name} has no standard error: {rows[g].why}")
     if done.weak:
         out.append(f"{_names(groups, done.weak)} nearly only move together: their errors are large")

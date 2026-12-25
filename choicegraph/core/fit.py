@@ -64,7 +64,7 @@ DONE = 1e-8  # the log-likelihood a step still promises, in choosers of average 
 # the least unit, one over the error expected of a parameter, a step is damped in: where the choices tell next to nothing
 # of one (a constant of -70 no one is expected to take) its own unit would be too small for any damping to hold the step
 LEAST_UNIT = 1e-3
-SHORT = 3  # steps to a tenth of itself after which a cost is taken to be on its way past its limit of 0
+SHORT = 2  # steps to a tenth of itself, each of little gain, after which a cost is taken to be on its way past its limit of 0
 LOG_STEP = 2.0  # the furthest the log of a weight goes in one step
 NEAR = 1.0  # the same promise, below which the fit is near the top
 LEAST_SCALE = 0.01  # a nest's scale stops here: below it only the best of the nest counts
@@ -608,7 +608,8 @@ class Fitted:
     at_limit: np.ndarray  # also of a scale that ended at that of the nest around its own, whose error it has
     households: int = 0
     cov: np.ndarray = field(default_factory=lambda: np.zeros((0, 0)))  # of the errors, 0 for a parameter without one
-    flat: dict[int, list[int]] = field(default_factory=dict)  # at the solution: which -> those it moves with
+    # at the solution: which -> those it moves with, for ever or as far as the likelihood tells
+    flat: dict[int, list[int]] = field(default_factory=dict)
     weak: list[int] = field(default_factory=list)  # parameters that nearly only move together
     loose: list[int] = field(default_factory=list)  # parameters the solution says next to nothing of: they run away
     beyond: list[int] = field(default_factory=list)  # those the choices want past their limit of 0: it did not settle
@@ -722,7 +723,7 @@ def _bends_down(curvature: np.ndarray, free: np.ndarray) -> bool:
     """Whether the likelihood bends down in every direction of the parameters of `free`."""
     H = curvature[np.ix_(free, free)]
     d = np.diag(H)
-    return bool(d.min() > 0) and bool(np.linalg.eigvalsh(H / np.sqrt(np.outer(d, d)))[0] > FLAT)
+    return bool(d.min() > 0) and bool(np.linalg.eigvalsh(H / np.outer(np.sqrt(d), np.sqrt(d)))[0] > FLAT)
 
 
 def _within(x: np.ndarray, lo: np.ndarray, hi: np.ndarray, pairs: Sequence) -> np.ndarray:
@@ -787,8 +788,24 @@ def fit(
         """Those of `keeps` that a step takes as near their limit of 0 as it may."""
         return keeps[(x[keeps] != 0) & (np.abs(to[keeps]) < 0.1001 * np.abs(x[keeps]))]
 
+    def leave_0(x: np.ndarray, now: Point) -> np.ndarray:
+        """x with the costs that are at 0 a little away from it, where a value of time on the other side of its own 0
+        makes that better: at 0 itself it has no slope, so nothing there says so. x when there is none."""
+        out = x.copy()
+        for v, c in products.items():
+            if c not in keeps or x[c] != 0 or c in left_0:
+                continue
+            slope = look(x + np.eye(1, len(x), v)[0]).gradient[c] - now.gradient[c]  # by their product
+            side = 1.0 if low[c] == 0 else -1.0
+            to = side * np.sign(slope) * max(abs(first[v]), 1.0)
+            if slope and low[v] <= to <= high[v]:
+                out[v], out[c] = to, first[c] / 1000
+        left_0.update(np.flatnonzero(out != x).tolist())
+        return out
+
     x, low, high = log(x), log(low), log(high)
-    now = look(x)
+    first, now = x, look(x)
+    left_0: set[int] = set()  # the costs that `leave_0` took away from 0: once each
     start, damp, converged, steps = now.value, 0.0, False, 0
     average = sum(float(d.weight.sum()) for d in data) / sum(d.n for d in data)
     H, newton = now.information, False
@@ -814,6 +831,10 @@ def fit(
             x, now, H, short[ends] = there, then, then.information, 0
             continue
         if abs(promised) < DONE:  # a promise well below 0 is a step lost in rounding, which damping mends
+            if ((there := leave_0(x, now)) != x).any():
+                x, now = there, look(there, newton, straight)
+                H, damp = now.information, 0.0
+                continue
             converged = True
             break
         while True:
@@ -830,7 +851,8 @@ def fit(
         steps += 1
         say(f"step {steps}: log-likelihood {then.value:,.2f}, up {then.value - now.value:.3g}")
         gave = (then.value - now.value) / average
-        short[held_up(x, there)] += 1
+        if gave < NEAR:  # while the likelihood still climbs fast, a short step says nothing of where the cost ends
+            short[held_up(x, there)] += 1
         short[np.abs(there) > np.abs(x)] = 0
         x, now = there, then
         damp = damp / 10 if damp > 1e-6 else 0.0
@@ -865,8 +887,19 @@ def fit(
         d = np.sqrt(np.diag(H))
         C = H / np.outer(d, d)
         size, vectors = np.linalg.eigh(C)
+
+        def peak(way: np.ndarray, h: float) -> bool:
+            """Whether the likelihood falls on both sides, two errors away along `way`, whose information is h: by about
+            2 when all is well."""
+            step = way * 2 / np.sqrt(max(h, 1e-12) / average)
+            return all((end.value - look(x + s * step).value) / average >= 0.5 for s in (1, -1))
+
         if size[0] < NEARLY_FLAT:
             out.weak = [int(alone[told[i]]) for i in np.argsort(-np.abs(vectors[:, 0])) if abs(vectors[i, 0]) > 0.1]
+            scales = {j for d in data for c, _, p, _ in d.scales() for j in (c, p)}
+            if not scales & set(out.weak) and not peak(T @ (vectors[:, 0] / d), size[0]):
+                out.flat[out.weak[0]] = out.weak[1:]  # they run away together
+                out.weak = []
         half = np.linalg.solve(C, (T.T @ middle @ T) / np.outer(d, d))
         cov = np.linalg.solve(C, half.T) / np.outer(d, d)
         groups = out.households
@@ -877,12 +910,9 @@ def fit(
         support = sum((s.support(out.x) for s in data[1:]), data[0].support(out.x))
         mean = support.spread * stretch**2 / np.maximum(support.reached, 1)
 
-        def peak(j: int, h: float) -> bool:
-            """Whether the likelihood falls on both sides of j, two of its errors away: by about 2 when all is well."""
-            step = np.eye(1, N, j)[0] * 2 / np.sqrt(h / average)
-            return all((end.value - look(x + way).value) / average >= 0.5 for way in (step, -step))
-
-        out.loose = [int(j) for j, h in zip(alone[told], np.diag(H)) if 4 * h < mean[j] and not peak(int(j), h)]
+        out.loose = [
+            int(j) for j, h in zip(alone[told], np.diag(H)) if 4 * h < mean[j] and not peak(np.eye(1, N, j)[0], h)
+        ]
     return out
 
 

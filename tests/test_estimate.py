@@ -202,6 +202,29 @@ def test_a_cost_that_starts_at_0(city):
     assert [r.why for r in lot.rows] == [estimate.NOTHING] * 3
 
 
+def test_coefficients_that_run_away_together_are_not_both_fitted(city):
+    """The column is 10 for all but a few who never take the bike, so the constant falls as fast as its coefficient grows."""
+    spec, tours = city / SPEC, city.parent / "survey/inputs/tours.parquet"
+    text = spec.read_text()
+    assert "  - p.b_bike_dist[alt] * od.dist\n" in text
+    spec.write_text(text.replace("p.b_bike_dist[alt] * od.dist", "p.b_bike_dist[alt] * chooser.size"))
+    df = pl.read_parquet(tours)
+    few = (pl.col("said") != "bike") & ((pl.col("said") != "bike").cum_sum() <= 40)
+    df.with_columns(size=pl.when(few).then(1.0).otherwise(10.0)).write_parquet(tours)
+    lot = fitted(
+        city, "  - {rows: {tour_mode: 'asc[*/bike]'}, name: asc}\n  - {rows: {tour_mode: b_bike_dist}, name: size}\n"
+    )
+    held, told = sorted(lot.rows, key=lambda r: r.estimate is not None)
+    assert lot.converged and held.estimate is None and held.why == f"{estimate.TOGETHER}: {told.name}"
+    assert abs(told.estimate) < 10 and told.se is not None and not lot.warnings
+
+
+def test_a_cost_that_stops_at_0_is_told(city):
+    (city / CSV).write_text((city / CSV).read_text().replace("b_cost,,-0.15", "b_cost,,0.1"))
+    lot = fitted(city, "  - {rows: {tour_mode: b_cost}, keep_sign: true}\n")
+    assert lot.converged and lot.rows[0].estimate == 0 and lot.warnings == [f"b_cost: {estimate.BEYOND}"]
+
+
 def test_a_tie_of_cells_that_differ(city):
     """The report says what they were, and that one value fits worse than theirs."""
     (city / CSV).write_text((city / CSV).read_text().replace("b_cost,,-0.15", "b_cost,,-0.35"))

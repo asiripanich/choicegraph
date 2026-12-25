@@ -272,6 +272,31 @@ def test_a_cost_that_keeps_its_sign_does_not_stop_at_0():
     assert found.converged and not found.beyond and found.value == pytest.approx(solve(b, x=TRUTH).value, abs=1e-6)
 
 
+def test_a_cost_that_starts_far_from_its_best_gets_there_within_its_limits():
+    """It is cut to a tenth several times while the likelihood still climbs, which says nothing against its sign."""
+    b = bundle(800, [], household=1)
+    low = np.where(np.arange(FREE) == 6, 0.0, -np.inf)
+    found = solve(b, x=np.array([0, 0, 0, 0, 0, -0.001, 10.0]), lo=low, hi=LIMIT)
+    assert found.converged and not found.beyond and found.value == pytest.approx(solve(b, x=TRUTH).value, abs=1e-6)
+
+
+def test_a_cost_leaves_0_when_a_value_of_time_of_the_other_sign_is_better():
+    """At 0 the value of time has no slope, whichever sign it has; here a step takes the cost there on its way."""
+    rng = np.random.default_rng(2188)
+    n, cost, vot = (
+        float(rng.choice(those)) for those in ([150, 400, 1500], [-0.7, -0.2, -0.05, -0.01], [2, 9, 30, 100])
+    )
+    b = bundle(int(n), [], seed=2188, household=2, b_cost=cost, vot=vot)
+    start = np.array([*rng.normal(0, 1, 5), -(10 ** rng.uniform(-3, 1)), 10 ** rng.uniform(-1, 2.5)])
+    found = solve(b, x=start, hi=LIMIT)
+    assert found.converged and found.x[5] < 0 and found.value == pytest.approx(solve(b, x=TRUTH).value, abs=1e-6)
+
+
+def test_choices_that_are_all_but_certain_stop_with_a_result():
+    """The second derivatives are too small for their products."""
+    assert fit._bends_down(np.diag([1e-170, 1e-160]), np.ones(2, bool))
+
+
 @pytest.mark.parametrize("nests", [NESTS, []], ids=["nested", "plain"])
 def test_choices_that_want_a_cost_above_its_limit_of_0(nests):
     b = bundle(1500, nests, seed=1, household=1, b_cost=0.05, vot=-100.0)

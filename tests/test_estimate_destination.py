@@ -251,6 +251,23 @@ def test_sizes_that_share_a_weight_have_one_unit(tmp_path, monkeypatch):
     assert found.converged and 4 < found.x[8] / found.x[9] < 25
 
 
+def test_a_weight_that_grows_out_of_its_start_is_told(city, capsys):
+    """Those of a high income chose by jobs alone, and homes start as the unit: against them jobs only grow."""
+    models = city / "packages/travel/models"
+    dest, path = models / "tour_destination.yaml", models / "tour_destination.csv"
+    dest.write_text(dest.read_text().replace("log(1 + p.size_jobs", "log(p.size_jobs"))
+    text = path.read_text().replace("size_homes,high,0.0", "size_homes,high,1.0")
+    path.write_text(text.replace("size_jobs,high,1.0", "size_jobs,high,0.00001"))
+    listed = body("tour_destination").removesuffix(PARAMETERS)
+    ask(city, listed + "parameters: [{rows: {tour_destination: 'size_*[high]'}, group: each}]\n")
+    assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
+    rows = pl.read_csv(city / "runs/modes/estimation/estimates.csv").rows_by_key("coefficient", named=True, unique=True)
+    assert rows["size_homes[high]"]["why"] == estimate.UNIT
+    jobs = rows["size_jobs[high]"]
+    assert jobs["why"] == estimate.TOO_LARGE and jobs["value"] == pytest.approx(0.01) and jobs["standard_error"] is None
+    assert "note: size_jobs[high]: a thousand times where it started" in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("start", [1e-8, 0.001, 0.01, 1e4])
 def test_weights_that_start_far_away_come_back(tmp_path, start):
     """A whole step of their logs would go where they count for nothing, or for all, and look like the top there."""
