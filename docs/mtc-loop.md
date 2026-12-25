@@ -278,9 +278,9 @@ runs stopped after one, two, three and four passes):
 
 | passes | workers who changed work zone | students who changed school | households who changed cars | vehicles of another type |
 | --- | --- | --- | --- | --- |
-| 1 to 2 | 538 of 69,795 (0.77%) | 107 of 37,187 (0.29%) | 31 of 50,000 (0.06%) | 7 of 86,975 |
-| 2 to 3 | 165 (0.24%) | 26 (0.07%) | 8 (0.02%) | 4 |
-| 3 to 4 | 38 (0.05%) | 10 (0.03%) | 2 | 0 |
+| 1 to 2 | 531 of 69,795 (0.76%) | 103 of 37,187 (0.28%) | 30 of 50,000 (0.06%) | 9 of 86,976 |
+| 2 to 3 | 157 (0.22%) | 27 (0.07%) | 10 (0.02%) | 4 |
+| 3 to 4 | 37 (0.05%) | 9 (0.02%) | 1 | 0 |
 
 Most people stay where they are, but some people's best option changes with the roads, and fewer do in every pass as the
 roads settle. Choosing them again costs about 7 seconds of a
