@@ -39,6 +39,7 @@ from ..choices.capacity import Solve
 from ..choices.choice import reasons_of
 from ..choices.chunks import chunk_rows, cut, opened
 from ..choices.entity_choice import EntityChoice
+from ..choices.switch import Switches, switches
 from ..choices.weigh import Weighed, weigh
 from ..packages.decl import STREAM_CHUNK_MB, PackageDecl
 from ..packages.extensions import find_kind
@@ -533,6 +534,15 @@ class ModelCall:
         stream = self.project.streams.step(self.spec.name) if draws else None
         keys = choices["key"].implode()
         return Weighed.together(self._each(lambda b: weigh(b, choices, inside, rivals, stream), keys))
+
+    def switches(self, choices: pl.DataFrame, change: dict[str, float] | None = None, turns: bool = False) -> Switches:
+        """These choices of the log (key, option, margin) made again with the run's own random draws and parts of the
+        utility that count for more or less (core.choices.switch)."""
+        if self.entity is not None:
+            raise SpecError(f"{self.spec.name}: a choice among entities cannot be made again")
+        stream = self.project.streams.step(self.spec.name)
+        keys = choices["key"].implode()
+        return Switches.together(self._each(lambda b: switches(b, choices, stream, change, turns), keys))
 
     def with_coefficients(self, changes) -> ModelCall:
         """The same call with other coefficients, with utilities computed again without reading the tables or

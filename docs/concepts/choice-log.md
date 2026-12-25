@@ -117,6 +117,35 @@ household, its persons and their tours, through the links. A filter on an attrib
 
 Above 200,000 choices, the utilities are computed for an even sample of them, and the answer says so.
 
+### What would have changed it
+
+`--what-if` makes the choices again with the random draws they had, and one part of the utility that counts for more or
+less. Whatever differs comes from that part, not from chance:
+
+```{literalinclude} ../mtc_loop_output/explain-what-if-tour.txt
+:language: console
+```
+
+Asked about one option, it says how many would have taken it; about the whole model, how many would have taken another:
+
+```{literalinclude} ../mtc_loop_output/explain-what-if.txt
+:language: console
+```
+
+`--what-if parking=2` makes one change, and says who switches. Repeat it to change several parts at once.
+
+- **"Counts double"** means that the part adds twice as much to the utility. For a cost, a time or a fare multiplied by a
+  coefficient that is the same as twice the cost, time or fare. It is not for a part that bends, such as a logarithm or a
+  distance in steps.
+- **The parts** are the amounts among the [`labels:`](../models/spec.md#labels): a time, a cost, a count. A yes or no, such as
+  owning no car, can't count for more, so it is not listed.
+- **Only this model is made again.** Destinations, tours and road times stay as they were. To see the whole effect, run a
+  [scenario](../scenarios.md).
+- It needs a run with `method: eet` (the default), whose draws belong to a chooser and an option. Choices that
+  the saved tables can't make again are left as they were and counted in a note.
+
+In Python: `project.explain("tour_mode_choice", what_if=True)`, or `what_if={"parking": 2}`.
+
 ### When the chance is not the run's
 
 `explain` reads the tables as the run ended. It checks the probabilities it computes against those the run logged, and
