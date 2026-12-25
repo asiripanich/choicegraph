@@ -561,7 +561,7 @@ def made_here(ws: Workspace) -> dict[str, dict]:
 
 def test_what_the_app_changes_on_a_step_that_the_project_adds_is_a_change_of_its_own(adding):
     ws, project = adding, adding.root / "project.yaml"
-    was, tables = project.read_text(), "travel.write_tables"
+    was, tables = project.read_text(), "travel.third"
     assert "write_tables" not in ws.changes()["counts"] and not made_here(ws)  # that it is there is no change
     ws.edit(tables, None, "set_setting", {"key": "format", "value": "parquet"})
     ws.edit("travel.make_tours", None, "set_setting", {"key": "z", "value": "1"})
@@ -774,11 +774,44 @@ def test_a_move_that_only_changes_the_order_of_steps_is_a_change_and_no_other_st
     assert [c["name"] for c in items_of(ws) if c["here"]] == ["accessibility" if own else "q"]
 
 
+@pytest.mark.parametrize("own", [False, True])
+def test_two_moves_among_three_steps_at_one_place_are_of_the_steps_that_moved(tmp_path, ws, own):
+    if own:
+        ws = Workspace(copy_city(tmp_path / "own"))
+    project, third = ws.root / "project.yaml", "travel.write_tables"
+    was = (
+        project.read_text()
+        + BOTH_AFTER
+        + "  travel.write_tables: {use: activitysim.write_tables, after: make_tours, with: {tables: tables.yaml}}\n"
+    )
+    project.write_text(was)
+    (ws.root / "packages/travel").mkdir(parents=True, exist_ok=True)
+    (ws.root / "packages/travel/tables.yaml").write_text("tours: all\n")
+    order = lambda: [s["label"] for s in ws.steps()["steps"]]  # noqa: E731
+    assert order() == ["make_tours", "write_tables", "tour_mode", "accessibility"]
+    ws.edit(ACCESS, None, "move_step", {"to": 1})
+    ws.edit(MODE, None, "move_step", {"to": 1})
+    now = project.read_text()
+    assert order() == ["make_tours", "tour_mode", "accessibility", "write_tables"]
+    mine = [c for c in items_of(ws) if c["here"]]
+    assert {(*c["steps"], c["name"]) for c in mine} == {(ACCESS, "place in the run"), (MODE, "place in the run")}
+    with pytest.raises(EditError):
+        ws.undo({"step": third, "made_here": True})  # it has not moved
+    assert project.read_text() == now
+    for sid, left in ((ACCESS, ["tour_mode", "write_tables", "accessibility"]),
+                      (MODE, ["accessibility", "write_tables", "tour_mode"])):  # fmt: skip
+        ws.undo({"step": sid, "made_here": True})
+        assert order() == ["make_tours", *left]
+        ws.undo({"bring_back": True})
+    ws.undo({"all": True, "made_here": True})
+    assert project.read_text() == was
+
+
 def test_entries_of_steps_go_back_beside_the_ones_that_have_not_moved():
     then = "steps:\n  a: 1\n  b: 2   # two\n  c: 3\n"
     now = "steps:\n  c: 3\n  b: 2   # mine\n  a: 1\n"
     assert moved(["a", "b", "c"], ["a", "c", "b"]) == {"b"} and moved(["a", "b"], ["b", "x"]) == set()
-    assert moved(list("abcde"), list("acebd")) == {"b", "d"} and moved(list("abcd"), list("dabc")) == {"d"}
+    assert moved(list("abcde"), list("acebd")) == {"b", "d"} and moved(list("abc"), list("cab")) == {"a", "b"}
     out = where_it_stood(then, now, ("steps", "b"))
     assert out == "steps:\n  b: 2   # mine\n  c: 3\n  a: 1\n"
     assert where_it_stood(then, out, ("steps", "a")) == then.replace("two", "mine")

@@ -616,15 +616,12 @@ def where_it_stood(base: str, now: str, path: Path_) -> str:
 
 
 def moved(then: list, now: list) -> set:
-    """What stands in another order now, of what is in both: all but the most that kept their order. Of two that changed
-    places it is the last, where the app writes the entry of a step that it moves."""
+    """What stands in another order now, of what is in both. The app writes the entry of a step that it moves after the
+    others, so those that have not moved come first, in the order they had, and the rest have moved."""
     place = {x: k for k, x in enumerate(then) if x in now}
-    rows: list[list] = [[]]  # for each, the longest row that is still in order and ends with it
-    for x in (x for x in now if x in place):
-        above = max((r for r in rows if not r or place[r[-1]] < place[x]), key=len)
-        rows.append([*above, x])
-    kept = max(rows, key=len)
-    return place.keys() - set(kept)
+    rest = [x for x in now if x in place]
+    kept = next((k for k in range(1, len(rest)) if place[rest[k]] < place[rest[k - 1]]), len(rest))
+    return set(rest[kept:])
 
 
 def _inside(entries: dict[Path_, _Entry], parent: Path_) -> list[Path_]:

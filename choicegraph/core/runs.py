@@ -25,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -112,7 +113,17 @@ def resolve_run(text: str | Path, project: str | Path | None = None) -> Path:
 
 
 def _disk(folder: Path) -> int:
-    return sum(f.stat().st_size for f in folder.rglob("*") if f.is_file() and not f.is_symlink())
+    """The bytes of a run's files. A run that is going may take a file or a folder away while they are counted."""
+    size = 0
+    for top, _, names in os.walk(folder):  # passes over a folder that is gone
+        for name in names:
+            try:
+                said = os.lstat(os.path.join(top, name))
+            except FileNotFoundError:
+                continue
+            if stat.S_ISREG(said.st_mode):
+                size += said.st_size
+    return size
 
 
 def list_runs(root: str | Path) -> list[dict]:
