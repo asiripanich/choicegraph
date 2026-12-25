@@ -70,7 +70,8 @@ def sides(folder: str | Path, filters: dict[str, str]) -> list[Side]:
     if not study_runs.is_study(folder):
         raise SpecError(f"{folder} is not a study")
     meta = study_runs.read(folder)
-    state = _digest([meta.get("started"), {n: meta["runs"][n] for n in study_runs.finished(meta)}, meta.get("wanted")])
+    of = [folder.name, saved_runs.version(), meta.get("started")]  # a study that was copied, or an older choicegraph
+    state = _digest([*of, {n: meta["runs"][n] for n in study_runs.finished(meta)}, meta.get("wanted")])
     file = folder / FOLDER / f"{_digest(sorted(filters.items()))}.parquet"
     if file.is_file() and (head := kept.read_head(file)).get("state") == state:
         return _read(file, head)
@@ -89,7 +90,7 @@ def segments_of(folder: str | Path, meta: dict | None = None) -> list[dict]:
     out: list[dict] = []
     for run in study_runs.finished(meta or study_runs.read(folder)):
         for name, filters in kept.filters_of(study_runs.run_folder(folder, run)).items():
-            known = next((s for s in out if s["name"] == name and kept.same(s["filters"], filters)), None)
+            known = next((s for s in out if s["name"] == name and segments.same(s["filters"], filters)), None)
             if known is None:
                 out.append({"name": name, "filters": filters, "runs": 1})
             else:
@@ -289,7 +290,7 @@ def _needs_saving(folder: Path, meta: dict, filters: dict[str, str]) -> str:
     """What to do so that the study has tables for these filters."""
     try:
         chain = ProjectDecl.load(saved_runs.project_of(folder, meta), flow=meta.get("flow")).chain
-        name = next((n for n, s in segments.read(chain).items() if kept.same(s.filters, filters)), None)
+        name = next((n for n, s in segments.read(chain).items() if segments.same(s.filters, filters)), None)
     except SpecError:  # the project was edited, or is gone
         name = None
     if name is not None:

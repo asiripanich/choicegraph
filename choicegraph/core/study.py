@@ -41,12 +41,12 @@ from .compare import edited_since
 from .dashboard.opened import opened
 from .dashboard.studies import FOLDER as PANELS, segments_of
 from .launch import NotRun, option_pairs
-from .panels.kept import filters_of, same
+from .panels.kept import filters_of
 from .saved import runs, study_runs
 from .saved.results import Results
 from .saved.study_ranges import Found, Grid, beside, changes, numbers, ranges
 from .saved.study_runs import FIRST
-from .settings import scenarios, studies
+from .settings import scenarios, segments, studies
 from .settings.options import STATE_OPTION
 from .settings.project_decl import ProjectDecl
 from .settings.ranges import Value
@@ -234,7 +234,7 @@ def _without_segments(plan: Plan, kept: dict | None) -> list[str]:
     ended = [filters_of(f).values() for f in folders if not Layout(f).world.is_dir()]  # one that keeps its rows has any
     out = []
     for name, segment in plan.segments.items():
-        lack = sum(not any(same(filters, segment.filters) for filters in of) for of in ended)
+        lack = sum(not any(segments.same(filters, segment.filters) for filters in of) for of in ended)
         if lack:
             out.append(
                 f"{lack} of the {len(ended)} drawn runs that are there have no tables for the segment {name}, which was "

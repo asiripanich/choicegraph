@@ -34,7 +34,6 @@ from ..settings import segments as saved_segments
 from ..settings.options import STATE_OPTION
 from ..settings.project_decl import ProjectDecl
 from ..settings.segments import Segment
-from ..tables import expr as cexpr
 from ..tables.summaries import Summary, compute, merged, whole_region
 from ..world.layout import Layout
 from ..world.links import partitioned_entities
@@ -301,7 +300,7 @@ def found(folder: str | Path, filters: Filters) -> Found | None:
     """`under`, of which no table is made yet."""
     path = Layout(folder).outputs / FILE
     head = read_head(path)
-    at = next((i for i, s in enumerate(head["sets"]) if same(s["filters"], filters)), None)
+    at = next((i for i, s in enumerate(head["sets"]) if saved_segments.same(s["filters"], filters)), None)
     if at is None:
         return None
     sets = read_sets(path, head)
@@ -312,17 +311,6 @@ def filters_of(folder: str | Path) -> dict[str, dict[str, str]]:
     """segment -> its filters, of those the run left tables for."""
     path = Layout(folder).outputs / FILE
     return {s["name"]: s["filters"] for s in read_head(path)["sets"] if s["name"]} if path.is_file() else {}
-
-
-def same(a: Filters, b: Filters) -> bool:
-    """Whether two sets of filters say the same, however they are spaced."""
-    return a.keys() == b.keys() and all(a[t] == b[t] or _plain(a[t]) == _plain(b[t]) for t in a)
-
-
-def _plain(text: str) -> str:
-    from ...spec_tree import unparse
-
-    return unparse(cexpr.parse(text))
 
 
 def _from_summaries(folder: str | Path) -> dict[str, Table]:

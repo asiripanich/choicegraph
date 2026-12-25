@@ -8,7 +8,7 @@ A row is an alternative of a model, a bin, or a group of one of the project's su
 value to show (core.saved.results.value_shown: a share where there is one), its change that value less the base's. Runs
 of several seeds are paired seed by seed: the change is the mean of the pairs' changes, and low and high the range it
 lies in 95 times in 100 (core.saved.seeds). Beside a study they are the range of its draws. A change is clear when its
-range leaves out zero.
+range leaves out zero and it is not zero itself.
 
 As in `choicegraph compare`, a row that a run lacks counts 0 where the value is a count, a sum or a share, and has no value
 where it is a mean or a Python summary's. A share of nobody has no value either: a filter may keep nobody.
@@ -80,7 +80,8 @@ class _Numbers:
         """Which of the changes have a range that leaves out zero."""
         if self.low is None or self.high is None:
             return np.zeros(len(self.value), bool)
-        return (self.low > 0) | (self.high < 0)
+        away = (self.low > 0) | (self.high < 0)
+        return away if self.change is None else away & (self.change != 0)  # a study's draws can move what it does not
 
 
 def usable(table: Table | None, narrowed: bool) -> Table | None:

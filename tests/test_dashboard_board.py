@@ -336,9 +336,10 @@ def test_a_study_stands_in_a_column_for_its_project_and_for_each_scenario(city, 
     ]
     a, b = (shares(tours(runs / name), "mode").get("walk", 0) for name in ("base", "short_walks"))
     walk = rows(view, "tour_mode")["walk"]["changes"]
-    # the project's own range is of its value, so what the change moves by is that less the base; the scenario's is of the change
+    # the project's own range is of its value, so what the change moves by is that less the base; the scenario's is of the change.
+    # it is the same as the base, so nothing changed, wherever its draws lie
     assert walk["how_sure"] == pytest.approx(
-        {"change": 0, "low": 0.1 - a, "high": 0.5 - a, "clear": 0.1 > a, "moved_by": "fuel"}
+        {"change": 0, "low": 0.1 - a, "high": 0.5 - a, "clear": False, "moved_by": "fuel"}
     )
     assert walk["how_sure: short"] == pytest.approx(
         {"change": b - a, "low": -0.4, "high": -0.01, "clear": True, "moved_by": "fuel"}
