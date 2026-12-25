@@ -5,6 +5,8 @@ The quick tests make one mistake each in a small project. The slow one makes a l
 prototype_mtc and holds it against ActivitySim 1.6.0's run on the test slice (tests/data/mtc/README.md): each model is
 compared from ActivitySim's tables, so that each mistake shows in its own place."""
 
+import re
+
 import numpy as np
 import polars as pl
 import pytest
@@ -16,6 +18,7 @@ from choicegraph.extensions.activitysim.compare.comparison import compare
 from choicegraph.extensions.activitysim.compare.draws import uniforms
 from choicegraph.extensions.activitysim.compare.found import CHOICE_SCHEMA, ColumnFound, Comparison, ModelFound
 from compared_project import N, drawn, make, save, write_run
+from mtcdata import ASIM_RUN, asim_configs, copy_slice
 from projects import write_project
 
 TRAVEL = "packages/travel/"
@@ -399,3 +402,104 @@ def test_a_choice_whose_probability_no_model_shows_is_told_without_it():
     )
     said = report.lines(found, report.Path("out"))
     assert "first: tour 7, Car_5_Gas in ActivitySim, Van_9_Gas here" in "\n".join(said)
+
+
+# ---------------------------------------------------------------- mistakes in an imported project
+SLICE_HOUSEHOLDS = "../data/households.csv"
+MISTAKES = {  # what is changed in the project -> (file of its package, old, new), and the text of the report that tells it
+    "a filter that drops choosers": (
+        ("models/auto_ownership.yaml", "unit: households\n", "unit: households\nfilter: chooser.hhsize < 5\n"),
+        r"\nauto_ownership_simulate .*first: household \d+, . in ActivitySim, no choice here\n +3 of these had a choice in",
+    ),
+    "a filter that lets nobody choose": (
+        ("models/atwork_subtour_frequency.yaml", "tour_type == 'work'", "tour_type == 'Work'"),
+        r"\natwork_subtour_frequency +124 +124 .*\n +124 of these had .*none here\n +21 tours in ActivitySim alone, 0 here",
+    ),
+    "a wrong sign in a model of six choices": (
+        ("models/joint_tour_composition.csv", ",,,,1.958", ",,,,-1.958"),
+        r"\njoint_tour_composition +6 +1 ",
+    ),
+    "a wrong count where ActivitySim has a fault": (
+        ("models/stop_frequency.yaml", "num_hh_shop_tours: ", "num_hh_shop_tours: 1 + "),
+        r"\nstop_frequency +380 +(?!4 )\d+ ",
+    ),
+    "the time window of the wrong person": (
+        ("models/joint_tour_scheduling.yaml", "timetable: participants", "timetable: person"),
+        r"\n  persons.hours taken \(\d+ of 322, after joint_tour_scheduling\): ",
+    ),
+    "a column that is no longer kept": (
+        ("models/non_mandatory_tour_scheduling.yaml", "  - duration\n", ""),
+        r"\n  tours.duration \(\d+ of 359, after non_mandatory_tour_scheduling\): ",
+    ),
+    "a wrong share of purposes": (
+        ("models/trip_purpose_probs.csv", "PTYPE_FULL,0.278,0.008,0,0.172", "PTYPE_FULL,0.172,0.008,0,0.278"),
+        r"\ntrip_purpose +153 +\d+ ",
+    ),
+    "a column that reads a later choice": (
+        (
+            "entities.yaml",
+            "zone_id.area_type < 2\n",
+            "zone_id.area_type < 2 and where(free_parking_at_work, False, True)\n",
+        ),
+        r"\n  persons.workplace_in_cbd \(\d+ of 322, after free_parking\): ",
+    ),
+    "a wrong home": ((SLICE_HOUSEHOLDS, "\n26300,8,", "\n26300,9,"), r"\n  households.home_zone_id \(1 of 200, "),
+    "a model that is left out": (
+        ("package.yaml", "  - trip_mode_choice\n", ""),
+        r"\n  trip_mode_choice: the project has no step",
+    ),
+    "a step of the user's own": (
+        ("package.yaml", "  - free_parking\n", "  - free_parking\n  - fewer_cars\n"),
+        r"\n  fewer_cars: the ActivitySim run has no step of this name, .*: households.auto_ownership\n",
+    ),
+    "a step in another place": (
+        ("package.yaml", "  - trip_purpose\n  - trip_destination\n", "  - trip_destination\n  - trip_purpose\n"),
+        r"\n  trip_destination runs before trip_purpose here and after it in ActivitySim, and reads what trip_purpose writes",
+    ),
+}
+
+
+@pytest.fixture(scope="module")
+def told(tmp_path_factory) -> tuple[int, str]:
+    """The exit code and the report of the import of prototype_mtc's configs with all these mistakes in it."""
+    from choicegraph.extensions.activitysim.importer.project import import_project
+
+    folder = tmp_path_factory.mktemp("mistakes")
+    import_project([asim_configs("prototype_mtc")], folder / "mtc")
+    data = str(copy_slice(folder / "data"))
+    package = folder / "mtc/packages/activitysim"
+    _change(package, *(change for change, _ in MISTAKES.values() if change[0] != SLICE_HOUSEHOLDS))
+    _change(folder / "mtc", MISTAKES["a wrong home"][0])
+    (package / "own.py").write_text(
+        "import polars as pl\n\ndef fewer_cars(households):\n"
+        "    return households.select('household_id', auto_ownership=pl.lit(0))\n"
+    )
+    (package / "models/fewer_cars.yaml").write_text(
+        "python: own.fewer_cars\nreads: [households]\nwrites: [households.auto_ownership]\n"
+    )
+    found = compare(ASIM_RUN, folder / "mtc", options={"inputs_dir": data, "skims_dir": data})
+    return int(found.unexplained), "\n".join(report.lines(found, folder))
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("mistake", MISTAKES)
+def test_each_mistake_in_an_imported_project_is_told_where_it_was_made(told, mistake):
+    exit_code, said = told
+    assert exit_code == 1 and re.search(MISTAKES[mistake][1], said), said
+
+
+@pytest.mark.slow
+def test_mistakes_show_nowhere_else(told):
+    """The other models choose the same, and so are the other columns."""
+    _, said = told
+    [differ] = [line for line in said.splitlines() if line.startswith("Differ")]
+    assert set(re.findall(r"(\w+) \(", differ)) == {
+        "auto_ownership_simulate",
+        "atwork_subtour_frequency",
+        "joint_tour_composition",
+        "joint_tour_scheduling",
+        "stop_frequency",
+        "trip_purpose",
+    }
+    columns = said.split("Columns that differ:\n")[1].split("\n\n")[0]
+    assert len(re.findall(r"^  \w", columns, re.M)) == 4
