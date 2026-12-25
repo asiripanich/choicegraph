@@ -5,7 +5,7 @@ import json
 import pytest
 
 import choicegraph
-from citydata import assert_same, copy_city
+from citydata import add_step, assert_same, copy_city
 from choicegraph.cli import main
 from choicegraph.core.project import Project
 from choicegraph.core.saved.checkpoints import find
@@ -50,6 +50,39 @@ def test_a_checkpoint_writes_only_the_tables_its_step_changed(tmp_path):
     # the log's partitions are links too: the first step's choices are one file in every later folder
     choices = [p for p in (first / "log" / "choices").rglob("part.parquet")]
     assert all((third / "log" / p.relative_to(first / "log")).stat().st_ino == p.stat().st_ino for p in choices)
+
+
+FARES = """
+
+def fares(step, table):
+    import os
+
+    file = step.outputs / "fares.txt"
+    file.write_text(f"fare table {table}")
+    os.utime(file, (1.7e9, 1.7e9))  # a copy of a file of the project keeps the time of that file
+
+
+def one(step):
+    fares(step, 1)
+
+
+def two(step):
+    fares(step, 2)
+
+
+def two_again(step):
+    fares(step, 2)
+"""
+
+
+def test_an_output_written_again_with_its_size_and_time_is_not_the_checkpoints_before(tmp_path):
+    steps = "".join(f"  - {{python: steps.{s}, reads: [zones], writes: []}}\n" for s in ("one", "two", "two_again"))
+    city = add_step(copy_city(tmp_path / "city"), steps, FARES)
+    choicegraph.open(city, options={"households": 20}).checkpoint_to(tmp_path / "ck").simulate()
+    names = ["002_travel_one", "003_travel_two", "004_travel_two_again"]
+    one, two, again = [tmp_path / "ck" / name / "outputs" / "travel" / "fares.txt" for name in names]
+    assert [f.read_text() for f in (one, two, again)] == ["fare table 1", "fare table 2", "fare table 2"]
+    assert two.stat().st_ino == again.stat().st_ino != one.stat().st_ino  # the same bytes are a link
 
 
 @pytest.mark.parametrize("step", ["make_tours", "tour_mode"])

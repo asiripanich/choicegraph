@@ -67,10 +67,11 @@ class Reuse:
             self.wrote.append(f"{kind}/{name}")
 
     def file(self, path: Path, relative: Path, target: Path) -> None:
-        """Copy a file a step wrote to target, or link the copy of the checkpoint before when it is the same. The file
-        itself is never linked: a step that writes it again would change the checkpoint."""
+        """Copy a file a step wrote to target, or link the copy of the checkpoint before when it holds the same bytes.
+        The file itself is never linked: a step that writes it again would change the checkpoint."""
         old = None if self.folder is None else self.folder / relative
-        if old is not None and old.exists() and filecmp.cmp(old, path):
+        filecmp.clear_cache()  # it knows files by size and time, which those that two steps copy there may share
+        if old is not None and old.exists() and filecmp.cmp(old, path, shallow=False):
             link_file(old, target)
         else:
             shutil.copy2(path, target)
