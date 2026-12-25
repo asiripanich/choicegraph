@@ -56,7 +56,7 @@ from .core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
 from .engine import compile_model
 from .errors import ChoicegraphError, DataError, SpecError
 from .kernels import cache
-from .machine import cores, interrupt, limits
+from .machine import cores, files, interrupt, limits
 from .spec_files import load_spec
 
 CORES_HELP = (
@@ -1046,7 +1046,7 @@ def main(argv: list[str] | None = None) -> int:
         with interrupt.noted():
             return args.fn(args)
     except (ChoicegraphError, FileNotFoundError) as exc:
-        print(f"choicegraph {args.command}: {exc}", file=sys.stderr, flush=True)
+        print(f"choicegraph {args.command}: {exc}{files.too_long(exc)}", file=sys.stderr, flush=True)
         return 2  # refused: nothing was done
     except KeyboardInterrupt:
         print(f"choicegraph {args.command}: interrupted", file=sys.stderr)

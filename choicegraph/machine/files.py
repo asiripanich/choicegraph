@@ -1,4 +1,4 @@
-"""Renaming and deleting files that may be open.
+"""Renaming and deleting files that may be open, and paths that Windows does not take.
 
 Windows refuses to rename, replace or delete a file that a program has open or mapped into memory, and to rename a folder
 that holds one. Elsewhere it is done, and who has the file open goes on with what it was. `insist` makes the two alike as
@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Protocol, TypeVar
 
 T = TypeVar("T")
+_LONGEST = 248  # characters of a folder's path; a file's may have 259
 
 
 class Mapped(Protocol):
@@ -70,3 +71,15 @@ def scratch(prefix: str) -> Iterator[Path]:
         yield folder
     finally:
         discard(folder)
+
+
+def too_long(error: Exception) -> str:
+    """What to add to the message of an error over a file or folder that Windows says is not there, when that is because
+    its path is too long."""
+    path = str(getattr(error, "filename", None) or "")
+    if sys.platform != "win32" or len(path) < _LONGEST:
+        return ""
+    return (
+        f". Its path has {len(path)} characters, and Windows takes about {_LONGEST}: move the project to a shorter path, "
+        "or turn on long paths in Windows (the docs' page Install says how)"
+    )
