@@ -44,8 +44,8 @@ def trip_purpose_and_destination(ctx: StepContext) -> None:
     if wrong := check(opts, ctx.declarations):
         raise SpecError(f"{where}: {wrong[0]}")
     purpose, destination = opts["purpose"], opts["destination"]
-    column = ctx.other_step(purpose)[0].step.options.get("as")
-    if not isinstance(column, str):
+    column, label = ctx.other_step(purpose)[0].step.as_column or (None, None)
+    if column is None or label is not None:
         raise SpecError(f"{where}: the {purpose} step keeps no purpose column (as:)")
     key = ctx.key(TRIPS)
     if "failed" not in ctx.declarations.entities[TRIPS].attrs:

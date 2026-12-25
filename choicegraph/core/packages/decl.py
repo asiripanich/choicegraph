@@ -105,6 +105,16 @@ class StepDecl:
         """What the step goes by in its package."""
         return self.target.split(".")[-1]
 
+    @property
+    def as_column(self) -> tuple[str, str | None] | None:
+        """The column that a model step's as: makes of the choice, and the label of the alternative it says yes to where
+        as: gives one (as: {no_cars: 0}); None without as:."""
+        says = self.options.get("as")
+        if says is None:
+            return None
+        column, label = (says, None) if isinstance(says, str) else next(iter(says.items()))
+        return column, None if label is None else str(label)
+
     def files(self, models: Models) -> list[Path]:
         """The files that make the step what it is, as absolute paths: a change to one makes its results stale."""
         own = Path(self.file) if self.folder and self.file else None  # listed by name: its settings are in its own file

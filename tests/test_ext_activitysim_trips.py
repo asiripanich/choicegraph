@@ -49,6 +49,13 @@ def test_with_names_the_two_steps(tmp_path):
         run(proj)
 
 
+@pytest.mark.parametrize("kept", ["", "    as: {{is_work: work}}\n"], ids=["no column", "a flag"])
+def test_the_purpose_step_has_to_keep_the_purpose_as_a_column(tmp_path, kept):
+    models, use, again = STEPS.replace("    as: purpose\n", kept).partition("  - use:")
+    with pytest.raises(SpecError, match="the purpose step keeps no purpose column"):
+        run(make(tmp_path, steps=use + again + models))  # first, as the stops would miss the purpose too
+
+
 def test_the_world_is_written_once_however_many_tries_there_are(tmp_path, monkeypatch):
     from choicegraph.core.world.store import World
 

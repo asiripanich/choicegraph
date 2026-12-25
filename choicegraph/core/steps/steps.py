@@ -91,16 +91,6 @@ class ModelStep(StepDecl):
     def label(self) -> str:
         return self.spec_key[2] or Path(self.target).stem
 
-    @property
-    def as_column(self) -> tuple[str, str | None] | None:
-        """The column that as: makes of the choice, and the label of the alternative it says yes to where as: gives one
-        (as: {no_cars: 0})."""
-        says = self.options.get("as")
-        if says is None:
-            return None
-        column, label = (says, None) if isinstance(says, str) else next(iter(says.items()))
-        return column, None if label is None else str(label)
-
     def load(self) -> Any:
         """The model of its spec, not compiled."""
         return load_model(*self.spec_key, folders=self.folders)
