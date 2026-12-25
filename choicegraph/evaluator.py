@@ -414,7 +414,7 @@ class Evaluator:
         if sp is None:
             raise SpecError(f"{self.spec.name}: the spec has no shadow_pricing block")
         if sp.segment is None:
-            return np.array([ALL]), np.zeros(self.n, dtype=np.int64)
+            return np.array([ALL][: self.n]), np.zeros(self.n, dtype=np.int64)  # no chooser, no segment
         return self.factor(sp.segment)
 
     def shadow_segments(self) -> np.ndarray:
