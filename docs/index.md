@@ -149,6 +149,7 @@ status
 :caption: Examples
 
 mtc-loop
+bay-area-counts
 examples
 ```
 

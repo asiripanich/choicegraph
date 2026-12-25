@@ -49,6 +49,12 @@ The first run after the update compiles the kernels once more.
   can't explain.
 - `explain --where key=...` with a key that made no choice is an error; it said that 0 choosers chose.
 - `explain --top` lists 3 reasons for and 3 against (it listed 2 in all).
+- `skims:` in project.yaml may list several stores, each laid over the ones before it, so that a small file of matrices adds to a big
+  one that every scenario shares ([skims](docs/skims.md)). A run saved by an earlier version starts again, not from its checkpoint.
+- A class of `aequilibrae.assign` takes trips from the skims with `trips:`, in vehicles, such as trucks or traffic from outside the
+  region. The `volume` of links.parquet now counts vehicles in every class; `volume_to_capacity` still uses `pce:`.
+- `examples/mtc_region/build.py --other-traffic` puts trucks, commercial vehicles, cars from outside the region, ride hail and taxis on
+  the roads, and [a new page](docs/bay-area-counts.md) sets the whole Bay Area beside the traffic counts of 2015.
 
 ### Added
 
