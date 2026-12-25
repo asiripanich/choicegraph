@@ -50,22 +50,28 @@ def _kernel_path(text: str) -> Path:
     return _cache.folder() / "kernels" / f"{_name(text)}.py"
 
 
+def _holds(path: Path, text: str) -> bool:
+    try:
+        return path.read_text(encoding="utf-8") == text
+    except OSError:
+        return False
+
+
 def _write(path: Path, text: str) -> None:
     """Keep `text` at `path`, whole or not at all. The folder is the user's alone, so
     nobody can change the file between the check and the load."""
-    try:
-        if path.read_text(encoding="utf-8") == text:  # only ever run what was written here
-            return
-    except OSError:
-        pass
+    if _holds(path, text):  # only ever run what was written here
+        return
     handle, scratch = tempfile.mkstemp(dir=path.parent, suffix=".tmp")  # new, mode 0600
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as out:
             out.write(text)
         os.replace(scratch, path)
-    except BaseException:
+    except BaseException as error:
         Path(scratch).unlink(missing_ok=True)
-        raise
+        # Windows replaces no file that is open: a process started together with this one wrote the same and loads it
+        if not (isinstance(error, PermissionError) and _holds(path, text)):
+            raise
 
 
 def _load(text: str, function: str) -> Callable:

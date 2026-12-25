@@ -1,4 +1,5 @@
-"""Moving and deleting files that are open (machine.files), and whether a process is going (machine.spawn.alive)."""
+"""Moving, replacing and deleting files that are open (machine.files, the skim stores, the kernel sources), and whether a
+process is going (machine.spawn.alive)."""
 
 import os
 import subprocess
@@ -8,9 +9,12 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from choicegraph import DataError
+from choicegraph.kernels import runtime
 from choicegraph.machine import files
 from choicegraph.machine.spawn import alive
-from choicegraph.skimstore import SkimStore, SkimStoreWriter
+from choicegraph.skimstore import SkimStore, SkimStoreWriter, sync_store
+from choicegraph.twozone import SmallZones, SmallZonesWriter
 
 
 @pytest.fixture
@@ -53,6 +57,115 @@ def test_a_scratch_folder_goes_with_the_store_open_in_it():
             w.add("TIME", "AM", np.ones((2, 2)))
         kept = SkimStore(folder / "skims")
     assert not folder.exists() and kept.names() == {"TIME"}
+
+
+@pytest.fixture
+def held(monkeypatch):
+    """held(path): as on Windows while another program has the file open, it cannot be renamed, replaced or deleted."""
+    names: set[str] = set()
+
+    def refusing(act):
+        def one(*paths, **kwargs):
+            for path in map(os.path.abspath, paths):
+                if path in names and os.path.exists(path):
+                    raise PermissionError(13, "Access is denied", path)
+            return act(*paths, **kwargs)
+
+        return one
+
+    for name in ("rename", "replace", "unlink"):
+        monkeypatch.setattr(os, name, refusing(getattr(os, name)))
+    monkeypatch.setattr(files, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(files, "_WAITS", (0.0,))
+    return lambda path: names.add(os.path.abspath(path))
+
+
+def _times(folder, value):
+    with SkimStoreWriter(folder, [1, 2], overwrite=True) as w:
+        w.add("TIME", "AM", np.full((2, 2), float(value)))
+    return folder
+
+
+REFUSED = "the skim store cannot be written again .*Access is denied"
+
+
+def test_a_store_that_another_program_reads_is_refused_and_stays_whole(tmp_path, held):
+    folder = _times(tmp_path / "skims", 1)
+    held(folder / "skims.bin")
+    with pytest.raises(DataError, match=REFUSED):
+        _times(folder, 2)
+    assert (SkimStore(folder).matrix("TIME", "AM") == 1).all()  # as a block that starts now opens it
+
+
+def test_a_copy_of_a_store_that_another_program_reads_is_refused_and_stays_whole(tmp_path, held):
+    copy = sync_store(_times(tmp_path / "share", 1), tmp_path / "local")
+    _times(tmp_path / "share", 2)
+    held(copy / "skims.bin")
+    with pytest.raises(DataError, match=REFUSED):
+        sync_store(tmp_path / "share", copy)
+    assert (SkimStore(copy).matrix("TIME", "AM") == 1).all()
+    assert not list(copy.glob("*.partial"))
+
+
+def _walks(folder, value):
+    with SmallZonesWriter(folder, [1, 2], [10, 20], overwrite=True) as w:
+        w.add_pairs([1, 2], [2, 1], {"WALK": [value, value]})
+    return folder
+
+
+def test_small_zones_that_another_program_reads_are_refused_and_stay_whole(tmp_path, held):
+    folder = _walks(tmp_path / "small", 1.0)
+    held(folder / "WALK__ALL.npy")
+    with pytest.raises(DataError, match=REFUSED):
+        _walks(folder, 2.0)
+    assert SmallZones.open(folder).pairs["WALK"].values.tolist() == [1, 1]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows refuses to write small zones again while they are open")
+def test_small_zones_written_again_leave_a_reader_the_ones_it_has(tmp_path):
+    before = SmallZones.open(_walks(tmp_path / "small", 1.0))
+    after = SmallZones.open(_walks(tmp_path / "small", 2.0))
+    assert before.pairs["WALK"].values.tolist() == [1, 1] and after.pairs["WALK"].values.tolist() == [2, 2]
+
+
+def test_a_store_that_another_process_has_mapped(tmp_path):
+    """What the tests above act out, with a real process: Windows refuses, and elsewhere the reader keeps the old skims."""
+    folder = _times(tmp_path / "skims", 1)
+    maps = (
+        "import mmap, sys\n"
+        "with open(sys.argv[1], 'rb') as f: held = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)\n"
+        "print('open', flush=True)\n"
+        "input()"
+    )
+    args = [sys.executable, "-c", maps, str(folder / "skims.bin")]
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as reader:
+        assert reader.stdout is not None and reader.stdout.readline().strip() == b"open"
+        if sys.platform == "win32":
+            with pytest.raises(DataError, match="the skim store cannot be written again"):
+                _times(folder, 2)
+        else:
+            _times(folder, 2)
+        expected = 1 if sys.platform == "win32" else 2
+        assert (SkimStore(folder).matrix("TIME", "AM") == expected).all()
+        reader.communicate(b"\n")
+
+
+def test_a_kernel_source_that_another_process_loads_is_left_when_it_is_the_same(tmp_path, held, monkeypatch):
+    """Two scenarios started together on a cold cache both write the source, and the first loads it as the second does."""
+    path, holds = tmp_path / "k.py", runtime._holds
+
+    def and_then_the_other_writes_it(*args):
+        found = holds(*args)
+        if not path.exists():
+            path.write_text("a = 1\n", encoding="utf-8")
+            held(path)
+        return found
+
+    monkeypatch.setattr(runtime, "_holds", and_then_the_other_writes_it)
+    runtime._write(path, "a = 1\n")
+    with pytest.raises(PermissionError):
+        runtime._write(path, "a = 2\n")
+    assert [p.name for p in tmp_path.iterdir()] == ["k.py"] and path.read_text(encoding="utf-8") == "a = 1\n"
 
 
 def test_a_path_too_long_for_windows_is_said_to_be(tmp_path, monkeypatch):

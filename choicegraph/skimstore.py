@@ -47,7 +47,7 @@ import os
 import shutil
 import tempfile
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -410,18 +410,29 @@ def sync_store(src: str | Path, dst: str | Path) -> Path:
     with writing(dst):
         if there():  # another process copied it meanwhile
             return dst
-        (dst / "manifest.json").unlink(missing_ok=True)
         m = json.loads(want)
         # every file, whatever its size says: a store made again from new values has files as big as the old ones
-        for f in m.get("files") or ["zones.npy", m["data"]["file"]]:  # a small zones folder lists its files
+        names = m.get("files") or ["zones.npy", m["data"]["file"]]  # a small zones folder lists its files
+        let_go(dst, names)
+        (dst / "manifest.json").unlink(missing_ok=True)
+        for f in names:
             tmp = dst / f"{f}.partial"
             shutil.copyfile(src / f, tmp)
-            _unlocked(dst, partial(os.replace, tmp, dst / f))  # a copy cut short is never taken for the file
+            unlocked(dst, partial(os.replace, tmp, dst / f))  # a copy cut short is never taken for the file
         (dst / "manifest.json").write_bytes(want)
     return dst
 
 
-def _unlocked(folder: Path, act: Callable[[], None]) -> None:
+def let_go(folder: Path, names: Iterable[str]) -> None:
+    """Stop when another program reads one of these files of the store in `folder`, so that Windows would refuse to
+    replace it. It is asked before the manifest is deleted, which makes the store one no more: the refused store stays
+    whole. To give a file its own name changes nothing, and Windows refuses it as it does any other name."""
+    for file in (folder / name for name in names):
+        if file.exists():
+            unlocked(folder, partial(os.rename, file, file))
+
+
+def unlocked(folder: Path, act: Callable[[], None]) -> None:
     """`act()`, which takes the place of a file of the store in `folder`."""
     try:
         insist(act, folder)
@@ -475,9 +486,9 @@ class SkimStoreWriter:
         if (self.folder / "manifest.json").exists() and not overwrite:
             raise FileExistsError(f"{self.folder} already holds a skim store (pass overwrite=True)")
         self.folder.mkdir(parents=True, exist_ok=True)
-        (self.folder / "manifest.json").unlink(missing_ok=True)
-        for stale in ("skims.bin", "skims.bin.partial"):
-            _unlocked(self.folder, partial((self.folder / stale).unlink, missing_ok=True))
+        let_go(self.folder, ["skims.bin"])
+        for stale in ("manifest.json", "skims.bin", "skims.bin.partial"):  # the manifest first: it vouches for the rest
+            unlocked(self.folder, partial((self.folder / stale).unlink, missing_ok=True))
         shutil.rmtree(self.folder / ".scratch", ignore_errors=True)
         shutil.rmtree(self.folder / "transposed", ignore_errors=True)
         self.scratch = self.folder / ".scratch"

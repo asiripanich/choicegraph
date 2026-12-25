@@ -75,6 +75,9 @@ Import a folder again to get the changes below: a project that an earlier versio
 - Every text file is read and written as UTF-8, whatever the machine's own encoding, and what a run prints is UTF-8 in each of its processes.
 - A project on another drive than its parent, or than the current folder, works. Messages and run.json write a path within a project with `/`.
 - `status` and a resume take a file for unchanged when only its line ends differ, as git changes them on Windows.
+- Skims that a run still reads can't be made again on Windows: choicegraph stops with a message before it changes them, so the run can go
+  on. On every system, small zones made again leave the old ones to a run that reads them; before, its skims changed under it.
+- Two runs started together with kernels that were never compiled no longer stop each other on Windows.
 
 ## 0.1.1 (2026-12-25)
 
