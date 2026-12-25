@@ -1,0 +1,432 @@
+"""What stands beside what on the Compare screen: core.dashboard.board, and the rows of a panel (core.dashboard.rows)."""
+
+import json
+import math
+import shutil
+import threading
+from pathlib import Path
+from types import SimpleNamespace
+
+import polars as pl
+import pytest
+
+import choicegraph.core.dashboard as dashboard
+from choicegraph.core.dashboard import board as boards
+from choicegraph.core.dashboard.board import Board
+from choicegraph.core.dashboard.index import Table
+from choicegraph.core.dashboard.panels import Panel
+from choicegraph.core.dashboard.rows import MOST, Column, Shown, keys_for, made
+from choicegraph.core.tables.summaries import Summary
+from choicegraph.errors import SpecError
+from dashboard_city import Side, edit_meta, make, seeds_of, set_modes, shares, study_of, tables_of, tours
+
+LOW = {"households": "income < 60000"}
+
+
+@pytest.fixture(scope="module")
+def two_runs(tmp_path_factory):
+    return make(tmp_path_factory.mktemp("board") / "city")
+
+
+@pytest.fixture()
+def city(two_runs, tmp_path):
+    return shutil.copytree(two_runs, tmp_path / "city")
+
+
+def panel(view: dict, name: str) -> dict:
+    return next(p for p in view["panels"] + view["heads"] if p["name"] == name)
+
+
+def rows(view: dict, name: str, part: str = "alternatives") -> dict[str, dict]:
+    return {a["label"]: a for a in panel(view, name)[part]}
+
+
+# --------------------------------------------------------------------------- the numbers
+def test_the_shares_and_changes_are_those_that_polars_counts(two_runs):
+    """Every mode and every nest, of the tours of households under $60,000."""
+    view = Board(two_runs).view("base", ["short_walks"], LOW)
+    low = [tours(two_runs / "runs" / name).filter(pl.col("income") < 60000) for name in ("base", "short_walks")]
+    was, now = (shares(df, "mode") for df in low)
+    assert was != now and "walk" in was
+    found = rows(view, "tour_mode")
+    assert set(found) == set(was) | set(now)
+    for mode, row in found.items():
+        assert row["values"] == pytest.approx({"": was.get(mode, 0), "short_walks": now.get(mode, 0)})
+        assert row["changes"]["short_walks"]["change"] == pytest.approx(now.get(mode, 0) - was.get(mode, 0))
+        assert row["changes"]["short_walks"]["low"] is None and not row["changes"]["short_walks"]["clear"]
+    nests = {"auto": ("drive_alone", "shared_ride"), "pt": ("train", "bus", "ferry"), "walk": ("walk",)}
+    for nest, modes in nests.items():
+        change = rows(view, "tour_mode", "groups")[nest]["changes"]["short_walks"]["change"]
+        assert change == pytest.approx(sum(now.get(m, 0) - was.get(m, 0) for m in modes))
+        assert all(found[m]["group"] == nest for m in modes if m in found)
+    assert panel(view, "tour_mode")["rows"] == low[0].height and panel(view, "tour_mode")["few"]
+    json.dumps(view, allow_nan=False)
+
+
+def test_the_levels_say_how_many_rows_are_kept_in_the_base_and_in_each_run(two_runs):
+    filters = {"tours": "mode == 'walk'", "persons": "age > 30"}
+    view = Board(two_runs).view("base", ["short_walks"], filters)
+    each = [
+        tours(two_runs / "runs" / name).filter(pl.col("mode") == "walk", pl.col("age") > 30).height
+        for name in ("base", "short_walks")
+    ]
+    level = {v["table"]: v for v in view["levels"]}
+    assert each[0] != each[1] and level["tours"]["kept"] == each[0]
+    assert level["tours"]["values"] == {"": each[0], "short_walks": each[1]}
+    assert level["tours"]["changes"]["short_walks"]["change"] == each[1] - each[0]
+    assert level["tours"]["filter"] == "mode == 'walk'" and level["tours"]["narrowed_by"] == ["persons"]
+    assert level["households"]["kept"] == level["households"]["rows"] == 80 and not level["households"]["narrowed_by"]
+
+
+def test_heads_are_figures_and_not_the_rows_of_a_level(two_runs):
+    view = Board(two_runs).view("base", ["short_walks"], {"persons": "age > 30"})
+    assert [p["name"] for p in view["heads"]] == ["tours_each", "oldest"]  # tour_count and people stand in the levels
+    assert not {"tour_count", "people"} & {p["name"] for p in view["panels"]}
+    of = tours(two_runs / "runs" / "base").filter(pl.col("age") > 30).height
+    old = pl.read_parquet(two_runs / "runs" / "base" / "state" / "world" / "entity" / "persons.parquet")
+    each = panel(view, "tours_each")
+    assert each["alternatives"][0]["values"][""] == pytest.approx(of / old.filter(pl.col("age") > 30).height)
+    assert each["narrowed"] and each["not_narrowed_by"] == []
+    # one that reads a table itself is everyone's, and says so
+    assert not panel(view, "oldest")["narrowed"] and panel(view, "oldest")["not_narrowed_by"] == ["persons"]
+    # nor does a filter on persons reach the households
+    assert panel(view, "cars")["not_narrowed_by"] == ["persons"]
+
+
+def test_a_filter_that_keeps_nobody_has_no_shares_and_no_changes(two_runs):
+    view = Board(two_runs).view("base", ["short_walks"], {"households": "income < 0"})
+    json.dumps(view, allow_nan=False)
+    for name in ("tour_mode", "household_income"):
+        assert all(x is None for a in panel(view, name)["alternatives"] for x in a["values"].values())
+        assert panel(view, name)["biggest"] == {} and panel(view, name)["rows"] == 0
+    assert panel(view, "tours_each")["alternatives"][0]["values"] == {"": None, "short_walks": None}  # NaN
+    assert view["levels"][0]["kept"] == 0
+
+
+def test_no_run_beside_the_base(two_runs):
+    view = Board(two_runs).view("base", [])
+    assert view["columns"] == [] and view["command"] is None and view["segment"] is None
+    assert rows(view, "tour_mode")["walk"]["changes"] == {}
+    was = shares(tours(two_runs / "runs" / "base"), "mode")
+    assert rows(view, "tour_mode")["walk"]["values"] == pytest.approx({"": was["walk"]})
+
+
+# --------------------------------------------------------------------------- which runs
+def test_a_run_that_is_not_there_says_why_and_the_others_are_shown(city):
+    view = Board(city).view("base", ["nope", "short_walks", "base", "../base"])
+    assert [c["name"] for c in view["columns"]] == ["short_walks"]
+    assert view["cannot"]["nope"] == "there is no saved run 'nope'" and "../base" in view["cannot"]
+    with pytest.raises(SpecError, match="no saved run 'nope'"):
+        Board(city).view("nope", ["base"])
+
+
+def test_other_people_are_refused_or_shown_with_a_warning_that_stays(city):
+    edit_meta(city / "runs" / "short_walks", sample_rates={"households": 0.2})
+    board = Board(city)
+    why = "base ran all households and short_walks 20% of households, so the change between them is mostly the sample's"
+    view = board.view("base", ["short_walks"])
+    assert view["refused"] == {"short_walks": why} and view["columns"] == [] and view["warned"] == {}
+    view = board.view("base", ["short_walks"], {}, anyway=["short_walks"])
+    assert view["refused"] == {} and view["warned"]["short_walks"].startswith(why)
+    assert view["command"] == "choicegraph compare short_walks --base base --anyway"
+    assert view["columns"][0]["about"] == "20% of households, seed 42"
+
+
+def test_households_that_any_run_skipped_are_left_out_of_all(city):
+    runs = city / "runs"
+    shutil.copytree(runs / "short_walks", runs / "third")
+    ids = tours(runs / "base").filter(pl.col("mode") == "walk")["household"].unique().sort().to_list()[:2]
+    for name, one in zip(("short_walks", "third"), ids, strict=True):
+        skipped = pl.DataFrame({"household": [one], "model": ["tour_mode"]}, schema_overrides={"household": pl.Int64})
+        skipped.write_parquet(runs / name / "outputs" / "skipped_households.parquet")
+    view = Board(city).view("base", ["short_walks", "third"])
+    was = shares(tours(runs / "base").filter(~pl.col("household").is_in(ids)), "mode")
+    now = shares(tours(runs / "short_walks").filter(~pl.col("household").is_in(ids)), "mode")
+    walk = rows(view, "tour_mode")["walk"]["values"]
+    assert walk == pytest.approx({"": was["walk"], "short_walks": now.get("walk", 0), "third": now.get("walk", 0)})
+    assert "the households that a run skipped are left out of all (1 by short_walks)" in view["warned"]["short_walks"]
+    assert view["levels"][0]["kept"] == 78
+
+
+def test_a_project_edited_between_the_runs_is_said(city):
+    run = city / "runs" / "short_walks"
+    spec = run / "config" / "packages" / "travel" / "models" / "tour_mode.csv"
+    spec.write_text(spec.read_text().replace("-0.35", "-0.3"))
+    meta = json.loads((run / "run.json").read_text())
+    meta["state"]["reads"]["travel.tour_mode"]["packages/travel/models/tour_mode.csv"] = "another"
+    edit_meta(run, state=meta["state"])
+    view = Board(city).view("base", ["short_walks"])
+    assert view["warned"]["short_walks"] == "the project was edited between the two runs: tour_mode.csv"
+
+
+def test_a_table_that_only_one_run_has_or_works_out_in_another_way(city):
+    """A scenario may add a summary; an edited project may have another one of the same name."""
+    summaries = city / "runs" / "short_walks" / "config" / "packages" / "travel" / "models" / "summaries.yaml"
+    text = summaries.read_text().replace(
+        "cars: {from: households, share_of: cars}", "cars: {from: persons, stat: count}"
+    )
+    summaries.write_text(text + "  ages: {from: persons, value: age, bins: [0, 40, .inf]}\n")
+    view = Board(city).view("base", ["short_walks"])
+    ages = rows(view, "ages")
+    assert set(ages) == {"0 to 40", "40 and more"} and ages["0 to 40"]["changes"] == {}
+    assert ages["0 to 40"]["values"][""] is None and 0 < ages["0 to 40"]["values"]["short_walks"] < 1
+    assert "it works out cars in another way than base, so it is not beside it" in view["warned"]["short_walks"]
+    assert list(rows(view, "cars")["no car"]["values"]) == [""]
+    back = Board(city).view("short_walks", ["base"])  # the other way around
+    assert rows(back, "ages")["0 to 40"]["values"] == {"": ages["0 to 40"]["values"]["short_walks"]}
+
+
+def test_a_run_that_is_replaced_or_vanishes_while_the_board_is_open(city):
+    board, runs = Board(city), city / "runs"
+    first = rows(board.view("base", ["short_walks"]), "tour_mode")["walk"]
+    assert first["changes"]["short_walks"]["change"] != 0
+    shutil.rmtree(runs / "short_walks")
+    shutil.copytree(runs / "base", runs / "short_walks")
+    edit_meta(runs / "short_walks", key="another")
+    again = rows(board.view("base", ["short_walks"]), "tour_mode")["walk"]
+    assert again["changes"]["short_walks"]["change"] == 0 and again["values"][""] == first["values"][""]
+    shutil.rmtree(runs / "short_walks")
+    gone = board.view("base", ["short_walks"])
+    assert gone["cannot"] == {"short_walks": "there is no saved run 'short_walks'"} and gone["columns"] == []
+    assert "short_walks" not in [r["name"] for r in board.runs()]
+
+
+def test_requests_at_once_have_the_answers_they_have_one_by_one(city, monkeypatch):
+    monkeypatch.setattr(boards, "KEPT", 3)  # so that they also make each other's answers go
+    ask = [{}, LOW, {"persons": "age > 40"}, {"tours": "period == 'AM'"}]
+    alone = [Board(city).view("base", ["short_walks"], f) for f in ask]
+    board, found = Board(city), {}
+
+    def one(k: int) -> None:
+        found[k] = board.view("base", ["short_walks"], ask[k % len(ask)])
+
+    threads = [threading.Thread(target=one, args=(k,)) for k in range(12)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert all(found[k] == alone[k % len(ask)] for k in range(12))
+    assert len(board._seen) <= 3
+
+
+# --------------------------------------------------------------------------- several seeds
+def test_seeds_are_paired_one_with_one(city):
+    """Seed k of the run beside seed k of the base, whose tours are changed here so that every pair differs."""
+    base, walks = city / "runs" / "base", city / "runs" / "short_walks"
+    many = seeds_of(city, "many", dict.fromkeys((42, 43, 44, 45), base))
+    less = seeds_of(city, "less", dict.fromkeys((44, 43, 42), walks))
+    by_bike = tours(base).filter(pl.col("mode") == "bike")["tour_id"].to_list()
+    for n, k in enumerate((42, 43, 44)):
+        set_modes(many / f"seed_{k}", dict.fromkeys(by_bike[:n], "train"))
+    set_modes(many / "seed_45", dict.fromkeys(by_bike, "train"))  # no run of `less` has this seed
+    view = Board(city).view("many", ["less", "short_walks"])
+    pairs = [
+        [shares(tours(folder / f"seed_{k}"), "mode").get("train", 0) for folder in (many, less)] for k in (42, 43, 44)
+    ]
+    change = [b - a for a, b in pairs]
+    mean = sum(change) / 3
+    off = (
+        4.303 * math.sqrt(sum((c - mean) ** 2 for c in change) / 2) / math.sqrt(3)
+    )  # Student's t with 2 degrees of freedom
+    row = rows(view, "tour_mode")["train"]
+    assert row["changes"]["less"] == pytest.approx(
+        {
+            "change": mean,
+            "low": mean - off,
+            "high": mean + off,
+            "clear": mean + off < 0 or mean - off > 0,
+            "moved_by": None,
+        }
+    )
+    assert row["values"]["less"] == pytest.approx(sum(b for _, b in pairs) / 3)
+    assert row["values"][""] == pytest.approx(sum(a for a, _ in pairs) / 3)  # of the seeds that stand beside a run
+    # one run beside several seeds: the base's run of its own seed, and no range
+    walks_change = shares(tours(walks), "mode").get("train", 0) - pairs[0][0]
+    assert row["changes"]["short_walks"]["change"] == pytest.approx(walks_change)
+    assert row["changes"]["short_walks"]["low"] is None
+    assert view["warned"]["less"].startswith("only seeds 42, 43, 44 are in both many and less")
+    assert view["warned"]["short_walks"].startswith("only seed 42 is in both")
+    assert [(c["kind"], c["n"]) for c in view["columns"]] == [("seeds", 3), ("run", 1)]
+
+
+def test_a_base_of_one_run_beside_several_seeds(city):
+    seeds_of(city, "less", dict.fromkeys((42, 43), city / "runs" / "short_walks"))
+    seeds_of(city, "far", dict.fromkeys((7, 8), city / "runs" / "short_walks"))
+    view = Board(city).view("base", ["less", "less/seed_42", "far"])
+    one, two = (rows(view, "tour_mode")["walk"]["changes"][n]["change"] for n in ("less", "less/seed_42"))
+    assert one == two != 0 and view["columns"][0]["n"] == 1
+    assert list(view["refused"]) == ["far"] and "base ran with seed 42 and far with seed 7" in view["refused"]["far"]
+
+
+# --------------------------------------------------------------------------- runs that keep no tables, and studies
+def test_a_run_whose_state_is_gone_is_shown_for_what_it_kept(city, monkeypatch):
+    run = city / "runs" / "short_walks"
+    kept = SimpleNamespace(everyone=tables_of(run, {}), segments={"low": (LOW, tables_of(run, LOW))})
+    monkeypatch.setattr(dashboard, "kept", SimpleNamespace(read=lambda folder: kept), raising=False)
+    whole = [Board(city).view("base", ["short_walks"], f) for f in ({}, LOW)]
+    edit_meta(run, saved_run=False)
+    shutil.rmtree(run / "state")
+    board = Board(city)
+    for f, before in zip(({}, {"households": "income<60000"}), whole, strict=True):
+        now = board.view("base", ["short_walks"], f)
+        assert now["panels"] == before["panels"] and now["heads"] == before["heads"]
+    now = board.view("base", ["short_walks"], {"persons": "age > 30"})
+    assert now["columns"] == [] and "keeps no tables (save: {state: false})" in now["cannot"]["short_walks"]
+    assert rows(now, "tour_mode")["walk"]["values"][""] > 0  # the base is there all the same
+    back = board.view("short_walks", ["base"], LOW)
+    assert back["levels"] == [] and "the rows of each table are not known" in back["warned"]["short_walks"]
+    assert next(r for r in board.runs() if r["name"] == "short_walks")["filters"] is False
+    skipped = pl.DataFrame({"household": [1], "model": ["x"]}, schema_overrides={"household": pl.Int64})
+    skipped.write_parquet(city / "runs" / "base" / "outputs" / "skipped_households.parquet")
+    assert "can't be shown without the 1 household" in board.view("base", ["short_walks"])["cannot"]["short_walks"]
+
+
+def test_a_study_stands_in_a_column_for_its_project_and_for_each_scenario(city, monkeypatch):
+    runs = city / "runs"
+    study_of(city)
+    was, now = tables_of(runs / "base", {}), tables_of(runs / "short_walks", {})
+    ranges = [
+        {
+            "tour_mode": pl.DataFrame({"mode": ["walk", "bike"], "low": low, "high": high, "moved_by": ["fuel", None]}),
+            "tour_mode/groups": pl.DataFrame({"group": ["auto"], "low": [-0.02], "high": [0.3], "moved_by": ["fares"]}),
+        }
+        for low, high in (([0.1, 0.0], [0.5, 1.0]), ([-0.4, -0.1], [-0.01, 0.2]))
+    ]
+    sides = [
+        Side("how_sure", None, 2, was, ranges[0], "2 draws are few"),
+        Side("how_sure: short", "short", 2, now, ranges[1]),
+    ]
+    asked = []
+
+    def of(folder: Path, filters: dict) -> list[Side]:
+        asked.append((folder, filters))
+        if filters:
+            raise SpecError("how_sure has no tables for these filters")
+        return sides
+
+    monkeypatch.setattr(dashboard, "studies", SimpleNamespace(sides=of), raising=False)
+    board = Board(city)
+    view = board.view("base", ["how_sure", "short_walks"])
+    json.dumps(view, allow_nan=False)
+    assert [(c["name"], c["run"], c["scenario"], c["n"]) for c in view["columns"]] == [
+        ("how_sure", "how_sure", None, 2),
+        ("how_sure: short", "how_sure", "short", 2),
+        ("short_walks", "short_walks", "short_walks", 1),
+    ]
+    a, b = (shares(tours(runs / name), "mode").get("walk", 0) for name in ("base", "short_walks"))
+    walk = rows(view, "tour_mode")["walk"]["changes"]
+    # the project's own range is of its value, so what the change moves by is that less the base; the scenario's is of the change
+    assert walk["how_sure"] == pytest.approx(
+        {"change": 0, "low": 0.1 - a, "high": 0.5 - a, "clear": 0.1 > a, "moved_by": "fuel"}
+    )
+    assert walk["how_sure: short"] == pytest.approx(
+        {"change": b - a, "low": -0.4, "high": -0.01, "clear": True, "moved_by": "fuel"}
+    )
+    nests = rows(view, "tour_mode", "groups")
+    assert nests["auto"]["changes"]["how_sure: short"]["moved_by"] == "fares"
+    assert nests["walk"]["changes"]["how_sure: short"]["low"] == -0.4  # in no nest, so its own range is the group's
+    assert view["warned"]["how_sure"] == "2 draws are few"
+    assert board.view("base", ["how_sure"], LOW)["cannot"] == {"how_sure": "how_sure has no tables for these filters"}
+    assert asked[0] == (runs / "how_sure", {}) and {r["kind"] for r in board.runs()} == {"run", "study"}
+    with pytest.raises(SpecError, match="how_sure is a study, which can't be the base"):
+        board.view("how_sure", ["base"])
+
+
+# --------------------------------------------------------------------------- the rows of a panel, from hand-made frames
+def _shown(summary: Summary, base: list, columns: list, decl: object, **panel: object) -> Shown:
+    p = Panel(summary.name, "travel", summary, **panel)  # type: ignore[arg-type]
+    tables = [*base, *(t for c in columns for pair in c.pairs for t in pair if t is not None)]
+    return Shown(p, decl, keys_for(p, tables), base, columns)  # type: ignore[arg-type]
+
+
+@pytest.fixture(scope="module")
+def decl(two_runs):
+    from choicegraph.core.project import Project
+
+    return Project.load(two_runs / "runs" / "base").declarations
+
+
+def _counts(keys: dict, count: list) -> Table:
+    total = sum(count)
+    return Table(pl.DataFrame({**keys, "count": count, "share": [c / total if total else None for c in count]}), total)
+
+
+def test_the_labels_of_codes_bins_and_values_that_are_no_text(decl):
+    def labels(summary: Summary, frame: Table) -> list[str]:
+        found = made(_shown(summary, [frame], [], decl))
+        return [a["label"] for a in found["alternatives"]]
+
+    cars = Summary("cars", "share_of", table="households", share_of="cars")
+    assert labels(cars, _counts({"cars": [2, 0, None, 1]}, [1.0, 2.0, 3.0, 4.0])) == [
+        "no car",
+        "one car",
+        "two cars",
+        "none",
+    ]
+    flag = Summary("licensed", "share_of", table="persons", share_of="has_licence")
+    assert labels(flag, _counts({"has_licence": [True, None, False]}, [1.0, 2.0, 3.0])) == ["no", "yes", "none"]
+    inf = float("inf")
+    bins = Summary("ages", "bins", table="persons", value="age", bins=(0.0, 2.5, 5.0, inf), by=("worker",))
+    frame = _counts({"worker": [True, True, False], "lo": [5.0, 0.0, 2.5], "hi": [inf, 2.5, 5.0]}, [1.0, 2.0, 1.0])
+    assert labels(bins, frame) == ["no, 2.5 to 5", "yes, 0 to 2.5", "yes, 5 and more"]
+    json.dumps(made(_shown(bins, [frame], [], decl)), allow_nan=False)
+
+
+def test_a_row_that_a_run_lacks_is_zero_for_a_count_and_empty_for_a_mean(decl):
+    modes = Summary("modes", "share_of", table="tours", share_of="period")
+    beside = Column("b", [(_counts({"period": ["AM"]}, [4.0]), _counts({"period": ["AM", "IP"]}, [1.0, 3.0]))])
+    found = made(_shown(modes, [beside.pairs[0][0]], [beside], decl))
+    late = found["alternatives"][1]
+    assert late["values"] == {"": 0, "b": 0.75} and late["changes"]["b"]["change"] == 0.75
+    ages = Summary("ages", "stat", table="persons", stat="mean", value="age", by=("worker",))
+    one, two = (
+        Table(pl.DataFrame({"worker": w, "mean": m}), 5) for w, m in (([True], [40.0]), ([True, False], [41.0, 9.0]))
+    )
+    found = made(_shown(ages, [one], [Column("b", [(one, two)])], decl))
+    assert [a["changes"]["b"]["change"] for a in found["alternatives"]] == [None, 1.0]
+    assert found["alternatives"][0]["values"] == {"": None, "b": 9.0}
+
+
+def test_no_values_and_not_a_number_are_none(decl):
+    ages = Summary("ages", "stat", table="persons", stat="mean", value="age", by=("worker",))
+    odd = Table(
+        pl.DataFrame({"worker": [True, False], "mean": [float("nan"), None]}, schema_overrides={"mean": pl.Float64}), 2
+    )
+    well = Table(pl.DataFrame({"worker": [True, False], "mean": [1.0, float("inf")]}), 2)
+    found = made(_shown(ages, [odd], [Column("b", [(odd, well)])], decl))
+    assert [a["values"] for a in found["alternatives"]] == [{"": None, "b": None}, {"": None, "b": 1.0}]
+    assert all(
+        a["changes"]["b"] == {"change": None, "low": None, "high": None, "clear": False, "moved_by": None}
+        for a in found["alternatives"]
+    )
+
+
+def test_the_most_changed_of_many_rows_are_given_and_the_biggest_clear_change(decl):
+    zones = Summary("by_zone", "stat", table="tours", stat="count", by=("dest_zone",))
+    n = 100
+    base = [Table(pl.DataFrame({"dest_zone": range(n), "count": [10.0] * n}), 1000) for _ in range(3)]
+
+    def seed(k: int) -> Table:
+        # zone 7 goes up by 5 in every seed, and zone 9 by 30 more or less at random
+        now = [10.0 + (z % 5) / 10 for z in range(n)]
+        now[7], now[9] = 15.0 + k / 100, 10.0 + (60.0, -30.0, 60.0)[k]
+        return Table(pl.DataFrame({"dest_zone": range(n), "count": now}), 1000)
+
+    column = Column("b", [(b, seed(k)) for k, b in enumerate(base)])
+    found = made(_shown(zones, base, [column], decl))
+    assert len(found["alternatives"]) == MOST and found["more"] == n - MOST
+    assert {"7", "9"} <= {a["label"] for a in found["alternatives"]}
+    assert not {a["label"] for a in found["alternatives"]} & {"0", "5"} and found["biggest"]["b"]["label"] == "7"
+    assert found["biggest"]["b"]["change"] == pytest.approx(5.01) and found["biggest"]["b"]["clear"]
+    nine = next(a for a in found["alternatives"] if a["label"] == "9")
+    assert nine["changes"]["b"]["change"] == pytest.approx(30) and not nine["changes"]["b"]["clear"]
+
+
+def test_several_groups_of_shares_are_added_up_by_nest_in_each(decl):
+    summary = Summary("mode", "share_of", table="tours", share_of="mode", by=("purpose",))
+    frame = _counts(
+        {"purpose": ["shop", "work", "work", "work"], "mode": ["bus", "bus", "train", "walk"]}, [1.0, 2.0, 3.0, 4.0]
+    )
+    found = made(_shown(summary, [frame], [], decl, step="mode", groups={"bus": "pt", "train": "pt"}))
+    groups = {g["label"]: g["values"][""] for g in found["groups"]}
+    assert groups == pytest.approx({"shop, pt": 0.1, "work, pt": 0.5, "work, walk": 0.4})
