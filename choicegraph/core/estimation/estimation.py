@@ -57,13 +57,13 @@ from ..parallel import budget
 from ..project import Project
 from ..saved import runs
 from ..settings import extends, local
+from ..settings.parameters import Parameter, Pattern, parse
 from ..settings.project_decl import ProjectDecl
 from ..steps.package_files import step_names
 from ..steps.steps import ModelStep, StepDecl
 from ..world.inputs import SAMPLE_OPTION, InputDecl, file_columns, need_problems, table_file
 from ..world.model_files import model_files, read_model_files
 from . import bundle, estimate
-from .parameters import Parameter, Pattern, parse
 
 if TYPE_CHECKING:
     from ..settings.extends import Layer

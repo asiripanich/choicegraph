@@ -13,8 +13,9 @@ import pytest
 import choicegraph as cg
 from choicegraph import engine
 from choicegraph.cli import main
-from choicegraph.core.estimation import bundle, estimate, estimation, fit, fit_zones, parameters
+from choicegraph.core.estimation import bundle, estimate, estimation, fit, fit_zones
 from choicegraph.core.estimation.bundle import Bundle
+from choicegraph.core.settings import parameters
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.engine import _normalise_coefs
 from choicegraph.errors import DataError

@@ -62,16 +62,74 @@ a summary that reads skims (`skim(...)`, in it or in a derived column it reads),
 derived column of a zone that adds up households. `choicegraph lint --blocks` lists them. A summary of a
 table every block holds whole, such as zones, is worked out once, in the combine phase.
 
-`summaries.yaml` sits in the package's `models/`, with the specs. A project's own file replaces the one of
-the extension package it overlays. `choicegraph lint` checks that each table is
-declared and that some step or declaration makes each column.
+`summaries.yaml` sits in the package's `models/`, with the specs. A project's own file adds to the one of
+the extension package or parent project it overlays, by name: a summary of a name the parent has replaces
+that one, a new name is added, and `name: null` takes the parent's away. `targets:` merges the same way, so a
+project can give a target to a summary its parent declares.
+
+```yaml
+# a project's models/summaries.yaml
+summaries:
+  my_modes: {from: tours, share_of: tour_mode}   # added to the parent's
+  total_vmt: null                                 # the parent's, taken away
+```
+
+Write `summaries: {}` to take none of the parent's summaries (and none of their targets), and
+`targets: {}` to take none of its targets.
+
+`choicegraph lint` checks that each table is declared and that some step or declaration makes each column.
+A summary of your own that the run cannot work out stops lint. One of the parent's does not: a project that
+runs fewer steps than its parent (no trips, say) leaves out each parent summary that reads a column no step
+of its run makes, and lint and the run say which, and why. Lint also warns when your file writes again a
+summary that one of the parent's Python summaries takes, since that summary then gets your table.
 
 ## Targets
 
-:::{note}
-**Planned:** targets and calibration. Targets are observed values with their source,
-in CSV, under `targets:` in `summaries.yaml`. Every run will write
-`<summary>_vs_target.csv` with the difference and whether it is inside the tolerance,
-and calibration will adjust named coefficients until each summary is inside its
-tolerance.
-:::
+A target says what a summary should be. It belongs to the summary of the same name:
+
+```yaml
+# models/summaries.yaml
+summaries:
+  work_tour_modes: {from: tours, where: tour_type == 'work', share_of: tour_mode}
+  work_distance:   {from: persons, value: distance_to_work, bins: [0, 2, 5, 10, 15, 25, .inf]}
+targets:
+  work_tour_modes: {file: targets/work_tour_modes.csv, tolerance: 0.01, source: 2023 household travel survey}
+  work_distance:   {file: targets/work_distance.csv, tolerance: 5%}
+```
+
+```text
+# models/targets/work_tour_modes.csv
+tour_mode,target,tolerance,n,note
+DRIVEALONEFREE,0.378,,5610,
+WALK_LOC,0.060,,5610,
+BIKE,0.008,0.004,5610,few observations
+```
+
+| key | what it says |
+|---|---|
+| `file:` | the CSV, looked up under `models/` like the specs (a project's file wins over its parent's) |
+| `tolerance:` | how far the run may be from the target and still be inside: a number in the value's unit (0.01 of a share is one percentage point) or a share of the target (`5%`) |
+| `value:` | the summary's column the target is for, when it is not the usual one: `share` of a share or a distribution, the statistic otherwise |
+| `source:`, `description:` | where the numbers come from; kept for the reader |
+
+The CSV has the summary's group columns (a share's `within:` columns and its `share_of:` column; `by:`; `lo` and
+`hi` of a distribution's bins), then `target`. It may have `tolerance` (that row's own, blank for the
+target's), `n` (the observations behind the value) and `note`. A group with no row has no target, so a target
+can be for a few rows of a summary. `choicegraph lint` checks the file against the summary.
+
+Every run of a project with targets prints a line for each and writes
+`outputs/<package>/targets/<name>.csv`:
+
+```text
+targets: work_tour_modes: 13 of 20 target rows inside; furthest: DRIVEALONEFREE is 0.4717 against 0.3784 (tolerance 0.01)
+```
+
+| column | what it holds |
+|---|---|
+| the group columns | as the target CSV has them |
+| `model`, `target`, `gap` | the run's value, the target, and the run's value less the target |
+| `tolerance`, `inside` | the row's tolerance as a number, and whether the gap is within it |
+| `noise` | for a share or a count: the standard deviation a drawn value has at this run's number of rows, so a gap of a few times the noise is not worth chasing |
+| `n`, `note` | from the target CSV |
+
+[`choicegraph calibrate`](../calibration.md) moves coefficients until the rows are inside.

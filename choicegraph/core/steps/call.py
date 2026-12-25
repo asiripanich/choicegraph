@@ -93,9 +93,10 @@ class ModelCall:
     @functools.cached_property
     def _logged(self) -> pl.DataFrame | None:
         """The model's choices of this run when the run is over, else None. A finished
-        run holds the tables as the run ended; the log says which rows chose and which skims they read."""
+        run holds the tables as the run ended; the log says which rows chose and which skims they read.
+        A model that chooses in rounds has them once its step has run, also in a run stopped after it."""
         p = self.project
-        if p._upto is not None or self.spec.name not in p.log.models:
+        if (p._upto is not None and not self._replayed) or self.spec.name not in p.log.models:
             return None
         keys = p.log.choices(self.spec.name, run=p.run_id, columns=["key"])["key"]
         if self.only is not None and not self._replayed:  # the rounds need every chooser
@@ -135,6 +136,8 @@ class ModelCall:
         from ..packages.depends import later_writes, node_id
 
         p = self.project
+        if p._upto is not None:  # a run stopped just after a model that chooses in rounds: what is later has not run
+            return
         g = p.graph
         at = next(
             (
@@ -600,6 +603,9 @@ class ModelCall:
         """This call with `new` in place of its compiled model, and what it computed kept where it does not
         read a parameter in `changed`."""
         out = ModelCall(self.project, self.package, self.step, self.spec, new, self.entity, self.shadow)
+        for kept in ("_logged", "_prepared", "_extra"):  # the rows, tables and prices this call read, not read again
+            if kept in self.__dict__:
+                out.__dict__[kept] = self.__dict__[kept]
         if self._streamed or self._replayed:  # bound in chunks or rounds: computed afresh, with nothing kept
             return out
         old, now = self._bound, None

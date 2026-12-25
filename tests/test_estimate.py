@@ -11,8 +11,9 @@ import pytest
 
 import choicegraph as cg
 from choicegraph.cli import main
-from choicegraph.core.estimation import estimate, estimation, parameters
+from choicegraph.core.estimation import estimate, estimation
 from choicegraph.core.estimation.fit import Fitted, ScaleOrder
+from choicegraph.core.settings import coefficient_rows, parameters
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.engine import _normalise_coefs
 from choicegraph.errors import SpecError
@@ -628,11 +629,11 @@ def test_what_the_fit_warns_of():
     ],
 )
 def test_a_file_named_in_project_yaml_leaves_the_rest(text):
-    out = estimate.named("# why\n" + text, "m", "coefficients/m.csv")
+    out = coefficient_rows.named("# why\n" + text, "m", "coefficients/m.csv")
     assert out.startswith("# why\n") and "m: coefficients/m.csv" in out and "name: x" in out
     assert ("n: n.csv" in out) == ("n.csv" in text)
 
 
 def test_a_project_yaml_that_cannot_be_edited_is_left_alone():
     with pytest.raises(SpecError, match="name the changed rows yourself"):
-        estimate.named("coefficients: {\n  n: n.csv}\n", "m", "m.csv")
+        coefficient_rows.named("coefficients: {\n  n: n.csv}\n", "m", "m.csv")
