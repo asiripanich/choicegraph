@@ -142,3 +142,31 @@ def test_counts_go_to_the_link_with_the_stations_lanes():
     assert link_of(4, 750) == (3, None)  # the station counts the HOV lane too
     assert link_of(5, 450) == (2, "lanes differ from the network's")
     assert link_of(2, 450)[1] and link_of(2, 450, "a bridge")[1] is None  # one that MTC picked may be a lane off
+
+
+def test_a_runs_trips_and_riders_beside_the_observed_ones():
+    compare = _load("compare_shares")
+    modes = [m for theirs, _ in compare.MODES.values() for m in theirs]
+    targets = dict.fromkeys(modes, 0.0) | {"Drive Alone": 60.0, "Walk": 40.0}
+    sheet = [
+        ("Work",),
+        ("Trip Mode", "All Tour Modes"),
+        ("Walk", 9),
+        ("All Purposes", None),
+        ("Trip Mode", "All Tour Modes"),
+    ]
+    assert compare.trip_targets([*sheet, *targets.items(), ("All Trip Modes", 100)]) == targets
+    trips = pl.DataFrame({"trip_mode": ["DRIVEALONEFREE", "WALK", "BIKE"], "number_of_participants": [1, 2, 1]})
+    said = compare.shares(targets, {"run": trips})
+    assert {"| Drive alone | 60.0% | 25.0% |", "| Walk | 40.0% | 50.0% |", "| Bike | 0.0% | 25.0% |"} <= set(said)
+
+    counted = compare.boardings_by_operator(
+        [(None,), ("Operator", "Target"), ("BART", 100), ("SF Muni [LRT]", 50), ("Total", 150)]
+    )
+    operators = pl.DataFrame(
+        {"mode_code": [120, 110, 12], "operator_in_consolidated_database": ["BART", "SF Muni [LRT]", None],
+         "operator_group": ["BART", "SF Muni", "Smaller Operators"]}
+    )  # fmt: skip
+    lines = pl.DataFrame({"line": ["120_RED", "120_BLUE", "110_J"], "boardings": [60.0, 20.0, 75.0]})
+    said = compare.riders(counted, operators, {"run": lines})
+    assert said[2:] == ["| BART | 0 | 0.80 |", "| SF Muni | 0 | 1.50 |", "| **All** | 0 | 1.03 |"]
