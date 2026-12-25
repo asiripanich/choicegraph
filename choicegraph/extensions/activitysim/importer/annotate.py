@@ -136,8 +136,8 @@ class Annotator(Translator):
             case _:
                 return None
         rows = {"df": self.table, "persons": "persons", "vehicles": "vehicles"}.get(g.name or "") if g else None
-        if g is None or rows is None or g.by != "'household_id'":
-            return None
+        if g is None or rows is None or g.by != "'household_id'" or self.state.choosers:
+            return None  # a model's preprocessor has its choosers alone
         there = self._in(rows)
         test = there.visit(g.cond) if g.cond is not None else None
         value = there.column(rows, g.column) if g.column else None
@@ -328,13 +328,11 @@ class Annotator(Translator):
 
     def other_than(self, key, cond):
         """other_than(persons.household_id, cond): is there another person in the household for whom cond holds. A
-        model's preprocessor has the model's choosers alone: ActivitySim leaves the others out before it runs."""
+        model's preprocessor and spec have the model's choosers alone: ActivitySim leaves the others out before it runs."""
         if ast.unparse(key) not in ("persons.household_id", "df.household_id") or self.table != "persons":
             raise ImportError_(f"other_than over {ast.unparse(key)}")
-        test = counted = self.visit(cond)
-        if self.state.choosers:
-            counted = ast.BoolOp(ast.And(), [test, ast.parse(self.state.choosers, mode="eval").body])
-        name = self.state.aggregate("households", "n", counted)
+        test = self.visit(cond)
+        name = self.state.count_choosers(test)
         return ast.Compare(ast.BinOp(_link("household", name), ast.Sub(), test), [ast.Gt()], [ast.Constant(0)])
 
     def reindex(self, src, key):
@@ -661,7 +659,7 @@ class State:
     periods: Periods = Periods()
     accessibility: set[str] = field(default_factory=set)  # the zone columns the accessibility model makes
     skip: set[str] = field(default_factory=set)  # targets a python hook makes (wiring.yaml windows:), not translated
-    choosers: str = ""  # a model's preprocessor: the test that picks the model's choosers
+    choosers: str = ""  # a model's preprocessor or spec: the test that picks the model's choosers
     skim_ends: tuple[str, str] | None = None  # the zones od_skims[...] reads, as expressions: (origin, destination)
     skim_pairs: dict[str, tuple[str, str]] = field(
         default_factory=dict
@@ -767,6 +765,12 @@ class State:
             col += "_"
         have[col] = text
         return col
+
+    def count_choosers(self, test: ast.expr) -> str:
+        """A households column that counts the members for whom `test` holds, of a model's file the choosers alone."""
+        if self.choosers:
+            test = ast.BoolOp(ast.And(), [test, ast.parse(self.choosers, mode="eval").body])
+        return self.aggregate("households", "n", test)
 
     def draw(self) -> str:
         """A standard normal drawn once per household, named after the column that needs it."""

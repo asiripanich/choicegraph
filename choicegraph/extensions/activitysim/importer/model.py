@@ -7,6 +7,7 @@ of the report out.
 
 from __future__ import annotations
 
+import ast
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -145,6 +146,8 @@ class Model:
         if got.skipped or self.skipped:
             got.yaml["not_imported"] = _reasons([*self.skipped, *got.skipped])
         self.folder.add_spec(got)
+        for column, test in (self.over.get("empties") or {}).items():
+            self.tables.emptied[column] = ast.parse(test, mode="eval").body
 
     def _remark(self, file: str, remarks: list[tuple[str, str]]) -> None:
         """What the report says of rows of one file, once for all the rows that it is said of."""
@@ -304,14 +307,14 @@ class Model:
         csv = self.cfgs.path(pre.get("SPEC"))
         if csv is None:
             return
-        windows = over.get("windows") or {}
+        windows = over.get("windows") or {"gives": {}}
         zones = self.cfgs.path("accessibility.csv")
         rows, earlier = expression_rows(csv), over.get("escorting")  # the choices of the stages before a stage
         result = self.tables.preprocess(
-            rows if earlier is None else escorting.as_columns(rows),
+            self._with_overlaps(rows, windows["gives"]) if earlier is None else escorting.as_columns(rows),
             self.unit,
             yml.get("CONSTANTS"),
-            adds=windows.get("adds", earlier or []),
+            adds=[*windows["gives"].values(), *(earlier or [])],
             links=None if earlier is None else escorting.WHO,
             settle=earlier is not None,
             skim_ends=tuple(over["skim_ends"].values()) if over.get("skim_ends") else None,
@@ -319,7 +322,7 @@ class Model:
             skip={*windows.get("skip", []), *(over.get("skip") or [])},
             periods=Periods.read(self.cfgs),
             accessibility=set(targets(zones)) if zones else set(),
-            choosers=str((over.get("spec") or {}).get("filter") or "").replace("chooser.", ""),
+            choosers=self._choosers(),
         )
         self.prepare = result.columns
         if earlier is not None:
@@ -331,6 +334,25 @@ class Model:
                 del self.names[column]
         self._count(csv.name, result.rows, result.skipped)
         self.skipped += result.skipped
+
+    def _with_overlaps(self, rows: list[tuple[str, str]], gives: dict[str, str]) -> list[tuple[str, str]]:
+        """The rows with the columns of a python hook in place of the texts they stand for. A row that makes something
+        else of one under the same name (_HH_OVERLAPS['aa']/2.25) gets a name of its own, which the spec then reads."""
+        out, renamed = [], dict[str, str]()
+        for target, expr in rows:
+            for name, new in renamed.items():
+                expr = re.sub(rf"\b{name}\b", new, expr)
+            for text, column in gives.items():
+                expr = expr.replace(text, column)
+            if target in gives.values() and expr != target:
+                renamed[target] = f"{target}_scaled"
+                self.names[target] = f"chooser.{renamed[target]}"
+            out.append((renamed.get(target, target), expr))
+        return out
+
+    def _choosers(self) -> str:
+        """The test that picks the model's choosers, as their own table writes it."""
+        return str((self.over.get("spec") or {}).get("filter") or "").replace("chooser.", "")
 
     def _escorting(self, earlier: dict[str, str]) -> None:
         """The columns of a school escorting choice that its spec reads. earlier: what the choices before it gave."""
@@ -427,8 +449,8 @@ class Model:
             flags={**{f"has:{column}": True for column in self.tables.all_columns(self.unit)}, **self.flags},
             od=(self.over.get("mode") or {}).get("od"),
             numbers=self.tables.numbers(self.unit),
-            members=lambda cond: self.tables.count_members(cond, self.constants),
-            missing=self.tables.fleet.missing() if self.tables.fleet else None,
+            members=lambda cond: self.tables.count_members(cond, self.constants, self._choosers()),
+            missing=self.tables.missing(self.unit),
             blanks=blank_with(self.prepare, self.tables.lookups()),
         )
 
@@ -595,8 +617,9 @@ class Model:
     def _add_prepare(self, got: imp.Imported) -> None:
         """The spec's prepare: block."""
         over = self.over
-        windows = over.get("windows") or {}  # columns a python hook makes (the time windows' overlaps)
-        block: dict = {k: windows[k] for k in ("python", "adds") if k in windows}
+        block: dict = {}
+        if windows := over.get("windows"):  # columns a python hook makes (the time windows' overlaps)
+            block = {"python": windows["python"], "adds": list(windows["gives"].values())}
         derived = {**self._household_columns(got), **(over.get("prepare") or {}), **self.prepare}
         if derived:
             block["derived"] = derived

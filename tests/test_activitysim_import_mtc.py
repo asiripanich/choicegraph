@@ -269,6 +269,37 @@ def test_mwcog_does_not_ask_the_input_file_for_columns_a_python_hook_makes(tmp_p
     assert hook["python"] == "windows.household_overlaps" and "time_window_overlap_adult" in hook["adds"]
 
 
+def test_mwcogs_models_read_a_hooks_column_as_the_preprocessor_scales_it(tmp_path):
+    """MWCOG's hours are half hours, and its preprocessors divide the longest free stretch and the overlaps by 2.25
+    (`person_max_window(persons)/2.25`). The import read the undivided hours."""
+    import_project([_configs("prototype_mwcog")], tmp_path / "mwcog")
+    models = tmp_path / "mwcog/packages/activitysim/models"
+    alone, joint = (
+        yaml.safe_load((models / f"{m}_tour_frequency.yaml").read_text()) for m in ("non_mandatory", "joint")
+    )
+    made = alone["prepare"]["derived"]
+    assert (made["max_window_scaled"], made["log_max_window"]) == ("max_window / 2.25", "log(1 + max_window_scaled)")
+    assert joint["prepare"]["derived"]["time_window_overlap_adult_scaled"] == "time_window_overlap_adult / 2.25"
+    assert not [u for u in joint["utilities"] if re.search(r"chooser.time_window_overlap_(adult|child)\b", u)]
+
+
+def test_mwcogs_home_workers_have_no_workplace_for_the_models_after_work_from_home(tmp_path):
+    """work_from_home sets a home worker's workplace_zone_id to -1 in ActivitySim, which the project leaves as it is. And
+    the model asks who else in the household does not work among its choosers, the workers: ActivitySim has no others."""
+    import_project([_configs("prototype_mwcog")], tmp_path / "mwcog")
+    package = tmp_path / "mwcog/packages/activitysim"
+    home, parking, tours = (
+        yaml.safe_load((package / f"models/{m}.yaml").read_text())
+        for m in ("work_from_home", "free_parking", "mandatory_tour_frequency")
+    )
+    households = yaml.safe_load((package / "entities.yaml").read_text())["entities"]["households"]["derived"]
+    count = "n_ptype_4_and_is_worker"
+    assert home["prepare"]["derived"]["nonworking_adult_in_hh"] == f"household.{count} - (ptype == 4) > 0"
+    assert households[count] == "count(members, ptype == 4 and is_worker)"
+    assert parking["filter"] == "chooser.workplace_zone_id >= 0 and not chooser.work_from_home"
+    assert "not chooser.work_from_home and chooser.workplace_zone_id > -1" in tours["availability"]["work1"]
+
+
 def test_the_imported_mtc_project_runs_every_step_on_the_slice(tmp_path):
     """The project imported from prototype_mtc's configs runs end to end on the checked-in slice (200 households
     of its 25 zones): every step runs, the tables it fills have rows, and it writes ActivitySim's outputs."""

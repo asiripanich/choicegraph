@@ -101,6 +101,7 @@ models:
     exclude: {work_from_home: not chooser.work_from_home}
   work_from_home:
     spec: {filter: chooser.is_worker}   # ActivitySim's default CHOOSER_FILTER_COLUMN_NAME
+    empties: {workplace_zone_id: chooser.work_from_home}   # its code sets a home worker's to -1; here the workplace stays
   mandatory_tour_frequency:
     spec:
       filter: chooser.cdap_activity == 'M'
@@ -108,7 +109,10 @@ models:
   joint_tour_frequency:
     aggregates:   # the household's joint tours belong to its person 1
       households: {point_person: "sum(members, where(PNUM == 1, person_id, 0))"}
-    windows: {python: windows.household_overlaps, adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child], skip: [_HH_OVERLAPS, time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]}   # the time windows' overlaps: a python hook, not a spec column
+    windows:   # the time windows' overlaps: a python hook gives them, in place of these texts in the preprocessor
+      python: windows.household_overlaps
+      gives: &household_overlaps {"_HH_OVERLAPS['aa']": time_window_overlap_adult, "_HH_OVERLAPS['cc']": time_window_overlap_child, "_HH_OVERLAPS['ac']": time_window_overlap_adult_child}
+      skip: [_HH_OVERLAPS]
     spec:
       filter: chooser.participates_in_jtf_model
       od: {orig: chooser.home_zone_id}
@@ -118,9 +122,15 @@ models:
       persons: {num_joint_tours_led: "count(tours, tour_category == 'joint')"}
       households: {num_hh_joint_tours: "sum(members, num_joint_tours_led)"}
     prepare: {num_hh_joint_tours: person.household.num_hh_joint_tours}
-    windows: {python: windows.participant_overlaps, adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child], skip: [_P_OVERLAPS, time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]}
+    windows:
+      python: windows.participant_overlaps
+      gives:
+        "reindex(_P_OVERLAPS.aa, participants.person_id)": time_window_overlap_adult
+        "reindex(_P_OVERLAPS.cc, participants.person_id)": time_window_overlap_child
+        "reindex(_P_OVERLAPS.ac, participants.person_id)": time_window_overlap_adult_child
+      skip: [_P_OVERLAPS]
   joint_tour_composition:
-    windows: {python: windows.tour_overlaps, adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child], skip: [_HH_OVERLAPS, time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]}   # the time windows' overlaps: a python hook, not a spec column
+    windows: {python: windows.tour_overlaps, gives: *household_overlaps, skip: [_HH_OVERLAPS]}
     spec: {filter: "chooser.tour_category == 'joint'"}
   atwork_subtour_frequency:
     spec:
@@ -290,7 +300,7 @@ models:
     spec:
       files: {stop_alts: stop_frequency_alternatives.csv}
   non_mandatory_tour_frequency:
-    windows: {python: windows.person_windows, adds: [max_window], skip: [max_window]}   # the time windows' overlaps: a python hook, not a spec column
+    windows: {python: windows.person_windows, gives: {person_max_window(persons): max_window}}
     segment_columns: true   # the spec's columns are the person types; the alternative is a row of the alternatives table
     alternative_columns: non_mandatory_tour_frequency_alternatives.csv
     copy: [non_mandatory_tour_frequency_extension_probs.csv]   # read by the step's extend:, not named in the spec

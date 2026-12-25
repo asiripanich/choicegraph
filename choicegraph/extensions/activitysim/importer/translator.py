@@ -87,7 +87,7 @@ class Translator(ast.NodeTransformer):
 
     numbers:      the columns known to hold numbers, as 'ns.column'
     members:      a condition on persons -> the name of the households column that counts those who meet it
-    missing:      a column that the project has in another form, as 'ns.column' -> when ActivitySim's is a blank
+    missing:      a column that the project has in another form, as 'ns.column' -> when ActivitySim's is a blank, or -1
 
     made:   what the rows before this one made, name -> what it reads as: the caller adds each row's
     reach:  the columns that reindex made of the chooser, read through a link: name -> 'link.column'
@@ -304,6 +304,8 @@ class Translator(ast.NodeTransformer):
         true, and choicegraph refuses to compare the two."""
         if isinstance(op, ast.Eq) and ast.unparse(left) in self.missing and getattr(right, "value", None) == "":
             return ast.Constant(False)  # it is a blank where there is none, and no empty text
+        if isinstance(op, (ast.Gt, ast.GtE)) and (gone := self.missing.get(ast.unparse(left))) is not None:
+            return ast.BoolOp(ast.And(), [_negated(gone), ast.Compare(left, [op], [right])])
         for number, text in ((left, right), (right, left)):
             if isinstance(op, (ast.Eq, ast.NotEq)) and isinstance(getattr(text, "value", None), str):
                 if _is_number(number) or ast.unparse(number) in self.numbers:

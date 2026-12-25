@@ -155,10 +155,10 @@ class ModelsFolder:
                 # ActivitySim works out the tour mode logsum of a zone for a chooser that is no tour, even a tour's: it has
                 # what the preprocessor sets for one (`df.tour_type == 'work' if _DF_IS_TOUR else False`), or for one with
                 # no such column
-                has = tables.all_columns(unit) - self.later.get(name, set())
-                absent = {c: v for c, v in self.absent.items() if c not in has}
-                given = {"tour_type": "", **self.not_tour, **absent, **inputs.get(key, {})}
-                if read := {c: v for c, v in given.items() if c in reads.get(logsum, ())}:
+                there = tables.all_columns(unit) - self.later.get(name, set())
+                absent = {c: v for c, v in self.absent.items() if c not in there}
+                known = {"tour_type": "", **self.not_tour, **absent, **inputs.get(key, {})}
+                if read := {c: v for c, v in known.items() if c in reads.get(logsum, ())}:
                     inputs[key] = read
                     body = with_keys(body, {"logsum_inputs": inputs}, after="logsums")
             derived = (body.get("prepare") or {}).get("derived") or {}

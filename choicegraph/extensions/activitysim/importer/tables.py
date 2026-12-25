@@ -41,6 +41,7 @@ class Tables:
     written: dict[str, list[str]] = field(default_factory=dict)  # table -> the columns the project's models write
     done: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns the models imported so far write
     needed: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> the derived columns models read of it
+    emptied: dict[str, ast.expr] = field(default_factory=dict)  # a persons column -> for whom a model sets it to -1
     absent: dict[str, str] = field(default_factory=dict)  # a column no step makes -> the left out model that would
     stored: dict[str, list[str]] = field(default_factory=dict)  # table -> its columns that no file and no `as:` gives
     fleet: Fleet | None = None  # the households' vehicles, when the project has the models that make them
@@ -215,10 +216,11 @@ class Tables:
             **more,
         )
 
-    def count_members(self, cond: ast.expr, constants: dict | None) -> str:
-        """The households column that counts the persons for whom a condition of a persons' spec holds."""
-        state = self._state(constants)
-        column = state.aggregate("households", "n", Annotator("persons", state).visit(cond))
+    def count_members(self, cond: ast.expr, constants: dict | None, choosers: str) -> str:
+        """The households column that counts the persons for whom a condition of a persons' spec holds. choosers: the
+        test that picks the spec's."""
+        state = self._state(constants, choosers=choosers)
+        column = state.count_choosers(Annotator("persons", state).visit(cond))
         self.need("households", state.aggregates["households"])
         return column
 
@@ -231,6 +233,13 @@ class Tables:
             for table, link in reach.items()
             for column, text in self.derived.get(table, {}).items()
             if isinstance(ast.parse(str(text), mode="eval").body, ast.BinOp)
+        }
+
+    def missing(self, unit: str) -> dict[str, ast.expr]:
+        """The columns of a chooser of `unit` that ActivitySim has as a blank or -1 where the project does not, and when."""
+        return {
+            **(self.fleet.missing() if self.fleet else {}),
+            **{f"chooser.{column}": test for column, test in self.emptied.items() if unit == "persons"},
         }
 
     def lookups(self) -> set[str]:
