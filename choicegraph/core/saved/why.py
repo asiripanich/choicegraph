@@ -19,81 +19,34 @@ from __future__ import annotations
 
 import functools
 import warnings
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
 
 from ...errors import DataError, SpecError
-from ...no_alternative import NoAlternative
 from ...spec import ChoiceModel
-from ..choices.expected import by_simulation, saved_prices
-from ..choices.weigh import Weighed
-from ..reporting.words import percent
 from ..world.log import EACH, Explanation, LogQuery, Names
-from . import why_words
+from . import what_if as changes, why_words
+from .asked import MOST, Asked, even, explanation, labels, sampled, weight
 
 if TYPE_CHECKING:
     from ..project import Project
 
-MOST = 200_000  # choices whose utilities are computed, in a few seconds: more are sampled evenly
 CANNOT = (SpecError, DataError, KeyError, pl.exceptions.PolarsError)  # what a model that cannot be called again raises
-SAME = 0.0005  # a probability further than this from the logged one is another
 
 
-@dataclass(frozen=True)
-class Asked:
-    """The choices of one model that a question is about."""
-
-    project: Project
-    model: str
-    names: Names
-    choices: pl.DataFrame  # key, option, prob, weight, margin of the choosers asked about, whatever they took
-    inside: np.ndarray | None  # the options asked about (None: each chooser's own)
-    detail: bool  # a table of every term, rather than sentences
-
-    def weigh(self, choices: pl.DataFrame, rivals: int = 1, draws: bool = False) -> tuple[Weighed, list[str]]:
-        """The choices weighed, and what is not as the run had it."""
-        priced = not by_simulation(saved_prices(self.project, self.model))
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")  # the answer says what differs, and only when something does
-            left = choices
-            while True:
-                call = self.project.model(self.model, sample="run", shadow="run" if priced else None)
-                call.only = left["key"]
-                try:
-                    found = call.weigh(left, self.inside, rivals, draws)
-                    break
-                except NoAlternative as exc:  # what they chose from has gone blank since: the others may be fine
-                    others = left.filter(~pl.col("key").is_in(pl.Series(exc.ids, dtype=pl.Int64).implode()))
-                    if others.height in (0, left.height):
-                        raise
-                    left = others
-        return found, self._differs(found, choices, priced, call.warnings if self.detail else [])
-
-    def _differs(self, found: Weighed, choices: pl.DataFrame, priced: bool, why: list[str]) -> list[str]:
-        """What to say when the saved tables do not give the choices and the probabilities the run logged. why: what a
-        table of every term adds."""
-        both = found.choosers.drop_nulls("taken").join(choices.select("key", "prob"), on="key")
-        other, n = both.filter((pl.col("taken") - pl.col("prob")).abs() > SAME), choices.height
-        gone = n - both.height
-        out = []
-        if other.height or (gone and not priced):
-            because = "steps after the model changed what it reads; take the reasons as a guide"
-            if not priced:
-                because = "the run keeps only its last shadow prices, which close zones that were open earlier; the chances here are without them"
-            logged = f"the run gave this choice {percent(choices['prob'][0])}, not the chance here"
-            many = f"{other.height:,} of these {n:,} chances are not what the run had"
-            out.append(f"{logged if n == 1 else many}, because {because}")
-        if gone:
-            which = "this choice" if n == 1 else f"{gone:,} of these {n:,} choices"
-            out.append(f"{which} cannot be made again from what the run saved")
-        return out + (why if out else [])
-
-
-def explain(project: Project, model: str, top: int = 3, detail: bool = False, **where) -> Explanation:
-    """Why the choosers of a model chose what they chose; where filters as ChoiceLog.where does."""
+def explain(
+    project: Project,
+    model: str,
+    top: int = 3,
+    detail: bool = False,
+    what_if: bool | dict[str, float] = False,
+    **where,
+) -> Explanation:
+    """Why the choosers of a model chose what they chose, or what would have changed it (what_if.py); where filters as
+    ChoiceLog.where does."""
     log = project.log
     query = log.where(model=model, **where)
     of_option = {k: v for k, v in where.items() if k == "option" or k.startswith("chosen_")}
@@ -104,14 +57,19 @@ def explain(project: Project, model: str, top: int = 3, detail: bool = False, **
     if not choices.height:
         raise DataError(f"{model}: the run has no choice of {_said(where)}" if where else f"{model} made no choice")
     if log.models[model].kind == "fractional":
+        if what_if:
+            raise SpecError(f"{model}: a fractional run draws no choices, so --what-if has none to make again")
         return _parts_of_each(project, query, top)
     asked = Asked(project, model, _names(project, model), choices, _options(query, of_option), detail)
     if asked.inside is not None and choices.height == 1 and choices["option"][0] not in asked.inside:
         who, took = asked.names.chooser(choices["key"][0]), asked.names.option(choices["option"][0])
         raise DataError(f"{model}: {who} took {took}; leave out {_said(of_option)} to see why")
+    option = " and ".join(asked.names.filter(k, v) for k, v in of_option.items())
+    if what_if:
+        return changes.what_if(asked, what_if if isinstance(what_if, dict) else None, option)
     try:
         if asked.inside is not None and choices.height > 1:
-            return _group(asked, " and ".join(asked.names.filter(k, v) for k, v in of_option.items()), top)
+            return _group(asked, option, top)
         if choices.height > EACH:
             return _overall(asked)
         return _each(asked, top)
@@ -125,7 +83,7 @@ def _parts_of_each(project: Project, query: LogQuery, top: int) -> Explanation:
     told = query.told(top)
     if told.terms.height:
         return told
-    rows = _even(query.frame.filter(pl.col("run") == project.run_id), MOST)
+    rows = even(query.frame.filter(pl.col("run") == project.run_id), MOST)
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -194,15 +152,6 @@ def _said(where: dict) -> str:
     return " and ".join(f"{k} {v}" for k, v in where.items())
 
 
-def _weight(choices: pl.DataFrame) -> float:
-    return float(choices["weight"].sum())
-
-
-def _even(frame: pl.DataFrame, most: int) -> pl.DataFrame:
-    """At most this many rows, evenly spaced."""
-    return frame if frame.height <= most else frame[np.linspace(0, frame.height - 1, most).round().astype(int)]
-
-
 def _each(asked: Asked, top: int) -> Explanation:
     """One choice, or each of a few."""
     choices = asked.choices.sort("key")
@@ -215,23 +164,19 @@ def _each(asked: Asked, top: int) -> Explanation:
     terms = terms.select(
         "key",
         "place",
-        pl.col("option").replace_strict(_labels(asked.names, terms["option"]), return_dtype=pl.String),
+        pl.col("option").replace_strict(labels(asked.names, terms["option"]), return_dtype=pl.String),
         "label",
         "value",
     )
-    head = [] if one or asked.detail else [asked.names.many(_weight(choices))]
-    return _explanation([*head, *said], "\n\n" if asked.detail else "\n", notes, terms, choices)
-
-
-def _labels(names: Names, options: pl.Series) -> dict[int, str]:
-    return {o: names.option(o) for o in options.unique()}
+    head = [] if one or asked.detail else [asked.names.many(weight(choices))]
+    return explanation([*head, *said], "\n\n" if asked.detail else "\n", notes, terms, choices)
 
 
 def _overall(asked: Asked) -> Explanation:
     """Which options many choosers took, and how many the model expected."""
-    some = _even(asked.choices, MOST)
+    some = even(asked.choices, MOST)
     found, notes = asked.weigh(some)
-    scale = _weight(asked.choices) / _weight(some.join(found.choosers, on="key", how="semi"))
+    scale = weight(asked.choices) / weight(some.join(found.choosers, on="key", how="semi"))
     took = asked.choices.group_by("option").agg(taken=pl.col("weight").sum())
     table = (
         took.join(found.shares.with_columns(pl.col("expected") * scale), on="option", how="full", coalesce=True)
@@ -242,17 +187,13 @@ def _overall(asked: Asked) -> Explanation:
     best_other = found.places.filter(pl.col("place") == 1).select("key", "prob")
     known = found.choosers.filter(pl.col("taken").is_not_null()).join(best_other, on="key", how="left")
     lucky = known.filter(pl.col("taken") >= pl.col("prob").fill_null(0.0)).height / max(known.height, 1)
-    text = why_words.overall(asked.names, _weight(asked.choices), table, lucky)
+    text = why_words.overall(asked.names, weight(asked.choices), table, lucky)
     if some.height < asked.choices.height:
-        notes = [_sampled(some, asked.choices), *notes]
+        notes = [sampled(some, asked.choices), *notes]
     terms = table.with_columns(
-        pl.col("option").replace_strict(_labels(asked.names, table["option"]), return_dtype=pl.String)
+        pl.col("option").replace_strict(labels(asked.names, table["option"]), return_dtype=pl.String)
     )
-    return _explanation([text], "\n", notes, terms, asked.choices)
-
-
-def _sampled(some: pl.DataFrame, every: pl.DataFrame) -> str:
-    return f"worked out from an even sample of {some.height:,} of the {every.height:,} choices"
+    return explanation([text], "\n", notes, terms, asked.choices)
 
 
 def _group(asked: Asked, option: str, top: int) -> Explanation:
@@ -260,22 +201,17 @@ def _group(asked: Asked, option: str, top: int) -> Explanation:
     assert asked.inside is not None
     is_in = pl.col("option").is_in(asked.inside)
     sides = [asked.choices.filter(is_in), asked.choices.filter(~is_in)]
-    some = [_even(side, MOST) for side in sides]
+    some = [even(side, MOST) for side in sides]
     found, notes = asked.weigh(pl.concat(some))
     weights = pl.concat(
-        part.select("key", "weight", side=pl.lit(i), scale=pl.lit(_weight(side) / (_weight(part) or 1.0)))
+        part.select("key", "weight", side=pl.lit(i), scale=pl.lit(weight(side) / (weight(part) or 1.0)))
         for i, (side, part) in enumerate(zip(sides, some))
     ).with_columns(pl.col("weight") * pl.col("scale"))
     group = why_words.Group.of(asked.names, option, found, weights)
     if any(part.height < side.height for side, part in zip(sides, some)):
-        notes = [_sampled(pl.concat(some), asked.choices), *notes]
+        notes = [sampled(pl.concat(some), asked.choices), *notes]
     text = why_words.group_table(group) if asked.detail else why_words.group(group, top)
-    return _explanation([text], "\n", notes, group.terms, sides[0])
-
-
-def _explanation(said: list[str], between: str, notes: list[str], terms: pl.DataFrame, of: pl.DataFrame) -> Explanation:
-    text = between.join(said) + "".join(f"\n\nNote: {note}." for note in notes)
-    return Explanation(text, terms, _weight(of))
+    return explanation([text], "\n", notes, group.terms, sides[0])
 
 
 def _kept(query: LogQuery, top: int, why: str) -> Explanation:

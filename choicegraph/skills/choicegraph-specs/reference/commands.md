@@ -419,23 +419,27 @@ options:
 ### choicegraph explain
 
 ```text
-usage: choicegraph explain [-h] [--where WHERE] [--top TOP] [--detail] [--shares] [--analytic]
-                           [--by BY]
+usage: choicegraph explain [-h] [--where WHERE] [--top TOP] [--detail] [--what-if [PART=TIMES]]
+                           [--shares] [--analytic] [--by BY]
                            run model
 
 positional arguments:
-  run            a saved run: its folder, or its name in this project's runs/
+  run                   a saved run: its folder, or its name in this project's runs/
   model
 
 options:
-  -h, --help     show this help message and exit
-  --where WHERE  filter, e.g. chosen_zone=412 or option=bus (repeatable)
-  --top TOP      how many reasons to name for and against (default 3)
-  --detail       a table of every term, side by side with the best rivals
-  --shares       print shares by option instead
-  --analytic     with --shares: the shares the model's probabilities give, against the logged
-                 choices and their z
-  --by BY        with --analytic: a chooser column to group by (repeatable)
+  -h, --help            show this help message and exit
+  --where WHERE         filter, e.g. chosen_zone=412 or option=bus (repeatable)
+  --top TOP             how many reasons to name for and against (default 3)
+  --detail              a table of every term, side by side with the best rivals
+  --what-if [PART=TIMES]
+                        what would have changed the choices, with the same random draws: every
+                        part of the utility by itself, or one that counts so many times as much,
+                        e.g. --what-if parking=2 (repeatable)
+  --shares              print shares by option instead
+  --analytic            with --shares: the shares the model's probabilities give, against the
+                        logged choices and their z
+  --by BY               with --analytic: a chooser column to group by (repeatable)
 ```
 
 ### choicegraph coefficients

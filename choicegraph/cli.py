@@ -13,6 +13,7 @@ choicegraph copy    tour_mode_choice                   # one step's files, into 
 choicegraph list                                       # the saved runs of the project this folder is in
 choicegraph trace   tours.tour_mode                    # the steps that write and read a column
 choicegraph explain base tour_mode_choice --where household=72220
+choicegraph explain runs/base tour_mode_choice --what-if parking=2   # who switches, with the same random draws
 choicegraph explain runs/base tour_mode_choice --shares
 choicegraph explain runs/base tour_mode_choice --shares --analytic   # against the model's probabilities
 choicegraph coefficients examples/mtc_small/packages/activitysim/models/auto_ownership.yaml coef_asc
@@ -926,6 +927,15 @@ def add_explain(commands: argparse._SubParsersAction) -> None:
     p.add_argument("--where", action="append", help="filter, e.g. chosen_zone=412 or option=bus (repeatable)")
     p.add_argument("--top", type=int, default=3, help="how many reasons to name for and against (default 3)")
     p.add_argument("--detail", action="store_true", help="a table of every term, side by side with the best rivals")
+    p.add_argument(
+        "--what-if",
+        action="append",
+        nargs="?",
+        const="",
+        metavar="PART=TIMES",
+        help="what would have changed the choices, with the same random draws: every part of the utility by itself, or "
+        "one that counts so many times as much, e.g. --what-if parking=2 (repeatable)",
+    )
     p.add_argument("--shares", action="store_true", help="print shares by option instead")
     p.add_argument(
         "--analytic",
@@ -941,6 +951,9 @@ def cmd_explain(args) -> int:
     project = Project.load(run)
     if (args.analytic or args.by) and not args.shares:
         raise SpecError("--analytic and --by go with --shares")
+    if args.what_if and (args.shares or args.detail):
+        raise SpecError(f"--what-if is an answer of its own, without --{'shares' if args.shares else 'detail'}")
+    change = option_pairs([item for item in args.what_if or () if item], "--what-if")
     if args.analytic and args.where:
         raise SpecError(
             "--analytic computes utilities for every chooser the run logged; group them with --by instead of --where"
@@ -970,7 +983,8 @@ def cmd_explain(args) -> int:
         with pl.Config(tbl_rows=-1):  # every option, however many
             print(q.shares())
         return 0
-    print(why.explain(project, args.model, args.top, args.detail, **{k: v for k, v in filters.items() if k != "model"}))
+    where = {k: v for k, v in filters.items() if k != "model"}
+    print(why.explain(project, args.model, args.top, args.detail, change or bool(args.what_if), **where))
     return 0
 
 
