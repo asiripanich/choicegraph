@@ -53,7 +53,8 @@ from ..packages.extensions import extension_model, find_step, installed, offers
 from ..packages.runplan import STAGE_ID, check_labels
 from ..tables import matrices
 from ..tables.matrices import OD_MATRICES
-from ..tables.summaries import parse_summaries
+from ..tables.summaries import merge_files as merge_summaries, parse_summaries
+from ..tables.targets import parse_targets
 from .steps import MatricesStep, ModelStep, PythonStep, ShippedStep
 
 MODELS = "models/"  # the folder of a package's specs and of the files of the steps it lists by name
@@ -66,6 +67,7 @@ def load_package(
     places: dict[str, list[step_changes.Place]] | None = None,
     estimated: tuple[str, ...] | None = None,
     runs: bool = True,
+    own: Path | None = None,
 ) -> PackageDecl:
     """A package from one folder, or from several where the first folder that
     has a file wins (a project's files over an installed extension). A spec error
@@ -74,7 +76,8 @@ def load_package(
     before they are read. places: {step label: where each project.yaml changes it, nearest first}.
     estimated: the steps an estimation reads (core.estimation), added after the last step where package.yaml does
     not list them, as the project it extends has them; changes of steps that are then not there are left out.
-    runs: False for a package whose other steps the estimation does not run: it has those of `estimated` alone."""
+    runs: False for a package whose other steps the estimation does not run: it has those of `estimated` alone.
+    own: the project's own folder of the package; a summary in a file outside it is a parent's (inherited)."""
     roots = [Path(r) for r in (roots if isinstance(roots, (list, tuple)) else [roots])]
     path = next((r / "package.yaml" for r in roots if (r / "package.yaml").exists()), None)
     if path is None:
@@ -83,7 +86,7 @@ def load_package(
     # (core/packages/entity_files.py), so a project adds its region's columns without repeating the extension's file
     entity_files = [r / "entities.yaml" for r in roots if (r / "entities.yaml").exists()]
     with at_file(path, *entity_files):
-        return _load_package(roots, path, entity_files, dict(changes or {}), places or {}, estimated, runs)
+        return _load_package(roots, path, entity_files, dict(changes or {}), places or {}, estimated, runs, own)
 
 
 def _load_package(
@@ -94,6 +97,7 @@ def _load_package(
     places: dict[str, list[step_changes.Place]],
     estimated: tuple[str, ...] | None,
     runs: bool,
+    own_folder: Path | None = None,
 ) -> PackageDecl:
     text = path.read_text()
     raw = read_yaml(path, text, "package") or {}
@@ -105,12 +109,22 @@ def _load_package(
     stray = pkg.find("summaries.yaml")
     if stray is not None:  # it would be read by nothing
         raise SpecError(f"{stray}: summaries.yaml belongs in the package's models/: move it to models/summaries.yaml")
-    summaries = pkg.find("models/summaries.yaml")
-    if summaries is not None:
-        with at_file(summaries):
-            pkg.summaries = parse_summaries(
-                read_yaml(summaries, kind="summaries") or {}, f"{name}/models/summaries.yaml"
-            )
+    files = [r / "models" / "summaries.yaml" for r in roots if (r / "models" / "summaries.yaml").exists()]
+    origins: dict = {}
+    if files:  # every folder's file, merged by name: a project adds a summary or a target to the extension's
+        with at_file(*files):
+            merged = merge_summaries([(f, read_yaml(f, kind="summaries") or {}) for f in files], origins)
+            pkg.summaries = parse_summaries(merged, f"{name}/models/summaries.yaml")
+            pkg.targets = parse_targets(merged["targets"], pkg.summaries, pkg.find, f"{name}/models/summaries.yaml")
+
+    def mine(path: Path) -> bool:
+        return own_folder is None or path.resolve().is_relative_to(own_folder.resolve())
+
+    pkg.inherited = frozenset(n for (k, n), at in origins.items() if k == "summaries" and not mine(at[-1]))
+    pkg.inherited_targets = frozenset(n for (k, n), at in origins.items() if k == "targets" and not mine(at[-1]))
+    pkg.redefined = frozenset(
+        n for (k, n), at in origins.items() if k == "summaries" and mine(at[-1]) and not all(map(mine, at))
+    )
     pkg.reads = _as_list(raw.get("reads"))
     pkg.description = raw.get("description", "")
     return pkg

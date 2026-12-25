@@ -25,6 +25,7 @@ uv run choicegraph estimate NAME PROJECT                           # experimenta
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph list PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
 uv run choicegraph compare RUN PROJECT                             # a scenario's run beside its base run: summaries, trips, roads, time and memory
+uv run choicegraph calibrate CALIBRATION PROJECT                   # move coefficients until summaries meet their targets: calibrate NAME reads calibrations/NAME/calibration.yaml
 uv run choicegraph new NAME                                        # make a project folder that extends a starter and holds only your changes (--copy: all its files)
 uv run choicegraph copy STEPS                                      # copy one step's files (its spec, coefficients) from the project's parent into it, to edit them
 uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
@@ -117,6 +118,7 @@ compiled kernels) or a fixture of `tests/conftest.py`.
 benchmarks/                                          # activitysim, aequilibrae and skims comparisons, and kernels (step timing, parity), with results
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
 choicegraph/core/                                    # A project and its run: what its files declare, the tables, the steps, and what a run leaves.
+choicegraph/core/calibration/                        # A calibration: passes of a run from a checkpoint, the solve that moves the shifts, and its report.
 choicegraph/core/choices/                            # Running a choice model on rows of choosers: in chunks, in rounds, among entities, with shadow prices.
 choicegraph/core/estimation/                         # Fitting the coefficients of a project's models to what the people of a survey chose.
 choicegraph/core/lint/                               # The model system as a graph, without its data: its problems (`choicegraph lint`), its drawings and its traces.
@@ -125,9 +127,9 @@ choicegraph/core/packages/                           # What a package of a proje
 choicegraph/core/parallel/                           # One run in blocks of households, on several processes: the plan, the phases, the processes and the memory budget.
 choicegraph/core/reporting/                          # What a run says while it goes: the lines and the screen, run.log, the time and memory of each step, and its
 choicegraph/core/saved/                              # Runs on disk: run.json, seeds, the saved state and checkpoints, and carrying on from them.
-choicegraph/core/settings/                           # What a project's own files set: project.yaml along `extends:`, local.yaml, scenarios and the options of a run.
+choicegraph/core/settings/                           # What a project's own files set: project.yaml along `extends:`, local.yaml, scenarios, calibrations and the options of
 choicegraph/core/steps/                              # The types of step, a package's files read into them, what a step sees (`StepContext`), and a model called alone.
-choicegraph/core/tables/                             # What is worked out from tables alone, with no knowledge of a project: formulas, named numbers, summaries, trip
+choicegraph/core/tables/                             # What is worked out from tables alone, with no knowledge of a project: formulas, named numbers, summaries and
 choicegraph/core/world/                              # What a run holds: its tables, its skims and its choice log, how the inputs fill them, and where each lies on disk.
 choicegraph/extensions/                              # extensions that ship with choicegraph, one folder each
 choicegraph/extensions/activitysim/                  # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
@@ -159,6 +161,7 @@ ones below (`core/packages/entity_files.py`: keys agree, columns, derived column
 `packages/activitysim/entities.yaml` (the starters do) or a road network's in `packages/aequilibrae/entities.yaml` without copying the extension's file. Never make a
 package only to carry columns. A project changes one step's settings with `steps: {<package>.<label>: {...}}` in project.yaml
 (`core/packages/step_changes.py`, merged into the step as JSON merge patch, null deletes), never by copying a `package.yaml`.
+A calibration is `calibrations/<name>/calibration.yaml` with its target CSVs beside it (`core/settings/calibration.py` reads it, `core/calibration/calibrate.py` runs it, `docs/calibration.md` is the guide).
 An estimation (`estimations/NAME/estimation.yaml`, `core/estimation/estimation.py`) calls each listed model on a survey project's tables with `project.model`: nothing is drawn, and
 the models need not be in the survey's package.yaml (`ProjectDecl.estimated`), and only packages whose package.yaml is the survey's own run steps. A bundle (`core/estimation/bundle.py`) must give the engine's utilities from its files alone (`tests/test_estimation.py`).
 `core/estimation/fit.py` fits bundles (likelihood, derivatives, limits, errors; knows no project), and `core/estimation/estimate.py` is all around it: which cells are one number, what is held and why, the report,
@@ -167,7 +170,7 @@ fits whose values its logsums read (`Plan.needs`, `Project._change_coefficients`
 bundle's files at each step and must give `fit.Data`'s numbers (`tests/test_estimate_destination.py`): never hold every zone's rows. `sample: N` under a model writes a sample of zones instead: `zonesample._with_observed` puts the
 observed zone in once more than it was drawn, always, which is what `sample_correction` needs for draws with replacement (a fit draws no other way); its draws are not the run's (`ModelCall.design`). A nest's scale is a limit to those inside it (`fit._step`); a size term's weights are fitted by their logs, one held as the unit (`estimate._units`), from tables the bundle has beside its rows (`bundle.size_terms`). A step takes a cost and its product with a value of time (`fit._products`), so `evaluate(..., straight=)` leaves the bend of those products out, but at the end. Derivatives are analytic: check a change against differences (`tests/test_fit.py`).
 Named numbers are `constants.yaml` at a project's root (`core/tables/constants.py`), merged along `extends:` (nearest wins per name), read as `c.name` / `c.name[code or alt]` in specs and entity expressions.
-`parameters:` in a settings file (calibration, estimation) says which coefficients may change: `core/estimation/parameters.py` parses the block (row patterns, `group:`, `move:`, `bounds:`, `keep_sign:`), picks the cells of the models' coefficient tables into groups (one number each: a shift to add, or a tie to set) and writes them as `coefficients:` rows. Read it there; do not write a second parser.
+`parameters:` in a settings file (calibration, estimation) says which coefficients may change: `core/settings/parameters.py` parses the block (row patterns, `group:`, `move:`, `bounds:`, `keep_sign:`), picks the cells of the models' coefficient tables into groups (one number each: a shift to add, or a tie to set) and writes them as `coefficients:` rows. Read it there; do not write a second parser.
 `coefficients:` rows are one ordered list (`core/settings/coefficient_rows.py`, `Rows`), root parent first and scenario last. Read a package's changed files with `ProjectDecl.changed_files`, never `coefficient_rows.apply` on the package itself, which misses models that are not listed.
 `c.x` is rewritten to a parameter leaf `p.c.x` so constants ride the parameter-slot path (changing one never recompiles a kernel); they are not coefficients (`CompiledModel.constants`, never calibrated). Call `with_constants`, not `with_coefficients`.
 

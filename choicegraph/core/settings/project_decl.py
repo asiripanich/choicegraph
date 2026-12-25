@@ -79,6 +79,8 @@ class ProjectDecl:
     # a survey project read for an estimation (core.estimation): package -> the steps whose models it reads, which are
     # there whether its package.yaml lists them or not, and choose nothing. None: a project as any other
     estimated: dict[str, tuple[str, ...]] | None = None
+    # a parent's summaries this run cannot work out, left out of the packages: {package: {summary: why}} (core.lint.graph)
+    dropped: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -199,9 +201,10 @@ class ProjectDecl:
         estimated = None if self.estimated is None else self.estimated.get(name, ())
         runs = estimated is None or self.run is None or name in packages_of({self.flow: self.run})
         changes, places = self._changes(name)
-        pkg = load_package(package_roots(self.folders, name), changes, places, estimated, runs)
+        own = Path(self.folders[0]) / "packages" / name
+        pkg = load_package(package_roots(self.folders, name), changes, places, estimated, runs, own)
         pkg.changed = self.changed_files(pkg)
-        return pkg
+        return pkg.without(self.dropped.get(name))
 
     def _changes(self, package: str) -> tuple[dict[str, dict | None], dict[str, list[Place]]]:
         """What steps: changes in a package, and where, by the step's label."""
@@ -211,9 +214,9 @@ class ProjectDecl:
     def changed_files(self, pkg: PackageDecl) -> dict[Path, Path]:
         """The coefficients files of a package whose rows the project changes, and the files read in their place."""
         rows = self.coefficient_rows
-        return coefficient_rows.apply(rows, self._with_named(pkg)) if rows else {}
+        return coefficient_rows.apply(rows, self.with_named(pkg)) if rows else {}
 
-    def _with_named(self, pkg: PackageDecl) -> PackageDecl:
+    def with_named(self, pkg: PackageDecl) -> PackageDecl:
         """The package with the models `coefficients:` names and its package.yaml does not list, as a project it extends
         has them: a model that is listed may read their files (a logsum), and so may an estimation's."""
         there = {s.label for s in pkg.models}
@@ -229,7 +232,7 @@ class ProjectDecl:
         below = {str(layer.folder / "project.yaml") for layer in self.chain[1:]}
         far = [n for n in self.coefficient_rows if self.estimated is not None or n.by in below]
         near = [n for n in self.coefficient_rows if n not in far]
-        whole = {name: self._with_named(pkg) for name, pkg in packages.items()}
+        whole = {name: self.with_named(pkg) for name, pkg in packages.items()}
         out = coefficient_rows.unknown(near, packages)
         return out + coefficient_rows.unknown(far, whole, lambda: [m for p in packages.values() for m in _listed(p)])
 

@@ -7,7 +7,7 @@ import yaml
 
 from choicegraph import SpecError
 from choicegraph.cli import main as cli
-from choicegraph.core.estimation.parameters import cells, groups, parse
+from choicegraph.core.settings.parameters import cells, groups, parse
 from choicegraph.engine import load_coefficients
 from choicegraph.extensions.activitysim.importer.configs import Configs
 from choicegraph.extensions.activitysim.importer.project import import_project
@@ -126,7 +126,7 @@ def test_shared_and_constrained_coefficients_are_written_as_parameters_and_fixed
     assert block["fixed"] == {"auto_ownership": ["asc[2]"]}  # constrain T
     assert ("auto_ownership", 4, 5, 1) in report.ties
     assert "## Shared and fixed coefficients" in (out / "import_report.md").read_text()
-    # core.estimation.parameters reads it: every cell is in one group or fixed
+    # core.settings.parameters reads it: every cell is in one group or fixed
     table = load_coefficients(models / "auto_ownership.csv")
     found, _ = groups(parse(block["parameters"], "auto_ownership"), {"auto_ownership": table})
     fixed, _ = groups(parse([{"name": "fixed", "rows": block["fixed"]}], "fixed"), {"auto_ownership": table})

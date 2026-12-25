@@ -46,7 +46,7 @@ from ...errors import SpecError
 from ..packages import entity_files
 from ..packages.runplan import DEFAULT_FLOW
 from ..settings import extends, scenarios
-from ..tables import constants as constants_file
+from ..tables import constants as constants_file, summaries
 from ..world.inputs import SAMPLE_OPTION
 
 DEFAULT_NAME = "base"
@@ -415,6 +415,7 @@ def write_config(decl, folder: str | Path) -> Path:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(src / rel, target)
         _unite_entities(decl, name, dest / "packages" / name)
+        _unite_summaries(decl, name, dest / "packages" / name)
         own = replace(decl, scenario=None)  # the scenario's rows stay in its CSV, below
         for rel, file in own.load_package(name).changed.items() if own.changed_rows else ():
             (dest / "packages" / name / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -448,18 +449,52 @@ def _unite_entities(decl, name: str, folder: Path) -> None:
     )
 
 
+def _unite_summaries(decl, name: str, folder: Path) -> None:
+    """The same for models/summaries.yaml, whose summaries and targets merge by name along the chain."""
+    files = [
+        layer.folder / "packages" / name / "models" / "summaries.yaml"
+        for layer in decl.chain
+        if (layer.folder / "packages" / name / "models" / "summaries.yaml").is_file()
+    ]
+    dropped = getattr(decl, "dropped", {}).get(
+        name, {}
+    )  # what this run cannot work out of the parents' (core.lint.graph)
+    if len(files) < 2 and not dropped:
+        return
+    united = summaries.merge_files([(f, read_yaml(f) or {}) for f in files])
+    for gone in dropped:
+        for key in ("summaries", "targets"):
+            united[key].pop(gone, None)
+    left = f"; left out, as this run cannot work them out: {', '.join(dropped)}" if dropped else ""
+    text = yaml.safe_dump({k: v for k, v in united.items() if v}, sort_keys=False, width=120)
+    (folder / "models" / "summaries.yaml").write_text(
+        f"# the summaries.yaml files of the project and the projects it extends, united{left}\n{text}"
+    )
+
+
 # --------------------------------------------------------------------------- replacing a run
+CALIBRATION = (
+    "calibration"  # what a calibration did (core.calibration.calibrate), carried over when its scenario is run again
+)
 BEFORE = ".before"  # runs/base.before: the run that a run of base replaces, until that one finishes
 
 
 class Replaced:
     """The run a new one replaces, set aside until the new one finishes: deleted then, put back when the new one stops
-    before its first step (a mistyped option), and kept beside it when it stops later."""
+    before its first step (a mistyped option), and kept beside it when it stops later. A calibration puts it back
+    whenever it stops (core.calibration.calibrate.Previous)."""
 
     def __init__(self, folder: Path, kept: Path, note: str, finished: bool):
         self.folder, self.kept, self.note, self.finished = folder, kept, note, finished
 
     def delete(self) -> None:
+        """The new run finished. What a calibration wrote about itself in `calibration/` goes over to it when it has
+        none, because `calibrate NAME --accept` reads it after the scenario has been run; the next calibration of
+        the name replaces it."""
+        own, theirs = self.folder / CALIBRATION, self.kept / CALIBRATION
+        if theirs.is_dir() and not own.exists() and self.folder.is_dir():
+            theirs.rename(own)
+            shutil.rmtree(own / SCENARIO_BEFORE, ignore_errors=True)
         clear(self.kept)
 
     def put_back(self) -> None:
@@ -473,6 +508,9 @@ class Replaced:
             self.delete()
             return ""
         return f"the run it was to replace is kept in {self.kept} until a run of {self.folder.name} finishes"
+
+
+SCENARIO_BEFORE = "scenario_before"  # in calibration/ of a run set aside: its scenario, while it runs again
 
 
 def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> Replaced | None:

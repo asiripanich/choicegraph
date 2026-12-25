@@ -13,7 +13,7 @@ import polars as pl
 import pytest
 import yaml
 
-from choicegraph.core.estimation.parameters import cells, groups, parse
+from choicegraph.core.settings.parameters import cells, groups, parse
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.engine import load_coefficients
 from choicegraph.extensions.activitysim.importer.project import import_project

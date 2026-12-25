@@ -29,6 +29,7 @@ import gc
 import json
 import os
 import shlex
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -39,9 +40,11 @@ import polars as pl
 from . import __version__, schema
 from ._near import near
 from .core import agent_skills, compare, new, own_files, status
+from .core.calibration import calibrate
+from .core.calibration.solve import reason_text
 from .core.choices.models import overlay_constants
 from .core.estimation import estimate, estimation
-from .core.launch import NotRun, RunRequest, execute, option_pairs, package_list, say_extends, say_local
+from .core.launch import NotRun, RunRequest, Saved, execute, option_pairs, package_list, say_extends, say_local
 from .core.lint import render, trace
 from .core.lint.graph import describe
 from .core.lint.problems import Problem
@@ -53,15 +56,17 @@ from .core.parallel.block_plan import make_plan
 from .core.project import Project
 from .core.saved import runs, seeds, why
 from .core.saved.warm import base_name
-from .core.settings import extends
+from .core.settings import calibration, extends
 from .core.settings.options import check as check_options
 from .core.settings.project_decl import ProjectDecl
 from .core.side_by_side import run_each
+from .core.tables import targets
 from .core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
 from .engine import compile_model
 from .errors import ChoicegraphError, DataError, SpecError
 from .kernels import cache
 from .machine import cores, interrupt, limits
+from .machine.memory import memory
 from .spec_files import load_spec
 
 CORES_HELP = (
@@ -218,6 +223,112 @@ def cmd_list(args) -> int:
         print(f"{root}: no runs yet (choicegraph run {root} saves one to {runs.run_folder(root, None)})")
         return 0
     print(runs.format_runs(rows))
+    return 0
+
+
+def add_calibrate(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "calibrate",
+        help="move coefficients until summaries meet their targets: calibrate NAME reads "
+        "calibrations/NAME/calibration.yaml",
+    )
+    p.add_argument("calibration", metavar="NAME", help="a folder of calibrations/, which holds calibration.yaml")
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _data_flags(p)
+    p.add_argument("--passes", type=int, metavar="N", help="runs from the checkpoint at most (default: the file's)")
+    p.add_argument("--name", help="the run's name: saved to runs/NAME (default: the calibration's name)")
+    p.add_argument(
+        "--accept",
+        action="store_true",
+        help="run nothing: make the coefficients the calibration found the project's own, cell by cell, and "
+        "take its scenario away",
+    )
+    p.add_argument("--cores", metavar="N", help=CORES_HELP)
+    p.set_defaults(fn=cmd_calibrate, flow=None)
+
+
+def cmd_calibrate(args) -> int:
+    """`choicegraph calibrate NAME`: move the coefficient rows a calibration file names until its targets are
+    met, and keep the result as the scenario of its name (core.calibration.calibrate)."""
+    # a mistake in what is asked is refused (exit code 2, said on stderr, as every command's: main)
+    cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
+    decl = ProjectDecl.load(args.project, flow=cal.flow)
+    name = args.name or cal.name
+    if args.accept:
+        for line in calibrate.accept(decl, cal, runs.run_folder(decl.root, name)):
+            print(line)
+        return 0
+    options = option_pairs(args.option, "--option")
+    # everything the files say is checked first: a mistake in one leaves the earlier calibration's result as it is
+    calibration.free_scenario(decl.root, cal.name)
+    graph = describe(args.project, None, options, flow=cal.flow)
+    problems: list = graph.problems
+    if not problems:
+        light = Project(decl, None, options, build=False)
+        light.graph = graph
+        problems = calibrate.problems(light, cal)[1]
+    if problems:
+        raise NotRun("lint found problems, so nothing was run:", problems)
+    saved = Saved(RunRequest(project=args.project, name=name, flow=cal.flow, options=options), decl)
+    try:  # the run this one replaces is set aside; a run of the name that is still going is refused
+        saved.begin()
+    except BaseException:
+        saved.end("failed")  # puts the run it was to replace back
+        raise
+    # the last result stays until this one is done: put back if this run is stopped or fails
+    previous = calibrate.Previous.keep(decl.root, cal.name, saved)
+    if previous.recovered:
+        print(f"the scenario of calibration {cal.name}, left aside by a run that was killed, was put back first")
+    assert saved.folder is not None
+    shutil.rmtree(saved.folder / calibrate.FOLDER, ignore_errors=True)  # an earlier calibration's, now replaced
+    work = saved.folder / calibrate.FOLDER / "work"
+    t = time.perf_counter()
+    try:
+        result = calibrate.run(decl, cal, work, passes=args.passes, run_id=name, into=saved.folder, **options)
+        project = result.project
+        project.name = saved.name
+        shutil.rmtree(saved.folder / runs.CONFIG, ignore_errors=True)  # save writes the calibrated project's own
+        project._save_over(saved.folder)
+        out = calibrate.write(result, saved.folder)
+        if not project.plan.loops:  # a loop's road times are files of the pass that made them: kept with it
+            shutil.rmtree(work, ignore_errors=True)
+        inside = int((abs(result.after - result.target) <= result.tolerance).sum())
+        print(
+            f"done in {time.perf_counter() - t:.1f} s after {len(result.passes)} passes: {inside} of "
+            f"{result.target.size} target rows inside ({reason_text(result.reason)})"
+        )
+        for shift, value in zip(result.plan.shifts, result.x):
+            at_limit = " (at its limit)" if value <= shift.lo + 1e-9 or value >= shift.hi - 1e-9 else ""
+            print(f"  {shift.name}: {value:+.4f}{at_limit}")
+        print(f"saved the calibrated run to {saved.folder}; what the calibration did is in {out / 'report.html'}")
+        drawn = targets.lines_of(saved.folder)
+        if drawn:
+            print("as the saved run drew them (a drawn value differs from its expected one by drawing noise):")
+        for text in drawn:
+            print(f"  targets: {text}")
+        if result.scenario is not None:
+            where = result.scenario.relative_to(decl.root)
+            print(
+                f"the shifts are the scenario {cal.name} ({where}): `choicegraph run --scenario {cal.name}` runs "
+                f"them, `choicegraph calibrate {cal.name} --accept` makes them the project's own"
+            )
+        else:
+            print("no coefficient moved, so no scenario was written")
+        saved.end("finished", peak=memory().peak)
+        previous.drop()
+    except BaseException as exc:
+        try:
+            saved.over(exc)
+        finally:
+            saved.close()
+            kept = previous.kept
+            previous.restore()
+            if kept:
+                print(f"the last result of calibration {cal.name} is put back as it was", flush=True)
+        return 1
+    finally:
+        saved.close()
     return 0
 
 
@@ -413,6 +524,13 @@ def add_lint(commands: argparse._SubParsersAction) -> None:
         metavar="NAME",
         help="check the project with scenarios/NAME.yaml applied, and the coefficient rows it changes",
     )
+    p.add_argument(
+        "--calibration",
+        metavar="NAME",
+        help="also check calibrations/NAME/calibration.yaml and say what it would do: its shifts, where a pass starts "
+        "and stops, and the models each target is worked out from. Writes calibrations/NAME/parameters.csv, every "
+        "cell that may move with its file, value, bounds, group and the targets it is linked to",
+    )
     p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
     _data_flags(p)
     p.add_argument(
@@ -482,6 +600,8 @@ def cmd_lint(args) -> int:
             if f != decl.flow
         }
     )
+    if not g.problems and not any(others.values()) and args.calibration:
+        g.problems += [Problem(p) for p in _lint_calibration(args, g)]
     if not g.problems and not any(others.values()):
         print(
             f"{g.name}: no problems in {len(g.packages)} package{'s' if len(g.packages) != 1 else ''} and "
@@ -526,6 +646,31 @@ def _say_problems(found) -> int:
     for p in found.problems:
         print(f"  - {p}")
     return 1
+
+
+def _lint_calibration(args, g) -> list[str]:
+    """`lint --calibration NAME`: what the calibration would do, said, and the problems that would stop it."""
+    try:
+        cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
+        decl = ProjectDecl.load(args.project, flow=cal.flow or args.flow)
+        light = Project(decl, package_list(args.packages), option_pairs(args.option, "--option"), build=False)
+    except SpecError as exc:
+        return [str(exc)]
+    if cal.flow == args.flow or cal.flow is None:
+        light.graph = g
+    found, problems = calibrate.problems(light, cal)
+    if found is None:
+        return problems
+    for line in calibrate.describe(light, found):
+        print(f"{cal.label}: {line}")
+    table = calibration.table(found.shifts, calibrate.file_of(light, found), found.linked, found.link_shown)
+    for line in calibration.table_lines(found.shifts, found.linked, found.link_shown):
+        print(f"  {line}")
+    out = decl.root / calibration.FOLDER / cal.name / "parameters.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    table.write_csv(out)
+    print(f"{cal.label}: the {table.height} cells that may move are listed in {out.relative_to(decl.root)}")
+    return []
 
 
 def _lint_blocks(args, g) -> int:
@@ -1091,6 +1236,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_config,
         add_list,
         add_compare,
+        add_calibrate,
         add_new,
         add_copy,
         add_import,

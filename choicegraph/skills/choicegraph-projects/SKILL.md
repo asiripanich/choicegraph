@@ -17,6 +17,7 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/scenarios.md`: write a scenario, run it with several seeds, compare it with the base, warm starts.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
+- `reference/calibration.md`: targets, `calibrations/NAME/calibration.yaml`, `choicegraph calibrate`, examples and limits.
 - `reference/commands.md`: every `choicegraph` command with its options.
 
 ## Steps
@@ -138,6 +139,27 @@ sample: that is another project, which `extends:` the base.
 
 A scenario's loop and shadow prices start from those of `runs/base` when that run matches, and the run says so;
 `--cold` starts afresh.
+
+## A calibration
+
+A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and its target CSVs.
+`targets:` holds each target: a `summary:` written there with `file:` (a CSV beside it with the
+summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
+`models/summaries.yaml` (every run then prints `targets: NAME: N of M target rows inside`).
+`parameters:` names the coefficient cells to move (`rows: {model: "name[index/alt]"}` patterns with
+`*` and `a|b`, or `{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:` (and `link:`, the target
+rows a parameter follows, for `method: log_ratio`; `newton` is the default and needs none). `run: {through: MODEL}`
+says where a pass stops; left out, it stops after the last model a target needs. Check it with
+`choicegraph lint . --calibration NAME` (it writes `calibrations/NAME/parameters.csv`, every parameter
+with its file, value, limits and linked targets), run `choicegraph calibrate NAME`, read
+`runs/NAME/calibration/report.html`. The result is the scenario `NAME`; nothing in the project changes
+until `choicegraph calibrate NAME --accept`, which writes the project's own coefficients CSV, or, for a
+parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under `coefficients:` in
+project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's
+are held to its share. Lint names a target value no model can choose; fix it, as the row is left out of the fit.
+Day pattern (`cdap`) is fitted from each member's own probabilities, the scheduling models round by round, and tours per person or by purpose from their frequency model. A target of two models' choices on the same rows (hours by mode) is worked out from the last, the earlier ones counted as drawn and weighted by their chance; trips per tour cannot be fitted yet. `--accept` takes the scenario's values as they are. A fitted summary must be of the model's own chooser table,
+and a model inside a loop needs `run: {flow: NAME}` naming a flow without the loop
+(`reference/calibration.md`).
 
 ## A big run
 
