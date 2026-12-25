@@ -124,7 +124,11 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
         return [{"use": f"activitysim.{model}", "spec": f"models/{same}.yaml"}]
     steps = []
     unit = planned.entry["choosers"]
-    for part in parts_of(over, planned.yml) or [None]:  # a model ActivitySim segments into specs: one step each
+    parts = list(parts_of(over, planned.yml))  # a model ActivitySim segments into specs: one step each
+    if set(parts) <= set(order := _tour_types(run.cfgs)):
+        # ActivitySim numbers a person's tours in this order and schedules them by number, whatever their type
+        parts.sort(key=order.index)
+    for part in parts or [None]:
         label = f"{model}_{part}" if part else model
         line = ModelLine(asim, label, 0, 0)
         try:
@@ -139,6 +143,12 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
             step["with"] = line.with_
         steps.append({**step, **(over.get("step") or {})})
     return steps
+
+
+def _tour_types(cfgs: Configs) -> list[str]:
+    """The non-mandatory tour types, in the order a person's tours are numbered."""
+    path = cfgs.path("non_mandatory_tour_frequency_alternatives.csv")
+    return path.read_text().splitlines()[0].split(",") if path else []
 
 
 def _wiring_text(cfgs: Configs) -> str:

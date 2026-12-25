@@ -83,6 +83,17 @@ models:
       files: &tdd_files {tdd_alts: tour_departure_and_duration_alternatives.csv}
       sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
       availability: {tdd: tt.fits}
+    logsum: &tdd_logsum   # of a config with LOGSUM_SETTINGS: what the mode choice logsum at each hour reads of the tour
+      person: [age, value_of_time]
+      household: [auto_ownership, hhsize, num_workers]
+      chooser: &tdd_chooser
+        density_index: person.household.home_zone_id.density_index
+        parent_tour_mode: "''"
+        is_mandatory: "False"
+        is_joint: "False"
+        is_atwork_subtour: "False"
+        is_escort: tour_type == 'escort'
+        free_parking_available: "False"
   # mandatory tours: ActivitySim's SPEC_SEGMENTS (work, school) are two specs, one step each, and the spec
   # reads the mode choice logsum of the tour at each alternative's periods
   mandatory_tour_scheduling:
@@ -95,16 +106,15 @@ models:
       availability: {tdd: tt.fits}
     parts:
       work: {spec: {filter: "chooser.tour_type == 'work'"}}
-      school: {spec: {filter: "chooser.tour_type == 'school'"}}
+      school:
+        spec: {filter: "chooser.tour_type == 'school'"}
+        univ: {spec: {filter: "chooser.tour_type == 'school' and not person.is_university"}}   # beside a part univ
+      univ: {spec: {filter: "chooser.tour_type == 'school' and person.is_university"}}   # a config with a spec for them
     logsum:
-      person: [age, value_of_time]
-      household: [auto_ownership, hhsize, num_workers]
+      <<: *tdd_logsum
       chooser:
-        density_index: person.household.home_zone_id.density_index
-        parent_tour_mode: "''"
+        <<: *tdd_chooser
         is_mandatory: "True"
-        is_joint: "False"
-        is_atwork_subtour: "False"
         is_escort: "False"
         free_parking_available: tour_type == 'work' and person.free_parking_at_work
   joint_tour_scheduling:
