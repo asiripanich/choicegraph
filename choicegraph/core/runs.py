@@ -26,6 +26,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from dataclasses import replace
 from datetime import datetime
@@ -225,12 +226,50 @@ def now() -> str:
 
 def status(meta: dict) -> str | None:
     """What run.json says of its run, or "stopped" when the process is gone and wrote no end."""
-    if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and not alive(meta["pid"]):
+    if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and not going(meta):
         return "stopped"
     return meta.get("status")
 
 
-def alive(pid: int) -> bool:
+SLACK = 10.0  # seconds a run's process may seem to have begun after the run did: both times are rounded
+
+
+def going(meta: dict) -> bool:
+    """Whether the run of this run.json (or seeds.json) still goes: it says running, and the process that wrote it is
+    there. The number of a process that is gone can be another program's by now, one that began after the run did."""
+    pid = meta.get("pid")
+    if meta.get("status") != "running" or not isinstance(pid, int) or not _alive(pid):
+        return False
+    ended, began = _process(pid)
+    if ended:
+        return False
+    try:
+        started = datetime.fromisoformat(str(meta.get("started"))).timestamp()
+    except ValueError:
+        return True
+    return began is None or began <= started + SLACK
+
+
+def _process(pid: int) -> tuple[bool, float | None]:
+    """Whether a process has ended (and only waits for its parent to look), and when it began, in seconds since 1970
+    (None where the system does not say)."""
+    try:
+        if sys.platform == "linux":
+            fields = Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()  # from the third field, its state
+            up = time.clock_gettime(time.CLOCK_BOOTTIME)
+            return fields[0] in "ZX", time.time() - up + int(fields[19]) / os.sysconf("SC_CLK_TCK")
+        if sys.platform != "win32":
+            out = subprocess.run(
+                ["ps", "-p", str(pid), "-o", "stat=", "-o", "lstart="],
+                capture_output=True, text=True, check=True, timeout=5, env={**os.environ, "LC_ALL": "C"},
+            ).stdout.split(maxsplit=1)  # fmt: skip
+            return out[0].startswith("Z"), time.mktime(time.strptime(out[1].strip(), "%a %b %d %H:%M:%S %Y"))
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        pass
+    return False, None
+
+
+def _alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -274,6 +313,18 @@ def identity(root: str | Path, folder: Path, name: str, seed: object, started: s
     }
 
 
+def still_going(folder: Path) -> dict:
+    """What a run.json that is written before its run has ended keeps of the one there: that the run goes, in this
+    process, and since when. Empty when this process makes no run in the folder (Record.end says how a run ended)."""
+    try:
+        meta = json.loads((folder / "run.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    if meta.get("status") != "running" or meta.get("pid") != os.getpid():
+        return {}
+    return {"status": "running", "pid": meta["pid"], "started": meta["started"], "ended": None, "seconds": None}
+
+
 class Record:
     """The run.json of a run being made: written as running, then finished, failed or stopped."""
 
@@ -283,9 +334,9 @@ class Record:
         self._t = time.perf_counter()
 
     @classmethod
-    def start(cls, folder: Path, root: str | Path, name: str, seed: object) -> "Record":
+    def start(cls, folder: Path, root: str | Path, name: str, seed: object, **more: object) -> "Record":
         folder.mkdir(parents=True, exist_ok=True)
-        meta = {**identity(root, folder, name, seed, now()), "status": "running", "pid": os.getpid()}
+        meta = {**identity(root, folder, name, seed, now()), **more, "status": "running", "pid": os.getpid()}
         record = cls(folder, meta)
         record._write()
         return record
@@ -466,7 +517,7 @@ def _replaceable(folder: Path, protect: tuple[Path, ...]) -> dict | None:
         meta = json.loads((folder / marker).read_text())
     except (OSError, ValueError):
         meta = {}
-    if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and alive(meta["pid"]):
+    if going(meta):
         raise SpecError(
             f"{folder} is being written by a run that is still going (process {meta['pid']}); "
             "wait for it, or give this run another --name"
