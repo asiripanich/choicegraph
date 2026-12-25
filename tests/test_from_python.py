@@ -13,6 +13,9 @@ import choicegraph
 from blockdata import city_project
 from choicegraph.core.packages import extensions
 from choicegraph.core.packages.own_code import load_file
+from choicegraph.core.project import Project
+from choicegraph.core.saved import runs
+from choicegraph.core.status import status
 from choicegraph.core.world.layout import Layout
 from choicegraph.errors import SpecError
 from citydata import copy_loop
@@ -74,9 +77,27 @@ def test_a_save_that_fails_in_its_own_folder_leaves_the_finished_run_beside_it(c
                 project.save()
         assert json.loads((run / "run.json").read_text())["status"] == "running"
         assert sorted(size for _, size in everything(before).values()) == sorted(size for _, size in was.values())
-    with pytest.raises(Exception, match="no_such_column"):
-        project.save(tmp_path / "elsewhere")
     assert sorted(p.name for p in tmp_path.iterdir()) == ["city", "run", "run.before"]
+
+
+def test_a_run_that_its_summaries_stop_is_read_back_and_saved(city, tmp_path, monkeypatch):
+    """Its tables and choices are all there, in a folder where no run was before too."""
+    options, base, own, new = {"households": 30}, city / "runs" / "base", tmp_path / "own", tmp_path / "new"
+    project = choicegraph.open(city, options=options, run_dir=own)
+    project.simulate()
+    with monkeypatch.context() as broken:
+        broken.setattr(Project, "_write_results", lambda *a, **k: 1 / 0)
+        for save in (lambda: choicegraph.run(city, options=options), project.save, lambda: project.save(new)):
+            with pytest.raises(ZeroDivisionError):
+                save()
+    for run, said in ((base, "failed"), (own, "running"), (new, "running")):
+        assert runs.read(run)["status"] == said and not status(run).stale
+        back = choicegraph.load(run)
+        assert back.log.count() == project.log.count() > 0 and back.view("tours").equals(project.view("tours"))
+        saved = back.save(tmp_path / f"{run.name}_saved")
+        meta = runs.read(saved)
+        assert meta["status"] == "finished" and not {"message", "pid", "host"} & meta.keys()
+        assert (saved / "outputs" / "travel" / "summaries").is_dir()
 
 
 @pytest.mark.parametrize("blocks", [None, pytest.param(2, marks=pytest.mark.slow)])
