@@ -449,6 +449,14 @@ def test_a_schedule_has_the_hours_of_each_value_of_the_key_they_differ_by(tmp_pa
     assert hours["parts"] == shop["parts"]
 
 
+def test_the_travel_time_terms_of_an_imported_project_are_called_cost_too():
+    """It has the extension's words alone, and its cost terms are written with the coefficient of time."""
+    folder = Path(activitysim.__file__).parent
+    assert words_for([folder]).terms["coef_ivt"] == "Travel time and cost"
+    spec = folder.parents[2] / "tests/data/asim_configs/prototype_mtc/tour_mode_choice.csv"
+    assert re.search(r"cost.*,coef_ivt", spec.read_text(encoding="utf-8"), re.IGNORECASE)
+
+
 @pytest.mark.parametrize(("starter", "name"), [("mtc", "Travel time and cost"), ("sandag", "Travel time")])
 def test_the_travel_time_term_is_called_cost_only_where_the_cost_is_in_it(starter, name):
     folder = Path(activitysim.__file__).parent
