@@ -10,7 +10,8 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
-from choicegraph.core.compare import compare, mean_of, road_totals, side_by_side, transit_totals
+from choicegraph.core.compare import compare, mean_of, side_by_side
+from choicegraph.core.saved.results import Results, key_columns
 from choicegraph.errors import SpecError
 from choicegraph.omx import write_omx
 from citydata import Ended, copy_city
@@ -93,7 +94,7 @@ def test_trip_matrices_and_road_volumes_are_added_up(city):
                 "distance": [1.5, 4.0],
             }  # fmt: skip
         ).write_parquet(out / "links.parquet")
-    roads = road_totals(city / "runs" / "base")
+    roads = Results.of(city / "runs" / "base", "this test").roads
     assert roads.filter(pl.col("period") == "all").rows() == [
         ("all", "vehicle_distance", 23.0),
         ("all", "vehicle_hours", 2.0),
@@ -122,7 +123,7 @@ def test_transit_riders_are_added_up(city):
                 "load": [10.0 * scale, 10.0 * scale, 4.0],
             }  # fmt: skip
         ).write_parquet(out / "transit.parquet")
-    riders = transit_totals(city / "runs" / "base")
+    riders = Results.of(city / "runs" / "base", "this test").transit
     assert riders.filter((pl.col("period") == "all") & (pl.col("type") == "all")).rows() == [
         ("all", "all", "boardings", 14.0),
         ("all", "all", "passenger_hours", 1.9),  # (10 x 6 + 10 x 3 + 4 x 6) / 60
@@ -143,6 +144,14 @@ def test_rows_only_one_run_has_count_zero_and_rows_without_keys_match_in_order()
     assert side_by_side(base, scen, ["mode"], zero=False)["count_scenario"].to_list() == [2.0, 2.0, None]
     total = side_by_side(pl.DataFrame({"count": [4.0]}), pl.DataFrame({"count": [5.0]}), [])
     assert total.rows() == [(4.0, 5.0, 1.0)]
+
+
+def test_the_rows_of_a_python_summary_are_named_by_text_and_the_numbers_that_tell_them_apart():
+    zones = pl.DataFrame({"mode": ["car", "car"], "zone": [1, 2], "trips": [5, 6], "count": [1, 2]})
+    assert key_columns(None, zones) == ["mode", "zone"]
+    assert key_columns(None, zones.drop("mode")) == ["zone"]
+    assert key_columns(None, pl.DataFrame({"trips": [5], "miles": [2.5]})) == []  # one row of two values
+    assert key_columns(None, pl.DataFrame({"mode": ["car", "car"], "count": [1, 2]})) == []
 
 
 def test_a_run_given_as_a_folder_is_compared_from_anywhere(city, tmp_path, monkeypatch, capsys):
@@ -310,7 +319,7 @@ def test_a_seed_that_did_not_finish_is_left_out_and_one_run_does_not_pair_with_s
 
 
 def test_the_printed_table_leads_with_totals_and_modes_not_a_single_zone():
-    from choicegraph.core.compare import Comparison, Side
+    from choicegraph.core.compare import Comparison
 
     def frame(keys, base, scenario):
         n = len(base)
@@ -324,7 +333,7 @@ def test_the_printed_table_leads_with_totals_and_modes_not_a_single_zone():
         )
 
     zones = list(range(40))
-    c = Comparison(Side(Path("base"), {}), Side(Path("dearer"), {}))
+    c = Comparison(Results(Path("base"), {}), Results(Path("dearer"), {}))
     c.summaries = {
         "by_zone": frame({"zone": zones}, [1.0] * 40, [9.0] + [1.0] * 39),
         "trips_by_mode": frame({"mode": ["bus", "car"]}, [10.0, 90.0], [15.0, 85.0]),
