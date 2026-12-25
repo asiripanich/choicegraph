@@ -465,7 +465,7 @@ def add_new(commands: argparse._SubParsersAction) -> None:
     )
     p.add_argument("name", help="the new project's folder")
     p.add_argument(
-        "--from", dest="source", default="mtc", help="a starter (mtc, mwcog, sandag) or a project folder (default mtc)"
+        "--from", dest="source", default="mtc", help="a starter (mtc, sandag) or a project folder (default mtc)"
     )
     p.add_argument(
         "--copy", action="store_true", help="copy every file of the starter instead: later fixes to it don't reach you"

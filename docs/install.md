@@ -55,7 +55,7 @@ things differ:
 $ choicegraph new myregion --from mtc
 ```
 
-The other starters are `sandag` and `mwcog`. This makes a project that extends the starter and holds only what you change; its `inputs/README.md` says which data files to bring. [Quickstart](quickstart.md)
+The other starter is `sandag`. This makes a project that extends the starter and holds only what you change; its `inputs/README.md` says which data files to bring. [Quickstart](quickstart.md)
 walks through the whole run.
 
 ## Compiled kernels

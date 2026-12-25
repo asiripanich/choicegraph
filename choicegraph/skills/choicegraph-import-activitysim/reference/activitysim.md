@@ -77,11 +77,11 @@ in ActivitySim.
 
 `projects/mtc` in the extension is a starter project on ActivitySim's prototype_mtc
 data, which `choicegraph new myregion --from mtc` extends (or copies, with `--copy`).
-`projects/mwcog` does the same on prototype_mwcog for the models MTC doesn't run (work
-from home, transit passes, free parking, telecommute frequency, and SANDAG ABM3's
-telecommute status), and `projects/sandag` is SANDAG's ABM3 resident model on its small
-sample. They are demonstrations and parity checks, not the scope: the extension
-covers every model ActivitySim 1.6.0 registers.
+`projects/sandag` is SANDAG's ABM3 resident model on its small sample. They are
+demonstrations and parity checks, not the scope: the extension covers every model
+ActivitySim 1.6.0 registers. For another of ActivitySim's examples, such as
+prototype_mwcog with its work from home and transit pass models,
+[import it](import.md).
 
 ## Models
 
@@ -92,8 +92,8 @@ checked against ActivitySim.
 <summary>Plain choices: car ownership, work from home, telecommute, transit pass, free parking, vehicles, tour, subtour and trip mode, trip purpose</summary>
 
 - Auto ownership, work from home, transit pass subsidy and ownership, free parking and telecommute frequency:
-  done (free parking also on MTC).
-- Telecommute status: done on MWCOG with SANDAG ABM3's spec, its 2-3 days a week counted as 2.5. Over 3 seeds
+  done. Free parking runs on MTC, all of them in an [import](import.md) of prototype_mwcog.
+- Telecommute status: done on SANDAG. It was checked on MWCOG's data with SANDAG ABM3's spec, its 2-3 days a week counted as 2.5. Over 3 seeds
   the share telecommuting by days a week is within 1.8 standard errors of days / 5.
 - Vehicle type choice: done on MTC, from prototype_mtc_extended, one vehicle at a time by rounds without a
   timetable.
@@ -120,9 +120,9 @@ checked against ActivitySim.
   the mode kind's `pnr:` option reruns lot and tour mode choice for tours at full lots, checked on a small
   project. Transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the project gives.
 - Parking location: done, as a plain location model through the parking zone (`od: via: alt`). prototype_arc's
-  spec, which its example leaves switched off, is in tests/data/parking_location. It matches ActivitySim's
-  probabilities on that example with parking switched on and made-up parking zones: 3,705 trips, largest
-  difference 8.6e-8 (`benchmarks/activitysim/results/arc_parking_parity.json`).
+  spec, which its example leaves switched off, is in tests/data/parking_location. On that example with
+  parking switched on and made-up parking zones, 2,000 households, all 1,703 trips park where ActivitySim's do
+  ([`choicegraph compare activitysim`](import.md#6-check-that-it-chooses-the-same)).
 
 </details>
 

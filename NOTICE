@@ -11,11 +11,11 @@ ActivitySim (https://github.com/ActivitySim/activitysim)
   licence text is below.
   Files derived from ActivitySim's example configurations and reference outputs, each edited
   or reduced for choicegraph:
-    - the starter projects in choicegraph/extensions/activitysim/projects/ (mtc,
-      mwcog): model specifications, coefficient files, alternatives and annotation files
+    - the starter project in choicegraph/extensions/activitysim/projects/mtc/: model
+      specifications, coefficient files, alternatives and annotation files
     - benchmarks/activitysim/activitysim_configs/ and benchmarks/activitysim/choicegraph_spec/
-    - tests/data/asim_final_columns.json, tests/data/asim_mwcog_final_columns.json,
-      tests/data/asim_sandag_final_columns.json and tests/data/timetable_activitysim.npz
+    - tests/data/asim_final_columns.json, tests/data/asim_sandag_final_columns.json and
+      tests/data/timetable_activitysim.npz
     - tests/data/mtc/ (a slice of the prototype_mtc example data: 25 zones, 200 households, their skims)
     - tests/data/asim_configs/ (the prototype_mtc, prototype_mwcog and prototype_arc configs, ARC's
       largest file and legacy folder left out)

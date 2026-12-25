@@ -132,8 +132,7 @@ def test_a_logsum_kernel_stops_too(city, rule, reads):
         model.kernel_logsums(city, tours, row, zones, zone)
 
 
-@pytest.mark.parametrize("starter", ["sandag", "mwcog"])
-def test_a_worker_with_no_telecommute_frequency_may_telecommute_in_the_starters(starter):
+def test_a_worker_with_no_telecommute_frequency_may_telecommute_in_the_sandag_starter():
     """Who works at home is asked no frequency: commuting is closed to them, so telecommuting must be open."""
     persons = pl.DataFrame(
         {
@@ -143,6 +142,6 @@ def test_a_worker_with_no_telecommute_frequency_may_telecommute_in_the_starters(
             "telecommute_frequency": [None, "No_Telecommute", "4_days_week"],
         }
     )
-    model = compile_model(load_spec(PROJECTS / starter / "packages/activitysim/models/telecommute_status.yaml"))
+    model = compile_model(load_spec(PROJECTS / "sandag" / "packages/activitysim/models/telecommute_status.yaml"))
     bound = model.bind(DataContext({"persons": persons}, {"persons": "person_id"}, {}))
     assert bound.avail.tolist() == [[True, False], [False, True], [True, True]]
