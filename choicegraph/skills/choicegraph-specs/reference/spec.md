@@ -63,6 +63,7 @@ nests:
 | `files` | tables the model reads from files beside the spec, each read into its table before the run: `files: {tdd_alts: tour_departure_and_duration_alternatives.csv}`; models that read one table name the same file |
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
 | `probabilities` | draw from a table of probabilities in place of `utilities:` (see below) |
+| `labels` | what `choicegraph explain` calls the parts of the utility ([below](#labels)) |
 | `reasons` | whose reasons this model's choice log keeps, over `save: reasons:` in `project.yaml`: `all`, `none`, a percent such as `1%`, or `{households: [1001]}` (see [the choice log](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept)) |
 
 ## Attributes
@@ -248,8 +249,26 @@ Each term is worked out once where it is the same for every alternative, then mu
 by each alternative's coefficient. Explain output names a term at each alternative as
 `term @ alternative`, and each line traces to its CSV row:
 
-- the choice log's reasons, which `choicegraph explain` lists, by coefficient: `b_workers[alt] @ two`
+- the choice log's reasons, by coefficient: `b_workers[alt] @ two`
 - `BoundModel.explain` by whole term: `b_workers[alt] * hh.workers @ two`
+
+### Labels
+
+`choicegraph explain` names a part of the utility by its coefficient, such as `coef_ivt`. `labels:` gives it plain words:
+
+```yaml
+labels:
+  parking: [daily_parking_cost]                    # a column
+  fare: [FAR]                                      # a skim, or the end of its name: WLK_LRF_WLK_FAR
+  cars owned: [ASC_no_auto, ASC_auto_deficient]    # coefficients
+  travel time: [coef_ivt]                          # what is left of coef_ivt
+```
+
+A label takes every part that reads one of its names: a coefficient, an attribute, a column, a constant or a skim. Where
+one term adds up several things, as a generalised cost adds time, fare and parking, each of them finds its own label, so
+`explain` can tell parking from time although both share `coef_ivt`. The first label that fits wins, so put the
+special ones first. Labels are read only by `explain`: they change no utility and cost a run nothing.
+A name the utilities do not read is an error.
 
 ## Names in expressions
 

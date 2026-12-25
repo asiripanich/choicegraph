@@ -226,6 +226,24 @@ utilities:
 - p.walk_ferry_ASC[purpose, alt] * walk_ferry_available
 - p.drive_light_rail_ASC[purpose, alt] * (drive_ferry_available == False)
 - p.drive_ferry_ASC[purpose, alt] * drive_ferry_available
+# what choicegraph explain calls the terms: the first label that names something a part of a term reads
+labels:
+  parking: [daily_parking_cost]
+  fare: [FAR]
+  tolls: [BTOLL, VTOLL]
+  running cost: [costPerMile]
+  taxi or ride-hail fare: [ivot]
+  walking and access: [DISTWALK, terminal_time, origin_walk_time, destination_walk_time, WAUX, DTIM]
+  cycling: [DISTBIKE]
+  waiting: [IWAIT, XWAIT, totalWaitTaxi, totalWaitSingleTNC, totalWaitSharedTNC]
+  transfers: [BOARDS]
+  density and terrain: [density_index, dest_density_index, dest_topology]
+  travel time: [coef_ivt]
+  cars owned: [ASC_no_auto, ASC_auto_deficient, ASC_auto_sufficient, joint_ASC_no_auto, joint_ASC_auto_deficient, joint_ASC_auto_sufficient]
+  downtown destination: [transit_CBD_ASC]
+  light rail or ferry: [walk_light_rail_ASC, walk_ferry_ASC, drive_light_rail_ASC, drive_ferry_ASC]
+  age and household size: [coef_age1619_da_multiplier, coef_hhsize1_sr_multiplier, coef_hhsize2_sr_multiplier, coef_age16p_sr_multiplier, coef_age010_trn_multiplier]
+  mode constant: [ASC]
 availability:
   # drive to transit is not available on at-work subtours: ActivitySim's coefficients give those
   # alternatives about -999 (ASC_auto_deficient and ASC_auto_sufficient, atwork) instead
