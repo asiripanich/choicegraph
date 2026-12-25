@@ -180,7 +180,7 @@ def _changed(plan: Plan, kept: dict) -> list[str]:
     """Why the runs that are there are not those of the plan, in words; empty when they are."""
     now, out = plan.settings, []
     if kept["choicegraph"] != runs.version():
-        out.append(f"choicegraph {kept['choicegraph']}, now {runs.version()}")
+        return [f"choicegraph {kept['choicegraph']}, now {runs.version()}"]  # which may write study.json otherwise
     for key in ("seed", "flow"):
         if kept[key] != now[key]:
             out.append(f"{key}: {kept[key]}, now {now[key]}")
@@ -247,7 +247,7 @@ class _Making:
                     "or make every run again with --again"
                 ) from None
         else:
-            self.record.set(run.what, self.planned[run.what].digest, "failed", **about, message=_message(run.folder))
+            self.record.set(run.what, self.planned[run.what].digest, "failed", **about, message=_message(run))
         if self.done >= FAILED_FIRST and not self.good:
             raise _Stop(f"the first {self.done} drawn runs all failed, so the study stops here")
         now, left = time.perf_counter(), self.todo - self.done
@@ -257,9 +257,10 @@ class _Making:
             self.said = now
 
 
-def _message(folder: Path) -> str:
-    """What stopped a run, as its run.json says."""
-    return str(runs.read(folder).get("message") or "") if runs.is_run(folder) else ""
+def _message(run: side_by_side.Run) -> str:
+    """What stopped a run, as its run.json says, or its console for a run that was refused."""
+    assert run.folder is not None
+    return str(runs.read(run.folder).get("message") or run.said) if runs.is_run(run.folder) else run.said
 
 
 def _use(plan: Plan, record: study_runs.Record, run: Planned, **about: object) -> bool:

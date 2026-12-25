@@ -86,10 +86,12 @@ draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory
 :language: text
 ```
 
-- **Stopped, or a run failed?** Give the same command again. It keeps the runs that finished and makes the others.
+- **Stopped, or a run failed?** Give the same command again, without `--again`. It keeps the runs that finished and makes
+  the others.
 - **Want a narrower answer?** `--runs 200` adds 100 runs to the 100 that are there.
 - **Changed the project, or a range?** Runs of two different projects can't be put together, so the command names what
-  changed and stops. `--again` makes them all again. (A change to the input data itself is not noticed.)
+  changed and stops. `--again` makes them all again. An edit while the study runs stops it too: undo the edit to carry
+  on. (A change to the input data itself is not noticed.)
 - **`choicegraph study`** alone lists the project's studies.
 
 ## Read the results
@@ -117,8 +119,14 @@ The study's folder holds the rest:
 | `effects.csv` | every input's part in every result |
 | `inputs.csv` | what each draw gave every input |
 | `values.parquet` | every number of every run, to look further yourself |
-| `runs/base_007/` | the project with draw 7. `choicegraph compare NAME/free_transit_007 --base NAME/base_007` compares one pair |
-| `changes/base_007.yaml` | the scenario file of that run. `choicegraph run . --scenario` with it makes the run again, whole |
+| `runs/base_007/` | the project with draw 7; `base_000` is the project as it is, kept whole. `choicegraph compare NAME/free_transit_007 --base NAME/base_007` compares the summaries of one pair |
+| `changes/base_007.yaml` | the scenario file of that run |
+
+To look into one draw, make its run again and keep all of it, with the `--option` and `--sample` that the study had:
+
+```console
+$ choicegraph run . --scenario runs/NAME/changes/base_007.yaml --base NAME/base_000 --name draw_7
+```
 
 ### The columns of the files
 
@@ -139,7 +147,8 @@ input which does nothing would stay under in 19 of 20 studies.
 
 ## What the range is, and is not
 
-- **Every run has the same households and the same random draws**, so runs differ only by the inputs. A study doesn't
+- **Every run has the same households and the same random draws**, so runs differ only by the inputs. (A
+  [loop](models/loops.md) stops when it is close enough, which leaves small differences of its own.) A study doesn't
   measure the noise of the draws: several [seeds](scenarios.md#is-the-change-real-or-chance) do.
 - **It is the range of your inputs' doubt.** What the study doesn't vary counts as certain, also the model itself.
 - The draws are spread evenly over each range ([randomised Halton
@@ -152,5 +161,6 @@ input which does nothing would stay under in 19 of 20 studies.
 
 The runs share one copy of the skims, and each has its own memory, as [several scenarios](scenarios.md#memory-and-time)
 do. The road times and shadow prices of a run start from those of the project's own run, so a
-[loop](models/loops.md) needs fewer passes. A run that finished keeps about a quarter of a megabyte; the project's own run is
-kept whole.
+loop needs fewer passes. With a loop or shadow prices the project is run once more as it is, `base_again`, from the same
+start as the others, and the results are set beside that run. A run that finished keeps about half a megabyte; the
+project's own run is kept whole.

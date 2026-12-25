@@ -257,7 +257,7 @@ def test_the_printed_lines_say_the_range_what_moves_it_and_the_change_beside_the
     assert out[-2] == "35 of 37 results do not change in any run, and are left out"
     assert out[-1].startswith("? less than half of this comes from the inputs one by one")
     assert not any("seconds" in line or "people" in line for line in out)
-    few = {"base": ranges({k: run(trips=k) for k in range(4)}, {"a": np.arange(3.0), "b": np.ones(3)})}
+    few = {"base": ranges({k: run(trips=k) for k in range(4)}, {"a": np.arange(3.0)})}
     assert lines(few)[-1] == "what moves a result takes 4 runs to say with these inputs; there are 3"
     short = {"base": found["base"], beside("free"): few["base"]}
     assert lines(short)[-1].startswith("? less") and lines(short)[-2].endswith("there are 3 of free")

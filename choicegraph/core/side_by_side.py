@@ -49,6 +49,7 @@ class Run:
     scenario: str | None = None  # of the project, None: as it is
     seed: int | None = None  # with --seeds: one of them
     code: int | None = None
+    said: str = ""  # the last line of the console of one that failed
     seconds: float = 0.0
     peak_gb: float | None = None
 
@@ -176,8 +177,10 @@ def _tell(run: Run, console: IO[str], say: Callable[[str], None], brief: bool = 
     else:
         console.seek(0)
         say(f"   {run.what}: failed (exit code {run.code}) after {run.seconds:.0f} s; the end of its console:")
-        for line in console.read().splitlines()[-LAST_LINES:]:
+        lines = console.read().splitlines()
+        for line in lines[-LAST_LINES:]:
             say(f"     {line}")
+        run.said = next((line for line in reversed(lines) if line.strip()), "")
     console.close()
 
 

@@ -804,7 +804,8 @@ def add_study(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--again",
         action="store_true",
-        help="make every run again, also those that are there: needed once the project or the ranges have changed",
+        help="make every run again, also those that are there: needed once the project or the ranges have changed. Leave it "
+        "out to carry on a study that stopped",
     )
     p.add_argument("--flow", help="the flow of run: to run, by name (default: the first one in project.yaml)")
     _data_flags(p)

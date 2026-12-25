@@ -342,9 +342,10 @@ def test_the_other_commands_know_a_study(city, capsys):
 
 @pytest.mark.slow
 def test_a_whole_study_of_the_city(ran, tmp_path):
-    """Real runs, each a process of its own, two at a time."""
+    """Real runs, each a process of its own, two at a time, of a project whose own runs keep checkpoints."""
     city = tmp_path / "city"
     shutil.copytree(ran[0], city)
+    (city / "project.yaml").write_text((city / "project.yaml").read_text() + "save: {checkpoints: all}\n")
     assert main(["study", "limits", str(city), "--runs", "2", *SMALL]) == 0
     ranges = pl.read_csv(city / "runs" / "limits" / "ranges" / "tour_periods.csv")
     assert ranges.height and set(ranges["scenario"]) == {"base", "short", "short beside base"}

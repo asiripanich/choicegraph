@@ -119,9 +119,12 @@ class RunRequest:
         return ProjectDecl.load(self.project, flow=self.flow, scenario=self.scenario, seed=self.seed)
 
     def given(self, *names: str) -> list[str]:
-        """Which of these the request sets, as flags."""
+        """Which of these the request sets, as flags; --checkpoint none, against project.yaml's, asks for nothing."""
         flags = {"resume_from": "--from", "options": "--option"}
-        return [flags.get(n, f"--{n.replace('_', '-')}") for n in names if getattr(self, n) not in (None, False, {})]
+        asked = {n: getattr(self, n) for n in names if (n, getattr(self, n)) != ("checkpoint", "none")}
+        return [
+            flags.get(n, f"--{n.replace('_', '-')}") for n, value in asked.items() if value not in (None, False, {})
+        ]
 
     def check(self) -> None:
         """Refuse what cannot go together, before anything is read."""
