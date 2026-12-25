@@ -61,6 +61,12 @@ def test_with_takes_levels(tmp_path):
         choicegraph.open(make(tmp_path, with_="{occupancy: [1]}")).simulate()
 
 
+@pytest.mark.parametrize("with_, msg", [("{levels: 2}", "levels: lists"), ("{levels: [1], keep: age}", "keep: lists")])
+def test_lint_says_what_a_setting_of_the_wrong_type_takes(tmp_path, with_, msg):
+    (problem,) = [p for p in describe(make(tmp_path, with_=with_)).problems if msg in p]
+    assert "Error" not in problem
+
+
 @pytest.mark.parametrize("method", ["monte_carlo", "eet"])
 def test_chunks_choose_what_one_chunk_chooses(tmp_path, method):
     from choicegraph.core.choices.choice import METHOD

@@ -20,6 +20,7 @@ uv run ruff format --check .                                       # formatting;
 uv run mypy                                                        # mypy on choicegraph/, untyped functions included; CI fails on any error
 uv run pytest -q --runslow --cov                                   # tests with coverage; a manual CI job fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
+uv run choicegraph ui PROJECT                                      # open the project in a local browser app: the run order, each model's utilities and coefficients
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph list PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
@@ -142,6 +143,7 @@ choicegraph/extensions/aequilibrae/                  # road assignment with Aequ
 choicegraph/kernels/                                 # Compiled kernels: the plan of a spec, the Numba source written from it, and the cache folder of what was compiled.
 choicegraph/machine/                                 # The machine a run is on: its cores, memory and open files, new processes, locks on files and Ctrl-C.
 choicegraph/skills/                                  # agent skills that ship in the package (SKILL.md by hand, reference/ by scripts/update_skills.py)
+choicegraph/ui/                                      # `choicegraph ui`: a local browser app over a project's files (stdlib server, workspace, each model as one table with plain names, line edits, the list of changes with undo and revert, step settings and moves, run start/watch/stop, results and compare, static/ page with vendored Preact + htm)
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
 examples/                                            # the example projects: mtc_region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc_small is its 25-zone base, which it extends
 examples/mtc_region/                                 # mtc_small for all 1,454 zones, the docs' MTC loop example: build.py downloads the data and makes the project, with a household count and a loop pass limit (docs/mtc-loop.md)
@@ -257,8 +259,9 @@ These were decided by the project owner. Don't change them without being asked.
 - choicegraph runs on Windows too. Give every text file and every subprocess that you read or write `encoding="utf-8"` (a test fails on
   Linux when the package does not), and write a path in a message or a file with `yaml_lines.shown` or `.as_posix()`. Windows refuses to move
   or delete a file that is open or mapped: rename run folders and skim stores with `machine.files.insist`, and delete them with `delete`,
-  which leaves what another program reads, or `discard`. What only one system has (a process's memory, a lock) is one function in
-  `machine/`; `uv run mypy --platform win32` finds what Windows lacks.
+  which leaves what another program reads, or `discard`. Add lines to a file that several processes write with
+  `machine.shared_log.open_shared`, and stop another process with `machine.interrupt.stop`, as Windows has no signals. What only one
+  system has (a process's memory, a lock) is one function in `machine/`; `uv run mypy --platform win32` finds what Windows lacks.
 - To find the rows of ids use `data.RowIndex` (extensions: `extend.positions`), not another argsort and searchsorted. For sparse keys in random
   order a Polars join can be faster, so measure.
 - A value becomes the text it is looked up by (a coefficient's index, a segment, a period, a mode) through `data.key_text`, a column through

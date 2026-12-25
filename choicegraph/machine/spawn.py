@@ -12,11 +12,14 @@ module of Python's own (random.py) would be imported for it. `python` leaves it 
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from multiprocessing.context import SpawnContext, SpawnProcess
+from pathlib import Path
 from typing import Any
 
 _one_at_a_time = threading.Lock()  # kernels are compiled from a thread of their own
@@ -69,3 +72,25 @@ def alive(pid: int) -> bool:
     except OSError:
         return False
     return True
+
+
+def began_at(pid: int) -> tuple[bool, float | None]:
+    """Whether a process has ended (and only waits for its parent to look), and when it began, in seconds since 1970
+    (None where the system does not say)."""
+    try:
+        if sys.platform == "win32":
+            from . import win32
+
+            return False, win32.began_at(pid)
+        if sys.platform == "linux":
+            said = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+            fields = said.rpartition(")")[2].split()  # from the third field, its state
+            up = time.clock_gettime(time.CLOCK_BOOTTIME)
+            return fields[0] in "ZX", time.time() - up + int(fields[19]) / os.sysconf("SC_CLK_TCK")
+        out = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "stat=", "-o", "lstart="],
+            capture_output=True, encoding="utf-8", check=True, timeout=5, env={**os.environ, "LC_ALL": "C"},
+        ).stdout.split(maxsplit=1)  # fmt: skip
+        return out[0].startswith("Z"), time.mktime(time.strptime(out[1].strip(), "%a %b %d %H:%M:%S %Y"))
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return False, None

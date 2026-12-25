@@ -1,0 +1,405 @@
+"""Starting, watching and stopping a run from the app: `choicegraph run` in a child process, as from a shell.
+
+The app runs exactly the command the person could type (`python -m choicegraph run PROJECT --name NAME ...`, shown
+on the page), so a run started here is the same run, saved to the same `runs/NAME`, with the same lint check
+before it starts. The app keeps no record of its own: what it shows of a run comes from the run's folder
+(run.json, progress.jsonl, run.log) and, until the folder is there, from the child's output.
+
+    progress.jsonl  one line per step start, beat (memory every few seconds) and end, from each process of the run
+                    (`where` names the block or phase); summarised here to one row per step of the run order
+    run.json        the run's status: running, finished, failed, stopped
+
+The run's output goes to a file in the temporary folder, not a pipe, so a run goes on when the app is stopped.
+One run at a time from one app (one person, one machine). Stop sends Ctrl-C, so the run writes `stopped` to its
+run.json as it does when stopped in a shell; a run that goes on is asked again, and terminated after STOP_WAIT seconds.
+
+A run is never replaced by accident: with no name given it takes a free one (`free_name`), and a name that a saved
+run has is refused unless the request says it replaces that run by name. The run sets the old one aside (runs/NAME.before)
+and deletes it when it finishes (core.saved.runs.prepare).
+
+When the app has no run of its own going, it follows one that is: a run an earlier app started, or a shell. The run's
+run.json holds its process, so the page can show it and stop it (core.saved.runs.going says whether it still goes). Of a run of
+several seeds it shows the seed that started last, and Stop stops them all.
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
+
+from ..errors import SpecError
+from ..machine import interrupt
+
+STOP_WAIT = 20.0
+ASK_AGAIN = 3.0  # seconds before a run that goes on is interrupted again: Polars can lose an interrupt inside a query
+CALIBRATION = "calibration "  # `where` of the steps of `choicegraph calibrate`: "calibration pass 2"
+TAIL = 120  # console lines shown
+TAIL_BYTES = 64_000
+NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
+
+
+def free_name(root: Path) -> str:
+    """A name no run folder has: base for the first run, then run-2, run-3 ..."""
+    from ..core.saved import runs
+
+    names = itertools.chain(["base"], (f"run-{n}" for n in itertools.count(2)))
+    return next(n for n in names if not runs.run_folder(root, n).exists())
+
+
+def command(root: Path, args: dict) -> list[str]:
+    """The `choicegraph run` command for the page's form."""
+    # -P: the `choicegraph` command does not look for modules in the project's folder either (a queue.py there)
+    cmd = [sys.executable, "-P", "-m", "choicegraph", "run", str(root)]
+    name = str(args.get("name") or "").strip() or free_name(root)
+    if not set(name) <= NAME_CHARS or name[0] in ".-":
+        raise SpecError(f"{name!r} is not a run name: letters, digits, _ . and -, not starting with . or -")
+    cmd += ["--name", name]  # always named, so the app knows the folder it watches
+    for key, flag in (("flow", "--flow"), ("scenario", "--scenario"), ("memory", "--memory"), ("workers", "--workers")):
+        value = str(args.get(key) or "").strip()
+        if value:
+            if value.startswith("-") or any(c.isspace() for c in value):
+                raise SpecError(f"{key}: {value!r} is not a value")
+            cmd += [flag, value]
+    return cmd
+
+
+def summarise(path: Path, going: bool = True) -> dict:
+    """progress.jsonl as one row per step (package, step number) and pass, in the order the run started them, with how
+    many of its processes have started and ended it, its seconds, and the peaks of its processes added up, as steps.csv
+    has them (core.parallel.merge); and the memory held now by the processes that are in a step (each one's latest
+    line). going: whether the run still goes; in one that ended, a step with no end line stopped (a killed process
+    writes none)."""
+    steps: dict[tuple, dict] = {}
+    memory: dict[str, float] = {}  # where -> the memory its latest line gave
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return {"steps": [], "memory_gb": None, "processes": 0}
+    for line in text.splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue  # a line being written
+        where = str(e.get("where") or "")
+        part = where.removeprefix(CALIBRATION) if where.startswith(CALIBRATION) else None
+        key = (part, e.get("package"), e.get("step"), e.get("loop"), e.get("iteration"))
+        s = steps.setdefault(
+            key,
+            {"package": e.get("package"), "step": e.get("step"), "name": e.get("name"), "loop": e.get("loop"),
+             "iteration": e.get("iteration"), "part": part, "running": {}, "ended": 0, "stopped": 0, "seconds": 0.0,
+             "rows": 0, "peak_gb": None},
+        )  # fmt: skip
+        event = e.get("event")
+        if event == "start":
+            s["running"][where] = e.get("at")
+        elif event in ("end", "stopped"):
+            s["running"].pop(where, None)
+            s["ended" if event == "end" else "stopped"] += 1
+            s["seconds"] = max(s["seconds"], float(e.get("seconds") or 0))
+            s["rows"] += int(e.get("rows") or 0)
+            if e.get("peak_gb") is not None:
+                so_far, peak = s["peak_gb"] or 0, e["peak_gb"]
+                # the run's own process, which has no name, goes on after its blocks and not beside them
+                s["peak_gb"] = round(so_far + peak, 3) if where and part is None else max(so_far, peak)
+        if e.get("memory_gb") is not None:
+            memory[where] = float(e["memory_gb"])
+    rows = []
+    busy: set[str] = set()  # the processes in a step now
+    for s in steps.values():
+        running = s.pop("running")
+        if not going and running:
+            s["stopped"] += len(running)
+            running = {}
+        s["status"] = "running" if running else "stopped" if s["stopped"] else "done"
+        s["where"] = sorted(running)
+        busy |= set(running)
+        rows.append(s)
+    held = [memory[w] for w in busy if w in memory]
+    return {"steps": rows, "memory_gb": round(sum(held), 2) if held else None, "processes": len(busy)}
+
+
+def _meta(folder: Path) -> dict:
+    """The run.json of a run's folder, or the seeds.json of a run of several seeds."""
+    from ..core.saved import runs, seeds
+
+    for marker in ("run.json", seeds.FILE):
+        try:
+            meta = runs.said(folder / marker)
+        except (OSError, ValueError):
+            continue
+        return meta if isinstance(meta, dict) else {}
+    return {}
+
+
+def _seconds(meta: dict, going: bool) -> float | None:
+    """How long a run has taken, by its run.json: until now while it goes, else what it says itself (a run of several
+    seeds says when it began and ended). None when it does not say."""
+    if not going and meta.get("seconds") is not None:
+        return meta["seconds"]
+    try:
+        ended = time.time() if going else datetime.fromisoformat(str(meta.get("ended"))).timestamp()
+        return round(max(0.0, ended - datetime.fromisoformat(str(meta.get("started"))).timestamp()), 1)
+    except ValueError:
+        return None
+
+
+def _reason(console: list[str]) -> str | None:
+    """Why the command did not run, from what it printed: its last message (`choicegraph run: `), else its last report
+    of a failure (core.reporting.failure.report), else its last line."""
+
+    def beside(line: str) -> bool:  # what may stand around the reason, and is none
+        return line.startswith(
+            ("no step ran, so ", "full traceback: ", "Traceback (most recent call last)", "kernels: ")
+        )
+
+    for starts in (("choicegraph run: ",), ("stopped: ", "FAILED: ", "FAILED in ")):
+        at = max((k for k, line in enumerate(console) if line.startswith(starts)), default=None)
+        if at is not None:
+            said = "\n".join(itertools.takewhile(lambda line: not beside(line), console[at:])).strip()
+            return said if said.startswith("FAILED") else said.removeprefix(starts[0])
+    return next((line.strip() for line in reversed(console) if line.strip() and not beside(line)), None)
+
+
+def _failed_steps(progress: dict, status: object) -> dict:
+    """The same progress; a step that a failed run stopped in is the one that failed."""
+    if status == "failed":
+        for s in progress["steps"]:
+            if s["status"] == "stopped":
+                s["status"] = "failed"
+    return progress
+
+
+class Runner:
+    """The one run the app started, if any; else one that something else started and still goes."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.proc: subprocess.Popen | None = None
+        self.cmd: list[str] = []
+        self.name = ""
+        self.flow = ""  # the flow asked for; empty: the first of run:
+        self.started = 0.0
+        self.ended: float | None = None
+        self.output: Path | None = None  # what the run prints, until its folder has a run.log
+        self.told_to_stop = False
+        self.replaces: str | None = None  # the key (run.json) of the run that this one replaces
+        self.followed: tuple[str, int] | None = None  # (name, process) of a run the app did not start
+        self._lock = threading.Lock()
+
+    def running(self) -> bool:
+        return self.proc is not None and self.proc.poll() is None
+
+    def start(self, args: dict) -> dict:
+        from ..core.saved import runs
+
+        with self._lock:
+            if self.running():
+                raise SpecError(f"run {self.name} is still going; stop it first")
+            cmd = command(self.root, args)
+            folder = runs.run_folder(self.root, cmd[cmd.index("--name") + 1])
+            if folder.exists() and args.get("replace") != folder.name:
+                raise SpecError(
+                    f"runs/{folder.name} holds a saved run; give this one another name, or say it replaces it"
+                )
+            self.name, self.replaces = folder.name, _meta(folder).get("key")
+            out = tempfile.NamedTemporaryFile(prefix="choicegraph-ui-run-", suffix=".txt", delete=False)
+            self.output = Path(out.name)
+            env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+            with out:  # a file, not a pipe: the run goes on writing when the app stops
+                self.proc = subprocess.Popen(
+                    cmd,
+                    cwd=self.root,
+                    stdout=out,
+                    stderr=subprocess.STDOUT,
+                    stdin=subprocess.DEVNULL,
+                    env=env,
+                    **interrupt.apart(),  # Ctrl-C in the app's terminal stops the app, not the run
+                )
+            self.flow = cmd[cmd.index("--flow") + 1] if "--flow" in cmd else ""
+            self.cmd, self.started, self.ended = cmd, time.time(), None
+            self.told_to_stop, self.followed = False, None
+        return self.status()
+
+    def console(self) -> list[str]:
+        """The last lines the run printed."""
+        return [] if self.output is None else self._tail(self.output)
+
+    @staticmethod
+    def _tail(path: Path) -> list[str]:
+        try:
+            with open(path, "rb") as f:
+                f.seek(0, os.SEEK_END)
+                f.seek(max(0, f.tell() - TAIL_BYTES))
+                text = f.read().decode("utf-8", errors="replace")
+        except OSError:
+            return []
+        return text.replace("\r", "\n").splitlines()[-TAIL:]
+
+    def stop(self) -> dict:
+        proc = self.proc
+        if proc is None or proc.poll() is not None:
+            return self._stop_followed()
+        self.told_to_stop = True
+
+        def stop(at_once: bool = False) -> None:
+            try:
+                interrupt.stop(proc.pid, self._seeds(self.name), at_once)
+            except OSError:  # it is over, or so new that it does not listen yet
+                proc.terminate()
+
+        stop()
+        self._insist(self.name, lambda: proc.poll() is None, stop)
+        return self.status()
+
+    def _seeds(self, name: str) -> list[int]:
+        """The processes of the seeds that are going, of a run of several: the process of them all waits for them."""
+        from ..core.saved import runs, seeds
+
+        metas = seeds.run_metas(runs.run_folder(self.root, name)).values()
+        return [meta["pid"] for meta in metas if runs.going(meta)]
+
+    def _insist(self, name: str, going: Callable[[], bool], stop: Callable[..., None]) -> None:
+        """See, in the background, that the interrupted run ends: ask again while its run.json does not say that it
+        is stopping, and terminate it after STOP_WAIT seconds."""
+        from ..core.saved import runs
+
+        folder = runs.run_folder(self.root, name)
+
+        def watch() -> None:
+            asked = first = time.monotonic()
+            while going():
+                now = time.monotonic()
+                try:
+                    if now - first > STOP_WAIT:
+                        stop(at_once=True)
+                        return
+                    if now - asked > ASK_AGAIN and _meta(folder).get("status") == "running":
+                        stop()
+                        asked = now
+                except OSError:
+                    return  # it ended in between
+                time.sleep(0.25)
+
+        threading.Thread(target=watch, name="choicegraph-ui-stop", daemon=True).start()
+
+    def _going(self) -> tuple[str, int] | None:
+        """(name, process) of the newest run of the project that is going, whoever started it."""
+        from ..core.saved import runs
+
+        found = []
+        for folder in runs.run_folder(self.root, "base").parent.glob("*"):
+            meta = _meta(folder)
+            if meta.get("host") != runs.process()["host"]:
+                continue  # over, or of another machine or container, whose process ids are not ours
+            if runs.going(meta):
+                found.append((str(meta.get("started")), folder.name, meta["pid"]))
+        return max(found)[1:] if found else None
+
+    def _stop_followed(self) -> dict:
+        now = self._going()
+        if self.followed is None or now != self.followed:
+            raise SpecError("no run is going")
+        name, pid = now
+
+        def stop(at_once: bool = False) -> None:
+            interrupt.stop(pid, self._seeds(name), at_once)
+
+        try:
+            stop()
+        except OSError as exc:
+            raise SpecError(f"process {pid} could not be stopped: {exc}") from None
+        self._insist(name, lambda: self._going() == now, stop)
+        return self.status()
+
+    def _follow(self) -> dict | None:
+        """The run the app follows without having started it, or None."""
+        from ..core.saved import runs, seeds
+
+        now = self._going()
+        self.followed = now or self.followed  # one that ended stays shown, as the app's own does
+        if self.followed is None:
+            return None
+        name = self.followed[0]
+        folder = runs.run_folder(self.root, name)
+        meta = _meta(folder)
+        shown, message, of_seeds = name, meta.get("message"), seeds.is_seeds(folder)
+        if of_seeds:  # the seed that started last; its run says what it does
+            metas = seeds.run_metas(folder)
+            message = next((m["message"] for m in metas.values() if m.get("message")), None)
+            if metas:
+                seed = max(metas, key=lambda k: (str(metas[k].get("started")), k))
+                folder = seeds.folder_of(folder, seed)
+                shown = f"{name}/{folder.name}"
+        status = "running" if now is not None else runs.status(meta)
+        return {
+            "started": True,
+            "followed": True,
+            "name": name,
+            "shown": shown,
+            "command": None,
+            "flow": _meta(folder).get("flow"),
+            "running": now is not None,
+            "returncode": None,
+            "seconds": _seconds(meta, now is not None),
+            "status": status,
+            "message": message,
+            "console": self._tail(folder / "run.log"),
+            "progress": _failed_steps(summarise(folder / "progress.jsonl", now is not None), status),
+        }
+
+    def status(self) -> dict:
+        """The run the app started (or follows): its command, whether it goes, its output, and its steps so far.
+        shown: the run whose steps they are, name/seed_K in a run of several seeds. seconds: None until it has begun."""
+        from ..core.saved import runs
+
+        if not self.running():
+            followed = self._follow()
+            if followed is not None:
+                return followed
+        if self.proc is None:
+            return {"started": False}
+        folder = runs.run_folder(self.root, self.name)
+        going = self.running()  # asked before the files are read: what an ended run left there is final
+        meta = _meta(folder)
+        if meta.get("status") == "running" and not going:
+            meta["status"] = "stopped"  # the process is gone and wrote no end, as core.saved.runs.list_runs says it
+        if self.ended is None and not going:
+            self.ended = time.time()
+        code = None if going else self.proc.poll()
+        # the folder holds the run this one replaces until this one starts, and again when it stopped before a step
+        ours = meta.get("key") not in (None, self.replaces)
+        status, message = (meta.get("status"), meta.get("message")) if ours else (None, None)
+        console = self.console()
+        if status is None and code is not None:  # it ended before it had a folder: refused, or failed as it started
+            status = (
+                "finished" if code == 0 else "stopped" if self.told_to_stop or code < 0 or code == 130 else "failed"
+            )
+            message = _reason(console) if status == "failed" else None
+        seconds = _seconds(meta, going) if ours else None
+        if seconds is None and self.ended is not None:
+            seconds = round(self.ended - self.started, 1)
+        progress = summarise(folder / "progress.jsonl", going) if ours else summarise(Path(""))
+        return {
+            "started": True,
+            "followed": False,
+            "name": folder.name,
+            "shown": folder.name if ours else None,
+            "command": " ".join(["choicegraph", "run", ".", *self.cmd[6:]]),  # as typed in the project's folder
+            "flow": self.flow or None,
+            "running": going,
+            "returncode": code,
+            "seconds": seconds,
+            "status": status,
+            "message": message,
+            "console": console,
+            "progress": _failed_steps(progress, status),
+        }

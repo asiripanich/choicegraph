@@ -10,7 +10,7 @@ import pytest
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core.saved import runs
+from choicegraph.core.saved import runs, study_runs
 from choicegraph.machine.files import discard
 from citydata import dies_after
 
@@ -31,6 +31,39 @@ def test_a_run_is_saved_to_runs_base_and_says_what_it_is(city):
     log = (folder / "run.log").read_text()
     assert "saved" in log and "  accessibility " in log  # the steps too, though -q prints none
     assert choicegraph.load(folder).log.count() > 0
+
+
+def progress_lines(folder):
+    return [json.loads(line) for line in (folder / "progress.jsonl").read_text().splitlines()]
+
+
+def test_progress_jsonl_has_a_start_and_an_end_line_for_every_step_as_steps_csv(city):
+    import polars as pl
+
+    assert main(["run", str(city), *OPT]) == 0
+    folder = city / "runs" / "base"
+    lines = progress_lines(folder)
+    ends = [line for line in lines if line["event"] == "end"]
+    steps = pl.read_csv(folder / "steps.csv")
+    assert [(e["package"], e["step"], e["name"]) for e in ends] == list(
+        steps.select("package", "step", "name").iter_rows()
+    )
+    assert [line["event"] for line in lines if line["event"] != "beat"] == ["start", "end"] * len(ends)
+    first = ends[0]
+    assert first["where"] is None and first["pid"] == os.getpid() and first["seconds"] >= 0 and "memory_gb" in first
+
+
+def test_a_run_interrupted_as_a_step_starts_still_says_the_step_stopped(city, monkeypatch):
+    from choicegraph.core.reporting import progress
+
+    def interrupt(*args):  # Ctrl-C lands after the start line is written and before the step does anything
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(progress, "Heartbeat", interrupt)
+    assert main(["run", str(city), *OPT]) == 130
+    folder = city / "runs" / "base"
+    assert meta(folder)["status"] == "stopped"
+    assert [line["event"] for line in progress_lines(folder)] == ["start", "stopped"]
 
 
 def test_a_name_keeps_runs_side_by_side_and_a_rerun_replaces_its_own(city, capsys):
@@ -205,6 +238,8 @@ def test_a_run_on_workers_is_named_and_records_its_skims_relative_to_its_folder(
     assert m["status"] == "finished" and m["name"] == "w" and m["project"] == "../.."
     records = m["state"]["skim_versions"]
     assert records and all(r["folder"].startswith("state/skims/") for r in records)
+    where = {line["where"] for line in progress_lines(folder) if line["event"] == "end"}
+    assert {"before the loop", "pass 1, block 1", "pass 1, block 2", "pass 1, once"} <= where  # as run.log has them
     assert not (folder / "workers").exists()
     monkeypatch.chdir(tmp_path)
     with warnings.catch_warnings():
@@ -219,7 +254,16 @@ def tree(folder, depth=1):
 def test_a_run_keeps_what_you_open_in_outputs_and_what_choicegraph_reads_in_state(loop):
     assert main(["run", str(loop), "--checkpoint", "make_tours", *OPT]) == 0
     folder = loop / "runs" / "base"
-    assert tree(folder) == ["config", "graph.html", "outputs", "run.json", "run.log", "state", "steps.csv"]
+    assert tree(folder) == [
+        "config",
+        "graph.html",
+        "outputs",
+        "progress.jsonl",
+        "run.json",
+        "run.log",
+        "state",
+        "steps.csv",
+    ]
     outputs, state = (sorted(p.name for p in (folder / d).iterdir()) for d in ("outputs", "state"))
     assert "loop.parquet" in outputs and "demand.parquet" not in outputs  # the loop's final matrices are state
     assert (folder / "outputs" / "travel" / "summaries").is_dir()
@@ -363,3 +407,36 @@ def test_new_makes_a_project_that_extends_a_starter_or_copies_it(tmp_path, capsy
     kid = tmp_path / "kid"
     assert main(["new", str(kid), "--from", str(mine)]) == 0
     assert "extends: ../mine" in (kid / "project.yaml").read_text()
+
+
+def test_the_size_of_a_run_is_read_while_the_run_takes_files_away(tmp_path, monkeypatch):
+    """A run in blocks removes its passes/ while `choicegraph list` or the app counts what the run holds."""
+    folder = tmp_path / "runs" / "base"
+    (folder / "passes").mkdir(parents=True)
+    (folder / "run.json").write_text("{}")
+    (folder / "passes" / "a").write_text("abc")
+    lstat = os.lstat
+
+    def gone(path, **kw):
+        if str(path).endswith("a"):
+            raise FileNotFoundError(path)
+        return lstat(path, **kw)
+
+    assert runs.list_runs(tmp_path)[0]["bytes"] == 5
+    monkeypatch.setattr(os, "lstat", gone)
+    assert runs.list_runs(tmp_path)[0]["bytes"] == 2
+
+
+def test_a_run_goes_while_the_process_that_wrote_it_last_is_there(tmp_path):
+    """A study that is carried on, or a run that is saved again, began before the process that now writes it."""
+    folder, long_ago = tmp_path / "runs" / "base", "2026-01-01T00:00:00+00:00"
+    runs.Record.start(folder, tmp_path, "base", 1)
+    runs.write(folder, {**runs.read(folder), "started": long_ago})
+    meta = runs.read(folder)
+    assert meta["started"] == long_ago and runs.going(meta) and runs.status(meta) == "running"
+    # the number of its process is another's by now, one that began later
+    assert not runs.going({**meta, "written": long_ago}) and runs.status({**meta, "written": long_ago}) == "stopped"
+    runs.write(folder, {**meta, "status": "finished"})
+    assert not {"pid", "host", "written"} & runs.read(folder).keys()
+    record = study_runs.Record(tmp_path / "runs" / "limits", tmp_path, {}, {"started": long_ago, "runs": {}})
+    assert record.meta["started"] == long_ago and runs.going(record.meta)

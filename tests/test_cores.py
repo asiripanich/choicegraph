@@ -1,7 +1,10 @@
 """--cores / cores: how many cores a run may use (choicegraph/machine/cores.py): threads, processes, --workers and
 blocks."""
 
+import json
 import os
+import subprocess
+import time
 
 import pytest
 
@@ -10,8 +13,9 @@ from choicegraph.core.parallel import budget
 from choicegraph.core.parallel.processes import threads_for
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
-from choicegraph.machine import cores
+from choicegraph.machine import cores, interrupt
 from choicegraph.machine.spawn import python
+from citydata import copy_city
 
 
 @pytest.fixture
@@ -190,3 +194,28 @@ def test_one_core_is_one_process_whatever_workers_asks(tmp_path, monkeypatch, ca
     assert main(["run", str(project), "--cores", "1", "--workers", "4", "--no-compile", "-q", "--no-save"]) == 0
     said = capsys.readouterr().out
     assert asked == [] and "--workers 4: the run has 1 core (--cores), so 1 at once" in said
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("asked", [[], ["--cores", "1"]], ids=["itself", "that started itself again"])
+def test_another_process_stops_a_command(tmp_path, asked):
+    root = copy_city(tmp_path / "city")
+    steps, run = root / "packages" / "travel" / "steps.py", root / "runs" / "base"
+    steps.write_text(
+        steps.read_text().replace('    """Labour market', '    import time\n    time.sleep(60)\n    """L', 1)
+    )
+    argv = python("-m", "choicegraph", "run", str(root), "--no-compile", *asked)
+    with (tmp_path / "console").open("wb") as out:
+        command = subprocess.Popen(argv, stdout=out, stderr=out, **interrupt.apart())
+    try:
+        until = time.monotonic() + 60
+        while not (run / "progress.jsonl").exists() or '"accessibility"' not in (run / "progress.jsonl").read_text():
+            assert command.poll() is None and time.monotonic() < until, (tmp_path / "console").read_text()
+            time.sleep(0.05)
+        interrupt.stop(command.pid)
+        assert command.wait(timeout=20) == 130
+    finally:
+        command.kill()
+    assert json.loads((run / "run.json").read_text())["status"] == "stopped"
+    with pytest.raises(OSError):
+        interrupt.stop(command.pid)

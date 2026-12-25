@@ -13,13 +13,11 @@ range it lies in (`interval`).
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import polars as pl
 
 from ...errors import SpecError
-from ...machine.spawn import alive
 from . import runs
 
 FILE = "seeds.json"
@@ -63,7 +61,7 @@ def set_of(run: str | Path) -> Path | None:
 
 
 def read(folder: str | Path) -> dict:
-    return json.loads((Path(folder) / FILE).read_bytes())
+    return runs.said(Path(folder) / FILE)
 
 
 def run_metas(folder: str | Path) -> dict[int, dict]:
@@ -71,7 +69,7 @@ def run_metas(folder: str | Path) -> dict[int, dict]:
     out = {}
     for path in Path(folder).glob(f"{PREFIX}*/run.json"):
         try:
-            out[int(path.parent.name[len(PREFIX) :])] = json.loads(path.read_bytes())
+            out[int(path.parent.name[len(PREFIX) :])] = runs.said(path)
         except ValueError:
             continue
     return dict(sorted(out.items()))
@@ -89,11 +87,12 @@ def summary(folder: str | Path) -> dict:
     first = next(iter(metas.values()), {})
     count = f"{len(meta['seeds'])} seeds"
     status = f"{count} finished" if len(done) == len(meta["seeds"]) else f"{len(done)} of {count} finished"
-    if meta["status"] == "running" and alive(meta["pid"]):
+    if runs.going(meta):
         status = f"running, {status}"
     return {
         **meta,
         "status": status,
+        "outcome": runs.status(meta),  # in one word
         "seed": told(meta["seeds"]),
         "options": first.get("options") or {},
         "seconds": round(sum(m.get("seconds") or 0 for m in done), 1) if done else None,

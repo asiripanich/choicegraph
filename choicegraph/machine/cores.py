@@ -118,5 +118,9 @@ def _start_over(argv: list[str]) -> int:
     """Run the command `argv` in the place of this process. Returns only on Windows, with the command's exit code."""
     if sys.platform != "win32":
         os.execv(argv[0], argv)
+    from . import win32
+
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # both hear Ctrl-C; the command answers it and says how it ended
-    return subprocess.call(argv)
+    command = subprocess.Popen(argv)
+    with win32.heeding(lambda: win32.ask_to_stop(command.pid) or win32.end(command.pid)):  # which it alone hears
+        return command.wait()

@@ -20,7 +20,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
 
-from .progress import Tell, rows_to, working
+from ...machine.shared_log import open_shared
+from .progress import FILE as EVENTS, Tell, rows_to, working
 
 if TYPE_CHECKING:
     from .board import Lines
@@ -113,7 +114,7 @@ def forget() -> None:
 def open_log(path: str | Path) -> TextIO:
     """The log, to add to, a line at a time: other processes write to it too."""
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    return open(path, "a", encoding="utf-8", buffering=1)
+    return open_shared(path)
 
 
 @contextmanager
@@ -137,7 +138,7 @@ def logged(path: str | Path | None) -> Iterator[TextIO | None]:
 def phase(place: str, path: str | Path | None, tell: Tell | None = None, lines: Lines | None = None) -> Iterator[None]:
     """The steps run inside are `place`'s: their rows in the log and their errors say so (core.reporting.failure). tell,
     lines: as `progress.working`."""
-    with working(place, tell, lines):
+    with working(place, tell, lines, events=None if path is None else Path(path).parent / EVENTS):
         if path is None:
             yield
             return

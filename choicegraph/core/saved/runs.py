@@ -10,7 +10,7 @@ first, and only a folder that holds a run.json is ever cleared.
 
 `finished` is the last thing a save writes, so a folder that says so has every file. The `key` in run.json is new
 each time a run begins or is saved in the folder (`Record.start`). It tells a run from another that took its
-folder (`claim`). While a run goes, run.json also names its process, by id and machine.
+folder (`claim`). While a run goes, run.json also names its process, by id and machine, and when that process wrote it (`going`).
 
 A run folder also keeps `config/`: a copy of what the run was made from (project.yaml, the input adapter
 and the project's own packages/), so a run opens with the specs and coefficients that made it even after
@@ -33,6 +33,7 @@ import re
 import secrets
 import shutil
 import socket
+import stat
 import subprocess
 import time
 from collections.abc import Callable
@@ -46,7 +47,7 @@ import yaml
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...machine.files import insist
-from ...machine.spawn import alive
+from ...machine.spawn import alive, began_at
 from ..packages import entity_files
 from ..packages.runplan import DEFAULT_FLOW
 from ..settings import extends, scenarios
@@ -142,7 +143,17 @@ def resolve_run(text: str | Path, project: str | Path | None = None) -> Path:
 
 
 def _disk(folder: Path) -> int:
-    return sum(f.stat().st_size for f in folder.rglob("*") if f.is_file() and not f.is_symlink())
+    """The bytes of a run's files. A run that is going may take a file or a folder away while they are counted."""
+    size = 0
+    for top, _, names in os.walk(folder):  # passes over a folder that is gone
+        for name in names:
+            try:
+                said = os.lstat(os.path.join(top, name))
+            except FileNotFoundError:
+                continue
+            if stat.S_ISREG(said.st_mode):
+                size += said.st_size
+    return size
 
 
 def list_runs(root: str | Path) -> list[dict]:
@@ -157,7 +168,7 @@ def list_runs(root: str | Path) -> list[dict]:
         if marker is None:
             continue
         try:
-            meta = several[marker](folder) if marker in several else json.loads((folder / marker).read_bytes())
+            meta = several[marker](folder) if marker in several else said(folder / marker)
         except (OSError, ValueError, KeyError):
             meta = {"status": "unreadable"}
         meta["status"] = status(meta)
@@ -271,28 +282,33 @@ def write(folder: Path, meta: dict) -> None:
 
 
 def _dump(folder: Path, meta: dict) -> None:
-    said = {k: v for k, v in meta.items() if k not in ("pid", "host")}
+    said = {k: v for k, v in meta.items() if k not in process()}
     if meta["status"] == "running":
         said.update(process())
     put(folder / "run.json", said)
 
 
-def put(marker: Path, said: dict) -> None:
+def put(marker: Path, meta: dict) -> None:
     """Write a run.json or seeds.json in one step: when that fails the old one is still whole, and a copy of the run
     made with hard links keeps its own."""
     new = marker.with_name(marker.name + ".new") if marker.exists() else marker
-    new.write_text(json.dumps(said, indent=1, default=str), encoding="utf-8")
+    new.write_text(json.dumps(meta, indent=1, default=str), encoding="utf-8")
     insist(lambda: new.replace(marker), marker.parent)
 
 
+def said(marker: Path) -> dict:
+    """What a run.json or seeds.json says. Windows refuses to read it in the instant in which its run replaces it."""
+    return json.loads(insist(marker.read_bytes, marker.parent))
+
+
 def process() -> dict:
-    """What says which process writes a run. Two containers may both have a process 1."""
-    return {"pid": os.getpid(), "host": _HOST}
+    """What says which process writes a run, and when it wrote so. Two containers may both have a process 1."""
+    return {"pid": os.getpid(), "host": _HOST, "written": now()}
 
 
 def read(folder: str | Path) -> dict:
     try:
-        return json.loads((Path(folder) / "run.json").read_bytes())
+        return said(Path(folder) / "run.json")
     except OSError:
         from . import seeds, study_runs
 
@@ -318,9 +334,31 @@ def now() -> str:
 
 def status(meta: dict) -> str | None:
     """What run.json says of its run, or "stopped" when the process is gone and wrote no end."""
-    if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and not alive(meta["pid"]):
+    if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and not going(meta):
         return "stopped"
     return meta.get("status")
+
+
+SLACK = 10.0  # seconds a run's process may seem to have begun after it wrote its run.json: both times are rounded
+
+
+def going(meta: dict) -> bool:
+    """Whether the run of this run.json (or seeds.json) still goes: it says running, and the process that wrote it is
+    there. The number of a process that is gone can be another program's by now, one that began after this was written.
+    Of a run of another machine (runs/ on a shared drive) it cannot say, so a process of that number counts as the run's."""
+    pid = meta.get("pid")
+    if meta.get("status") != "running" or not isinstance(pid, int) or not alive(pid):
+        return False
+    if meta.get("host") not in (None, _HOST):
+        return True
+    ended, began = began_at(pid)
+    if ended:
+        return False
+    try:
+        written = datetime.fromisoformat(str(meta.get("written") or meta.get("started"))).timestamp()
+    except ValueError:
+        return True
+    return began is None or began <= written + SLACK
 
 
 def git_state(root: str | Path) -> dict | None:
@@ -364,11 +402,18 @@ class Record:
         self._t = time.perf_counter()
 
     @classmethod
-    def start(cls, folder: Path, root: str | Path, name: str, seed: object, git: bool = True) -> "Record":
+    def start(
+        cls, folder: Path, root: str | Path, name: str, seed: object, git: bool = True, **more: object
+    ) -> "Record":
         """Say that a run is being written to `folder` from here on, under a key of its own. git: False leaves out the
-        project's commit, for a save, which writes it at its end."""
+        project's commit, for a save, which writes it at its end. more: what else run.json says from the start on."""
         folder.mkdir(parents=True, exist_ok=True)
-        meta = {**identity(root, folder, name, seed, now(), git), "status": "running", "key": secrets.token_hex(8)}
+        meta = {
+            **identity(root, folder, name, seed, now(), git),
+            **more,
+            "status": "running",
+            "key": secrets.token_hex(8),
+        }
         _dump(folder, meta)
         return cls(folder, meta)
 
@@ -650,15 +695,14 @@ def replaceable(folder: Path, protect: tuple[Path, ...] = (), study: bool = Fals
             what = f"the runs of the study {folder.name}: give this run another --name"
         raise SpecError(f"{folder} holds {what}")
     try:
-        meta = json.loads((folder / marker).read_bytes())
+        meta = said(folder / marker)
     except (OSError, ValueError):
         meta = {}
-    pid = meta.get("pid") if meta.get("status") == "running" else None
     # one of this process is over, or was given up; one of this id and machine was killed, as when a container restarts
-    given_up = process() == {"pid": pid, "host": meta.get("host")}
-    if isinstance(pid, int) and alive(pid) and not given_up:
+    given_up = (meta.get("pid"), meta.get("host")) == (os.getpid(), _HOST)
+    if going(meta) and not given_up:
         raise SpecError(
-            f"{folder} is being written by a run that is still going (process {pid}); "
+            f"{folder} is being written by a run that is still going (process {meta['pid']}); "
             "wait for it, or give this run another --name. If no run is going there, remove the folder"
         )
     here = folder.resolve()

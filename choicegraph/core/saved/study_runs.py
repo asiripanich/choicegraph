@@ -20,11 +20,11 @@ whether the project changed since.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from ...errors import SpecError
 from ...machine.files import delete
+from ..reporting.progress import FILE as EVENTS
 from ..world.layout import OUTPUTS, STATE
 from . import runs
 
@@ -34,7 +34,7 @@ CHANGES = "changes"
 NUMBERS = "numbers.parquet"  # of one run
 VALUES = "values.parquet"  # of all
 INPUTS = "inputs.csv"
-_ROOM = (runs.CONFIG, STATE, "graph.html")
+_ROOM = (runs.CONFIG, STATE, EVENTS, "graph.html")
 
 
 def is_study(folder: str | Path) -> bool:
@@ -44,7 +44,7 @@ def is_study(folder: str | Path) -> bool:
 def read(folder: str | Path) -> dict:
     """study.json; one that says nothing of runs when it can't be read, or was being deleted."""
     try:
-        meta = json.loads((Path(folder) / FILE).read_bytes())
+        meta = runs.said(Path(folder) / FILE)
     except ValueError:
         meta = {}
     return {**meta, "runs": meta.get("runs") or {}}
@@ -93,6 +93,7 @@ def summary(folder: str | Path) -> dict:
     whole = f"{len(done)} runs finished" if len(done) == len(wanted) else f"{len(done)} of {len(wanted)} runs"
     return {
         **meta,
+        "outcome": runs.status(meta),  # in one word
         "status": f"study running, {whole}" if runs.status(meta) == "running" else f"study, {whole}",
         "scenario": ",".join(meta.get("scenarios") or []) or None,
         "seconds": round(sum(run["seconds"] for run in done), 1) if done else None,

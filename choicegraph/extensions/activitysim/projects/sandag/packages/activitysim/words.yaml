@@ -1,0 +1,12 @@
+# Plain words for the browser app (`choicegraph ui`) that hold for this region alone. The rest are in the extension's
+# words.yaml.
+codes:
+  school_segment:
+    0: Not a student
+    1: Preschool
+    2: Grade school
+    3: High school
+    4: University
+
+terms:
+  coef_ivt: Travel time  # the cost has a coefficient of its own

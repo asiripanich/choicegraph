@@ -11,6 +11,13 @@ except where a fix below says otherwise. The first run after the update compiles
 
 ### Studies and scenarios
 
+- `choicegraph ui PROJECT` (experimental): the project in your browser. Each model is one table, a row for a term and a
+  column for an option, with every number to edit in place. Tabs show its nests as a tree, availability and attributes, and a
+  **Match by** strip says where the keys of a table of shares come from. Undo one change, revert a model or all of them. It
+  also changes settings and the run order, starts and follows runs, and compares them. An extension's `words.yaml`
+  gives its names in plain words.
+- A saved run's folder has `progress.jsonl`: a line as each step starts and ends, also in each pass of a calibration, for a
+  program that follows the run.
 - `choicegraph study NAME` runs `studies/NAME.yaml`: which constants, skims, coefficients and options are uncertain, and by how much. It
   runs the project as it is and once with every draw, for its scenarios too, as many at once as fit in memory, and says how far each result can
   move and which input moves it most: printed, as a page (`report.html`) and as CSVs. The same command carries on after a stop, and

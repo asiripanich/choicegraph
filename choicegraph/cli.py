@@ -53,6 +53,7 @@ from .core.parallel import budget
 from .core.parallel.block_plan import make_plan
 from .core.project import Project
 from .core.reporting import colour
+from .core.reporting.progress import FILE as EVENTS, working
 from .core.saved import runs, seeds, why, why_words
 from .core.saved.warm import base_name
 from .core.settings import calibration, extends
@@ -343,7 +344,8 @@ def cmd_calibrate(args) -> int:
     work = saved.folder / calibrate.FOLDER / "work"
     t = time.perf_counter()
     try:
-        result = calibrate.run(decl, cal, work, passes=args.passes, run_id=name, into=saved.folder, **options)
+        with working(None, events=saved.folder / EVENTS):  # its passes' steps, for programs that follow the run
+            result = calibrate.run(decl, cal, work, passes=args.passes, run_id=name, into=saved.folder, **options)
         project = result.project
         project.name = saved.name
         shutil.rmtree(saved.folder / runs.CONFIG, ignore_errors=True)  # save writes the calibrated project's own
@@ -569,6 +571,23 @@ def _say_skills(project) -> None:
     line = agent_skills.warn(project)
     if line:
         print(line, file=sys.stderr)
+
+
+def add_ui(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "ui", help="open the project in a local browser app: the run order, each model's utilities and coefficients"
+    )
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--port", type=int, default=0, help="the port on 127.0.0.1 (default: a free one)")
+    p.add_argument("--no-open", action="store_true", help="print the address but do not open a browser")
+    p.add_argument("--flow", help="the flow of run: to show, by name (default: the first one in project.yaml)")
+    p.set_defaults(fn=cmd_ui)
+
+
+def cmd_ui(args) -> int:
+    from .ui.server import serve  # here: the other commands do without the server
+
+    return serve(args.project, port=args.port, open_browser=not args.no_open, flow=args.flow)
 
 
 def add_lint(commands: argparse._SubParsersAction) -> None:
@@ -1269,6 +1288,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     for add in (
         add_graph,
+        add_ui,
         add_lint,
         add_config,
         add_list,

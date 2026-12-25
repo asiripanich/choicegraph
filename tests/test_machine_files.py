@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import numpy as np
@@ -16,6 +17,7 @@ from choicegraph.cli import main
 from choicegraph.core.saved import state, study_runs
 from choicegraph.kernels import runtime
 from choicegraph.machine import files
+from choicegraph.machine.shared_log import open_shared
 from choicegraph.machine.spawn import alive
 from choicegraph.skimstore import SkimStore, SkimStoreWriter, sync_store
 from choicegraph.twozone import SmallZones, SmallZonesWriter
@@ -222,3 +224,15 @@ def test_a_process_is_alive_until_it_ends():
     assert alive(os.getpid()) and alive(child.pid)
     child.communicate(b"\n")
     assert not alive(child.pid)
+
+
+def test_lines_that_several_add_to_a_file_at_once_are_all_there(tmp_path):
+    def add(who):
+        with open_shared(tmp_path / "run.log") as log:
+            for i in range(300):
+                log.write(f"{who} {i}\n")
+
+    with ThreadPoolExecutor(4) as four:
+        list(four.map(add, "abcd"))
+    lines = (tmp_path / "run.log").read_text(encoding="utf-8").splitlines()
+    assert sorted(lines) == sorted(f"{who} {i}" for who in "abcd" for i in range(300))

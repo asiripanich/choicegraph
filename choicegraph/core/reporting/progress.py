@@ -20,11 +20,26 @@ died.
 A step still going after WAIT seconds says so once. Every row is also kept, printed or not:
 Progress.frame(), which Project.save writes as steps.csv.
 
+steps.csv is written when the run ends. While it runs, a saved run's folder has progress.jsonl, for a program to
+follow (the `choicegraph ui` app does): one JSON object a line, appended by every process of the run as it goes. Each
+has "event", "at" (local time), "where" (null in a run in one piece, else what run.log calls the process: "block 2",
+"shared phase, process 1 of 2", "pass 3, block 1", "pass 3, once"; in `choicegraph calibrate`, "calibration pass 2"), "pid", "package", "step" (its number in the package), "name",
+"loop" and "iteration":
+
+    start    a step began
+    beat     a step still running, every BEAT seconds: "memory_gb", and "chunk" and "chunks", the chunk it is in of how many (null: not chunked)
+    end      a step ended: "seconds", "rows", "chunks", "engine", "memory_gb", "peak_gb"
+    stopped  a step raised: "seconds"
+
+run.json says when the whole run has finished, failed or stopped. A line is one write of under a page, which an append
+keeps whole.
+
 memory is the process's own, without the files mapped into it, and peak the most of that it has held (machine.memory).
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -40,6 +55,7 @@ import polars as pl
 from ...errors import SpecError
 from ...machine import interrupt
 from ...machine.memory import memory
+from ...machine.shared_log import open_shared
 from . import failure
 
 if TYPE_CHECKING:
@@ -50,6 +66,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("choicegraph.run")
 WAIT = 10.0  # seconds before a step that has not ended says it is running
+FILE = "progress.jsonl"  # in a saved run's folder: a line a step event, for programs that follow a run
+BEAT = 5.0  # seconds between the beat lines of a step that is running
 
 SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "package": pl.String,
@@ -119,19 +137,24 @@ class At(NamedTuple):
 
 Tell = Callable[[At | None], None]
 LoopPass = Callable[[str, "str | None"], None]
-_working: dict = {"place": None, "tell": None, "lines": None, "loop_pass": None}  # what `working` set
+_working: dict = {"place": None, "tell": None, "lines": None, "loop_pass": None, "events": None}  # what `working` set
 TOLD = 0.25  # seconds between two words on the chunk a step is in
 
 
 @contextmanager
 def working(
-    place: str | None, tell: Tell | None = None, lines: Lines | None = None, loop_pass: LoopPass | None = None
+    place: str | None,
+    tell: Tell | None = None,
+    lines: Lines | None = None,
+    loop_pass: LoopPass | None = None,
+    events: Path | None = None,
 ) -> Iterator[None]:
     """This process now runs the steps of `place` (block 2, the shared phase): an error raised inside says so. `tell` is
     called with each step as it starts and its chunks as they go, and with None as it ends. lines: what prints them.
-    loop_pass: called with the name of a pass of a loop as it starts (and None) and as it ends (and what to say of it)."""
+    loop_pass: called with the name of a pass of a loop as it starts (and None) and as it ends (and what to say of it).
+    events: the run's progress.jsonl."""
     before = dict(_working)
-    _working.update(place=place, tell=tell, lines=lines, loop_pass=loop_pass)
+    _working.update(place=place, tell=tell, lines=lines, loop_pass=loop_pass, events=events)
     try:
         yield
     except Exception as exc:
@@ -139,6 +162,13 @@ def working(
         raise
     finally:
         _working.update(before)
+
+
+@contextmanager
+def within(place: str) -> Iterator[None]:
+    """The steps run inside are `place`'s, in a process that `working` told the rest: a pass of a calibration."""
+    with working(place, *(_working[k] for k in ("tell", "lines", "loop_pass", "events"))):
+        yield
 
 
 _now: dict = {"at": None, "chunks": 0, "inside": False, "told": 0.0}  # the step this process is in, and its chunks
@@ -225,6 +255,25 @@ class Heartbeat:
             self._timer.cancel()
 
 
+def _note(event: str, **fields) -> None:
+    """Append one line to the run's progress.jsonl, when the run is saved."""
+    if _working["events"] is None:
+        return
+    head = {"event": event, "at": datetime.now().isoformat(timespec="milliseconds"), "where": _working["place"]}
+    line = json.dumps({**head, "pid": os.getpid(), **fields}, default=str) + "\n"
+    try:
+        with open_shared(_working["events"]) as f:
+            f.write(line)
+    except OSError:  # the folder was cleared or moved under the run: progress is not worth stopping it
+        pass
+
+
+def _chunk_now() -> dict[str, int | None]:
+    """The chunk the step is in, for a line of progress.jsonl."""
+    at = _now["at"]
+    return {"chunk": None, "chunks": None} if at is None else {"chunk": at.chunk, "chunks": at.chunks}
+
+
 def _chunk_text() -> str:
     at = _now["at"]
     return f", {at.chunked}" if at is not None and at.chunked else ""
@@ -291,8 +340,12 @@ class Progress:
         start = time.perf_counter()
         loop, k = (None, None) if running is None else (running.loop.name, running.iteration)
         which = {"package": pkg.name, "step": i + 1, "name": name, "loop": loop, "iteration": k}
-        try:
+        beat: Heartbeat | None = None
+        try:  # from the start line on: a run stopped before the step does anything still says it stopped
             _enter(At(pkg.name, name, i + 1, len(pkg.steps), time.time(), pid=os.getpid()))
+            _note("start", **which)
+            if _working["events"] is not None:
+                beat = Heartbeat(BEAT, lambda: _note("beat", **which, memory_gb=_gb(memory().own), **_chunk_now()))
             if lines is None and logger.isEnabledFor(logging.INFO):  # a process of a run in blocks: its hub says so
                 waiting = threading.Timer(
                     WAIT, lambda: logger.info("    %s  %s  running%s", clock(), where, _chunk_text())
@@ -305,12 +358,15 @@ class Progress:
                 place = _working["place"] or (None if k is None else f"pass {k}")
                 failure.mark(exc, step=f"{pkg.name}.{name}", number=i + 1, total=len(pkg.steps), place=place)
             logger.info("    %s  %s  stopped after %.1f s", clock(), where, time.perf_counter() - start)
+            _note("stopped", **which, seconds=round(time.perf_counter() - start, 3))
             if lines is not None:
                 lines.stopped(pkg, name, time.perf_counter() - start)
             raise
         finally:
             if waiting is not None:
                 waiting.cancel()
+            if beat is not None:
+                beat.cancel()
         chunks = _now["chunks"] or None
         _enter(None)
         seconds, held = time.perf_counter() - start, memory()
@@ -326,6 +382,7 @@ class Progress:
             "peak_gb": _gb(held.peak),
         }
         self.rows.append(row)
+        _note("end", **which, **{k: row[k] for k in ("seconds", "rows", "chunks", "engine", "memory_gb", "peak_gb")})
         rows = "" if row["rows"] is None else f"{row['rows']:,}"
         sizes = f"{size(row['memory_gb'])}  {size(row['peak_gb'])}"
         engine = f"{row['engine'] or '':<6}  {'' if chunks is None else f'{chunks:,}':>6}"
