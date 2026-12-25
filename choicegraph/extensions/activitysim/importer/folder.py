@@ -54,6 +54,7 @@ class ModelsFolder:
         self._specs: dict[str, _Yaml] = {}  # by the file's name without .yaml
         self._others: dict[str, pl.DataFrame | bytes] = {}
         self.not_tour: dict[str, float] = {}  # a mode choice's column -> its number for a chooser that is no tour
+        self.merged: dict[str, str] = {}  # spec -> the one table that ActivitySim merges onto its choosers (names_for)
         self.logsum_names: dict[str, str] = {}  # location model -> the column a later model may read its logsum by
 
     # ---- what the models put in it
@@ -155,7 +156,7 @@ class ModelsFolder:
             borrowed = _logsum_columns(body, [bodies.get(logsum) or {} for logsum in logsums.values()])
             add = {}
             for column in sorted(wanted - tables.all_columns(unit) - set(derived)):
-                if reach := borrowed.get(column) or tables.through(unit, column):
+                if reach := borrowed.get(column) or tables.through(unit, column, self.merged.get(name, "")):
                     add[column] = reach
             if add and name in members:
                 body = _through_links(body, add)

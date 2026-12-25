@@ -133,6 +133,8 @@ class Model:
         if got.skipped or self.skipped:
             got.yaml["not_imported"] = _reasons([*self.skipped, *got.skipped])
         self.folder.add_spec(got)
+        if "merged" in self.over:
+            self.folder.merged[got.yaml["model"]] = self.over["merged"]
 
     def _count(self, file: str, rows: int, skipped: list, unavailable: Iterable[imp.Unavailable] = ()) -> None:
         """The rows of one file, in the report."""
@@ -224,7 +226,7 @@ class Model:
     def _name_columns(self) -> None:
         """What the spec's plain column names read, where that is not the chooser's own column."""
         cfgs, yml, over = self.cfgs, self.yml, self.over
-        names = {**self.tables.names_for(self.unit), **(over.get("names") or {})}
+        names = {**self.tables.names_for(self.unit, over.get("merged", "")), **(over.get("names") or {})}
         if yml.get("ALT_DEST_COL_NAME"):  # a destination choice's spec reads the alternative zone by this column name
             names.setdefault(str(yml["ALT_DEST_COL_NAME"]), "alt.zone_id")
         if over.get("mode"):
@@ -272,7 +274,7 @@ class Model:
             choosers=str((over.get("spec") or {}).get("filter") or "").replace("chooser.", ""),
         )
         self.prepare = result.columns
-        links = self.tables.names_for(self.unit)
+        links = self.tables.names_for(self.unit, self.over.get("merged", ""))
         for column in result.derived:  # a column that the preprocessor makes hides the person's of the same name
             if column in links and self.names.get(column) == links[column]:
                 del self.names[column]

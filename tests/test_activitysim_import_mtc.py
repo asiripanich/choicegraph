@@ -397,6 +397,10 @@ def test_arc_imports_whole_and_lints_clean(tmp_path):
     stop = next(m for m in report.models if m.model == "stop_frequency")
     assert not stop.note.startswith("not imported")
     assert describe(tmp_path / "arc").problems == []
+    # both a person and a household have is_suburban, and ActivitySim merges the household alone onto a joint tour here
+    composition = tmp_path / "arc/packages/activitysim/models/joint_tour_composition.yaml"
+    derived = yaml.safe_load(composition.read_text())["prepare"]["derived"]
+    assert derived["is_suburban"] == "person.household.is_suburban"
 
 
 def test_the_import_skill_works_on_prototype_mtc(tmp_path):

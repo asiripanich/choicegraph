@@ -55,9 +55,11 @@ class Tables:
             *(have.get(table, ()) for have in (self.known, self.columns, self.done, self.needed)),
         )
 
-    def names_for(self, unit: str) -> dict[str, str]:
+    def names_for(self, unit: str, merged: str = "") -> dict[str, str]:
         """Plain column name -> `namespace.column`, for the columns a chooser of this table does not hold
-        itself: its parent tables by link name (household.income, tour.tour_type) and the zones (orig.TOTHH)."""
+        itself: its parent tables by link name (household.income, tour.tour_type) and the zones (orig.TOTHH). merged: the
+        one parent table whose columns ActivitySim gives a model's choosers, where it is not all of them: they are read
+        by their plain names, and the folder leads each to that table (`through`)."""
 
         def have(table: str) -> set[str]:  # with what the models before this one wrote to it
             return {*self.columns.get(table, ()), *(_entity(table).get("attrs") or ()), *self.done.get(table, ())}
@@ -66,13 +68,14 @@ class Tables:
         names = {column: f"orig.{column}" for column in self.columns.get("zones", ()) if column not in own}
         for table, link in reversed(LINKS.get(unit, {}).items()):  # of two parents' columns, the nearest one's
             # a participant's person and tour are merged onto it: a spec reads their columns as its own
-            if "." not in link and unit != "joint_tour_participants":
+            if "." not in link and unit != "joint_tour_participants" and not merged:
                 names |= {column: f"{link}.{column}" for column in sorted(have(table) - own)}
         return names
 
-    def through(self, unit: str, column: str) -> str | None:
-        """A parent's column as a chooser of `unit` reads it (person.household.hhsize); None: no parent has it."""
-        for parent, link in CHOOSER_PARENTS.get(unit, {}).items():
+    def through(self, unit: str, column: str, merged: str = "") -> str | None:
+        """A parent's column as a chooser of `unit` reads it (person.household.hhsize); None: no parent has it. merged:
+        the parent to look in before the others (`names_for`)."""
+        for parent, link in sorted(CHOOSER_PARENTS.get(unit, {}).items(), key=lambda of: of[0] != merged):
             if column in self.all_columns(parent) or column in self.discovered.get(parent, ()):
                 return f"{link}.{column}"
         return None
