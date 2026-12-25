@@ -354,11 +354,15 @@ class Project:
         self._still_there()
         return open_call(self, name, sample, shadow)
 
-    def explain(self, model: str, top: int = 3, detail: bool = False, **where) -> "Explanation":
+    def explain(
+        self, model: str, top: int = 3, detail: bool = False, what_if: bool | dict[str, float] = False, **where
+    ) -> "Explanation":
         """Why the choosers of a model chose what they chose: `project.explain("tour_mode_choice", option="BIKE")`,
         or `key=584` for one of them. where filters as `project.log.where` does; top: how many reasons to name for
-        and against; detail: a table of every term instead (core.saved.why)."""
-        return explain(self, model, top, detail, **where)
+        and against; detail: a table of every term instead (core.saved.why). what_if: what would have changed the choices,
+        with the same random draws: True for every amount in the utility by itself, or how many times as much some count,
+        `what_if={"parking": 2}` (core.saved.what_if)."""
+        return explain(self, model, top, detail, what_if, **where)
 
     # ---------------------------------------------------------------- running
     def _write_to_scratch(self, folder: Path) -> None:

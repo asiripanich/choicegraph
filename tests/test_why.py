@@ -175,3 +175,89 @@ def test_a_fractional_run_has_the_reasons_of_every_option():
     cg.run_package("travel", mode="fractional")
     text = cg.explain("tour_mode", key=1001).text
     assert text.startswith("1 tour chose.") and "Compared with the average option:" in text
+
+
+# ---------------------------------------------------------------- what would have changed it
+def test_what_if_is_what_another_run_chooses(runs, plain):
+    """`waiting` counts double when its two coefficients do, so that run, with the same seed, is the answer."""
+    proj = copy_city(runs.parent.parent / "other")
+    table = proj / "packages" / "travel" / "models" / "tour_mode.csv"
+    text = table.read_text().replace("wtp_wait,,0.45", "wtp_wait,,0.90").replace("wtp_xfer,,3.0", "wtp_xfer,,6.0")
+    assert text != table.read_text()
+    table.write_text(text)
+    assert main(["run", str(proj), "--name", "double", *OPT]) == 0
+    before, after = (
+        dict(cg.log.where(model="tour_mode").frame.select("key", "option").iter_rows())
+        for cg in (plain, choicegraph.load(proj / "runs" / "double"))
+    )
+    moved = {key for key in before if before[key] != after[key]}
+    assert moved
+    told = plain.explain("tour_mode", what_if={"waiting": 2})
+    assert told.text.startswith(f"If waiting counted double, {len(moved)} of the {len(before)} tours would have taken")
+    assert told.terms["would"].sum() == len(before)
+    for key in list(moved)[:2]:
+        name = plain.log.models["tour_mode"].labels[after[key]]
+        told = plain.explain("tour_mode", key=key, what_if={"waiting": 2})
+        assert f"If waiting counted double, it would have taken {name}, with the same random draw." in told.text
+
+
+def test_what_if_says_where_a_choice_changes(plain):
+    """Just before the change it is the same choice, and just past it the other."""
+    for key in plain.log.choices("tour_mode")["key"][:40]:
+        turns = plain.explain("tour_mode", key=key, what_if=True).terms
+        if turns.height:
+            break
+    label, times, option = turns.select("label", "times", "option").row(0)
+    ahead = 1e-6 if times > 1 else -1e-6
+    past = plain.explain("tour_mode", key=key, what_if={label: times + ahead}).terms
+    assert past["option"].to_list() == [option]
+    assert not plain.explain("tour_mode", key=key, what_if={label: times - ahead}).terms.height
+
+
+def test_what_if_counts_those_that_come_and_go(plain):
+    n = plain.log.where(model="tour_mode", option="train").frame.height
+    every = plain.explain("tour_mode", option="train", what_if=True)
+    assert every.text.startswith(f"{n} tours took train.") and every.count == n
+    assert set(every.terms["label"]) >= {"waiting", "travel time", "parking"}
+    assert "b_one_car" not in every.terms["label"]  # a yes or no
+    double = every.terms.filter(label="waiting", times=2.0)["count"][0]
+    assert plain.explain("tour_mode", option="train", what_if={"waiting": 2}).terms["would"].to_list() == [double]
+    assert plain.explain("tour_mode", option="train", what_if={"waiting": 1}).terms["would"].to_list() == [n]
+
+
+def test_what_if_on_the_command_line(runs, plain, capsys):
+    ask = ["explain", str(runs / "plain"), "tour_mode"]
+    capsys.readouterr()
+    assert main([*ask, "--what-if"]) == 0
+    assert capsys.readouterr().out == plain.explain("tour_mode", what_if=True).text + "\n"
+    assert main([*ask, "--what-if", "waiting=2", "--what-if", "parking=0"]) == 0
+    assert "If waiting counted double and parking counted for nothing, " in capsys.readouterr().out
+    for wrong, said in (
+        (["--what-if", "waitin=2"], "no amount 'waitin'; did you mean 'waiting'?"),
+        (["--what-if", "waiting=-1"], "give how many times as much it counts, 0 or more"),
+        (["--what-if", "--detail"], "without --detail"),
+    ):
+        assert main([*ask, *wrong]) != 0
+        assert said in capsys.readouterr().err
+
+
+def test_what_if_leaves_choices_it_cannot_make_again(plain):
+    homes = plain.world.snapshot().table("households")
+    plain.world.update("households", homes.select("hh_id", cars=1 - pl.col("cars").clip(0, 1)))
+    assert "cannot be made again from what the run saved, so they are taken as they were" in (
+        plain.explain("tour_mode", what_if=True).text
+    )
+
+
+def test_what_if_needs_the_draws_of_a_run(tmp_path):
+    proj = copy_city(tmp_path / "city")
+    with open(proj / "project.yaml", "a") as settings:
+        settings.write("\nmethod: monte_carlo\n")
+    cg = choicegraph.open(proj, options={"households": 60})
+    cg.run_package("travel")
+    with pytest.raises(SpecError, match="needs one with method: eet"):
+        cg.explain("tour_mode", what_if=True)
+    cg = choicegraph.open(CITY, options={"households": 60})
+    cg.run_package("travel", mode="fractional")
+    with pytest.raises(SpecError, match="a fractional run draws no choices"):
+        cg.explain("tour_mode", what_if=True)

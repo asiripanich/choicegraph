@@ -1,0 +1,20 @@
+$ choicegraph explain WORK/run tour_mode_choice --where option=WALK --what-if
+12,062 tours took WALK.
+This many would have, with the same random draws, if one part of the utility counted
+
+                           for nothing     half   double
+
+  walking and access            44,709   19,474    5,748
+  density and terrain           15,850   13,839    9,009
+  taxi or ride-hail fare        10,286   11,583   12,486
+  travel time                   10,965   11,626   12,857
+  running cost                  11,406   11,709   12,799
+  fare                          11,413   11,796   12,400
+  cycling                       11,476   11,817   12,321
+  parking                       11,667   11,925   12,182
+  waiting                       11,805   11,942   12,268
+  tolls                         12,020   12,039   12,094
+
+1 more part changes fewer choices.
+
+Only this model is made again, not the steps after it.

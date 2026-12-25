@@ -560,6 +560,18 @@ also with `--detail`):
 :language: console
 ```
 
+What would have changed the choice (`--what-if`), with the same random draw:
+
+```{literalinclude} mtc_loop_output/explain-what-if-tour.txt
+:language: console
+```
+
+And who switches when a part of the utility counts double ([how to read it](concepts/choice-log.md#what-would-have-changed-it)):
+
+```{literalinclude} mtc_loop_output/explain-parking.txt
+:language: console
+```
+
 The choices of one household, a line each:
 
 ```{literalinclude} mtc_loop_output/explain-household.txt
@@ -587,6 +599,8 @@ Weighted shares alone, one row for every option chosen:
 | `--where name=value` | a filter on the log, the chosen option's attributes, or an entity the choosers link to (`household=165`), repeatable |
 | `--top` | how many reasons to name for and against (default 3) |
 | `--detail` | a table of every part of the utility, beside the best rivals, in place of sentences |
+| `--what-if` | what would have changed the choices: each part of the utility by itself, counting for nothing, half or double |
+| `--what-if part=times` | the choices when a part counts so many times as much, e.g. `parking=2`, or `fare=0` for nothing; repeat it to change several at once |
 | `--shares` | weighted shares by option instead of reasons, one row for every option chosen |
 | `--analytic` | with `--shares`: the shares the model's probabilities give, next to the shares the run drew, and their `z` (see below) |
 | `--by column` | with `--analytic`: group by a chooser column, repeatable |

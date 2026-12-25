@@ -27,6 +27,9 @@ can change between releases, and no compatibility shims are kept.
   against it beside the likeliest other option, and whether the random draw decided it. For one option it says how many took it, how
   many the model expected, and what sets them apart from those that could have taken it and did not. For a whole model it lists every
   option beside what the model expected. `--detail` prints every part of the utility side by side. `Project.explain` returns the same.
+- `explain --what-if` says what would have changed a choice: the choices are made again with the same random draws and one part of the
+  utility that counts for more or less. `--what-if parking=2` makes one change and says who switches. In Python:
+  `project.explain(..., what_if={"parking": 2})`.
 - `labels:` in a spec gives the parts of a utility plain names for `explain`, such as parking or fare, also where one coefficient
   multiplies a sum of several things. The MTC starter's mode, destination and car ownership models have them.
 - `explain` works for nearly every workplace and school location choice, and for the school escorting models, without reasons kept in the run.
