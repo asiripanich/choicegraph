@@ -1,0 +1,107 @@
+"""The test city with runs to look at side by side: as it is, and with walking made rare. The numbers that a test expects
+are counted here with plain polars, from the tables that a run saved."""
+
+import json
+import shutil
+from pathlib import Path
+
+import polars as pl
+
+from choicegraph.cli import main
+from choicegraph.core.saved import seeds
+from citydata import copy_city
+
+OPT = ["--option", "households=80", "-q", "--no-compile"]
+SEGMENTS = """\
+# who we look at first
+low_income:
+  description: households under $60,000
+  households: income < 60000
+morning:
+  tours: period == 'AM'
+  persons: age > 30
+"""
+SUMMARIES = """
+  people: {from: persons, stat: count}
+  cars: {from: households, share_of: cars}
+  tours_each: {python: steps.tours_each, summaries: [tour_count, people]}
+  oldest: {python: steps.oldest, reads: [persons.age]}
+"""
+CODE = """
+
+def tours_each(tour_count, people):
+    n = people["count"][0]
+    return pl.DataFrame({"each": [tour_count["count"][0] / n if n else float("nan")]})
+
+
+def oldest(persons):
+    return pl.DataFrame({"oldest": [persons["age"].max()]})
+"""
+
+
+def make(dest: Path) -> Path:
+    """The project, and its runs base and short_walks."""
+    city = copy_city(dest)
+    travel = city / "packages" / "travel"
+    edits = {
+        travel / "package.yaml": ("models/tour_mode.yaml\n", "models/tour_mode.yaml\n    as: mode\n"),
+        travel / "models" / "tour_mode.yaml": ("od.dist <= 3", "od.dist <= c.walk_limit"),
+        travel / "entities.yaml": (
+            "attrs: [income, cars]",
+            "attrs: {income: {}, cars: {codes: {0: no car, 1: one car, 2: two cars, 3: three cars}}}",
+        ),
+    }
+    for path, (was, now) in edits.items():
+        assert was in path.read_text()
+        path.write_text(path.read_text().replace(was, now))
+    for path, more in ((travel / "models" / "summaries.yaml", SUMMARIES.lstrip("\n")), (travel / "steps.py", CODE)):
+        path.write_text(path.read_text() + more)
+    (city / "constants.yaml").write_text("walk_limit: 9\n")
+    (city / "segments.yaml").write_text(SEGMENTS)
+    (city / "scenarios").mkdir()
+    (city / "scenarios" / "short_walks.yaml").write_text("constants: {walk_limit: 0.5}\n")
+    assert main(["run", str(city), *OPT]) == 0
+    assert main(["run", str(city), "--scenario", "short_walks", *OPT]) == 0
+    return city
+
+
+def edit_meta(run: Path, **changes: object) -> None:
+    """Change what run.json says of a run."""
+    path = run / "run.json"
+    path.write_text(json.dumps({**json.loads(path.read_text()), **changes}))
+
+
+def seeds_of(city: Path, name: str, each: dict[int, Path]) -> Path:
+    """A folder of seeds, each a copy of the run given for it."""
+    folder = city / "runs" / name
+    record = seeds.Record(folder, city, name, None, list(each))
+    for k, run in each.items():
+        shutil.copytree(run, folder / f"seed_{k}", ignore=shutil.ignore_patterns("compare"))
+        edit_meta(folder / f"seed_{k}", seed=k)
+        record.add(k, "finished")
+    record.end("finished")
+    return folder
+
+
+def tours(run: Path) -> pl.DataFrame:
+    """The run's tours, each with its mode and with the columns of its person and household."""
+    world = run / "state" / "world" / "entity"
+    mode = pl.read_parquet(run / "state" / "extra" / "tours.parquet").with_columns(pl.col("mode").cast(pl.String))
+    out = pl.read_parquet(world / "tours.parquet").join(mode, on="tour_id")
+    out = out.join(pl.read_parquet(world / "persons.parquet"), left_on="person", right_on="person_id")
+    return out.join(pl.read_parquet(world / "households.parquet"), left_on="household", right_on="hh_id")
+
+
+def shares(rows: pl.DataFrame, column: str) -> dict[object, float]:
+    counts: dict[object, float] = {}
+    for x in rows[column].to_list():
+        counts[x] = counts.get(x, 0) + 1
+    return {x: n / rows.height for x, n in counts.items()}
+
+
+def set_modes(run: Path, change: dict[int, str]) -> None:
+    """Have tours go by another mode in the saved run: tour id -> mode."""
+    path = run / "state" / "extra" / "tours.parquet"
+    df = pl.read_parquet(path)
+    to = [change.get(t, m) for t, m in df.iter_rows()]
+    df.with_columns(pl.Series("mode", to, dtype=df["mode"].dtype)).write_parquet(path)

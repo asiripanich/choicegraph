@@ -182,8 +182,8 @@ class Board:
             warned[base] = [f"{base} keeps no tables (save: {{state: false}}), so the rows of each table are not known"]
         columns, sides = self._columns(beside, own, asked, without)
         shown, left_out, unlike = _panels(base, list(own.values()), sides)
-        for name, notes in unlike.items():
-            warned.setdefault(name, []).extend(notes)
+        for name, note in dict.fromkeys([*((s.run, s.note) for s in sides if s.note), *unlike.items()]):
+            warned.setdefault(name, []).append(note)
 
         have = segments.read(extends.chain_of(self.root)[0])
         named = next((n for n, s in have.items() if segments.same(s.filters, asked)), None) if asked else None
@@ -425,7 +425,9 @@ class Board:
                 columns.append({"name": side.name, **said, "scenario": side.scenario, "n": side.draws})
                 before = own[str(b.pairs[0][0].folder)].tables if side is found[0] else found[0].tables
                 pair = [(before, side.tables)]
-                sides.append(_Side(side.name, name, shown, decl, pair, [], side.ranges, side is not found[0]))
+                sides.append(
+                    _Side(side.name, name, shown, decl, pair, [], side.ranges, side is not found[0], side.note)
+                )
         return columns, sides
 
 
@@ -443,11 +445,10 @@ class _Side:
     rows: Sequence[tuple[Counts, Counts]]  # table -> its rows, as _Seen has them
     ranges: Mapping[str, pl.DataFrame] = field(default_factory=dict)  # of a study, also of a model's nests
     of_change: bool = False
+    note: str = ""  # what to know of its tables
 
 
-def _panels(
-    called: str, own: list[_Seen], sides: list[_Side]
-) -> tuple[list[Shown], dict[str, str], dict[str, list[str]]]:
+def _panels(called: str, own: list[_Seen], sides: list[_Side]) -> tuple[list[Shown], dict[str, str], dict[str, str]]:
     """The panels of the base and of the runs beside it, the models first; model or summary -> why it has none; and run ->
     what to say of its panels that count something else than the base's of the same name."""
     top = own[0]
@@ -487,7 +488,7 @@ def _panels(
     for run, names in unlike.items():
         if names:
             them = "it is" if len(names) == 1 else "they are"
-            notes[run] = [f"it works out {', '.join(names)} in another way than {called}, so {them} not beside it"]
+            notes[run] = f"it works out {', '.join(names)} in another way than {called}, so {them} not beside it"
     return shown, left_out, notes
 
 
