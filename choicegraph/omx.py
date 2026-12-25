@@ -385,7 +385,7 @@ def _packed_chunk(rows: np.ndarray, size: int) -> bytes:
         return _zero_chunk(size)
     planes = np.zeros((rows.itemsize, size // rows.itemsize), np.uint8)
     planes[:, : rows.size] = cells.reshape(-1, rows.itemsize).T
-    return zlib.compress(planes, 1)
+    return zlib.compress(planes.data, 1)
 
 
 @functools.lru_cache(maxsize=1)

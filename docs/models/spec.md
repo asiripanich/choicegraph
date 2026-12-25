@@ -196,6 +196,10 @@ together leave 6`, with up to five chooser ids and their households. The file ho
 every stranded chooser and clause (for a logsum or a sample worked out by a compiled
 kernel or by large zones, those of the first 1,000 that fail).
 
+A model that reads a logsum also stops when the logsum's own model has no available
+alternative or a blank utility: `allow_zero_probs` and `skip_failed_households` do not
+reach into it.
+
 **Minus infinity.** `log(dest.size)` of a size of 0 is minus infinity, which closes that
 zone to the chooser and leaves the others: it works like an availability clause. When it
 closes every zone, the run stops as above and the error names the term. A shadow price

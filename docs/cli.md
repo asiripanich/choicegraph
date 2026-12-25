@@ -91,7 +91,7 @@ The line is the deepest key the message names (`tour_mode.nests.auto` above); a
 problem that names no key gives the file alone. Errors raised while loading a
 project (`choicegraph run`, `load()`) carry the same prefix, and the error's
 `.file` and `.line` hold it for code. A value of the wrong type is told the same way by every command that loads the
-file: `project.yaml:3: seed: expected a integer, got a string`. When a package or a spec does not load, lint says in a note what it could not
+file: `project.yaml:3: seed: expected an integer, got a string`. When a package or a spec does not load, lint says in a note what it could not
 check because of that, rather than complaining of what that file would have declared.
 
 Lint loads no data. When every [skim store](skims.md) that `project.yaml` names is

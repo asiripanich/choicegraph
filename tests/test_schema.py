@@ -231,12 +231,12 @@ def test_a_wrong_type_at_any_place_is_refused_by_its_file(tmp_path):
 @pytest.mark.parametrize(
     "file, old, new, said",
     [
-        ("project.yaml", "seed: 42", "seed: a", "project.yaml:3: seed: expected a integer, got a string"),
+        ("project.yaml", "seed: 42", "seed: a", "project.yaml:3: seed: expected an integer, got a string"),
         (
             "packages/travel/package.yaml",
             "[purpose]",
             "3",
-            "package.yaml:4: publishes.logsum.by: a name, or a list of names, got a integer",
+            "package.yaml:4: publishes.logsum.by: a name, or a list of names, got an integer",
         ),
         ("packages/travel/package.yaml", "reads: [persons]", "reads: 3", "steps[0].reads: a name, or a list of names"),
         (
@@ -245,7 +245,7 @@ def test_a_wrong_type_at_any_place_is_refused_by_its_file(tmp_path):
             "key: [hh_id]",
             "households.key: expected a string, got a list",
         ),
-        ("packages/travel/models/tour_mode.yaml", "unit: tours", "unit: 3", "unit: expected a string, got a integer"),
+        ("packages/travel/models/tour_mode.yaml", "unit: tours", "unit: 3", "unit: expected a string, got an integer"),
     ],
 )
 def test_lint_says_where_a_type_is_wrong(tmp_path, capsys, file, old, new, said):

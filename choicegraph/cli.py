@@ -295,14 +295,16 @@ def cmd_skills(args) -> int:
         return 0
     have = agent_skills.installed(folder)
     print(f"choicegraph {__version__} ships these skills; {folder}:")
-    for name in agent_skills.bundled():
+    names = agent_skills.bundled()
+    width = max(map(len, names)) + 2
+    for name in names:
         if name not in have:
             state = "not installed"
         elif have[name] == __version__:
             state = f"installed, choicegraph {__version__}"
         else:
             state = f"installed from choicegraph {have[name] or 'an unknown version'}: run choicegraph skills install"
-        print(f"  {name:<28}{state}")
+        print(f"  {name:<{width}}{state}")
     return 0
 
 
@@ -469,7 +471,8 @@ def cmd_lint(args) -> int:
     )
     if not g.problems and not any(others.values()):
         print(
-            f"{g.name}: no problems in {len(g.packages)} packages and {n_models} models "
+            f"{g.name}: no problems in {len(g.packages)} package{'s' if len(g.packages) != 1 else ''} and "
+            f"{n_models} model{'s' if n_models != 1 else ''} "
             f"(names and links checked; data is not loaded)"
             + (f"; every flow checked: {', '.join(decl.flows)}" if others else "")
         )

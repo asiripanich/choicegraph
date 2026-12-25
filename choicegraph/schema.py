@@ -663,10 +663,13 @@ def _is(value, t: str) -> bool:
     return isinstance(value, _TYPES[t])
 
 
+_A = {"object": "a mapping", "array": "a list", "integer": "an integer", "null": "empty"}  # a type in a message
+
+
 def _kind_of(value) -> str:
     for t in ("null", "boolean", "integer", "number", "string", "array", "object"):
         if _is(value, t):
-            return {"object": "a mapping", "array": "a list", "null": "empty"}.get(t, f"a {t}")
+            return _A.get(t, f"a {t}")
     return type(value).__name__
 
 
@@ -715,7 +718,7 @@ def _problems(value, s: dict, path: tuple) -> list[Slip]:
     if types is not None:
         types = [types] if isinstance(types, str) else types
         if not any(_is(value, t) for t in types):
-            names = " or ".join({"object": "a mapping", "array": "a list"}.get(t, f"a {t}") for t in types)
+            names = " or ".join(_A.get(t, f"a {t}") for t in types)
             hint = f": {s['description']}" if "description" in s else ""
             return [Slip(path, f"expected {names}, got {_kind_of(value)}{hint}", True, _left_empty(value, s))]
     if _is(value, "number"):

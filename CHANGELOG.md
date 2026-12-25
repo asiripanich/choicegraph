@@ -23,8 +23,9 @@ except where a fix below says otherwise. The first run after the update compiles
 
 ### Fixed
 
-- Location models: a sample with nothing to draw, or a logsum with nothing to choose, names who and why, and
-  `skip_failed_households` and `allow_zero_probs` work there, with one zone level and with two.
+- Location models: a sample with nothing to draw, or a logsum with nothing to choose, names who and why.
+  `skip_failed_households` and `allow_zero_probs` work for the sample, with one zone level and with two; a logsum still stops the run.
+- A model of trip destinations no longer stops at a derived column of its table that it does not read.
 - `status`, `--from` and a resume see a file that was edited while the run was going, and a changed constant that only the logsum of
   a logsum or of a sample reads. After a loop in blocks they no longer call its steps stale.
 - Runs in blocks keep a column that a Python step attached in only some of the blocks, and the files and skims that a step of the
@@ -92,7 +93,7 @@ except where a fix below says otherwise. The first run after the update compiles
 - Derived columns that no step will read again are let go when a step ends: the MTC starter ends with 0.9 KB held per household in place
   of 3.4 KB.
 - With `skip_failed_households:`, steps after the first skipped household no longer walk every table again.
-- `choicegraph import activitysim` takes about a quarter to a third less time.
+- `choicegraph import activitysim` takes about a quarter to a third of the time.
 
 ### Python
 
@@ -102,7 +103,8 @@ except where a fix below says otherwise. The first run after the update compiles
   model's `alternatives_from:` says it.
 - For extensions: a `Kind` checks its settings in `options(model, given, decl)`, and one without `options` takes no `with:`. The
   `check` of an `ExtensionStep` takes `(options, decl, known)`. `choicegraph.extend` has `Evaluator` in place of `BoundModel`, and also
-  `Declarations`, `OdMatrices`, `ShadowTargets`, `positions` and `softmax`; `expr` and `same_targets` are gone.
+  `Declarations`, `OdMatrices`, `ShadowTargets`, `positions` and `softmax`; `expr` and `same_targets` are gone. `as_coef_table` takes the
+  model's name second.
 - `load_spec` is in `choicegraph.spec_files`, the parts of an expression in `choicegraph.spec_tree`, and what moves OMX files in
   `choicegraph.omx`. Modules that only choicegraph uses moved into `kernels/`, `machine/` and the folders of `core/`.
 - `run_dir=` of `choicegraph.open`, and `into=` of `choicegraph.resume`, is the run's own folder, as `--out` is of the command's: a run that
@@ -113,8 +115,9 @@ except where a fix below says otherwise. The first run after the update compiles
 - `Snapshot.path_values` takes all the link paths at once and returns `{path: values}`.
 - `choicegraph.spec_files.forget()` drops the specs, compiled models and expressions that a session keeps for the files it read.
 - `log.choices(model, run=..., columns=[...])` reads only the run and the columns named.
-- Removed, as nothing used them: `access=` of `SkimStore`; `dtype=`, `sep=` and `check_precision=` of `convert_omx`; `sep=`,
-  `compression=` and `dtype=` of `export_omx`; `compression=` of `write_omx`; and `SkimStore.memory_plan`.
+- Removed, as nothing used them: `access=`, `gather` and `memory_plan` of `SkimStore`; `dtype=` of `SkimStoreWriter`; `dtype=`, `sep=` and
+  `check_precision=` of `convert_omx`; `sep=`, `compression=` and `dtype=` of `export_omx`; `compression=` of `write_omx`; `IndexedSkims`;
+  `ShadowPrices.max_relative_error`; `Timetable.copy`; and `schedule_rounds`.
 
 ## 0.1.0 (2026-12-25)
 
