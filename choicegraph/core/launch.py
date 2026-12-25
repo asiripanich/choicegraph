@@ -26,7 +26,7 @@ from .parallel.block_plan import Plan, make_plan
 from .project import Project
 from .reporting import failure, runlog
 from .reporting.board import Board
-from .reporting.progress import parse_heartbeat, rows_to, working
+from .reporting.progress import FILE as EVENTS, parse_heartbeat, rows_to, working
 from .reporting.screen import wanted
 from .saved import checkpoints, runs, seeds, warm
 from .settings import calibration, coefficient_rows, extends, local
@@ -355,7 +355,12 @@ def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], 
         contextlib.nullcontext() if request.quiet or board.live else rows_to(runlog.terminal()),
         contextlib.nullcontext() if saved.log is None else rows_to(saved.log),  # -q too
         board if board.live else contextlib.nullcontext(),
-        working(None, board.tell_alone, loop_pass=board.loop_pass),
+        working(
+            None,
+            board.tell_alone,
+            loop_pass=board.loop_pass,
+            events=None if saved.folder is None else saved.folder / EVENTS,
+        ),
     ):
         go()
     peak = memory().peak
@@ -720,11 +725,13 @@ class Saved:
         self.replaced = runs.prepare(self.folder, protect=self.protect)
         if self.replaced is not None:
             print(self.replaced.note, flush=True)
-        self.record = runs.Record.start(self.folder, self.root, self.name, self.seed)
+        about = {"flow": self.decl.flow, **runs.scenario_record(self.decl)}
+        self.record = runs.Record.start(self.folder, self.root, self.name, self.seed, **about)
         if not self.checkpoint:  # what the run is made from, kept before anything can fail
             runs.write_config(self.decl, self.folder)
         self._logging = runlog.logged(self.folder / runlog.FILE)
         self.log = self._logging.__enter__()
+        (self.folder / EVENTS).write_text("")  # each process of the run appends its steps' lines
 
     def board(self, how: str = "", budget: float | None = None, ahead: Sequence[str] = ()) -> Board:
         """What says how far the run is: a screen on a terminal, else lines. how: the way it runs."""

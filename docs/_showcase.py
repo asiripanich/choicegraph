@@ -65,6 +65,8 @@ def build(docs: Path, root: Path) -> None:
         "two-zone",
         "tour-trips",
         "asim-stages",
+        "ui-flow",
+        "ui-writes",
         "explain-questions",
     ):
         svg = (docs / "_static" / f"{diagram}.svg").read_text()

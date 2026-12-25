@@ -25,6 +25,7 @@ import shutil
 from pathlib import Path
 
 from ...errors import SpecError
+from ..reporting.progress import FILE as EVENTS
 from ..world.layout import OUTPUTS, STATE
 from . import runs
 
@@ -34,7 +35,7 @@ CHANGES = "changes"
 NUMBERS = "numbers.parquet"  # of one run
 VALUES = "values.parquet"  # of all
 INPUTS = "inputs.csv"
-_ROOM = (runs.CONFIG, STATE, "graph.html")
+_ROOM = (runs.CONFIG, STATE, EVENTS, "graph.html")
 
 
 def is_study(folder: str | Path) -> bool:
@@ -93,6 +94,7 @@ def summary(folder: str | Path) -> dict:
     whole = f"{len(done)} runs finished" if len(done) == len(wanted) else f"{len(done)} of {len(wanted)} runs"
     return {
         **meta,
+        "outcome": runs.status(meta),  # in one word
         "status": f"study running, {whole}" if runs.status(meta) == "running" else f"study, {whole}",
         "scenario": ",".join(meta.get("scenarios") or []) or None,
         "seconds": round(sum(run["seconds"] for run in done), 1) if done else None,

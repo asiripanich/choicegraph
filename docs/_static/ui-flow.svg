@@ -1,0 +1,34 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 268" role="img" aria-label="The app's three screens over the files they work on. Models reads and changes the project's files. Run starts choicegraph run, which reads the project and saves a folder in runs. Results reads those folders. What you learn there is the next change to a model.">
+  <defs><marker id="cg-uihead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+  <text class="cg-sub" x="10" y="16">The app's three screens</text>
+  <rect class="cg-cmd" x="10" y="26" width="230" height="72" rx="10"/>
+  <text class="cg-name" x="125" y="54" text-anchor="middle">1. Models</text>
+  <text class="cg-sub" x="125" y="76" text-anchor="middle">read a model, change a number</text>
+  <rect class="cg-cmd" x="315" y="26" width="230" height="72" rx="10"/>
+  <text class="cg-name" x="430" y="54" text-anchor="middle">2. Run</text>
+  <text class="cg-sub" x="430" y="76" text-anchor="middle">start it, watch each step</text>
+  <rect class="cg-cmd" x="620" y="26" width="230" height="72" rx="10"/>
+  <text class="cg-name" x="735" y="54" text-anchor="middle">3. Results</text>
+  <text class="cg-sub" x="735" y="76" text-anchor="middle">tables, or two runs side by side</text>
+
+  <text class="cg-sub" x="10" y="258">The files on your disk</text>
+  <rect class="cg-box" x="10" y="166" width="230" height="72" rx="10"/>
+  <text class="cg-name" x="125" y="194" text-anchor="middle">The project</text>
+  <text class="cg-sub" x="125" y="216" text-anchor="middle">project.yaml, specs, coefficients</text>
+  <rect class="cg-on" x="315" y="166" width="230" height="72" rx="10"/>
+  <text class="cg-code cg-strong" x="430" y="194" text-anchor="middle">choicegraph run</text>
+  <text class="cg-sub" x="430" y="216" text-anchor="middle">the same command as in a shell</text>
+  <rect class="cg-box" x="620" y="166" width="230" height="72" rx="10"/>
+  <text class="cg-code cg-strong" x="735" y="194" text-anchor="middle">runs/NAME/</text>
+  <text class="cg-sub" x="735" y="216" text-anchor="middle">tables, summaries, time per step</text>
+
+  <path class="cg-arrow" d="M125,100 L125,164" marker-start="url(#cg-uihead)" marker-end="url(#cg-uihead)"/>
+  <text class="cg-sub" x="137" y="130">reads and writes</text>
+  <path class="cg-arrow" d="M430,98 L430,164" marker-end="url(#cg-uihead)"/>
+  <text class="cg-sub" x="442" y="130">starts</text>
+  <path class="cg-arrow" d="M735,166 L735,100" marker-end="url(#cg-uihead)"/>
+  <text class="cg-sub" x="747" y="130">reads</text>
+  <path class="cg-arrow" d="M240,202 L313,202" marker-end="url(#cg-uihead)"/>
+  <path class="cg-arrow" d="M545,202 L618,202" marker-end="url(#cg-uihead)"/>
+</svg>

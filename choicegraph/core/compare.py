@@ -202,6 +202,14 @@ def _share(sample: dict[str, float], table: str) -> str:
     return f"{100 * sample[table]:.3g}% of {table}" if table in sample else f"all {table}"
 
 
+class OtherPeople(SpecError):
+    """The two runs are of different households or random draws; `why` is the sentence that says so."""
+
+    def __init__(self, why: str) -> None:
+        super().__init__(f"{why}: run both on the same households and seed, or compare them with --anyway")
+        self.why = why
+
+
 def other_people(a: Results, b: Results) -> str:
     """Why the runs' choices differ whatever the scenario does ('' when they are of the same people with the same
     random draws): another sample, or another seed."""
@@ -218,6 +226,9 @@ def other_people(a: Results, b: Results) -> str:
             f"change between them is the random draws'"
         )
     return ""
+
+
+EDITED = "the project was edited between the two runs: "
 
 
 def told_differently(a: Results, b: Results) -> list[str]:
@@ -238,7 +249,7 @@ def told_differently(a: Results, b: Results) -> list[str]:
     edits = edited_between(a, b)
     if edits:
         more = f" and {len(edits) - SHOWN} more" if len(edits) > SHOWN else ""
-        out.append(f"the project was edited between the two runs: {', '.join(edits[:SHOWN])}{more}")
+        out.append(f"{EDITED}{', '.join(edits[:SHOWN])}{more}")
     made = [str(s.meta.get("choicegraph")) for s in (a, b)]
     if made[0] != made[1]:
         out.append(f"choicegraph: {a.name} {made[0]}, {b.name} {made[1]}")
@@ -368,7 +379,7 @@ def _one(scenario: Path, base: Path, anyway: bool) -> Comparison:
         raise SpecError(f"{a.folder} is the run itself; give --base another run")
     other = other_people(a, b)
     if other and not anyway:
-        raise SpecError(f"{other}: run both on the same households and seed, or compare them with --anyway")
+        raise OtherPeople(other)
     out = Comparison(a, b, told=[*([other] if other else []), *told_differently(a, b)])
     skipped = {a.name: a.skipped(), b.name: b.skipped()}
     left_out = set().union(*skipped.values())

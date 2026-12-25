@@ -56,6 +56,7 @@ from ..lint.graph import SystemGraph, columns_missing
 from ..packages import depends
 from ..packages.extensions import find_kind
 from ..project import Project, with_rows
+from ..reporting.progress import within
 from ..saved import runs
 from ..settings import calibration, coefficient_rows
 from ..settings.calibration import Calibration, Shift
@@ -1563,12 +1564,14 @@ class Pass:
     """One run from the checkpoint at some shift values: the project as it ended, the calls kept on the way, and
     the matched summaries as functions of those calls' probabilities."""
 
-    def __init__(self, project: "Project", at: Plan, values: np.ndarray):
+    def __init__(self, project: "Project", at: Plan, values: np.ndarray, number: int = 1):
         self.project, self.plan, self.x = project, at, np.asarray(values, float).copy()
+        self.place = f"calibration pass {number}"  # what an error and the run's progress.jsonl call it
         t = time.perf_counter()
         # what a later step did to the choice is told row by row
         apart = {name for name, by in at.later.items() if any(not s.adds for s in by)} - at.follows
-        self.calls, chosen = _walk(project, at.listed, at.stop, {d.name for n in apart for d in at.drivers[n]})
+        with within(self.place):
+            self.calls, chosen = _walk(project, at.listed, at.stop, {d.name for n in apart for d in at.drivers[n]})
         self.views = {
             m.name: View(
                 project,
@@ -1611,7 +1614,8 @@ class Pass:
             return 0.0
         self.drawn_values()  # as the pass left them, before the steps after it run
         t = time.perf_counter()
-        self.project.finish()
+        with within(self.place):
+            self.project.finish()
         return time.perf_counter() - t
 
     def follow(self, names: set[str]) -> None:
@@ -1839,7 +1843,8 @@ def run(
     project.log._stream_to(work / "pass1" / "choices")
     name, i = project.plan.steps[at.start]
     checkpoint = work / "checkpoint"
-    project._run_until_at(project.declarations.packages[name], i, save=checkpoint)
+    with within("calibration pass 1"):
+        project._run_until_at(project.declarations.packages[name], i, save=checkpoint)
 
     def again(x: np.ndarray, folder: Path, note: str) -> "Project":
         """The project from the checkpoint, with the scenario of these shifts written and read."""
@@ -1973,7 +1978,7 @@ def run(
         gc.collect()  # a call and its project refer to each other
         number = len(rows) + 1
         project = again(solved.x, work / f"pass{number}", f"pass {number}")
-        current = Pass(project, at, solved.x)
+        current = Pass(project, at, solved.x, number)
         current.follow(follows)
         measured = current.values(solved.x)
         # what the shifts did upstream of the calls, which pass before could not see: learn it for the next solve
@@ -2013,7 +2018,8 @@ def run(
         del project, current
         gc.collect()
         project, ran_on = again(best_x, work / "full" if into is None else Path(into), reason_text(reason)), True
-        project.finish()
+        with within(f"calibration pass {best_number} again"):
+            project.finish()
     if ran_on:
         seconds = time.perf_counter() - t
         note = f"run on to the end, the run saved: {seconds:.1f} s"
@@ -2242,9 +2248,8 @@ def killed_trial(root: Path, name: str, run_folder: Path) -> str:
         meta = runs.read(Path(run_folder))
     except (SpecError, OSError, ValueError):
         meta = {}
-    pid = meta.get("pid")
-    if meta.get("status") == "running" and isinstance(pid, int) and runs.alive(pid):
-        return f"calibration {name} is still running (process {pid}); wait for it to finish"
+    if runs.going(meta):
+        return f"calibration {name} is still running (process {meta['pid']}); wait for it to finish"
     return (
         f"calibration {name} was stopped before it finished, so scenarios/{name}.yaml is not its last result (it is "
         f"a trial of one of its passes, or not there); the last result waits in {aside.parent.parent}. Run "

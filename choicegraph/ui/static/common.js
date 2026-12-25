@@ -1,0 +1,103 @@
+// What every screen uses: the calls to the server, the text that is being written, what the page remembers of a step,
+// and how a number shows.
+import { createContext, useEffect, useState } from "./vendor/preact-htm.js";
+
+const TOKEN = new URLSearchParams(location.search).get("token") || "";
+
+// whether the server has gone: nothing can be saved, so the cells are read only
+export const Stopped = createContext(false);
+export const GONE = "The app has stopped, so nothing can be saved from this page. Start choicegraph ui again and open the address it prints. What you saved before is in the project's files.";
+const gone = () => Object.assign(new Error(GONE), { stopped: true });
+
+export async function api(path, body) {
+  const init = { headers: { "X-Token": TOKEN } };
+  if (body !== undefined) {
+    init.method = "POST";
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(body);
+  }
+  const res = await fetch(`/api/${path}`, init).catch(() => { throw gone(); });
+  if (res.status === 403) throw gone();  // started again at the same address: that one wants its own token
+  const out = await res.json();
+  if (!res.ok) throw new Error(out.error || res.statusText);
+  return out;
+}
+
+// what is being written and not saved yet: leaving it asks first
+const draft = { text: null, what: "" };
+export function leave() {
+  if (draft.text !== null && !confirm(`The ${draft.what} you are writing is not saved. Leave it?`)) return false;
+  draft.text = null;
+  return true;
+}
+addEventListener("beforeunload", (e) => { if (draft.text !== null) e.preventDefault(); });
+// text: what is written, or null when it is nothing yet or as it was
+export function useDraft(text, what = "term") {
+  useEffect(() => { Object.assign(draft, { text, what }); }, [text]);
+  useEffect(() => () => { draft.text = null; }, []);
+}
+
+// state that is still there when the page of the step is opened again: its tab, the row that is open, ...
+export const kept = new Map();
+export function useKept(key, start) {
+  const [value, set] = useState(kept.has(key) ? kept.get(key) : start);
+  return [value, (v) => { kept.set(key, v); set(v); }];
+}
+
+// closes a menu when Escape is pressed or something outside it is clicked
+export function useAway(box, close) {
+  useEffect(() => {
+    const away = (e) => { if (e.type === "keydown" ? e.key === "Escape" : box.current && !box.current.contains(e.target)) close(); };
+    addEventListener("pointerdown", away);
+    addEventListener("keydown", away);
+    return () => { removeEventListener("pointerdown", away); removeEventListener("keydown", away); };
+  }, []);
+}
+
+// puts the keyboard on what find() gives, once the page shows the last change
+export const focusOn = (find) => requestAnimationFrame(() => { const to = find(); if (to) to.focus(); });
+
+// a number as the table shows it: three decimals, or two digits of a small one
+export function fmt(v, digits = 3) {
+  if (v === null || v === undefined || Number.isNaN(v)) return "";
+  let d = digits;
+  if (d === 3 && v && Math.abs(v) < 0.01) d = Math.min(8, 1 - Math.floor(Math.log10(Math.abs(v))));
+  const said = String(Number(v.toFixed(d)) || 0);
+  return said.length > 7 && digits === 3 ? short(v) : said;
+}
+
+// a number too long for its cell: fewer decimals, or a power of ten when it is tiny
+const short = (v) => Math.abs(v) >= 1 ? String(Number(v.toFixed(Math.abs(v) >= 1000 ? 0 : 1))) : Math.abs(v) < 0.001 ? v.toExponential(1).replace(".0e", "e") : String(Number(v.toPrecision(2)));
+
+export const percent = (v) => v ? `${(v * 100).toFixed(v < 0.0995 ? 1 : 0)}%` : "";
+
+// blue for a number that makes a choice more likely, orange for less; scale: the number that gets the full colour
+export function tint(v, scale) {
+  if (!v || Number.isNaN(v)) return "transparent";
+  const a = (Math.sqrt(Math.min(Math.abs(v) / scale, 1)) * 0.42).toFixed(3);
+  return v > 0 ? `rgba(30,99,214,${a})` : `rgba(226,98,20,${a})`;
+}
+
+// The colour of a number as its term uses it (ui/effects.py): turned round where the term takes it away, none where
+// more or less likely has no meaning, and a pale one that says only which way when it multiplies an amount
+export function shade(v, how, scale) {
+  if (!v || !how.sign) return "transparent";
+  return how.amounts.length ? v * how.sign > 0 ? "rgba(30,99,214,.12)" : "rgba(226,98,20,.13)" : tint(v * how.sign, scale);
+}
+
+// one cell over several columns of one width, each with its own colour
+export const bands = (colours) => `linear-gradient(90deg, ${colours.map((c, i) => `${c} ${(100 * i / colours.length).toFixed(3)}% ${(100 * (i + 1) / colours.length).toFixed(3)}%`).join(", ")})`;
+
+export function hourName(h) {
+  const at = h % 24;
+  if (at === 12) return "noon";
+  if (at === 0) return "midnight";
+  return at < 12 ? `${at}${at === 5 ? " am" : ""}` : `${at - 12}${at === 13 ? " pm" : ""}`;
+}
+
+export const stageName = (s) => { const t = (s || "steps").replace(/_/g, " "); return t[0].toUpperCase() + t.slice(1); };
+export const labelOf = (id) => id.slice(id.indexOf(".") + 1);
+export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+// a long name may break after an underscore
+export const soft = (s) => String(s).replace(/([_.])/g, "$1\u200b");
+export const first = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;

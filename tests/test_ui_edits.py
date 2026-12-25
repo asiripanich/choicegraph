@@ -1,0 +1,312 @@
+"""`choicegraph ui` edits: each changes a few lines and leaves the rest byte for byte; a starter's file is copied first."""
+
+import json
+import threading
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+import choicegraph
+from choicegraph.ui.changes import changes_between
+from choicegraph.ui.edits import EditError, edit_rows, edit_terms
+from choicegraph.ui.model import read_rows
+from choicegraph.ui.server import App
+from choicegraph.ui.workspace import Workspace
+from citydata import copy_city
+
+SPEC = """\
+model: m
+coefficients: m.csv
+utilities:
+  # the constants
+  - p.asc[alt]
+
+  - >-
+    p.b_cost *
+    (cost + p.wtp_time * time)
+  - p.b_x * chooser.x  # per x
+sample: none
+"""
+
+CSV = "name,index,value,a,b,note\n# a comment\nasc,,,,1.0,\nb_cost,,-0.5,,,per dollar\n"
+
+
+def unchanged_except(before: str, after: str, gone: set[int], new: list[str]) -> None:
+    """after is before with lines `gone` (from 1) taken out and `new` put where they were."""
+    lines = before.splitlines()
+    at = min(gone) - 1
+    assert after.splitlines() == lines[:at] + new + [x for n, x in enumerate(lines[at:], at + 1) if n not in gone]
+
+
+def test_set_term_replaces_only_that_terms_lines_and_keeps_comments():
+    out = edit_terms(SPEC, "set_term", 1, "p.b_cost * cost", expect="p.b_cost * (cost + p.wtp_time * time)")
+    unchanged_except(SPEC, out, {7, 8, 9}, ["  - p.b_cost * cost"])
+    assert "# the constants" in out and "# per x" in out
+
+
+def test_a_term_that_would_not_read_back_plainly_is_written_as_a_block():
+    out = edit_terms(SPEC, "set_term", 0, "p.asc[alt] * where(x, 'a: b', 1)", expect=None)
+    assert "  - >-\n    p.asc[alt] * where(x, 'a: b', 1)\n" in out
+
+
+def test_add_and_delete_term():
+    added = edit_terms(SPEC, "add_term", 0, "p.b_y * chooser.y", expect=None)
+    unchanged_except(SPEC, added, {6}, ["  - p.b_y * chooser.y", ""])  # after term 1, before the blank line
+    gone = edit_terms(SPEC, "delete_term", 2, None, expect="p.b_x * chooser.x")
+    assert gone == SPEC.replace("  - p.b_x * chooser.x  # per x\n", "")
+
+
+@pytest.mark.parametrize(
+    ("text", "match"),
+    [
+        ("p.a * (x + 1", "bracket"),
+        ("p.a * x + p.b * y", "one term"),
+    ],
+)
+def test_a_term_that_is_not_one_term_is_refused(text, match):
+    with pytest.raises(EditError, match=match):
+        edit_terms(SPEC, "set_term", 0, text, expect=None)
+
+
+def test_an_edit_to_a_term_that_changed_since_the_page_read_it_is_refused():
+    with pytest.raises(EditError, match="changed since"):
+        edit_terms(SPEC, "set_term", 0, "p.asc[alt]", expect="something else")
+    with pytest.raises(EditError, match="at least one term"):
+        edit_terms("utilities:\n  - p.a\n", "delete_term", 0, None, expect=None)
+
+
+def test_row_edits_change_one_line():
+    out = edit_rows(CSV, "set_cells", 4, "b_cost", {"value": "-0.75"})
+    assert out == CSV.replace("b_cost,,-0.5,", "b_cost,,-0.75,")
+    out = edit_rows(CSV, "add_rows", None, None, {"name": "b_time", "value": "-0.02"})
+    assert out == CSV + "b_time,,-0.02,,,\n"
+    out = edit_rows(CSV, "delete_row", 3, "asc", {})
+    assert out == CSV.replace("asc,,,,1.0,\n", "")
+
+
+def test_a_value_for_a_column_the_csv_lacks_adds_it_before_note_and_keeps_comment_rows():
+    out = edit_rows(CSV, "set_cells", 3, "asc", {"c": "2"})
+    assert out.splitlines() == [
+        "name,index,value,a,b,c,note", "# a comment", "asc,,,,1.0,2,", "b_cost,,-0.5,,,,per dollar",
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("op", "line", "expect", "values", "match"),
+    [
+        ("set_cells", 4, "b_cost", {"value": "cheap"}, "not a number"),
+        ("set_cells", 4, "b_cost", {"value": "inf"}, "finite"),
+        ("set_cells", 4, "asc", {"value": "1"}, "changed since"),
+        ("set_cells", 4, "b_cost", {"name": "b_price"}, "rename"),
+        ("add_rows", None, None, {"name": "asc"}, "already has a row asc"),
+        ("add_rows", None, None, {"name": "2x"}, "not a coefficient name"),
+        ("delete_row", 9, None, {}, "no row on line 9"),
+    ],
+)
+def test_row_edits_that_cannot_be_made_are_refused(op, line, expect, values, match):
+    with pytest.raises(EditError, match=match):
+        edit_rows(CSV, op, line, expect, values)
+
+
+@pytest.fixture
+def child(tmp_path):
+    """A project that extends a copy of the city and owns none of its files."""
+    copy_city(tmp_path / "city")
+    (tmp_path / "child").mkdir()
+    (tmp_path / "child" / "project.yaml").write_text("name: child\nextends: ../city\n")
+    return tmp_path
+
+
+def test_a_number_that_changed_since_the_page_read_it_is_not_replaced(child):
+    out = edit_rows(CSV, "set_cells", 4, "b_cost", {"value": "-0.75"}, was="-0.5")
+    assert out == CSV.replace("b_cost,,-0.5,", "b_cost,,-0.75,")
+    with pytest.raises(EditError, match="it is -0.5 now, not -0.4. -0.75 was not written"):
+        edit_rows(CSV, "set_cells", 4, "b_cost", {"value": "-0.75"}, was="-0.4")
+    with pytest.raises(EditError, match="it is -0.5 now, not blank"):
+        edit_rows(CSV, "set_cells", 4, "b_cost", {"value": "-0.75"}, was="")
+
+    ws = Workspace(child / "city")
+    row = next(r for r in ws.step("travel.tour_mode")["model"]["rows"] if r["name"] == "b_cost")
+    cell = {"line": row["line"], "expect": "b_cost", "column": "value", "was": row["values"]["value"]}
+    ws.edit("travel.tour_mode", None, "set_cells", {"cells": [{**cell, "value": "-7"}]})
+    csv = child / "city" / "packages" / "travel" / "models" / "tour_mode.csv"
+    before = csv.read_text()
+    with pytest.raises(EditError, match="it is -7 now"):  # what a page that has not read the -7 yet sends
+        ws.edit("travel.tour_mode", None, "set_cells", {"cells": [{**cell, "value": "-8"}]})
+    assert csv.read_text() == before
+
+
+def test_a_term_and_the_rows_of_its_new_coefficient_are_one_edit(child):
+    ws = Workspace(child / "child")
+    own = child / "child" / "packages"
+    rows = [{"name": "b_new", "train": "0", "bus": "0"}]
+    with pytest.raises(EditError, match="one term"):  # a term that is refused leaves no row behind
+        ws.edit("travel.tour_mode", None, "add_term", {"text": "p.b_new[alt] * a + p.b * c", "rows": rows})
+    with pytest.raises(EditError):  # and rows that are refused leave no term
+        ws.edit("travel.tour_mode", None, "add_term", {"text": "p.b_new[alt]", "rows": [{"name": "b_new", "bus": "x"}]})
+    assert not own.exists()
+
+    got = ws.edit("travel.tour_mode", None, "add_term", {"text": "p.b_new[alt] * hh.cars", "rows": rows})
+    model = got["step"]["model"]
+    row = next(r for r in model["rows"] if r["name"] == "b_new")
+    assert model["terms"][-1]["missing"] == [] and (row["values"]["train"], row["values"]["bus"]) == ("0", "0")
+    assert ws.step("travel.tour_mode")["problems"] == []
+
+    ws.undo({"all": True})
+    assert not own.exists()
+
+
+def test_a_starters_file_is_copied_on_its_first_edit_and_undo_all_takes_the_copies_away(child):
+    ws = Workspace(child / "child")
+    starter = child / "city" / "packages" / "travel" / "models"
+    own = child / "child" / "packages" / "travel" / "models"
+    before = {p.name: p.read_text() for p in starter.iterdir()}
+    model = ws.step("travel.tour_mode")["model"]
+    assert not model["owned"]
+    row = next(r for r in model["rows"] if r["name"] == "b_cost")
+
+    cell = {"line": row["line"], "expect": "b_cost", "column": "value", "value": "-9"}
+    got = ws.edit("travel.tour_mode", None, "set_cells", {"cells": [cell]})
+    assert sorted(p.name for p in own.iterdir()) == ["tour_mode.csv"]  # only the CSV
+    assert got["step"]["model"]["coefficients_owned"] and not got["step"]["model"]["owned"]
+    (group,) = got["changes"]["groups"]
+    assert group["files"] == ["packages/travel/models/tour_mode.csv"]
+    assert [(c["kind"], c["name"], c["now"]) for c in group["items"]] == [("number", "b_cost", "-9")]
+
+    term = got["step"]["model"]["terms"][0]["text"]
+    got = ws.edit("travel.tour_mode", None, "set_term", {"index": 0, "expect": term, "text": term + " * 2"})
+    assert sorted(p.name for p in own.iterdir()) == ["tour_mode.csv", "tour_mode.yaml"]
+    assert got["step"]["model"]["owned"] and ws.step("travel.tour_mode")["problems"] == []
+    assert {p.name: p.read_text() for p in starter.iterdir()} == before  # the starter is never written
+
+    (term,) = [c["id"] for g in ws.changes()["groups"] for c in g["items"] if c["kind"] == "term"]
+    ws.undo({"items": [term]})  # the spec copy goes, the CSV copy stays
+    assert sorted(p.name for p in own.iterdir()) == ["tour_mode.csv"]
+    ws.undo({"all": True})
+    assert not (child / "child" / "packages").exists() and ws.changes()["total"] == 0
+
+
+def test_an_edit_in_a_project_that_owns_the_file_writes_it_in_place(tmp_path):
+    root = copy_city(tmp_path / "city")
+    ws = Workspace(root)
+    spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
+    before = spec.read_text()
+    ws.edit("travel.tour_mode", None, "delete_term", {"index": 5})
+    assert spec.read_text() != before and len(ws.step("travel.tour_mode")["model"]["terms"]) == 5
+    ws.undo({"all": True})
+    assert spec.read_text() == before
+
+
+@pytest.fixture
+def app(tmp_path):
+    server = App(Workspace(copy_city(tmp_path / "city")), 0, token="t0ken")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+def post(app, path, body, token="t0ken", kind="application/json"):
+    data = json.dumps(body).encode()
+    req = urllib.request.Request(f"http://127.0.0.1:{app.port}{path}", data=data, method="POST")
+    req.add_header("Content-Type", kind)
+    req.add_header("X-Token", token)
+    try:
+        with urllib.request.urlopen(req) as res:
+            return res.status, json.loads(res.read())
+    except urllib.error.HTTPError as err:
+        return err.code, err.read().decode()
+
+
+def test_edits_over_http_need_the_token_and_json_and_a_bad_edit_is_a_conflict(app):
+    edit = {"step": "travel.tour_mode", "op": "delete_term", "index": 5}
+    assert post(app, "/api/edit", edit, token="nope")[0] == 403
+    assert post(app, "/api/edit", edit, kind="text/plain")[0] == 415  # a form from another page cannot send this
+    status, body = post(app, "/api/edit", {**edit, "index": 99})
+    assert status == 409 and "no term 100" in body
+    status, body = post(app, "/api/edit", edit)
+    assert status == 200 and len(body["step"]["model"]["terms"]) == 5 and body["changes"]
+    assert post(app, "/api/undo", {})[0] == 409  # it says which
+    status, body = post(app, "/api/undo", {"all": True})
+    assert status == 200 and body["changes"]["total"] == 0
+
+
+@pytest.mark.slow  # reads the whole MTC starter
+def test_a_term_added_to_a_starters_spec_leaves_the_specs_it_names_where_they_are(tmp_path):
+    (tmp_path / "project.yaml").write_text("name: kid\nextends: activitysim/mtc\n")
+    ws = Workspace(tmp_path)
+    step, sample = "activitysim.workplace_location", "workplace_location_sample.yaml"
+    names = [f["file"] for f in ws.step(step)["files"]]
+    got = ws.edit(step, None, "add_term", {"text": "p.b_new * od.DIST"})["step"]
+    assert got["error"] is None and got["model"]["owned"] and [f["file"] for f in got["files"]] == names
+    assert not any("cannot load" in p or "No such file" in p for p in got["problems"])
+    models = tmp_path / "packages" / "activitysim" / "models"
+    assert [p.name for p in models.glob("*.yaml")] == ["workplace_location.yaml"]
+    shown = ws.step(step, sample)
+    assert shown["error"] is None and shown["model"]["terms"] and not shown["model"]["owned"]
+    ws.edit(step, sample, "add_term", {"text": "p.b_new * od.DIST"})  # its own copy is the one the run reads
+    assert ws.step(step, sample)["model"]["owned"] and (models / sample).exists()
+
+
+@pytest.mark.parametrize("value", ["1_000", "\u0663", "1e", "0x1"])
+def test_a_number_that_a_run_would_not_read_is_refused(value):
+    with pytest.raises(EditError, match="not a number"):
+        edit_rows(CSV, "set_cells", 4, "b_cost", {"value": value})
+
+
+def test_a_number_and_a_row_of_every_starters_coefficients_can_be_edited():
+    """Each as the run reads it: some have comments above the header."""
+    starters = Path(choicegraph.__file__).parent / "extensions"
+    found = 0
+    for path in sorted(starters.glob("*/projects/*/packages/*/models/*.csv")):
+        text = path.read_text()
+        columns, rows = read_rows(path)
+        named = [r for r in rows if r.name]
+        if "value" not in columns or not named:
+            continue
+        found += 1
+        row = named[0]
+        column = next(c for c, v in row.values.items() if v)
+        out = edit_rows(text, "set_cells", row.line, row.key, {column: "0.123"})
+        assert [(c.kind, c.name, c.now) for c in changes_between(text, out, ".csv")] == [("number", row.name, "0.123")]
+        assert edit_rows(text, "add_rows", None, None, {"name": "b_new", "value": "0"}).startswith(text.rstrip("\n"))
+        assert len(edit_rows(text, "delete_row", row.line, row.key, {}).splitlines()) == len(text.splitlines()) - 1
+    assert found > 40
+
+
+def test_comments_and_blank_lines_above_the_header_stay():
+    text = "# made by hand\n\n" + CSV
+    out = edit_rows(text, "set_cells", 5, "asc", {"c": "2"})
+    assert out.splitlines()[:4] == ["# made by hand", "", "name,index,value,a,b,c,note", "# a comment"]
+    with pytest.raises(EditError, match="no row on line 3"):
+        edit_rows(text, "delete_row", 3, None, {})
+
+
+def test_an_edit_the_project_does_not_load_with_is_taken_back_at_once_and_says_why(child):
+    ws = Workspace(child / "child")
+    project = child / "child" / "project.yaml"
+    ws.edit("travel.tour_mode", None, "delete_term", {"index": 5})
+    was = project.read_text()
+    with pytest.raises(EditError, match="would not load, so nothing was written: .*no shadow_pricing: block"):
+        ws.edit("travel.tour_mode", None, "set_setting", {"key": "shadow_pricing", "value": "{method: expected}"})
+    assert project.read_text() == was and ws.project()["error"] is None
+    assert ws.changes()["total"] == 1  # the edit before it is still there to undo
+    ws.undo({"all": True})
+    assert ws.changes()["total"] == 0
+
+
+def test_a_revert_the_project_does_not_load_with_is_refused_and_changes_nothing(tmp_path):
+    root = copy_city(tmp_path / "city")
+    package = root / "packages" / "travel" / "package.yaml"
+    ws = Workspace(root)
+    ws.edit("travel.accessibility", None, "take_out_step", {})
+    said = {"python": "steps.accessibility", "after": "make_tours", "reads": ["zones"], "writes": ["travel.logsum"]}
+    project = root / "project.yaml"  # where a person puts the step in again
+    project.write_text(project.read_text() + f"steps:\n  travel.accessibility: {said}\n")
+    held = package.read_text()
+    (item,) = ws.changes()["groups"][0]["items"]
+    with pytest.raises(EditError, match="would not load, so nothing was taken back: .*accessibility"):
+        ws.undo({"items": [item["id"]]})
+    assert package.read_text() == held and ws.project()["error"] is None and ws.changes()["total"] == 1

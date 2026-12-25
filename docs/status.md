@@ -66,6 +66,11 @@ run side by side on one machine when they fit in memory. The whole region with t
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
 
+## Experimental
+
+- **Browser app.** [`choicegraph ui`](ui.md) reads and edits models, settings and the run order, starts and follows
+  runs, and compares two of them. Tried in Chromium only.
+
 ## Not yet
 
 - **The rest of the ActivitySim import.**

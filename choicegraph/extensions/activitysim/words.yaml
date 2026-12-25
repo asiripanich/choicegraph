@@ -1,0 +1,586 @@
+# Plain words for the names in ActivitySim's models, for the browser app (`choicegraph ui`, ui/words.py). A name that is
+# not here shows as it is written, so nothing in a run depends on this file. In a project, a comment at the end of a
+# term's line names the term and wins over `terms:`. Codes that differ by region (school_segment) are in a words.yaml
+# in the starter's own packages/activitysim.
+
+# One sentence for each step.
+steps:
+  workplace_location: Each worker chooses the zone they work in.
+  auto_ownership: Each household chooses how many cars to own.
+  tour_mode_choice: Each tour chooses how to travel.
+  accessibility_peak: How many jobs and shops each zone can reach in the peak.
+  accessibility_offpeak: How many jobs and shops each zone can reach off-peak.
+  school_location: Each student chooses the zone they study in.
+  free_parking: Each worker gets free parking at work, or pays.
+  vehicle_type_choice: Each vehicle gets a body type, age and fuel.
+  cdap: People in a household choose their day together.
+  mandatory_tour_frequency: Each worker and student chooses how many work and school tours to make.
+  mandatory_tour_scheduling_work: Each work tour chooses when to leave and when to get back.
+  mandatory_tour_scheduling_school: Each school tour chooses when to leave and when to get back.
+  school_escorting_outbound: Each household chooses who takes the children to school.
+  school_escorting_inbound: Each household chooses who brings the children home.
+  school_escorting_outbound_cond: The way to school again, now that the way home is known.
+  joint_tour_frequency: Each household chooses the tours it makes together.
+  joint_tour_composition: Each joint tour chooses adults, children or both.
+  joint_tour_participation: Each person chooses whether to join a joint tour.
+  joint_tour_destination: Each joint tour chooses a zone.
+  joint_tour_scheduling: Each joint tour chooses when to leave and when to get back.
+  non_mandatory_tour_frequency: Each person chooses how many other tours to make, by purpose.
+  non_mandatory_tour_destination: Each other tour chooses a zone.
+  non_mandatory_tour_scheduling: Each other tour chooses when to leave and when to get back.
+  vehicle_allocation: Each tour chooses which of the household's vehicles it would use.
+  atwork_subtour_frequency: Each work tour chooses the trips made from the workplace.
+  atwork_subtour_destination: Each tour from work chooses a zone.
+  atwork_subtour_scheduling: Each tour from work chooses when to leave and when to get back.
+  atwork_subtour_mode_choice: Each tour from work chooses how to travel.
+  stop_frequency: Each tour chooses its stops on the way out and on the way back.
+  trip_purpose: Each stop gets a purpose, drawn from shares.
+  trip_destination: Each stop chooses a zone.
+  trip_scheduling: Each trip gets an hour, drawn from shares.
+  trip_mode_choice: Each trip chooses how to travel.
+  initialize_vehicles: Makes one vehicle for every car a household owns.
+  school_escort_participants: Finds the children to take to school, and the adults who could take them.
+  school_escort_tours: Turns the escorting choices into tours, and moves the children's tours to the school hours.
+  renumber_tours: Numbers each person's tours again, now that the escort tours are among them.
+  school_escort_tour_modes: Gives the escorted children the tour mode of the adult who takes them.
+  school_escort_trips: Replaces the trips of the escorted half tours with the drive from school to school.
+  trip_purpose_and_destination: Tries again for trips whose stops found no zone, and drops the ones that still fail.
+  school_escort_trip_modes: Gives the escorted children the trip mode of the adult who takes them.
+  od_matrices.trip_matrices: Adds the trips up into matrices, one for each class and time period.
+  write_trip_matrices: Writes the trip matrices to OMX files.
+  trip_distances: Looks up how far each trip goes, by the mode it uses.
+  write_tables: Writes the final tables of the run, with ActivitySim's column names.
+
+# Alternatives, nests and the values of keys, in the order they are listed.
+names:
+  work: Work
+  school: School
+  univ: University
+  escort: Escort
+  shopping: Shopping
+  eatout: Eating out
+  othmaint: Errands
+  social: Social
+  othdiscr: Leisure
+  atwork: At work
+  work1: 1 work tour
+  work2: 2 work tours
+  school1: 1 school tour
+  school2: 2 school tours
+  work_and_school: Work and school
+  no_subtours: None
+  business1: 1 business
+  business2: 2 business
+  maint: Errand
+  eat: Eat
+  eat_business: Eat and business
+  participate: Joins
+  not_participate: Stays out
+  free: Parks free
+  M: Mandatory
+  N: Other travel
+  H: Home
+  DRIVEALONEFREE: Drive alone
+  DRIVEALONEPAY: Drive alone, toll
+  SHARED2FREE: Share, 2
+  SHARED2PAY: Share, 2, toll
+  SHARED3FREE: Share, 3+
+  SHARED3PAY: Share, 3+, toll
+  WALK: Walk
+  BIKE: Bike
+  WALK_LOC: Walk to bus
+  WALK_LRF: Walk to light rail
+  WALK_EXP: Walk to express
+  WALK_HVY: Walk to heavy rail
+  WALK_COM: Walk to commuter
+  DRIVE_LOC: Drive to bus
+  DRIVE_LRF: Drive to light rail
+  DRIVE_EXP: Drive to express
+  DRIVE_HVY: Drive to heavy rail
+  DRIVE_COM: Drive to commuter
+  TAXI: Taxi
+  TNC_SINGLE: Ride-hail
+  TNC_SHARED: Shared ride-hail
+  AUTO: By car
+  DRIVEALONE: Drive alone
+  SHAREDRIDE2: Share, 2
+  SHAREDRIDE3: Share, 3+
+  NONMOTORIZED: Walk or bike
+  TRANSIT: Transit
+  WALKACCESS: Walk to transit
+  DRIVEACCESS: Drive to transit
+  RIDEHAIL: Taxi, ride-hail
+  SHARED2: Share, 2
+  SHARED3: Share, 3+
+  SCH_BUS: School bus
+  EBIKE: E-bike
+  ESCOOTER: E-scooter
+  MICROMOBILITY: E-bike, e-scooter
+  PNRACCESS: Park and ride
+  KNRACCESS: Dropped off
+  TNCACCESS: By ride-hail
+  WALK_PRM: Walk to premium
+  WALK_MIX: Walk to bus and premium
+  PNR_LOC: Park and ride to bus
+  PNR_PRM: Park and ride to premium
+  PNR_MIX: Park and ride to bus and premium
+  KNR_LOC: Dropped off at bus
+  KNR_PRM: Dropped off at premium
+  KNR_MIX: Dropped off at bus and premium
+  TNC_LOC: Ride-hail to bus
+  TNC_PRM: Ride-hail to premium
+  TNC_MIX: Ride-hail to bus and premium
+  0out_0in: 0 out, 0 back
+  0out_1in: 0 out, 1 back
+  0out_2in: 0 out, 2 back
+  0out_3in: 0 out, 3 back
+  1out_0in: 1 out, 0 back
+  1out_1in: 1 out, 1 back
+  1out_2in: 1 out, 2 back
+  1out_3in: 1 out, 3 back
+  2out_0in: 2 out, 0 back
+  2out_1in: 2 out, 1 back
+  2out_2in: 2 out, 2 back
+  2out_3in: 2 out, 3 back
+  3out_0in: 3 out, 0 back
+  3out_1in: 3 out, 1 back
+  3out_2in: 3 out, 2 back
+  3out_3in: 3 out, 3 back
+
+# Values that mean something only under their key, or in their model.
+codes:
+  ptype:
+    1: Full-time worker
+    2: Part-time worker
+    3: University student
+    4: Not working
+    5: Retired
+    6: Driving-age pupil
+    7: Younger pupil
+    8: Preschooler
+  person_type:
+    1: Full-time worker
+    2: Part-time worker
+    3: University student
+    4: Not working
+    5: Retired
+    6: Driving-age pupil
+    7: Younger pupil
+    8: Preschooler
+  income_segment:
+    1: Low income
+    2: Medium income
+    3: High income
+    4: Very high income
+  auto_ownership:
+    0: No car
+    1: 1 car
+    2: 2 cars
+    3: 3 cars
+    4: 4+ cars
+  joint_tour_frequency:
+    0_tours: None
+  party:
+    indiv: Alone
+    joint: Together
+
+# Alternatives under the name of their nest.
+short:
+  DRIVEALONEFREE: Free
+  DRIVEALONEPAY: Toll
+  SHARED2FREE: Free
+  SHARED2PAY: Toll
+  SHARED3FREE: Free
+  SHARED3PAY: Toll
+  WALK_LOC: Bus
+  WALK_PRM: Premium
+  WALK_MIX: Bus and premium
+  PNR_LOC: Bus
+  PNR_PRM: Premium
+  PNR_MIX: Bus and premium
+  KNR_LOC: Bus
+  KNR_PRM: Premium
+  KNR_MIX: Bus and premium
+  TNC_LOC: Bus
+  TNC_PRM: Premium
+  TNC_MIX: Bus and premium
+  WALK_LRF: Light rail
+  WALK_EXP: Express
+  WALK_HVY: Heavy rail
+  WALK_COM: Commuter
+  DRIVE_LOC: Bus
+  DRIVE_LRF: Light rail
+  DRIVE_EXP: Express
+  DRIVE_HVY: Heavy rail
+  DRIVE_COM: Commuter
+
+# Models whose choosers have only some of a key's values.
+only:
+  joint_tour_destination:
+    party:
+    - joint
+  non_mandatory_tour_destination:
+    party:
+    - indiv
+  atwork_subtour_mode_choice:
+    purpose:
+    - atwork
+
+# Terms, by their (first) coefficient, or by <model>.<coefficient> for one model.
+terms:
+  dist_0_1: Distance, first mile
+  dist_1_2: Distance, mile 1 to 2
+  dist_2_5: Distance, miles 2 to 5
+  dist_5_15: Distance, miles 5 to 15
+  dist_15_up: Distance beyond 15 miles
+  dist_0_5_high: Higher income, first 5 miles
+  dist_5_up_high: Higher income, beyond 5 miles
+  mode_logsum: Ease of getting there, over all modes
+  coef_drivers_2: 2 drivers
+  coef_drivers_3: 3 drivers
+  coef_drivers_4_up: 4 or more drivers
+  coef_persons_16_17: Each person aged 16 to 17
+  coef_persons_18_24: Each person aged 18 to 24
+  coef_persons_25_34: Each person aged 25 to 34
+  coef_presence_children_0_4: Has a child under 6
+  coef_presence_children_5_17: Has a child aged 5 to 17
+  coef_num_workers_clip_3: Each worker, up to 3
+  coef_hh_income_0_30k: Income, first $30k
+  coef_asc: Constant
+  coef_asc_san_francisco: Lives in San Francisco
+  coef_asc_marin: Lives in Marin
+  coef_retail_auto_no_workers: Shops reached by car, no workers
+  coef_retail_auto_workers: Shops reached by car, with workers
+  coef_retail_transit_no_workers: Shops reached by transit, no workers
+  coef_retail_transit_workers: Shops reached by transit, with workers
+  coef_auto_time_saving_per_worker: Commute time a car saves, per worker
+  coef_hh_income_30_up: Income, $30k to $125k
+  coef_density_0_10_no_workers: Density up to 10
+  coef_cars1_density_10_up_no_workers: Density above 10, no workers (1 car)
+  coef_cars1_density_10_up_workers: Density above 10, with workers (1 car)
+  coef_asc_county: Lives in Solano, Napa or Sonoma
+  coef_retail_non_motor: Shops reached on foot
+  coef_density_10_up_no_workers: Density above 10 (2+ cars)
+  coef_age1619_da_multiplier: Aged 16 to 19
+  coef_hhsize1_sr_multiplier: Lives alone
+  coef_hhsize2_sr_multiplier: Household of two
+  coef_age16p_sr_multiplier: Aged 16 or over
+  ASC_no_auto: Household has no car
+  ASC_auto_deficient: Has a car, but fewer than workers
+  ASC_auto_sufficient: A car for every worker
+  joint_ASC_no_auto: Joint tour, no car
+  joint_ASC_auto_deficient: Joint tour, has a car but fewer than workers
+  joint_ASC_auto_sufficient: Joint tour, a car for every worker
+  ASC: Constant
+  transit_CBD_ASC: Going to the city centre
+  coef_ivt: Travel time and cost  # ActivitySim's cost terms have the coefficient of its time
+  coef_age010_trn_multiplier: Child aged 10 or under
+  walk_light_rail_ASC: Light rail, walking to it
+  walk_ferry_ASC: Ferry, walking to it
+  drive_light_rail_ASC: Light rail, driving to it
+  drive_ferry_ASC: Ferry, driving to it
+  coef_full_time_worker_asc: Constant
+  coef_part_time_worker_asc: Constant
+  coef_university_student_asc: Constant
+  coef_driving_age_child_who_is_in_school_asc: Constant
+  coef_pre_driving_age_child_who_is_in_school_asc: Constant
+  coef_pre_driving_age_child_who_is_in_school_interaction_with_age_13_to_15: Aged 13 to 15
+  coef_pre_driving_age_child_who_is_too_young_for_school_asc: Constant
+  coef_non_working_adult_interaction_with_more_cars_than_workers: More cars than workers
+  coef_retired_interaction_with_more_cars_than_workers: More cars than workers
+  coef_part_time_worker_interaction_with_income_more_than_100k: Income $100k or more
+  coef_pre_driving_age_child_who_is_in_school_interaction_with_age_6_to_9_M: Aged 6 to 9
+  coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_age_0_to_1_M: Aged under 2
+  coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_age_4_to_5_M: Aged 4 to 5
+  coef_full_time_worker_interaction_with_age_less_than_40_M: Aged under 40
+  coef_full_time_worker_interaction_with_female_gender_M: Female
+  coef_non_working_adult_interaction_with_female_gender_M: Female
+  coef_retired_interaction_with_female_M: Female
+  coef_full_time_worker_intraction_with_peak_accessibility_to_all_employment_M: Jobs reached by car, peak
+  coef_part_time_worker_interaction_with_peak_accessibility_to_all_employment_M: Jobs reached by car, peak
+  coef_non_working_adult_interaction_with_peak_accessibility_to_all_employment_M: Jobs reached by car, peak
+  coef_retired_interaction_with_peak_accessibility_to_all_employment_M: Jobs reached by car, peak
+  coef_non_working_adult_asc_N: Constant
+  coef_retired_asc_N: Constant
+  coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_more_cars_than_workers_N: More cars than
+    workers
+  coef_non_working_adult_retired_or_univ_student_interaction_with_off_peak_accessibility_to_all_employment_N: Shops
+    reached by car, off-peak
+  coef_child_who_is_in_school_or_too_young_for_school_interaction_with_off_peak_accessibility_to_retail_N: Shops
+    reached by car, off-peak
+  coef_retired_interaction_with_age_more_than_80_H: Aged over 80
+  coef_full_time_worker_interaction_with_fewer_cars_than_workers_H: Fewer cars than workers
+  coef_non_working_adult_interaction_with_fewer_cars_than_workers_H: Fewer cars than workers
+  coef_retired_interaction_with_fewer_cars_than_workers_H: Fewer cars than workers
+  coef_driving_age_child_who_is_in_school_interaction_with_fewer_cars_than_workers_H: Fewer cars than workers
+  coef_pre_driving_age_child_who_is_in_school_interaction_with_fewer_cars_than_workers_H: Fewer cars than workers
+  coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_fewer_cars_than_workers_H: Fewer cars
+    than workers
+  coef_full_time_worker_interaction_with_income_less_than_20k_H: Income under $20k
+  coef_retired_interaction_with_income_less_than_20k_H: Income under $20k
+  coef_part_time_worker_interaction_with_income_less_than_20k_H: Income under $20k
+  coef_part_time_worker_interaction_with_income_between_50k_and_100k_H: Income $50k to $100k
+  coef_non_working_adult_interaction_with_income_between_50k_and_100k_H: Income $50k to $100k
+  coef_non_working_adult_interaction_with_income_more_than_100k_H: Income $100k or more
+  coef_driving_age_child_who_is_in_school_interaction_with_less_than_20k_H: Income under $20k
+  coef_driving_age_child_who_is_in_school_interaction_income_between_50k_and_100k_H: Income $50k to $100k
+  coef_driving_age_child_who_is_in_school_interaction_with_income_more_than_100k_H: Income $100k or more
+  coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_income_between_50k_and_100k_H: Income
+    $50k to $100k
+  coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_income_more_than_100k_H: Income $100k or more
+  coef_free_flow_round_trip_auto_time_shift_effects_departure: Longer commute
+  coef_free_flow_round_trip_auto_time_shift_effects_duration: Longer commute
+  coef_part_time_worker_departure_shift_effects: Part-time worker
+  coef_non_working_adult_duration_shift_effects: Not working
+  coef_university_student_departure_shift_effects: University student
+  coef_household_income_departure_shift_effects: Higher income
+  coef_destination_in_cbd_departure_shift_effects: Works in the city centre
+  coef_destination_in_cbd_duration_shift_effects: Works in the city centre
+  coef_subsequent_tour_must_start_after_previous_tour_ends: Starts before the last tour ends
+  coef_first_of_2plus_work_tours_departure_shift_effects: First of two work tours
+  coef_first_of_2plus_work_tours_duration_shift_effects: First of two work tours
+  coef_subsequent_2plus_work_departure_tours_shift_effects: Second work tour
+  coef_subsequent_2plus_work_duration_tours_shift_effects: Second work tour
+  coef_household_income_early_departure_interaction: Income over $100k
+  coef_household_income_late_arrival_interaction: Income over $100k
+  coef_destination_in_cbd_early_departure_interaction: Works in the city centre
+  coef_destination_in_cbd_late_arrival_interaction: Works in the city centre
+  coef_rural_household_early_departure_interaction: Lives in a rural area
+  coef_rural_household_late_arrival_interaction: Lives in a rural area
+  coef_full_time_worker_duration_lt_9_hours_interaction: Full-time worker
+  coef_full_time_worker_10_to_12_departure_interaction: Full-time worker
+  coef_part_time_worker_13_to_15_arrival_interaction: Part-time worker
+  coef_first_of_2plus_work_tours_duration_lt_8_hrs: First of two work tours
+  coef_subsequent_of_2plus_work_tours_duration_lt_8_hrs: Second work tour
+  coef_tours_by_worker_duration_lt_8_hrs: Worker who also studies
+  coef_tours_by_student_duration_lt_8_hrs: Student who also works
+  coef_mode_choice_logsum: Ease of travel at those hours, over all modes
+  coef_previously_scheduled_tour_ends_in_this_departure_hour: Leaves in the hour the last tour ended
+  coef_previously_scheduled_tour_begins_in_this_arrival_hour: Gets back in the hour the next tour starts
+  coef_adjacent_window_exists_before_this_departure_hour_first_tour_interaction: Free hour just before, first of
+    several tours
+  coef_adjacent_window_exists_after_this_arrival_hour_first_tour_interaction: Free hour just after, first of
+    several tours
+  coef_adjacent_window_exists_before_this_departure_hour_second_plus_tour_interaction: Free hour just before, second
+    tour or later
+  coef_adjacent_window_exists_after_this_arrival_hour_second_plus_tour_interaction: Free hour just after, second
+    tour or later
+  coef_remaining_tours_to_be_scheduled_div_number_of_unscheduled_hours: Tours left to fit, per free hour left
+  joint_tour_scheduling.coef_free_flow_round_trip_auto_time_shift_effects_duration: Longer drive there and back
+  joint_tour_scheduling.coef_destination_in_cbd_duration_shift_effects: Going to the city centre
+  non_mandatory_tour_scheduling.coef_destination_in_cbd_duration_shift_effects: Going to the city centre
+  workplace_location.size_RETEMPN: Jobs in the zone, by sector
+  free_parking.coef_asc_san_francisco: Works in San Francisco
+  free_parking.coef_asc_santa_clara: Works in Santa Clara
+  free_parking.coef_asc_alameda: Works in Alameda
+  free_parking.coef_income_very_high: Income $100k or more
+  free_parking.coef_income_high: Income $60k to $100k
+  free_parking.coef_hh_size_4_up: 4 or more people
+  free_parking.coef_more_autos_than_workers: More cars than workers
+
+# The coefficients of a term that has several.
+parts:
+  size_RETEMPN: Retail
+  size_FPSEMPN: Financial and professional
+  size_HEREMPN: Health, education, recreation
+  size_OTHEMPN: Other
+  size_AGREMPN: Agriculture
+  size_MWTEMPN: Manufacturing, wholesale, transport
+  size_TOTHH: Households
+  size_AGE0519: People aged 5 to 19
+  size_HSENROLL: High school places
+  size_COLLFTE: College places, full time
+  size_COLLPTE: College places, part time
+  size_pop: People
+  size_hh: Households
+  size_enrollgradekto8: School places, up to grade 8
+  size_enrollgrade9to12: School places, grades 9 to 12
+  size_collegeenroll: College places
+  size_othercollegeenroll: Other college places
+  size_beachactive: Beaches
+  size_parkactive: Parks
+  size_external_work: Jobs outside the region
+  size_emp_total: All jobs
+  size_emp_accm: Hotels
+  size_emp_ag_min: Farming and mining
+  size_emp_bus_svcs: Business services
+  size_emp_con: Building
+  size_emp_educ: Education
+  size_emp_ent: Entertainment
+  size_emp_fin_res_mgm: Finance, property, management
+  size_emp_food: Restaurants
+  size_emp_gov: Government
+  size_emp_hlth: Health
+  size_emp_mil: Military
+  size_emp_mnf: Manufacturing
+  size_emp_oth: Other services
+  size_emp_ret: Retail
+  size_emp_trn_wrh: Transport and warehouses
+  size_emp_utl: Utilities
+  size_emp_whl: Wholesale
+
+# Terms of a schedule that share what must hold: the row they make together.
+who:
+  chooser.tour_type != 'escort': Every tour but escorting
+  chooser.tour_type == 'escort': Escorting
+
+# Data and names in expressions.
+data:
+  od.DIST: Miles to the zone
+  chooser.income_segment: 'Income group: 1 low to 4 very high'
+  logsum.tour_mode_choice: How easy the zone is to reach, over all modes
+  dest.RETEMPN: Retail jobs in the zone
+  dest.FPSEMPN: Financial and professional jobs
+  dest.HEREMPN: Health, education and recreation jobs
+  dest.OTHEMPN: Other jobs
+  dest.AGREMPN: Agriculture and natural resources jobs
+  dest.MWTEMPN: Manufacturing, wholesale and transport jobs
+  chooser.num_drivers: People aged 16 or over
+  chooser.num_children_16_to_17: People aged 16 to 17
+  chooser.num_college_age: People aged 18 to 24
+  chooser.num_young_adults: People aged 25 to 34
+  chooser.num_young_children: Children aged 5 or under
+  chooser.num_children_5_to_15: Children aged 5 to 15
+  chooser.num_workers: Workers in the household
+  chooser.income_in_thousands: Income in thousands of dollars
+  orig.county_id: County of the home zone
+  orig.density_index: Households and jobs per acre, combined
+  orig.auPkRetail: Shops reached by car, peak
+  orig.auOpRetail: Shops reached by car, off-peak
+  orig.trPkRetail: Shops reached by transit, peak
+  orig.trOpRetail: Shops reached by transit, off-peak
+  orig.nmRetail: Shops reached on foot
+  chooser.hh_work_auto_savings_ratio: Commute time saved by car, 120 minutes = 1
+  chooser.age: Age of the traveller
+  chooser.hhsize: People in the household
+  chooser.auto_ownership: Cars the household owns
+  chooser.is_joint: Whether the household travels together
+  purpose: Purpose of the tour
+  is_indiv: Travels alone, not a joint tour
+  destination_in_cbd: 1 when the destination is in the centre
+  ivt: Minutes, with waits, walks and cost turned into minutes
+  age010_trn_multiplier: 1 for a young child on transit
+  walk_ferry_available: A ferry can be reached on foot
+  drive_ferry_available: A ferry can be reached by car
+  income_segment: 'Income group: 1 low to 4 very high'
+
+# Columns, where entities.yaml does not describe them.
+columns:
+  households.chauf1: the adult ranked first to take them
+  households.chauf2: the second adult
+  households.child1: the youngest child to escort, if any
+  households.child2: the next child
+  households.child3: the next child
+  households.home_zone_id: the home zone
+  households.school_escorting_inbound: who brings the children home
+  households.school_escorting_outbound: who takes the children to school
+  households.school_escorting_outbound_cond: who takes them, once the way home is known
+  persons.age: age in years
+  persons.cdap_activity: 'the kind of day: M mandatory, N other travel, H at home'
+  persons.is_student: studies
+  persons.ptype: the person type, 1 to 8
+  persons.sex: 1 man, 2 woman
+  persons.time_home_to_school: car time from home to school
+  tours.num_escortees: how many children ride along
+  tours.tour_mode: the main mode
+  trips.auto_distance: miles by car, 0 for other modes
+  trips.depart_period: EA, AM, MD, PM or EV, from the hour it leaves
+  trips.destination: the zone it goes to
+  trips.nonmotorized_distance: miles on foot or by bike, 0 for other modes
+  trips.number_of_participants: people on the tour
+  trips.origin: the zone it leaves from
+  trips.school_escort: true on a trip made only to escort
+  trips.trip_mode: the mode it uses
+
+# What the settings of a step do.
+settings:
+  school_escort_tours:
+    order: The persons column that sets the drop-off order. Nearest school first.
+  trip_purpose_and_destination:
+    max_iterations: How many times to try before a trip is dropped.
+    purpose: The step that draws the purpose again.
+    destination: The step that draws the zone again.
+  od_matrices.trip_matrices:
+    from: The table that is added up.
+    mode_column: The column that holds the mode.
+    weight: 'What one row counts for: a joint trip is one row for several people.'
+    origin: Where the trip leaves from.
+    destination: Where it goes to.
+    period: The time period of the matrix.
+    classes: One matrix per class. It counts people, or vehicles where people per vehicle is given.
+  write_trip_matrices:
+    EA: Early morning, to 5
+    AM: Morning peak, 6 to 9
+    MD: Midday, 10 to 14
+    PM: Evening peak, 15 to 18
+    EV: Evening, from 19
+    named: The name of each matrix in its file.
+    matrices: The matrices to write.
+    mapping: The name of the zone numbers in the files.
+  write_tables:
+    format: parquet or csv.
+    chunk_mb: Memory for one batch of households, in MB. Empty uses the standard size.
+  trip_distances:
+    heads: [Skim, Multiply by]
+    auto_distance: Miles by car, 0 for other modes.
+    nonmotorized_distance: Miles on foot or by bike, 0 for other modes.
+
+# The keys of a table of probabilities: what each is, and other columns its value could come from.
+match:
+  trip_purpose:
+    primary_purpose:
+      says: The purpose of the whole tour, not of this trip. A university student's school tour is univ, and a tour
+        from the workplace is atwork.
+      options:
+      - tour.primary_purpose
+      - tour.tour_type
+      warn:
+        tour.tour_type: Tours from the workplace have types this table does not hold, so their trips would find
+          no row and stop the run.
+    outbound:
+      says: True on the way out, False on the way back.
+      options:
+      - outbound
+      - is_joint
+      - is_atwork_subtour
+    depart_range_start:
+      says: The hour the tour leaves. It has to be this hour or later. Both range columns are compared with the
+        same hour.
+      options:
+      - tour.start
+      - tour.end
+    depart_range_end:
+      says: The hour the tour leaves. It has to be this hour or earlier. Both range columns are compared with the
+        same hour.
+      options:
+      - tour.start
+      - tour.end
+    person_type:
+      says: The person type 1 to 8 from the inputs, turned into the names this table uses.
+  trip_scheduling:
+    primary_purpose:
+      says: The purpose of the whole tour, not of this trip. A university student's school tour is univ, and a tour
+        from the workplace is atwork.
+      options:
+      - tour.primary_purpose
+      - tour.tour_type
+      warn:
+        tour.tour_type: Tours from the workplace have types this table does not hold, so their trips would find
+          no row and stop the run.
+    outbound:
+      says: True on the way out, False on the way back.
+      options:
+      - outbound
+      - is_joint
+      - is_atwork_subtour
+    tour_hour:
+      says: The hour the tour leaves on the way out, and the hour it gets back on the way home.
+      options:
+      - where(outbound, tour.start, tour.end)
+      - tour.start
+      - tour.end
+    trip_num:
+      says: First, second, third or fourth trip on the way out, counted again on the way back.
+      options:
+      - trip_num
+      - trip_count
