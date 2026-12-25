@@ -257,6 +257,16 @@ def test_choosers_without_a_link_or_a_period_are_left_out(ran, tours, tmp_path, 
     assert "tours.person is empty for 1\n" in out and "tours.period is empty for 1\n" in out
 
 
+@pytest.mark.parametrize("weights, said", [(["NA"], "in 1 rows, such as 'NA'"), (["low"] * 291, "in 291 rows")])
+def test_a_weight_that_is_no_number_is_named(ran, tours, tmp_path, capsys, weights, said):
+    city = make_city(tmp_path / "city")
+    w = pl.Series([*weights, *["2.5"] * (tours.height - len(weights) - 1), None][: tours.height])
+    make_survey(tmp_path / "survey", ran[1], tours.with_columns(said="tour_mode", w=w), ", said, w")
+    ask(city, BODY + "  tour_mode: {observed: tours.said, weight: tours.w}\n")
+    assert main(["estimate", "modes", str(city), "--bundle-only"]) == 1
+    assert f"tour_mode: weight: tours.w is not a number {said}" in capsys.readouterr().err
+
+
 def test_observed_choices_are_matched_by_label_number_and_yes_or_no():
     assert positions(pl.Series(["b", "c", None]), ["a", "b"]).tolist() == [1, -1, -1]
     assert positions(pl.Series([2.0, 1.5, None]), [1, 2]).tolist() == [1, -1, -1]

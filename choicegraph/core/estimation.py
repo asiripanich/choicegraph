@@ -637,11 +637,20 @@ def _observed(project: Project, m: Listed) -> pl.DataFrame:
     df = project.view(m.choosers, derived={c for c in columns if c in e.derived}, columns=columns)
     if missing := columns - set(df.columns):
         raise DataError(f"{m.model}: the survey's {m.choosers} have no {', '.join(sorted(missing))}")
-    return df.select(
+    given = pl.lit(1.0) if m.weight is None else pl.col(m.weight)
+    out = df.select(
         pl.col(e.key).alias("key"),
         pl.col(m.observed).alias("observed"),
-        (pl.lit(1.0) if m.weight is None else pl.col(m.weight)).cast(pl.Float64).alias("weight"),
+        given.cast(pl.Float64, strict=False).alias("weight"),
+        given.alias("given"),
     )
+    odd = out.filter(pl.col("weight").is_null() & pl.col("given").is_not_null())["given"]
+    if len(odd):
+        raise DataError(
+            f"{m.model}: weight: {m.choosers}.{m.weight} is not a number in {len(odd):,} rows, such as {odd[0]!r}; name "
+            f"a column of numbers, or empty those cells to leave their rows out"
+        )
+    return out.drop("given")
 
 
 def _report(found: Survey, done: list[bundle.Written]) -> str:
