@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import gc
+import os
 import shutil
 import sys
 import tempfile
@@ -76,7 +77,8 @@ def scratch(prefix: str) -> Iterator[Path]:
 def too_long(error: Exception) -> str:
     """What to add to the message of an error over a file or folder that Windows says is not there, when that is because
     its path is too long."""
-    path = str(getattr(error, "filename", None) or "")
+    name = getattr(error, "filename", None)
+    path = os.path.abspath(name) if name else ""  # with the folder that a relative one is in
     if sys.platform != "win32" or len(path) < _LONGEST:
         return ""
     return (

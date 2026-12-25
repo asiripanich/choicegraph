@@ -55,15 +55,14 @@ def test_a_scratch_folder_goes_with_the_store_open_in_it():
     assert not folder.exists() and kept.names() == {"TIME"}
 
 
-def test_a_path_too_long_for_windows_is_said_to_be(monkeypatch):
-    missing, deep = (
-        FileNotFoundError(2, "No such file", "a.csv"),
-        FileNotFoundError(2, "No such file", "C:/" + "a" * 260),
-    )
+def test_a_path_too_long_for_windows_is_said_to_be(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # a path is counted with the folder it is in
+    missing, deep = (FileNotFoundError(2, "No such file", name) for name in ("a.csv", "a" * 245))
     monkeypatch.setattr(files, "sys", SimpleNamespace(platform="linux"))
     assert files.too_long(deep) == ""
     monkeypatch.setattr(files, "sys", SimpleNamespace(platform="win32"))
-    assert files.too_long(missing) == "" and "has 263 characters" in files.too_long(deep)
+    assert files.too_long(missing) == ""
+    assert f"has {len(str(tmp_path / deep.filename))} characters" in files.too_long(deep)
 
 
 def test_a_process_is_alive_until_it_ends():
