@@ -129,7 +129,7 @@ function Title({ state, view, columns, here, some, askSave }) {
     setSaved({ text: "Saving…" });
     try {
       const out = await api("dashboard/save", { base: state.base, runs: [...new Set(columns.map((c) => c.run))], segment: view.segment, anyway: state.anyway });
-      setSaved({ text: `Saved to ${out.saved}` });
+      setSaved({ text: `Saved to ${out.saved.join(", ")}` });
     } catch (e) { setSaved({ text: String(e.message || e), bad: true }); }
   };
   const unnamed = view && some && !view.segment;

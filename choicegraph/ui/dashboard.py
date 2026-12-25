@@ -160,16 +160,12 @@ class Dashboard:
 
     def save(self, base: str, runs: Sequence[str], segment: str | None, anyway: Collection[str] = ()) -> dict:
         """Write the tables of these runs beside the base where `choicegraph compare` writes them."""
-        from ..core.compare import FOLDER, compare
-        from ..core.saved.runs import run_folder
+        from ..core.compare_many import save
 
-        if segment:
-            raise SpecError("the tables of a segment can't be saved yet")
-        root = self.workspace.root
-        for run in runs:
-            folder = run_folder(root, run)
-            compare(folder, run_folder(root, base), anyway=run in anyway).write(folder / FOLDER)
-        return {"saved": f"runs/{runs[0]}/{FOLDER}"}
+        folders = save(self.board, base, runs, segment, anyway).values()
+        root = self.workspace.root.resolve()
+        found = [folder.resolve() for folder in folders]  # runs_dir: of local.yaml may be anywhere
+        return {"saved": [str(f.relative_to(root) if f.is_relative_to(root) else f) for f in found]}
 
     # ------------------------------------------------------------------ words
     def _words(self) -> Words:
