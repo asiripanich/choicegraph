@@ -74,7 +74,7 @@ choicegraph graph . -o model.html
 | read and edit a project in the browser (experimental) | [The browser app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui` |
 | change choicegraph's own code | [Developer guide](https://cg.amarin.dev/stable/develop/) |
 
-Starters for ActivitySim's MTC, SANDAG and MWCOG examples ship with the package
+Starters for ActivitySim's MTC and SANDAG examples ship with the package
 (`choicegraph new myregion --from sandag`). The documentation is at <https://cg.amarin.dev>, built from `docs/` with Sphinx.
 
 ## Licence

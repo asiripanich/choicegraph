@@ -115,5 +115,6 @@ python benchmarks/activitysim/scripts/mtc_full_parity.py compare /tmp/asim /tmp/
 
 Repeat the `run` line for seeds 1 to 40. EXAMPLE is ActivitySim's prototype_mtc_extended folder and DATA prototype_mtc's data
 folder. A run of this project takes about a minute and 3.7 GB of memory.
-`benchmarks/activitysim/scripts/mtc_extension_parity.py` reruns the earlier checks of
-the location and auto ownership models alone.
+To check the project choice by choice against one ActivitySim run, use
+`choicegraph compare activitysim ASIM_OUTPUT PROJECT`. It leaves out the location models with shadow prices, which the
+40 runs above cover.

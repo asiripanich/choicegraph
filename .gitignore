@@ -30,7 +30,6 @@ benchmarks/activitysim/runs/
 # the tables of an ActivitySim run on it, 0.5 MB
 !tests/data/mtc/activitysim_run/**/*.parquet
 pipeline/
-benchmarks/skims/data/
 
 # example and run outputs
 examples/output/

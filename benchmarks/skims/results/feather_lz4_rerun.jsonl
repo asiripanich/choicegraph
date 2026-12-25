@@ -1,2 +1,0 @@
-{"format": "feather_lz4", "test": "full_all", "mode": "cold", "seconds": 11.56, "disk_gb": 3.79, "peak_rss_mb": 6098, "anon_mb": 5954, "file_mb": 49, "pss_mb": 6001, "checksum": 272165088.0}
-{"format": "feather_lz4", "test": "full_all", "mode": "warm", "seconds": 7.98, "disk_gb": 3.79, "peak_rss_mb": 6094, "anon_mb": 5949, "file_mb": 50, "pss_mb": 5997, "checksum": 272165088.0}
