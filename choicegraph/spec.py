@@ -658,8 +658,8 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     same = repr([(k, raw[k]) for k in sorted(raw, key=str) if k not in ("model", "filter")])
     made = _ALTERNATIVES.pop(same, None) or _parse_alternatives(raw, alts, written, sets, where)
     _ALTERNATIVES[same] = made  # at the end: the one read last
-    while len(_ALTERNATIVES) > _ALTERNATIVES_KEPT:
-        _ALTERNATIVES.pop(next(iter(_ALTERNATIVES)), None)  # None: another thread took it out
+    for old in list(_ALTERNATIVES)[:-_ALTERNATIVES_KEPT]:
+        _ALTERNATIVES.pop(old, None)  # None: another thread took it out
     alternatives, effective, keys, attributes, used = made
     effective = dict(effective)  # the nests' scales join these
     attributes = attributes.named(name)
