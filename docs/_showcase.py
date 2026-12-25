@@ -7,7 +7,8 @@ conf.py calls `build()`. It writes into docs/_generated/showcase/:
     workflow.html, loop.html, run-flow.html, choice-log.html and the rest  the diagrams in docs/_static/, as figures
 
 Output that needs a run of examples/mtc_region (its data and a download, about ten minutes) is
-kept in docs/mtc_loop_output/ and made again with docs/capture_mtc_loop.py.
+kept in docs/mtc_loop_output/ and made again with docs/capture_mtc_loop.py. The fit that
+docs/estimation.md shows is in docs/estimation_output/, made with docs/capture_estimation.py.
 
 A diagram takes its colours from CSS variables set in docs/_static/showcase.css, so it
 follows furo's light and dark themes. A page takes one in with `{raw} html` and `:file:`,
@@ -59,6 +60,10 @@ def build(docs: Path, root: Path) -> None:
         "two-zone",
         "tour-trips",
         "asim-stages",
+        "estimation-flow",
+        "estimation-groups",
+        "estimation-order",
+        "estimation-sample",
     ):
         svg = (docs / "_static" / f"{diagram}.svg").read_text()
         (out / f"{diagram}.html").write_text(f'<div class="cg-figure">\n{svg}</div>\n')
