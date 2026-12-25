@@ -137,7 +137,8 @@ class Dashboard:
         from ..core.settings import segments
 
         segment = segments.parse(name, {**filters, segments.DESCRIPTION: description})
-        wrong = segments.problems(segment, self._declarations())
+        decl, made = self._project()
+        wrong = segments.problems(segment, decl, made)
         if wrong:
             raise EditError(wrong[0])
         path = self.workspace.root / segments.FILE
@@ -172,11 +173,16 @@ class Dashboard:
         loaded = self.workspace.state().loaded
         return Words() if loaded is None else loaded.words
 
-    def _declarations(self) -> Declarations:
+    def _project(self) -> tuple[Declarations, dict[str, set[str]]]:
+        """What the project declares, and the columns that its steps make, by table."""
         state = self.workspace.state()
         if state.loaded is None:
             raise EditError(state.error or "the project does not read")
-        return state.loaded.declarations
+        made: dict[str, set[str]] = {}
+        for step in state.loaded.graph.touched:
+            for table, column in step.writes:
+                made.setdefault(table, set()).add(column)
+        return state.loaded.declarations, made
 
     def _said(self, view: dict) -> dict:
         """The view with plain words: `said` of a panel (what its model chooses) and of each of its rows."""
