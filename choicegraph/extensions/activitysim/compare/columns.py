@@ -108,7 +108,7 @@ class Columns:
             theirs = t.theirs(name)
             columns = [c for table, c in self.at_fault if theirs is not None and table == name and c in theirs.columns]
             if theirs is not None and columns:
-                t.project.world.hold(name, theirs.select(t.decl.entities[name].key, *columns))
+                t.project.world._hold(name, theirs.select(t.decl.entities[name].key, *columns))
 
     def _compare(self, step: str, name: str, column: str, theirs: pl.DataFrame, ours: pl.DataFrame) -> None:
         """Compare theirs (key, column) with a column of ours."""

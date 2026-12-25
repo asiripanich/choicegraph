@@ -332,7 +332,7 @@ class World:
             self._reads[at] = stored(self.decl, {at})
         self._derived[at] = values
 
-    def hold(self, name: str, df: pl.DataFrame) -> None:
+    def _hold(self, name: str, df: pl.DataFrame) -> None:
         """Take these values for derived columns of an entity, as if they had been worked out so: df has the key and the
         columns. They stand until something a column is worked out from is written, as any kept column does. For looking
         at a step apart from an error in a column before it."""
