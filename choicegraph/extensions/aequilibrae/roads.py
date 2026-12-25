@@ -152,7 +152,7 @@ class _Links:
                 raise DataError(f"{self.where}: class {name}: trips: {matrix} has cells below 0 or missing in {period}")
             trips += more
             if (name, period) not in self.given:
-                marks.append(zlib.crc32(np.ascontiguousarray(more)))
+                marks.append(zlib.crc32(np.ascontiguousarray(more).data))
         self.given.setdefault((name, period), marks)
         return trips
 
