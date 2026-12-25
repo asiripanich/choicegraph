@@ -377,7 +377,8 @@ options:
 ### choicegraph explain
 
 ```text
-usage: choicegraph explain [-h] [--where WHERE] [--top TOP] [--shares] [--analytic] [--by BY]
+usage: choicegraph explain [-h] [--where WHERE] [--top TOP] [--detail] [--shares] [--analytic]
+                           [--by BY]
                            run model
 
 positional arguments:
@@ -387,7 +388,8 @@ positional arguments:
 options:
   -h, --help     show this help message and exit
   --where WHERE  filter, e.g. chosen_zone=412 or option=bus (repeatable)
-  --top TOP
+  --top TOP      how many reasons to name for and against (default 3)
+  --detail       a table of every term, side by side with the best rivals
   --shares       print shares by option instead
   --analytic     with --shares: the shares the model's probabilities give, against the logged
                  choices and their z
