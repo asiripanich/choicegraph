@@ -95,7 +95,23 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
         and item.context_expr.func.attr == "write_skims"
         and isinstance(item.optional_vars, ast.Name)
     }
+    apart: set[str] = set()  # names bound to a sandbox, or to a part of one: made = step.sandbox().world
+
+    def in_sandbox(node: ast.AST) -> bool:
+        """Whether a chain such as sandbox.world.add(...) starts from a step.sandbox(): what it does is not done to the
+        run."""
+        while isinstance(node, (ast.Attribute, ast.Call)):
+            if isinstance(node, ast.Attribute) and node.attr == "sandbox":
+                return True
+            node = node.value if isinstance(node, ast.Attribute) else node.func
+        return isinstance(node, ast.Name) and node.id in apart
+
     for node in ast.walk(func):
+        if isinstance(node, ast.Assign) and in_sandbox(node.value):
+            apart |= {name.id for name in node.targets if isinstance(name, ast.Name)}
+    for node in ast.walk(func):
+        if in_sandbox(node):
+            continue
         if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
             out.log_reads |= node.attr == "log"
             out.log_records |= node.attr == "record" and node.value.id in out.params
