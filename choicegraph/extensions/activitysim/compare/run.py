@@ -54,7 +54,7 @@ class AsimRun:
     # ---------------------------------------------------------------- how the run was made
     def _read_log(self) -> str:
         log = self.folder / "activitysim.log"
-        return log.read_text(errors="replace") if log.is_file() else ""
+        return log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
 
     def _refuse_what_cannot_be_read(self) -> None:
         said = dict(_SETTING.findall(self._log))

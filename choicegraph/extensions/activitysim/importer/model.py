@@ -7,6 +7,7 @@ of the report out.
 
 from __future__ import annotations
 
+import ast
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -14,14 +15,14 @@ from pathlib import Path
 
 import polars as pl
 
-from . import accessibility, cdap, location, scheduling, segments, spec as imp
+from . import accessibility, cdap, escorting, location, scheduling, segments, spec as imp, vehicles
 from .coefficients import Coefficients
 from .configs import Configs, expression_rows
 from .folder import ModelsFolder
 from .periods import Periods
 from .report import ModelLine, Report
-from .tables import Tables, targets
-from .translator import ImportError_, Translator
+from .tables import PERSONS_MERGED, Tables, targets
+from .translator import ImportError_, Translator, blank_with
 
 
 @dataclass
@@ -44,14 +45,14 @@ class Planned:
 
 
 def parts_of(over: dict, yml: dict) -> dict:
-    """The specs a model is imported as, one step each: wiring.yaml's parts:, or, for a config that gives a spec
-    per tour type (SPEC_SEGMENTS) and no SPEC of its own, one part per type that picks its tours."""
-    if parts := over.get("parts"):
-        if "univ" in parts and (yml.get("TOUR_SPEC_SEGMENTS") or {}).get("univ") != "univ":
-            # university students have the school spec (MTC's), else a spec of their own (ARC's)
-            return {"work": parts["work"], "school": {"spec": {"filter": "chooser.tour_type == 'school'"}}}
-        return parts
-    if yml.get("SPEC") or not isinstance(yml.get("SPEC_SEGMENTS"), dict):
+    """The specs a model is imported as, one step each: wiring.yaml's parts: that the config has a spec for, or, for a
+    config that gives a spec per tour type (SPEC_SEGMENTS), one part per type that picks its tours. ActivitySim does not
+    read the SPEC of a config that has TOUR_SPEC_SEGMENTS."""
+    given = yml.get("SPEC_SEGMENTS")
+    if over.get("parts"):
+        parts = {name: part for name, part in over["parts"].items() if name in (given or over["parts"])}
+        return {name: next((part[k] for k in parts if k in part), part) for name, part in parts.items()}
+    if (yml.get("SPEC") and not yml.get("TOUR_SPEC_SEGMENTS")) or not isinstance(given, dict):
         return {}
     base = (over.get("spec") or {}).get("filter")
     out = {}
@@ -70,6 +71,7 @@ class Import:
     report: Report
     wiring: dict  # wiring.yaml
     folder: ModelsFolder
+    then: dict[str, list[dict]] = field(default_factory=dict)  # a model -> the steps that another model adds after it
 
 
 class Model:
@@ -92,12 +94,14 @@ class Model:
         self.label = line.step
         self.unit: str = planned.entry["choosers"]
         over, yml = planned.over, planned.yml
+        self.whole = yml  # its yaml with every part's files
         if "SPEC" not in yml and "SPECIFICATION" in yml:  # ARC's trip_departure_choice names it so
             yml = {**yml, "SPEC": yml["SPECIFICATION"]}
         if part:
             mine = parts_of(over, yml)[part] or {}
             over = {**over, "spec": {**(over.get("spec") or {}), **(mine.get("spec") or {})}}
             yml = {**yml, **(yml.get("SPEC_SEGMENTS") or {}).get(part, {})}  # this part's SPEC and COEFFICIENTS
+        self.folder.later[self.label] = {column for table in PERSONS_MERGED for column in self.tables.later(table)}
         self.over: dict = over  # what wiring.yaml says of it
         self.yml: dict = yml
         self.constants: dict = {**self.cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
@@ -115,6 +119,12 @@ class Model:
             return self._accessibility()
         if self.over.get("probabilities"):
             return self._probabilities()
+        if self.over.get("vehicle_types"):
+            self._vehicle_types()
+        if self.over.get("vehicle_levels"):
+            if self.tables.fleet is None:
+                raise ImportError_("it chooses among the vehicles that vehicle_type_choice makes")
+            self.line.with_ = {"levels": self.tables.fleet.levels, "keep": self.tables.fleet.kept}  # kept: filled later
         self._find_files()
         self._name_columns()
         if self.over.get("mode"):
@@ -122,19 +132,29 @@ class Model:
         else:
             self._read_preprocessor()
         got = self._merged_segments() if self.segments else self._translate(self.csv, self.coefs)
+        if self.over.get("mode") and self.unit == "tours":
+            self.folder.absent.update(got.absent)
         if self.over.get("destination") is not None:
             self._destination(got)
         if self.over.get("logsum") is not None and self.part:
             self._tdd_logsum(got)
         self._count(self.csv.name, got.rows, got.skipped, got.unavailable)
+        self._remark(self.csv.name, got.remarks)
         self._share_columns()
         self._add_prepare(got)
         self._wire(got)
         if got.skipped or self.skipped:
             got.yaml["not_imported"] = _reasons([*self.skipped, *got.skipped])
         self.folder.add_spec(got)
-        if "merged" in self.over:
-            self.folder.merged[got.yaml["model"]] = self.over["merged"]
+        for column, test in (self.over.get("empties") or {}).items():
+            self.tables.emptied[column] = ast.parse(test, mode="eval").body
+
+    def _remark(self, file: str, remarks: list[tuple[str, str]]) -> None:
+        """What the report says of rows of one file, once for all the rows that it is said of."""
+        rows: dict[str, list[str]] = {}
+        for label, remark in remarks:
+            rows.setdefault(remark, []).append(label)
+        self.report.notes += [f"{file}, {', '.join(labels)}: {remark}" for remark, labels in rows.items()]
 
     def _count(self, file: str, rows: int, skipped: list, unavailable: Iterable[imp.Unavailable] = ()) -> None:
         """The rows of one file, in the report."""
@@ -176,11 +196,13 @@ class Model:
         skipped: list = []
         pre_csv = self.cfgs.path((yml.get("preprocessor") or {}).get("SPEC"))
         if pre_csv is not None:
-            result = self.tables.preprocess(pre_csv, self.unit, yml.get("CONSTANTS"))
+            result = self.tables.preprocess(expression_rows(pre_csv), self.unit, yml.get("CONSTANTS"))
             derived = {**result.columns, **derived}
             skipped = result.skipped
             self._count(pre_csv.name, result.rows, skipped)
         self.folder.add_file(src.name, src.read_bytes())
+        if "pairs" in spec:
+            self._note_missing_pairs(src, *spec["pairs"])
         out: dict = {"model": self.label, "unit": self.unit}
         if derived:
             out["prepare"] = {"derived": derived}
@@ -190,6 +212,31 @@ class Model:
         self.folder.add(self.label, out, f"from ActivitySim's {src.name}", folded=True)
         self.line.note = f"{src.name} copied as the table of shares"
         self.line.with_ = {k: yml[v] for k, v in (spec.get("with") or {}).items() if v in yml}
+
+    def _note_missing_pairs(self, table: Path, first: str, second: str) -> None:
+        """The pairs of two columns' values that a table of shares has no rows for: a trip of one stops the run."""
+        rows = pl.read_csv(table, comment_prefix="#", infer_schema=False)
+        if not {first, second} <= set(rows.columns):  # its shares are the same for all of them
+            return
+        have = set(rows.select(first, second).iter_rows())
+        seconds = sorted({b for _, b in have})
+        missing = {a: [b for b in seconds if (a, b) not in have] for a in sorted({a for a, _ in have})}
+        if any(missing.values()):
+            pairs = "; ".join(f"{a} with {', '.join(those)}" for a, those in missing.items() if those)
+            self.report.notes.append(
+                f"{table.name} has no rows for some pairs of {first} and {second}: {pairs}. A run that meets such a trip "
+                f"stops, and so does ActivitySim. If yours does, copy the rows of a pair that is near it in {table.name}, "
+                f"with the pair's own values in {first} and {second}"
+            )
+
+    def _vehicle_types(self) -> None:
+        """The alternatives of vehicle_type_choice, a table that its yaml describes."""
+        wired, types, derived = vehicles.type_choice(self.yml, self.cfgs)
+        self.over = {**self.over, **wired}
+        self.tables.stored["vehicle_types"] = types.columns
+        self.tables.need("vehicle_types", derived)
+        for name in wired["spec"]["files"].values():
+            self.folder.add_file(name, types)
 
     # ---- a spec: what it reads
     def _find_files(self) -> None:
@@ -226,7 +273,7 @@ class Model:
     def _name_columns(self) -> None:
         """What the spec's plain column names read, where that is not the chooser's own column."""
         cfgs, yml, over = self.cfgs, self.yml, self.over
-        names = {**self.tables.names_for(self.unit, over.get("merged", "")), **(over.get("names") or {})}
+        names = {**self.tables.names_for(self.unit, over.get("merged")), **(over.get("names") or {})}
         if yml.get("ALT_DEST_COL_NAME"):  # a destination choice's spec reads the alternative zone by this column name
             names.setdefault(str(yml["ALT_DEST_COL_NAME"]), "alt.zone_id")
         if over.get("mode"):
@@ -243,7 +290,8 @@ class Model:
             # the tours' parts share one alternatives table: a part with no preprocessor reads what another part's makes
             alts_pre = next((v for v in alts_pre.values() if isinstance(v, dict) and "SPEC" in v), {})
         if (alts_csv := cfgs.path(alts_pre.get("SPEC"))) is not None:
-            made = self.tables.preprocess(alts_csv, "tdd_alts", yml.get("CONSTANTS"), adds=["duration"])
+            rows = expression_rows(alts_csv)
+            made = self.tables.preprocess(rows, "tdd_alts", yml.get("CONSTANTS"), adds=["duration"])
             self.tables.need("tdd_alts", made.columns)
             names |= {c: f"alt.{c}" for c in made.columns}
             self.report.add_rows(self.asim, str(alts_pre["SPEC"]), made.skipped)
@@ -260,40 +308,66 @@ class Model:
         csv = self.cfgs.path(pre.get("SPEC"))
         if csv is None:
             return
-        windows = over.get("windows") or {}
+        windows = over.get("windows") or {"gives": {}}
         zones = self.cfgs.path("accessibility.csv")
+        rows, earlier = expression_rows(csv), over.get("escorting")  # the choices of the stages before a stage
         result = self.tables.preprocess(
-            csv,
+            self._with_overlaps(rows, windows["gives"]) if earlier is None else escorting.as_columns(rows),
             self.unit,
             yml.get("CONSTANTS"),
-            adds=windows.get("adds", []),
+            adds=[*windows["gives"].values(), *(earlier or [])],
+            links=None if earlier is None else escorting.WHO,
+            settle=earlier is not None,
             skim_ends=tuple(over["skim_ends"].values()) if over.get("skim_ends") else None,
             skim_pairs={k: (v[0], v[1]) for k, v in (over.get("skim_pairs") or {}).items()},
             skip={*windows.get("skip", []), *(over.get("skip") or [])},
             periods=Periods.read(self.cfgs),
             accessibility=set(targets(zones)) if zones else set(),
-            choosers=str((over.get("spec") or {}).get("filter") or "").replace("chooser.", ""),
+            choosers=self._choosers(),
         )
         self.prepare = result.columns
-        links = self.tables.names_for(self.unit, self.over.get("merged", ""))
+        if earlier is not None:
+            result.rows = len([expr for _, expr in rows if expr])
+            self._escorting(earlier)
+        links = self.tables.names_for(self.unit)
         for column in result.derived:  # a column that the preprocessor makes hides the person's of the same name
             if column in links and self.names.get(column) == links[column]:
                 del self.names[column]
-        self._scale_hooked(csv, windows.get("adds", []))
         self._count(csv.name, result.rows, result.skipped)
         self.skipped += result.skipped
 
-    def _scale_hooked(self, csv: Path, hooked: list[str]) -> None:
-        """A column of the python hook's that the preprocessor divides (MWCOG's day is in half hours, and its overlaps
-        are `_HH_OVERLAPS['aa']/2.25`): what reads the column reads the quotient."""
-        for column, expr in expression_rows(csv):
-            by = re.search(r"/\s*([\d.]+)$", expr) if column in hooked else None
-            if by is None:
-                continue
-            quotient = f"{column} / {by[1]}"
-            self.prepare = {c: re.sub(rf"\b{column}\b", f"({quotient})", str(e)) for c, e in self.prepare.items()}
-            self.prepare[f"{column}_scaled"] = quotient
-            self.names[column] = f"chooser.{column}_scaled"
+    def _with_overlaps(self, rows: list[tuple[str, str]], gives: dict[str, str]) -> list[tuple[str, str]]:
+        """The rows with the columns of a python hook in place of the texts they stand for. A row that makes something
+        else of one under the same name (_HH_OVERLAPS['aa']/2.25) gets a name of its own, which the spec then reads."""
+        out, renamed = [], dict[str, str]()
+        for target, expr in rows:
+            for name, new in renamed.items():
+                expr = re.sub(rf"\b{name}\b", new, expr)
+            for text, column in gives.items():
+                expr = expr.replace(text, column)
+            if target in gives.values() and expr != target:
+                renamed[target] = f"{target}_scaled"
+                self.names[target] = f"chooser.{renamed[target]}"
+            out.append((renamed.get(target, target), expr))
+        return out
+
+    def _choosers(self) -> str:
+        """The test that picks the model's choosers, as their own table writes it."""
+        return str((self.over.get("spec") or {}).get("filter") or "").replace("chooser.", "")
+
+    def _escorting(self, earlier: dict[str, str]) -> None:
+        """The columns of a school escorting choice that its spec reads. earlier: what the choices before it gave."""
+        if order := escorting.ORDERED_BY.get(self.model):
+            escorting.order_column(order, self.prepare, self.tables)
+        hours = {
+            c: e for c, e in self.tables.needed.get("persons", {}).items() if re.search(r"_tour\d+_(start|end)$", c)
+        }
+        plain, spec = {**earlier, **self.prepare}, [self.csv.read_text(encoding="utf-8")]
+        columns, note = escorting.wrapped(plain, hours)
+        self.prepare = imp.reached(columns, spec)
+        line = f"school_escorting: {note}"  # once for its three choices
+        if self.prepare != imp.reached(plain, spec) and line not in self.report.notes:
+            self.report.notes.append(line)
 
     def _read_mode_preprocessor(self) -> None:
         """A mode choice's preprocessor: its rows are attributes that read the skims' zones."""
@@ -301,8 +375,9 @@ class Model:
         self.flags = {
             "_DF_IS_TOUR": tours,
             "_HAVE_PARENT_TOURS": tours,
-            "reindex:land_use:df[dest_col_name]": "dest",
-            "reindex:land_use:df[orig_col_name]": "orig",
+            # a trip's own columns: a stop's two logsums read them there too, and not the ends of the logsum's leg
+            "reindex:land_use:df[orig_col_name]": "orig" if tours else "link:origin",
+            "reindex:land_use:df[dest_col_name]": "dest" if tours else "link:destination",
             "has:tour_category": tours,
             "has:start": tours,
             "has:end": tours,
@@ -312,23 +387,64 @@ class Model:
         }
         csv = self.cfgs.path((self.yml.get("preprocessor") or {}).get("SPEC"))
         reach: dict[str, str] = {}
+        of_vehicles: dict[str, str] = {}
         if csv is not None:
+            rows = expression_rows(csv)
+            if self.label == "tour_mode_choice" and "home_zone_id" in dict(rows).get("origin", ""):
+                self.report.notes.append(
+                    f"atwork_subtour_destination: the rows of {csv.name} that read the zone `origin` read where the "
+                    "subtour starts, the workplace. ActivitySim reads the person's home there while it chooses the "
+                    "subtour's destination, though not in the subtour's mode choice"
+                )
+            rows, of_vehicles = self._vehicle_columns(rows)
             translator = Translator(
                 self.constants,
-                {**self.names, **mode.get("names", {})},
+                {**self.names, **mode.get("names", {}), **{c: f"chooser.{c}" for c in of_vehicles}},
                 flags=self.flags,
                 coefficients=self.coefs.expressions(),  # ARC's reads some
             )
-            made = imp.import_preprocessor(csv, translator, mode.get("skip", []))  # skip: the prepare: block gives them
+            made = imp.import_preprocessor(
+                rows, translator, mode.get("skip", [])
+            )  # skip: the prepare: block gives them
             if tours:
                 self.folder.not_tour.update(made.not_tour)
+                self.folder.absent.update(made.absent)
             self._count(csv.name, len(made.attributes) + len(made.skipped), made.skipped)
+            self._remark(csv.name, made.remarks)
             self.skipped += made.skipped
             self.attributes, reach = made.attributes, made.reach
-        self.prepare = {**reach, **(mode.get("prepare") or {})}
+        if not tours:
+            self.folder.logsum_columns[self.label] = {
+                name: mode["stop_destination"].replace("*", path.partition(".")[2])
+                for name, path in reach.items()
+                if path.startswith("destination.")
+            }
+        self.prepare = {**reach, **(mode.get("prepare") or {}), **of_vehicles}
         if "value_of_time" not in self.tables.all_columns("persons"):  # ARC has none
             if "person.value_of_time" in self.prepare.get("value_of_time", ""):
                 del self.prepare["value_of_time"]
+
+    def _vehicle_columns(self, rows: list[tuple[str, str]]) -> tuple[list[tuple[str, str]], dict[str, str]]:
+        """The rows of a mode choice's preprocessor that read the household's vehicles are columns of the chooser. Returns
+        the other rows, and those columns that they or the spec read."""
+        tables, fleet = self.tables, self.tables.fleet
+        mine = fleet.rows(rows) if fleet is not None else []
+        if fleet is None or not mine:
+            return rows, {}
+        others = [row for row in rows if row not in mine]
+        text = "\n".join([self.csv.read_text(encoding="utf-8"), *(expr for _, expr in others)])
+        given = self.over["mode"].get("prepare") or {}
+
+        def columns(lacks: Iterable[str]) -> dict[str, str]:
+            made = tables.preprocess(mine, self.unit, self.yml.get("CONSTANTS"), adds=given, lacks=lacks)
+            if not lacks:
+                self._count(self.csv.name, made.rows, made.skipped)
+                self.skipped += made.skipped
+            return imp.reached(made.columns, [text])
+
+        if self.unit == "tours":  # a logsum of a tour that is not made yet, or has no vehicle, reads them otherwise
+            self.folder.logsum_columns[self.label] = columns([*fleet.columns["tours"], *fleet.defs])
+        return others, columns([])
 
     # ---- a spec: its terms
     def _translate(
@@ -346,8 +462,12 @@ class Model:
             nests=self.yml.get("NESTS"),
             header=f"from ActivitySim's {csv.name}",
             derived=self.attributes,
-            flags=self.flags,
+            flags={**{f"has:{column}": True for column in self.tables.all_columns(self.unit)}, **self.flags},
             od=(self.over.get("mode") or {}).get("od"),
+            numbers=self.tables.numbers(self.unit),
+            members=lambda cond: self.tables.count_members(cond, self.constants, self._choosers()),
+            missing=self.tables.missing(self.unit),
+            blanks=blank_with(self.prepare, self.tables.lookups()),
         )
 
     def _merged_segments(self) -> imp.Imported:
@@ -454,14 +574,17 @@ class Model:
         return corrected
 
     def _tdd_logsum(self, got: imp.Imported) -> None:
-        """A mandatory tour's logsum, computed for each start and end hour (tdd)."""
-        self.tables.need("tdd_alts", scheduling.tdd_columns(self.cfgs, list(parts_of(self.over, self.yml))))
+        """A tour's logsum, computed for each start and end hour (tdd), as ActivitySim does with LOGSUM_SETTINGS."""
+        if not self.yml.get("LOGSUM_SETTINGS"):
+            return
+        self.tables.need("tdd_alts", scheduling.tdd_columns(self.cfgs, list(parts_of(self.over, self.whole))))
         has_segments = self.cfgs.path(scheduling.SEGMENTS_FILE) is not None
         if not scheduling.logsum(got, self.yml, str(self.part), segments=has_segments):
             return
         block, _ = self._logsum_chooser(self.over["logsum"])
-        # whichever spec university students have, their logsum's coefficients are those of univ
-        block["tour_purpose"] = "where(tour_type == 'school' and person.is_university, 'univ', tour_type)"
+        block["tour_purpose"] = "tour_type"
+        if "univ" in (self.yml.get("TOUR_SPEC_SEGMENTS") or {}):  # the logsum's coefficients of university students
+            block["tour_purpose"] = "where(tour_type == 'school' and person.is_university, 'univ', tour_type)"
         self.prepare = {**block, **self.prepare}
 
     def _logsum_chooser(self, wired: dict) -> tuple[dict, dict]:
@@ -510,8 +633,9 @@ class Model:
     def _add_prepare(self, got: imp.Imported) -> None:
         """The spec's prepare: block."""
         over = self.over
-        windows = over.get("windows") or {}  # columns a python hook makes (the time windows' overlaps)
-        block: dict = {k: windows[k] for k in ("python", "adds") if k in windows}
+        block: dict = {}
+        if windows := over.get("windows"):  # columns a python hook makes (the time windows' overlaps)
+            block = {"python": windows["python"], "adds": list(windows["gives"].values())}
         derived = {**self._household_columns(got), **(over.get("prepare") or {}), **self.prepare}
         if derived:
             block["derived"] = derived
@@ -561,6 +685,8 @@ class Model:
     def _copy(self, name: str, key: str) -> None:
         """A file that the step reads, beside its spec. key: what names it in wiring.yaml."""
         src = self.cfgs.path(name)
+        if name in self.folder:  # the import has made it of the file
+            return
         if src is not None:
             self.folder.add_file(name, src.read_bytes())
         elif name in scheduling.GENERATED:  # ActivitySim's python makes it, not a config file

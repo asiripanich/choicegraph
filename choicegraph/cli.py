@@ -389,13 +389,12 @@ def cmd_import(args) -> int:
 
     out = Path(args.out)
     report = import_project([args.configs, *args.configs_dir], out, name=args.name)
-    bad = len(report.rows) + len(report.not_imported)
     steps = sum(1 for m in report.models if m.step)
     print(
         f"made {out}: {steps} steps; {len(report.rows)} rows not converted, {len(report.not_imported)} models not imported; "
         f"see {out / 'import_report.md'}"
     )
-    if bad:
+    if report.unfinished:
         print("steps with rows left fail choicegraph lint until you write them (their spec has not_imported:)")
     return 0
 

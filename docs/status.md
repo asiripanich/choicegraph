@@ -52,8 +52,9 @@ region with the road assignment loop.
 - **Choosers with no alternative, or blank utilities.** The run stops and names the clause or the term.
   `skip_failed_households` is opt-in.
 - **Import ActivitySim configs.** [`choicegraph import activitysim`](import-activitysim.md) converts every spec and
-  preprocessor row of ActivitySim 1.6's prototype_mtc, prototype_arc, prototype_mwcog and placeholder_psrc (two
-  zones). MTC and PSRC run every step as imported, ARC and MWCOG after two edits each that the report names
+  preprocessor row of six ActivitySim 1.6 examples: prototype_mtc, prototype_mtc_extended, prototype_arc,
+  prototype_mwcog, and placeholder_psrc and production_semcog (two zones). ARC and MWCOG need one edit each that the
+  report names, the others run every step as imported
   ([which examples import](import-activitysim.md#which-activitysim-examples-import)).
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
@@ -69,10 +70,7 @@ region with the road assignment loop.
 - **A whole region on Windows.** The largest run there had 5,000 households.
 - **Targets.** Designed, not built.
 - **The rest of the ActivitySim import.**
-  - prototype_mtc_extended: school escorting and disaggregate accessibility run here, but the import does not add
-    them, and 59 rows of vehicle type, vehicle allocation, mode choice and scheduling are not converted.
-  - production_semcog: 6 rows are not converted, and its data needs edits before a run. Its four university models
-    are left out on purpose.
+  - production_semcog's four university models are left out on purpose.
   - `recode_columns` is not applied: zone ids are read as they are in the file.
   - Three-zone transit (TVPB) and models in a region's own Python are not imported.
 

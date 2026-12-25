@@ -11,6 +11,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 import yaml
@@ -18,7 +19,7 @@ import yaml
 from .annotate import LINKS
 from .configs import extension_yaml
 from .spec import Imported, change_strings, dump_yaml, with_keys
-from .tables import CHOOSER_PARENTS, Tables
+from .tables import CHOOSER_PARENTS, PERSONS_MERGED, Tables
 
 _READS = (  # (table, how a spec names a column of it)
     ("zones", re.compile(r"\b(?:dest|orig)\.(\w+)")),
@@ -54,8 +55,15 @@ class ModelsFolder:
         self._specs: dict[str, _Yaml] = {}  # by the file's name without .yaml
         self._others: dict[str, pl.DataFrame | bytes] = {}
         self.not_tour: dict[str, float] = {}  # a mode choice's column -> its number for a chooser that is no tour
-        self.merged: dict[str, str] = {}  # spec -> the one table that ActivitySim merges onto its choosers (names_for)
+        self.absent: dict[str, Any] = {}  # a column that a mode choice reads if there is one -> what it reads without
+        self.logsum_columns: dict[
+            str, dict[str, str]
+        ] = {}  # a mode choice -> columns that a logsum of it reads otherwise
+        self.later: dict[str, set[str]] = {}  # model -> the columns of persons_merged that are made after it runs
         self.logsum_names: dict[str, str] = {}  # location model -> the column a later model may read its logsum by
+
+    def __contains__(self, name: str) -> bool:
+        return name in self._others
 
     # ---- what the models put in it
     def add(self, name: str, body: dict, comment: str = "", folded: bool = False) -> None:
@@ -144,19 +152,24 @@ class ModelsFolder:
             inputs = {key: dict(given) for key, given in (body.get("logsum_inputs") or {}).items()}
             of_zones = body.get("alternatives_from") == "zones" and unit in ("persons", "tours")
             for key, logsum in logsums.items() if of_zones else ():
-                # ActivitySim works out the tour mode logsum of a zone for a chooser that is no tour, even a tour's: it has
-                # what the preprocessor sets for one (`df.tour_type == 'work' if _DF_IS_TOUR else False`)
-                given = {"tour_type": "", **self.not_tour, **inputs.get(key, {})}
-                if read := {c: v for c, v in given.items() if c in reads.get(logsum, ())}:
+                # ActivitySim works out the tour mode logsum of a zone for a person, even for a tour's zones: the chooser has
+                # what the preprocessor sets for one that is no tour (`df.tour_type == 'work' if _DF_IS_TOUR else False`),
+                # or for one with no such column
+                there = set().union(*map(tables.all_columns, PERSONS_MERGED)) - self.later.get(name, set())
+                absent = {c: v for c, v in self.absent.items() if c not in there}
+                known = {"tour_type": "", **self.not_tour, **absent, **inputs.get(key, {})}
+                if read := {c: v for c, v in known.items() if c in reads.get(logsum, ())}:
                     inputs[key] = read
                     body = with_keys(body, {"logsum_inputs": inputs}, after="logsums")
             derived = (body.get("prepare") or {}).get("derived") or {}
-            told = {column for values in inputs.values() for column in values}
-            wanted = reads[name].union(*(reads.get(logsum, set()) - told for logsum in logsums.values()))
+            given = {column for values in inputs.values() for column in values}
+            wanted = reads[name].union(*(reads.get(logsum, set()) - given for logsum in logsums.values()))
             borrowed = _logsum_columns(body, [bodies.get(logsum) or {} for logsum in logsums.values()])
+            for logsum in logsums.values():
+                borrowed |= self.logsum_columns.get(logsum, {})
             add = {}
             for column in sorted(wanted - tables.all_columns(unit) - set(derived)):
-                if reach := borrowed.get(column) or tables.through(unit, column, self.merged.get(name, "")):
+                if reach := borrowed.get(column) or tables.through(unit, column):
                     add[column] = reach
             if add and name in members:
                 body = _through_links(body, add)

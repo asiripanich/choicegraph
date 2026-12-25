@@ -3,18 +3,21 @@ columns each table has, so a spec's plain column names find their table."""
 
 from __future__ import annotations
 
+import ast
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .annotate import LINKS, Annotated, State, translate_file
+from .annotate import LINKS, Annotated, Annotator, State, translate_file, translate_rows
 from .configs import Configs, expression_rows, extension_yaml
 from .report import ModelLine, Report
+from .vehicles import Fleet
 
 TABLES = {"land_use": "zones"}  # ActivitySim's table name -> choicegraph's
-KEYS = {"zones": "zone_id", "households": "household_id", "persons": "person_id"}
+KEYS = {"zones": "zone_id", "households": "household_id", "persons": "person_id", "tours": "tour_id"}
+PERSONS_MERGED = ("persons", "households")  # the tables of ActivitySim's persons_merged that models add columns to
 CHOOSER_PARENTS = {  # a chooser's table -> the tables it reads through links: LINKS, and the home zone's columns
     "households": {"zones": "home_zone_id"},
     **{table: {**links, "zones": f"{links['households']}.home_zone_id"} for table, links in LINKS.items()},
@@ -39,6 +42,10 @@ class Tables:
     written: dict[str, list[str]] = field(default_factory=dict)  # table -> the columns the project's models write
     done: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns the models imported so far write
     needed: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> the derived columns models read of it
+    emptied: dict[str, ast.expr] = field(default_factory=dict)  # a persons column -> for whom a model sets it to -1
+    absent: dict[str, str] = field(default_factory=dict)  # a column no step makes -> the left out model that would
+    stored: dict[str, list[str]] = field(default_factory=dict)  # table -> its columns that no file and no `as:` gives
+    fleet: Fleet | None = None  # the households' vehicles, when the project has the models that make them
     # what the expressions of every file share (annotate.State)
     constants: dict = field(default_factory=dict)  # constants.yaml and settings as setting:name
     known: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns an expression can name
@@ -49,33 +56,35 @@ class Tables:
     def all_columns(self, table: str) -> set[str]:
         """Every column that the table is known to have by now, wherever it comes from. One that is only `discovered` is
         not: a spec may read a parent's column by its plain name."""
-        entity = _entity(table)
+        entity = entity_of(table)
         return set().union(
             *(entity.get(part) or () for part in ("attrs", "links", "derived")),
-            *(have.get(table, ()) for have in (self.known, self.columns, self.done, self.needed)),
+            *(have.get(table, ()) for have in (self.known, self.columns, self.done, self.needed, self.stored)),
         )
 
-    def names_for(self, unit: str, merged: str = "") -> dict[str, str]:
+    def names_for(self, unit: str, merged: list[str] | None = None) -> dict[str, str]:
         """Plain column name -> `namespace.column`, for the columns a chooser of this table does not hold
-        itself: its parent tables by link name (household.income, tour.tour_type) and the zones (orig.TOTHH). merged: the
-        one parent table whose columns ActivitySim gives a model's choosers, where it is not all of them: they are read
-        by their plain names, and the folder leads each to that table (`through`)."""
+        itself: its parent tables by link name (household.income, tour.tour_type) and the zones (orig.TOTHH).
+        merged: the only parents that ActivitySim merges onto the model's choosers, where it leaves some out."""
 
         def have(table: str) -> set[str]:  # with what the models before this one wrote to it
-            return {*self.columns.get(table, ()), *(_entity(table).get("attrs") or ()), *self.done.get(table, ())}
+            made = (self.columns, self.stored, self.done)
+            return {
+                *(entity_of(table).get("attrs") or ()),
+                *(column for names in made for column in names.get(table, ())),
+            }
 
         own = have(unit)
         names = {column: f"orig.{column}" for column in self.columns.get("zones", ()) if column not in own}
         for table, link in reversed(LINKS.get(unit, {}).items()):  # of two parents' columns, the nearest one's
             # a participant's person and tour are merged onto it: a spec reads their columns as its own
-            if "." not in link and unit != "joint_tour_participants" and not merged:
+            if "." not in link and unit != "joint_tour_participants" and table in (merged or LINKS[unit]):
                 names |= {column: f"{link}.{column}" for column in sorted(have(table) - own)}
         return names
 
-    def through(self, unit: str, column: str, merged: str = "") -> str | None:
-        """A parent's column as a chooser of `unit` reads it (person.household.hhsize); None: no parent has it. merged:
-        the parent to look in before the others (`names_for`)."""
-        for parent, link in sorted(CHOOSER_PARENTS.get(unit, {}).items(), key=lambda of: of[0] != merged):
+    def through(self, unit: str, column: str) -> str | None:
+        """A parent's column as a chooser of `unit` reads it (person.household.hhsize); None: no parent has it."""
+        for parent, link in CHOOSER_PARENTS.get(unit, {}).items():
             if column in self.all_columns(parent) or column in self.discovered.get(parent, ()):
                 return f"{link}.{column}"
         return None
@@ -84,6 +93,11 @@ class Tables:
         """The column's name for a model that runs now: <column>_input, the file's, until a model has written it."""
         given = f"{column}_input"
         return given if given in self.columns.get(table, ()) and column not in self.done.get(table, ()) else column
+
+    def later(self, table: str) -> set[str]:
+        """The columns that only a model after this one makes, or its annotate file: ActivitySim's table has none yet."""
+        written = set(self.written.get(table, ())) - set(self.done.get(table, ()))
+        return written | {column for column in self._annotated(table) if (table, column) not in self.assigned}
 
     # ---- what adds to them
     def add_annotate(self, table: str, name: str, csv: Path) -> set[tuple[str, str]]:
@@ -120,6 +134,7 @@ class Tables:
         self.known = {t: {*columns, *self.written.get(t, ())} for t, columns in self.columns.items()}
         for table, entity in extension_yaml("entities.yaml")["entities"].items():  # tours, trips ...: the extension's
             self.known.setdefault(table, set()).update(entity.get("attrs") or (), entity.get("links") or ())
+            self.known[table].update(self.stored.get(table, ()))
         for table, csvs in self.annotate.items():
             if table in self.open:  # a column the file has and its annotate file changes: the file's is `<name>_input`
                 for _name, path in csvs:
@@ -140,6 +155,7 @@ class Tables:
             open=self.open,
             discovered=self.discovered,
             aliases=self.aliases,
+            fleet=self.fleet,
         )
         for table, csvs in self.annotate.items():
             result = Annotated()
@@ -149,6 +165,8 @@ class Tables:
                 bad = result.skipped[skipped:]
                 report.models.append(ModelLine(csv_name, "", result.rows - rows, len(bad), f"annotate of {table}"))
                 report.add_rows(csv_name, csv_name, bad)
+            if self.fleet is not None and table == "tours":
+                self.fleet.learn(state.defs)
             self.derived[table] = result.columns
             for parent, aggs in result.aggregates.items():
                 self.derived.setdefault(parent, {}).update(aggs)
@@ -164,27 +182,73 @@ class Tables:
         return made
 
     def preprocess(
-        self, csv: Path, unit: str, constants: dict | None, adds: Iterable[str] = (), **more: Any
+        self,
+        rows: list[tuple[str, str]],
+        unit: str,
+        constants: dict | None,
+        adds: Iterable[str] = (),
+        lacks: Iterable[str] = (),
+        links: Mapping[str, str] | None = None,
+        **more: Any,
     ) -> Annotated:
-        """The columns a model's preprocessor CSV makes of its choosers (`unit`), from every table as the annotate files
-        run so far leave it. What it counts for a tour's person or household becomes a column of that table.
-        constants: the model's own CONSTANTS; adds: the columns its python hook makes; more: other fields of State."""
-        columns = {t: set(c) for t, c in self.known.items()}
-        columns.setdefault(unit, set()).update(adds)
-        state = State(
+        """The columns that a model's preprocessor (its rows of target and expression) makes of its choosers (`unit`), from
+        every table as the annotate files run so far leave it. What it counts for a tour's person or household becomes a
+        column of that table. constants: the model's own CONSTANTS; adds: the columns its python hook makes; lacks: the
+        ones that these choosers do not have; links: the ones that hold ids, for which the project has a link; more:
+        other fields of State."""
+        state = self._state(constants, **more)
+        state.columns[unit] = state.columns.get(unit, set()).union(adds).difference(lacks)
+        state.temps |= {column: ast.Name(link, ast.Load()) for column, link in (links or {}).items()}
+        made = translate_rows(rows, unit, state)
+        for parent, aggs in made.aggregates.items():
+            self.need(parent, aggs)
+        return made
+
+    def _state(self, constants: dict | None, **more: Any) -> State:
+        """What an expression of a model can name, as the models and the annotate files before it leave the tables."""
+        return State(
             constants={**self.constants, **(constants or {})},
-            columns=columns,
+            columns={t: set(c) for t, c in self.known.items()},
             renames=self.renames,
             assigned=set(self.assigned),
             open=self.open,
             discovered=self.discovered,
             aliases=self.aliases,
+            fleet=self.fleet,
+            temps=dict.fromkeys(self.absent, Annotator.BLANK),
             **more,
         )
-        made = translate_file(str(csv), unit, state)
-        for parent, aggs in made.aggregates.items():
-            self.need(parent, aggs)
-        return made
+
+    def count_members(self, cond: ast.expr, constants: dict | None, choosers: str) -> str:
+        """The households column that counts the persons for whom a condition of a persons' spec holds. choosers: the
+        test that picks the spec's."""
+        state = self._state(constants, choosers=choosers)
+        column = state.count_choosers(Annotator("persons", state).visit(cond))
+        self.need("households", state.aggregates["households"])
+        return column
+
+    def numbers(self, unit: str) -> set[str]:
+        """The columns that a chooser of `unit` reads and an annotate file made with arithmetic, as chooser.x and
+        household.x."""
+        reach = {unit: "chooser", **LINKS.get(unit, {})}
+        return {
+            f"{link}.{column}"
+            for table, link in reach.items()
+            for column, text in self.derived.get(table, {}).items()
+            if isinstance(ast.parse(str(text), mode="eval").body, ast.BinOp)
+        }
+
+    def missing(self, unit: str) -> dict[str, ast.expr]:
+        """The columns of a chooser of `unit` that ActivitySim has as a blank or -1 where the project does not, and when."""
+        return {
+            **(self.fleet.missing() if self.fleet else {}),
+            **{f"chooser.{column}": test for column, test in self.emptied.items() if unit == "persons"},
+        }
+
+    def lookups(self) -> set[str]:
+        """The columns that look up a row which not every row of the table has: the start of a person's school tour. They
+        are a blank for the others."""
+        return {c for made in self.needed.values() for c, text in made.items() if str(text).endswith(", None)")}
 
     def discover(self, table: str, column: str) -> None:
         """A spec reads this column. One that a table with no list of columns in the settings is not known to have is
@@ -211,27 +275,28 @@ class Tables:
                         f"later. choicegraph reads a column that a step reads before it is set from the {table} input file: "
                         f"add a column {column} of {start} to it"
                     )
-        for table, columns in self.columns.items():
-            entity = _entity(table)
+        for table in dict.fromkeys([*self.columns, *self.stored]):
+            columns, entity = self.columns.get(table, []), entity_of(table)
             links = set(entity.get("links") or ())
             links |= {f"{link}_id" for link in links} - {entity.get("key")}
             links |= set((self.inputs.get(table) or {}).get("links", {}).values())
             elsewhere = links | self._annotated(table) | self.attached.get(table, set())
             declared = [c for c in dict.fromkeys([*columns, *self.discovered.get(table, ())]) if c not in elsewhere]
-            key = declared[0] if declared else None
-            attrs: list | dict = declared[1:] + [c for c in self.written.get(table, []) if c not in declared]
+            key = declared.pop(0) if declared and table in self.inputs else entity.get("key")
+            stored = (*self.stored.get(table, ()), *(self.written.get(table, ()) if table in self.inputs else ()))
+            attrs: list | dict = declared + [c for c in stored if c not in declared]
             if table == "households" and self.draws:
                 attrs = {c: {"draw": {"normal": self.draws[c]}} if c in self.draws else None for c in attrs}
             out[table] = {"key": key, "attrs": attrs}
             if self.derived.get(table):
                 out[table]["derived"] = dict(self.derived[table])
         for table in sorted(self.needed, key=lambda t: t.endswith("_alts")):  # the alternatives' tables last
-            entry = out.setdefault(table, {"key": _entity(table).get("key")})
+            entry = out.setdefault(table, {"key": entity_of(table).get("key")})
             entry.setdefault("derived", {}).update(self.needed[table])
         return out
 
 
-def _entity(table: str) -> dict:
+def entity_of(table: str) -> dict:
     """The table in the extension's entities.yaml."""
     return extension_yaml("entities.yaml")["entities"].get(table) or {}
 
