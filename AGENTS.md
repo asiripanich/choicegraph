@@ -15,9 +15,9 @@ uv run pytest -n 0                                                 # the same in
 uv run pytest --runslow                                            # also run tests marked slow (Numba compilation, large examples)
 uv run pytest --runbenchmark                                       # also run tests marked benchmark (need external data)
 uv run pytest -q --runslow                                         # every test, as CI runs them (Python versions below)
-uv run ruff check .                                                # lint (bug rules only); CI fails on any finding
+uv run ruff check .                                                # lint (bug rules, unused noqa comments, import order); CI fails on any finding
 uv run ruff format --check .                                       # formatting; run `uv run ruff format .` to fix
-uv run mypy                                                        # mypy on choicegraph/ at its default level; CI fails on any error
+uv run mypy                                                        # mypy on choicegraph/, untyped functions included; CI fails on any error
 uv run pytest -q --runslow --cov                                   # tests with coverage; a manual CI job fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
@@ -51,8 +51,8 @@ Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run lint, the format check and mypy
-before pushing; CI runs the same commands. Ruff checks bug rules only, and
-`uv run ruff format .` sets the style (config in `pyproject.toml`). Fix a finding
+before pushing; CI runs the same commands. Ruff checks for bugs, unused `noqa` comments and the order of
+imports, and `uv run ruff format .` sets the style (config in `pyproject.toml`). Fix a finding
 rather than silencing it; a `# noqa` or `# type: ignore[code]` needs a reason after it.
 Type new functions' parameters and returns; narrow `X | None` with a check instead of
 ignoring it.
@@ -90,7 +90,7 @@ What runs, and in which order, is `Project.plan` (`core/packages/runplan.py`): o
 from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared only there, never in a package.yaml; `run:` may name several flows, and `--flow` takes one). Walk it;
 never read `run:` or a package's loops directly, and never name a saved step by its index (`package.label`).
 A package.yaml holds the run order alone: step names under stages (`steps: {tours: [make_tours, tour_mode]}`). A step's settings are top-level keys
-of `models/<step>.yaml`, beside its spec (`_yaml.STEP_KEYS`, `decl._named_step`), and its file names start from that file: read them with `StepContext.file`.
+of `models/<step>.yaml`, beside its spec (`_yaml.STEP_KEYS`, `_named_step` in `core/steps/package_files.py`), and its file names start from that file: read them with `StepContext.file`.
 Read a spec with `_yaml.read_spec_yaml`, which drops those keys. How shadow prices are found (`method:` ...) is in the spec's `shadow_pricing:` block and reaches the
 step as `options["shadow_pricing"]`. A step written out in package.yaml still loads (the test city uses it), but starters, examples and docs use names.
 An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `core/packages/extensions.py`); a package named after the extension lists one by
@@ -104,6 +104,10 @@ Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop
 `tests/citydata.py`), never `examples/` and never a download. The MTC starter and `examples/mtc_small`'s loop are run whole on a checked-in slice
 of prototype_mtc (`tests/data/mtc`, helpers in `tests/mtcdata.py`, `tests/test_mtc_slice.py`), and the importer tests read ActivitySim's configs in
 `tests/data/asim_configs`. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
+A test that needs a tiny project of its own writes it with `write_project` (`tests/projects.py`); one that several test files run is a module
+`tests/<name>_project.py`, and `citydata.add_step` puts one more step in a copy of the city. No test module imports another
+(`tests/test_layout.py`): what two of them share is in a helper module (`citydata.py`, `blockdata.py`, `toy_models.py`, `kerneldata.py` for the
+compiled kernels) or a fixture of `tests/conftest.py`.
 
 ## Map
 
@@ -219,7 +223,21 @@ These were decided by the project owner. Don't change them without being asked.
   only what is their own. `zonesample.draw` is the only way to draw the sample of a model with `sample:`.
 - Read a YAML file with `_yaml.read_yaml(path, kind=...)` inside `yaml_lines.at_file`: it is checked against its schema there, so the reader needs no
   guards against wrong types. A new key gets its type in `schema.py`. `at_file` goes inside a cache of what is read, never around it.
-- To find the rows of ids use `data.RowIndex` (extensions: `extend.positions`), not another argsort and searchsorted.
+- A cache with no bound over the text of a project's files is made with `spec_files.until_forgotten`, so that `spec_files.forget` empties it.
+  Inside `reuse_loaded_specs()` spec and coefficients files are read once and shared: change none of what they give.
+- A package's files are read in `core/steps/package_files.py` (`load_package`), beside the step classes it makes, and `entities.yaml` in
+  `core/packages/entity_files.py`; `core/packages/decl.py` holds the declarations only and knows no step class.
+- `core/world/store.py` is the state of a run and its writes, `core/world/snapshot.py` how a table is read: derived columns, sums over related
+  rows, link paths (ask `Snapshot.path_values` for all the paths you need at once). What a derived column is worked out from is
+  `depends.stored`; nothing else follows formulas for it.
+- A file format has one owner, which also puts the files of blocks together: the choice log's is `core/world/log.py`, the state's
+  `core/saved/state.py`. `core/parallel/merge.py` calls both and knows neither.
+- Whatever a step leaves outside the tables goes in a checkpoint too: a resumed run ends with the files of one that never stopped
+  (`tests/test_resume.py` compares every file).
+- `core/launch.py` starts one run; several at once (`--seeds`, `--scenario a,b`) are in `core/side_by_side.py`.
+- The lines of `lint --verbose` are worked out when first read: add them with `graph.make_details.append(...)`.
+- To find the rows of ids use `data.RowIndex` (extensions: `extend.positions`), not another argsort and searchsorted. For sparse keys in random
+  order a Polars join can be faster, so measure.
 - A step that makes rows uses `world.add_rows(name, rows, links)`; filling missing columns with null by hand loses the draws of a `draw:` column.
 - A step's id in the graph is made by `depends.node_id`, a saved run's by `runplan.step_id`; neither is ever taken apart.
 - An extension works through `StepContext` (`step.declarations`, `step.key(table)`, `step.streams`, `step.outputs`, `step.rederive(...)`), with no
