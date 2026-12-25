@@ -1233,7 +1233,7 @@ def _hashes(compiled: CompiledModel) -> dict[str, str]:
     return out
 
 
-def _spec_hash(path: Path) -> str:
+def _spec_hash(path: str | Path) -> str:
     """Of what a spec says of its utilities: `labels:` are read by explain alone."""
     return _hash({key: value for key, value in read_spec_yaml(path).items() if key != "labels"})
 
