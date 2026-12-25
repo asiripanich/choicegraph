@@ -10,7 +10,7 @@ from blockdata import city_project, fake_blocks, plan_of, shadow_with_tours, two
 from choicegraph.core.parallel import budget
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
-from choicegraph.machine import memory
+from choicegraph.machine import cores, memory
 
 
 def gb(n: float, asked: bool = False) -> budget.Budget:
@@ -273,6 +273,21 @@ def test_workers_are_blocks_at_once_in_blocks_even_when_one_piece_fits(tmp_path,
     )  # the user's blocks are left alone; the shared phase then uses the 3 processes that divide 6
     assert main(["run", str(project), "--workers", "auto", "--memory", "16", "--no-compile", "-q"]) == 0
     assert asked[3][1] >= 1 and asked[3][0] >= asked[3][1]  # what the budget picks for 16 GB
+
+
+def test_workers_auto_keeps_the_blocks_the_user_gave(tmp_path, monkeypatch):
+    from choicegraph.cli import main
+
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    asked = fake_blocks(monkeypatch)
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
+    monkeypatch.setattr(cores, "available", lambda: 4)
+    monkeypatch.setattr(memory, "machine_gb", lambda: 5.0)
+    monkeypatch.setattr(memory, "available_gb", lambda: 4.5)
+    auto = ["--workers", "auto", "--blocks", "40", "--no-compile", "-q"]
+    assert main(["run", str(project), *auto, "--memory", "5.6"]) == 0
+    assert main(["run", str(project), *auto]) == 0  # 4 GB: what is available, less the margin
+    assert asked == [(40, 4), (40, 2)]  # as many at once as fit
 
 
 def test_workers_that_do_not_fit_are_lowered_and_it_is_said():
