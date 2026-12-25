@@ -358,9 +358,9 @@ def _some(keys: np.ndarray, show: int = 5) -> str:
 def _gathered(column: pl.Series, positions: np.ndarray) -> np.ndarray:
     """The column's values at `positions` (any shape), as a NumPy array that is safe to compute with
     (narrow integers as int64, labels as text). A table may hold the column in a narrow type: the rows
-    asked for are taken first and then widened, so the whole column is never cast. A column with nulls
-    is cast whole, as NumPy turns an integer column into floats only when it is read with them."""
-    if not is_narrow(column.dtype) or column.null_count():
+    asked for are taken first and then widened, so the whole column is never cast. NumPy makes floats of
+    whole numbers with nulls among them, so those are taken first too: only a null that was asked for does."""
+    if not column.dtype.is_integer() and (not is_narrow(column.dtype) or column.null_count()):
         return wide_numpy(column)[positions]
     positions = np.asarray(positions)
     taken = widen_series(column.gather(positions.reshape(-1))).to_numpy()

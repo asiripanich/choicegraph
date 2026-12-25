@@ -2,6 +2,7 @@
 fit before (estimation.run)."""
 
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -410,6 +411,30 @@ def test_a_destination_reads_the_logsum_of_the_mode_fitted_before_it(city, capsy
     assert "The logsum it reads has the new values of tour_mode" in report
     fits = json.loads((city / "runs/modes/estimation/fit.json").read_text())["fits"]
     assert [f["logsums_with_fitted"] for f in fits] == [[], ["tour_mode"]]
+
+
+@pytest.mark.parametrize("kernel", [False, True])
+@pytest.mark.parametrize(
+    "old, new",
+    [("p.b_pass * transit_pass", "p.b_pass * transit_pass * chooser.x"), ("walk: od.dist <= 3", "walk: od.dist <= chooser.x")],
+    ids=["term", "availability"],
+)  # fmt: skip
+def test_who_has_no_logsum_is_left_out(people, city, monkeypatch, capsys, kernel, old, new):
+    """By the destination, for the same missing value as by the mode itself."""
+    if kernel:
+        monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", 1)
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    assert old in spec.read_text()
+    spec.write_text(spec.read_text().replace(old, new))
+    x = [None if i % 40 == 5 else 3.0 for i in range(people[1].height)]
+    shutil.rmtree(city.parent / "survey")
+    make_survey(city.parent / "survey", people[0], people[1].with_columns(x=pl.Series(x)), ", said, went, x")
+    ask(city, body("tour_mode", "tour_destination"))
+    assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0, capsys.readouterr()
+    missing = people[1].filter(pl.Series(x).is_null())["tour_id"].to_list()
+    for model in MODELS:
+        left = pl.read_parquet(city / f"runs/modes/estimation/{model}/left_out.parquet")
+        assert left["tour_id"].to_list() == missing and set(left["reason"]) == {bundle.BLANK}
 
 
 def test_the_logsum_is_that_of_the_project_with_the_new_values(city):

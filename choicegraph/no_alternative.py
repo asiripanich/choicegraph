@@ -38,6 +38,7 @@ class NoAlternative(DataError):
     what = "have no available alternative"
 
     def __init__(self, model: str, unit: str, ids: np.ndarray, rows: pl.DataFrame):
+        ids = ids[np.sort(np.unique(ids, return_index=True)[1])]  # a logsum has a chooser once for each zone
         self.model, self.unit, self.ids, self.rows = model, unit, ids, rows
         self.explained = False  # the project has added the households and where the rows are
         super().__init__(self.describe())
@@ -57,9 +58,12 @@ class NoAlternative(DataError):
         text = f"{self.model}: {n} choosers {self.what}, e.g. ids {shown}"
         if households:
             text += " (households " + ", ".join(str(households.get(i, "?")) for i in shown) + ")"
+        told = self.rows["id"].n_unique() if len(self.rows) else n
+        if told < n:  # the reasons are looked for among the first of many only
+            text += f"; of {told} of them:"
         text += self.lines()
         if path:
-            text += f"\n  every row and clause: {path}"
+            text += f"\n  {'every row and clause' if told == n else 'their rows'}: {path}"
         if reason:
             text += f"\n  {reason}"
         return text

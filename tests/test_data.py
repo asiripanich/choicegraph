@@ -18,6 +18,19 @@ def test_relations_resolve_through_id_columns_not_row_order():
     assert np.array_equal(ctx.related(tours, "hh", "cars"), ctx2.related(tours, "hh", "cars"))
 
 
+def test_whole_numbers_stay_whole_where_none_asked_for_is_empty():
+    """A coefficient is looked up by them: b[3], not b[3.0]."""
+    ctx = build_context(n_tours=50)
+    tours = ctx.table("tours")
+    one = ctx.related(tours, "person", "hh_id")[0]
+    kind = pl.when(pl.col("hh_id") != one).then(3)
+    ctx = ctx.with_table("households", ctx.table("households").with_columns(kind=kind.cast(pl.Int8)))
+    kinds = ctx.related(tours, "hh", "kind")
+    assert np.isnan(kinds[0]) and set(kinds[~np.isnan(kinds)]) == {3.0}
+    whole = ctx.related(tours.filter(pl.Series(~np.isnan(kinds))), "hh", "kind")
+    assert whole.dtype == np.int64 and set(whole) == {3}
+
+
 def test_positions_are_the_rows_of_the_ids_whatever_their_type():
     ctx = build_context(n_tours=10)
     zones = ctx.table("zones")

@@ -713,12 +713,14 @@ class CompiledModel:
         zone: np.ndarray,
         unit: str | None = None,
         varies: str = "dest",
+        stop: Callable[[DataError], None] | None = None,
     ) -> np.ndarray | None:
         """This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]) from its
         compiled kernel: what bind(...).logsums() gives for those choosers with od.dest set
         to the zone (with varies="orig": od.orig, for a logsum from the zone), to rounding.
         None when the model or the data has no kernel (logsum_plan says which), and the
-        caller computes its utilities with NumPy."""
+        caller computes its utilities with NumPy. stop: called with the error of blank values in
+        place of raising it (`BoundModel._stop_in_logsum`)."""
         from .logsum_plan import NotPlanned, inputs, plan_logsums
 
         kernels = self.__dict__.setdefault("_logsum_kernels", {})
@@ -734,7 +736,8 @@ class CompiledModel:
             refused(self.spec.name, kernels[varies])
             return None
         plan, run = kernels[varies]
-        self._check_pairs(ctx, choosers, row, zone_ids, zone, unit, varies)
+        stop = stop or _raise
+        self._check_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, stop)
         try:
             parts = inputs(plan, self, ctx, choosers, row, zone_ids, zone, unit)
         except NotPlanned as exc:
@@ -752,11 +755,11 @@ class CompiledModel:
         if BLANK_STOPS and not out.sum() < np.inf:  # NaN or +inf (+inf and -inf also sum to NaN)
             blank = np.flatnonzero(~(out < np.inf))
             if blank.size:
-                raise self._blank_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank)
+                stop(self._blank_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank))
         computed(self.spec.name, len(row), kernel=True)
         return out
 
-    def _check_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies) -> None:
+    def _check_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, stop) -> None:
         """Stop when a missing value decides an availability of one of these pairs (see blank_availability). The pairs
         are looked at only when a column that the availability reads has a missing value."""
         key = self.spec.od.get(varies)
@@ -771,7 +774,7 @@ class CompiledModel:
             frame = choosers[row[at]].with_columns(pl.Series(key.name, zone_ids[zone[at]]))
             error = blank_availability(BoundModel(self, ctx, frame, build=False, unit=unit), refs)
             if error is not None:
-                raise error
+                stop(error)
 
     def _blank_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, blank: np.ndarray) -> DataError:
         """The stop for the pairs of a logsum kernel that came out NaN or +inf: NumPy computes utilities for the first
@@ -789,6 +792,10 @@ class CompiledModel:
             f"{self.spec.name}: {blank.size} (chooser, zone) pairs have blank (NaN) or infinite utilities, "
             f"e.g. choosers {np.unique(ids)[:5].tolist()}"
         )
+
+
+def _raise(error: DataError) -> None:
+    raise error
 
 
 def compile_model(
@@ -1152,6 +1159,23 @@ class BoundModel:
         self.stranded_error = self.stranded_error or error
         if isinstance(error, BlankUtilities):
             self.blank = self.blank | np.isin(self.ids, error.ids)
+
+    def _stop_in_logsum(self, error: DataError) -> None:
+        """Raise the error of a sub-model whose logsum this model reads, or go on past the choosers whom a missing
+        value keeps from having it. A bind that keeps no terms works its logsums out in views, which cannot say so."""
+        if not (self.terms and isinstance(error, BlankUtilities)):
+            raise error
+        self._stop(error)
+
+    def _logsums_of(self, sub: CompiledModel, choosers: pl.DataFrame, unit: str | None) -> np.ndarray:
+        """The logsum of a sub-model for each of these rows, computed with NumPy."""
+        bound = sub.bind(
+            self.ctx, choosers, apply_filter=False, unit=unit, skip_stranded=self.terms and self._skip_stranded
+        )
+        if bound.stranded_error is not None:
+            self._stop_in_logsum(bound.stranded_error)
+            self.blank = self.blank | np.isin(self.ids, bound.ids[bound.blank])
+        return bound.logsums()
 
     def _stop_stranded(self, top: np.ndarray, why: Callable[[np.ndarray], NoAlternative]) -> None:
         """Stop when a chooser's largest utility is -inf; compiled.allow_stranded keeps such choosers
@@ -1730,7 +1754,13 @@ class BoundModel:
             if by_kernel and frame.height >= KERNEL_MIN_PAIRS and dest.name in frame.columns:
                 zone_ids, zone = np.unique(frame[dest.name].to_numpy(), return_inverse=True)
                 logsums = sub.kernel_logsums(
-                    self.ctx, frame, np.arange(frame.height), zone_ids, zone.ravel(), unit=unit
+                    self.ctx,
+                    frame,
+                    np.arange(frame.height),
+                    zone_ids,
+                    zone.ravel(),
+                    unit=unit,
+                    stop=self._stop_in_logsum,
                 )
                 if logsums is not None:
                     out[part] = logsums
@@ -1738,9 +1768,8 @@ class BoundModel:
                 by_kernel = False  # the model or the data has none: NumPy for the rest
             computed(sub.spec.name, frame.height, kernel=False)
             for j in range(0, frame.height, LOGSUM_ROWS):
-                out[part.start + j : part.start + min(j + LOGSUM_ROWS, frame.height)] = sub.bind(
-                    self.ctx, frame.slice(j, LOGSUM_ROWS), apply_filter=False, unit=unit
-                ).logsums()
+                rows = slice(part.start + j, part.start + min(j + LOGSUM_ROWS, frame.height))
+                out[rows] = self._logsums_of(sub, frame.slice(j, LOGSUM_ROWS), unit)
         return out
 
     def _table_rows(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
@@ -1759,7 +1788,7 @@ class BoundModel:
         choosers = self.choosers.with_columns(pl.lit(v).alias(col) for col, v in fixed.items())
         if not template:
             computed(sub.spec.name, choosers.height, kernel=False)
-            return sub.bind(self.ctx, choosers, apply_filter=False, unit=self.spec.choosers).logsums()
+            return self._logsums_of(sub, choosers, self.spec.choosers)
         if inputs:  # logsum per alternative attributes
             return self._submodel_logsum_by_inputs(sub, inputs, choosers)
         dest = sub.spec.od.get("dest")
@@ -1795,7 +1824,9 @@ class BoundModel:
         if rows.size < KERNEL_MIN_PAIRS:
             return None
         zone = cols if self.drawn is None else self.drawn[rows, cols]  # rows of the alternatives table
-        return sub.kernel_logsums(self.ctx, choosers, rows, self.every_alt_id, zone, unit=self.spec.choosers)
+        return sub.kernel_logsums(
+            self.ctx, choosers, rows, self.every_alt_id, zone, unit=self.spec.choosers, stop=self._stop_in_logsum
+        )
 
     def _submodel_logsum_by_inputs(self, sub, inputs: dict, choosers: pl.DataFrame) -> np.ndarray:
         """Port addition. The sub-model sees each chooser once per distinct combination of
@@ -1813,7 +1844,14 @@ class BoundModel:
                 # the zone is the sub-model's origin: its kernel with the origin varying
                 zone = self.drawn[rows, cols] if self.drawn is not None else cols
                 logsums = sub.kernel_logsums(
-                    self.ctx, choosers, rows, self.every_alt_id, zone, unit=self.spec.choosers, varies="orig"
+                    self.ctx,
+                    choosers,
+                    rows,
+                    self.every_alt_id,
+                    zone,
+                    unit=self.spec.choosers,
+                    varies="orig",
+                    stop=self._stop_in_logsum,
                 )
                 if logsums is not None:
                     out[rows, cols] = logsums

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 import pytest
 
@@ -9,7 +10,7 @@ from choicegraph import DataError
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
 from choicegraph.data import DataContext
-from choicegraph.no_alternative import NoAlternative, clauses
+from choicegraph.no_alternative import BlankUtilities, NoAlternative, clauses
 from toy_data import build_context
 
 
@@ -199,3 +200,10 @@ def test_chunks_and_loops_keep_the_households_out(tmp_path):
     cg.simulate()
     assert cg._skip.skipped == 2 and cg.view("tours").height == 8
     assert cg.log.choices("after").height == 8
+
+
+def test_reasons_of_the_first_of_many_are_not_said_to_be_of_all():
+    rows = pl.DataFrame({"id": [1, 2], "term": "p.b * chooser.x", "alternative": "", "reads": "tours.x"})
+    said = BlankUtilities("m", "tours", np.array([1, 1, 2, 3, 4]), rows).describe(path="here.parquet")
+    assert "m: 4 choosers have blank utilities (NaN), e.g. ids [1, 2, 3, 4]; of 2 of them:\n" in said
+    assert "empty for 2\n  their rows: here.parquet" in said
