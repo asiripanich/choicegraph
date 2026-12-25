@@ -7,9 +7,9 @@ import yaml
 
 from choicegraph.cli import main as choicegraph
 from choicegraph.core.settings.project_decl import ProjectDecl
-from test_example_mtc_region import ROOT, _load, build
+from region_project import ROOT, build, load
 
-targets = _load("mtc_region_targets", ROOT / "examples" / "mtc_region" / "targets.py")
+targets = load("mtc_region_targets", ROOT / "examples" / "mtc_region" / "targets.py")
 PURPOSES = {ours: theirs for theirs, ours in targets.PURPOSES.items()}
 
 

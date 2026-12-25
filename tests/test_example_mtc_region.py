@@ -1,7 +1,6 @@
 """examples/mtc_region: builds a copy of examples/mtc_small for the whole region from data it is
 given. These tests make the data up; the real download is never part of a test."""
 
-import importlib.util
 import sys
 from pathlib import Path
 
@@ -13,23 +12,9 @@ from choicegraph.core.choices.capacity import Solve
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings import extends
 from choicegraph.core.settings.project_decl import ProjectDecl
+from region_project import ROOT, build, load
 
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def _load(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.path.insert(0, str(path.parent))
-    try:
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(path.parent))
-    return module
-
-
-build = _load("mtc_region_build", ROOT / "examples" / "mtc_region" / "build.py")
-region = _load("mtc_region_sample", ROOT / "benchmarks" / "aequilibrae" / "region.py")
+region = load("mtc_region_sample", ROOT / "benchmarks" / "aequilibrae" / "region.py")
 
 
 def _project(tmp_path: Path, scale: float = 57.5) -> Path:
