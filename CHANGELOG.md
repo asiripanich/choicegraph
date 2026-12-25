@@ -189,14 +189,15 @@ Import a folder again to get the changes below: a project that an earlier versio
 
 ### Windows
 
-- choicegraph runs on Windows, and the tests run there for each change, but for about 20 of some 3,500: they test what only Unix has, such as
-  the owner of a file or a bash script. With the same seed a run chooses the same as on Linux: compared on the MTC starter and
+- choicegraph runs on Windows. For each change the tests run on Linux, Windows and macOS, but on Windows without about 20 of some 4,500, which
+  test what only Unix has, such as the owner of a file or a bash script. With the same seed a run chooses the same as on Linux: compared on the MTC starter and
   ActivitySim's 5,000 households, in one process and in four blocks. The install page says [what differs](docs/install.md#on-windows): a run
   cannot replace one that another program has open, paths of over about 250 characters need long paths turned on, a run holds more memory,
   and with Python 3.11 and 3.12 a larger `--workers` is cut to 60 blocks at once.
 - `list`, `status` and a new run no longer stop their own process, which was how Python on Windows answered whether an earlier run is alive.
 - The memory columns, the `memory:` line, `--memory` and `--workers auto` work on Windows.
-- Ctrl-C stops a run in blocks, several scenarios at once and a run with `--cores` on Windows, with every process they started.
+- Ctrl-C stops a run in blocks, several scenarios at once and a run with `--cores` on Windows, with every process they started. The browser
+  app stops a run there too, also one that another terminal started.
 - Every text file is read and written as UTF-8, whatever the machine's own encoding, and what a run prints is UTF-8 in each of its processes.
 - A project on another drive than its parent, or than the current folder, works. run.json and the messages about a file of a project (a spec,
   a coefficients file) write its path with `/`; the folder of a run is printed as Windows writes it, `myregion\runs\base`.
@@ -272,6 +273,7 @@ Import a folder again to get the changes below: a project that an earlier versio
 
 ### Fixed
 
+- Ctrl-C is no longer lost in a run after a step used AequilibraE: a library that comes with it answers Ctrl-C in its own way.
 - Where two models read one coefficients CSV, a scenario's changed rows could be overridden without a word by the project's
   rows under the other model, and a child's by its parent's. The nearest now wins.
 - Changed rows inherited from a parent also count when the child does not list their model, which was an error.
