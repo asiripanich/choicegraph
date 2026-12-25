@@ -176,12 +176,12 @@ def test_workers_above_the_cores_are_cut_to_them_and_said(tmp_path, monkeypatch,
     project = shadow_with_tours(tmp_path / "project", "ctramp")
     asked = fake_blocks(monkeypatch)
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 3_000)
-    assert main(["run", str(project), "--cores", "2", "--workers", "8", "--no-compile", "-q"]) == 0
+    assert main(["run", str(project), "--cores", "2", "--workers", "8", "--memory", "16", "--no-compile", "-q"]) == 0
     said = capsys.readouterr().out
     assert asked == [(2, 2)] and "--workers 8: the run has 2 cores (--cores), so 2 at once" in said
-    assert main(["run", str(project), "--cores", "2", "--workers", "auto", "--no-compile", "-q"]) == 0
+    assert main(["run", str(project), "--cores", "2", "--workers", "auto", "--memory", "16", "--no-compile", "-q"]) == 0
     assert asked[1][1] == 2  # auto picks as many as the cores
-    assert main(["run", str(project), "--cores", "2", "--workers", "2", "--no-compile", "-q"]) == 0
+    assert main(["run", str(project), "--cores", "2", "--workers", "2", "--memory", "16", "--no-compile", "-q"]) == 0
     assert asked[2] == (2, 2) and "so 2 at once" not in capsys.readouterr().out
 
 
