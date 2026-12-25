@@ -35,7 +35,7 @@ tiers.
 ```
 
 The browser test fails when the page has an error of its own or asks anything of another machine. It does not check how the page
-looks, nor how it works on a phone. WebKit is the engine of Safari, not Safari itself. A calibration is started from the
+looks, nor how it works on a phone. WebKit is the engine of Safari, not Safari itself. It does not run on Windows yet. A calibration is started from the
 command line only, so no browser is part of its tests. The survey of the estimation test and the estimates it is held to are
 in `tests/data/asim_estimation/`.
 
@@ -45,7 +45,7 @@ in `tests/data/asim_estimation/`.
 <summary>CI</summary>
 
 GitHub Actions runs on GitHub's own `ubuntu-latest` runners: lint and the tests on Python 3.11 for every pull request, and the tests on 3.11, 3.12, 3.13 and 3.14 on `main`.
-The browser app has a job of its own for each system (`browser.yml`).
+The browser app has jobs of its own (`browser.yml`).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
 Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
 `scripts/container_checks.sh` runs the same lint and test jobs on your own machine.
