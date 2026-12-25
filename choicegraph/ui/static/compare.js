@@ -73,7 +73,7 @@ export function CompareScreen({ hash, signature }) {
   const failed = error && (error.key === key || error.key === null) ? error.text : null;
   const view = answer && answer.view;
   const columns = view ? withSlots(view.columns, state.places) : [];
-  const taken = new Set(columns.map((c) => c.slot));
+  const taken = new Set(columns.filter((c) => c.name !== c.run && state.places.includes(c.run)).map((c) => c.slot));  // by a study's scenarios
   const toggle = (name) => go(state.places.includes(name) ? { places: take(state.places, name) } : { places: put(state.places, name, taken) });
   const rebase = (name) => {  // the base goes where the new one was picked, so that the two change places
     const places = take(state.places, name);
@@ -90,15 +90,15 @@ export function CompareScreen({ hash, signature }) {
     </aside>
     <main class="main" aria-busy=${wait}>
       <${Title} state=${state} view=${fresh ? view : null} columns=${columns} here=${here} some=${some} askSave=${() => setSaving(true)} />
-      ${fresh ? Object.entries(view.warned).map(([name, why]) => html`<div class="cwarned" role="note"><span><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${ticked(sentence(why, [...known]))}</span>
-        ${name === state.base ? null : html`<button class="btn" onClick=${() => go({ places: take(state.places, name) })}>Leave it out</button>`}</div>`) : null}
+      ${fresh && Object.keys(view.warned).length ? html`<div class="cwarned" role="note">${Object.entries(view.warned).map(([name, why]) => html`<p key=${name}><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${ticked(sentence(why, [...known]))}
+        ${name === state.base ? null : html` <button class="link" onClick=${() => go({ places: take(state.places, name) })} aria-label=${`Leave ${name} out`}>Leave it out</button>`}</p>`)}</div>` : null}
       ${view ? html`<${Who} run=${state.base} levels=${view.levels} filters=${state.filters} segments=${view.segments} fresh=${fresh}
         setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} />` : null}
       ${!ready ? html`<section class="ccard cstate"><h2>${state.base} is gone</h2><p class="mut">There is no saved run of this name any more. Pick another base on the left.</p></section>` : null}
       ${failed ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed, [...known])}</p>
         <div class="row-gap">${some ? html`<button class="btn" onClick=${() => go({ filters: {} })}>Clear filters</button>` : null}<button class="btn" onClick=${() => { setError(null); setAgain((n) => n + 1); }}>Try again</button></div></section>` : null}
       ${wait ? html`<${Waiting} first=${!view} />` : null}
-      ${view && !failed && ready ? html`<div class=${fresh ? "cresult" : "cresult old"} inert=${!fresh}>
+      ${view && !failed && ready ? html`<div class=${fresh ? "cresult" : "cresult cdim"} inert=${!fresh}>
         <${Results} view=${view} columns=${columns} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} />
         ${columns.length ? html`<${Beside} key=${state.base} base=${state.base} columns=${columns} anyway=${state.anyway} filtered=${some} />` : null}</div>` : null}
     </main>
@@ -134,7 +134,7 @@ function Title({ state, view, columns, here, some, askSave }) {
   };
   const unnamed = view && some && !view.segment;
   return html`<header class="ctitle">
-    <div><h1>${names.length === 0 ? "Nothing" : names.length < 3 ? names.join(" and ") : `${names.length} runs`} <span>beside</span> ${state.base}${view && view.segment ? html` <span>for</span> ${view.segment}` : null}</h1>
+    <div><h1>${!names.length ? html`${state.base} <span>on its own</span>` : html`${names.length < 3 ? names.join(" and ") : `${names.length} runs`} <span>beside</span> ${state.base}`}${view && view.segment ? html` <span>for</span> ${view.segment}` : null}</h1>
       ${unnamed ? html`<p class="sm cwarn">These filters have no name yet. <button class="link" onClick=${askSave}>Save these filters as a segment</button> to use them on the command line.</p>`
         : view && view.command ? html`<p class="mut sm ccommand"><span>The same numbers on the command line: <span class="mono">${view.command}</span></span>
           <button class="link sm" onClick=${copy}>${copied ? "Copied" : "Copy"}</button></p>` : null}
@@ -175,7 +175,7 @@ function Decisions({ panels, columns, current, open, faded }) {
     if (last && last.title === title) last.items.push([p, i]); else stages.push({ title, items: [[p, i]] });
   });
   const any = columns.length > 0 && panels.some((p) => largest(p, columns));
-  return html`<nav class=${`cdecisions${faded ? " old" : ""}`} aria-label="Decisions">
+  return html`<nav class=${`cdecisions${faded ? " cdim" : ""}`} aria-label="Decisions">
     <h2>Decisions</h2>
     <p class="mut csmall">${!columns.length ? "In run order. A click opens one." : any ? "In run order, each with its largest clear change." : "In run order. No change is clear yet."}</p>
     ${stages.map((s) => html`<div class="stage">${s.title}</div>${s.items.map(([p, i]) => {

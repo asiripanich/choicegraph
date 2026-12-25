@@ -138,7 +138,7 @@ function nameWidth(panel, rows, open) {
 function Name({ panel, item, open }) {
   const raw = item.row.key.map(String).join(", ");
   const name = rowName(panel, item.row);
-  return html`<span class=${`cname${item.nest ? " nest" : item.under ? " under" : ""}`} role="rowheader" title=${raw && raw !== name ? raw : null}>${name}${open && raw && raw !== name && panel.kind !== "bins" ? html`<br /><span class="mono craw">${soft(raw)}</span>` : null}</span>`;
+  return html`<span class=${`cname${item.nest ? " cnest" : item.under ? " cunder" : ""}`} role="rowheader" title=${raw && raw !== name ? raw : null}>${name}${open && raw && raw !== name && panel.kind !== "bins" ? html`<br /><span class="mono craw">${soft(raw)}</span>` : null}</span>`;
 }
 
 // ---------------------------------------------------------------------- changes: a dot for each run, with its range, on a zero line
@@ -189,7 +189,7 @@ function Dot({ d, slot, at, top }) {
 // a change as a cell of numbers: bold when it is clear
 function Change({ d, column }) {
   const w = words(d, column);
-  return html`<span class=${`cchange${d && d.clear ? " clear" : ""}`}><span>${w.text}</span><br /><span class="crange">${w.range}</span>${d && d.by ? html`<br /><span class="crange">by <span class="mono">${soft(d.by)}</span></span>` : null}</span>`;
+  return html`<span class=${`cchange${d && d.clear ? " clear" : ""}`}><span>${w.text}</span>${d && d.lo === null && d.x !== null ? null : html`<br /><span class="crange">${w.range}</span>`}${d && d.by ? html`<br /><span class="crange">by <span class="mono">${soft(d.by)}</span></span>` : null}</span>`;
 }
 
 // ---------------------------------------------------------------------- values: a bar for the base and one for each run
@@ -199,7 +199,7 @@ function Values({ panel, rows, columns, base }) {
   const top = Math.max(...rows.flatMap(({ row }) => sides.map((s) => number(row, s.name))), 1e-9);
   return html`<div class="cvalues" style=${{ gridTemplateColumns: `${nameWidth(panel, rows)} minmax(0, 1fr)` }} role="table" aria-label=${`${panel.name}: values`}>
     ${rows.map((item) => html`<div class="crow" role="row" key=${item.row.key.join("|") + (item.nest ? "n" : "")}><${Name} panel=${panel} item=${item} />
-      <span class="cbars" role="cell">${sides.map((s) => html`<span class="cbar">
+      <span class="cbarset" role="cell">${sides.map((s) => html`<span class="cbar">
         <i style=${{ width: `${Math.max(0, 82 * number(item.row, s.name) / top)}%`, background: colorOf(s.slot) }}></i>${s.slot >= 4 ? html`<${Mark} slot=${s.slot} size=${9} />` : null}
         <span class="sr-only">${s.name || base} </span><span class="cnum">${shown(item.row.values[s.name], panel.value)}</span></span>`)}</span></div>`)}
   </div>`;
@@ -209,7 +209,7 @@ function Values({ panel, rows, columns, base }) {
 function Numbers({ panel, rows, columns, base }) {
   return html`<div class="ctable"><table>
     <thead><tr><th scope="col" class="mono">${head(panel)}</th><th scope="col" class="mono">${soft(base)}</th>${columns.map((c) => html`<th scope="col" class="mono"><${Mark} slot=${c.slot} /> ${soft(c.name)}</th>`)}</tr></thead>
-    <tbody>${rows.map((item) => html`<tr key=${item.row.key.join("|") + (item.nest ? "n" : "")}><th scope="row" class=${item.nest ? "nest" : item.under ? "under" : ""}>${rowName(panel, item.row)}</th>
+    <tbody>${rows.map((item) => html`<tr key=${item.row.key.join("|") + (item.nest ? "n" : "")}><th scope="row" class=${item.nest ? "cnest" : item.under ? "cunder" : ""}>${rowName(panel, item.row)}</th>
       <td>${shown(item.row.values[""], panel.value)}</td>${columns.map((c) => html`<td><${Change} d=${delta(panel, item.row, c.name)} column=${c} /></td>`)}</tr>`)}</tbody></table></div>`;
 }
 
