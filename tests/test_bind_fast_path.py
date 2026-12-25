@@ -315,6 +315,25 @@ def test_numbers_are_coded_in_the_order_of_the_numbers():
     assert labels.tolist() == ["-1", "2", "10"] and codes.tolist() == [2, 1, 2, 0]
 
 
+def test_a_whole_number_has_the_same_label_as_a_float():
+    """NumPy reads a column of codes with an empty cell as floats."""
+    labels, codes = factorise(np.array([10.0, 2.0, np.nan, -1.0, 0.0, -0.0, 2.5, np.nan]))
+    assert labels.tolist() == ["-1", "0", "2", "2.5", "10", "nan"]
+    assert codes.tolist() == [4, 2, 5, 0, 1, 1, 3, 5]
+    assert factorise(np.array([0.1, 3.0], dtype=np.float32))[0].tolist() == ["0.1", "3"]
+
+
+def test_a_segment_has_one_label_whether_or_not_a_chooser_beside_it_has_none():
+    raw = {"model": "place", "unit": "persons", "alternatives": ["zone"], "alternatives_from": "zones"}
+    raw |= {"utilities": ["dest.jobs"], "shadow_pricing": {"segment": "chooser.seg", "supply": "dest.jobs"}}
+    model = compile_model(parse_spec(raw), {})
+    persons = pl.DataFrame({"person_id": [1, 2, 3, 4], "seg": [1, 2, None, 1]})
+    zones = pl.DataFrame({"zone_id": [1, 2], "jobs": [1.0, 2.0]})
+    ctx = DataContext({"persons": persons, "zones": zones}, {"persons": "person_id", "zones": "zone_id"})
+    chunks = [model.bind(ctx, persons[rows]).shadow_segments().tolist() for rows in (slice(0, 2), slice(2, 4))]
+    assert chunks == [["1", "2"], ["nan", "1"]]
+
+
 @pytest.mark.parametrize("text", [False, True])
 def test_each_chooser_gets_the_prices_of_their_segment(ctx, text):
     seg = np.random.default_rng(3).integers(0, 12, 1500)
