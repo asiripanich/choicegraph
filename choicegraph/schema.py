@@ -1,4 +1,4 @@
-"""JSON Schemas for choicegraph's YAML files, and the check that lint runs with them.
+"""JSON Schemas for choicegraph's YAML files, and the checks of a file that lint and the loaders run with them.
 
 Seven kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
 ``summaries.yaml``, ``constants.yaml``,
@@ -7,22 +7,29 @@ a model spec (any YAML a step names with ``model:`` or ``spec:``) and an extensi
 type; ``choicegraph schema PROJECT`` writes the schemas and points VS Code at them.
 
 The schemas name every key the loaders read, so a key they don't know (a typo such as
-``nestz:``) is a lint problem with its file and line. Values that need more than a
+``nestz:``) is a lint problem with its file and line (:func:`check`). A value of the wrong
+type stops the load of its file too (:func:`expect`). Values that need more than a
 shape (expressions, alternatives, file names) are still checked by the loaders.
 
-:func:`check` runs a small checker that knows the parts of JSON Schema used here
+Both run a small checker that knows the parts of JSON Schema used here
 (type, properties, additionalProperties, required, enum, items, anyOf, if/then/else,
 minimum, $ref to $defs), so choicegraph needs no schema library.
 """
 
 from __future__ import annotations
 
+import functools
 import json
 from pathlib import Path
+from typing import NamedTuple
 
 from ._near import near
-from ._yaml import SOLVE_KEYS, read_yaml, split_step
-from .spec import LEG_KEYS, SpecError
+from ._yaml import SOLVE_KEYS, STEP_KEYS, parsed, split_step
+from .errors import SpecError
+from .shadow import BALANCES
+from .spec import LEG_KEYS, SAMPLE_METHODS, SEQUENCE_KEYS
+from .spec_tree import ALT_LEGS
+from .yaml_lines import hold, located
 
 NO_FORM = "is not one of the forms this key takes"
 DRAFT = "http://json-schema.org/draft-07/schema#"
@@ -38,8 +45,11 @@ EXPR = {"type": ["string", "number", "boolean"], "description": "an expression"}
 EXPRS = {"type": "object", "additionalProperties": EXPR}
 ANY_MAP = {"type": "object"}
 AS = {
-    "type": ["string", "object", "null"],
-    "description": "the column the choice is written to, or {alternative: column} for yes/no flags",
+    "type": ["string", "object"],
+    "additionalProperties": {"type": ["string", "integer"]},
+    "minProperties": 1,
+    "maxProperties": 1,
+    "description": "the column the choice is written to, or {column: alternative} for a yes/no flag",
 }
 CHUNK_MB = {
     "type": ["number", "null"],
@@ -135,6 +145,15 @@ _INPUT = obj(
         "args": described(ANY_MAP, "keyword arguments for the function; {option} is filled in"),
     },
 )
+_STEP_CHANGE = {
+    "type": ["object", "null"],
+    "properties": {
+        **dict.fromkeys(
+            ("python", "model", "spec", "kind", "link", "then", "description"), {"type": ["string", "null"]}
+        ),
+        **dict.fromkeys(("reads", "writes", "skims"), {**NAMES, "anyOf": [*NAMES["anyOf"], {"type": "null"}]}),
+    },
+}
 PROJECT = obj(
     {
         "name": STR,
@@ -155,10 +174,7 @@ PROJECT = obj(
         ),
         "options": described(ANY_MAP, "values the project's own code reads, and {name} in inputs:"),
         "steps": described(
-            {
-                "type": "object",
-                "additionalProperties": {"anyOf": [ANY_MAP, {"type": "null"}]},
-            },
+            {"type": "object", "additionalProperties": _STEP_CHANGE},
             "changes to single steps of the packages, by the step's name (<package>.<step> where two packages have it): merged into the step key by key "
             "(null deletes a key), null takes the step out, after:, before: or first_in: moves it, and a name that "
             "is no step adds one (use:, python: or model:, and a place), so a project changes its steps without "
@@ -265,7 +281,7 @@ CHECK = obj(
 
 ENTITY = obj(
     {
-        "key": described({"type": ["string", "array"]}, "the key column"),
+        "key": described(STR, "the key column"),
         "attrs": ATTRS,
         "checks": described({"type": "array", "items": CHECK}, "formulas that every loaded row should meet"),
         "derived": EXPRS,
@@ -295,16 +311,21 @@ STAGE = described(
 _STEP_COMMON = {
     "stage": STAGE,
     "description": STR,
-    "as": AS,
-    "link": STR,
-    "then": STR,
     "with": described(ANY_MAP, "the kind's options"),
-    "choosers": STR,
     "reads": NAMES,
     "writes": NAMES,
 }
 MODEL_STEP = obj(
-    {"model": described(STR, "the spec file"), "kind": STR, "chunk_mb": CHUNK_MB, **_STEP_COMMON}, ("model",)
+    {
+        "model": described(STR, "the spec file"),
+        "kind": STR,
+        "chunk_mb": CHUNK_MB,
+        "as": AS,
+        "link": STR,
+        "then": STR,
+        **_STEP_COMMON,
+    },
+    ("model",),
 )
 PYTHON_STEP = obj(
     {"python": described(STR, "module.function in the package folder"), "skims": NAMES, **_STEP_COMMON},
@@ -335,7 +356,7 @@ OD_STEP = obj(
                 "origin": STR,
                 "destination": STR,
                 "period": {"anyOf": [STR, obj({"outbound": STR, "return": STR}, ("outbound", "return"))]},
-                "classes": STR,
+                "classes": {"type": ["string", "object"]},
                 "description": STR,
             },
             ("from", "origin", "destination", "classes"),
@@ -357,11 +378,7 @@ STEP_SETTINGS = {
     "use": described(STR, "the extension's model or step this is, where its name is another: <extension>.<name>"),
     "python": PYTHON_STEP["properties"]["python"],
     "od_matrices": described(
-        {
-            **_OD,
-            "properties": {**_OD["properties"], "classes": {"type": ["string", "object"]}},
-            "required": ["from", "origin", "destination"],
-        },
+        {**_OD, "required": ["from", "origin", "destination"]},
         "trips summed into matrices; the classes are the file's own classes: unless it names others",
     ),
     "kind": described(STR, "the kind of model that runs the spec: <extension>.<kind>"),
@@ -409,6 +426,7 @@ _UTILITY = {
     "minItems": 1,
     "description": "a list with one term per item",
 }
+_BALANCE = {"enum": list(BALANCES)}
 CHOICE_SPEC = obj(
     {
         "model": described(STR, "the model's name"),
@@ -440,7 +458,7 @@ CHOICE_SPEC = obj(
         },
         "skim_sets": {
             "type": "object",
-            "additionalProperties": {"anyOf": [STR, obj({"od": STR, "do": STR, "od_back": STR, "do_out": STR})]},
+            "additionalProperties": {"anyOf": [STR, obj(dict.fromkeys(ALT_LEGS, STR))]},
             "description": "the skim prefix od[alt], do[alt], od_back[alt] and do_out[alt] read, by alternative or for x in set",
         },
         "utilities": {
@@ -471,28 +489,18 @@ CHOICE_SPEC = obj(
         ),
         "logsum_inputs": {"type": "object", "additionalProperties": {"type": ["object", "null"]}},
         "logsums": {"type": "object", "additionalProperties": STR},
-        "sequence": obj(
-            {
-                "rounds": {},
-                "timetable": {},
-                "previous_by": {},
-                "carry": {},
-                "keep": {},
-                "inside": {},
-            },
-            ("rounds",),
-        ),
+        "sequence": obj({k: {} for k in SEQUENCE_KEYS}, ("rounds",)),
         "sample": obj(
             {
                 "size": INT,
                 "spec": STR,
                 "cap_at_available": BOOL,
                 "correction": BOOL,
-                "method": {"enum": ["replacement", "poisson"]},
+                "method": {"enum": list(SAMPLE_METHODS)},
             },
             ("size", "spec"),
         ),
-        "shadow_pricing": obj({"supply": STR, "segment": STR, "balance": {"enum": ["match", "ceiling"]}}, ("supply",)),
+        "shadow_pricing": obj({"supply": STR, "segment": STR, "balance": _BALANCE}, ("supply",)),
         "prepare": obj({"derived": EXPRS, "python": NAMES, "adds": NAMES}),
         "probabilities": obj(
             {"table": STR, "match": NAMES, "between": {"type": "object", "additionalProperties": {"type": "array"}}},
@@ -511,7 +519,7 @@ ENTITY_SPEC = obj(
         "utility": _UTILITY,
         "available": EXPR,
         "shadow_pricing": obj(
-            {"supply": STR, "demand": STR, "balance": {"enum": ["match", "ceiling"]}},
+            {"supply": STR, "demand": STR, "balance": _BALANCE},
             ("supply",),
         ),
         "coefficients": STR,
@@ -550,7 +558,7 @@ def _with_step(body: dict) -> dict:
 def _model_body(extensions: bool | str = True) -> dict:
     """The schema of a model's file: a core spec, or an extension's own `type: <ext>.<type>`, with the step's settings
     (extensions: every installed one, False for none, or the one type that is named)."""
-    from .core.extensions import spec_types
+    from .core.packages.extensions import spec_types
 
     body = _with_step(_PLAIN_MODEL)
     if extensions:
@@ -605,7 +613,7 @@ SUMMARY = obj(
 )
 SUMMARIES = obj({"summaries": {"type": "object", "additionalProperties": SUMMARY}})
 
-# constants.yaml: a name is a number, or a table of numbers keyed by code (core.constants)
+# constants.yaml: a name is a number, or a table of numbers keyed by code (core.tables.constants)
 CONSTANTS = {
     "type": "object",
     "description": "named constants, read in specs and formulas as c.name: a number, or a table of numbers by code",
@@ -616,7 +624,6 @@ _BODIES = {
     "project": PROJECT,
     "package": PACKAGE,
     "entities": ENTITIES_FILE,
-    "model": _PLAIN_MODEL,
     "extension_models": EXTENSION_MODELS,
     "summaries": SUMMARIES,
     "constants": CONSTANTS,
@@ -656,10 +663,13 @@ def _is(value, t: str) -> bool:
     return isinstance(value, _TYPES[t])
 
 
+_A = {"object": "a mapping", "array": "a list", "integer": "an integer", "null": "empty"}  # a type in a message
+
+
 def _kind_of(value) -> str:
     for t in ("null", "boolean", "integer", "number", "string", "array", "object"):
         if _is(value, t):
-            return {"object": "a mapping", "array": "a list", "null": "empty"}.get(t, f"a {t}")
+            return _A.get(t, f"a {t}")
     return type(value).__name__
 
 
@@ -670,8 +680,20 @@ def _path(path: tuple) -> str:
     return out
 
 
-def _problems(value, s: dict, path: tuple) -> list[tuple[tuple, str]]:
-    """(path, problem) for each way value breaks schema s."""
+class Slip(NamedTuple):
+    """One way a value breaks its schema."""
+
+    path: tuple
+    says: str
+    shape: bool = False  # it is of another type than its key takes, or has no key that it needs
+    empty: bool = False  # it is a block with nothing in it (options: with every line below it commented out)
+
+    def __str__(self) -> str:
+        return f"{_path(self.path)}: {self.says}" if self.path else self.says
+
+
+def _problems(value, s: dict, path: tuple) -> list[Slip]:
+    """Each way value breaks schema s."""
     if "if" in s:
         branch = s["then"] if not _problems(value, s["if"], path) else s.get("else", {})
         return _problems(value, branch, path)
@@ -683,34 +705,37 @@ def _problems(value, s: dict, path: tuple) -> list[tuple[tuple, str]]:
         fits = [t for b, t in zip(s["anyOf"], tries, strict=True) if _fits(value, b)]
         if len(fits) == 1:
             return fits[0]
-        return [(path, s.get("description") or f"{_kind_of(value)} {NO_FORM}")]
-    out: list[tuple[tuple, str]] = []
+        got = "" if fits else f", got {_kind_of(value)}"
+        says = f"{s['description']}{got}" if "description" in s else f"{_kind_of(value)} {NO_FORM}"
+        return [Slip(path, says, not fits, any(_left_empty(value, b) for b in s["anyOf"]))]
+    out: list[Slip] = []
     if "const" in s and value != s["const"]:
-        return [(path, f"must be {s['const']!r}")]
+        return [Slip(path, f"must be {s['const']!r}")]
     if "enum" in s and not any(value == e and type(value) is type(e) for e in s["enum"]):
-        return [(path, f"{value!r} is not one of {[e for e in s['enum']]}")]
+        wrong = not any(type(value) is type(e) for e in s["enum"])
+        return [Slip(path, f"{value!r} is not one of {list(s['enum'])}", wrong)]
     types = s.get("type")
     if types is not None:
         types = [types] if isinstance(types, str) else types
         if not any(_is(value, t) for t in types):
-            names = " or ".join({"object": "a mapping", "array": "a list"}.get(t, f"a {t}") for t in types)
+            names = " or ".join(_A.get(t, f"a {t}") for t in types)
             hint = f": {s['description']}" if "description" in s else ""
-            return [(path, f"expected {names}, got {_kind_of(value)}{hint}")]
+            return [Slip(path, f"expected {names}, got {_kind_of(value)}{hint}", True, _left_empty(value, s))]
     if _is(value, "number"):
         if "minimum" in s and value < s["minimum"]:
-            out.append((path, f"must be {s['minimum']} or more"))
+            out.append(Slip(path, f"must be {s['minimum']} or more"))
         if "exclusiveMinimum" in s and value <= s["exclusiveMinimum"]:
-            out.append((path, f"must be above {s['exclusiveMinimum']}"))
+            out.append(Slip(path, f"must be above {s['exclusiveMinimum']}"))
     if isinstance(value, str) and "pattern" in s:
         import re
 
         if not re.match(s["pattern"], value):
-            out.append((path, s.get("description") or f"{value!r} is not in the expected form"))
+            out.append(Slip(path, s.get("description") or f"{value!r} is not in the expected form"))
     if isinstance(value, dict):
         props = s.get("properties") or {}
         for k in s.get("required") or []:
             if k not in value:
-                out.append((path, f"needs {k}:"))
+                out.append(Slip(path, f"needs {k}:", True))
         extra = s.get("additionalProperties", True)
         for k, v in value.items():
             k = str(k)
@@ -718,15 +743,20 @@ def _problems(value, s: dict, path: tuple) -> list[tuple[tuple, str]]:
                 out += _problems(v, props[k], (*path, k))
             elif extra is False:
                 allowed = f"; {_path(path) or 'the file'} takes {', '.join(sorted(props))}"
-                out.append(((*path, k), f"unknown key {k!r}{near(k, props, allowed)}"))
+                out.append(Slip((*path, k), f"unknown key {k!r}{near(k, props, allowed)}"))
             elif isinstance(extra, dict):
                 out += _problems(v, extra, (*path, k))
     if isinstance(value, list) and len(value) < s.get("minItems", 0):
-        out.append((path, f"needs at least {s['minItems']} item{'s' if s['minItems'] > 1 else ''}"))
+        out.append(Slip(path, f"needs at least {s['minItems']} item{'s' if s['minItems'] > 1 else ''}"))
     if isinstance(value, list) and isinstance(s.get("items"), dict):
         for i, v in enumerate(value):
             out += _problems(v, s["items"], (*path, i))
     return out
+
+
+def _left_empty(value, s: dict) -> bool:
+    """Whether value is a block with nothing in it, where s takes a mapping or a list."""
+    return value is None and s.get("type") in ("object", "array") and "required" not in s
 
 
 def _fits(value, s: dict) -> bool:
@@ -737,33 +767,50 @@ def _fits(value, s: dict) -> bool:
     return t is not None and any(_is(value, x) for x in ([t] if isinstance(t, str) else t))
 
 
-def problems(data, kind: str) -> list[str]:
-    """How data, a parsed YAML file of this kind, breaks its schema: one line each,
-    starting with the key's dotted path."""
+def _slips(data, kind: str) -> list[Slip]:
     data = {} if data is None else data
-    body = _BODIES[kind]
     if kind == "model" and isinstance(data, dict) and data and not set(split_step(data)[1]) - {"classes"}:
         body = STEP_FILE
     elif kind == "model":  # only the extension the spec's type names is loaded
         own = data.get("type") if isinstance(data, dict) else None
         body = _model_body(own if isinstance(own, str) and "." in own else False)
-    return [f"{_path(p)}: {msg}" if p else msg for p, msg in _problems(data, body, ())]
+    else:
+        body = _BODIES[kind]
+    return _problems(data, body, ())
+
+
+def problems(data, kind: str) -> list[str]:
+    """How data, a parsed YAML file of this kind, breaks its schema: one line each,
+    starting with the key's dotted path."""
+    return [str(s) for s in _slips(data, kind)]
+
+
+@functools.lru_cache(maxsize=512)
+def _of_file(path: Path, text: str, kind: str) -> list[Slip]:
+    """How a file with this text breaks its schema, worked out once: what reads the file asks first, then lint."""
+    if kind == "step":  # a file with something else than a spec below the step's settings (write_tables' tables)
+        return [s for s in _of_file(path, text, "model") if s.path and s.path[0] in STEP_KEYS]
+    return _slips(parsed(path, text), kind)
+
+
+def expect(path: Path, text: str, kind: str) -> None:
+    """The file is about to be read as one of this kind: a value of another type than its key takes, or a mapping
+    without a key it needs, is a SpecError with its file and line. The reader's own error goes first (`yaml_lines.hold`),
+    so a reader may take the shape of what it reads for granted. A block left empty is an error only to a reader that
+    does not take it as not written."""
+    for s in _of_file(path, text, kind):
+        if s.shape:
+            hold(located(SpecError(str(s)), [path]), sure=not s.empty)
 
 
 def check(path: str | Path, kind: str) -> list[str]:
     """The schema problems of one file, each starting with file:line."""
-    from .yaml_lines import located
-
     path = Path(path)
     try:
-        data = read_yaml(path)
+        found = _of_file(path, path.read_text(), kind)
     except SpecError as exc:  # not valid YAML
         return [str(exc)]
-    if kind == "step":  # a file with something else than a spec below the step's settings (write_tables' tables)
-        data, kind = split_step(data)[0] if isinstance(data, dict) else {}, "model"
-        if not data:
-            return []
-    return [str(located(SpecError(p), [path])) for p in problems(data, kind)]
+    return [str(located(SpecError(str(s)), [path])) for s in found]
 
 
 # ---------------------------------------------------------------- writing for editors

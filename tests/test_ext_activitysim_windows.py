@@ -22,8 +22,9 @@ def ctx(persons, tours, **more):
             for n in ("households", "persons", "tours", *extra)
         }
     )
-    project = SimpleNamespace(declarations=decl, view=lambda entity, derived, columns: tables[entity])
-    return SimpleNamespace(table=tables.__getitem__, project=project, contract=None)
+    return SimpleNamespace(
+        table=lambda name, columns=None: tables[name], declarations=decl, key=lambda name: decl.entities[name].key
+    )
 
 
 def test_longest_hours_both_members_are_free():

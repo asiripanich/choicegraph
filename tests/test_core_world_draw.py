@@ -3,6 +3,7 @@
 import numpy as np
 
 import choicegraph
+from projects import write_project
 
 DATA = """
 import polars as pl
@@ -14,13 +15,8 @@ def build(world, keys=(1, 2, 3, 4), **_):
 
 
 def make(tmp_path, seed):
-    pkg = tmp_path / "packages" / "base"
-    pkg.mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(f"run: [base]\nseed: {seed}\ndata: data.py:build\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text("entities:\n  persons: {key: person_id, attrs: [luck]}\n")
-    (pkg / "package.yaml").write_text("package: base\nsteps: []\n")
-    return tmp_path
+    entities = "entities:\n  persons: {key: person_id, attrs: [luck]}\n"
+    return write_project(tmp_path, DATA, entities, project=f"seed: {seed}\n")
 
 
 def luck(project):

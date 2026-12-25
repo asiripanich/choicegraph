@@ -17,8 +17,7 @@ import time
 
 import numpy as np
 
-from choicegraph import SkimStore
-from choicegraph import data as cgdata
+from choicegraph import SkimStore, data as cgdata
 from choicegraph.data import PeriodGroups
 
 cli = argparse.ArgumentParser()

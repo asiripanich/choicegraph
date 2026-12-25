@@ -38,7 +38,7 @@ packages = ["cg_av"]
 `kind: av.target_share` finds the installed extension `av`, imports `cg_av`, and takes `target_share` from its
 `KINDS`. `use: aequilibrae.assign` takes `assign` from `STEPS` the same way. choicegraph's own extensions
 (`activitysim`, `aequilibrae`) need no entry point: they are found in choicegraph's `extensions` folder.
-The search is `core/extensions.find_kind` and `find_step`: entry points first, then the built-ins.
+The search is `core.packages.extensions.find_kind` and `find_step`: entry points first, then the built-ins.
 A name that nothing registers is an error that lists what is installed.
 
 A project does not name the extension in `run:` to use a kind or a step of it. A package that an
@@ -51,24 +51,24 @@ A kind runs a model step whose spec and coefficients the project owns. It is a `
 
 | field | is |
 |---|---|
-| `run(step, model, compiled)` | runs the step and returns the `ChoiceResult` to log, or `None` for a kind that only writes columns |
+| `run(step, model, compiled)` | runs the step and returns the `ChoiceResult` to log, or `None` for a kind that only writes columns; `step.options` is the settings `options` returned |
+| `options(model, given, decl)` | the step's settings, checked and with the defaults filled in, from `given`: what the step has under `with:` and, when the step finds shadow prices, `shadow_pricing`, the block's `method:` and its settings. `decl` is what the project declares (`decl.entities`, `decl.link("tours", "person")`). It raises `SpecError` for a setting the kind cannot take. A kind without `options` takes no settings |
 | `writes(model, options)` | what the kind writes besides its choice, as a python step lists it under `writes:` (`["trips", "tours.stops"]`: new rows of trips, and one column of tours); lint checks the names, and the graph shows them |
-| `reads(model, options)` | the same, for what the kind reads that the spec does not name |
+| `reads(model, options)` | the same, for what the kind reads that the spec does not name; lint reports a column here that a setting names and no table has |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` when the kind makes one plain choice for each chooser, so `cg.model` can compute utilities for it alone |
 | `meets(model, options)` | required: the reason households meet inside the step (`"a target share of all households"`), or `None`; `meets=never` (from the same module) for a kind where they never do. A run in blocks runs such a step in the shared phase, on every household together, and everything before it |
+| `summed` | `True` when `run` adds up what the households meet over with `step.team` (a sum, a count for each zone), so that with `--workers N` the shared phase runs on N processes, each with a share of the households. Without it that phase stays one process |
 | `call_inputs(call, shadow)` | extra arguments `cg.model` binds the model with, for a kind that adds terms of its own, such as shadow prices |
 
-`writes`, `reads` and `meets` get the step's `with:` settings; `meets` also gets `shadow_pricing`, the block's `method:` and
-its settings, when the step finds shadow prices.
+`writes`, `reads` and `meets` get the settings that `options` returned, as `run` does: only `options` checks them or
+knows a default.
 A hook that raises, or returns the wrong shape, is an error naming the kind. The AV ownership kind:
 
 `examples/own_code/cg_av/cg_av/__init__.py`:
 
 ```python
-KINDS = {
-    "target_share": Kind(run=target_share, reads=reads_and_writes, writes=reads_and_writes, plain=True, meets=meets)
-}
+KINDS = {"target_share": Kind(run=target_share, options=options, plain=True, meets=meets)}
 ```
 
 `run` is where the work is, and the same rules as a core step bind it:
@@ -81,9 +81,14 @@ KINDS = {
   `prepared.run(compiled.with_coefficients(...))` to choose once.
 - **Choose with the run's draws.** `prepared.run` draws with the run's own seed and the chooser's key, so the
   same households choose the same way in one piece and in blocks.
-- **Say what meets.** A kind that adds up over all households (`team.sum`, a share, capacity) gives a `meets` that returns the reason. Leaving `meets` out is an error, because a run in blocks would choose wrongly.
-- **Refuse a bad setting with `SpecError`**, naming the step. `target_share` checks `with:` and the spec in
-  `_options`, and lint calls it through `reads` and `writes`, so a mistake shows before a run.
+- **Keep derived columns true.** A kind that sets a column of rows it holds and writes them only at the end passes the
+  rows through `step.rederive(table, columns, changed, where)`, which works out again the derived columns that read it.
+- **Store what comes with the choice** (a logsum) with `step.keep_columns(model, keys, values)`, and put the rounds of
+  shadow prices in the run log with `step.record_shadow(model, method, rounds)`. Inside a loop
+  `step.iteration_before(model)` is what the model chose in the pass before, or `None`, for prices to start from.
+- **Say what meets.** A kind that adds up over all households (`step.team.sum`, a share, capacity) gives a `meets` that returns the reason, and `summed=True` when `step.team` does all the adding up. Leaving `meets` out is an error, because a run in blocks would choose wrongly.
+- **Refuse a bad setting in `options`**, with a `SpecError` that starts at the setting (`target: is a share from 0 to 1, not
+  10`): lint reports it, and a run stops with it before the step does anything. choicegraph puts the model and the kind in front.
 
 [Developer guide: kinds](kinds.md) has every call on `step` that binds a model.
 
@@ -99,15 +104,19 @@ road assignment. It runs as a Python step:
 | `reads(options)` | what a Python step lists under `reads:`, from the settings |
 | `writes(options)` | what it lists under `writes:` |
 | `description` | one line for lint and the graph |
-| `join` | for a step that writes files for the households it runs on: a run in blocks runs the step in every block and calls `join(options, saves, folder, partitioned, package)` in the combine phase to make the blocks' files the run's |
-| `check(options, decl, known, models)` | what lint reports about the names in the settings |
+| `join` | for a step that writes files (to `step.outputs`) for the households it runs on: a run in blocks runs the step in every block and calls `join(options, saves, folder, partitioned, package)` in the combine phase to make the blocks' files the run's |
+| `check(options, decl, known)` | what lint reports about the names in the settings; `known(table)` is the columns the table has |
+| `skims(options)` | what it lists under `skims:`, the skims it reads through `step.skims` |
+| `meets(options)` | the reason households meet inside the step (`"a mean of all vehicles"`), or `None`, as a kind's `meets` does. Give it when the step works out a mean, a share or a total over households, persons, tours or trips: a run in blocks runs a step without it once in every block, on that block's households alone, and nothing says that the answer is another one |
+| `summed` | as a kind's: `True` when `run` adds up its mean, share or total with `step.team.sum`, so that several processes can run it together |
+| `rest` | the name of the setting that the file's other keys make up, for a step whose settings are mostly one list: `write_tables.yaml` is its `tables` |
 
 `choicegraph/extensions/aequilibrae/steps.py`:
 
 ```python
 STEPS = {
     "assign": ExtensionStep(
-        assign_roads,
+        roads.assign_roads,
         _settings(True),
         _reads,
         _writes,
@@ -115,14 +124,14 @@ STEPS = {
         "(and, with transit:, the transit skims on those roads)",
     ),
     "free_flow": ExtensionStep(
-        assign_roads,
+        roads.assign_roads,
         _settings(False),
         _reads,
         _writes,
         "skims of the empty roads, so that every model reads skims of one network",
     ),
     "transit_assign": ExtensionStep(
-        assign_transit,
+        transit.assign_transit,
         _transit_settings,
         _transit_reads,
         lambda opts: [],
@@ -132,9 +141,9 @@ STEPS = {
 ```
 
 A project lists it by name, `assign` in a package called `aequilibrae`, with its settings under `with:` in
-`models/assign.yaml`; in a package of another name the file says `use: aequilibrae.assign` too. A step whose settings are
-mostly one list can name it in `rest`: the file's other keys are then that setting, as `write_tables.yaml` is its
-`tables`. The step takes `with:` and `description:` and nothing else: what it reads and writes comes from `reads(options)` and `writes(options)`.
+`models/assign.yaml`; in a package of another name the file says `use: aequilibrae.assign` too. The step takes `with:` and
+`description:` and nothing else: what it reads and writes comes from `reads(options)`, `writes(options)` and
+`skims(options)`.
 
 ## A spec type: `SPEC_TYPES`
 

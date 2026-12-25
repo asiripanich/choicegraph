@@ -4,7 +4,8 @@ value read through a link, a python function), and the choices are the same for 
 import pytest
 
 import choicegraph
-from choicegraph.core import choice
+from citydata import chunk_counts
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -77,7 +78,7 @@ DATA = """
 import polars as pl
 
 def build(world, **_):
-    n_hh, n = 20, 60
+    n_hh, n = 10, 30
     world.add("households", pl.DataFrame({"hh_id": list(range(1, n_hh + 1)), "hhsize": [1 + i % 4 for i in range(n_hh)]}))
     world.add("persons", pl.DataFrame({"person_id": list(range(1, n + 1)), "age": [20 + (7 * i) % 50 for i in range(n)]}))
     world.link("persons.household", list(range(1, n + 1)), [1 + i % n_hh for i in range(n)])
@@ -88,7 +89,7 @@ def build(world, **_):
     joint = [10000 + h for h in range(1, n_hh + 1)]
     world.add("tours", pl.DataFrame({"tour_id": joint, "kind": ["joint"] * n_hh, "tour_num": [1] * n_hh}))
     world.link("tours.tour_household", joint, list(range(1, n_hh + 1)))
-    world.link("tours.participants", [j for j in joint for _ in (0, 1)], [h + 20 * k for h in range(1, n_hh + 1) for k in (0, 1)])
+    world.link("tours.participants", [j for j in joint for _ in (0, 1)], [h + n_hh * k for h in range(1, n_hh + 1) for k in (0, 1)])
     v = list(range(1, 3 * n_hh + 1))
     world.add("vehicles", pl.DataFrame({"vehicle_id": v, "vehicle_num": [1 + i % 3 for i in range(len(v))],
                                         "kind": pl.Series([None] * len(v), dtype=pl.Int64)}))
@@ -104,26 +105,18 @@ AGE = {"work": "person.age", "joint": "tour_household.hhsize * 10"}
 
 
 def make(tmp_path, chunk=None):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("seed: 4\ndata: data.py:build\nrun: [travel]\n")
-    (tmp_path / "local.yaml").write_text("" if chunk is None else f"chunk_mb: {chunk}\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "steps.py").write_text(STEPS)
-    steps = [*SEQS, "vehicles"]
-    (pkg / "package.yaml").write_text(
-        "package: travel\nsteps:\n" + "".join(f"  - model: models/{k}.yaml\n" for k in steps)
-    )
-    for k, seq in SEQS.items():
-        (pkg / "models" / f"{k}.yaml").write_text(
-            SCHEDULE.format(name=k, kind=k, seq=seq, age=AGE[k], extra=EXTRA.get(k, ""))
-        )
-    (pkg / "models" / "vehicles.yaml").write_text(VEHICLES)
-    (pkg / "models" / "coef.csv").write_text(
+    models = {
+        f"{k}.yaml": SCHEDULE.format(name=k, kind=k, seq=seq, age=AGE[k], extra=EXTRA.get(k, ""))
+        for k, seq in SEQS.items()
+    }
+    models["vehicles.yaml"] = VEHICLES
+    models["coef.csv"] = (
         "name,index,value,note\nb_dur,*,0.4,\nb_late,*,-3.0,\nb_free,*,0.1,\nb_lucky,*,0.3,\n"
         "b_van,*,1.5,\nb_small,*,0.5,\n"
     )
+    steps = "".join(f"  - model: models/{k}.yaml\n" for k in [*SEQS, "vehicles"])
+    write_project(tmp_path, DATA, ENTITIES, steps, models, code=STEPS, project="seed: 4\n")
+    (tmp_path / "local.yaml").write_text("" if chunk is None else f"chunk_mb: {chunk}\n")
     return tmp_path
 
 
@@ -135,9 +128,7 @@ def _run(root):
 
 def test_rounds_choose_the_same_in_any_chunk_size(tmp_path, monkeypatch):
     whole = _run(make(tmp_path / "whole"))
-    seen: list[int] = []
-    concat = choice._concat_results
-    monkeypatch.setattr(choice, "_concat_results", lambda parts: (seen.append(len(parts)), concat(parts))[1])
+    seen = chunk_counts(monkeypatch)
     small = _run(make(tmp_path / "small", chunk=0.001))
     assert seen and max(seen) > 5  # the rounds ran in many chunks
     for table, by in (("tours", "tour_id"), ("vehicles", "vehicle_id")):
@@ -154,5 +145,5 @@ def test_rounds_choose_the_same_in_any_chunk_size(tmp_path, monkeypatch):
 @pytest.mark.parametrize("model", ["joint"])
 def test_probabilities_of_a_call_do_not_depend_on_chunk_size(tmp_path, model):
     a = _run(make(tmp_path / "a")).model(model).probabilities().sort("key", "alternative")
-    b = _run(make(tmp_path / "b", chunk=0.01)).model(model).probabilities().sort("key", "alternative")  # 7 chunks
+    b = _run(make(tmp_path / "b", chunk=0.005)).model(model).probabilities().sort("key", "alternative")  # 10 chunks
     assert a.height > 0 and a.equals(b)

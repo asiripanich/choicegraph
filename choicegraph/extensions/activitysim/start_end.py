@@ -22,8 +22,6 @@ _NAME = re.compile(r"^(\d+)_(\d+)$")
 
 def start_end(step, model, compiled):
     where = f"{model.name} (kind activitysim.start_end)"
-    if step.options:
-        raise SpecError(f"{where}: takes no with:")
     if step.mode != "micro":
         raise SpecError(f"{where}: each tour gets one start and end, so it runs in micro mode only")
     names = [str(a) for a in model.alternative_names]
@@ -37,14 +35,12 @@ def start_end(step, model, compiled):
     if not len(result.keys):
         return result
     labels = [str(a) for a in result.labels or names]
-    ends = np.array([[int(x) for x in _NAME.match(a).groups()] for a in labels])
+    ends = np.array([a.split("_") for a in labels], dtype=int)
     start, end = ends[result.options, 0], ends[result.options, 1]
     if (end < start).any():
         raise SpecError(f"{where}: a tour drew an end before its start, e.g. {labels[result.options[end < start][0]]}")
-    key = step.project.declarations.entities["tours"].key
-    step.project.world.update(
-        "tours", pl.DataFrame({key: result.keys, "start": start, "end": end, "duration": end - start})
-    )
+    key = step.key("tours")
+    step.world.update("tours", pl.DataFrame({key: result.keys, "start": start, "end": end, "duration": end - start}))
     return result
 
 

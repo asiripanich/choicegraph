@@ -13,7 +13,9 @@ operating cost all match ActivitySim within 2 standard errors
 
 `activitysim.scale_operating_cost` can follow it, as in SANDAG's ABM3. It multiplies every
 vehicle's `auto_operating_cost` by one number, so that their mean is the step's
-`with: {mean: 32.5}`.
+`with: {mean: 32.5}`. The mean is that of every household's vehicles, so a run in
+[blocks](../../workers-memory-chunks.md) runs the step, and those before it, on all households together, with
+`--workers N` on N processes that add the costs up.
 
 `activitysim.vehicle_allocation` (kind `allocation`) then picks, for each tour, which of
 its household's vehicles it uses, or `non_hh_veh` for one from outside the household. It

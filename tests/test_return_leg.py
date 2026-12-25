@@ -1,82 +1,30 @@
 """Return-leg skims: do.X is looked up at (dest, orig, back_period), od.X at (orig, dest, period)."""
 
 import numpy as np
-import polars as pl
 import pytest
-
 
 from choicegraph import SpecError
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
-from choicegraph.data import DataContext, Skims
-from toy_data import build_context
-
-OD = {
-    "orig": "chooser.home_zone",
-    "dest": "chooser.dest_zone",
-    "period": "chooser.period",
-    "back_period": "chooser.back_period",
-}
-
-
-def _code(i, j, period):
-    """A value that tells origin, destination and period apart."""
-    return 1000.0 * (period == "IP") + 100.0 * i + j
+from toy_models import OD, expected_leg, leg_model, legs_context, skim_code
 
 
 @pytest.fixture(scope="module")
 def ctx():
-    base = build_context(n_tours=600)
-    zone_ids = base.skims.zone_ids
-    Z = len(zone_ids)
-    mats = dict(base.skims._m)
-    i, j = np.meshgrid(np.arange(Z), np.arange(Z), indexing="ij")
-    for period in ("AM", "IP"):
-        mats[("asym", period)] = _code(i, j, period)
-        mats[("train_asym", period)] = _code(i, j, period) + 0.25
-        mats[("bus_asym", period)] = _code(i, j, period) + 0.5
-    tours = base.table("tours")
-    rng = np.random.default_rng(3)
-    tours = tours.with_columns(back_period=pl.Series(rng.choice(["AM", "IP"], tours.height)).cast(pl.Categorical))
-    ctx = DataContext({**base.tables, "tours": tours}, base.ids, base.relations, Skims(zone_ids, mats), base.zones)
-    return ctx
-
-
-def leg_model(values, **extra):
-    """One alternative per entry; its utility is b times the entry's expression (its own attribute x)."""
-    spec = parse_spec(
-        {
-            "model": "rt",
-            "unit": "tours",
-            "od": OD,
-            "alternatives": list(values),
-            "attributes": {a: {"x": expr} for a, expr in values.items()},
-            "utilities": ["p.b * x"],
-            **extra,
-        }
-    )
-    return compile_model(spec, {"b": 1.0})
-
-
-def _expected(ctx, orig_col, dest_col, period_col):
-    tours = ctx.table("tours")
-    o = ctx.skims.positions(tours[orig_col].to_numpy())
-    d = ctx.skims.positions(tours[dest_col].to_numpy())
-    p = tours[period_col].cast(pl.Utf8).to_numpy()
-    return np.array([_code(a, b, c) for a, b, c in zip(o, d, p)])
+    return legs_context()
 
 
 def test_return_leg_reads_dest_to_orig_at_the_return_period(ctx):
     m = leg_model({"out": "od.asym", "back": "do.asym"})
     U = m.bind(ctx).utilities()
-    assert np.array_equal(U[:, 0], _expected(ctx, "home_zone", "dest_zone", "period"))
-    assert np.array_equal(U[:, 1], _expected(ctx, "dest_zone", "home_zone", "back_period"))
+    assert np.array_equal(U[:, 0], expected_leg(ctx, "home_zone", "dest_zone", "period"))
+    assert np.array_equal(U[:, 1], expected_leg(ctx, "dest_zone", "home_zone", "back_period"))
 
 
 def test_round_trip_is_the_sum_of_both_legs(ctx):
     m = leg_model({"trip": "od.asym + do.asym", "zero": "0"})
     U = m.bind(ctx).utilities()
-    expected = _expected(ctx, "home_zone", "dest_zone", "period") + _expected(
+    expected = expected_leg(ctx, "home_zone", "dest_zone", "period") + expected_leg(
         ctx, "dest_zone", "home_zone", "back_period"
     )
     assert np.array_equal(U[:, 0], expected)
@@ -95,8 +43,8 @@ def test_return_leg_works_in_set_templates(ctx):
         }
     )
     U = compile_model(spec, {"b": 1.0}).bind(ctx).utilities()
-    out = _expected(ctx, "home_zone", "dest_zone", "period")
-    ret = _expected(ctx, "dest_zone", "home_zone", "back_period")
+    out = expected_leg(ctx, "home_zone", "dest_zone", "period")
+    ret = expected_leg(ctx, "dest_zone", "home_zone", "back_period")
     for k, shift in enumerate((0.25, 0.5)):
         assert np.array_equal(U[:, k], (out + shift) + 1000000 * (ret + shift))
 
@@ -125,10 +73,10 @@ def test_destination_choice_reads_every_leg_for_each_destination(ctx):
     d = np.arange(len(zones))[None, :]
     period, back = tours["period"].to_numpy()[:, None], tours["back_period"].to_numpy()[:, None]
     expected = {
-        "od": _code(o[:, None], d, period),
-        "do": _code(d, o[:, None], back),
-        "od_back": _code(o[:, None], d, back),
-        "do_out": _code(d, o[:, None], period),
+        "od": skim_code(o[:, None], d, period),
+        "do": skim_code(d, o[:, None], back),
+        "od_back": skim_code(o[:, None], d, back),
+        "do_out": skim_code(d, o[:, None], period),
     }
     for ns, want in expected.items():
         spec = parse_spec(

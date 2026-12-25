@@ -6,7 +6,9 @@ view(h, name)         -> something indexable as [o, d] or [rows]; may be lazy (m
                          or may force a full read for formats that cannot do random access
 """
 
-import json, os
+import json
+import os
+
 import numpy as np
 
 DATA = os.environ.get("SKIM_DATA", os.environ.get("SKIM_DATA", "data"))
@@ -108,7 +110,8 @@ class Feather:
     """Wide Arrow IPC: one column per matrix, row = o*Z + d. Uncompressed maps zero-copy."""
 
     def __init__(self, path):
-        import pyarrow as pa, pyarrow.ipc as ipc
+        import pyarrow as pa
+        import pyarrow.ipc as ipc
 
         self.lazy = "lz4" not in path
         self.path = path

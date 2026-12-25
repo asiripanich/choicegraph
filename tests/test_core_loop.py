@@ -7,15 +7,15 @@ import yaml
 from polars.testing import assert_frame_equal
 
 import choicegraph
-from citydata import copy_city, copy_loop
-from choicegraph.core.decl import Declarations, load_package
-from choicegraph.core.runplan import make_run_plan, parse_run
-from choicegraph.core.graph import describe
-from choicegraph.core.matrices import Cells, Msa, OdMatrices, sum_trips
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages.decl import Declarations, PackageDecl, StepDecl
+from choicegraph.core.packages.runplan import make_run_plan, parse_run
 from choicegraph.core.project import load
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
-
+from choicegraph.core.steps.package_files import load_package
+from choicegraph.core.tables.matrices import Cells, Msa, OdMatrices, settings, sum_trips
+from choicegraph.errors import DataError, SpecError
+from citydata import copy_city, copy_loop
+from sequence_project import make
 
 # ------------------------------------------------------------------ trips to matrices
 
@@ -56,6 +56,17 @@ def test_a_class_without_modes_counts_every_row_by_its_weight():
     rows = TOURS.with_columns(weight=pl.Series([2.0, 1.0, 1.0]))
     m = sum_trips("t", "trucks", rows, "tour_id", opts, None, np.array([10, 20, 30]))
     assert m.keys() == [("truck", "all")] and m.dense(("truck", "all"))[0, 1] == 2
+
+
+@pytest.mark.parametrize("modes", [[1, 2], ["1", "2"]])
+def test_codes_in_columns_of_floats_are_found(modes):
+    """An empty cell makes a column of codes one of floats."""
+    opts = {"origin": "o", "destination": "d", "period": "out", "mode_column": "mode", "from": "tours"}
+    opts["classes"] = {"car": {"modes": modes, "occupancy": {modes[1]: 2}}, "bus": {"modes": [3]}}
+    name, options = settings({"od_matrices": opts}, "x", lambda _: None)
+    rows = TOURS.with_columns(mode=pl.Series([1.0, 2.0, 3.0]), out=pl.Series([8.0, 8.0, 9.0]))
+    m = sum_trips("t", name, rows, "tour_id", options, None, np.array([10, 20, 30]))
+    assert m.keys() == [("bus", "9"), ("car", "8")] and m.dense(("car", "8")).sum() == 1.5
 
 
 def test_zones_outside_the_skims_and_missing_zones_are_refused():
@@ -246,9 +257,25 @@ def test_without_until_the_loop_runs_every_iteration_and_keeps_all_versions(tmp_
     cg.run_package("travel")
     assert cg.log.loops["iteration"].to_list() == [1, 2, 3]
     assert len(cg.world.skim_catalog.versions()) == 3
-    assert cg._keep_versions == 2  # the loop's setting lasts while it runs
     cg.run_package("travel")  # a re-run starts its loop rows afresh
     assert cg.log.loops["iteration"].to_list() == [1, 2, 3]
+
+
+@pytest.mark.parametrize("step", ["tour_mode", "assign"])
+@pytest.mark.parametrize(("keep", "writes"), [("1", 1), ("2", 2)])
+def test_run_until_in_a_loop_that_keeps_few_versions_gives_the_skims_the_step_read(tmp_path, step, keep, writes):
+    def stopped(keep):
+        proj = project(tmp_path / keep, n=3, keep=f"      keep_versions: {keep}\n", until=False)
+        steps = proj / "packages" / "travel" / "steps.py"
+        again = f"\n\nonce = assign\n\n\ndef assign(step):\n    for _ in range({writes}):\n        once(step)\n"
+        steps.write_text(steps.read_text() + again)
+        cg = choicegraph.open(proj, run_dir=tmp_path / keep / "run", options={"households": 100})
+        return cg.run_until(step)
+
+    one, every = stopped(keep), stopped("all")
+    assert one.world.skim_catalog.versions()[-1].iteration == 2 * writes  # the third pass read what the second wrote
+    times = [np.asarray(cg.world.current_skims().matrix("car_time", "AM")) for cg in (one, every)]
+    assert np.array_equal(*times)
 
 
 def test_a_fractional_run_sums_probabilities(tmp_path):
@@ -396,6 +423,7 @@ def test_the_grammar_rejects_bad_settings(tmp_path):
         "classes: supply.yaml#flows": "supply.yaml has no flows:",
         "classes: {all: x}": "class all: must be a mapping",
         "classes: {bike: {mode: [BIKE]}}, mode: m": "class bike has an unknown key 'mode'; did you mean 'modes'",
+        "classes: {bike: {modes: 3}}, mode: m": "class bike: modes: is a mode, or a list of modes",
         "classes: {bike: {modes: [BIKE], colour: red}}, mode: m": "unknown key 'colour'; it takes",
         "classes: []": "maps each class to its modes",
     }
@@ -452,6 +480,16 @@ def test_the_rest_of_a_package_runs_where_the_bare_name_stands(tmp_path):
     assert whole.steps == [("p", 0), ("p", 1), ("p", 2)]
     with pytest.raises(SpecError, match="every stage of p is named elsewhere"):
         plan_of(tmp_path, "- p.p\n- p.l\n- p\n")
+
+
+def test_of_two_packages_with_no_stage_left_the_first_that_run_names_is_told():
+    decl = Declarations()
+    for name in ("zinc", "iron"):
+        decl.add(PackageDecl(name, [], {}, {}, [StepDecl(name, "steps.go", stage="only")]))
+    for first, second in (("zinc", "iron"), ("iron", "zinc")):
+        run = [f"{first}.only", first, f"{second}.only", second]
+        with pytest.raises(SpecError, match=f"every stage of {first} is named elsewhere"):
+            make_run_plan(decl, parse_run(run))
 
 
 def test_a_streamed_loop_keeps_the_final_iteration_on_disk(tmp_path):
@@ -601,8 +639,6 @@ AGAIN = (
 
 
 def test_time_windows_start_each_iteration_as_they_stood_before_the_loop(tmp_path):
-    from test_core_sequence import make
-
     runs = []
     for n in (1, 3):
         root = make(tmp_path / str(n))
@@ -614,7 +650,7 @@ def test_time_windows_start_each_iteration_as_they_stood_before_the_loop(tmp_pat
         runs.append(cg)
     once, thrice = runs
     assert thrice.log.frame.equals(once.log.frame)  # the work tours' windows kept, the others' chosen again
-    a, b = (cg._timetables[("persons", "tdd")].windows for cg in runs)
+    a, b = (cg._held.timetables[("persons", "tdd")].windows for cg in runs)
     assert a.any() and (a == b).all()
 
 
@@ -627,9 +663,11 @@ def test_choices_of_a_step_the_last_iteration_did_not_log_are_dropped(tmp_path, 
         + """
 
 def once(step):
+    from choicegraph.extend import ChoiceResult
+
     if step.project._loop.iteration == 1:
-        step.log.record(run=step.project.run_id, model="extra", chooser="persons",
-                        keys=[1], options=[0], prob=[1.0], logsum=[0.0], weight=[1.0], labels=["a"])
+        step.record(ChoiceResult("extra", "persons", keys=[1], options=[0], prob=[1.0], logsum=[0.0], weight=[1.0],
+                                 kind="micro", labels=["a"]))
 """
     )
     text = (pkg / "package.yaml").read_text()

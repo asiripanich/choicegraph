@@ -1,11 +1,11 @@
-"""Reasons worked out from a saved run that kept none (core.why)."""
+"""Reasons worked out from a saved run that kept none (core.saved.why)."""
 
 import polars as pl
 import pytest
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import why
+from choicegraph.core.saved import why
 from citydata import copy_city
 
 OPT = ["--option", "households=60", "-q", "--no-compile"]

@@ -24,7 +24,6 @@ from pathlib import Path
 
 import yaml
 
-SKIP_FILES = {"settings", "constants", "network_los", "logging"}  # not models: their values are never named
 NUMBER = (int, float)
 
 
@@ -109,26 +108,13 @@ class Book:
     why: dict[str, str] = field(default_factory=dict)  # constants.yaml name -> why a translator wrote its values out
 
     @classmethod
-    def scan(cls, dirs: list[Path]) -> "Book":
-        """Every model yaml of the configs folders (the first folder's file wins, as ActivitySim's -c does)."""
-        from .configs import load_yaml_file
-
+    def of(cls, models: dict[str, dict]) -> "Book":
+        """The constants of these model yamls: {the yaml's name: its CONSTANTS}."""
         book = cls()
-        seen: set[str] = set()
-        for d in dirs:
-            for file in sorted(d.glob("*.yaml")):
-                if file.stem in seen or file.stem in SKIP_FILES:
-                    continue
-                seen.add(file.stem)
-                try:
-                    constants = load_yaml_file(file).get("CONSTANTS")
-                except yaml.YAMLError:
-                    continue
-                if not isinstance(constants, dict):
-                    continue
-                for name, value in constants.items():
-                    if _usable(name) and (_is_number(value) or _is_table(value)) and not _recoding(name, value):
-                        book.declared[(file.stem, name)] = value
+        for stem, constants in models.items():
+            for name, value in constants.items():
+                if _usable(name) and (_is_number(value) or _is_table(value)) and not _recoding(name, value):
+                    book.declared[(stem, name)] = value
         by_name: dict[str, list[tuple[str, str]]] = {}
         for key in book.declared:
             by_name.setdefault(key[1], []).append(key)

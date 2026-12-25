@@ -4,11 +4,12 @@ import numpy as np
 import polars as pl
 import pytest
 
-
 from choicegraph import SpecError
+from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
-from choicegraph.spec import load_spec, parse_spec
 from choicegraph.expressions import FUNCTIONS
+from choicegraph.spec import parse_spec
+from choicegraph.spec_files import load_spec
 from toy_data import MODE7, SPECS, build_context
 
 OD = {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"}
@@ -132,12 +133,35 @@ def test_wtp_space_equals_preference_space(ctx):
     assert set(wtp.effective) == {"asc_pt", "b_cost", "b_cost*wtp_time"}
 
 
+@pytest.mark.parametrize(
+    "utilities, utility, keys",
+    [
+        (["p.a / (p.b * p.c) * x", "p.a / p.b * p.c * y"], 82, ["a/(b*c)", "a/b*c"]),
+        (["-(p.a + p.b) * x", "(-p.a + p.b) * y"], -105, ["-(a+b)", "-a+b"]),
+        (["(-p.b) ** p.c * x", "-p.b ** p.c * y"], -81, ["(-b)**c", "-b**c"]),
+        (["(p.a > p.b) * p.c * x", "(p.a > p.b * p.c) * y"], 12, ["(a > b)*c", "a > b * c"]),
+        (["p.a // (p.b * p.c) * x", "p.a % (p.b + p.c) * y"], 22, ["a//(b*c)", "a%(b+c)"]),
+    ],
+)
+def test_different_coefficient_expressions_have_different_keys(ctx, utilities, utility, keys):
+    """A key is an effective coefficient's identity: two that share one would share a value."""
+    m = make_spec(utilities, attributes={"x": 1, "y": 10})
+    assert np.all(compile_model(m, {"a": 12, "b": 3, "c": 2}).bind(ctx).utilities() == utility)
+    assert list(m.effective) == keys
+
+
+def test_a_quoted_value_that_would_read_as_something_else_keeps_its_quotes_in_a_key():
+    items = ["p.g['work', 'am @ peak']", "p.g['a,b']", "p.g['a', 'b']", "p.g['hh.cars']", "p.g[hh.cars]", "p.g['alt']"]
+    m = make_spec([f"{item} * hh.size" for item in items])
+    assert list(m.effective) == ["g[work,am @ peak]", "g['a,b']", "g[a,b]", "g['hh.cars']", "g[hh.cars]", "g['alt']"]
+
+
 def test_split_utilities_equal_the_expression_as_written(ctx, mode7):
     """Linearising into effective coefficient x data must not change any utility."""
     b = mode7.bind(ctx)
     U = b.utilities()
     for j, alt in enumerate(mode7.spec.alternatives):
-        direct = np.broadcast_to(np.asarray(b._eval(alt.utility.tree, False), float), (b.n,))
+        direct = np.broadcast_to(np.asarray(b.eval(alt.utility.tree, False), float), (b.n,))
         ok = b.avail[:, j]
         assert np.allclose(U[ok, j], direct[ok], rtol=1e-12, atol=1e-12), alt.name
 
@@ -149,6 +173,41 @@ def test_most_specific_index_wins(ctx, mode7):
     group = ctx.related(b.choosers, "hh", "income_group")
     assert np.allclose(b.beta[group == "low", k], 0.1)  # asc,train|low
     assert np.allclose(b.beta[group != "low", k], -0.2)  # asc,train|*
+
+
+@pytest.mark.parametrize(("one", "two"), [("1", "2"), ("1.0", "2.0")])
+@pytest.mark.parametrize(
+    "codes",
+    [
+        pl.Series([1, 2, 1, 2]),
+        pl.Series([1, 2, 1, None]),  # NumPy reads the column as floats
+        pl.Series([1.0, 2.0, 1.0, 2.0]),
+        pl.Series(["1.0", "2.0", "1.0", None]),
+    ],
+    ids=["whole numbers", "an empty cell", "floats", "text"],
+)
+def test_a_code_finds_its_row_however_the_column_and_the_csv_hold_it(codes, one, two):
+    raw = {"model": "m", "unit": "persons", "alternatives": ["car", "bus"], "attributes": {"car": {"is_car": 1}}}
+    raw["utilities"] = ["p.t[chooser.k, alt]", "is_car * p.b[chooser.k]"]
+    table = pl.DataFrame(
+        [("t", one, 3.0, "car"), ("t", two, -3.0, "car"), ("t", "*", 0.0, "car"), ("t", "*", 0.0, "bus")]
+        + [("b", one, 0.1, ""), ("b", two, 0.2, ""), ("b", "*", 0.0, "")],
+        schema=["name", "index", "value", "alt"],
+        orient="row",
+    )
+    persons = pl.DataFrame({"person_id": [1, 2, 3, 4], "k": codes})
+    ctx = DataContext({"persons": persons}, {"persons": "person_id"})
+    last = 0.0 if codes[3] is None else -2.8  # a person with no code has the row with *
+    bound = compile_model(parse_spec(raw), table).bind(ctx)
+    assert bound.utilities()[:, 0].tolist() == pytest.approx([3.1, -2.8, 3.1, last])
+
+
+def test_two_rows_for_one_code_are_refused():
+    raw = {"model": "m", "unit": "persons", "alternatives": ["car", "bus"], "attributes": {"car": {"is_car": 1}}}
+    raw["utilities"] = ["is_car * p.b[chooser.k]"]
+    table = pl.DataFrame({"name": ["b", "b"], "index": ["1", "1.0"], "value": [0.1, 0.2]})
+    with pytest.raises(SpecError, match=r"rows b,1 and b,1\.0 both give b\[1\]"):
+        compile_model(parse_spec(raw), table)
 
 
 def test_missing_index_value_is_reported(ctx, mode7):
@@ -171,7 +230,7 @@ def test_boxcox_parameter_is_applied_when_bound(ctx, mode7):
         )
     ).bind(ctx)
     k_a, k_b = (mode7.coef_names.index(c) for c in ("asc[hh.income_group,alt] @ walk", "b_walk_dist[alt] @ walk"))
-    dist = b._resolve(next(r for r in mode7.spec.requires() if str(r) == "od.dist"), False)
+    dist = b.resolve(next(r for r in mode7.spec.requires() if str(r) == "od.dist"), False)
     expected = flat.beta[ok, k_a] + flat.beta[ok, k_b] * np.log(dist[ok])  # lambda = 0 -> log
     assert np.allclose(flat.utilities()[ok, walk], expected)
     assert not np.allclose(flat.utilities()[ok, walk], b.utilities()[ok, walk])

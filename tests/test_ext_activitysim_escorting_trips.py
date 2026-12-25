@@ -10,7 +10,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.project import Project
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.extensions.activitysim.escorting import _bundle_trips
 
 MTC = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/mtc"
@@ -109,10 +109,9 @@ def test_pure_escort_pick_up_chain_joins_up_from_the_tours_destination():
     """The tour's way out ends at its destination, the first school; its inbound trips start there."""
     from choicegraph.extensions.activitysim.escorting import _pure_escort_tours
 
-    ents = {"tours": SimpleNamespace(key="tour_id", attrs=[])}
     ctx = SimpleNamespace(
-        project=SimpleNamespace(declarations=SimpleNamespace(entities=ents)),
-        world=SimpleNamespace(add=lambda *a: None, link=lambda *a: None),
+        key={"tours": "tour_id"}.get,
+        world=SimpleNamespace(add_rows=lambda *a: None),
         new_keys=lambda name, chauffeur, num: chauffeur * 100 + num,
     )
     b = pl.DataFrame(

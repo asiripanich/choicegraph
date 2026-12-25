@@ -9,7 +9,7 @@ assert_chunking runs the project twice, once with every model step in one chunk 
 tiny chunks, and checks that both make the same choices and the same tables. A kind that keys
 its draws by chooser and binds its models through step.chunks or step.row_chunks passes; one
 whose choices depend on where the chunks are cut fails here, and one that binds a model to all
-its choosers itself is refused by the run (core.choice, engine.BIND_GATE).
+its choosers itself is refused by the run (core.choices.chunks, engine.BIND_GATE).
 """
 
 from __future__ import annotations
@@ -21,8 +21,7 @@ import polars as pl
 from polars.testing import assert_frame_equal
 
 from .core.project import Project
-
-from .core.project_decl import ProjectDecl
+from .core.settings.project_decl import ProjectDecl
 
 TINY_MB = 0.01  # a few choosers a chunk on a small project
 

@@ -22,7 +22,7 @@ COLUMNS = ("orig_taxi_draw", "dest_taxi_draw", "orig_tnc_draw", "dest_tnc_draw")
 
 
 def ride_hail_draws(ctx, choosers: pl.DataFrame) -> pl.DataFrame:
-    key = next(c for c in choosers.columns if c in {e.key for e in ctx.project.declarations.entities.values()})
+    key = next(c for c in choosers.columns if c in {e.key for e in ctx.declarations.entities.values()})
     ids = choosers[key]
 
     def normal(name: str) -> np.ndarray:  # Box-Muller, from two keyed uniform draws

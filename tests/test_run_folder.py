@@ -2,26 +2,18 @@
 
 import json
 import os
+import shutil
 import warnings
+from pathlib import Path
 
 import pytest
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import runs
-from citydata import copy_city, copy_loop
+from choicegraph.core.saved import runs
+from citydata import dies_after
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
-
-
-@pytest.fixture()
-def city(tmp_path):
-    return copy_city(tmp_path / "city")
-
-
-@pytest.fixture()
-def loop(tmp_path):
-    return copy_loop(tmp_path / "loop")
 
 
 def meta(folder):
@@ -47,7 +39,8 @@ def test_a_name_keeps_runs_side_by_side_and_a_rerun_replaces_its_own(city, capsy
     stale = city / "runs" / "base" / "left_over.txt"
     stale.write_text("x")
     assert main(["run", str(city), *OPT]) == 0
-    assert "replacing the run in" in capsys.readouterr().out and "(finished)" in capsys.readouterr().out + "(finished)"
+    said = capsys.readouterr().out
+    assert "replacing the run in" in said and "(finished)" in said
     assert not stale.exists() and (city / "runs" / "second" / "run.json").exists()
     assert meta(city / "runs" / "second")["name"] == "second"
 
@@ -89,12 +82,56 @@ def test_only_a_saved_run_is_cleared_and_not_one_still_running(city, capsys):
     assert "not a saved run" in capsys.readouterr().err and (out / "notes.txt").exists()
     busy = city / "runs" / "base"
     busy.mkdir(parents=True)
-    (busy / "run.json").write_text(json.dumps({"status": "running", "pid": os.getpid()}))
+    (busy / "run.json").write_text(json.dumps({"status": "running", "pid": os.getppid()}))
     assert main(["run", str(city), *OPT]) == 2
     assert "still going" in capsys.readouterr().err and (busy / "run.json").exists()
     (busy / "run.json").write_text(json.dumps({"status": "running", "pid": 2**22 + 12}))  # a run that died
     assert main(["run", str(city), *OPT]) == 0
     assert meta(busy)["status"] == "finished"
+
+
+@pytest.mark.parametrize("last", ["steps.csv", "run.json"])
+def test_a_run_that_was_half_deleted_does_not_stop_the_next(city, monkeypatch, last):
+    """The process is killed while it deletes the run it replaced, after `last`."""
+    base, before = city / "runs" / "base", city / "runs" / "base.before"
+    assert main(["run", str(city), *OPT]) == 0
+    with monkeypatch.context() as killed:
+        killed.setattr(os, "unlink", dies_after(last))
+        assert main(["run", str(city), *OPT]) == 130
+    assert meta(base)["status"] == "finished"
+    assert not any(before.iterdir()) or meta(before)["status"] == "deleted"  # not finished: half of its files are gone
+    assert main(["run", str(city), *OPT]) == 0
+    assert meta(base)["status"] == "finished" and not before.exists()
+
+
+def test_a_copy_of_a_run_made_with_links_stays_when_the_run_is_replaced(city, tmp_path):
+    base, kept = city / "runs" / "base", tmp_path / "kept"
+    assert main(["run", str(city), *OPT]) == 0
+    was = meta(base)
+    shutil.copytree(base, kept, copy_function=os.link)
+    assert main(["run", str(city), *OPT]) == 0
+    assert meta(kept) == was and meta(base)["key"] != was["key"]
+
+
+def test_deleting_a_linked_run_leaves_what_the_link_leads_to(tmp_path):
+    run, link = tmp_path / "run", tmp_path / "link"
+    runs.Record.start(run, tmp_path, "run", 0)
+    link.symlink_to(run)
+    runs.clear(link)
+    assert not link.is_symlink() and meta(run)["status"] == "running"
+
+
+def test_a_full_disk_does_not_stop_the_finished_run_from_coming_back(tmp_path, monkeypatch):
+    run = tmp_path / "run"
+    runs.Record.start(run, tmp_path, "run", 0).end("finished")
+    was, replaced = meta(run), runs.prepare(run)
+    runs.Record.start(run, tmp_path, "run", 1)
+    with monkeypatch.context() as full:
+        full.setattr(Path, "write_text", lambda *a, **k: (_ for _ in ()).throw(OSError("No space left on device")))
+        replaced.put_back()
+    assert meta(run) == was
+    replaced.put_back()  # and what someone put back by hand is not deleted
+    assert meta(run) == was
 
 
 def test_a_bad_name_is_refused(city, capsys):
@@ -250,8 +287,8 @@ def test_a_run_folder_moved_away_opens_with_its_config_and_the_inputs_named(city
 
 
 def test_the_config_copy_holds_every_adapter_file_the_project_names(tmp_path):
-    from choicegraph.core.inputs import InputDecl
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.settings.project_decl import ProjectDecl
+    from choicegraph.core.world.inputs import InputDecl
 
     root = tmp_path / "p"
     (root / "packages" / "a").mkdir(parents=True)

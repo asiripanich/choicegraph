@@ -11,17 +11,17 @@ import yaml
 
 from choicegraph.cli import main
 from choicegraph.core.compare import compare, mean_of, road_totals, side_by_side, transit_totals
-from choicegraph.skimstore import write_omx
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
+from choicegraph.omx import write_omx
 from citydata import Ended, copy_city
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
 
 
-@pytest.fixture()
-def city(tmp_path):
+@pytest.fixture(scope="module")
+def two_runs(tmp_path_factory):
     """The test city run as it is (runs/base) and with walking made rare (runs/short_walks)."""
-    proj = copy_city(tmp_path / "city")
+    proj = copy_city(tmp_path_factory.mktemp("two_runs") / "city")
     spec = proj / "packages" / "travel" / "models" / "tour_mode.yaml"
     spec.write_text(spec.read_text().replace("od.dist <= 3", "od.dist <= c.walk_limit"))
     (proj / "constants.yaml").write_text("walk_limit: 3\n")
@@ -30,6 +30,12 @@ def city(tmp_path):
     assert main(["run", str(proj), *OPT]) == 0
     assert main(["run", str(proj), "--scenario", "short_walks", *OPT]) == 0
     return proj
+
+
+@pytest.fixture()
+def city(two_runs, tmp_path):
+    """A copy of the project and its two runs: a saved run does not know the folder it is in."""
+    return shutil.copytree(two_runs, tmp_path / "city")
 
 
 def test_compare_puts_every_summary_beside_the_base(city, capsys):
@@ -139,6 +145,21 @@ def test_rows_only_one_run_has_count_zero_and_rows_without_keys_match_in_order()
     assert total.rows() == [(4.0, 5.0, 1.0)]
 
 
+def test_a_run_given_as_a_folder_is_compared_from_anywhere(city, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)  # in no project
+    assert main(["compare", str(city / "runs" / "short_walks")]) == 0
+    assert "short_walks beside base" in capsys.readouterr().out
+    assert main(["compare", "short_walks"]) == 2
+    assert "short_walks is no folder, and there is no project.yaml" in capsys.readouterr().err
+    runs = city / "runs"
+    for a, b in (("short_walks", "base"), (runs / "short_walks", runs / "base")):
+        for where in (city, tmp_path) if Path(a).is_absolute() else (city,):
+            monkeypatch.chdir(where)
+            capsys.readouterr()
+            assert main(["compare", str(a), str(b)]) == 2  # the second would be read as the project
+            assert f"to compare two runs, use choicegraph compare {a} --base {b}" in capsys.readouterr().err
+
+
 def test_compare_needs_a_finished_base(city):
     meta = city / "runs" / "base" / "run.json"
     meta.write_text(meta.read_text().replace('"status": "finished"', '"status": "failed"'))
@@ -198,7 +219,8 @@ def test_compare_does_not_name_an_option_the_scenario_sets(city):
 
 # --------------------------------------------------------------------------- several seeds
 def test_seeds_run_the_base_and_a_scenario_and_compare_gives_the_range(tmp_path, capsys, monkeypatch):
-    from choicegraph.core import seeds, side_by_side
+    from choicegraph.core import side_by_side
+    from choicegraph.core.saved import seeds
 
     def here(argv, console):  # in this process: the runs are small
         cut = argv.index("--cores") if "--cores" in argv else len(argv)
@@ -262,7 +284,7 @@ def test_the_mean_over_seeds_and_the_range_of_its_change():
 
 
 def test_a_seed_that_did_not_finish_is_left_out_and_one_run_does_not_pair_with_seeds(city, capsys):
-    from choicegraph.core import seeds
+    from choicegraph.core.saved import seeds
 
     one = city / "runs" / "short_walks"
     many = city / "runs" / "many"

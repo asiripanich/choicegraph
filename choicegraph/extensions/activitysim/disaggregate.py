@@ -43,12 +43,14 @@ households, which must declare them. The step reads the zones, the households an
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import SpecError
+from choicegraph.extend import Declarations, SpecError, StepContext, key_text, key_texts
+from choicegraph.extensions.activitysim import settings
 
 KEYS = ("templates", "origins", "destinations", "columns", "merge_on", "nearest")  # its with:
 NEEDS = ("templates", "origins", "columns", "nearest")
@@ -56,12 +58,20 @@ ORIGIN = "_origin"  # the origin zone of a made-up household
 HOUSEHOLD = "_household"  # the made-up household a made-up row belongs to
 
 
-def accessibility(ctx) -> None:
+def check(options: dict, decl: Declarations, known: Callable[[str], set[str]] | None = None) -> list[str]:
+    """What lint says about the settings: whether the steps whose logsums the columns average are there."""
+    steps = {f"columns: {column}: step": how["step"] for column, how in options["columns"].items()}
+    return settings.not_model_steps(decl, steps)
+
+
+def accessibility(ctx: StepContext) -> None:
     """Destination choice logsums of a made-up population in each origin zone, averaged
     onto the project's households (ActivitySim's disaggregate accessibility)."""
     opts = ctx.options  # checked by the step's options (steps.py)
     where = f"{ctx.package.name}.{ctx.step.label}"
-    decl = ctx.project.declarations
+    decl = ctx.declarations
+    if wrong := check(opts, decl):
+        raise SpecError(f"{where}: {wrong[0]}")
     link = decl.links.get(str(opts["origins"].get("link")))
     if link is None:
         raise SpecError(f"{where}: origins: link: names a link such as households.home_zone_id")
@@ -71,25 +81,22 @@ def accessibility(ctx) -> None:
 
     zones = ctx.table(zone_entity)
     origins = _origins(ctx, zones, decl.entities[zone_entity].key, opts["origins"], where)
-    sandbox = ctx.project._sandbox()
+    sandbox = ctx.sandbox()
     _copy_zones(ctx, sandbox, zone_entity)
     owner = _proto_population(ctx, sandbox, opts["templates"], link, origins, where)
 
     n_zones = zones.height
     size = _sample_size(opts.get("destinations", 0), n_zones, where)
-    steps = {s.label: s for p in ctx.project.packages for s in decl.packages[p].models}
     per_household = []
-    computed: dict[str, pl.DataFrame] = {}  # step -> its choosers' logsums: several columns can read one step
+    computed: dict[str, tuple[str, pl.DataFrame]] = {}  # step -> its choosers' table and logsums: columns share a step
     for column, how in opts["columns"].items():
-        step = steps.get(str(how.get("step")))
-        if step is None:
-            raise SpecError(f"{where}: columns: {column}: step {how.get('step')!r} is not a model step of the project")
-        if step.label not in computed:
-            computed[step.label] = sandbox.model(f"{step.package}.{step.label}", sample=size or "all").logsums()
-        ls = computed[step.label]
-        chooser = sandbox._compiled(step)[0].choosers
+        step = how["step"]
+        if step not in computed:
+            call = sandbox.model(step, sample=size or "all")
+            computed[step] = call.spec.choosers, call.logsums()
+        chooser, ls = computed[step]
         if chooser not in owner:
-            raise SpecError(f"{where}: columns: {column}: {step.label} chooses for {chooser}, which has no template")
+            raise SpecError(f"{where}: columns: {column}: {step} chooses for {chooser}, which has no template")
         ls = ls.join(owner[chooser].select("key", HOUSEHOLD), on="key", how="inner")
         conditions = how.get("where") or {}
         if conditions:
@@ -102,7 +109,7 @@ def accessibility(ctx) -> None:
                     raise SpecError(
                         f"{where}: columns: {column}: neither {chooser} nor {hh_entity} has a column {col!r}"
                     )
-                rows = rows.filter(pl.col(col).cast(pl.String) == str(value))
+                rows = rows.filter(key_texts(rows[col]) == key_text(value))
                 ls = ls.filter(pl.col(key).is_in(rows[decl.entities[table].key].implode()))
         per_household.append(ls.group_by(HOUSEHOLD).agg(pl.col("logsum").mean().alias(column)))
 
@@ -137,11 +144,11 @@ def _sample_size(value, n_zones: int, where: str) -> int:
 
 def _copy_zones(ctx, sandbox, zone_entity: str) -> None:
     """The zones as this project has them, with the columns steps attached."""
-    e = ctx.project.declarations.entities[zone_entity]
+    e = ctx.declarations.entities[zone_entity]
     raw = ctx.snapshot.raw(zone_entity)
     sandbox.world.add(zone_entity, raw)
     view = ctx.table(zone_entity)
-    links = {lk.name for lk in ctx.project.declarations.links.values() if lk.source == zone_entity}
+    links = {lk.name for lk in ctx.declarations.links.values() if lk.source == zone_entity}
     extra = [c for c in view.columns if c not in raw.columns and c not in e.derived and c not in links]
     if extra:
         sandbox.attach(zone_entity, view.select(e.key, *extra))
@@ -150,7 +157,7 @@ def _copy_zones(ctx, sandbox, zone_entity: str) -> None:
 def _proto_population(ctx, sandbox, templates: dict, link, origins: np.ndarray, where: str) -> dict:
     """The templates copied into each origin zone, in the sandbox. Returns, for each
     table, its new keys and the made-up household each belongs to."""
-    decl = ctx.project.declarations
+    decl = ctx.declarations
     read = {}
     for name, rel in templates.items():
         if name not in decl.entities:
@@ -190,14 +197,10 @@ def _proto_population(ctx, sandbox, templates: dict, link, origins: np.ndarray, 
                 rows = rows.join(up, on=f"_to_{lk.name}", how="left", maintain_order="left")
         if HOUSEHOLD not in rows.columns:
             raise SpecError(f"{where}: templates: {name} has no link up to {link.source}")
-        table = rows.select(pl.col("_new").alias(e.key), *[c for c in t.columns if c in e.attrs]).with_columns(
-            pl.lit(None).alias(a) for a in e.attrs if a not in t.columns
-        )
-        sandbox.world.add(name, table)
-        if name == link.source:
-            sandbox.world.link(link.id, keys, rows[ORIGIN].to_numpy())
-        for lk in tlinks.values():
-            sandbox.world.link(lk.id, keys, rows[f"_to_{lk.name}"].to_numpy())
+        table = rows.select(pl.col("_new").alias(e.key), *[c for c in t.columns if c in e.attrs])
+        links = {link.name: rows[ORIGIN]} if name == link.source else {}
+        links |= {lk: rows[f"_to_{lk}"] for lk in tlinks}
+        sandbox.world.add_rows(name, table, links)
         owner[name] = rows.select(pl.col("_new").alias("key"), HOUSEHOLD, ORIGIN)
     return owner
 
@@ -226,7 +229,7 @@ def _order(decl, read: dict, top: str, where: str) -> list[str]:
 
 def _merge(ctx, sandbox, opts, hh_entity, link, origins, owner, per_household, where) -> None:
     """Each made-up group's mean over its persons, onto the project's households."""
-    decl = ctx.project.declarations
+    decl = ctx.declarations
     merge_on = [str(c) for c in opts.get("merge_on") or []]
     columns = list(opts["columns"])
     proto = sandbox.view(hh_entity)

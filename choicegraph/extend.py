@@ -9,35 +9,54 @@ missing here is added here.
 Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecError`, `DataError`, `RandomStreams` and
 `ShadowPrices`. The other names serve the shipped extensions first, and change with them.
 
-- Declare: `Kind`, `never`, `ExtensionStep`, `SpecError` (the project's files are wrong), `DataError` (its data is).
-- Run a step: `StepContext`, `ChoiceResult`, `METHOD`, `combine`, `extension_model`, `Layout` (the run folder).
+- Declare: `Kind`, `never`, `ExtensionStep`, `SpecError` (the project's files are wrong), `DataError` (its data is),
+  `Declarations` (the tables, links and packages of the project, which a check of settings is given).
+- Run a step: `StepContext`, `OdMatrices` (what `step.matrices` gives), `ChoiceResult`, `METHOD`, `combine`,
+  `extension_model`, `Layout` (a run's folder, or the save of a block of one).
 - Draw: `RandomStreams`, `StepStream`, `alt_keys`, `pick`, `pick_counts`, `pick_with_errors`.
-- Compute utilities in a way of its own: `compile_model`, `CompiledModel`, `BoundModel`, `DataContext`, `check_bind`,
-  `as_coef_table`, `logsumexp`, `apply_numpy`, `row_chunks`, `WORKING_COPIES`, `KEY_ROWS`, `SAMPLE_KEY`, `widen`.
+- Compute utilities in a way of its own: `compile_model`, `CompiledModel`, `Evaluator`, `DataContext`, `check_bind`,
+  `as_coef_table`, `logsumexp`, `softmax`, `apply_numpy`, `row_chunks`, `WORKING_COPIES`, `KEY_ROWS`, `SAMPLE_KEY`, `widen`.
 - Read a spec format of its own (`SPEC_TYPES`): `ExtensionModel`, `ChoiceModel`, `load_spec`, `named_file` (a file the spec
   names, from the package's folders), `read_spec_yaml` (a model's file without the step's settings), `read_yaml`, and the schema pieces `obj`, `described`, `STR`, `INT`, `BOOL`.
-- Meet a target or a capacity: `ShadowPrices`, `same_targets`, `Solve`, and the module `expected`.
-- Read expressions and write files: the modules `expr` and `outputs`, and `write_omx`.
+- Find rows by key: `positions`, and `key_text` and `key_texts` (a value and a column as the text that codes are compared by).
+- Meet a target or a capacity: `ShadowPrices`, `ShadowTargets`, `Solve`, and the module `expected`.
+- Write files: the module `outputs`, and `write_omx`.
 """
 
 from ._yaml import read_spec_yaml, read_yaml
-from .core import expected, expr, outputs
-from .core.capacity import Solve
-from .core.choice import METHOD, WORKING_COPIES, ChoiceModel, ChoiceResult, ExtensionModel, row_chunks
-from .core.extensions import ExtensionStep, Kind, extension_model, never
-from .core.layout import Layout
-from .core.rounds import combine
-from .core.step_context import StepContext
-from .core.store import KEY_ROWS
-from .data import DataContext, DataError
-from .engine import SAMPLE_KEY, BoundModel, CompiledModel, as_coef_table, check_bind, compile_model, logsumexp
+from .core.choices import expected
+from .core.choices.capacity import Solve
+from .core.choices.choice import METHOD, ChoiceResult, combine
+from .core.choices.chunks import WORKING_COPIES, row_chunks
+from .core.choices.models import ExtensionModel
+from .core.choices.shadow_targets import ShadowTargets
+from .core.packages.decl import Declarations
+from .core.packages.extensions import ExtensionStep, Kind, extension_model, never
+from .core.steps import outputs
+from .core.steps.step_context import StepContext
+from .core.tables.matrices import OdMatrices
+from .core.world.layout import Layout
+from .core.world.store import KEY_ROWS
+from .data import DataContext, key_text, key_texts, positions
+from .engine import (
+    SAMPLE_KEY,
+    CompiledModel,
+    as_coef_table,
+    check_bind,
+    compile_model,
+    logsumexp,
+    softmax,
+)
+from .errors import DataError, SpecError
+from .evaluator import Evaluator
 from .expressions import apply_numpy
 from .narrow import widen
+from .omx import write_omx
 from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_with_errors
 from .schema import BOOL, INT, STR, described, obj
-from .shadow import ShadowPrices, same_targets
-from .skimstore import write_omx
-from .spec import SpecError, load_spec, named_file
+from .shadow import ShadowPrices
+from .spec import ChoiceModel
+from .spec_files import load_spec, named_file
 
 __all__ = [
     "BOOL",
@@ -47,18 +66,21 @@ __all__ = [
     "SAMPLE_KEY",
     "STR",
     "WORKING_COPIES",
-    "BoundModel",
     "ChoiceModel",
     "ChoiceResult",
     "CompiledModel",
     "DataContext",
     "DataError",
+    "Declarations",
+    "Evaluator",
     "ExtensionModel",
     "ExtensionStep",
     "Kind",
     "Layout",
+    "OdMatrices",
     "RandomStreams",
     "ShadowPrices",
+    "ShadowTargets",
     "Solve",
     "SpecError",
     "StepContext",
@@ -71,8 +93,9 @@ __all__ = [
     "compile_model",
     "described",
     "expected",
-    "expr",
     "extension_model",
+    "key_text",
+    "key_texts",
     "load_spec",
     "read_spec_yaml",
     "read_yaml",
@@ -84,8 +107,9 @@ __all__ = [
     "pick",
     "pick_counts",
     "pick_with_errors",
+    "positions",
     "row_chunks",
-    "same_targets",
+    "softmax",
     "widen",
     "write_omx",
 ]

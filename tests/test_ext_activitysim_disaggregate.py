@@ -7,11 +7,12 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.spec import SpecError
+from choicegraph.core.lint.graph import describe
+from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim import disaggregate
+from projects import write_project
 
 DIST = np.array([[1.0, 2.0, 4.0], [2.0, 1.0, 3.0], [4.0, 3.0, 1.0]])
-ZONES = [11, 12, 13]
 JOBS = np.array([10.0, 20.0, 40.0])
 SHOPS = np.array([5.0, 1.0, 1.0])
 
@@ -96,7 +97,7 @@ TEMPLATES = {
     "tours": "tour_id,person,tour_type\n1,1,shopping\n2,3,shopping\n3,4,other\n",
 }
 
-STEP = """
+STEP = """\
   - use: activitysim.disaggregate_accessibility
     with:
       templates: {{households: models/hh.csv, persons: models/per.csv, tours: models/tours.csv}}
@@ -115,20 +116,17 @@ STEP = """
 
 
 def make(tmp_path, size=0, pop=(1, 1, 1), step=STEP, templates=TEMPLATES):
-    pkg = tmp_path / "packages" / "activitysim"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [activitysim]\n")
-    (tmp_path / "data.py").write_text(
-        DATA.format(dist=DIST.tolist(), jobs=JOBS.tolist(), shops=SHOPS.tolist(), pop=list(pop))
-    )
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    for name, text in {"work_place": WORK, "work_sample": WORK_SAMPLE, "shop_place": SHOP}.items():
-        (pkg / "models" / f"{name}.yaml").write_text(text)
-    (pkg / "models" / "coef.csv").write_text("name,value\nb_dist,-0.5\nb_inc,0.2\n")
-    for name, file in {"households": "hh", "persons": "per", "tours": "tours"}.items():
-        (pkg / "models" / f"{file}.csv").write_text(templates[name])
-    (pkg / "package.yaml").write_text("package: activitysim\nsteps:" + step.format(size=size))
-    return tmp_path
+    data = DATA.format(dist=DIST.tolist(), jobs=JOBS.tolist(), shops=SHOPS.tolist(), pop=list(pop))
+    models = {
+        "work_place.yaml": WORK,
+        "work_sample.yaml": WORK_SAMPLE,
+        "shop_place.yaml": SHOP,
+        "coef.csv": "name,value\nb_dist,-0.5\nb_inc,0.2\n",
+        "hh.csv": templates["households"],
+        "per.csv": templates["persons"],
+        "tours.csv": templates["tours"],
+    }
+    return write_project(tmp_path, data, ENTITIES, step.format(size=size), models, package="activitysim")
 
 
 def logsum(utility) -> np.ndarray:
@@ -147,7 +145,7 @@ def run_step(tmp_path, **kw):
     cg = choicegraph.open(make(tmp_path, **kw))
     pkg = cg.declarations.packages["activitysim"]
     step = pkg.steps[0]
-    disaggregate.accessibility(choicegraph.core.step_context.StepContext(cg, pkg, step, "micro"))
+    disaggregate.accessibility(choicegraph.core.steps.step_context.StepContext(cg, pkg, step, "micro"))
     return cg, cg.view("households").sort("household_id")
 
 
@@ -165,6 +163,14 @@ def test_each_household_takes_the_mean_over_the_made_up_persons_of_its_zone(tmp_
     assert not cg.log.frame.height  # nothing was chosen or logged
 
 
+@pytest.mark.parametrize("cars", ["1", "1.0"])
+def test_where_finds_a_code_in_a_column_of_floats(tmp_path, cars):
+    floats = "household_id,income,cars\n1,1,0.0\n2,2,0.0\n3,1,1.0\n"
+    step = STEP.replace("{{cars: 1}}", f"{{{{cars: {cars}}}}}")
+    _, hh = run_step(tmp_path, step=step, templates={**TEMPLATES, "households": floats})
+    assert hh["other_access"].to_list() == [None, pytest.approx(shop()[1]), None, None]
+
+
 def test_origins_skip_zones_without_weight_and_the_rest_take_the_nearest(tmp_path):
     _, hh = run_step(tmp_path, pop=(0, 0, 5))  # only zone 13 is an origin
     w1, w2 = work(1), work(2)
@@ -175,7 +181,7 @@ def test_origins_skip_zones_without_weight_and_the_rest_take_the_nearest(tmp_pat
 def test_origin_sample_draws_size_zones_by_weight(tmp_path):
     cg, _ = run_step(tmp_path, size=2, pop=(0, 3, 5))  # two zones with weight: both, whatever the draw
     pkg = cg.declarations.packages["activitysim"]
-    ctx = choicegraph.core.step_context.StepContext(cg, pkg, pkg.steps[0], "micro")
+    ctx = choicegraph.core.steps.step_context.StepContext(cg, pkg, pkg.steps[0], "micro")
     dis = pkg.module("disaggregate")
     zones = cg.view("zones")
     assert dis._origins(ctx, zones, "zone_id", {"size": 2, "weight": "pop"}, "x").tolist() == [12, 13]
@@ -215,6 +221,12 @@ def test_logsums_errors(tmp_path):
         cg.model("shop_place", sample=3)
 
 
+def test_lint_names_the_step_that_is_not_there(tmp_path):
+    step = STEP.replace("step: shop_place,", "step: nowhere,", 1)
+    problems = describe(make(tmp_path, step=step)).problems
+    assert any("columns: shop_access: step 'nowhere' is not a model step of the project" in p for p in problems)
+
+
 @pytest.mark.parametrize(
     ("change", "match"),
     [
@@ -235,7 +247,7 @@ def test_errors_name_the_setting(tmp_path, change, match):
 
 
 def test_python_steps_take_with_but_not_kind(tmp_path):
-    from choicegraph.core.decl import load_package
+    from choicegraph.core.steps.package_files import load_package
 
     pkg = tmp_path / "p"
     pkg.mkdir()

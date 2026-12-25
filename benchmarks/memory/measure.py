@@ -19,6 +19,7 @@ import ctypes
 import gc
 import json
 import logging
+import mmap
 import shutil
 import sys
 import tempfile
@@ -31,10 +32,10 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.core.graph import describe
-from choicegraph.core.progress import memory
+from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import Project
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.machine.memory import memory
 
 NEWEST = pl.CompatLevel.newest()
 SKIP_TYPES = (
@@ -63,6 +64,7 @@ HOLDERS = {
     "snapshot.partial": "snapshot",
     "snapshot.tables": "snapshot",
     "snapshot.counted": "snapshot",
+    "snapshot.indexes": "snapshot",
     "project.results": "results",
     "project.matrices": "matrices",
     "project.models": "models",  # compiled models: fixed per scenario, not per household
@@ -117,7 +119,8 @@ class Inventory:
         base: Any = a
         while isinstance(getattr(base, "base", None), np.ndarray):
             base = base.base
-        if isinstance(base, np.memmap) or type(getattr(base, "base", None)).__name__ == "mmap":
+        owner = getattr(base, "base", None)  # what gave a view its memory: np.frombuffer goes through a memoryview
+        if isinstance(base, np.memmap) or isinstance(getattr(owner, "obj", owner), mmap.mmap):
             kind, size = "memmap", 0  # a mapped file is the system's, not the run's
         else:
             kind, size = "ndarray", int(base.nbytes)
@@ -211,7 +214,7 @@ def inventory(project: Project) -> dict[str, Any]:
         inv.walk("world.links", n, df)
     for n, df in w._measures.items():
         inv.walk("world.measures", n, df)
-    for (e, _), (_, _, values) in w._derived.items():
+    for (e, _), values in w._derived.items():
         inv.walk("world.derived", e, values)
     for snap in [w._snapshot] if w._snapshot is not None else []:
         for n, df in snap._partial.items():
@@ -219,15 +222,17 @@ def inventory(project: Project) -> dict[str, Any]:
         for n, df in snap._tables.items():
             inv.walk("snapshot.tables", n, df)
         inv.walk("snapshot.counted", "counted", snap._counted)
-    for e, df in project._extra.items():
+        for n, index in snap._indexes.items():
+            inv.walk("snapshot.indexes", n, index)
+    for e, df in project._held._frames.items():
         inv.walk("project.extra", e, df)
     for key, r in project.results.items():
         inv.walk("project.results", key, r)
     for key, m in project._matrices.items():
         inv.walk("project.matrices", key, m)
-    inv.walk("project.timetables", "timetables", project._timetables)
-    inv.walk("project.chains", "chains", project._chains)
-    inv.walk("project.models", "models", project._models)
+    inv.walk("project.timetables", "timetables", project._held.timetables)
+    inv.walk("project.chains", "chains", project._held.chains)
+    inv.walk("project.models", "models", project._models._compiled)
     inv.walk("project.log", "log", project.log)
     inv.walk("world.other", "world", w)
     inv.walk("project.other", "project", project)
@@ -271,12 +276,14 @@ def smaps() -> dict[str, int]:
 
 
 def digest(project: Project) -> dict[str, list[Any]]:
-    """Height and row hash of the four result tables, in key order, with the columns sorted by name:
+    """Height and row hash of the result tables the project has, in key order, with the columns sorted by name:
     the order of derived columns in a view depends on what the cache held, so the hash must not.
     Nor may it depend on a column's type: integers hash as Int64 and labels as text, so a
     run that stores columns narrower gives the same digest when its values are the same."""
     out = {}
     for name in ("households", "persons", "tours", "trips"):
+        if name not in project.declarations.entities:
+            continue
         t = project.view(name)
         t = t.sort(t.columns[0]).select(sorted(t.columns))
         t = t.with_columns(
@@ -322,11 +329,11 @@ def teardown(project: Project, out: Path) -> None:
         ("results", project.results.clear),
         ("links", w._links.clear),
         ("rows", w._rows.clear),
-        ("extra", project._extra.clear),
-        ("timetables", project._timetables.clear),
-        ("chains", project._chains.clear),
+        ("extra", project._held._frames.clear),
+        ("timetables", project._held.timetables.clear),
+        ("chains", project._held.chains.clear),
         ("matrices", project._matrices.clear),
-        ("compiled models", project._models.clear),
+        ("compiled models", project._models._compiled.clear),
     ]
     torn: list[dict[str, Any]] = []
     for name, drop in drops:

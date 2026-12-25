@@ -31,6 +31,7 @@ from choicegraph.extend import (
     alt_keys,
     never,
     pick_with_errors,
+    positions,
 )
 
 COLUMN = "stop_time_duration"
@@ -39,8 +40,6 @@ _KEPT = ("tour", "outbound", "trip_num", "trip_count", "leg_duration")
 
 def leg_departures(step, model, compiled):
     where = f"{model.name} (kind activitysim.leg_departures)"
-    if step.options:
-        raise SpecError(f"{where}: takes no with: options")
     if step.mode != "micro":
         raise SpecError(f"{where}: each leg draws one split of its hours, so it runs in micro mode only")
     table = model.alternatives_table
@@ -78,26 +77,19 @@ def leg_departures(step, model, compiled):
             f"{where}: the spec's filter: must pick the trips in between: "
             "chooser.trip_num > 1 and chooser.trip_num < chooser.trip_count"
         )
-    rows = _rows(ids)
-
-    stops, prob, ahead = _choose(side, U, rows, step.project.streams.step(f"{model.name}"))
-    depart = _departs(trips, stops)
     keys = trips["trip_id"].to_numpy()
-    p = np.ones(len(keys))
-    between = ~trips["fixed"].to_numpy()
-    p[between] = np.array([prob[k] for k in side["trip_id"].to_list()])
-    margin = None
-    if METHOD.get() == "eet":  # a trip in between carries its leg's margin; the fixed ones chose nothing
-        margin = np.full(len(keys), np.nan)
-        margin[between] = np.array([ahead[k] for k in side["trip_id"].to_list()])
+    rows = np.full(len(keys), -1)  # each trip's row of U, -1 for the fixed ones
+    rows[positions(keys, ids)] = np.arange(len(ids))
+    stops, prob, margin = _choose(trips, U, rows, step.streams.step(f"{model.name}"))
+    depart = _departs(trips, stops)
     return ChoiceResult(
-        model.name, model.choosers, keys, depart, p, np.zeros(len(keys)), np.ones(len(keys)), "micro", margin=margin
+        model.name, model.choosers, keys, depart, prob, np.zeros(len(keys)), np.ones(len(keys)), "micro", margin=margin
     )
 
 
 def _trips(step, kept) -> pl.DataFrame:
     """trip_id, tour, outbound, trip_num, trip_count, leg_duration, start, end, fixed. None of them blank."""
-    decl = step.project.declarations
+    decl = step.declarations
     key = decl.entities["trips"].key
     tours = step.table("tours").select(pl.col(decl.entities["tours"].key).cast(pl.Int64).alias("tour"), "start", "end")
     trips = (
@@ -118,17 +110,6 @@ def _trips(step, kept) -> pl.DataFrame:
         if blank:
             raise DataError(f"{len(blank)} trips have no {col}, so they get no hour, e.g. {key} {blank[:5]}")
     return trips
-
-
-def _rows(ids: np.ndarray):
-    """A function from trip ids to their rows of U (ids found by searching the sorted keys)."""
-    order = np.argsort(ids, kind="stable")
-    sorted_ids = ids[order]
-
-    def rows(keys: np.ndarray) -> np.ndarray:
-        return order[np.searchsorted(sorted_ids, keys)]
-
-    return rows
 
 
 def _by_hours(U, col) -> np.ndarray:
@@ -154,48 +135,47 @@ def splits(parts: int, hours: int) -> np.ndarray:
 
 
 def _choose(
-    side: pl.DataFrame, U: np.ndarray, rows, stream: StepStream
-) -> tuple[dict[int, int], dict[int, float], dict[int, float]]:
-    """Each trip in between: the hours at the stop before it, its leg's split's probability
-    and, with error terms, the margin the split won by."""
-    stops: dict[int, int] = {}
-    prob: dict[int, float] = {}
-    margin: dict[int, float] = {}
+    trips: pl.DataFrame, U: np.ndarray, rows: np.ndarray, stream: StepStream
+) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
+    """Each trip's hours at the stop before it, its leg's split's probability and, with error terms, the
+    margin the split won by; the fixed trips chose nothing (0 hours, probability 1, no margin)."""
+    eet = METHOD.get() == "eet"
+    stops, prob, margin = np.zeros(len(rows), np.int64), np.ones(len(rows)), np.full(len(rows), np.nan)
     legs = (
-        side.sort("trip_num")
+        trips.with_columns(at=pl.int_range(pl.len()))
+        .filter(~pl.col("fixed"))
+        .sort("trip_num")
         .group_by("tour", "outbound", maintain_order=True)
-        .agg("trip_id", pl.col("trip_count").first(), pl.col("leg_duration").first())
+        .agg("at", pl.col("trip_count").first(), pl.col("leg_duration").first())
         .sort("tour", "outbound")
     )
     for (count, hours), group in legs.group_by("trip_count", "leg_duration"):
         sp = splits(int(count) - 1, int(hours))[:, 1:]  # the first part is the time before trip 2
-        members = np.array(group["trip_id"].to_list(), dtype=np.int64)  # legs x trips 2..count-1
-        r = rows(members)
+        at = np.array(group["at"].to_list(), dtype=np.int64)  # legs x trips 2..count-1
+        r = rows[at]
         V = sum(U[r[:, t][:, None], sp[None, :, t]] for t in range(sp.shape[1]))
         with np.errstate(invalid="ignore", over="ignore"):
             top = V.max(axis=1, keepdims=True)
             e = np.exp(V - top)
             P = e / e.sum(axis=1, keepdims=True)
         leg = group["tour"].to_numpy().astype(np.int64) * 2 + (~group["outbound"].to_numpy()).astype(np.int64)
-        if METHOD.get() == "eet":  # an error per leg and way to split its hours, keyed by the split
+        if eet:  # an error per leg and way to split its hours, keyed by the split
             ways = alt_keys(np.array(["_".join(map(str, row)) for row in sp.tolist()], dtype=object))
             pick, ahead = pick_with_errors(np.where(np.isnan(V), -np.inf, V), leg, ways, stream)
-            margin.update(zip(members.ravel().tolist(), np.repeat(ahead, members.shape[1]).tolist()))
+            margin[at] = ahead[:, None]
         else:
             u = stream.uniform(leg)[:, 0]
             pick = np.minimum((np.cumsum(P, axis=1) <= u[:, None]).sum(axis=1), P.shape[1] - 1)
-        chosen = sp[pick]
-        stops.update(zip(members.ravel().tolist(), chosen.ravel().tolist()))
-        p = P[np.arange(len(pick)), pick]
-        prob.update(zip(members.ravel().tolist(), np.repeat(p, members.shape[1]).tolist()))
-    return stops, prob, margin
+        stops[at] = sp[pick]
+        prob[at] = P[np.arange(len(pick)), pick][:, None]
+    return stops, prob, margin if eet else None
 
 
-def _departs(trips, stops) -> np.ndarray:
+def _departs(trips: pl.DataFrame, stops: np.ndarray) -> np.ndarray:
     """Each trip's hour: the leg's first trip from the tour's ends, the trips in between
-    from the hours at the stops before them, the last at the leg's end."""
+    from the hours at the stops before them (`stops`, one per trip), the last at the leg's end."""
     t = trips.with_columns(
-        hours=pl.Series([stops.get(k, 0) for k in trips["trip_id"].to_list()], dtype=pl.Int64),
+        hours=pl.Series(stops),
         first=pl.when(pl.col("outbound")).then(pl.col("start")).otherwise(pl.col("end") - pl.col("leg_duration")),
         last=pl.when(pl.col("outbound")).then(pl.col("start") + pl.col("leg_duration")).otherwise(pl.col("end")),
     )

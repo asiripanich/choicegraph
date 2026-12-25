@@ -228,7 +228,8 @@ loop: starts from the final road times of runs/base (its skim version 4); --cold
 Only the loop starts there: the steps before the loop read the skims the base's read, so the warm start changes
 none of their choices. The version is copied into the scenario's own run folder, so the base can be run again later, and
 `run.json` names it under `warm_start`. Without a base to start from the run says why and starts cold. `--cold`
-starts cold anyway, as the base did.
+starts cold anyway, as the base did. A run [carried on from a checkpoint](models/call.md#carrying-on-from-a-checkpoint)
+starts as the checkpoint's run did, and warns when it cannot, because the base was run again since or is gone.
 
 Shadow prices start from the base run's too, with or without a loop. Each model with
 [shadow prices](models/shadow-pricing.md) starts from the prices the base saved, zone by zone where the zone's target

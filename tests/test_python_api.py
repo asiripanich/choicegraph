@@ -7,10 +7,11 @@ import sys
 
 import polars as pl
 import pytest
-from citydata import copy_city
 
 import choicegraph
 from choicegraph import ChoicegraphError, DataError, NotRun, SpecError
+from choicegraph.errors import TeamError
+from citydata import add_step, copy_city
 
 
 @pytest.fixture(scope="module")
@@ -41,8 +42,6 @@ def test_run_and_open_take_the_seed_the_sample_and_the_folders_by_name(tmp_path,
 
 
 def test_every_error_of_its_own_has_one_base_class(tmp_path, saved):
-    from choicegraph.core.team import TeamError
-
     assert all(issubclass(e, ChoicegraphError) for e in (SpecError, DataError, NotRun, TeamError))
     city, project = saved
     with pytest.raises(SpecError, match="no step called 'tour_mod'; did you mean 'tour_mode'"):
@@ -99,11 +98,11 @@ def test_the_public_names_of_a_project_a_world_and_a_log(saved):
         *("model", "models", "explain", "view", "attach", "summaries", "sample_rate"),
     }
     assert public(type(project.world)) - {"load"} == {
-        *("add", "update", "remove", "new_keys", "link", "unlink", "publish", "measure", "snapshot"),
+        *("add", "add_rows", "update", "remove", "new_keys", "link", "unlink", "publish", "measure", "snapshot"),
         *("draw", "normal", "sample", "use_skims", "current_skims", "save", "memory"),
     }
     assert public(type(project.log)) - {"load"} == {
-        *("record", "choices", "reasons_for", "count", "labelled", "view", "where", "skims_read"),
+        *("choices", "reasons_for", "count", "labelled", "view", "where", "skims_read"),
     }
     assert not hasattr(project.world, "skims")
 
@@ -126,18 +125,13 @@ def test_one_name_where_a_list_is_taken_is_a_list_of_one(tmp_path):
 
 
 def test_a_step_reads_its_own_settings_as_step_options(tmp_path):
-    city = copy_city(tmp_path / "city")
-    package = city / "packages" / "travel"
-    (package / "steps.py").write_text(
-        (package / "steps.py").read_text() + "\n\ndef near(step):\n"
+    code = (
+        "\n\ndef near(step):\n"
         "    t = step.table('tours')\n"
         "    step.attach('tours', t.select('tour_id', near=t['tour_id'] < step.options['below']))\n"
     )
-    text = (package / "package.yaml").read_text()
-    model = "  - model: models/tour_mode.yaml"
-    assert model in text
     step = "  - python: steps.near\n    reads: [tours]\n    writes: [tours.near]\n    with: {below: 5}\n"
-    (package / "package.yaml").write_text(text.replace(model, step + model))
+    city = add_step(copy_city(tmp_path / "city"), step, code)
     project = choicegraph.open(city, options={"households": 30})
     project.simulate()
     tours = project.view("tours")

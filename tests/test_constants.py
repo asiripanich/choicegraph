@@ -7,22 +7,24 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 import pytest
 import yaml
 
 import choicegraph
 from choicegraph import cli
-from choicegraph.core import constants as constants_file
-from choicegraph.core import expr as cexpr
-from choicegraph.core import extends
-from choicegraph.core.constants import Constants
-from choicegraph.core.graph import describe
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings import extends
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
+from choicegraph.core.tables import constants as constants_file, expr as cexpr
+from choicegraph.core.tables.constants import Constants
+from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
+from choicegraph.errors import SpecError
 from choicegraph.schema import check
-from choicegraph.spec import SpecError, parse_spec
+from choicegraph.spec import parse_spec
 from citydata import copy_city
 
 TESTS = Path(__file__).resolve().parent
@@ -204,6 +206,30 @@ def test_lint_names_the_nearest_constant_and_notes_one_nothing_reads(tmp_path):
     assert cli.main(["lint", str(proj)]) == 1
 
 
+def test_a_constant_that_only_the_specs_of_logsums_read_counts_as_read(tmp_path):
+    proj = named_city(tmp_path / "city")
+    (proj / "constants.yaml").write_text((proj / "constants.yaml").read_text() + "inner: 1\ninnermost: 1\n")
+    text = spec_path(proj).read_text()
+
+    def spec(name, constant, logsum=None):
+        out = text.replace("model: tour_mode", f"model: {name}").replace("c.walk_limit", f"c.{constant}")
+        if logsum is not None:
+            out = out.replace("utilities:\n", f"utilities:\n  - 0.1 * logsum.{logsum}\n")
+            out += f"\nlogsums: {{{logsum}: {logsum}.yaml}}\n"
+        (spec_path(proj).parent / f"{name}.yaml").write_text(out)
+
+    spec("tour_mode", "walk_limit", logsum="inner")
+    spec("inner", "inner", logsum="innermost")
+    spec("innermost", "innermost")
+    g = describe(proj)
+    assert g.problems == [] and not any("c.inner" in n for n in g.notes)
+    project = choicegraph.open(proj, options={"households": 40})
+    (step,) = [s for s in project.declarations.packages["travel"].steps if s.label == "tour_mode"]
+    assert {"walk_limit", "inner", "innermost"} <= set(
+        step.constants(project._models)
+    )  # what run.json keeps of the step
+
+
 def spec_with(utility: str, alternatives=("a", "z"), **extra):
     return parse_spec(
         {"model": "m", "unit": "tours", "alternatives": list(alternatives), "utilities": [utility], **extra}
@@ -247,6 +273,29 @@ def test_a_constant_read_with_and_without_alt_is_an_error():
         compiled(spec, Constants({"f": {"a": 1, "z": 2}}))
 
 
+@pytest.mark.parametrize("alternatives", [["a", "z"], ["z", "a"]])
+@pytest.mark.parametrize(
+    ("extra", "utilities"),
+    [
+        ({"attributes": {"for alt in modes": {"time": "chooser.x / c.f[alt]"}}}, [1 + 3, 2 + 1.5]),
+        ({"attributes": {"a": {"time": "chooser.x / c.f['a']"}}}, [1 + 3, 2]),
+        ({"availability": {"for alt in modes": "chooser.x < 2 * c.f[alt]"}}, [-np.inf, 2]),
+        ({"filter": "chooser.x > c.f['z']"}, [1, 2]),
+        ({"utilities": ["p.b * (c.f[alt] - c.f['a'])"]}, [0, 1]),
+    ],
+    ids=["for alt in", "one alternative", "availability", "filter", "beside [alt]"],
+)
+def test_a_constant_read_by_alternative_may_be_read_with_its_key_written_out(alternatives, extra, utilities):
+    """c.f[alt] in an attribute is c.f['a'] and c.f['z'], one for each alternative."""
+    time = ["p.b * time"] if "attributes" in extra else []
+    spec = {"model": "m", "unit": "tours", "sets": {"modes": alternatives}, "alternatives": alternatives}
+    spec = {**spec, "utilities": ["p.b * c.f[alt]", *time], **extra}
+    model = compiled(parse_spec(spec), Constants({"f": {"a": 1, "z": 2}}), {"b": 1.0})
+    ctx = DataContext({"tours": pl.DataFrame({"tour_id": [1], "x": [3.0]})}, {"tours": "tour_id"})
+    got = dict(zip(alternatives, model.bind(ctx).utilities()[0]))
+    assert [got["a"], got["z"]] == utilities
+
+
 def test_c_is_the_constants_namespace_and_names_nothing_else():
     with pytest.raises(SpecError, match="not a valid attribute name"):
         spec_with("p.b * c", attributes={"c": "chooser.x"})
@@ -272,6 +321,30 @@ def test_a_constant_in_a_term_with_a_coefficient_is_one_effective_coefficient():
     model = compiled(spec, Constants({"scale": 4}))
     assert model.parameter("c.scale") == 4.0 and model.parameter("b") == 0.1
     assert "c.scale" not in set(model.coefficients["name"])  # never a coefficient: calibration cannot move it
+
+
+def test_a_constant_in_the_supply_of_a_shadow_price():
+    raw = {
+        "model": "work",
+        "unit": "persons",
+        "alternatives": ["zone"],
+        "alternatives_from": "zones",
+        "utilities": ["p.b * dest.jobs"],
+        "shadow_pricing": {
+            "segment": "chooser.kind",
+            "supply": "dest.jobs * c.filled * c.share[chooser.kind] * p.scale[chooser.kind]",
+        },
+    }
+    table = pl.DataFrame({"name": ["b", "scale"], "index": ["", "u|v"], "value": [0.1, 1.0]})
+    model = compiled(parse_spec(raw), Constants({"filled": 0.5, "share": {"u": 1, "v": 2}}), table)
+    persons = pl.DataFrame({"id": [1, 2], "kind": ["u", "v"]})
+    zones = pl.DataFrame({"zone_id": [1, 2], "jobs": [10.0, 30.0]})
+    ctx = DataContext({"persons": persons, "zones": zones}, {"persons": "id", "zones": "zone_id"})
+    assert model.bind(ctx).shadow_supply_rows(["u", "v"]).tolist() == [[5.0, 15.0], [10.0, 30.0]]
+    with pytest.raises(SpecError, match="c.share is a table of numbers by code"):
+        compiled(
+            parse_spec({**raw, "shadow_pricing": {"supply": "dest.jobs * c.share"}}), Constants({"share": {"u": 1}})
+        )
 
 
 # ------------------------------------------------------------------ in a formula of a table
@@ -397,7 +470,7 @@ def test_changing_a_constant_makes_no_new_kernel(tmp_path):
     proj = named_city(tmp_path / "city")
     code = (
         "import sys\n"
-        "from choicegraph import logsum_plan\n"
+        "from choicegraph.kernels import logsum_plan\n"
         "from choicegraph.cli import main\n"
         "logsum_plan.ROW_KERNEL_MIN_WORK = 0\n"  # the toy model is smaller than one worth a kernel
         "sys.exit(main(['compile', sys.argv[1]]))\n"

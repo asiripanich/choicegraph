@@ -2,9 +2,13 @@
 disk I/O, decompression, HDF5 per-chunk work and the float64 -> float32 cast.
 usage: profile_omx.py  (uses $SKIM_DATA, default ./data)"""
 
-import json, os, time, zlib
-import numpy as np
+import json
+import os
+import time
+import zlib
+
 import h5py
+import numpy as np
 
 D = os.environ.get("SKIM_DATA", "data")
 

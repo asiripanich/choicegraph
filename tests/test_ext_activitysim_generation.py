@@ -7,63 +7,9 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.graph import describe
-from choicegraph.spec import SpecError
-
-ALTS = "  mtf_alts: {key: row, attrs: [alt, work, school]}\n"  # the counts table
-
-ENTITIES = (
-    """
-entities:
-  persons: {key: person_id, attrs: [worker]}
-  tours:   {key: tour_id, attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, label], links: {person: {to: persons}}}
-"""
-    + ALTS
-)
-
-SPEC = """
-model: mandatory_tour_frequency
-unit: persons
-alternatives: [none, work1, work_and_school]
-attributes:
-  work1: {is_work1: 1}
-  work_and_school: {is_work_and_school: 1}
-utilities:
-  - is_work1 * p.b_work * chooser.worker
-  - is_work_and_school * p.b_both * chooser.worker
-coefficients: coef.csv
-files: {mtf_alts: counts.csv}
-"""
-
-COUNTS = "alt,work,school\nnone,0,0\nwork1,1,0\nwork_and_school,1,1\n"
-
-WITH = (
-    "{makes: tours, link: person, counts: mtf_alts, types: [work, school], "
-    "columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, "
-    "type_count: tour_type_count}, set: {tour_category: mandatory}}"
-)
-
-DATA = """
-import polars as pl
-
-def build(world, **_):
-    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "worker": [1, 1, 1, 0]}))
-"""
-
-
-def make(tmp_path, with_=WITH):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("seed: 1\ndata: data.py:build\nrun: [travel]\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "package.yaml").write_text(
-        f"package: travel\nsteps:\n  - model: models/mtf.yaml\n    kind: activitysim.generation\n    with: {with_}\n"
-    )
-    (pkg / "models" / "mtf.yaml").write_text(SPEC)
-    (pkg / "models" / "coef.csv").write_text("name,index,value,note\nb_work,*,3.0,\nb_both,*,2.0,\n")
-    (pkg / "models" / "counts.csv").write_text(COUNTS)
-    return tmp_path
+from choicegraph.core.lint.graph import describe
+from choicegraph.errors import SpecError
+from generation_project import ALTS, COUNTS, DATA, ENTITIES, SPEC, WITH, make
 
 
 def test_micro_makes_a_row_per_count(tmp_path):
@@ -103,6 +49,19 @@ def test_a_rows_key_is_its_choosers_key_and_its_place_among_the_types(tmp_path):
     two.simulate()
     digits = two.view("tours").select(digit=pl.col("tour_id") % 1000 // 100)["digit"]
     assert set(digits) == {0, 1}
+
+
+def test_a_column_of_random_draws_holds_draws_on_the_new_rows(tmp_path):
+    proj = make(tmp_path)
+    entities = proj / "packages" / "travel" / "entities.yaml"
+    attrs = "tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, label"
+    drawn = f"attrs: {{{attrs}, luck: {{draw: {{uniform: luck}}}}}}"
+    entities.write_text(entities.read_text().replace(f"attrs: [{attrs}]", drawn))
+    cg = choicegraph.open(proj)
+    cg.simulate()
+    tours = cg.view("tours")
+    assert tours.height and tours["label"].null_count() == tours.height  # a column with no draw waits for its step
+    assert np.array_equal(tours["luck"], cg.world.draw("luck", tours["tour_id"]))
 
 
 def test_a_chooser_with_more_rows_of_a_type_than_the_keys_hold_is_refused(tmp_path):
@@ -160,6 +119,34 @@ def test_add_gives_each_type_more_rows_than_its_count(tmp_path):
     for (_, typ), g in tours.group_by("person", "tour_type"):
         assert g["tour_type_num"].sort().to_list() == list(range(1, g.height + 1))
         assert (g["tour_type_count"] == g.height).all()
+
+
+def test_a_count_can_be_a_derived_column_or_one_that_an_earlier_step_made(tmp_path):
+    root = make(tmp_path, WITH.replace("[work, school]", "[both, twice]"))
+    package = root / "packages" / "travel"
+    entities = package / "entities.yaml"
+    entities.write_text(entities.read_text().replace(ALTS, ALTS.replace("]}", "], derived: {both: work + school}}")))
+    steps = package / "package.yaml"
+    twice = "  - python: steps.twice\n    reads: [mtf_alts]\n    writes: [mtf_alts.twice]\n"
+    steps.write_text(steps.read_text().replace("steps:\n", f"steps:\n{twice}"))
+    (package / "steps.py").write_text(
+        "def twice(mtf_alts):\n    return mtf_alts.with_columns(twice=mtf_alts['school'] * 2)\n"
+    )
+    assert describe(root).problems == []
+    cg = choicegraph.open(root)
+    cg.simulate()
+    chosen = cg.log.view("mandatory_tour_frequency")["mandatory_tour_frequency"].to_list()
+    made = cg.view("tours")["tour_type"].to_list()
+    work, school = chosen.count("work1") + chosen.count("work_and_school"), chosen.count("work_and_school")
+    assert school and made.count("both") == work + school and made.count("twice") == 2 * school
+
+
+def test_set_can_give_the_new_rows_a_weight(tmp_path):
+    root = make(tmp_path, WITH.replace("set: {", "set: {weight: 2.0, "))
+    assert describe(root).problems == []
+    cg = choicegraph.open(root)
+    cg.simulate()
+    assert set(cg.view("tours")["weight"]) == {2.0}
 
 
 def test_type_values_store_another_value_than_the_types_name(tmp_path):
@@ -444,9 +431,8 @@ def test_a_frequency_choice_over_an_alternatives_table_is_called_the_same_way(tm
 
 def test_rows_are_numbered_within_each_choice_and_each_type():
     """make_rows against the plain loop it replaced: type, number, count, type number and type count per row."""
-    from types import SimpleNamespace
-
     import importlib
+    from types import SimpleNamespace
 
     make_rows = importlib.import_module("choicegraph.extensions.activitysim.generation").make_rows
     per = np.array([[2, 0, 1], [0, 0, 0], [1, 3, 0]])
@@ -470,10 +456,10 @@ def test_rows_are_numbered_within_each_choice_and_each_type():
 def test_model_files_read_once_and_must_agree(tmp_path):
     from types import SimpleNamespace
 
-    from choicegraph.core.model_files import model_files
+    from choicegraph.core.world.model_files import model_files
 
     a, b = str(tmp_path / "a.csv"), str(tmp_path / "b.csv")
-    spec = lambda files: SimpleNamespace(files=files)  # noqa: E731 - a stand-in model
+    spec = lambda files: SimpleNamespace(files=files)  # a stand-in model
     found = model_files([("m1.yaml", spec({"a_alts": a})), ("m2.yaml", spec({"a_alts": a, "b_alts": b}))])
     assert found == {"a_alts": (a, "m1.yaml"), "b_alts": (b, "m2.yaml")}  # a file two models name, once
     with pytest.raises(SpecError, match=r"m2.yaml: files: reads a_alts from .*b.csv, but m1.yaml reads it from"):

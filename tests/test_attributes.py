@@ -5,10 +5,15 @@ import polars as pl
 import pytest
 
 from choicegraph import SpecError
+from choicegraph.cli import main
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
-from choicegraph.cli import main
-from test_return_leg import OD, ctx  # noqa: F401  (fixture)
+from toy_models import OD, legs_context
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    return legs_context()
 
 
 def _spec(attributes, utilities, **extra):
@@ -57,7 +62,7 @@ def test_an_attribute_an_alternative_lacks_is_zero_and_needs_no_coefficient(ctx)
     model = compile_model(spec, pl.DataFrame(rows))
     by_alt = {a.name: [t.source for t in a.terms] for a in spec.alternatives}
     assert len(by_alt["rail"]) == 1 and "b_free[alt]" in by_alt["rail"][0]  # only the test that fare is 0
-    assert by_alt["bus"] == ["b_cost * fare @ bus", "b_free[alt] * fare == 0 @ bus"]
+    assert by_alt["bus"] == ["b_cost * fare", "b_free[alt] * (fare == 0)"]
     U = model.bind(ctx).utilities()
     assert np.allclose(U[:, 2], 1.0)
     assert np.allclose(U[:, 1], -2.0)
@@ -66,8 +71,8 @@ def test_an_attribute_an_alternative_lacks_is_zero_and_needs_no_coefficient(ctx)
 def test_explain_names_the_attribute_and_a_number_stays_data(ctx):
     spec = _spec({"car": {"time": "od.asym * 2"}, "bus": {"time": 3}}, ["p.b * time"])
     car, bus, rail = spec.alternatives
-    assert [t.source for t in car.terms] == ["b * time @ car"]
-    assert [t.source for t in bus.terms] == ["b * time @ bus"] and set(spec.effective) == {"b"}  # not b*3
+    assert [t.source for t in car.terms] == ["b * time"]
+    assert [t.source for t in bus.terms] == ["b * time"] and set(spec.effective) == {"b"}  # not b*3
     assert rail.terms == ()
     U = _utilities(spec, ctx, b=2.0)
     assert np.allclose(U[:, 1], 6.0) and np.allclose(U[:, 2], 0.0)

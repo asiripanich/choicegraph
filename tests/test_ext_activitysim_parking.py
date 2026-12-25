@@ -1,15 +1,15 @@
 """parking_location_choice: each drive trip to a CBD zone with parking chooses where to
 park (prototype_arc's spec, kept in tests/data/parking_location)."""
 
-import shutil
 from pathlib import Path
 
 import numpy as np
-import pytest
 import polars as pl
+import pytest
 
 import choicegraph
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
+from projects import write_project
 
 SPEC = Path(__file__).parent / "data" / "parking_location"
 
@@ -58,18 +58,9 @@ def build(world, **_):
 
 
 def make(tmp_path):
-    pkg = tmp_path / "packages" / "trips"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("seed: 1\ndata: data.py:build\nrun: [trips]\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    for f in SPEC.iterdir():
-        shutil.copy(f, pkg / "models" / f.name)
-    (pkg / "package.yaml").write_text(
-        "package: trips\nsteps:\n"
-        "  - use: activitysim.parking_location_choice\n    spec: models/parking_location_choice.yaml\n"
-    )
-    return tmp_path
+    steps = "  - use: activitysim.parking_location_choice\n    spec: models/parking_location_choice.yaml\n"
+    models = {f.name: f.read_text() for f in SPEC.iterdir()}
+    return write_project(tmp_path, DATA, ENTITIES, steps, models, project="seed: 1\n", package="trips")
 
 
 def test_drive_trips_to_the_cbd_choose_a_parking_zone(tmp_path):

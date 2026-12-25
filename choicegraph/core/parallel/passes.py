@@ -1,0 +1,152 @@
+"""A demand and supply loop in blocks (core.parallel.blocks): the loop runs pass by pass, each pass in blocks.
+
+    before the loop   one process, every household: the steps before the loop, once. Saved.
+    a pass            shared       a process, every household: the loop's steps up to the last where households
+                                   meet (shadow prices). It starts from what the steps before the loop left and
+                                   from the prices of the pass before. Saved. (None: the loop has no such step.)
+                      blocks       B blocks, K at a time, each with its share of what the shared phase saved: the rest of
+                                   the loop's household steps. Each block saves its own files and its share of the
+                                   trips the loop adds up.
+                      once a pass  a process with no household table: adds up the blocks' shares, averages them
+                                   over the passes (MSA), and runs the steps that need the whole region (the road
+                                   assignment), which writes a new skim version.
+    the hub           reads the pass's row (how far the demand moved) and goes round again or not, as a loop on
+                      one process does.
+    after the loop    blocks again, from the last pass's saves: the steps after the loop (a block cannot know
+                      its pass is the last, and the steps after the loop read the skims the last assignment wrote),
+                      then the combine phase as for a run without a loop (core.parallel.combine).
+
+What a pass carries to the next is what `Project._run_loop` carries and nothing else: the skim versions (files, the
+hub keeps their list), the averaged matrices (the hub holds them between the once-steps processes), the prices of
+the models in the shared phase (their save), and the households skipped so far. Draws are keyed by step and chooser, never by
+pass, so the choices equal a loop on one process. Every pass starts from the tables as they stood before the loop:
+each pass's block saves go to a new folder, and the pass before is deleted once the new one is whole.
+"""
+
+from __future__ import annotations
+
+import shutil
+import time
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+import polars as pl
+
+from ..packages.phases import BLOCKS, COMBINE, ONCE, SHARED
+from ..reporting.board import Board
+from ..reporting.progress import SCHEMA
+from ..saved.resume import Made
+from ..steps.loop import LoopState
+from ..tables.matrices import OdMatrices
+from .hub import Hub, Outcome
+from .merge import read_skipped, read_steps
+from .phase_work import Block, OncePass, SharedPass, shared
+from .processes import Job
+
+
+@dataclass
+class Looped:
+    """What the passes leave for the combine phase that the saves of the last blocks do not hold."""
+
+    rows: list[dict] = field(default_factory=list)  # a row of log.loops per pass
+    averages: dict[str, OdMatrices] = field(default_factory=dict)
+    made: dict[str, Made] = field(default_factory=dict)  # what the last pass's once-steps were made of
+    steps: list[pl.DataFrame] = field(default_factory=list)  # the rows of steps.csv
+    skipped: list[pl.DataFrame] = field(default_factory=list)  # the records of the households skipped
+
+    def take(self, saves: list[Path]) -> None:
+        """Keep the steps and the skipped households of a phase, whose saves go once the next pass is whole."""
+        self.steps.append(read_steps(saves))
+        self.skipped += read_skipped(saves)
+
+
+@dataclass(frozen=True)
+class _Pass:
+    """What a pass leaves for the next one and for the steps after the loop."""
+
+    state: LoopState  # with the loop's matrices averaged over the passes so far
+    summed: frozenset[str]  # those that a step of the shared phase adds up
+    shared: list[Path]  # the saves of its shared phase; none when the loop has no such step
+    saves: list[Path]  # of its last phase that holds households
+    rows: int  # choice rows
+
+
+def run_passes(job: Job, board: Board) -> Outcome:
+    """Run the plan's loop pass by pass, then what is left of the run (core.parallel.blocks.run calls this when the
+    plan has a loop that runs in blocks)."""
+    plan, lp = job.plan, job.plan.loop
+    assert lp is not None
+    hub, looped = Hub(replace(job, folder=job.folder.resolve()), board), Looped()
+    first, start = hub.run(shared, "before the loop", len(plan.steps_in(SHARED, "before")), note=", together")
+    board.say(f"before the loop done in {hub.seconds} s ({len(first.steps)} steps)")
+    looped.take(start)
+    last, done, k = _Pass(LoopState(lp), frozenset(), [], start, 0), False, 0
+    while k < lp.max_iterations and not done:
+        k += 1
+        board.loop_pass(f"pass {k}")
+        began = time.perf_counter()
+        last = _run_pass(hub, k, start, last, looped)
+        if k > 1:  # the pass is whole: the one before it is not needed
+            shutil.rmtree(hub.job.folder / "passes" / str(k - 1), ignore_errors=True)
+        row = last.state.row()
+        looped.rows.append(row)
+        change, done = row["demand_change"], row["converged"]
+        said = [] if change is None else [f"demand changed {change:.2%}"]
+        said += ["the demand has settled"] if done else []
+        board.say(", ".join([f"pass {k} done in {round(time.perf_counter() - began, 1)} s", *said]))
+        board.loop_pass(f"pass {k}", ", ".join(said))
+    looped.averages = last.state.averages()
+    rows, saves = first.rows + last.rows, last.saves
+    if tail := plan.steps_in(BLOCKS, "after"):  # in blocks again, from the last pass's saves
+        block = Block(saves, keep_log=bool(plan.steps_in(BLOCKS, "in")))
+        steps = len(tail) + len(plan.steps_in(COMBINE, "after"))
+        after, saves = hub.blocks(block, "after the last pass, blocks", steps, place="after the loop, ", within="tail")
+        rows += after.rows
+        looped.take(saves)
+    hub.combine(start + last.shared, saves, looped)
+    return hub.outcome(rows, passes=k)
+
+
+def _run_pass(hub: Hub, k: int, start: list[Path], last: _Pass, looped: Looped) -> _Pass:
+    """Pass k of the loop. start: the save of the steps before the loop. last: the pass before."""
+    plan, lp = hub.job.plan, hub.job.plan.loop
+    assert lp is not None
+    meeting, inside, once = (plan.steps_in(phase, "in") for phase in (SHARED, BLOCKS, ONCE))
+    name, within = f"pass {k}", f"passes/{k}"
+    state, rows = LoopState(lp, k), 0
+    of_shared: list[Path] = []
+    if meeting:
+        state.msa = {n: last.state.msa[n] for n in last.summed}
+        prices = last.shared[0] if last.shared else None  # every process works out the same prices
+        done, of_shared = hub.run(
+            SharedPass(start[0], lp.first + len(meeting), prices),
+            f"{name}, shared",
+            len(meeting),
+            place=f"{name}, shared phase",
+            within=within,
+            loop=state,
+            processes=hub.shared_procs,
+        )
+        hub.board.say(f"{name}, shared done in {hub.seconds} s")
+        assert done.carried.loop is not None
+        state, rows = done.carried.loop, done.rows
+        looped.take(of_shared)
+    summed, saves = frozenset(state.msa), of_shared or start
+    if inside:
+        block = Block(
+            saves,
+            stop=min([s.position for s in once], default=lp.last + 1),  # the steps for the whole region wait
+            # The combine phase adds up the sums of the last blocks to run. With steps after the loop, those are not
+            # these, and a summary may read a column those steps make.
+            sums=not plan.steps_in(BLOCKS, "after"),
+        )
+        in_block = LoopState(lp, k, block=True)
+        done, saves = hub.blocks(block, f"{name}, blocks", len(inside), place=f"{name}, ", within=within, loop=in_block)
+        rows += done.rows
+        looped.take(saves)
+    state.msa = {**last.state.msa, **state.msa}
+    done, _ = hub.run(OncePass(start[0], saves), f"{name}, once", len(once), loop=state, kind="loop once-steps")
+    assert done.carried.loop is not None
+    looped.made = done.made
+    looped.steps.append(pl.DataFrame(done.steps, schema=SCHEMA))
+    return _Pass(done.carried.loop, summed, of_shared, saves, rows)
