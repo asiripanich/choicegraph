@@ -38,7 +38,6 @@ from __future__ import annotations
 import json
 import math
 import re
-import shutil
 import warnings
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
@@ -50,6 +49,7 @@ import numpy as np
 from ..._near import closest
 from ...data import Skims
 from ...errors import DataError, SpecError
+from ...machine.files import delete
 
 # settings of local.yaml that a run takes as options, each with a flag of its own (--skims-dir)
 INPUTS_OPTION = "inputs_dir"  # the folder of the input files
@@ -115,7 +115,7 @@ def _fits(pattern: str, names: Iterable[str]) -> list[str]:
 
 def held_skims(folders: Iterable[Path]) -> set[str]:
     """The names of the skims in these stores and small zones folders, from their manifests alone."""
-    return {e["name"] for f in folders for e in json.loads((f / "manifest.json").read_text())["matrices"]}
+    return {e["name"] for f in folders for e in json.loads((f / "manifest.json").read_bytes())["matrices"]}
 
 
 @dataclass(eq=False)
@@ -281,8 +281,7 @@ class SkimCatalog:
                     release = getattr(v.store, "release", None)
                     if release is not None:
                         release()  # unmap its data file, so that deleting it frees the disk space
-                    # a version this catalog wrote, under the run folder; a save may have dropped it (core.saved.state)
-                    shutil.rmtree(v.folder, ignore_errors=True)
+                    delete(v.folder)  # a version this catalog wrote, under the run folder; a save may have dropped it
         return version
 
     def version_records(self) -> list[dict]:

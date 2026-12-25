@@ -13,6 +13,7 @@ from choicegraph.core.choices.choice import ChoiceResult
 from choicegraph.core.lint.graph import describe
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.activitysim.location import merge_results
+from projects import rewrite
 from shadow_project import SPEC, TARGET, TARGETS, counts, make, solved
 
 
@@ -247,7 +248,7 @@ def test_saved_prices_for_some_zones_and_segments(tmp_path):
     _, base = counts(proj)
     folder = base.save(tmp_path / "runs" / "base")
     path = folder / "state" / "shadow_prices" / "workplace_location.parquet"
-    pl.read_parquet(path).filter((pl.col("segment") == "1") & (pl.col("zone") != 5)).write_parquet(path)
+    rewrite(path, lambda df: df.filter((pl.col("segment") == "1") & (pl.col("zone") != 5)))
     cg = choicegraph.open(proj, options={"shadow_prices": str(folder)})
     cg.simulate()
     value, saved = shadow(cg)["value"].to_numpy().reshape(2, 5), shadow(base)["value"].to_numpy().reshape(2, 5)

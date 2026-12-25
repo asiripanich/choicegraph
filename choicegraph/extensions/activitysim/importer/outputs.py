@@ -8,12 +8,12 @@ the project keeps those whose columns it has.
 
 from __future__ import annotations
 
+import itertools
 import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import polars as pl
 import yaml
 
 from choicegraph.core.packages.decl import Declarations
@@ -22,9 +22,10 @@ from choicegraph.core.steps.outputs import column_of, logsum_of, parse_tables, p
 from choicegraph.core.tables.summaries import Summary, parse_summaries
 from choicegraph.errors import SpecError
 
-from .configs import Configs, extension_yaml, load_yaml_file
+from .configs import Configs, extension_yaml
 from .report import ModelLine, Report
 from .tables import TABLES, Tables
+from .translator import ImportError_
 
 TABLES_FILE = "write_tables.yaml"
 MATRICES_FILE = "trip_matrices.yaml"
@@ -32,6 +33,9 @@ SUMMARIES_FILE = "summaries.yaml"
 STEPS = ("write_trip_matrices", "write_tables", "summarize")  # ActivitySim's names for what is made here
 STARTER = "projects/mtc/packages/activitysim/models"  # the MTC starter's, whose columns are named as ActivitySim's
 ZONES = "zones"
+ZONE_IDS = (
+    "land_use.zone_id"  # what decode_columns turns ActivitySim's numbers of the zones back into: those of the file
+)
 # ActivitySim's tables that a choicegraph run keeps in another form
 ELSEWHERE = {"checkpoints": "the run folder's steps.csv lists the steps"}
 
@@ -95,7 +99,8 @@ def add_outputs(
                 ModelLine(asim, f"activitysim.{asim}" if steps else "models/summaries.yaml", 0, 0, said)
             )
     if made:
-        with (package / "package.yaml").open("a") as f:  # steps: is the file's last key, and models its last stage
+        # steps: is the file's last key, and models its last stage
+        with (package / "package.yaml").open("a", encoding="utf-8") as f:
             f.write(
                 yaml.dump({"outputs": made}, sort_keys=False, width=110, default_flow_style=None).replace(
                     "outputs:", "  outputs:", 1
@@ -104,7 +109,7 @@ def add_outputs(
 
 
 def _dump(path: Path, comment: str, body: Any) -> None:
-    path.write_text(comment + yaml.dump(body, sort_keys=False, width=110, default_flow_style=None))
+    path.write_text(comment + yaml.dump(body, sort_keys=False, width=110, default_flow_style=None), encoding="utf-8")
 
 
 def _known(decl, table: str) -> set[str]:
@@ -124,14 +129,9 @@ def add_trip_columns(entities: dict[str, dict], cfgs: Configs) -> None:
     trips["derived"] = {**(trips.get("derived") or {}), **add}
 
 
-def _config(cfgs: Configs) -> dict:
-    found = cfgs.path("write_trip_matrices", (".yaml",))
-    return load_yaml_file(found) if found else {}
-
-
 def _periods(cfgs: Configs) -> dict[str, tuple[int, int]]:
     """write_trip_matrices.yaml's time_periods: the first and last hour of each."""
-    given = (_config(cfgs).get("CONSTANTS") or {}).get("time_periods") or {}
+    given = (cfgs.merged("write_trip_matrices").get("CONSTANTS") or {}).get("time_periods") or {}
     try:
         return {str(p): (int(h["first_hour"]), int(h["last_hour"])) for p, h in given.items()}
     except (KeyError, TypeError, ValueError):
@@ -151,11 +151,15 @@ def _period_of(periods: dict[str, tuple[int, int]]) -> str:
 
 # ===================================================================== the trip matrices
 def _matrices(package: Path, cfgs: Configs, report: Report) -> tuple[str, list[str]]:
-    config = _config(cfgs)
+    config = cfgs.merged("write_trip_matrices")
     periods = _periods(cfgs)
     if not config.get("MATRICES") or not periods:
         raise _Skip("write_trip_matrices.yaml has no MATRICES or no time_periods")
     fields = _fields(cfgs, config, periods, report)
+    if (weight := config.get("HH_EXPANSION_WEIGHT_COL", "sample_rate")) != "sample_rate":
+        report.outputs.append(
+            f"write_trip_matrices: `HH_EXPANSION_WEIGHT_COL: {weight}` is not read: a trip counts for one household"
+        )
     classes: dict[str, dict] = {}
     files: dict[str, dict[str, dict[str, str]]] = {}  # the file's name with {period} -> period -> {table: class}
     text: dict[str, dict[str, str]] = {}  # ... -> period -> how the name spells it
@@ -166,6 +170,14 @@ def _matrices(package: Path, cfgs: Configs, report: Report) -> tuple[str, list[s
             field = fields.get(str(t["data_field"]))
             if field is None:
                 report.outputs.append(f"write_trip_matrices: {file} leaves out {t['name']}, which was not converted")
+                continue
+            ends = [t.get(end, end) for end in ("origin", "destination")]
+            if str(t["name"]) in held or ends != ["origin", "destination"]:
+                report.outputs.append(
+                    f"write_trip_matrices: {file} leaves out {t['data_field']}, which ActivitySim adds up in "
+                    f"{t['name']} from {ends[0]} to {ends[1]}: a table of the project's holds one class of trips, from "
+                    "origin to destination"
+                )
                 continue
             period, body = field
             cls = _without(str(t["data_field"]), period)
@@ -238,21 +250,18 @@ def _without(name: str, period: str) -> str:
 
 def _fields(cfgs: Configs, config: dict, periods: dict, report: Report) -> dict[str, tuple[str, dict]]:
     """Each matrix column of the preprocessor: its period, and the class of trips it counts."""
-    spec = str((config.get("preprocessor") or {}).get("SPEC") or "write_trip_matrices_annotate_trips_preprocessor")
-    path = cfgs.path(spec)
-    if path is None:
-        raise _Skip(f"{spec}.csv not found")
     try:
-        rows = pl.read_csv(path, comment_prefix="#", infer_schema=False).select("Target", "Expression")
-    except pl.exceptions.PolarsError as exc:
-        raise _Skip(f"{path.name} is not a table with Target and Expression ({exc})") from None
+        _, files = cfgs.preprocessor(
+            config.get("preprocessor") or {"SPEC": "write_trip_matrices_annotate_trips_preprocessor"}
+        )
+    except ImportError_ as exc:
+        raise _Skip(str(exc)) from None
     wanted = {str(t["data_field"]) for e in config["MATRICES"] for t in e.get("tables") or []}
     constants = config.get("CONSTANTS") or {}
     labels = {p.lower(): p for p in periods}
     counted = False
     out: dict[str, tuple[str, dict]] = {}
-    for target, expr in rows.iter_rows():
-        target, expr = (target or "").strip(), (expr or "").strip()
+    for target, expr in itertools.chain(*files):
         if target == "tour_participants":
             counted = _PARTICIPANTS.fullmatch(expr) is not None
         if target not in wanted:
@@ -283,6 +292,14 @@ def _tables(
     names: list[str] = []
     for t in given.get("tables") or []:
         names.append(str(t.get("tablename") if isinstance(t, dict) else t))
+        decoded = (
+            (t.get("decode_columns") or {}) if isinstance(t, dict) and settings.get("recode_pipeline_columns") else {}
+        )
+        if other := [f"{c}: {how}" for c, how in decoded.items() if str(how).split("|")[-1].strip() != ZONE_IDS]:
+            report.outputs.append(
+                f"write_tables: {names[-1]}: `decode_columns` ({', '.join(other)}) is not read: the column is written as "
+                "the project has it"
+            )
     starter = extension_yaml(f"{STARTER}/{TABLES_FILE}")
     models = {str(s.label) for p in decl.packages.values() for s in p.models}
     if given.get("action") == "skip" or not names:  # every table but these
@@ -357,7 +374,8 @@ def _summaries(out: Path, decl: Declarations, asked: bool) -> tuple[str, list[st
     )
     (out / "packages/activitysim/models" / SUMMARIES_FILE).write_text(
         "# Written to the run's summaries folder, one CSV each; `choicegraph compare` sets two runs' side by side.\n"
-        f"summaries:\n{lines}"
+        f"summaries:\n{lines}",
+        encoding="utf-8",
     )
     left = "; summarize.csv is not converted" if asked else ""
     return f"summaries: {', '.join(kept)} (those of the MTC starter whose columns the project has{left})", []

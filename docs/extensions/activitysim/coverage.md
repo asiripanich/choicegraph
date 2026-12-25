@@ -5,6 +5,12 @@ of 40 runs a side of the starter MTC project with ActivitySim, on every model: 3
 standard errors, and [Performance](../../performance.md#parity-with-activitysim) lists those that are not (the raw
 results are in `benchmarks/activitysim/results/mtc_full_parity.json`).
 
+Your own project can be checked choice by choice: `choicegraph compare activitysim` runs its models with a finished
+ActivitySim run's tables and random numbers
+([how](../../import-activitysim.md#6-check-that-it-chooses-the-same)). The MTC starter was, on 10,000 households of the
+whole region: every choice and column that differed came from one of ActivitySim's faults that the Gaps below name, and
+one logsum was 0.007 off.
+
 | ActivitySim step | Here | Checked against ActivitySim |
 | --- | --- | --- |
 | input_checker | the project's `inputs:` and entity checks | not compared |
@@ -54,17 +60,29 @@ results are in `benchmarks/activitysim/results/mtc_full_parity.json`).
   assumes the size term is log(1 + target) with a
   coefficient of 1.
 - Value of time is drawn by a template, not ActivitySim's random draw.
-- Disaggregate accessibility has no uniform-zone or k-means sampling of origins.
-- ActivitySim's CREATE_TABLES settings are replaced by templates.
+- Disaggregate accessibility has no uniform-zone or k-means sampling of origins, and finds the
+  nearest zone by a skim only.
+- ActivitySim's CREATE_TABLES settings are replaced by templates, which the import takes from
+  ActivitySim's own proto tables.
 - SANDAG's joint tour frequency with composition spec and the CDAP joint term read a
   shopping accessibility that is 0 here.
 - ARC's trip timing ignores escort trips.
 - School escorting differs on purpose: tour duration is recomputed, an escortee
   dropped off only on the way back starts at school, a trip's num_escortees is a
-  true count (ActivitySim gives 1 to every trip), a pick-up tour of several children
+  true count (ActivitySim gives 1 to every trip), the trips of an escorted university student
+  keep the purpose univ (ActivitySim writes school), a pick-up tour of several children
   has the first school as its destination so its trips join up (ActivitySim uses the
   last), and the trip mode copy goes from the chauffeur to the child (ActivitySim's
-  runs backwards, so a driver can take a child's mode).
+  runs backwards: the driver takes the mode of the last child whose trip comes after the
+  driver's in the trips table, and no child takes the driver's).
+- ActivitySim's own faults, which the starters and an import do not repeat: a tour that school escorting moved still takes
+  up its old hours in the models that read a person's free hours, and a count of tours times an hour is worked out in 8
+  bits, where 8 times 16 is -128 (`non_mandatory_tour_scheduling`, for a person with six or more escort tours, or with
+  three or more tours where the day has 48 periods: 2 of 1,409 tours on MWCOG's example). For the same reason
+  a row such as `(df.duration ** 2) / 100` in a tour scheduling spec is wrong there from 12 hours on, as 144 is
+  more than 8 bits hold.
+- A trip back that found no hour is held to the last trip out when it tries again, in every tour alike. ActivitySim does so
+  only while some tour of the run has a trip out left to place, so there the hour depends on other households.
 - Transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the
   project gives.
 - The starter MTC project uses prototype_mtc's specs, so mode choice costs a mile
@@ -79,5 +97,7 @@ results are in `benchmarks/activitysim/results/mtc_full_parity.json`).
   no more often than the zones with size. With few such zones, such as two high
   schools, the few draws move the result: MTC's mean distance to high school is 0.94
   miles sampled and 0.965 choosing among every zone, in both.
+  In a two-zone model the cap here counts the small zones with size, and ActivitySim's counts the
+  large ones, so the two draw a different number of times where fewer than 30 zones have size.
 - Trip scheduling ports the departure mode with `choose_most_initial` (logic version 1, as MTC runs it) and the relative
   mode (logic version 2, as SANDAG's ABM3 runs it), not `drop_and_cleanup` or the stop duration mode.

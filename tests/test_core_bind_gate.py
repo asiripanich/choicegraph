@@ -29,6 +29,11 @@ ALLOWED = {
     ("activitysim/cdap.py", "marginals"): "each chunk of whole households from row_chunks",
     ("activitysim/od.py", "_choose"): "each chunk of tours from row_chunks",
     (
+        "activitysim/compare/known.py",
+        "_household_of_the_persons_number",
+    ): "the choosers of one bound chunk again, while the step computes that chunk",
+    ("activitysim/compare/known.py", "_counts_in_8_bits"): "some of the choosers of one bound chunk again, as above",
+    (
         "activitysim/location.py",
         "_logsum_at",
     ): "no utilities of its own, its sub-model computed per chunk from row_chunks",

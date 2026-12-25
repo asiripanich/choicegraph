@@ -19,7 +19,7 @@ def _examples():
     for path in sorted(DOCS.rglob("*.md")):
         if {"_build", "_generated"} & set(path.parts):
             continue
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         for match in FENCE.finditer(text):
             raw = yaml.safe_load(match.group(1))
             if isinstance(raw, dict) and "model" in raw:

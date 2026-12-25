@@ -28,12 +28,14 @@ Tests run on every core (pytest-xdist, ``-n auto`` in pyproject.toml); ``-n 0`` 
 them in one process.
 """
 
+import contextlib
 import gc
 import os
 import sys
 import tempfile
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -44,6 +46,9 @@ os.environ.setdefault("CHOICEGRAPH_CACHE", str(Path(tempfile.gettempdir()) / "ch
 # next, which then fails the quick-suite limit on a machine with many cores. Set before numpy is imported, and
 # inherited by the workers.
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+# A text file that choicegraph reads or writes with no encoding= is read in the machine's own on Windows, so it is an
+# error here (filterwarnings in pyproject.toml). Python looks for this as it starts: the workers have it, -n 0 has not.
+os.environ.setdefault("PYTHONWARNDEFAULTENCODING", "1")
 
 # the asserts of the helper modules say what differed too
 pytest.register_assert_rewrite("citydata", "kerneldata", "pnr_capacity_project")
@@ -92,14 +97,42 @@ def _traced(config) -> bool:
 
 
 def _quick_limit(config) -> float:
-    """The quick-suite limit; tracing roughly doubles run time."""
-    return QUICK_LIMIT * (2 if _traced(config) else 1)
+    """The quick-suite limit; tracing roughly doubles run time. A test that takes 1 s of CPU on GitHub's Linux machines
+    takes up to 4 s on its Windows ones, so the limit that keeps the suite quick is Linux's and Windows has twice that."""
+    return QUICK_LIMIT * (2 if _traced(config) or sys.platform == "win32" else 1)
 
 
 @pytest.fixture
 def quick_limit(request) -> float:
-    """The quick-suite limit in CPU seconds, for a test that asserts its own time (it doubles when a run is traced)."""
+    """The quick-suite limit in CPU seconds, for a test that asserts its own time (it doubles when a run is traced, and on Windows)."""
     return _quick_limit(request.config)
+
+
+def _mapped_files() -> set[int]:
+    """The inodes of the files that this process has mapped into memory, where the system lists them (Linux)."""
+    maps = Path("/proc/self/maps")
+    return {int(line.split()[4]) for line in maps.read_text(encoding="utf-8").splitlines()} if maps.exists() else set()
+
+
+@pytest.fixture
+def as_windows(monkeypatch):
+    """choicegraph takes the system for Windows, and Linux refuses what Windows does: to rename, replace or delete a file
+    that this process has mapped."""
+    from choicegraph.machine import files
+
+    def refusing(act):
+        def one(*paths, **at):
+            for path in paths:
+                with contextlib.suppress(FileNotFoundError):
+                    if os.lstat(path, **at).st_ino in _mapped_files():
+                        raise PermissionError(13, "Access is denied", str(path))
+            return act(*paths, **at)
+
+        return one
+
+    for name in ("rename", "replace", "unlink"):
+        monkeypatch.setattr(os, name, refusing(getattr(os, name)))
+    monkeypatch.setattr(files, "sys", SimpleNamespace(platform="win32"))
 
 
 _FULL_COLLECTIONS = {"cpu": 0.0, "start": 0.0}  # CPU seconds spent in full garbage collections so far

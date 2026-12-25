@@ -60,7 +60,7 @@ def omx_changed(folder: str | Path, omx_paths: Sequence[str | Path]) -> bool:
     """Whether the store in `folder` was made from other OMX files than these. False when there is no store, and
     for a store that was not made from OMX files."""
     try:
-        source = json.loads((Path(folder) / "manifest.json").read_text())["source"]
+        source = json.loads((Path(folder) / "manifest.json").read_bytes())["source"]
     except (FileNotFoundError, KeyError):
         return False
     return bool(source.get("omx")) and files_changed(source["omx"], omx_paths)
@@ -224,10 +224,9 @@ _PARALLEL_CELLS = 1 << 27  # cells in a conversion (matrices x zones^2) that rep
 
 
 def _cores() -> int:
-    try:
+    n = _capped.machine()
+    if sys.platform == "linux":  # a container or a scheduler may give a process fewer
         n = len(os.sched_getaffinity(0))
-    except AttributeError:  # macOS
-        n = os.cpu_count() or 1
     return min(n, _capped.available())  # --cores caps it
 
 

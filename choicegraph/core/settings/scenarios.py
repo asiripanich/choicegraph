@@ -101,7 +101,7 @@ class Scenario:
         """The CSVs of changed rows it names (core.settings.coefficient_rows)."""
         from .coefficient_rows import Named  # here to avoid an import cycle
 
-        lines = key_lines(self.file.read_text())
+        lines = key_lines(self.file.read_text(encoding="utf-8"))
         return [Named(m, f, self.label, lines.get(("coefficients", m), 1)) for m, f in self.coefficients.items()]
 
     def coefficient_changes(self, model: str) -> pl.DataFrame:
@@ -191,7 +191,7 @@ def read(chain: list[Layer], scenario: str | Path) -> Scenario:
         if not csv.is_file():
             raise SpecError(f"{where}: coefficients.{model}: no file {file} beside {where}")
         coefficients[str(model)] = csv
-    line = key_lines(path.read_text()).get(("skims", "times"), 1)
+    line = key_lines(path.read_text(encoding="utf-8")).get(("skims", "times"), 1)
     skims, scaling = take_scaling(raw.get("skims"), f"{where}:{line}")
     return Scenario(
         name,

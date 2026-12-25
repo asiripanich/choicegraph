@@ -23,27 +23,73 @@ import copy
 import re
 from collections.abc import Collection
 from dataclasses import dataclass, field
+from typing import Any
 
 from .configs import expression_rows
 from .constants import plain
 from .periods import Periods
-from .translator import UNREADABLE, ImportError_, Translator, call, inlined, parse, skim_of
+from .translator import (
+    FLAG,
+    NUMBER,
+    UNREADABLE,
+    ImportError_,
+    Translator,
+    _filled,
+    _truncated,
+    call,
+    identifier,
+    inlined,
+    isin,
+    may_be_blank,
+    note_kind,
+    numpy_call,
+    parse,
+    says,
+    settled,
+    skim_of,
+    with_kind,
+)
+from .vehicles import Fleet, OneVehicle, blank_text
 
 CHILDREN = {"households": ("persons", "members"), "persons": ("tours", "tours")}  # table -> (child table, name)
 LINKS = {  # table -> the tables that ActivitySim merges onto it, nearest first, and the links that reach each
     "persons": {"households": "household"},
+    "vehicles": {"households": "household"},
     "tours": {"persons": "person", "households": "person.household"},
     "trips": {"tours": "tour", "persons": "person", "households": "person.household"},
     "joint_tour_participants": {"persons": "person", "tours": "tour", "households": "person.household"},
 }
 # table -> the zone whose land_use columns a row of it reads
-ZONE = {"households": "home_zone_id", "persons": "home_zone_id", "tours": "destination"}
+ZONE = {
+    "households": "home_zone_id",
+    "persons": "home_zone_id",
+    "vehicles": "household.home_zone_id",
+    "tours": "destination",
+}
 TOUR_ALIASES = (
     "joint_tours",
     "non_mandatory_tours",
     "mandatory_tours",
     "atwork_subtours",
 )  # the tours a model's chooser is
+# The tours of school escorting alone, which ActivitySim also keeps in a table of their own: the tours column that says so
+ESCORT_TOURS, ESCORT_WAY = "school_escort_tours", "school_escort_direction"
+# Columns that are a blank for some rows, beside those that an expression fills or tests for it (Configs.blanks)
+MAY_BE_BLANK = {ESCORT_WAY, "school_esc_outbound", "school_esc_inbound", "workplace_zone_id", "school_zone_id"}
+_BACK = {  # (a table, another) -> the link to the rows of the other that are a row's of the first
+    ("households", "persons"): "members",
+    ("households", "vehicles"): "vehicles",
+    ("persons", "tours"): "tours",
+    ("persons", "joint_tour_participants"): "joint_tours",
+    ("tours", "trips"): "trips",
+}
+OWNERS = {"household_id": "households", "person_id": "persons", "tour_id": "tours"}  # a key column -> its table
+_LINK_OF_KEY = {  # the link that a key column names
+    "household_id": "household",
+    "person_id": "person",
+    "tour_id": "tour",
+    "parent_tour_id": "parent_tour",
+}
 PERIOD = "MD"  # a skim read with no period: the store ignores the period of a skim without one
 
 
@@ -54,6 +100,8 @@ class Annotated:
     skipped: list[tuple[str, str, str]] = field(default_factory=list)  # (target, expression, reason)
     draws: dict[str, str] = field(default_factory=dict)  # a column drawn once per row -> its stream name
     implied: dict[str, str] = field(default_factory=dict)  # columns the expressions needed that the table has not
+    remarks: list[tuple[str, str]] = field(default_factory=list)  # (target, what the report says of the row)
+    kinds: dict[str, str] = field(default_factory=dict)  # what is known of the columns after the last row
     rows: int = 0
 
     @property
@@ -62,7 +110,7 @@ class Annotated:
         return {**self.implied, **self.derived}
 
 
-class _Annot(Translator):
+class Annotator(Translator):
     """Translates the expressions of one table's file."""
 
     BLANK = ast.Constant(None)
@@ -71,9 +119,51 @@ class _Annot(Translator):
     def __init__(self, table: str, state: "State"):
         super().__init__(state.constants)
         self.table, self.state = table, state
-        self.made = state.temps
+        self.made, self.kinds = state.temps, state.kinds
+
+    def visit(self, node):
+        """What a node is worth. One on a household's vehicles is read whole (vehicles.py)."""
+        zone = self.state.filled.get(node.id) if isinstance(node, ast.Name) else None
+        if zone is not None:
+            text = ast.unparse(zone)
+            if not any(text in these for these in self.state.positive):
+                raise ImportError_(f"{node.id} is read where {text} may be missing")
+            return self.visit(zone)
+        return self._of_vehicles(node) or super().visit(node)
+
+    def _of_vehicles(self, node: ast.expr) -> ast.expr | None:
+        fleet, state = self.state.fleet, self.state
+        if fleet is None or not isinstance(node, ast.expr):
+            return None
+        if self.table == "vehicles":
+            return fleet.of_row(node)
+        if (one := fleet.one(node, state.vehicle_temps)) is not None:
+            text = fleet.household_column(one, state.aggregates.setdefault("vehicles", {}))
+            return _link(LINKS[self.table]["households"], state.add("households", state.target.strip("_"), text))
+        return fleet.lookup(self, node)
+
+    def blank(self, x: ast.expr) -> ast.expr:
+        """x.isna(), also of a chosen vehicle's type, which is a text."""
+        fleet = self.state.fleet
+        return blank_text(x) if fleet is not None and fleet.is_text(self.written_out(x)) else super().blank(x)
+
+    def visit_BinOp(self, node):
+        tree, fleet = super().visit_BinOp(node), self.state.fleet
+        match tree:  # what a chosen vehicle costs is a blank already for one from outside the household
+            case ast.BoolOp(
+                ast.Or(),
+                [ast.Call(ast.Name("isnull"), [value]) as blank, ast.Compare(text, [ast.Eq()], [ast.Constant(other)])],
+            ) if fleet is not None and other == fleet.other:
+                columns = [ast.unparse(fleet.of_chosen(self.written_out(text), c, {})) for c in fleet.kept]
+                return blank if ast.unparse(value) in columns else tree
+        return tree
 
     # ---- names
+    def _data(self, name: str, *, column: bool = False, code: bool = False) -> ast.expr:
+        if not column and name in self.state.before and name not in self.made:  # a row of the file gave it
+            return ast.Name(name, ast.Load())
+        return super()._data(name, column=column, code=code)
+
     def own_column(self, name: str) -> ast.expr:
         if self.state.has(self.table, name):
             return ast.Name(self.state.rename(self.table, name), ast.Load())
@@ -84,16 +174,15 @@ class _Annot(Translator):
         raise ImportError_(f"unknown name {name}")
 
     def has_column(self, name: str) -> bool:
-        """A column made so far or one the table reaches (not an open table's file column nothing made)."""
-        return (
-            name in self.made
-            or name in self.constants
-            or self.state.has(self.table, name)
-            or self._parent_column(name) is not None
-        )
+        """A column made before the file or one the table reaches (not an open table's file column nothing made)."""
+        if name in self.state.before:
+            return self.state.before[name] is not None
+        if name in self.state.later.get(self.table, ()):
+            return False
+        return name in self.made or self.state.has(self.table, name) or self._parent_column(name) is not None
 
     def _table(self, node) -> str | None:
-        if isinstance(node, ast.Name) and node.id in ("persons", "households", "tours", "trips"):
+        if isinstance(node, ast.Name) and node.id in ("persons", "households", "vehicles", "tours", "trips"):
             return node.id
         if isinstance(node, ast.Name) and node.id == "participants":  # joint_tour_participation's chooser table
             return "joint_tour_participants"
@@ -113,13 +202,15 @@ class _Annot(Translator):
             return ast.Constant(float("inf") if node.attr == "inf" else None)
         return super().visit_Attribute(node)
 
-    def column(self, table: str, name: str) -> ast.AST:
+    def column(self, table: str, name: str) -> ast.expr:
         """`table.name` as written from this translator's table."""
         if name == "origin" and table == "tours" == self.table and self.state.skim_ends:  # a tour's start zone
             return ast.parse(self.state.skim_ends[0], mode="eval").body
         if name == "destination" and table == "tours" == self.table:  # a link, not a column
             return ast.Name("destination", ast.Load())
         if table == self.table:
+            if name in self.state.before:
+                return self.state.from_before(table, name)
             if name in self.made:
                 return self.made[name]
             if name == "home_zone_id" and table == "persons" and name not in self.state.columns.get(table, set()):
@@ -150,10 +241,12 @@ class _Annot(Translator):
         for parent, link in LINKS.get(self.table, {}).items():
             if name in self.state.columns.get(parent, set()):
                 return _link(link, self.state.rename(parent, name))
+        if self.table == "vehicles" and self.state.has("zones", name):  # the land use of the home zone
+            return _link(ZONE["vehicles"], self.state.rename("zones", name))
         return None
 
-    def _in(self, table: str) -> "_Annot":
-        return _Annot(table, self.state)
+    def _in(self, table: str) -> "Annotator":
+        return Annotator(table, self.state)
 
     def visit_Compare(self, node):
         """'tour_type' in df.columns, and 'x' in land_use: whether the table has the column, settled here."""
@@ -164,28 +257,73 @@ class _Annot(Translator):
                 if isinstance(right, ast.Attribute) and right.attr == "columns"
                 else self._table(right)
             )
+            if table == self.table and node.left.value in self.state.sometimes and isinstance(node.ops[0], ast.In):
+                return with_kind(ast.parse(self.state.sometimes[str(node.left.value)], mode="eval").body, FLAG)
             if table is not None:
-                has = node.left.value in self.state.columns.get(table, set())
+                has = self.holds(table, str(node.left.value), merged=ast.unparse(right) == "df.columns")
                 return ast.Constant(has != isinstance(node.ops[0], ast.NotIn))
-        nxt = self.next_tour_type(node)
-        if nxt is not None:
-            return nxt
         return super().visit_Compare(node)
 
-    def next_tour_type(self, node) -> ast.AST | None:
-        return super().next_tour_type(node) if self.table == "tours" else None
+    def holds(self, table: str, name: str, merged: bool) -> bool:
+        """Does ActivitySim's table have this column when the file starts. merged: with those of the tables merged onto it."""
+        if table == self.table and name in self.state.before:
+            return self.state.before[name] is not None
+        if name in self.state.later.get(table, ()):
+            return False
+        if self.state.has(table, name) or (merged and self._parent_column(name) is not None):
+            return True
+        if table in self.state.open:
+            raise ImportError_(
+                f"whether {table} has a column {name}: the settings do not list the table's columns (keep_columns)"
+            )
+        return False
+
+    def next_tour_type(self, column: ast.expr, want: str) -> ast.expr:
+        """Of a table with a row for each tour. ActivitySim lists a person's mandatory tours in order: after a tour of a
+        type that has more comes one of that type, and after the last of its type one of the other."""
+        other = {"work": "school", "school": "work"}.get(want)
+        if self.table != "tours" or other is None:
+            raise ImportError_("shift reads the next row of ActivitySim's table, which may be another person's")
+        self.say(
+            "`df.tour_type.shift(-1)` is the next row of ActivitySim's table, which after a person's last tour is another "
+            "person's. The import reads the person's next mandatory tour, and nothing after the last: a row that asks for "
+            "it must test that there is one (`(df.tour_num == 1) & (df.tour_count > 1)`)"
+        )
+        same = f"tour_type == '{want}' and tour_type_num < tour_type_count"
+        after = f"tour_type == '{other}' and tour_num < tour_count and tour_type_num == tour_type_count"
+        return ast.parse(f"({same}) or ({after})", mode="eval").body
 
     # ---- calls
     def _special(self, node: ast.Call) -> ast.expr | None:
+        if (read := _read_of_groups(node)) is not None:
+            return self._of_group(*read)
         match node:
+            case ast.Call(ast.Attribute(ast.Name("np"), "where"), [test, value, other]):
+                self.state.positive.append(_positive(test))
+                try:
+                    value = self.visit(value)
+                finally:
+                    self.state.positive.pop()
+                return numpy_call("where", [self.visit(test), value, self.visit(other)], {})
+            case ast.Call(
+                ast.Attribute(ast.Attribute(rows, "index"), "isin"),
+                [ast.Attribute(ast.Subscript(ast.Name(name), which), "index")],
+            ) if name == ESCORT_TOURS and self._table(rows) == self.table == "tours":
+                if ESCORT_WAY not in ast.unparse(which):
+                    raise ImportError_(f"{name}[...] without its {ESCORT_WAY}")
+                return self.visit(_as_table(which, [name], "tours"))
             case ast.Call(ast.Attribute(key, "isin"), [zones]) if (cond := _zones_where(zones)) is not None:
                 return self.in_zones(key, cond)
-            case ast.Call(ast.Name("other_than"), [key, cond]):
-                return self.other_than(key, cond)
-            case ast.Call(ast.Name("reindex" | "reindex_i"), [source, key]):
+            case ast.Call(ast.Name("reindex"), [source, key]):
                 return self.reindex(source, key)
-            case ast.Call(ast.Name(name)) if name in self.state.lambdas:
-                return self.counted(node, name)
+            case ast.Call(ast.Name("reindex_i"), [source, key]):  # a whole number, and 0 where there is no such row
+                if not ast.unparse(source).startswith(("tours", "trips")):  # hours and numbers of tours are small
+                    self.say(
+                        "reindex_i is for small whole numbers: in ActivitySim a value over 127, or with a fraction, becomes "
+                        "another number. The import keeps the value"
+                    )
+                out, always = self.reindex(source, key), ast.unparse(key).split(".")[-1] in OWNERS
+                return _truncated(out if always else _filled(out, ast.Constant(0)))
             case ast.Call(ast.Attribute(ast.Name("od_skims" | "skims" | "skim_od"), "reverse")) if (
                 self.state.skim_ends
             ):  # od_skims.reverse(('SOV_TIME', 'MD')): the skim from the destination to the origin
@@ -193,10 +331,6 @@ class _Annot(Translator):
                 return _skim(node, destination, origin)
             case ast.Call(ast.Attribute(owner, "lookup"), [a, b, _]) if ast.unparse(owner).endswith("skim_dict"):
                 return _skim(node, self.visit(a), self.visit(b))
-            case ast.Call(ast.Attribute(counts, "fillna" | "reindex")) if ".groupby(" in ast.unparse(node):
-                return self.visit(counts)
-            case ast.Call(ast.Attribute(ast.Call(), "sum" | "size")):
-                return self.grouped(node)
             case ast.Call(ast.Attribute(_, "lognormal_for_df")):
                 return self.lognormal(node)
             case ast.Call(ast.Attribute(_, "skim_time_period_label"), [hour]):
@@ -208,7 +342,7 @@ class _Annot(Translator):
 
     def in_zones(self, key, cond):
         """zone_column.isin(land_use[cond].index.values): whether the zone the column links to holds cond, read as
-        a column of the zones the condition makes (made once)."""
+        a column of the zones the condition makes (made once). No zone (-1, or a blank) is not one of them."""
         test = ast.unparse(self._in("zones").visit(cond))
         name = f"is_{_slug(test)}".lower()
         self.state.aggregates.setdefault("zones", {})[name] = test
@@ -216,26 +350,30 @@ class _Annot(Translator):
         link = self.visit(key)
         if not isinstance(link, ast.Name):
             raise ImportError_(f"isin of zones read by {ast.unparse(key)}")
-        return ast.Attribute(link, name, ast.Load())
+        return call("where", ast.Attribute(link, name, ast.Load()), ast.Constant(True), ast.Constant(False))
 
     def other_than(self, key, cond):
-        """other_than(persons.household_id, cond): is there another person in the household for whom cond holds."""
+        """other_than(persons.household_id, cond): is there another person in the household for whom cond holds. A
+        model's preprocessor and spec have the model's choosers alone: ActivitySim leaves the others out before it runs."""
         if ast.unparse(key) not in ("persons.household_id", "df.household_id") or self.table != "persons":
             raise ImportError_(f"other_than over {ast.unparse(key)}")
-        test = self.visit(cond)
-        name = self.state.aggregate("households", "n", test)
+        test = settled(self.visit(cond), self.state.blanks)
+        name = self.state.count_choosers(test)
         return ast.Compare(ast.BinOp(_link("household", name), ast.Sub(), test), [ast.Gt()], [ast.Constant(0)])
 
     def reindex(self, src, key):
-        if self.table == "tours" and (count := self._person_participants(src)) is not None:
-            return count
-        if self.table in ("tours", "trips") and isinstance(src, ast.Call):
-            return self.counted_for_owner(src)
-        if self.table == "persons" and (count := self._household_tours(src)) is not None:
-            return count
+        if self.table == "tours" and isinstance(key, ast.Attribute) and key.attr == "index":
+            return self._of_escort_tours(src)
+        match src, key:  # tours['tour_mode'] is tours.tour_mode
+            case _, ast.Subscript(rows, ast.Constant(str(name))):
+                return self.reindex(src, ast.Attribute(rows, name))
+            case ast.Subscript(rows, ast.Constant(str(name))), _:
+                return self.reindex(ast.Attribute(rows, name), key)
         if not isinstance(src, ast.Attribute):
             raise ImportError_(f"reindex of {ast.unparse(src)}")
         table, col = self._table(src.value), src.attr
+        if table is None and (own := self._of_one_tour(src)) is not None:
+            table, col = "persons", own
         if table == "tours" and col == "origin" and self.table == "trips" and self.state.skim_ends:
             return ast.parse(self.state.skim_ends[0], mode="eval").body  # where the tour starts: the wiring's origin
         if table is None or not isinstance(key, ast.Attribute):
@@ -243,10 +381,18 @@ class _Annot(Translator):
         owner, link = self._table(key.value), key.attr
         if owner != self.table:
             raise ImportError_(f"reindex key {ast.unparse(key)} is not this table's")
+        if link in OWNERS:  # an id: its row is the one of the table that it numbers
+            path = LINKS.get(self.table, {}).get(OWNERS[link])
+            if table != OWNERS[link] or path is None or not self.state.discover(table, col):
+                raise ImportError_(f"{ast.unparse(src)} read by {ast.unparse(key)}")
+            if path != _LINK_OF_KEY[link]:  # a tour's household is its person's
+                return _link(path, self.state.rename(table, col))
         link = self.state.aliases.get((owner, link), link)  # TAZ = home_zone_id: the link is the zone column
-        link = {"household_id": "household", "person_id": "person", "tour_id": "tour"}.get(
-            link, link
-        )  # the link a key column names
+        link = _LINK_OF_KEY.get(link, link)
+        if isinstance(alias := self.made.get(link), ast.Name):  # chauf_id1, a person: the link chauf1
+            link = alias.id
+        if table == self.table and col in self.state.before:
+            col = self.state.of_other_row(table, col)
         if (
             link == "origin" and self.table == "tours" and self.state.skim_ends
         ):  # the wiring's origin: a column of its zone
@@ -258,31 +404,138 @@ class _Annot(Translator):
             raise ImportError_(f"unknown column {table}.{col}")
         return ast.Attribute(ast.Name(link, ast.Load()), self.state.rename(table, col), ast.Load())
 
-    def _person_participants(self, src) -> ast.AST | None:
-        """reindex_i(joint_tour_participants.groupby('person_id').size(), joint_tours.person_id), and the same for
-        _PARTICIPANTS[cond] (participants merged with their tour): a column of the person that counts the joint
-        tours they go on, as the tour's person's column."""
-        sets = self.state.participant_sets
-        g = _groups(src)
-        if g is None or (g.how, g.by) != ("size", "'person_id'") or g.name not in {"joint_tour_participants", *sets}:
-            return None
-        test = None
-        if g.cond is not None:  # _PARTICIPANTS.tour_type is the participant's tour's
-            test = self._in("joint_tour_participants").visit(_as_table(g.cond, sets, "participants"))
-        return _link("person", self.state.aggregate("persons", "n_joint", test, over="joint_tours"))
+    def _of_escort_tours(self, src: ast.expr) -> ast.expr:
+        """reindex(school_escort_tours.start, df.index): the start of a tour that is one of those, a blank for another."""
+        match src:
+            case ast.Attribute(ast.Name(name), column) if name == ESCORT_TOURS:
+                ways: list[ast.expr] = [ast.Constant("outbound"), ast.Constant("inbound")]
+                mine = isin(self.column("tours", ESCORT_WAY), ways)
+                return call("where", mine, self.column("tours", column), ast.Constant(None))
+        raise ImportError_(f"reindex of {ast.unparse(src)}")
 
-    def _household_tours(self, src) -> ast.AST | None:
-        """reindex(SET[cond].groupby('household_id').size(), persons.household_id): the household's count of the
-        tours of SET (a _X = tours[cond] temp) that hold cond, as a household column (the sum of its persons' counts)."""
-        sets = self.state.subsets
-        g = _groups(src)
-        if g is None or (g.how, g.by) != ("size", "'household_id'") or g.name not in sets:
-            return None
+    def _of_one_tour(self, src: ast.expr) -> str | None:
+        """tours[cond].set_index('person_id').start: the persons column that holds the start of their tour for which cond
+        holds, a blank for a person without one. It is one at most, or ActivitySim stops."""
+        match src:
+            case ast.Attribute(
+                ast.Call(
+                    ast.Attribute(ast.Subscript(ast.Name("tours"), cond), "set_index"), [ast.Constant("person_id")]
+                ),
+                column,
+            ):
+                pass
+            case _:
+                return None
         tours = self._in("tours")
-        cond = tours.visit(_as_table(sets[g.name], sets, "tours"))
-        if g.cond is not None:
-            cond = ast.BoolOp(ast.And(), [cond, tours.visit(_as_table(g.cond, sets, "tours"))])
-        return _link("household", self._household_sum(self.state.aggregate("persons", "n", cond, over="tours")))
+        test, value = ast.unparse(tours.visit(cond)), ast.unparse(tours.column("tours", column))
+        text = f"where(count(tours, {test}) > 0, sum(tours, where({test}, {value}, 0)), None)"
+        given = [n.value for n in ast.walk(cond) if isinstance(n, ast.Constant)]  # 'mandatory' and 1: mandatory_tour1
+        kinds, numbers = ([str(v) for v in given if isinstance(v, kind)] for kind in (str, int))
+        name = self.state.add("persons", f"{'_'.join([*kinds, 'tour'])}{'_'.join(numbers)}_{column}", text)
+        self.state.columns.setdefault("persons", set()).add(name)
+        return name
+
+    def _of_group(self, g: "_Groups", key: ast.expr | None, empty: ast.expr) -> ast.expr:
+        """What a row reads of its group of rows of another table, or of its own: how many they are, or a sum or a mean of
+        them. key: the column that names the group, None for the table whose rows the groups are of (a household reads
+        its persons); empty: the value where there is no such row."""
+        owner = OWNERS.get(g.by)
+        rows, test = self._rows(g)
+        if owner is None or rows is None:
+            raise ImportError_(f"groups of {ast.unparse(g.source)} by {g.by}")
+        path, empty = self._reaches(owner, key, g), self.visit(empty)
+        if g.how == "size":
+            out = self._count(owner, rows, test, path)
+            some = out
+        else:
+            if (child := _BACK.get((owner, rows))) is None or test is not None:
+                raise ImportError_(f"{g.how} of {ast.unparse(g.source)}")
+            there = self if rows == self.table else self._in(rows)
+            value = there.visit(g.source) if g.column is None else there.column(rows, g.column)
+            value = self.written_out(value) if rows == self.table else value
+            out = call(g.how, ast.Name(child), value)
+            some = call("count", ast.Name(child))
+            if path:
+                name = self.state.target.strip("_") if g.how != "mean" else f"mean_{g.column}"
+                out = _link(path, self.state.add(owner, name, ast.unparse(out)))
+        if g.less:  # ARC's _STOP_COUNT: a tour's trips that match, less the one that is no stop
+            if ast.unparse(empty) != "0":
+                raise ImportError_(f"{ast.unparse(g.source)}: a count less {g.less} that is not 0 where there is none")
+            return call("max", ast.BinOp(out, ast.Sub(), ast.Constant(g.less)), ast.Constant(0))
+        if g.how == "mean":  # a blank already
+            return out if ast.unparse(empty) == "None" else call("where", call("isnull", out), empty, out)
+        always = rows == self.table and test is None  # the row itself is one of them
+        if always or ast.unparse(empty) in ("0", "0.0"):
+            return out
+        if path and g.how != "size":
+            raise ImportError_(f"{g.how} of {ast.unparse(g.source)}, {ast.unparse(empty)} where there is none")
+        return call("where", ast.Compare(some, [ast.Gt()], [ast.Constant(0)]), out, empty)
+
+    def _rows(self, g: "_Groups") -> tuple[str | None, ast.expr | None]:
+        """The table whose rows are grouped and the condition that picks them, as that table writes it."""
+        name, cond = g.name, g.cond
+        tests: list[ast.expr | None] = []
+        rows: str | None
+        if name in self.state.participant_sets:  # its tour_type is the participant's tour's
+            rows, cond = "joint_tour_participants", cond and _as_table(cond, [name], "participants")
+        elif name in self.state.subsets:
+            rows, tests = "tours", [self.state.subsets[name]]
+            cond = cond and _as_table(cond, [name], "tours")
+        elif name == "df" or name in TOUR_ALIASES:
+            rows = self._table(ast.Name(name))
+            if self.state.choosers:  # the model's choosers alone
+                tests = [ast.parse(self.state.choosers, mode="eval").body]
+        else:
+            rows = name if name in ("persons", "tours", "trips", "vehicles", "joint_tour_participants") else None
+        if rows is None:
+            return None, None
+        there = self if rows == self.table else self._in(rows)
+        said = [settled(there.visit(test), self.state.blanks, test=True) for test in (*tests, cond) if test is not None]
+        typed = re.search(r"\btour_(type|category)\b", " ".join(map(ast.unparse, said)))
+        if rows == "tours" and self.state.maker and not typed:
+            raise ImportError_(
+                f"it is of all the tours that a person has by then, and {self.state.maker} makes more: test tour_category"
+            )
+        if rows == self.table:  # a column of the household or the person: no column of this file in it
+            said = [self.written_out(test) for test in said]
+        return rows, None if not said else said[0] if len(said) == 1 else ast.BoolOp(ast.And(), said)
+
+    def _reaches(self, owner: str, key: ast.expr | None, g: "_Groups") -> str:
+        """The links from a row to the one of `owner` that `key` names; none ('') for the row itself."""
+        match key:
+            case ast.Subscript(rows, ast.Constant(str(column))) | ast.Attribute(rows, column):
+                of = self._table(rows)
+            case _:
+                of, column = owner if key is None else None, "index"
+        mine = of == self.table
+        path = "" if owner == self.table else LINKS.get(self.table, {}).get(owner)
+        if of == owner and column == "index" and path is not None:
+            return path  # households.index also where ActivitySim's rows are households and the model's its tours
+        if mine and path and (owner, column) == ("households", "person_id"):
+            self.say(
+                "ActivitySim counts by household_id here, and then looks the count up by the person's id, which is another "
+                "household's number. The import reads the count of the person's own household"
+            )
+        elif not mine or not path or OWNERS.get(column) != owner:
+            raise ImportError_(f"groups by {g.by} read by {ast.unparse(key) if key is not None else 'nothing'}")
+        return path
+
+    def _count(self, owner: str, rows: str, test: ast.expr | None, path: str) -> ast.expr:
+        """How many of the rows a row of `owner` has: in its own table a count, else a column of `owner` that a link gives."""
+        if (owner, rows) == ("households", "tours"):  # the sum of its persons' counts
+            of_person = self.state.aggregate("persons", "n", test, over="tours")
+            if not path:
+                return call("sum", ast.Name("members"), ast.Name(of_person))
+            return _link(path, self._household_sum(of_person))
+        if (child := _BACK.get((owner, rows))) is None:
+            raise ImportError_(f"a count of {rows} for {owner}")
+        if not path:
+            return call("count", ast.Name(child), *([] if test is None else [test]))
+        if self.table == "vehicles":  # named after the column that reads it
+            text = f"count({child}{f', {ast.unparse(test)}' if test is not None else ''})"
+            return _link(path, self.state.add(owner, self.state.target.strip("_"), text))
+        prefix = "n_joint" if rows == "joint_tour_participants" else "n"
+        return _link(path, self.state.aggregate(owner, prefix, test, over=child))
 
     def _household_sum(self, column: str) -> str:
         """The household column that adds up a count of its persons."""
@@ -320,7 +573,7 @@ class _Annot(Translator):
             return self.state.skim_ends[1], self.state.skim_ends[0]
         return None
 
-    def _inline(self, tree: ast.AST) -> ast.AST:
+    def written_out(self, tree: ast.expr) -> ast.expr:
         """tree with the columns this file made written out, for an expression that lives on another table."""
         defs = self.state.defs
 
@@ -330,68 +583,24 @@ class _Annot(Translator):
 
         return Replace().visit(copy.deepcopy(tree))
 
-    def counted_for_owner(self, src):
-        """What a tour's merged row holds of its household or person: a count of the household's persons
-        (_HH_PERSON_COUNT(query, persons) by household_id) or of the person's tours (df[cond].groupby('person_id').size()),
-        as a column of that household or person that the tour reads through its links."""
-        f = src.func
-        if isinstance(f, ast.Name) and f.id in self.state.lambdas:
-            cond = self._in(self.state.lambdas[f.id]).visit(self.state.query_of(f.id, src))
-            return _link("person.household", self.state.aggregate("households", "n", cond))
-        g = _groups(src)
-        if self.table != "tours" or g is None or g.how != "size" or g.by not in ("'person_id'", "'household_id'"):
-            raise ImportError_(f"reindex of {ast.unparse(src)}")
-        if g.cond is not None:  # the count is a column of the person: no preprocessor column in it
-            cond = self._inline(self.visit(g.cond))
-        elif g.name == "df":
-            cond = ast.Constant(True)
-        else:
-            raise ImportError_(f"size of {ast.unparse(g.source)}")
-        col = self.state.aggregate("persons", "n", cond, over="tours")
-        return _link("person", col) if g.by == "'person_id'" else _link("person.household", self._household_sum(col))
-
-    def counted(self, node, name: str):
-        """_PERSON_COUNT('16 <= age', persons, households) and _PERSON_TOUR_COUNT(query, persons, tours)."""
-        child_table = self.state.lambdas[name]
-        if child_table == "trips" and self.table == "tours":  # a tour's stops: its trips that match, less the one
-            # that is not a stop (ARC's _STOP_COUNT: a tour with no match has none)
-            cond = self._in("trips").visit(self.state.query_of(name, node))
-            return call(
-                "max",
-                ast.BinOp(call("count", ast.Name("trips", ast.Load()), cond), ast.Sub(), ast.Constant(1)),
-                ast.Constant(0),
-            )
-        if self.table in ("tours", "trips"):  # a household column, read through the person
-            return self.counted_for_owner(node)
-        cond = self._in(child_table).visit(self.state.query_of(name, node))
-        return call("count", ast.Name(CHILDREN[self.table][1], ast.Load()), cond)
-
-    def grouped(self, node):
-        """x.groupby(persons.household_id).sum() or tours[cond].groupby('person_id').size()."""
-        g = _groups(node)
-        if g is None:
-            raise ImportError_(f"call {ast.unparse(node)}")
-        child = CHILDREN.get(self.table)
-        if child is None:
-            raise ImportError_(f"groupby from {self.table}")
-        sub = self._in(child[0])
-        name = ast.Name(child[1], ast.Load())
-        if g.how == "sum":
-            return call("sum", name, sub.visit(g.source))
-        if g.cond is not None:
-            return call("count", name, sub.visit(g.cond))
-        if g.name == "joint_tour_participants":
-            return call("count", ast.Name("joint_tours", ast.Load()))
-        if g.name not in ("tours", "persons"):
-            raise ImportError_(f"size of {ast.unparse(g.source)}")
-        return call("count", name)
-
     def lognormal(self, node):
         """rng.lognormal_for_df(df, mu=M, sigma=S): exp(M + S z), z a standard normal drawn once per row."""
         kw = {k.arg: k.value for k in node.keywords}
+        if ast.unparse(kw.get("scale", ast.Constant(False))) != "False":
+            raise ImportError_("a lognormal draw with scale=, whose mu is the mean of the draws themselves")
         z = ast.Name(self.state.draw(), ast.Load())
         mu, sigma = self.visit(kw["mu"]), self.visit(kw["sigma"])
         return call("exp", ast.BinOp(mu, ast.Add(), ast.BinOp(sigma, ast.Mult(), z)))
+
+
+def _positive(test: ast.expr) -> set[str]:
+    """What is not missing where a test holds: x of `(x > 0) & ...`."""
+    match test:
+        case ast.BinOp(a, ast.BitAnd(), b):
+            return _positive(a) | _positive(b)
+        case ast.Compare(x, [ast.Gt()], [ast.Constant(0)]):
+            return {ast.unparse(x)}
+    return set()
 
 
 def _zones_where(values: ast.expr) -> ast.expr | None:
@@ -410,26 +619,62 @@ def _skim(lookup: ast.Subscript | ast.Call, origin: ast.expr, destination: ast.e
 
 @dataclass
 class _Groups:
-    """x.groupby(key).size() or .sum(), where x may be table[cond]."""
+    """x.groupby(key).size() or .sum(), or x.groupby(key)[column].sum() or .mean(), where x may be table[cond]."""
 
     source: ast.expr  # x
-    name: str | None  # the table's name, when x is a table or a table[cond]
+    name: str  # the table's name: persons for persons[cond] and for persons.age
     cond: ast.expr | None
-    by: str  # the key's text: 'person_id' in its quotes, persons.household_id
-    how: str  # size or sum
+    by: str  # the key column: person_id
+    how: str  # size, sum or mean
+    column: str | None = None
+    less: int = 0  # taken off the size
 
 
 def _groups(node: ast.expr) -> _Groups | None:
+    column, less = None, 0
     match node:
-        case ast.Call(
-            func=ast.Attribute(
-                attr="size" | "sum" as how,
-                value=ast.Call(func=ast.Attribute(attr="groupby", value=source), args=[key, *_]),
-            )
-        ):
+        case ast.BinOp(size, ast.Sub(), ast.Constant(1)):
+            node, less = size, 1
+    match node:
+        case ast.Call(ast.Attribute(ast.Subscript(groups, ast.Constant(str(name))), "sum" | "mean" as how)):
+            column = name
+        case ast.Call(ast.Attribute(groups, "size" | "sum" as how)):
+            pass
+        case _:
+            return None
+    match groups:
+        case ast.Call(ast.Attribute(source, "groupby"), [by]) if not less or how == "size":
+            pass
+        case _:
+            return None
+    match by:
+        case ast.Constant(str(key)):  # rows of a table by its column
             table, cond = (source.value, source.slice) if isinstance(source, ast.Subscript) else (source, None)
-            return _Groups(source, table.id if isinstance(table, ast.Name) else None, cond, ast.unparse(key), how)
+            if isinstance(table, ast.Name) and (column or how == "size"):
+                return _Groups(source, table.id, cond, key, how, column, less)
+        case ast.Attribute(ast.Name(table), key) if column is None:  # a value of each row by a column beside it
+            return _Groups(source, table, None, key, how, None, less)
     return None
+
+
+def _read_of_groups(node: ast.expr) -> tuple[_Groups, ast.expr | None, ast.expr] | None:
+    """What reads a value of a group of rows, for each row of a table: groups.reindex(key), reindex(groups, key) or the
+    groups by themselves, which have the rows of their own table, each with a .fillna(value). Returns the groups, the key,
+    and the value where there is no group."""
+    empty: ast.expr = ast.Constant(None)
+    match node:
+        case ast.Call(ast.Attribute(ast.Call() as inner, "fillna"), [empty]):
+            node = inner
+    key: ast.expr | None = None
+    match node:
+        case ast.Call(ast.Attribute(source, "reindex"), [key]) | ast.Call(ast.Name("reindex"), [source, key]):
+            pass
+        case ast.Call(ast.Name("reindex_i"), [source, key]):
+            empty = ast.Constant(0)
+        case _:
+            source = node
+    g = _groups(source)
+    return None if g is None else (g, key, empty)
 
 
 def _as_table(tree: ast.expr, names: Collection[str], table: str) -> ast.expr:
@@ -446,38 +691,65 @@ def _link(path: str, column: str) -> ast.expr:
     return ast.parse(f"{path}.{column}", mode="eval").body
 
 
-def _lambda_template(lam: ast.Lambda, params: list[str]) -> ast.BinOp | None:
-    """The `'ptype == %s' % (ptype, activity)` of a lambda that fills its own query from its arguments."""
-    for node in ast.walk(lam.body):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "query":
-            q = node.args[0]
-            if (
-                isinstance(q, ast.BinOp)
-                and isinstance(q.op, ast.Mod)
-                and isinstance(q.left, ast.Constant)
-                and (
-                    isinstance(q.right, ast.Name)
-                    and q.right.id in params
-                    or isinstance(q.right, ast.Tuple)
-                    and all(isinstance(e, ast.Name) and e.id in params for e in q.right.elts)
-                )
-            ):
-                return q
-    return None
+class _Expanded(ast.NodeTransformer):
+    """A row with each call of a function that the file gives (_PERSON_COUNT = lambda query, persons, households: ...)
+    written out, and each persons.query('age > 5') as persons[persons.age > 5]."""
+
+    def __init__(self, state: "State"):
+        self.state = state
+
+    def visit_Call(self, node):
+        node = self.generic_visit(node)
+        match node:
+            case ast.Call(ast.Name(name), args) if name in self.state.lambdas:
+                function = self.state.lambdas[name]
+                names = [a.arg for a in function.args.args]
+                if len(names) != len(args) or node.keywords:
+                    raise ImportError_(f"{name} takes {', '.join(names)}: {ast.unparse(node)}")
+                given = dict(zip(names, args, strict=True))
+                return self.visit(_Filled(given).visit(copy.deepcopy(function.body)))
+            case ast.Call(ast.Attribute(ast.Name(table) as rows, "query"), [query]):
+                try:
+                    text = self.text(query)
+                except ImportError_:
+                    return node  # in a function's own body, before it is called
+                return ast.Subscript(rows, _Columns(table).visit(parse(str(text))), ast.Load())
+        return node
+
+    def text(self, node: ast.expr) -> Any:
+        """The text of a query, or a value that goes into one: 'ptype == %s' % PTYPE_FULL."""
+        match node:
+            case ast.Constant(value):
+                return value
+            case ast.Name(name) if name in self.state.constants:
+                return plain(self.state.constants[name])
+            case ast.Tuple(parts):
+                return tuple(map(self.text, parts))
+            case ast.BinOp(ast.Constant(str(text)), ast.Mod(), values):
+                return text % self.text(values)
+            case ast.Call(ast.Attribute(ast.Constant(str(text)), "format"), values, []):
+                return text.format(*map(self.text, values))
+        raise ImportError_(f"query {ast.unparse(node)}")
 
 
-def _query_text(node, state: "State") -> str:
-    """The query string of _PERSON_COUNT('...') or _PERSON_TOUR_COUNT('tour_type==%s' % _Q('work'))."""
-    if isinstance(node, ast.Constant):
-        return str(node.value)
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod) and isinstance(node.left, ast.Constant):
-        arg = node.right
-        if isinstance(arg, ast.Call) and getattr(arg.func, "id", "") == "_Q" and isinstance(arg.args[0], ast.Constant):
-            word = str(arg.args[0].value)
-            return str(node.left.value) % f"'{word}'"
-        if isinstance(arg, ast.Name) and arg.id in state.constants:  # 'ptype == %s' % PEMPLOY_FULL
-            return str(node.left.value) % state.constants[arg.id]
-    raise ImportError_(f"query {ast.unparse(node)}")
+class _Filled(ast.NodeTransformer):
+    """A function's body with its arguments in place of the names of its parameters."""
+
+    def __init__(self, given: dict[str, ast.expr]):
+        self.given = given
+
+    def visit_Name(self, node):
+        return copy.deepcopy(self.given.get(node.id, node))
+
+
+class _Columns(ast.NodeTransformer):
+    """A query's condition: each name in it is a column of the table."""
+
+    def __init__(self, table: str):
+        self.table = table
+
+    def visit_Name(self, node):
+        return ast.Attribute(ast.Name(self.table, ast.Load()), node.id, ast.Load())
 
 
 @dataclass
@@ -488,34 +760,58 @@ class State:
     columns: dict[str, set[str]]  # table -> column names (own and made so far)
     renames: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> {input column: its _input name}
     temps: dict[str, ast.expr] = field(default_factory=dict)
-    defs: dict[str, ast.expr] = field(default_factory=dict)  # the columns this file made, to read inside a count
+    all_defs: dict[str, dict[str, ast.expr]] = field(default_factory=dict)  # table -> the columns its files made
+    defs: dict[str, ast.expr] = field(default_factory=dict)  # those of this file's table, to read inside a count
     periods: Periods = Periods()
     accessibility: set[str] = field(default_factory=set)  # the zone columns the accessibility model makes
-    skip: set[str] = field(default_factory=set)  # targets a python hook makes (wiring.yaml windows:), not translated
+    # targets that a python hook makes (wiring.yaml windows:) -> the expressions that say what it does
+    skip: dict[str, list[str]] = field(default_factory=dict)
+    choosers: str = ""  # a model's preprocessor or spec: the test that picks the model's choosers
     skim_ends: tuple[str, str] | None = None  # the zones od_skims[...] reads, as expressions: (origin, destination)
     skim_pairs: dict[str, tuple[str, str]] = field(
         default_factory=dict
     )  # a skim wrapper other than od_skims -> the zones it reads (obib_skims: a tour's main leg)
-    lambdas: dict[str, str] = field(default_factory=dict)  # lambda temp -> the child table it counts
-    lambda_queries: dict[str, tuple[list[str], ast.BinOp]] = field(
-        default_factory=dict
-    )  # lambda -> (params, its query)
+    lambdas: dict[str, ast.Lambda] = field(default_factory=dict)  # the functions that the file gives, by name
     participant_sets: set[str] = field(
         default_factory=set
     )  # _PARTICIPANTS = pd.merge(joint_tour_participants, tours...)
     subsets: dict[str, ast.expr] = field(default_factory=dict)  # _JOINT_TOURS = tours[cond]: temp -> cond on tours
     aggregates: dict[str, dict[str, str]] = field(default_factory=dict)
+    taken: dict[str, dict[str, str]] = field(
+        default_factory=dict
+    )  # table -> {a column that another model needs: its text}
+    kinds: dict[str, str] = field(default_factory=dict)  # a column's name -> what is known of its values (Translator)
+    fleet: Fleet | None = None  # the vehicles, in a project that has them
+    vehicle_temps: dict[str, OneVehicle] = field(default_factory=dict)  # temporaries that say something of one vehicle
+    derived: dict[str, str] = field(default_factory=dict)  # the columns that the file has made so far
+    # What the file has given so far -> what the table has under that name while the file runs: the column from before it,
+    # which persons.x reads (ActivitySim gives the table its new columns after the last row); None: it has none
+    before: dict[str, ast.expr | None] = field(default_factory=dict)
+    later: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns that it gets after the file starts
+    again: bool = False  # a later model runs the file again, and the table has its columns by then
+    sometimes: dict[str, str] = field(default_factory=dict)  # a column of the file's table -> the rows that have it
+    files: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> what its annotate files have made so far
+    hides: bool = False  # the file's columns are a model's prepare:, where one hides the table's of the same name
+    # _valid_zone = zone.fillna(the commonest zone): a zone to look a skim up with, where the zone itself is missing. It is
+    # read as the zone, in np.where(zone > 0, the lookup, 0) alone: `positive` has what the tests around an expression say
+    filled: dict[str, ast.expr] = field(default_factory=dict)
+    positive: list[set[str]] = field(default_factory=list)
+    blanks: set[str] = field(default_factory=lambda: set(MAY_BE_BLANK))  # the columns that may be a blank
+    settle: bool = False  # the file's columns are never a blank for a comparison with one (translator.settled)
     draws: dict[str, str] = field(default_factory=dict)
     assigned: set[tuple[str, str]] = field(default_factory=set)
     implied: dict[str, dict[str, str]] = field(default_factory=dict)  # columns the expressions needed that are derived
     target: str = ""
+    maker: str = ""  # a model after the file that makes more tours
+    given: set[str] = field(default_factory=set)  # the table's columns that the models before the file read
     aliases: dict[tuple[str, str], str] = field(default_factory=dict)  # (table, column) that is another column as is
     open: set[str] = field(default_factory=set)  # input tables whose settings list no keep_columns: the file has more
     discovered: dict[str, list[str]] = field(default_factory=dict)  # the columns read from those: table -> names
 
     def has(self, table: str, name: str) -> bool:
         """Is `name` a column of the table."""
-        return name in self.columns.get(table, set())
+        columns = self.columns.get(table, set())
+        return name in columns or identifier(name) in columns
 
     def discover(self, table: str, name: str) -> bool:
         """An input table the settings do not list columns for takes any column an expression reads (the data's
@@ -532,30 +828,49 @@ class State:
         """A column read before the file assigns it is the input's, renamed `<name>_input`."""
         if name in self.renames.get(table, {}) and (table, name) not in self.assigned:
             return self.renames[table][name]
-        return name
+        return identifier(name)
 
-    def query_of(self, name: str, node: ast.Call) -> ast.expr:
-        """The query a counting lambda runs for this call: its own template filled with the call's arguments
-        (lambda ptype, activity, ...: persons.query('ptype == %s and ...' % (ptype, activity))), or the
-        first argument when the lambda takes the query itself."""
-        if name not in self.lambda_queries:
-            return parse(_query_text(node.args[0], self))
-        params, template = self.lambda_queries[name]
-        values = {}
-        for param, arg in zip(params, node.args, strict=False):
-            if isinstance(arg, ast.Constant):
-                values[param] = arg.value
-            elif isinstance(arg, ast.Name) and arg.id in self.constants:
-                values[param] = plain(self.constants[arg.id])
-            else:
-                values[param] = None
-        left = template.left.value if isinstance(template.left, ast.Constant) else ""
-        right = template.right
-        names = [ast.unparse(e) for e in right.elts] if isinstance(right, ast.Tuple) else [ast.unparse(right)]
-        picked = [values.get(n) for n in names]
-        if any(v is None for v in picked):
-            raise ImportError_(f"query of {name}({', '.join(ast.unparse(a) for a in node.args)})")
-        return parse(str(left) % tuple(picked))
+    def from_before(self, table: str, name: str) -> ast.expr:
+        """The table's own column of a name that the file has given: persons.x after x = ..."""
+        old = self.before[name]
+        if old is None:
+            raise ImportError_(
+                f"{table}.{name} is the column from before this file, and there is none: a plain {name} reads what the file "
+                "made"
+            )
+        if isinstance(old, ast.Name) and old.id == name:
+            if not self.hides:
+                raise ImportError_(f"{table}.{name} is read, and the project has one column of that name")
+            old = self.before[name] = ast.Name(self.add(table, f"own_{name}", name), ast.Load())
+        return copy.deepcopy(old)
+
+    def of_other_row(self, table: str, column: str) -> str:
+        """A name for the column that another row has under a name that the file has given: the one from before the file.
+        When the file runs again it is what the file made the first time, so far: a tour of a person comes before the
+        subtours that read it."""
+        if not self.again:
+            old = self.from_before(table, column)
+            return old.id if isinstance(old, ast.Name) else self.add(table, f"own_{column}", ast.unparse(old))
+        kept = f"own_{column}"
+        self.implied.setdefault(table, {})[kept] = self.derived[column]
+        self.columns.setdefault(table, set()).add(kept)
+        self.defs[kept] = self.defs[column]
+        self.defs[column] = ast.Name(kept, ast.Load())
+        self.derived[column] = kept
+        return kept
+
+    def add(self, table: str, name: str, text: str) -> str:
+        """Another table's column for an expression, called `name` if no other column is. Returns what it is called."""
+        have, taken = self.aggregates.setdefault(table, {}), self.taken.get(table, {})
+        while (
+            have.get(name, text) != text
+            or taken.get(name, text) != text
+            or (name not in have and name in self.columns.get(table, ()))
+        ):
+            name += "_"
+        have[name] = text
+        note_kind(self.kinds, name, ast.parse(text, mode="eval").body)
+        return name
 
     def aggregate(self, table: str, prefix: str, test: ast.AST | None, over: str = "members", fn: str = "count") -> str:
         """A column of `table` that counts its children (`over`: a household's members, a person's tours)
@@ -566,10 +881,17 @@ class State:
             if expr == text:
                 return col
         col = f"{prefix}_{_slug(ast.unparse(test))}" if test is not None else prefix
-        while col in have:  # the name is a shortened slug: another condition may share it
+        while col in have or self.taken.get(table, {}).get(col, text) != text:  # a shortened slug: others may share it
             col += "_"
         have[col] = text
+        self.kinds[col] = NUMBER
         return col
+
+    def count_choosers(self, test: ast.expr) -> str:
+        """A households column that counts the members for whom `test` holds, of a model's file the choosers alone."""
+        if self.choosers:
+            test = ast.BoolOp(ast.And(), [test, ast.parse(self.choosers, mode="eval").body])
+        return self.aggregate("households", "n", test)
 
     def draw(self) -> str:
         """A standard normal drawn once per household, named after the column that needs it."""
@@ -591,52 +913,95 @@ def _slug(text: str) -> str:
     return re.sub(r"_+", "_", re.sub(r"\W+", "_", text)).strip("_")[:40]
 
 
-def _write_out(name: str, old: ast.expr, table: str, state: State, result: Annotated) -> None:
+def reads(tree: ast.AST | None, name: str) -> bool:
+    """Does an expression read a column of its own table."""
+    return tree is not None and any(isinstance(n, ast.Name) and n.id == name for n in ast.walk(tree))
+
+
+def write_out(name: str, old: ast.expr, table: str, state: State, result: Annotated) -> None:
     """The rows that read `name` before the file gives it again, with what it was then written out."""
-
-    def reads(tree: ast.AST) -> bool:
-        return any(isinstance(n, ast.Name) and n.id == name for n in ast.walk(tree))
-
-    for trees in (state.temps, state.defs):
+    trees: dict[str, ast.expr | None]
+    for trees in (state.temps, state.defs, state.before):  # type: ignore[assignment]
         for key, tree in trees.items():
-            if key != name and reads(tree):
+            if key != name and tree is not None and reads(tree, name):
                 trees[key] = inlined(tree, name, old)
     parents = [parent for parent, (child, _) in CHILDREN.items() if child == table]  # what they count of this table
     for texts in (result.derived, *(state.aggregates.get(parent, {}) for parent in parents)):
         for key, text in texts.items():
-            if key != name and reads(tree := ast.parse(text, mode="eval").body):
-                texts[key] = ast.unparse(inlined(tree, name, old))
+            if key != name and reads(whole := ast.parse(text, mode="eval").body, name):
+                texts[key] = ast.unparse(inlined(whole, name, old))
+
+
+def read_elsewhere(name: str, table: str, state: State) -> list[str]:
+    """The columns of other tables that read this one's `name`, as the annotate files so far have made both."""
+    out = []
+    for other, texts in state.files.items():
+        links = {path.rpartition(".")[2] for path in [LINKS.get(other, {}).get(table, "")]}
+        children = {child for (_, of), child in _BACK.items() if of == table}
+        for column, text in texts.items() if other != table else ():
+            for node in ast.walk(ast.parse(text, mode="eval")):
+                match node:
+                    case ast.Attribute(link, attr) if attr == name and ast.unparse(link).split(".")[-1] in links:
+                        out.append(f"{other}.{column}")
+                    case ast.Call(ast.Name("count" | "sum" | "mean"), [ast.Name(child), *of]) if child in children:
+                        if any(reads(part, name) for part in of):
+                            out.append(f"{other}.{column}")
+    return sorted(set(out))
+
+
+def _given(name: str, tree: ast.expr, table: str, translator: Annotator, result: Annotated) -> ast.expr:
+    """A row gives the table the column `name`: what the rows before it read under that name stays what it was. Returns
+    tree, with the table's own column under another name where this one hides it."""
+    state, first = translator.state, name not in translator.state.before
+    if name in result.derived:
+        old = ast.parse(result.derived[name], mode="eval").body
+        if first and (others := read_elsewhere(name, table, state)):
+            raise ImportError_(
+                f"{', '.join(others)} read {name} as it is before this file, and would read this one: give it another "
+                "name here and in what reads it after this file"
+            )
+        write_out(name, old, table, state, result)
+        if first:
+            state.before[name] = old
+    elif first:
+        there = state.has(table, name) and name not in state.later.get(table, ())
+        state.before[name] = ast.Name(state.rename(table, name)) if there else translator._parent_column(name)
+        if any(reads(one, name) for one in (tree, *state.temps.values(), *state.defs.values())):
+            own = state.from_before(table, name)
+            write_out(name, own, table, state, result)
+            tree = inlined(tree, name, own)
+    return tree
 
 
 def translate_file(csv: str, table: str, state: State, into: Annotated | None = None) -> Annotated:
-    """What the rows of one annotate CSV make of `table`, in order; the columns are added to state too. into: what the
+    """What the rows of one annotate CSV make of `table` (translate_rows)."""
+    return translate_rows(expression_rows(csv), table, state, into)
+
+
+def translate_rows(rows: list[tuple[str, str]], table: str, state: State, into: Annotated | None = None) -> Annotated:
+    """What rows of (target, expression) make of `table`, in order; the columns are added to state too. into: what the
     table's files before this one gave, which this one's rows read, change and add to."""
     result = into if into is not None else Annotated()
-    translator = _Annot(table, state)
-    for target, expr in expression_rows(csv):
-        if not expr or target in state.skip:  # skip: the python hook of the step makes it
+    for temporary in [name for name in state.temps if name.startswith("_")]:
+        del state.temps[temporary]  # another file's
+    state.before, state.defs = {}, state.all_defs.setdefault(table, {})
+    translator = Annotator(table, state)
+    for target, expr in rows:
+        if not expr or says(expr, state.skip.get(target, ())):
             continue
         result.rows += 1
         try:
-            state.target = target
-            if expr.startswith("lambda"):
-                lam = ast.parse(expr, mode="eval").body
-                args = [a.arg for a in lam.args.args] if isinstance(lam, ast.Lambda) else []
-                template = _lambda_template(lam, args) if isinstance(lam, ast.Lambda) else None
-                if template is not None:
-                    state.lambda_queries[target] = (args, template)
-                if target.startswith("_PERSON_COUNT") or ("persons" in args and "households" in args):
-                    state.lambdas[target] = "persons"
-                elif (
-                    "trips" in args and "tours" in args
-                ):  # lambda exp, trips, tours: trips.query(exp).groupby('tour_id')
-                    state.lambdas[target] = "trips"
-                elif "tours" in args:
-                    state.lambdas[target] = "tours"
-                elif "persons" in args:  # lambda exp, persons: persons.query(exp).groupby('household_id').size()
-                    state.lambdas[target] = "persons"
+            if target in state.skip:
+                raise ImportError_(
+                    f"the project makes {target} as `{state.skip[target][0]}`, and this row says otherwise"
+                )
+            state.target, translator.remarks = target, []
+            state.derived = result.derived
+            row = parse(expr, python=True)
+            if isinstance(row, ast.Lambda):
+                state.lambdas[target] = row
                 continue
-            row = ast.parse(expr.replace("\n", " "), mode="eval").body
+            row = _Expanded(state).visit(row)
             if (
                 target.startswith("_")
                 and isinstance(row, ast.Subscript)
@@ -648,30 +1013,51 @@ def translate_file(csv: str, table: str, state: State, into: Annotated | None = 
             if target.startswith("_") and expr.startswith("pd.merge(joint_tour_participants"):
                 state.participant_sets.add(target)  # the participants with their tour's columns
                 continue
+            match row:
+                case ast.Call(ast.Attribute(zone, "fillna"), [ast.Subscript(ast.Call(ast.Attribute(_, "mode")))]):
+                    state.filled[target] = zone
+                    continue
+            if state.fleet is not None and target.startswith("_"):
+                if (one := state.fleet.one(row, state.vehicle_temps)) is not None:
+                    state.vehicle_temps[target] = one
+                    continue
             again = target in result.derived and not target.startswith("_")
             if again:  # x = f(x): the earlier definition is what the row reads
                 state.temps[target] = ast.parse(result.derived[target], mode="eval").body
             try:
                 tree = translator.visit(row)
+                translator.about_zones(tree)
             finally:
                 if again:
                     state.temps.pop(target, None)
         except UNREADABLE as exc:
             result.skipped.append((target, expr, str(exc)))
             continue
+        result.remarks += [(target, remark) for remark in translator.remarks]
         if target.startswith("_"):
             state.temps[target] = tree
             continue
-        if again:  # the rows so far read the earlier definition
-            _write_out(target, ast.parse(result.derived[target], mode="eval").body, table, state, result)
+        tree = settled(tree, None if state.settle else state.blanks)
+        if target in state.given and ast.unparse(tree) not in (target, result.derived.get(target)):
+            why = f"{target} has a value before this file, and the models that run before it would read this one"
+            result.skipped.append((target, expr, f"{why}: give it another name here and in the specs after it"))
+            continue
+        if isinstance(tree, ast.Name) and tree.id == target:
+            continue  # x = df.x: the table has the column (ARC: home_zone_id = households.home_zone_id)
+        try:
+            tree = _given(target, tree, table, translator, result)
+        except ImportError_ as exc:
+            result.skipped.append((target, expr, str(exc)))
+            continue
+        (state.blanks.add if may_be_blank(tree, state.blanks) else state.blanks.discard)(target)
         text = ast.unparse(tree)
         if isinstance(tree, ast.Name) and tree.id.endswith("_zone_id"):
             state.aliases[(table, target)] = tree.id
-        if isinstance(tree, ast.Name) and tree.id == target:
-            continue  # x = df.x: the table has the column (ARC: home_zone_id = households.home_zone_id)
         state.defs[target] = tree
+        note_kind(state.kinds, target, tree)
         state.assigned.add((table, target))
         state.columns.setdefault(table, set()).add(target)
         result.derived[target] = text
+    result.kinds = state.kinds
     result.aggregates, result.draws, result.implied = state.aggregates, state.draws, state.implied.get(table, {})
     return result

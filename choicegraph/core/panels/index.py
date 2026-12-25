@@ -122,7 +122,8 @@ class Index:
         steps = [repr(s) for p in self.project.packages for s in self.decl.packages[p].steps]
         code = [Path(m.__file__ or "").read_text(encoding="utf-8") for m in (meaning, offered)]
         for place in (folder, Path(__file__).parents[2]):  # a run that is copied elsewhere takes its index along
-            steps = [text.replace(str(place), "") for text in steps]
+            for written in (str(place), place.as_posix(), repr(str(place))[1:-1]):  # as a repr writes one of Windows
+                steps = [text.replace(written, "") for text in steps]
         of["panels"] = _digest([shown, steps, {t: repr(e.attrs) for t, e in self.decl.entities.items()}, code])
         try:
             if not self._there(files, of):

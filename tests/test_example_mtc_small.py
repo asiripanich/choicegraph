@@ -21,7 +21,7 @@ def test_lints_clean():
 
 
 def test_extends_the_starter_and_holds_only_what_it_changes():
-    files = sorted(str(p.relative_to(EXAMPLE)) for p in (EXAMPLE / "packages").rglob("*") if p.is_file())
+    files = sorted(p.relative_to(EXAMPLE).as_posix() for p in (EXAMPLE / "packages").rglob("*") if p.is_file())
     assert files == [
         "packages/aequilibrae/entities.yaml",
         "packages/aequilibrae/models/assign.yaml",

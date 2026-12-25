@@ -99,7 +99,7 @@ def _load_package(
     runs: bool,
     own_folder: Path | None = None,
 ) -> PackageDecl:
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     raw = read_yaml(path, text, "package") or {}
     name = raw.get("package") or path.parent.name
     pkg = PackageDecl(name, roots, *read_entities(raw, entity_files, name), steps=[])
@@ -196,7 +196,7 @@ def _inherited(pkg: PackageDecl, label: str, stage: str) -> step_changes.Item:
     for file in (root / "package.yaml" for root in pkg.roots):
         if file == own or not file.exists():
             continue
-        text = file.read_text()
+        text = file.read_text(encoding="utf-8")
         for where, s, _, line in _listed((read_yaml(file, text) or {}).get("steps"), pkg.name, key_lines(text)):
             if isinstance(s, str) and "." not in s:
                 if s == label:
@@ -440,7 +440,7 @@ def _named_step(label: str, package: str, where: str, find) -> tuple[dict, Path 
     named after; the spec the file holds."""
     rel = f"{MODELS}{label}.yaml"
     path = find(rel)
-    text = path.read_text() if path is not None else ""
+    text = path.read_text(encoding="utf-8") if path is not None else ""
     if path is not None:
         expect(path, text, "step")
     settings, spec, _ = model_file(path) if path is not None else ({}, {}, {})

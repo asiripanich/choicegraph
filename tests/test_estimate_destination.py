@@ -20,6 +20,7 @@ from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.engine import _normalise_coefs
 from choicegraph.errors import DataError
 from choicegraph.spec import parse_spec
+from projects import rewrite
 from surveydata import ask, make_city, make_survey
 
 # ---------------------------------------------------------------- the likelihood, from files
@@ -104,7 +105,7 @@ def write(folder: Path, n: int = 150, parts: int = 4, seed: int = 0, sizes: bool
         ]
         # what a term of b_size has beside the log
         for file in sorted((folder / "utilities").glob("*.parquet")):
-            pl.read_parquet(file).with_columns(b_size=pl.lit(0.0)).write_parquet(file)
+            rewrite(file, lambda df: df.with_columns(b_size=pl.lit(0.0)))
     (folder / bundle.FILE).write_text(json.dumps(about))
     return Bundle(folder)
 
@@ -141,7 +142,7 @@ def test_the_curvature_is_the_second_derivative(tmp_path):
 def test_a_few_far_zones_do_not_make_a_coefficient_unknown(tmp_path):
     b = write(tmp_path / "b", n=1500)
     file = b.files()[0]
-    rows = pl.read_parquet(file)
+    rows = pl.read_parquet(file.read_bytes())
     far = pl.int_range(pl.len()).is_in(rows.with_row_index().filter(~pl.col("chosen"))["index"][:3].implode())
     rows.with_columns(far=pl.when(far).then(1e4).otherwise(pl.col("far[g]"))).rename(
         {"far[g]": "old", "far": "far[g]"}
@@ -165,8 +166,7 @@ def test_the_number_of_threads_changes_nothing(tmp_path, monkeypatch):
 def test_files_that_do_not_fit_together_are_refused(tmp_path):
     b = write(tmp_path / "b")
     file = b.files()[1]
-    rows = pl.read_parquet(file)
-    rows.with_columns(chosen=False).write_parquet(file)
+    rewrite(file, lambda df: df.with_columns(chosen=False))
     with pytest.raises(DataError, match="each with one choice"):
         fit_zones.open_data(b, TAKES, 5)
     file.unlink()

@@ -7,6 +7,7 @@ import pytest
 import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.errors import DataError, SpecError
+from projects import rewrite
 
 ENTITIES = """
 entities:
@@ -98,7 +99,7 @@ def test_a_sample_of_households_takes_its_persons_along(tmp_path):
 @pytest.mark.parametrize("sample", [None, 20])
 def test_a_person_whose_household_is_not_in_the_file_is_an_error(tmp_path, sample):
     households = project(tmp_path) / "inputs" / "households.parquet"
-    pl.read_parquet(households).head(N // 2).write_parquet(households)  # a file cut short
+    rewrite(households, lambda df: df.head(N // 2))  # a file cut short
     says = rf"persons.household: {N} rows point to households that don't exist \(101, 102"
     with pytest.raises(DataError, match=says):
         choicegraph.open(tmp_path, sample=sample)
@@ -238,9 +239,7 @@ def test_lint_says_which_column_a_file_lacks(tmp_path):
 
 def test_a_run_stops_before_the_first_step_when_an_input_holds_nothing_a_step_reads(tmp_path):
     root = project(tmp_path)
-    pl.read_parquet(root / "inputs" / "households.parquet").with_columns(INC=pl.lit(None, pl.Float64)).write_parquet(
-        root / "inputs" / "households.parquet"
-    )
+    rewrite(root / "inputs" / "households.parquet", lambda df: df.with_columns(INC=pl.lit(None, pl.Float64)))
     with pytest.raises(DataError, match=r"households.income: no row has a value; use reads it"):
         choicegraph.open(root)
     persons = pl.read_csv(root / "inputs" / "persons.csv").drop("work_zone")
@@ -281,9 +280,7 @@ def test_the_run_command_describes_the_project_once(tmp_path, monkeypatch, capsy
     monkeypatch.setattr(graph, "_describe", lambda *a, **k: (calls.append(a), inner(*a, **k))[1])
     assert main(["run", str(root), "-q", "--no-compile"]) == 0
     assert len(calls) == 1
-    pl.read_parquet(root / "inputs" / "households.parquet").with_columns(INC=pl.lit(None, pl.Float64)).write_parquet(
-        root / "inputs" / "households.parquet"
-    )
+    rewrite(root / "inputs" / "households.parquet", lambda df: df.with_columns(INC=pl.lit(None, pl.Float64)))
     capsys.readouterr()
     assert main(["run", str(root), "-q", "--no-compile", "--name", "blank"]) != 0  # the check still reads that graph
     assert "households.income: no row has a value; use reads it" in capsys.readouterr().err

@@ -67,7 +67,7 @@ Rows = list[Named]  # in the order they apply: the root parent's first, a scenar
 def combine(below: Rows, raw: object, layer: Layer) -> Rows:
     """`coefficients:` of one project of the chain, over the projects' below it."""
     file_ = layer.folder / "project.yaml"
-    lines = key_lines(file_.read_text())
+    lines = key_lines(file_.read_text(encoding="utf-8"))
     where = f"{file_}:{lines.get((KEY,), 1)}: {KEY}:"
     if not isinstance(raw, dict):
         raise SpecError(f"{where} maps a model to a CSV of the rows to change, {{tour_mode_choice: my_rows.csv}}")
@@ -450,7 +450,7 @@ def _write(table: pl.DataFrame, path: Path, package: str) -> Path:
     _prune(home)
     here.mkdir(parents=True, exist_ok=True)
     partial = here / f".{path.name}.{os.getpid()}"
-    partial.write_text(text)
+    partial.write_text(text, encoding="utf-8")
     partial.replace(out)
     return out
 

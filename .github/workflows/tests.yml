@@ -55,6 +55,9 @@ jobs:
       - name: Type check
         run: uv run mypy
 
+      - name: Type check as on Windows  # which has no os.getuid, fcntl, resource and the like
+        run: uv run mypy --platform win32
+
   test:
     name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
     runs-on: ${{ matrix.os }}
@@ -64,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         # A pull request runs the floor in pyproject.toml alone, to answer soon.
         # main and a run started by hand (which can be on any branch) take every released Python, listed by hand
         # rather than "latest": Numba supports a new Python some months after its release, so add a version here
@@ -83,7 +86,14 @@ jobs:
       - name: Install
         run: uv sync --locked
 
-      # Compiled kernels. choicegraph refuses a kernel folder that is not private to its user,
+      # It has no macOS wheels, so it is compiled as docs/extensions/aequilibrae.md says. uv's cache keeps what was built.
+      - name: Install AequilibraE on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install --quiet libomp
+          uv sync --locked --extra aequilibrae
+
+      # Compiled kernels. Elsewhere than on Windows choicegraph refuses a kernel folder that is not private to its user,
       # so the folder is made 0700 after the restore.
       - name: Cache compiled kernels
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -94,10 +104,14 @@ jobs:
             kernels-${{ runner.os }}-${{ matrix.python-version }}-
 
       - name: Make the kernel cache private
+        if: runner.os != 'Windows'
         run: mkdir -p "$CHOICEGRAPH_CACHE" && chmod 0700 "$CHOICEGRAPH_CACHE"
 
+      # A test that takes 5 minutes hangs: its process then says where each thread stands and ends, and pytest names the test.
       - name: Run tests
         run: uv run pytest -q --runslow
+        env:
+          PYTEST_ADDOPTS: -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
 
   # Coverage slows every run, so it is not part of the per-PR checks: start this job by
   # hand (Actions > tests > Run workflow) to measure it.

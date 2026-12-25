@@ -357,7 +357,7 @@ def _constants(entry: Varied, decl: ProjectDecl) -> list[Number]:
 def _set_by(entry: Varied, decl: ProjectDecl, key: tuple[str, str], what: str) -> SpecError:
     scenario = decl.scenario
     assert scenario is not None
-    line = key_lines(scenario.file.read_text()).get(key, 1)
+    line = key_lines(scenario.file.read_text(encoding="utf-8")).get(key, 1)
     how = "" if key[0] == "options" else ": vary it by a percent, which is taken from the scenario's own value"
     return SpecError(
         f"{entry.where}: the scenario {scenario.name} sets {what} itself ({scenario.label}:{line}), and a plain "

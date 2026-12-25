@@ -3,16 +3,19 @@ a coefficient CSV with a column per alternative."""
 
 import ast
 
+import numpy as np
 import polars as pl
 import pytest
 
+from choicegraph.core.tables.expr import to_polars
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
-from choicegraph.extensions.activitysim.importer import cdap, segments as asim_segments, spec as imp, ties
+from choicegraph.extensions.activitysim.importer import cdap, escorting, segments as asim_segments, spec as imp, ties
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
-from choicegraph.extensions.activitysim.importer.configs import Configs
+from choicegraph.extensions.activitysim.importer.configs import Configs, cut_rows, expression_rows, header, read_table
 from choicegraph.extensions.activitysim.importer.periods import Periods
-from choicegraph.extensions.activitysim.importer.translator import ImportError_, Translator
+from choicegraph.extensions.activitysim.importer.translator import CALLS, ImportError_, Translator
+from choicegraph.extensions.activitysim.importer.vehicles import Fleet
 from choicegraph.no_alternative import BlankUtilities
 from choicegraph.spec import parse_spec
 
@@ -30,7 +33,7 @@ COEFS = {"coef_ivt": -0.1, "coef_asc_bus": 0.4, "coef_asc_walk": 0.6, "coef_cars
 def _import(tmp_path, coefs=COEFS, template=None, **extra):
     (tmp_path / "s.csv").write_text(SPEC)
     return imp.import_spec(
-        imp.read_spec(tmp_path / "s.csv"), _coefficients(coefs, template), model="m", unit="tours", **extra
+        read_table(tmp_path / "s.csv"), _coefficients(coefs, template), model="m", unit="tours", **extra
     )
 
 
@@ -150,7 +153,7 @@ def test_a_coefficient_that_is_unavailable_in_some_segments_becomes_availability
     )
     template = {"coef_x": {"work": -999.0, "school": -0.5}, "coef_ivt": {"work": "coef_ivt", "school": "coef_ivt"}}
     coefs = _coefficients({"coef_ivt": -0.1}, template)
-    got = imp.import_spec(imp.read_spec(tmp_path / "s.csv"), coefs, model="m", unit="tours")
+    got = imp.import_spec(read_table(tmp_path / "s.csv"), coefs, model="m", unit="tours")
     assert got.yaml["availability"] == {"car": "not (chooser.age > 20 and chooser.purpose == 'work')"}
     condition = "chooser.age > 20 and chooser.purpose == 'work'"
     assert got.unavailable == [imp.Unavailable("util_x", "car", "coef_x", ("work",), condition)]
@@ -158,7 +161,7 @@ def test_a_coefficient_that_is_unavailable_in_some_segments_becomes_availability
 
     everywhere = {"coef_x": {"work": -999.0, "school": -999.0}, "coef_ivt": template["coef_ivt"]}
     coefs = _coefficients({"coef_ivt": -0.1}, everywhere)
-    got = imp.import_spec(imp.read_spec(tmp_path / "s.csv"), coefs, model="m", unit="tours")
+    got = imp.import_spec(read_table(tmp_path / "s.csv"), coefs, model="m", unit="tours")
     assert got.yaml["availability"] == {"car": "not (chooser.age > 20)"}
     assert got.unavailable == [imp.Unavailable("util_x", "car", "coef_x", None, "chooser.age > 20")]
     assert not any("coef_x" in t for t in got.yaml["utilities"])
@@ -219,7 +222,7 @@ def test_a_row_with_no_coefficient_in_any_column_is_no_term_and_is_not_translate
         "util_ivt,time,time,coef_ivt,coef_ivt\n"
         'util_blank,nothing,"@reindex(land_use.area_type, df.dest_taz) < 2",,\n'
     )
-    got = imp.import_spec(imp.read_spec(tmp_path / "s.csv"), Coefficients(COEFS), model="m", unit="tours")
+    got = imp.import_spec(read_table(tmp_path / "s.csv"), Coefficients(COEFS), model="m", unit="tours")
     assert got.skipped == []
     assert got.yaml["utilities"] == ["p.coef_ivt * chooser.time"]
 
@@ -234,7 +237,7 @@ def test_a_number_coefficient_is_a_coefficient_of_its_own_when_segments_merge(tm
     specs, tables = {}, {}
     for seg, extra in (("a", "\nutil_fixed,fixed,0.5 * (age > 3),coef_ivt,,"), ("b", "")):
         (tmp_path / f"{seg}.csv").write_text(SPEC.splitlines()[0] + "\n" + SPEC.splitlines()[1] + extra + "\n")
-        got = imp.import_spec(imp.read_spec(tmp_path / f"{seg}.csv"), Coefficients(COEFS), model="m", unit="tours")
+        got = imp.import_spec(read_table(tmp_path / f"{seg}.csv"), Coefficients(COEFS), model="m", unit="tours")
         specs[seg], tables[seg] = got.yaml, got.coefficients
     specs["a"]["utilities"].append("0.5 * (chooser.age > 3)")
     utilities, table, _ = asim_segments.merge(specs, tables, "chooser.purpose")
@@ -255,14 +258,60 @@ def test_pandas_eval_precedence_joins_whole_comparisons():
         _t("@df.ptype == 1 & df.work_from_home")
 
 
+def test_a_flag_and_a_count_of_free_hours_is_whether_the_count_is_odd():
+    """PSRC writes `(df.tour_type_num > 1) & tt.adjacent_window_before(...)`: True & 2 is 0 in numpy."""
+    asim = "@(df.tour_type_num > 1) & tt.adjacent_window_before(df.person_id, df.start)"
+    assert _t(asim) == "chooser.tour_type_num > 1 and tt.adjacent_before % 2 == 1"
+    ends = "@(df.tour_type_num > 1) & tt.previous_tour_ends(df.person_id, df.start)"
+    assert _t(ends) == "chooser.tour_type_num > 1 and tt.ends_at_start"
+
+
+def test_a_row_that_makes_a_column_is_read_as_python_reads_it():
+    """Only a spec's row without @ is pandas.eval's, where & joins whole expressions."""
+    row = "(df.a > 1) & (df.b > 1) if df.c > 0 else True"
+    ours = "where(chooser.c > 0, chooser.a > 1 and chooser.b > 1, True)"
+    assert ast.unparse(Translator({}, on_table=True).translate(row)) == ours
+
+
 def test_df_get_reads_the_column_or_gives_the_default():
     assert _t("@df.get('umich_worker', default=0)", **{"has:umich_worker": True}) == "chooser.umich_worker"
     assert _t("@df.get('umich_worker', default=0)") == "0"
 
 
+def test_a_csv_of_the_configs_is_read_as_pandas_reads_it(tmp_path):
+    """With comment="#": it ends a row, but not inside quotes, where it does not make the row a comment either."""
+    (tmp_path / "s.csv").write_bytes(
+        b'\xef\xbb\xbf# a note, "of mine\r\nLabel, Expression,car,car,\r\n\r\n'
+        b'u1,x > 1,c1,c2,\r\nu2 # old,x > 2,c1\r\n"# u3, new","x == ""#""",c3 # as c1,c4\r\n'
+    )
+    got = read_table(tmp_path / "s.csv", "Label", "Expression")
+    assert got.columns == ["Label", "Expression", "car", "car.1", "Unnamed: 4"]
+    assert got.rows() == [
+        ("u1", "x > 1", "c1", "c2", None),
+        ("u2 ", None, None, None, None),
+        ("# u3, new", 'x == "#"', "c3 ", None, None),
+    ]
+    assert cut_rows(tmp_path / "s.csv") == ["5", "6"] and header(tmp_path / "s.csv")[0] == "Label"
+    with pytest.raises(ImportError_, match="s.csv has no column Target"):
+        read_table(tmp_path / "s.csv", "Target")
+
+
+def test_a_spec_with_its_columns_in_another_order_and_odd_cells(tmp_path):
+    """The label second, a blank written as NA, a minus before a coefficient, and a comma too many in the header."""
+    csv = tmp_path / "s.csv"
+    csv.write_text("Description,Label,Expression,car,bus,\n,util_x,time,-coef_ivt,NA,\n,util_y,cars,nan,0.5,\n")
+    got = imp.import_spec(read_table(csv), _coefficients(COEFS), model="m", unit="tours")
+    assert got.yaml["alternatives"] == ["car", "bus", "Unnamed: 5"]  # so has ActivitySim, with a utility of 0
+    assert got.yaml["utilities"] == ["p.coef_ivt[alt] * (-1 * chooser.time)", "p.y[alt] * chooser.cars"]
+    assert got.remarks == [("the header", "a column without a name is one more alternative, as it is in ActivitySim")]
+    csv.write_text("Label,Expression,coefficient\nutil_x,time,coef_ivt\n")  # an interaction spec, in lower case
+    got = imp.import_spec(read_table(csv), _coefficients(COEFS), model="m", unit="tours")
+    assert got.yaml["alternatives"] == ["alt"] and got.yaml["utilities"] == ["p.coef_ivt * chooser.time"]
+
+
 def test_a_preprocessor_identity_row_is_not_a_column(tmp_path):
     (tmp_path / "p.csv").write_text("Description,Target,Expression\nsame,ptype,df.ptype\nnew,old,df.age >= 65\n")
-    made = imp.import_preprocessor(tmp_path / "p.csv", Translator({}))
+    made = imp.import_preprocessor(expression_rows(tmp_path / "p.csv"), Translator({}))
     assert "ptype" not in made.attributes and "old" in made.attributes and made.skipped == []
 
 
@@ -274,6 +323,7 @@ TABLE = {  # chooser columns, blanks as None
     "workers": [0, 1, 1, 2],
     "dist": [None, 2.7, 10.0, 0.4],
     "county": [1, 2, 7, 3],
+    "naics": ["5617", "3MS", "-9", "722Z"],
 }
 
 
@@ -300,11 +350,114 @@ TABLE = {  # chooser columns, blanks as None
         ("df.county.map(FARE).fillna(-1)", [1.5, 2.5, -1, 3.5]),
         ("df.county.map({k: v for k, v in setting('fare').items()}).fillna(-1)", [1.5, 2.5, -1, 3.5]),
         ("np.fmin(df.dist, 5)", [5, 2.7, 5, 0.4]),
+        ("df.county.map({1: 1.5, 2: 2.5, 3: 3.5}).fillna(-1)", [1.5, 2.5, -1, 3.5]),
+        ("df.naics.replace('-9', '0000').str[0].astype(int) * 10", [50, 30, 0, 70]),
+        ("df.naics.replace('-9', '0000').str[0:2].isin(['56', '3M', '00'])", [1, 1, 1, 0]),
+        ("df.income.values / df.age.values", [3249.75, 55500 / 17, -4500 / 34, 99999 / 65]),
+        ("pd.Series(df.cars, df.index) + 1", [1, 2, 3, 4]),
+        ("np.where(np.isnan(df.dist), 0, df.dist)", [0, 2.7, 10, 0.4]),
+        ("np.where(pd.notna(df.dist), df.dist, -1)", [-1, 2.7, 10, 0.4]),
+        ("np.where(np.isnan(df.get('escortees', 0)), 0, df.get('escortees', 0)) + 1", [1, 1, 1, 1]),
+        ("np.where(df.cars > 1, np.nan, df.cars).fillna(9)", [0, 1, 9, 9]),
         ("df.cars * 2", [0, 2, 4, 6]),  # the column, not the constant of the same name
+        ("pd.cut(df.age, bins=[4, 17, 34], labels=[1, 2]).isna()", [1, 0, 0, 1]),  # outside the bins: a blank
+        ("pd.cut(df.age, bins=[4, 17, 34], labels=[1, 2], include_lowest=True).isna()", [0, 0, 0, 1]),
+        ("(df.cars > 0).astype(int) + (df.age > 5)", [0, 2, 2, 2]),  # a flag made a number adds up
+        ("(df.dist > 1) * 2", [0, 2, 2, 0]),  # a comparison with a blank is false
+        ("(df.dist != 10) * 1", [1, 1, 0, 1]),  # and != true
+        ("~(df.dist > 1) * 1", [1, 0, 0, 1]),
+        ("df.dist.clip(1, None).fillna(0)", [0, 2.7, 10, 1]),
+        ("np.where(df.age // df.cars > 20, 1, 0)", [1, 0, 0, 1]),  # whole numbers by 0: inf, and 0 // 0 a blank
+        ("(df.cars // df.workers >= 0) * 1", [0, 1, 1, 1]),
+        ("(df.age % df.cars == 0) * 1", [0, 1, 1, 0]),
+        ("df.county.isin([]) * 1", [0, 0, 0, 0]),
     ],
 )
 def test_an_expression_is_worth_what_it_is_in_pandas(asim, pandas):
     assert _values(asim) == pytest.approx(pandas)
+
+
+def test_a_number_is_never_equal_to_a_text():
+    """In pandas `industry == '20'` of a column of numbers is false for every row, and != is true."""
+    translator = Translator({}, kinds={"industry": "number"})
+    assert ast.unparse(translator.translate("@df.industry == '20'")) == "False"
+    assert translator.remarks[0].startswith("`industry` is a number, and it is compared with a text")
+    assert ast.unparse(translator.translate("@df.industry != '20'")) == "True"
+    assert (
+        ast.unparse(translator.translate("@df.industry == 20")) == "chooser.industry == 20" and not translator.remarks
+    )
+
+
+def test_a_draw_is_its_mean_only_where_its_deviation_is_0():
+    """MTC's waits for a taxi. The import took the mean whatever the deviations are."""
+    rows = [
+        ("mean", "df.density.map({k: v for k, v in WAIT.items()})"),
+        ("sd", "df.density.map({k: v for k, v in WAIT_SD.items()})"),
+        ("wait", "rng.lognormal_for_df(df, mu=mean, sigma=sd, broadcast=True, scale=True).clip(0, 50)"),
+    ]
+    means = {1: 5.5, 2: 9.5}
+    got = imp.import_preprocessor(rows, Translator({"WAIT": means, "WAIT_SD": {1: 0, 2: 0.0}}))
+    assert got.skipped == [] and got.attributes["wait"] == "min(max(mean, 0), 50)"
+    got = imp.import_preprocessor(rows, Translator({"WAIT": means, "WAIT_SD": {1: 0, 2: 6.4}}))
+    assert [target for target, *_ in got.skipped] == ["wait"] and "a random draw, with a deviation (sd)" in str(
+        got.skipped
+    )
+    assert "wait" not in got.attributes
+
+
+@pytest.mark.parametrize(
+    "asim, numbered",
+    [
+        ("@df.home_zone_id < 10", True),
+        ("@df.home_zone_id.isin([1, 2])", True),
+        ("@df.home_zone_id % 2", True),
+        ("@df.home_zone_id > 0", True),  # ActivitySim's first zone is 0
+        ("@df.home_zone_id == df.workplace_zone_id", False),
+        ("@df.workplace_zone_id > -1", False),  # whether there is one
+    ],
+)
+def test_the_report_names_a_row_that_holds_the_number_of_a_zone(asim, numbered):
+    """ActivitySim numbers the zones itself, from 0."""
+    translator = Translator({}, kinds=dict.fromkeys(["home_zone_id", "workplace_zone_id"], "zone"))
+    translator.translate(asim)
+    assert ["the row has the number of a zone in it" in remark for remark in translator.remarks] == [True] * numbered
+
+
+def test_a_number_that_outgrows_its_bits_is_said():
+    translator = Translator({})
+    translator.translate("@df.age.astype(np.int8) * df.cars")
+    assert "works this out in 8 or 16 bits" in translator.remarks[0]
+    translator.translate("@(df.age > 5).astype(np.int8) * df.cars")
+    assert not translator.remarks
+
+
+def test_a_row_without_an_expression_is_said():
+    """MWCOG's stop_frequency files have such rows, with the expression in the Description: ActivitySim leaves them out."""
+    sheet = pl.DataFrame({"Label": ["home", "blank"], "Expression": [None, None], "car": ["coef_ivt", None]})
+    got = imp.import_spec(sheet, _coefficients(COEFS), model="m", unit="tours")
+    [(label, remark)] = got.remarks
+    assert label == "home" and "an empty Expression" in remark and got.rows == 0
+
+
+def test_the_next_row_of_a_scheduling_spec_is_of_the_same_tour():
+    """ActivitySim's table has a row for each start and end of a tour there, not one for each tour."""
+    expression = "@(df.tour_num == 1) & (df.tour_type.shift(-1) == 'school')"
+    sheet = pl.DataFrame({"Label": ["next"], "Expression": [expression], "Coefficient": ["coef_ivt"]})
+    got = imp.import_spec(sheet, _coefficients(COEFS), model="m", unit="tours")
+    assert got.yaml["utilities"] == ["p.coef_ivt * (chooser.tour_num == 1 and chooser.tour_type == 'school')"]
+    assert "not as the type of the person's next tour" in got.remarks[0][1]
+
+
+def test_another_person_of_the_household_is_a_count_less_the_person():
+    asked = []
+    translator = Translator({"WORKS": 1}, members=lambda cond: asked.append(ast.unparse(cond)) or "n_workers")
+    got = translator.translate("@other_than(df.household_id, df.ptype == WORKS)")
+    assert ast.unparse(got) == "household.n_workers - (chooser.ptype == 1) > 0" and asked == ["df.ptype == WORKS"]
+    # Python reads `2 & x` first: a flag has no second bit, so it is false for everyone
+    got = translator.translate("@df.sex==2 & other_than(df.household_id, df.ptype == WORKS)")
+    assert ast.unparse(got) == "chooser.sex == False" and "before the comparison" in translator.remarks[0]
+    with pytest.raises(ImportError_, match="other_than over df.tour_id"):
+        translator.translate("@other_than(df.tour_id, df.ptype == WORKS)")
 
 
 def test_a_key_that_a_map_does_not_have_stops_the_run():
@@ -332,6 +485,16 @@ def _values(asim: str) -> list[float]:
         "df.age.between(17, right=34, inclusive='some')",
         "pd.cut(df.age, bins=[0, 9], labels=[1], precision=2)",
         "df.cars ^ 1",
+        "(df.age // 10) & (df.cars + df.workers)",  # numbers: bit by bit
+        "~(df.age + 1)",
+        "df.naics == ['56', '3M']",  # a list as long as the table
+        "pd.Series(np.where(df.cars > 1, 1, 0)) + 1",  # numbered from 0, not by df's index
+        "df.county.map(lambda x: x + 1)",
+        "df.county.map({k: v + 1 for k, v in FARE.items()})",
+        "max(df.age)",  # of the whole table
+        "df.index % 2",
+        "df.tour_type.shift(-1) == 'work'",  # the next chooser's
+        "df.age == None",
     ],
 )
 def test_an_expression_that_would_change_its_meaning_is_refused(asim):
@@ -339,10 +502,18 @@ def test_an_expression_that_would_change_its_meaning_is_refused(asim):
         _t("@" + asim)
 
 
+@pytest.mark.parametrize("name", CALLS)
+def test_a_keyword_that_the_import_does_not_read_is_refused(name):
+    """What a call holds is read or the row is left: never dropped."""
+    least = ", ".join(["df.age"] * CALLS[name][0])
+    with pytest.raises(ImportError_, match=rf"{name}\(.*other=, which the import does not read"):
+        _t(f"@df.dist.{name}({least}{', ' if least else ''}other=1)")
+
+
 def test_a_row_reads_a_column_as_it_was_when_the_row_ran(tmp_path):
     rows = "Description,Target,Expression\n,x,df.age * 2\n,y,x + 1\n,x,df.age * 100\n"
     (tmp_path / "p.csv").write_text(rows)
-    made = imp.import_preprocessor(tmp_path / "p.csv", Translator({}))
+    made = imp.import_preprocessor(expression_rows(tmp_path / "p.csv"), Translator({}))
     assert made.attributes == {"y": "chooser.age * 2 + 1", "x": "chooser.age * 100"}
 
 
@@ -373,7 +544,7 @@ def test_a_segment_that_leaves_a_term_out_has_a_fixed_zero_and_segments_share_na
     specs, tables, sources = {}, {}, {}
     for seg, extra in (("a", "\nutil_cars,cars,cars,coef_cars,,"), ("b", "")):
         (tmp_path / f"{seg}.csv").write_text(SPEC.splitlines()[0] + "\n" + SPEC.splitlines()[1] + extra + "\n")
-        got = imp.import_spec(imp.read_spec(tmp_path / f"{seg}.csv"), Coefficients(COEFS), model="m", unit="tours")
+        got = imp.import_spec(read_table(tmp_path / f"{seg}.csv"), Coefficients(COEFS), model="m", unit="tours")
         specs[seg], tables[seg], sources[seg] = got.yaml, got.coefficients, got.sources
     _, table, merged = asim_segments.merge(specs, tables, "chooser.purpose", sources)
     found = ties.block("m", table, merged)
@@ -394,7 +565,7 @@ def test_a_nest_scale_is_one_number_for_every_nest_with_the_same_path_of_coeffic
         ],
     }
     coefs = Coefficients({**COEFS, "coef_root": 1.0, "coef_m": 0.5}, held=frozenset({"coef_root"}))
-    got = imp.import_spec(imp.read_spec(tmp_path / "s.csv"), coefs, model="m", unit="tours", nests=nests)
+    got = imp.import_spec(read_table(tmp_path / "s.csv"), coefs, model="m", unit="tours", nests=nests)
     found = ties.block("m", got.coefficients, got.sources)
     tied = {e["name"]: e["rows"]["m"] for e in found.entries}
     assert tied["nest coef_root x coef_m"] == ["mu"]  # both nests, as every cell of mu
@@ -427,6 +598,44 @@ def test_an_hour_is_in_the_skim_period_it_ends(tmp_path):
     assert periods.expression("start") == "where(start <= 6, 'NT', where(start <= 11, 'AM', 'NT'))"
     with pytest.raises(ImportError_, match="hour 25 is in no skim period"):
         periods.label(25)
+    (tmp_path / "network_los.yaml").write_text("skim_time_periods: {hours: [0, 24], labels: [DAY]}\n")  # an older name
+    assert Periods.read(Configs([tmp_path])).label(5) == "DAY"
     (tmp_path / "network_los.yaml").write_text("zone_system: 1\n")
     with pytest.raises(ImportError_, match="has no skim_time_periods"):
         Periods.read(Configs([tmp_path])).expression("start")
+
+
+@pytest.mark.parametrize(
+    ("asim", "pandas"),
+    [
+        ("df['vehicle_type'].str.contains('Van', na=False)", [False, True, False, False]),
+        ("df.vehicle_type.str.contains('EV', na=False)", [False, True, True, False]),
+        ("df['vehicle_type'].str.contains('1', na=False)", [True, False, True, False]),
+        ("df['vehicle_type'].str.len() > 0", [True, True, True, False]),
+    ],
+)
+def test_a_test_of_a_vehicles_text_is_one_of_its_columns(asim, pandas):
+    """The texts are Car_1_Gas, Van_2_BEV, Car_11_PEV and a blank, for a vehicle that has no type yet."""
+    parts = {"body_type": ["Car", "Van"], "age": [1, 2, 11, 12], "fuel_type": ["Gas", "BEV", "PEV"]}
+    fleet = Fleet(parts, [], ["vehicle_type"], "veh_num", "non_hh_veh", "auto_ownership", [])
+    rows = [("Car", 1, "Gas"), ("Van", 2, "BEV"), ("Car", 11, "PEV"), ("", None, "")]
+    test = to_polars(fleet.of_row(ast.parse(asim, mode="eval").body))
+    got = pl.DataFrame(rows, schema=list(parts), orient="row").select(test.fill_null(False)).to_series()
+    assert got.to_list() == pandas
+
+
+def test_the_minutes_of_child_1s_hours_are_kept_in_one_byte():
+    columns = {"leaves": "child1.school_tour1_start", "minutes": "leaves * 60 + 5", "others": "child2.x * 60"}
+    out, note = escorting.wrapped(columns, {"school_tour1_start": "..."})
+    with np.errstate(over="ignore"):
+        want = [int(np.int8(hour) * np.int8(60)) + 5 for hour in range(24)]
+    assert want[8] == -27
+    hours = pl.DataFrame({"leaves": range(24)})
+    assert hours.select(to_polars(ast.parse(out["minutes"], mode="eval").body)).to_series().to_list() == want
+    assert out["others"] == columns["others"] and "`leaves * 60` overflows in ActivitySim" in note
+
+
+def test_a_temporary_of_the_escorting_preprocessor_is_a_column():
+    """Given twice it is one for each time, and a row that only gives a column another name is left out."""
+    rows = [("_t", "a + 1"), ("_t", "_t * 2"), ("b", "_t"), ("_c", "b"), ("d", "_c + _t")]
+    assert escorting.as_columns(rows) == [("t_1", "a + 1"), ("t", "t_1 * 2"), ("b", "t"), ("d", "b + t")]

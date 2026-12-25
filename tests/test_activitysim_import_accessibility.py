@@ -23,7 +23,7 @@ decay,_decay,_near * exp(_d * disp)
 def test_each_column_is_the_jobs_times_the_decay_of_its_own_block(tmp_path):
     csv = tmp_path / "accessibility.csv"
     csv.write_text(ROWS)
-    spec, skipped, rows = import_accessibility(csv, {"disp": -0.1, "near": 5.0}, model="access")
+    spec, skipped, rows, _remarks = import_accessibility(csv, {"disp": -0.1, "near": 5.0}, model="access")
     assert skipped == [] and rows == 7
     assert spec["alternatives"] == ["parkingAccess", "nearParking"]
     assert spec["attributes"]["parkingAccess"] == {
@@ -59,6 +59,15 @@ def test_each_column_is_the_jobs_times_the_decay_of_its_own_block(tmp_path):
 def test_a_row_that_cannot_be_read_is_left_out_with_the_reason(tmp_path):
     csv = tmp_path / "accessibility.csv"
     csv.write_text(ROWS + ',size,"pd.cut(df.TOTEMP, bins=BINS, labels=[1, 2])"\n')
-    spec, skipped, rows = import_accessibility(csv, {"disp": -0.1, "near": 5.0}, model="access")
+    spec, skipped, rows, _remarks = import_accessibility(csv, {"disp": -0.1, "near": 5.0}, model="access")
     assert [target for target, _expr, _why in skipped] == ["size"] and rows == 8
     assert spec["alternatives"] == ["parkingAccess", "nearParking"]
+
+
+def test_a_row_reads_a_column_that_a_row_before_it_made(tmp_path):
+    """ActivitySim gives a later row the column by its name alone; `df.parking_cost` stays the zones' own."""
+    csv = tmp_path / "accessibility.csv"
+    csv.write_text("Target,Expression\nparking_cost,df.parking_cost * 2\nboth,parking_cost + df.parking_cost\n")
+    spec, skipped, _rows, _remarks = import_accessibility(csv, {}, model="access")
+    assert skipped == []
+    assert spec["attributes"]["both"] == {"jobs_both": "dest.parking_cost * 2 + dest.parking_cost"}

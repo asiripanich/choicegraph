@@ -27,6 +27,7 @@ import numpy as np
 import polars as pl
 from rich.cells import cell_len
 
+from ..machine.files import insist
 from . import study_page as page
 from .saved.results import MANY, MEMORY, SECONDS, SKIPPED, value_shown
 from .saved.study_ranges import (
@@ -55,7 +56,7 @@ def write(found: dict[str, Found], folder: Path) -> list[Path]:
     found: "base", each scenario's name, and `beside(scenario)` for its changes; these are the column `scenario`."""
     where = folder / RANGES
     if where.exists():
-        shutil.rmtree(where)
+        insist(lambda: shutil.rmtree(where), where)
     where.mkdir(parents=True)
     out = []
     every = pl.concat(f.ranges.select(pl.lit(name).alias("scenario"), pl.all()) for name, f in found.items())

@@ -51,6 +51,7 @@ import polars as pl
 from ... import coef_edit
 from ...engine import ALT_COLUMN, KEY_SEP, CompiledModel, index_patterns
 from ...errors import DataError, SpecError
+from ...machine.files import insist
 from ...spec import ChoiceModel
 from ..lint.graph import SystemGraph, columns_missing
 from ..packages import depends
@@ -1825,7 +1826,7 @@ def run(
     root = decl.root
     work = Path(work)
     if work.exists():
-        shutil.rmtree(work)
+        insist(lambda: shutil.rmtree(work), work)
     work.mkdir(parents=True)
     keep_state = Project(decl, packages, options, build=False)._save_state  # as the user set it, not as a pass runs
     project = Project(decl, packages, {**options, STATE_OPTION: True}, run_id=run_name, run_dir=work / "pass1")
@@ -2235,7 +2236,7 @@ def _joined(index: str, alt: str) -> str:
 def _shown(path: Path, decl) -> str:
     """A file from the project's folder when it is inside it."""
     root = decl.config.resolve()
-    return str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
+    return path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
 
 
 # ---------------------------------------------------------------------------- accept
@@ -2391,7 +2392,7 @@ class Previous:
             shutil.rmtree(aside)
         if not calibration.ours(scenario):
             return out
-        named = ((yaml.safe_load(scenario.read_text()) or {}).get("coefficients") or {}).values()
+        named = ((yaml.safe_load(scenario.read_text(encoding="utf-8")) or {}).get("coefficients") or {}).values()
         files = [scenario.name, *(str(f) for f in named if (scenario.parent / str(f)).is_file())]
         if aside is None:
             out.files = {f: (scenario.parent / f).read_bytes() for f in files}
@@ -2433,7 +2434,7 @@ def _as_in_scenario(cells: pl.DataFrame, scenario: Path, said: str) -> tuple[pl.
     cells and a line for each value that is not the calibration's."""
     import yaml
 
-    files = (yaml.safe_load(scenario.read_text()) or {}).get("coefficients") or {}
+    files = (yaml.safe_load(scenario.read_text(encoding="utf-8")) or {}).get("coefficients") or {}
     have: dict[tuple[str, str, str], float] = {}
     for model, file in files.items():
         path = scenario.parent / str(file)

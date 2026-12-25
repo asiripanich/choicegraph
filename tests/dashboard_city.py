@@ -13,6 +13,7 @@ from choicegraph.core.dashboard.opened import opened
 from choicegraph.core.panels.index import Table
 from choicegraph.core.saved import seeds
 from citydata import copy_city
+from projects import rewrite
 
 OPT = ["--option", "households=80", "-q", "--no-compile"]
 SEGMENTS = """\
@@ -105,9 +106,8 @@ def shares(rows: pl.DataFrame, column: str) -> dict[object, float]:
 def set_modes(run: Path, change: dict[int, str]) -> None:
     """Have tours go by another mode in the saved run, which is another run from then on: tour id -> mode."""
     path = run / "state" / "extra" / "tours.parquet"
-    df = pl.read_parquet(path)
-    to = [change.get(t, m) for t, m in df.iter_rows()]
-    df.with_columns(pl.Series("mode", to, dtype=df["mode"].dtype)).write_parquet(path)
+    to = lambda df: [change.get(t, m) for t, m in df.iter_rows()]
+    rewrite(path, lambda df: df.with_columns(pl.Series("mode", to(df), dtype=df["mode"].dtype)))
     edit_meta(run, key=f"{run.name} {sorted(change.items())}")
 
 

@@ -261,8 +261,9 @@ entities:
       under16_not_at_school: ((ptype == 7) or (ptype == 8)) and ((cdap_activity == 'N') or (cdap_activity == 'H'))
       has_preschool_kid_at_home: household.n_preschool_at_home - ((ptype == 8) and (cdap_activity == 'H')) > 0
       has_school_kid_at_home: household.n_school_kid_at_home - ((ptype == 7) and (cdap_activity == 'H')) > 0
-      # the order of the children in a car (activitysim.school_escort_tours, with: order)
+      # the order of the children in a car (activitysim.school_escort_tours)
       time_home_to_school: where(school_zone_id >= 0, skim('SOV_TIME', 'AM', home_zone_id, school_zone_id), 0)
+      time_home_to_school_pm: where(school_zone_id >= 0, skim('SOV_TIME', 'PM', home_zone_id, school_zone_id), 0)
       work_and_school_and_worker: (mandatory_tour_frequency == 'work_and_school') and is_worker
       work_and_school_and_student: (mandatory_tour_frequency == 'work_and_school') and is_student
       num_mand: count(tours, tour_category == 'mandatory')

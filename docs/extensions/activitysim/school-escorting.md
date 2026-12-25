@@ -26,8 +26,9 @@ choose to escort on seed 1, against ActivitySim's 201 of 429.
 Five more steps the extension ships then build what ActivitySim builds from these choices
 (its school_escort_tours_trips.py):
 
-- `activitysim.school_escort_tours` (after `school_escorting_outbound_cond`, `with: {order: ...}` names the
-  persons column that orders the children in a bundle, `time_home_to_school` on MTC) makes
+- `activitysim.school_escort_tours` (after `school_escorting_outbound_cond`, `drop_off_order:` and `pick_up_order:` under
+  `with:` name the persons columns that order the children in a bundle, the car time from home to school in the
+  morning and in the evening on MTC) makes
   an `escort_bundles` row per bundle, adds a pure escort tour for each pure escort bundle,
   tags the chauffeur's and children's tours (`school_esc_outbound`, `school_esc_inbound`,
   `num_escortees`), moves their start or end to the school times and marks the persons'
@@ -54,3 +55,17 @@ in a full MTC run). Three more things differ on purpose: an escorted tour's dura
 out again from its new start and end, a child escorted only home starts that trip at school
 (not at the chauffeur's last stop), a trip's `num_escortees` counts the children in the
 car (ActivitySim gives every trip 1, so drive alone is never available on its trips).
+
+Who is escorted, and by whom, can be changed. These are the numbers that `school_escort_participants` has when its file
+does not give them, under the names of ActivitySim's `school_escorting.yaml` in small letters. The two adults of a
+household with the highest sum of the three weights are its chauffeurs:
+
+```yaml
+# models/school_escort_participants.yaml
+with:
+  escortee_age_cutoff: 16     # a child to escort is younger
+  chaperone_age_cutoff: 18    # a chauffeur is older
+  person_weight: 100          # times ptype
+  gender_weight: 10           # times 1 for a man, 2 for a woman
+  age_weight: 1               # for one over 25
+```

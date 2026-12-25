@@ -31,7 +31,6 @@ logsum of one fitted before is made with the new values.
 from __future__ import annotations
 
 import re
-import shutil
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -44,6 +43,7 @@ import polars as pl
 from ..._near import near
 from ..._yaml import read_yaml
 from ...errors import DataError, SpecError
+from ...machine.files import discard, insist
 from ...spec_tree import CONSTANT_PREFIX
 from ...yaml_lines import key_lines, shown
 from ..lint.graph import SystemGraph, describe
@@ -110,7 +110,7 @@ class Estimation:
 
     def at(self, *path: str) -> str:
         """The file and the line of a key, for a problem."""
-        return f"{self.label}:{key_lines(self.file.read_text()).get(path, 1)}"
+        return f"{self.label}:{key_lines(self.file.read_text(encoding='utf-8')).get(path, 1)}"
 
 
 def names(chain: list[Layer]) -> list[str]:
@@ -127,10 +127,10 @@ def read(chain: list[Layer], name: str) -> Estimation:
     if path is None:
         have = names(chain)
         raise SpecError(
-            f"the project has no {rel}"
+            f"the project has no {rel.as_posix()}"
             + near(name, have, f"; it has {', '.join(have)}" if have else "; write it: survey: and models:")
         )
-    where = str(rel)
+    where = rel.as_posix()
     raw = read_yaml(path)
     if not isinstance(raw, dict) or not raw:
         raise SpecError(f"{where}: an estimation is a mapping of {', '.join(KEYS)}")
@@ -725,7 +725,7 @@ def run(found: Survey, root: str | Path, say: Callable[[str], None] = print, fit
     if any((folder / marker).exists() for marker in runs.MARKERS):
         raise SpecError(f"{folder} is a saved run; give the estimation another name, or remove that run")
     out, partial = folder / OUT, folder / f"{OUT}.partial"
-    shutil.rmtree(partial, ignore_errors=True)
+    discard(partial)
     partial.mkdir(parents=True)
     done = Done(out, [])
     try:
@@ -745,11 +745,11 @@ def run(found: Survey, root: str | Path, say: Callable[[str], None] = print, fit
         (partial / "report.md").write_text(_report(found, done.written), encoding="utf-8")
         if fit:
             done.scenario = estimate.finish(found, root, partial, done.lots, began)
-        shutil.rmtree(partial / "state", ignore_errors=True)
-        shutil.rmtree(out, ignore_errors=True)
-        partial.rename(out)
+        discard(partial / "state")
+        discard(out)
+        insist(lambda: partial.rename(out), partial)
     finally:
-        shutil.rmtree(partial, ignore_errors=True)
+        discard(partial)
         if not any(folder.iterdir()):
             folder.rmdir()
     return done

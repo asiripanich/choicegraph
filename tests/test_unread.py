@@ -62,7 +62,7 @@ def test_input_files_and_a_skim_store_that_are_not_there_are_notes(tmp_path):
     assert "inputs: not there, so their columns were not checked: inputs/persons.csv (persons)" in g.notes
     assert "skims: there is no skim store at inputs/skims yet, so skim names were not checked" in g.notes
     elsewhere = describe(city, options={"inputs_dir": str(tmp_path)})  # the run's own options say where to look
-    assert any(f"{tmp_path}/households.csv (households)" in n for n in elsewhere.notes)
+    assert any(f"{tmp_path / 'households.csv'} (households)" in n for n in elsewhere.notes)
 
 
 def test_each_store_of_a_list_that_is_not_there_is_named_with_its_own_files(tmp_path):
@@ -81,9 +81,8 @@ def test_each_store_of_a_list_that_is_not_there_is_named_with_its_own_files(tmp_
 def test_a_skim_file_that_is_not_there_is_named_with_where_it_was_looked_for(tmp_path, skims):
     city = copy_city(tmp_path / "city")
     _edit(city / "project.yaml", "data: data.py:build\n", f"data: data.py:build\nskims: {skims}\n")
-    where = str(city / "elsewhere/skims.omx") if "/" in skims else str(city / "inputs/skims.omx")
+    shown = "elsewhere/skims.omx" if "/" in skims else "inputs/skims.omx"
     (note,) = [n for n in describe(city).notes if n.startswith("skims:")]
-    shown = where.removeprefix(f"{city}/")
     assert note.startswith(f"skims: neither the store {shown.removesuffix('.omx')} nor {shown} is there")
     assert note.endswith("a path in skims: counts from inputs/")
     with pytest.raises(DataError, match="skims.omx: the skim file is not there"):

@@ -90,6 +90,17 @@ def test_undo_takes_back_the_apps_lines_and_keeps_a_row_added_by_hand(ws):
     assert path.read_text() == was + "b_hand,,1,,,\nb_hand2,,1,,,\n"
 
 
+@pytest.mark.parametrize("was, now", [(b"\n", b"\r\n"), (b"\r\n", b"\n")], ids=["to Windows' ends", "from them"])
+def test_undo_keeps_a_row_added_by_a_program_that_ends_every_line_anew(ws, was, now):
+    path = ws.root / CSV
+    path.write_bytes(before := path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", was))
+    set_cost(ws, "-9")
+    path.write_bytes(path.read_bytes().replace(was, now) + b"b_hand,,1,,," + now)
+    assert ws.changes()["total"] == 1
+    ws.undo({"all": True})
+    assert path.read_bytes() == before.replace(was, now) + b"b_hand,,1,,," + now
+
+
 def test_a_change_undone_from_an_old_list_is_refused_and_a_number_changed_again_by_hand_goes_back_too(ws):
     path = ws.root / CSV
     was = path.read_text()
@@ -214,9 +225,10 @@ def test_a_written_file_keeps_its_mode_and_a_link_leads_to_the_same_file(tmp_pat
     real, link = tmp_path / "real.csv", tmp_path / "link.csv"
     real.write_text("a\n")
     real.chmod(0o640)
+    mode = real.stat().st_mode  # Windows has no 640
     link.symlink_to(real)
     files.write(link, "b\n")
-    assert link.is_symlink() and real.read_text() == "b\n" and real.stat().st_mode & 0o777 == 0o640
+    assert link.is_symlink() and real.read_text() == "b\n" and real.stat().st_mode == mode
     assert sorted(p.name for p in tmp_path.iterdir()) == ["link.csv", "real.csv"]
 
 

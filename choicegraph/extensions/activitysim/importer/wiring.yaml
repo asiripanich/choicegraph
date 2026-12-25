@@ -12,16 +12,67 @@ aliases:
 
 # Models with no step of their own, and what covers them
 covered:
+  input_checker: "a run checks the input tables before its first step: that the files, the columns and the ids that link them are there. What input_checks.py asks beyond that, such as a range of values, can be written on the column in entities.yaml or under its checks:"
   initialize_landuse: "the input tables (inputs: in project.yaml, annotate_landuse in the package's entities.yaml)"
   initialize_households: "the input tables (inputs: in project.yaml, annotate_households and annotate_persons in the package's entities.yaml)"
+  initialize_proto_population: "the step of compute_disaggregate_accessibility, which copies the made-up households into the zones itself"
   write_data_dictionary: "nothing to run (choicegraph tables describes every table)"
   track_skim_usage: "nothing to run"
 
+# Models of one region that choicegraph has no step for, on purpose: what they do, and which of their settings name a
+# column that they write (a later model that reads it finds it blank)
+left_out:
+  university_location_zone_override:
+    why: it moves the school of some of a university's students to another of its zones
+    writes: [ORIGINAL_ZONE_COL_NAME]
+  trip_destination_univ_zone_override:
+    why: it moves the university trips of some students to another of the university's zones
+  parking_location_choice_at_university:
+    why: it picks a parking lot for the tours that drive to a university
+  stop_frequency_university_parking:
+    why: it adds a stop at the parking lot to the tours that drive to a university
+
+# A model that is several steps here: three choices (importer/escorting.py), and the steps that the extension ships for
+# what ActivitySim's python does around them. then: what it does in a later model, if that model's setting is not off
+split:
+  school_escorting:
+    before: [{use: activitysim.school_escort_participants}]
+    after: [{use: activitysim.school_escort_tours, with: {drop_off_order: time_home_to_school, pick_up_order: time_home_to_school_pm}}]
+    note: >-
+      a chauffeur can be given a trip of their own to a school that ends before they pick up another child on the way
+      home from work. The run then stops at non_mandatory_tour_scheduling, which finds no free hours for that trip (one
+      household in the whole of the MTC region). The last 12 clauses of `availability:` in the MTC starter's
+      school_escorting_inbound.yaml prevent it, and ActivitySim has no such rule
+    writes:   # on the tours; the second are columns that the models after it read
+      stored: [school_esc_outbound, school_esc_inbound, school_escort_direction, num_escortees, next_pure_escort_start]
+      derived: {is_pure_escort: "where(school_escort_direction == 'outbound' or school_escort_direction == 'inbound', True, False)"}
+    then:
+      non_mandatory_tour_frequency: {steps: [{use: activitysim.renumber_tours}]}
+      tour_mode_choice: {steps: [{use: activitysim.school_escort_tour_modes}], setting: FORCE_ESCORTEE_CHAUFFEUR_MODE_MATCH}
+      stop_frequency: {steps: [{use: activitysim.school_escort_trips}]}
+      trip_mode_choice: {steps: [{use: activitysim.school_escort_trip_modes}], setting: FORCE_ESCORTEE_CHAUFFEUR_MODE_MATCH}
+    # renumber_tours counts a tour with the person's others of its type, joint ones too, but the end of the previous tour
+    # is still that of the last one scheduled in the same model: previous_by: with a name of its own starts afresh
+    models:
+      non_mandatory_tour_scheduling: {prepare: {traveler: person}, sequence: {previous_by: traveler}}
+
 # Models that are a step the extension ships whole (steps.py), not a spec: the step as the package lists it
 extension_steps:
+  compute_disaggregate_accessibility:   # yaml: the name of its settings; importer/disaggregate.py reads them
+    use: activitysim.disaggregate_accessibility
+    yaml: disaggregate_accessibility
   trip_purpose_and_destination:
     use: activitysim.trip_purpose_and_destination
     with: {max_iterations: 5}
+
+# The households' vehicles (importer/vehicles.py): ActivitySim's code names a vehicle's type by one text
+vehicles:
+  models: [vehicle_type_choice, vehicle_allocation]
+  texts: [vehicle_type, already_owned_veh]   # the vehicles columns that hold the text
+  numbered: veh_num                          # of a tour that chooses: veh_num1 is the text of the household's vehicle 1
+  other: non_hh_veh                          # a vehicle from outside the household
+  owned: auto_ownership                      # the households column of how many vehicles there are
+  chosen: vehicle_occup                      # vehicle_occup_<level>: the text of the vehicle chosen for that occupancy
 
 # Where a chooser's own table does not hold the zone: the column that gives a model's origin zone.
 # households and persons choose from their home zone.
@@ -34,6 +85,20 @@ models:
   auto_ownership:
     alternatives_strip: cars?   # the choice is the number of cars: cars0, cars1 ... (ARC: car3plus) are 0, 1 ... 3
 
+  vehicle_type_choice:
+    vehicle_types: true   # importer/vehicles.py: the alternatives are VEHICLE_TYPE_DATA_FILE's rows
+    before: [{use: activitysim.initialize_vehicles}]   # a row of vehicles for each car of a household
+  vehicle_allocation:
+    vehicle_levels: true   # importer/vehicles.py: OCCUPANCY_LEVELS, and what later models read of the chosen vehicle
+    names: {occup: chooser.occup}   # the occupancy, which the step sets for each level
+    prepare: {occup: 1}
+    mode:   # the preprocessor reads skims: from home to the tour's destination and back
+      od: {orig: chooser.home_zone_id, dest: chooser.destination, period: chooser.out_period, back_period: chooser.in_period}
+      prepare:
+        home_zone_id: person.household.home_zone_id
+        out_period: "{period:start}"
+        in_period: "{period:end}"
+
   # What ActivitySim's python decides for a model, which its configs do not say: who chooses, the
   # alternatives file, the order of the rounds. `spec:` keys go into the imported spec, `files:` are
   # copied beside it; `step:` keys go to the top of the model's file, the step's settings.
@@ -45,6 +110,7 @@ models:
     exclude: {work_from_home: not chooser.work_from_home}
   work_from_home:
     spec: {filter: chooser.is_worker}   # ActivitySim's default CHOOSER_FILTER_COLUMN_NAME
+    empties: {workplace_zone_id: chooser.work_from_home}   # its code sets a home worker's to -1; here the workplace stays
   mandatory_tour_frequency:
     spec:
       filter: chooser.cdap_activity == 'M'
@@ -52,7 +118,10 @@ models:
   joint_tour_frequency:
     aggregates:   # the household's joint tours belong to its person 1
       households: {point_person: "sum(members, where(PNUM == 1, person_id, 0))"}
-    windows: {python: windows.household_overlaps, adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child], skip: [_HH_OVERLAPS, time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]}   # the time windows' overlaps: a python hook, not a spec column
+    windows:   # the time windows' overlaps: a python hook gives them, in place of these texts in the preprocessor
+      python: windows.household_overlaps
+      gives: &household_overlaps {"_HH_OVERLAPS['aa']": time_window_overlap_adult, "_HH_OVERLAPS['cc']": time_window_overlap_child, "_HH_OVERLAPS['ac']": time_window_overlap_adult_child}
+      skip: &hh_overlaps {_HH_OVERLAPS: ["hh_time_window_overlap(households, persons)"]}
     spec:
       filter: chooser.participates_in_jtf_model
       od: {orig: chooser.home_zone_id}
@@ -62,9 +131,16 @@ models:
       persons: {num_joint_tours_led: "count(tours, tour_category == 'joint')"}
       households: {num_hh_joint_tours: "sum(members, num_joint_tours_led)"}
     prepare: {num_hh_joint_tours: person.household.num_hh_joint_tours}
-    windows: {python: windows.participant_overlaps, adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child], skip: [_P_OVERLAPS, time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]}
+    windows:
+      python: windows.participant_overlaps
+      gives:
+        "reindex(_P_OVERLAPS.aa, participants.person_id)": time_window_overlap_adult
+        "reindex(_P_OVERLAPS.cc, participants.person_id)": time_window_overlap_child
+        "reindex(_P_OVERLAPS.ac, participants.person_id)": time_window_overlap_adult_child
+      skip: {_P_OVERLAPS: [person_time_window_overlap(persons)]}
   joint_tour_composition:
-    windows: {python: windows.tour_overlaps, adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child], skip: [_HH_OVERLAPS, time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]}   # the time windows' overlaps: a python hook, not a spec column
+    merged: [households]   # ActivitySim merges the household onto the joint tour, and not its person
+    windows: {python: windows.tour_overlaps, gives: *household_overlaps, skip: *hh_overlaps}
     spec: {filter: "chooser.tour_category == 'joint'"}
   atwork_subtour_frequency:
     spec:
@@ -83,7 +159,19 @@ models:
       files: &tdd_files {tdd_alts: tour_departure_and_duration_alternatives.csv}
       sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
       availability: {tdd: tt.fits}
-  # mandatory tours: ActivitySim's SPEC_SEGMENTS (work, school) are two specs, one step each, and the spec
+    tours: tour_type   # of a config with TOUR_SPEC_SEGMENTS, a step for each spec: it names tour types
+    logsum: &tdd_logsum   # of a config with LOGSUM_SETTINGS: what the mode choice logsum at each hour reads of the tour
+      person: [age, value_of_time]
+      household: [auto_ownership, hhsize, num_workers]
+      chooser: &tdd_chooser
+        density_index: person.household.home_zone_id.density_index
+        parent_tour_mode: "''"
+        is_mandatory: "False"
+        is_joint: "False"
+        is_atwork_subtour: "False"
+        is_escort: tour_type == 'escort'
+        free_parking_available: "False"
+  # mandatory tours: a step for each spec that TOUR_SPEC_SEGMENTS names (importer/scheduling.py), and the spec
   # reads the mode choice logsum of the tour at each alternative's periods
   mandatory_tour_scheduling:
     names: *tdd_names
@@ -93,18 +181,16 @@ models:
       files: *tdd_files
       sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
       availability: {tdd: tt.fits}
-    parts:
-      work: {spec: {filter: "chooser.tour_type == 'work'"}}
-      school: {spec: {filter: "chooser.tour_type == 'school'"}}
+    tours:   # as TOUR_SPEC_SEGMENTS calls them, each with the test that picks them (ActivitySim's code calls a student's univ)
+      work: chooser.tour_type == 'work'
+      school: chooser.tour_type == 'school' and not person.is_university
+      univ: chooser.tour_type == 'school' and person.is_university
+    together: {school and univ: chooser.tour_type == 'school'}   # where the two have one spec
     logsum:
-      person: [age, value_of_time]
-      household: [auto_ownership, hhsize, num_workers]
+      <<: *tdd_logsum
       chooser:
-        density_index: person.household.home_zone_id.density_index
-        parent_tour_mode: "''"
+        <<: *tdd_chooser
         is_mandatory: "True"
-        is_joint: "False"
-        is_atwork_subtour: "False"
         is_escort: "False"
         free_parking_available: tour_type == 'work' and person.free_parking_at_work
   joint_tour_scheduling:
@@ -146,9 +232,10 @@ models:
         escortees_in_car: 0
         free_parking_available: "False"
   school_location: *location
-  non_mandatory_tour_destination: &tour_destination
+  non_mandatory_tour_destination:
     spec: {filter: "chooser.tour_category == 'non_mandatory'"}   # a destination model's choosers are one category of tours
-    destination:
+    exclude: {school_escort_direction: not chooser.is_pure_escort}   # those go to the school, whatever ActivitySim draws
+    destination: &tour_logsum
       person: [age, value_of_time]
       household: [auto_ownership, hhsize, num_workers]
       chooser:   # ActivitySim's logsum choosers carry only the person's columns: no parent tour, not joint, not a subtour
@@ -159,12 +246,8 @@ models:
         is_atwork_subtour: "False"
         is_escort: "False"
         free_parking_available: "False"
-  atwork_subtour_destination:
-    <<: *tour_destination
-    spec: {filter: "chooser.tour_category == 'atwork'"}
-  joint_tour_destination:
-    <<: *tour_destination
-    spec: {filter: "chooser.tour_category == 'joint'"}
+  atwork_subtour_destination: {spec: {filter: "chooser.tour_category == 'atwork'"}, destination: *tour_logsum}
+  joint_tour_destination: {spec: {filter: "chooser.tour_category == 'joint'"}, destination: *tour_logsum}
 
   # mode choices: the preprocessor's rows become attributes that read the origin and destination zones and the skims
   tour_mode_choice: &tour_mode
@@ -172,8 +255,20 @@ models:
     names: {age: chooser.age, value_of_time: chooser.value_of_time}   # a location choice's logsum reads this spec too
     mode:
       # the columns below are the chooser's own, which each caller gives (a tour from its tour and person,
-      # a location choice's logsum from its own prepare:), so the spec's rows for them are skipped
-      skip: [_parent_tour_mode, is_mandatory, is_joint, is_atwork_subtour, is_escort, _free_parking_available]
+      # a location choice's logsum from its own prepare:), so the preprocessor's rows that say the same are skipped.
+      # A row that says something else is converted
+      skip:
+        _parent_tour_mode: ["reindex(tours.tour_mode, df.parent_tour_id) if _HAVE_PARENT_TOURS else ''"]
+        is_mandatory:
+        - (df.tour_category == 'mandatory') if 'tour_category' in df.columns else False
+        - df.tour_type.isin(['work', 'school']) if _DF_IS_TOUR else False
+        is_joint:
+        - (df.tour_category == 'joint') if 'tour_category' in df.columns else False
+        - (df.tour_category == 'joint') if _DF_IS_TOUR else False
+        is_atwork_subtour: [(df.tour_category == 'atwork') if 'tour_category' in df.columns else False]
+        is_escort: [(df.tour_type == 'escort') if _DF_IS_TOUR else False]
+        _free_parking_available: [(df.tour_type == 'work') & df.free_parking_at_work if _DF_IS_TOUR else False]
+      again: tour_category == 'atwork'   # the tours that ActivitySim runs the model a second time for, with this spec
       flags: {"has:origin": true, "has:destination": true, "reindex:land_use:origin": orig, "reindex:land_use:destination": dest, "reindex:persons:df.person_id": "link:person"}
       names:
         _parent_tour_mode: chooser.parent_tour_mode
@@ -208,12 +303,16 @@ models:
     segment: chooser.primary_purpose
     mode:
       od: {orig: chooser.origin, dest: chooser.destination, period: chooser.trip_period, back_period: chooser.trip_period}
-      flags: {"reindex:land_use:df[ORIGIN]": orig, "reindex:land_use:df[DESTINATION]": dest, "has:origin": true, "has:destination": true, "reindex:land_use:origin": orig, "reindex:land_use:destination": dest, "reindex:persons:df.person_id": "link:person", "reindex:tours:df.tour_id": "link:tour"}
-      skip: [is_atwork_subtour, parent_tour_mode]
+      flags: {"reindex:land_use:df[ORIGIN]": orig, "reindex:land_use:df[DESTINATION]": dest, "has:origin": true, "has:destination": true, "reindex:land_use:origin": "link:origin", "reindex:land_use:destination": "link:destination", "reindex:persons:df.person_id": "link:person", "reindex:tours:df.tour_id": "link:tour", "count:escort_participants": num_escortees}
+      skip:
+        is_atwork_subtour: [~df.parent_tour_id.isnull()]
+        parent_tour_mode: ["reindex(tours.tour_mode, df.parent_tour_id).fillna('')"]
       prepare:
         is_atwork_subtour: tour.tour_category == 'atwork'
         parent_tour_mode: where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')
         trip_period: "{period:depart}"
+      # a column of the zone that ActivitySim's trip has as its destination while its stops are chosen: the half tour's end
+      stop_destination: where(outbound, tour.destination.*, where(tour.tour_category == 'atwork', person.workplace_zone_id.*, person.household.home_zone_id.*))
   stop_frequency:
     skim_ends:   # ActivitySim's od_skims of a tour: from where the tour starts to its destination
       orig: where(tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
@@ -227,7 +326,7 @@ models:
     spec:
       files: {stop_alts: stop_frequency_alternatives.csv}
   non_mandatory_tour_frequency:
-    windows: {python: windows.person_windows, adds: [max_window], skip: [max_window]}   # the time windows' overlaps: a python hook, not a spec column
+    windows: {python: windows.person_windows, gives: {person_max_window(persons): max_window}}
     segment_columns: true   # the spec's columns are the person types; the alternative is a row of the alternatives table
     alternative_columns: non_mandatory_tour_frequency_alternatives.csv
     copy: [non_mandatory_tour_frequency_extension_probs.csv]   # read by the step's extend:, not named in the spec
@@ -250,10 +349,11 @@ models:
       default: trip_purpose_probs.csv
       match: [primary_purpose, outbound, person_type]
       between: {start: [depart_range_start, depart_range_end]}
+      pairs: [primary_purpose, person_type]   # the report names the pairs that the table has no rows for
   accessibility:
     accessibility: true   # accessibility.csv is the whole spec: a column per row of jobs times a decay
   trip_destination:
-    skip: [purpose_index_num]   # the size terms are the spec's own, not a column of the trip
+    skip: {purpose_index_num: [size_terms.get_cols(df.purpose)]}   # the size terms are the spec's own, not a column of the trip
     names: {od_logsum: logsum.trip_mode_out, dp_logsum: logsum.trip_mode_back}
     skim_ends: {orig: "where(tour.tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)", dest: destination}
     destination: {trips: true}

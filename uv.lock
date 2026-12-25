@@ -364,7 +364,7 @@ aequilibrae = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "aequilibrae", marker = "sys_platform == 'linux'" },
+    { name = "aequilibrae", marker = "sys_platform != 'darwin'" },
     { name = "cg-av" },
     { name = "mypy" },
     { name = "pre-commit" },
@@ -396,7 +396,7 @@ provides-extras = ["aequilibrae"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "aequilibrae", marker = "sys_platform == 'linux'", specifier = ">=2.0,<3" },
+    { name = "aequilibrae", marker = "sys_platform != 'darwin'", specifier = ">=2.0,<3" },
     { name = "cg-av", editable = "examples/own_code/cg_av" },
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pre-commit", specifier = ">=4.7.0" },

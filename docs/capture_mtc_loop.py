@@ -39,11 +39,12 @@ LOOPS = 'cg.load("WORK/run").log.loops.select("iteration", "demand_change", "tri
 def main(work: Path, out: Path, keep: Path | None = None) -> None:
     out.mkdir(parents=True, exist_ok=True)
     project, links, cache = work / "project", work / "links.parquet", work / "cache"
-    household = yaml.safe_load((project / "project.yaml").read_text())["save"]["reasons"]["households"][0]
+    settings = yaml.safe_load((project / "project.yaml").read_text(encoding="utf-8"))
+    household = settings["save"]["reasons"]["households"][0]
     with tempfile.TemporaryDirectory() as tmp:
 
         def shell(name: str, shown: str, argv: list[str], watch: bool = False) -> str:
-            proc = subprocess.Popen(argv, cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            proc = subprocess.Popen(argv, cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
             stop = threading.Event()
             watcher = threading.Thread(target=_copy_passes, args=(Path(tmp), stop))
             if watch:  # the run: keep what each pass assigned
@@ -68,7 +69,7 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
                 (f"{tmp}/", ""),
             ):
                 text = text.replace(real, nice)
-            (out / f"{name}.txt").write_text((shown + "\n" + text).rstrip() + "\n")
+            (out / f"{name}.txt").write_text((shown + "\n" + text).rstrip() + "\n", encoding="utf-8")
             return done.stdout
 
         def command(name: str, *args: str, watch: bool = False) -> None:
@@ -80,22 +81,22 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
             real = [sys.executable, "-m", "choicegraph", "explain", "run", "tour_mode_choice", *args]
             env = {**os.environ, "FORCE_COLOR": "1", "TERM": "xterm-256color"}
             lines = subprocess.run(
-                real, cwd=tmp, env=env, stdout=subprocess.PIPE, text=True, check=True
+                real, cwd=tmp, env=env, stdout=subprocess.PIPE, encoding="utf-8", check=True
             ).stdout.splitlines()
             if name == "explain-analytic":  # one tour type's modes are enough
                 lines = [*lines[:12], "  ...", *lines[-2:]]
             shown = " ".join(["$ choicegraph explain WORK/run tour_mode_choice", *args])
-            (out / f"{name}.html").write_text(coloured("\n".join([shown, *lines])))
+            (out / f"{name}.html").write_text(coloured("\n".join([shown, *lines])), encoding="utf-8")
 
         command("lint", "lint", "WORK/project")
         command("run", "run", "WORK/project", "--out", "run", watch=True)
-        shown = (out / "run.txt").read_text().splitlines()
+        shown = (out / "run.txt").read_text(encoding="utf-8").splitlines()
         shown[0] = "$ choicegraph run WORK/project --out WORK/run"
-        (out / "run.txt").write_text("\n".join(shown) + "\n")
+        (out / "run.txt").write_text("\n".join(shown) + "\n", encoding="utf-8")
         lines = shown
         first = next(i for i, line in enumerate(lines) if line.startswith("  pass 1 done")) + 1
         last = max(i for i, line in enumerate(lines) if ", pass " in line)
-        (out / "run-short.txt").write_text("\n".join([*lines[:first], "  ...", *lines[last:]]) + "\n")
+        (out / "run-short.txt").write_text("\n".join([*lines[:first], "  ...", *lines[last:]]) + "\n", encoding="utf-8")
         (out / "run.txt").unlink()
         shell("loops", f">>> import choicegraph as cg\n>>> {LOOPS}", [sys.executable, "-c", f"import choicegraph as cg; print({LOOPS.replace('WORK/run', 'run')})"])  # fmt: skip
         explain("explain-shares", "--shares")
@@ -111,29 +112,32 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
         explain("explain-what-if", "--where", "option=WALK", "--what-if")
         explain("explain-parking", "--what-if", "parking=2")
         explain("explain-analytic", "--shares", "--analytic", "--by", "tour_type")
-        (out / "run-folder.txt").write_text(_tree(Path(tmp) / "run", "WORK/run"))
-        steps = (Path(tmp) / "run" / "steps.csv").read_text().splitlines()
-        (out / "steps.txt").write_text("\n".join(["$ head -5 WORK/run/steps.csv", *steps[:5]]) + "\n")
+        (out / "run-folder.txt").write_text(_tree(Path(tmp) / "run", "WORK/run"), encoding="utf-8")
+        steps = (Path(tmp) / "run" / "steps.csv").read_text(encoding="utf-8").splitlines()
+        (out / "steps.txt").write_text("\n".join(["$ head -5 WORK/run/steps.csv", *steps[:5]]) + "\n", encoding="utf-8")
         table = saved.log.where(model="tour_mode_choice").shares().sort("share", descending=True)
         (out / "mode-shares.html").write_text(
-            _figure(_bars(dict(zip(table["label"], table["share"])), "Tours by mode"))
+            _figure(_bars(dict(zip(table["label"], table["share"])), "Tours by mode")), encoding="utf-8"
         )
         loops = saved.log.loops
         changes = dict(zip(loops["iteration"], loops["demand_change"]))
         skims = dict(zip(loops["iteration"], loops["skim_change"]))
-        (out / "convergence.html").write_text(_figure(_convergence(changes, skims, UNTIL)))
+        (out / "convergence.html").write_text(_figure(_convergence(changes, skims, UNTIL)), encoding="utf-8")
         seconds = float(re.search(r"^done in ([\d.]+) s", "\n".join(lines), re.M).group(1))  # as the run printed it
-        (out / "time.html").write_text(_figure(_time_chart(pl.read_csv(Path(tmp) / "run" / "steps.csv"), seconds)))
-        summary = (Path(tmp) / "run" / "outputs" / "activitysim" / "summaries" / "trips_by_mode_count.csv").read_text()
+        (out / "time.html").write_text(
+            _figure(_time_chart(pl.read_csv(Path(tmp) / "run" / "steps.csv"), seconds)), encoding="utf-8"
+        )
+        summaries = Path(tmp) / "run" / "outputs" / "activitysim" / "summaries"
+        summary = (summaries / "trips_by_mode_count.csv").read_text(encoding="utf-8")
         (out / "summary.txt").write_text(
-            "$ cat WORK/run/outputs/activitysim/summaries/trips_by_mode_count.csv\n" + summary
+            "$ cat WORK/run/outputs/activitysim/summaries/trips_by_mode_count.csv\n" + summary, encoding="utf-8"
         )
         passes = sorted((Path(tmp) / "passes").glob("*.parquet"), key=lambda p: int(p.stem))
         if keep:  # to draw the maps again without the run
             keep.mkdir(parents=True, exist_ok=True)
             for p in passes:
                 shutil.copy(p, keep / p.name)
-        (out / "network.svg").write_text(draw_network(passes, links, cache))
+        (out / "network.svg").write_text(draw_network(passes, links, cache), encoding="utf-8")
 
 
 def _copy_passes(tmp: Path, stop: threading.Event) -> None:

@@ -9,7 +9,9 @@ for a model (runtime.py) are kept under one root:
 The root is `CHOICEGRAPH_CACHE`, or `choicegraph` in the user's cache folder. It is
 made for the user alone (mode 0700, owned by them, never a link), so nobody else can
 put code there for choicegraph to load; when it cannot be made, `choicegraph-<user id>`
-in the temporary folder is tried the same way.
+in the temporary folder is tried the same way. Windows has no owners and modes to check:
+there both folders are in the user's profile, which Windows keeps from other users, and
+who sets `CHOICEGRAPH_CACHE` to a folder elsewhere sees to it that others cannot write there.
 
 The folder is the same for every version of choicegraph, so an upgrade or an edit does
 not make a model compile again (about 40 s for a large mode choice). That is safe

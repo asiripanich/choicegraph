@@ -38,7 +38,7 @@ utilities:
 - A formula reads the chooser's columns, link paths such as `household.cars`, and
   the block's other columns, in any order.
 - A formula can call `log`, `log1p`, `isnull`, `exp`, `abs`, `sqrt`, `sin`, `cos`, `min`, `max`,
-  `clip`, `where`, `boxcox` and `skim(...)`; the functions are the ones specs use
+  `clip`, `where`, `boxcox`, `left`, `to_number` and `skim(...)`; the functions are the ones specs use
   (`choicegraph/expressions.py`).
 - The Python function is `def tour_mode_prep(step, choosers)`. It returns the
   choosers' key plus the `adds:` columns, nothing else, so it can't touch other

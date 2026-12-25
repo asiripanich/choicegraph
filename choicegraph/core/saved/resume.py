@@ -65,7 +65,8 @@ CHANGED, GONE, NEW = "changed", "is gone", "is new"  # what files_changed says o
 
 
 def sha256_of(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    """The hash of a file, whatever its line ends: git gives the files of a project other ones on Windows."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def declared_constants(models: Models) -> dict[str, str]:
@@ -91,7 +92,7 @@ def settings_of(decl: ProjectDecl, given: Collection[str] = ()) -> dict[str, str
     for code in filter(None, (decl.data, *(entry.python for entry in decl.inputs.values()))):
         path = decl.adapter_root(code) / code.partition(":")[0]
         if path.is_file():
-            out[path.name] = _hash(path.read_bytes())
+            out[path.name] = f"{HASH}{sha256_of(path)}"
     out |= {"skims: times:": str(decl.scaling)} if decl.scaling is not None else {}
     return {**out, "skims:": _hash(str(decl.skims).encode())}
 
@@ -244,7 +245,7 @@ def shown_as(models: Models, path: Path) -> str:
             if file == path:
                 return f"packages/{pkg.name}/{rel.as_posix()}"
     try:
-        return str(path.relative_to(models.decl.config.resolve()))
+        return path.relative_to(models.decl.config.resolve()).as_posix()
     except ValueError:
         return str(path)
 
