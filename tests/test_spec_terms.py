@@ -100,15 +100,18 @@ def test_an_item_is_read_for_each_alternative_as_if_it_were_the_only_one():
         "attributes": {
             "far": "od.DIST > 3",
             "for alt in transit": {"wait": "od[alt].WAIT", "minutes": "wait + 5"},
-            "car": {"minutes": "od.TIME"},
+            "car": {"minutes": "od.TIME", "fee": "chooser.fee"},
+            "cost": "far + fee",  # only a car has a fee: for the others this is far itself
         },
         "utilities": [
             "p.asc[purpose, alt]",
             "p.b * p.c[alt] * minutes",
             "p.d[alt] * boxcox(minutes, p.lam[alt])",
+            "p.h * boxcox(far, p.lam[alt])",
+            "where(p.i[alt] > 2 and not p.i[alt] > c.top, p.j[alt], p.k) * cost",
             "p.e * (far and wait > 2)",
             "p.f[alt] * far",
-            "p.g['@ walk @ bus'] * far",
+            "p.g['@ walk @ bus'] * cost",
             "minutes",
         ],
         "availability": {"for alt in transit": "od[alt].WAIT > 0"},
@@ -124,5 +127,9 @@ def test_an_item_is_read_for_each_alternative_as_if_it_were_the_only_one():
     first = read(names)
     assert first[0]["rail"][0] == ("asc[chooser.purpose,alt] @ rail", "1.0", "asc[chooser.purpose,alt] @ rail")
     assert first[0]["walk"][-2] == ("f[alt] @ walk", "od.DIST > 3", "f[alt] * far @ walk")
+    for alt in ("walk", "bus"):  # each alternative's own coefficients, and the attributes that the item names
+        assert ("h", f"boxcox(far, p.lam['{alt}'])", f"h * boxcox(far, p.lam['{alt}']) @ {alt}") in first[0][alt]
+        condition = f"where(p.i['{alt}'] > 2 and (not p.i['{alt}'] > p.c.top),j[alt],k)"
+        assert (f"{condition} @ {alt}", "od.DIST > 3", f"{condition} * cost @ {alt}") in first[0][alt]
     for i in range(1, len(names)):
         assert read(names[i:] + names[:i]) == first

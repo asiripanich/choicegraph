@@ -62,6 +62,7 @@ from .spec_tree import (
     ParamRead,
     Ref,
     Term,
+    attribute_tree,
     is_zero,
     parse_expr,
     reads_coefficients,
@@ -779,16 +780,15 @@ class _Item:
         self.source, self.where, self.attributes, self.keys = source, where, attributes, keys
         self.by_name = by_name  # whether the alternatives are listed, so that a coefficient can have one value for each
         self.reads: tuple[str, ...] = ()  # the attributes in it, known once it is parsed
-        # the values of those -> the tree, its terms and the alternative both are for
-        self.parsed: dict[tuple[int, ...], tuple[ast.AST | None, tuple[Term, ...], str]] = {}
+        # the values of those -> the tree and its terms, for the first alternative that has them
+        self.parsed: dict[tuple[int, ...], tuple[ast.AST | None, tuple[Term, ...]]] = {}
 
     def at(self, alt: str, effective: dict[str, Expr]) -> tuple[ast.AST | None, tuple[Term, ...]]:
         """The item as alternative alt has it (None: 0, an attribute it lacks) and its terms, whose coefficients are
         added to effective."""
         same = self.parsed.get(self._values(alt))
         if same is not None:
-            tree, terms, was = same
-            return terms_at(tree, terms, was, alt, effective)
+            return terms_at(*same, alt, effective)
         names = self.attributes.view(alt)
         where = f"{self.where} @ {alt}" if self.by_name else self.where
         loop = (ALT, alt) if self.by_name else None
@@ -796,7 +796,7 @@ class _Item:
         tree = None if is_zero(item) else item
         terms = terms_of(tree, effective, alt if self.by_name else None)
         self.reads = tuple(names.read)
-        self.parsed[self._values(alt)] = tree, terms, alt
+        self.parsed[self._values(alt)] = tree, terms
         return tree, terms
 
     def _values(self, alt: str) -> tuple[int, ...]:
@@ -874,7 +874,6 @@ class _Attributes:
             (name, alt, by_set[alt][name].entry) for alt in alts for name in own[alt] if name in by_set[alt]
         ]
         self.names = set(common).union(*(set(d) for d in self.defs.values()))
-        self.trees: dict[tuple, ast.AST] = {}  # one tree per distinct value, shared by the alternatives
         self.memo: dict[tuple, ast.AST | None] = {}
         self.parsed: dict[int, tuple[set[str], dict]] = {}  # definition -> what it reads, trees by those values
         self.reads: dict[str, set[str]] = {}  # attribute -> the attributes its values read
@@ -932,13 +931,7 @@ class _Attributes:
         if is_zero(tree) and any(self.memo[alt, n] is None for n in reads):  # 0 as the alternative lacks one of them
             tree = None
         else:
-            signature = (
-                name,
-                id(d),
-                alt if per_alt else None,
-                tuple((n, id(self.memo[alt, n])) for n in sorted(reads)),
-            )
-            tree = self.trees.setdefault(signature, tree)
+            tree = attribute_tree(name, tree)
         if not per_alt:
             seen = self.parsed.setdefault(id(d), (reads, {}))[1]
             seen[tuple(id(self.memo[alt, n]) for n in sorted(reads))] = tree

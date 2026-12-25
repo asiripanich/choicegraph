@@ -259,10 +259,6 @@ class _Expand(ast.NodeTransformer):
             if out is None:
                 self.dropped = True
                 return ast.Constant(0.0)
-            # share the local's tree (no deep copy) and tag it (attribute_key), so parsing stays linear
-            # in spec size and the engine evaluates each local once per bind. Locals are data-only and
-            # never mutated after parsing.
-            out._local_key = (node.id, id(out))
             return out
         return node
 
@@ -331,6 +327,16 @@ class _Expand(ast.NodeTransformer):
                 else:
                     setattr(node, name, new_node)
         return node
+
+
+def attribute_tree(name: str, tree: ast.AST) -> ast.AST:
+    """tree marked as that of attribute `name` (`attribute_key`). The expressions that read the attribute share it, so
+    parsing stays linear in the size of the spec, and nothing changes it afterwards. A tree that is another attribute's
+    already (cost: fare) is copied, so that each is printed by its own name."""
+    if attribute_key(tree) is not None:
+        tree = copy.copy(tree)
+    tree._local_key = (name, id(tree))  # type: ignore[attr-defined]  # a mark of ours on ast's own class
+    return tree
 
 
 def _alternative_name(alt: str) -> ast.Constant:
@@ -418,40 +424,28 @@ def _is_literal(node: ast.AST) -> bool:
 
 
 # ---------------------------------------------------------------- from a tree to terms
-def terms_of(tree: ast.AST | None, effective: dict, alt: str | None) -> tuple[Term, ...]:
+def terms_of(tree: ast.AST | None, effective: dict[str, Expr], alt: str | None) -> tuple[Term, ...]:
     """The utility item in tree (None: it is 0) as terms, one per effective coefficient, which are added to
     effective. alt: the alternative they are for; they read `p.b[alt] * x @ alt` in explain."""
     if tree is None:
         return ()
     grouped: dict[str | None, list[ast.expr]] = {}
     for p_node, d_node in _linearise(tree):
-        key = None
-        if p_node is not None:
-            key = _coef_key(p_node)
-            effective.setdefault(key, Expr(key, p_node))
+        key = None if p_node is None else _add_coefficient(p_node, effective)
         grouped.setdefault(key, []).append(d_node)
     terms = []
     for key, parts in grouped.items():
         data = parts[0]
         for extra in parts[1:]:
             data = ast.BinOp(data, ast.Add(), extra)
-        shown = None if key is None else key.split(AT)[0]
-        attribute = getattr(data, "_local_key", None)
-        source = unparse(data)
-        bare = d_text = attribute[0] if attribute else source
-        if not attribute and isinstance(data, ast.BinOp) and isinstance(data.op, (ast.Add, ast.Sub)):
-            d_text = f"({d_text})"  # b * (x + 1), not b * x + 1
-        text = bare if shown is None else (shown if not attribute and _is_one(data) else f"{shown} * {d_text}")
-        if alt is not None:
-            text = f"{text}{AT}{alt}"
-        terms.append(Term(key, Expr(source, data), text))
+        terms.append(_term(key, Expr.of(data), alt))
     return tuple(terms)
 
 
 def terms_at(
-    tree: ast.AST | None, terms: tuple[Term, ...], was: str, alt: str, effective: dict
+    tree: ast.AST | None, terms: tuple[Term, ...], alt: str, effective: dict[str, Expr]
 ) -> tuple[ast.AST | None, tuple[Term, ...]]:
-    """(tree, terms) of a utility item at alternative `was`, as `terms_of` made them, for alternative alt, where the
+    """(tree, terms) of a utility item, as `terms_of` made them for one alternative, for alternative alt, where the
     attributes in it have the same values: only the coefficients p.name[..., alt] differ, and are added to effective."""
 
     def own(leaf):
@@ -463,18 +457,37 @@ def terms_at(
 
     if tree is None:
         return None, ()
-    tree = _with_params(tree, own)
     out = []
     for t in terms:
-        if t.expr.params and _with_params(t.expr.tree, own) is not t.expr.tree:  # p.name[alt] in a Box-Cox lambda
-            return tree, terms_of(tree, effective, alt)
-        key = t.coef
-        if key is not None and key.endswith(f"{AT}{was}"):
-            key = f"{key.removesuffix(was)}{alt}"
-            if key not in effective:
-                effective[key] = Expr(key, _with_params(effective[t.coef].tree, own))
-        out.append(Term(key, t.expr, f"{t.source.removesuffix(was)}{alt}"))
-    return tree, tuple(out)
+        key, data = t.coef, _with_params(t.expr.tree, own)  # the data has one in a Box-Cox lambda
+        if key is not None:
+            coefficient = _with_params(effective[key].tree, own)
+            if coefficient is not effective[key].tree:
+                key = _add_coefficient(coefficient, effective)
+        out.append(_term(key, t.expr if data is t.expr.tree else Expr.of(data), alt))
+    return _with_params(tree, own), tuple(out)
+
+
+def _add_coefficient(node: ast.AST, effective: dict[str, Expr]) -> str:
+    """The key of an effective coefficient, which is added to effective."""
+    key = _coef_key(node)
+    effective.setdefault(key, Expr(key, node))
+    return key
+
+
+def _term(key: str | None, data: Expr, alt: str | None) -> Term:
+    """The term of a coefficient and its data, with the text that explain shows."""
+    attribute = attribute_key(data.tree)
+    text = attribute[0] if attribute else data.source
+    if key is not None:
+        shown = key if alt is None else key.removesuffix(f"{AT}{alt}")
+        if attribute is None and _is_one(data.tree):
+            text = shown
+        elif attribute is None and isinstance(data.tree, ast.BinOp) and isinstance(data.tree.op, ast.Add | ast.Sub):
+            text = f"{shown} * ({text})"  # b * (x + 1), not b * x + 1
+        else:
+            text = f"{shown} * {text}"
+    return Term(key, data, text if alt is None else f"{text}{AT}{alt}")
 
 
 def _linearise(node, memo: dict | None = None) -> list[tuple]:
