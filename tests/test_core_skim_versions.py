@@ -7,6 +7,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.steps.step_context import StepContext
 from choicegraph.core.world.catalog import SkimCatalog, SkimSource
 from choicegraph.data import Skims
 from choicegraph.errors import DataError, SpecError
@@ -130,6 +131,13 @@ def test_a_prepared_handle_run_again_reads_the_skims_written_since(tmp_path):
     assert tours["again_120"].equals(tours["new_120"], check_names=False)
     assert tours["before"].mean() > tours["again_60"].mean() > tours["again_120"].mean()
     assert (tours["mins_60"] == 60).all() and (tours["mins_120"] == 120).all()  # and the prepare: formulas agree
+
+
+def test_a_table_that_reads_no_skim_opens_no_skim_store(tmp_path, monkeypatch):
+    cg = choicegraph.open(project(tmp_path), run_dir=tmp_path / "run", options={"households": 50})
+    pkg = cg.declarations.packages["travel"]
+    monkeypatch.setattr(SkimCatalog, "current", lambda catalog: pytest.fail("the skims were opened"))
+    assert StepContext(cg, pkg, pkg.steps[0], "micro", whole=True).table("zones").height == 25
 
 
 def test_a_skim_not_under_writes_is_refused(tmp_path):

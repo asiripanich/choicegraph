@@ -409,10 +409,10 @@ class StepContext:
             wanted = frozenset(columns)
             given = None if whole else p._step_reads.given(self.step, entity)[1]
             return p.view(entity, columns=wanted if given is None else wanted & given, wide=not small)
-        # a step reads the same table many times: it is cut once, until the world, the choices made,
-        # the columns attached or the skims change. Only the narrow table is kept (a few bytes a value):
+        # a step reads the same table many times: it is cut once, until the world, its skims, the choices made
+        # or the columns attached change. Only the narrow table is kept (a few bytes a value):
         # a wide one is made for the caller and is gone when the caller is.
-        stamp = (p.world.snapshot(), *p._held.stamp(entity), p.world.current_skims())
+        stamp = (p.world.snapshot(), *p._held.stamp(entity))
         at = (entity, whole, self._cut(entity))
         found = self._tables.get(at)
         if found is not None and all(was is now for was, now in zip(found[0], stamp)):

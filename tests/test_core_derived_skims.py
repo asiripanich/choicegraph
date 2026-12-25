@@ -42,8 +42,7 @@ def test_derived_columns_read_skims(project):
 CONGEST = """
 
 def congest(step):
-    before = step.snapshot
-    first = before.table("tours")
+    before, first = step.snapshot, step.table("tours")
     with step.write_skims() as w:
         for period in ("AM", "IP"):
             w.add("car_time", period, np.full((25, 25), 500.0))
