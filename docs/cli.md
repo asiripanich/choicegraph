@@ -562,60 +562,16 @@ error that names the closest one. The order is project.yaml, then local.yaml, th
 
 ## explain
 
-Why one tour took its mode, and not the likeliest of the others:
-
-```{literalinclude} mtc_loop_output/explain-tour.txt
-:language: console
-```
-
-The same with every number, side by side (`--detail`):
-
-```{literalinclude} mtc_loop_output/explain-detail.txt
-:language: console
-```
-
-Each row is a part of the utility, named by the model's [`labels:`](models/spec.md#labels) or else by its coefficient,
-and the parts add up to the utility. The random draw is the one the run made.
-
-What sets the choosers of one option apart from those that could have taken it and did not (`--where option=WALK`,
-also with `--detail`):
-
-```{literalinclude} mtc_loop_output/explain-option.txt
-:language: console
-```
-
-What would have changed the choice (`--what-if`), with the same random draw:
-
-```{literalinclude} mtc_loop_output/explain-what-if-tour.txt
-:language: console
-```
-
-And who switches when a part of the utility counts double ([how to read it](concepts/choice-log.md#what-would-have-changed-it)):
-
-```{literalinclude} mtc_loop_output/explain-parking.txt
-:language: console
-```
-
-The choices of one household, a line each:
-
-```{literalinclude} mtc_loop_output/explain-household.txt
-:language: console
-```
-
-With no `--where`, every option with how many took it and how many the model expected:
-
-```{literalinclude} mtc_loop_output/explain-model.txt
-:language: console
-```
-
-Weighted shares alone, one row for every option chosen:
-
-```{literalinclude} mtc_loop_output/explain-shares.txt
-:language: console
-```
+Says why choosers chose what they chose. [Explain a choice](explain.md) shows each answer with pictures.
 
 ```{raw} html
-:file: mtc_loop_output/mode-shares.html
+:file: mtc_loop_output/explain-tour.html
+```
+
+`--shares` gives the shares alone, one row for every option chosen:
+
+```{raw} html
+:file: mtc_loop_output/explain-shares.html
 ```
 
 | option | meaning |
@@ -633,8 +589,8 @@ Whether the draws agree with the probabilities is `--shares --analytic`, which c
 model again on the tables the run saved ([calling one model](models/call.md#checking-a-run))
 and compares, by group (`--by` names a chooser column; the first rows of its table):
 
-```{literalinclude} mtc_loop_output/explain-analytic.txt
-:language: console
+```{raw} html
+:file: mtc_loop_output/explain-analytic.html
 ```
 
 `z` is the difference in shares over the spread chance alone gives a run that draws one
@@ -644,7 +600,7 @@ comparison covers every chooser the run logged, and `--by` makes the groups.
 
 A model the run does not have, a filter that does not apply, or a key that made no choice is an error: `explain`
 says what it can use (the run's models, or the filters) and exits with 2. See
-[the choice log](concepts/choice-log.md#explain) for how to read the reasons.
+[Explain a choice](explain.md) for how to read the reasons.
 
 ## coefficients
 

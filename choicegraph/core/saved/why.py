@@ -27,6 +27,7 @@ import polars as pl
 
 from ...errors import DataError, SpecError
 from ...spec import ChoiceModel
+from ..reporting.colour import mark
 from ..world.log import EACH, Explanation, LogQuery, Names
 from . import what_if as changes, why_words
 from .asked import MOST, Asked, even, explanation, labels, sampled, weight
@@ -222,4 +223,4 @@ def _kept(query: LogQuery, top: int, why: str) -> Explanation:
     keeps = query.log.models[model].reasons
     how = f"so run it with {query.how_to_keep()}" if keeps else "and this kind of model keeps no reasons"
     note = f"why is not known. The saved run cannot work out {model} again ({why}), {how}"
-    return Explanation(f"{told.text}\n\nNote: {note}.", told.terms, told.count)
+    return Explanation(f"{told.marked}\n\n{mark('strong', 'Note:')} {note}.", told.terms, told.count)

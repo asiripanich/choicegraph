@@ -311,8 +311,8 @@ summaries, under its names:
 
 The shares of the tours' modes come from the log:
 
-```{literalinclude} mtc_loop_output/explain-shares.txt
-:language: console
+```{raw} html
+:file: mtc_loop_output/explain-shares.html
 ```
 
 ```{raw} html
@@ -323,18 +323,18 @@ The shares of the tours' modes come from the log:
 
 Every choice is in the log, so `explain` can say why any of them was made. The choices of one household:
 
-```{literalinclude} mtc_loop_output/explain-household.txt
-:language: console
+```{raw} html
+:file: mtc_loop_output/explain-household.html
 ```
 
 And why one of its tours went the way it did:
 
-```{literalinclude} mtc_loop_output/explain-tour.txt
-:language: console
+```{raw} html
+:file: mtc_loop_output/explain-tour.html
 ```
 
 `--detail` shows the numbers, and `--where option=WALK` asks about everyone who walked.
-[The choice log](concepts/choice-log.md#explain) says how to read the answers.
+[Explain a choice](explain.md) shows how to read the answers, with pictures.
 
 ## The same in Python
 

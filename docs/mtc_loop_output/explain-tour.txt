@@ -1,7 +1,0 @@
-$ choicegraph explain WORK/run tour_mode_choice --where key=480412317
-Tour 480412317 took DRIVEALONEFREE, as the model expected.
-The model gave it 70%. Next was SHARED2FREE, at 14%.
-
-Compared with SHARED2FREE:
-  For it       age and household size
-  Against it   cars owned
