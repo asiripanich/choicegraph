@@ -537,9 +537,9 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), study: bool =
     kept = beside(folder)
     before = replaceable(kept, protect, study)
     finished = _finished(meta)
-    if before is not None and _finished(before) and not finished:
+    if before is not None and _finished(before) > finished:
         # the last run of this name failed or was stopped: the finished one before it stays the one kept
-        finished = True
+        finished = _finished(before)
         clear(folder)
     else:
         if before is not None:
@@ -552,7 +552,7 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), study: bool =
     note = (
         f"replacing the {'study' if study else 'run'} in {folder}" + (f" from {when}" if when else "") + f" ({state})"
     )
-    return Replaced(folder, kept, note, finished)
+    return Replaced(folder, kept, note, bool(finished))
 
 
 def prepare_each(folders: list[Path]) -> list[Replaced | None]:
@@ -585,10 +585,11 @@ def beside(folder: Path) -> Path:
     return folder.with_name(folder.name + BEFORE)
 
 
-def _finished(meta: dict) -> bool:
-    if "wanted" in meta:  # a study keeps each run that finished, however it ended itself
-        return any(run["status"] == "finished" for run in meta["runs"].values())
-    return meta.get("status") in ("finished", "checkpoint")
+def _finished(meta: dict) -> int:
+    """How many runs a folder would lose: 0 or 1 of a run; of a study each that finished, however it ended itself."""
+    if "wanted" in meta:
+        return sum(run["status"] == "finished" for run in meta["runs"].values())
+    return int(meta.get("status") in ("finished", "checkpoint"))
 
 
 def replaceable(folder: Path, protect: tuple[Path, ...] = (), study: bool = False) -> dict | None:

@@ -157,8 +157,8 @@ vary:
 ```
 
 1. `choicegraph study NAME --plan` checks it and says how many runs it takes; `choicegraph study NAME --runs 5` tries it.
-2. `choicegraph study NAME` makes the runs. It is a long command: run it in the background. Stopped, it carries on when it is
-   given again; a higher `--runs` adds runs.
+2. `choicegraph study NAME` makes the runs. It is a long command: run it in the background, and don't edit the project
+   meanwhile. Stopped, it carries on when it is given again without `--again`; a higher `--runs` adds runs.
 3. Report the range beside the project's own value, and what moves it most. **Never report `moved most by` for a line with a
    `?`**, and say which numbers were varied: what the study does not vary is not in the range.
 

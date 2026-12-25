@@ -634,7 +634,7 @@ def lines(found: dict[str, Found], tables: int = 2, rows: int = 6) -> list[str]:
                 cells.append((label, own, f"{low} and {high}", _sign_said(r) if change else "", by_most))
             if t.name != TOTALS and moved.height > rows:
                 cells.append((f"  and {moved.height - rows} more", "", "", "", ""))
-        out += _in_columns(cells)
+        out += _in_columns(cells) if len(cells) > 1 else []
         out += _left_out(f, len(small) - len(shown) + 1, change)
         if not change and _skipped_said(f):
             out.append(_skipped_said(f))

@@ -138,15 +138,15 @@ def test_a_study_makes_its_runs_and_says_what_moves_them(city, capsys):
 
 
 def test_the_same_command_carries_on(city, capsys):
-    city.fails |= {"short_003"}
-    assert city.study("--runs", "4") == 1
+    city.fails |= {"short_002"}
+    assert city.study("--runs", "2") == 1
     out = capsys.readouterr().out
-    assert "1 of 10 runs failed and are left out; the same command tries them again:\n  short_003: no luck" in out
+    assert "1 of 6 runs failed and are left out; the same command tries them again:\n  short_002: no luck" in out
     assert study_runs.read(city.folder)["status"] == "failed"
     city.fails.clear()
-    assert city.study("--runs", "4") == 0 and city.names() == ["short_003"]
-    assert "9 of 10 runs are there already; 1 to go" in capsys.readouterr().out
-    assert city.study("--runs", "4") == 0 and city.names() == []
+    assert city.study("--runs", "2") == 0 and city.names() == ["short_002"]
+    assert "5 of 6 runs are there already; 1 to go" in capsys.readouterr().out
+    assert city.study("--runs", "2") == 0 and city.names() == []
 
 
 def test_more_or_fewer_draws(city, capsys):
@@ -169,20 +169,20 @@ def test_an_edit_while_the_study_runs_stops_it(city, capsys):
     limits.write_text(yaml.safe_dump(study, sort_keys=False))
     table = ("packages/travel/models/tour_mode.csv", "-0.35", "-0.3")
     city.before["short_001"] = lambda: city.edit(*table)
-    assert city.study("--runs", "3") == 1
+    assert city.study("--runs", "1") == 1
     assert (
         "the project was edited while the study ran (tour_mode.csv), so the study stops here" in capsys.readouterr().out
     )
-    assert city.study("--runs", "3") == 2 and "coefficients changed: tour_mode.csv" in capsys.readouterr().err
+    assert city.study("--runs", "1") == 2 and "coefficients changed: tour_mode.csv" in capsys.readouterr().err
     city.edit(table[0], table[2], table[1])
     made = city.folder / "runs" / "base_000" / "run.json"
     now = made.read_text()
     city.before["short_001"] = lambda: made.write_text(re.sub(r'(tour_mode.yaml": ")', r"\1x", now))
-    assert city.study("--runs", "3") == 1 and "short_001" in city.names()
+    assert city.study("--runs", "1") == 1 and "short_001" in city.names()
     assert "the project was edited while the study ran (tour_mode.yaml)" in capsys.readouterr().out
     made.write_text(now)
     city.before.clear()
-    assert city.study("--runs", "3") == 0
+    assert city.study("--runs", "1") == 0
 
 
 def test_a_run_starts_where_the_first_one_ended(city, capsys, monkeypatch):
@@ -286,8 +286,11 @@ def test_a_study_replaced_by_one_that_stops_is_kept_until_the_new_one_is_whole(c
     def stop():
         raise KeyboardInterrupt
 
-    city.before["short_001"] = stop
+    city.before["base_001"] = stop
     assert city.study("--runs", "1", "--again") == 130
+    city.before = {"short_001": stop}  # again: of the two that are there, the one with more runs is kept
+    type(city).before = city.before
+    assert city.study("--runs", "1", "--again") == 130 and study_runs.read(kept)["started"] == first
     out = capsys.readouterr().out
     assert "stopped; 3 of 4 runs are kept, and the same command without --again carries on from them" in out
     assert f"the study it replaces is kept in {kept}" in out and study_runs.read(kept)["started"] == first
@@ -345,7 +348,8 @@ def test_a_whole_study_of_the_city(ran, tmp_path):
     """Real runs, each a process of its own, two at a time, of a project whose own runs keep checkpoints."""
     city = tmp_path / "city"
     shutil.copytree(ran[0], city)
-    (city / "project.yaml").write_text((city / "project.yaml").read_text() + "save: {checkpoints: all}\n")
+    project = city / "project.yaml"
+    project.write_text(project.read_text().replace("save:\n", "save:\n  checkpoints: all\n"))
     assert main(["study", "limits", str(city), "--runs", "2", *SMALL]) == 0
     ranges = pl.read_csv(city / "runs" / "limits" / "ranges" / "tour_periods.csv")
     assert ranges.height and set(ranges["scenario"]) == {"base", "short", "short beside base"}
