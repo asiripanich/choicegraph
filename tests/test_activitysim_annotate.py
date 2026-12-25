@@ -21,11 +21,14 @@ CONSTANTS = {
 }
 
 
-def run(tmp_path, table, rows, renames=None, columns=None):
+def run(tmp_path, table, rows, renames=None, columns=None, choosers=""):
     csv = tmp_path / "a.csv"
     csv.write_text("Description,Target,Expression\n" + "\n".join(rows) + "\n")
     state = annotate.State(
-        constants=CONSTANTS, columns={t: set(c) for t, c in (columns or COLUMNS).items()}, renames=renames or {}
+        constants=CONSTANTS,
+        columns={t: set(c) for t, c in (columns or COLUMNS).items()},
+        renames=renames or {},
+        choosers=choosers,
     )
     return annotate.translate_file(str(csv), table, state)
 
@@ -80,6 +83,24 @@ def test_persons_read_their_household_and_zone(tmp_path):
     )
     assert got.derived["time"] == "skim('SOV_TIME', 'MD', home_zone_id, workplace_zone_id)"
     assert got.implied == {"home_zone_id": "household.home_zone_id"}  # persons have no home zone of their own
+
+
+def test_a_person_with_no_workplace_has_none(tmp_path):
+    """ActivitySim's -1 for no zone is a null here, which is not below 0."""
+    got = run(tmp_path, "persons", [',no_work,"np.where(persons.workplace_zone_id < 0, 1, 0)"'])
+    assert got.derived == {"no_work": "where(isnull(workplace_zone_id), 1, 0)"}
+
+
+def test_a_models_preprocessor_counts_the_models_choosers_alone(tmp_path):
+    got = run(
+        tmp_path,
+        "persons",
+        [',with_worker,"other_than(persons.household_id, persons.ptype == 1)"'],
+        choosers="is_worker or adult",
+    )
+    ((name, count),) = got.aggregates["households"].items()
+    assert count == "count(members, ptype == 1 and (is_worker or adult))"
+    assert got.derived == {"with_worker": f"household.{name} - (ptype == 1) > 0"}
 
 
 def test_a_reassigned_column_reads_the_one_before_it(tmp_path):

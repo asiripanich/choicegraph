@@ -327,10 +327,14 @@ class Annotator(Translator):
         return call("where", ast.Attribute(link, name, ast.Load()), ast.Constant(True), ast.Constant(False))
 
     def other_than(self, key, cond):
+        """other_than(persons.household_id, cond): is there another person in the household for whom cond holds. A
+        model's preprocessor has the model's choosers alone: ActivitySim leaves the others out before it runs."""
         if ast.unparse(key) not in ("persons.household_id", "df.household_id") or self.table != "persons":
             raise ImportError_(f"other_than over {ast.unparse(key)}")
-        test = self.visit(cond)
-        name = self.state.aggregate("households", "n", test)
+        test = counted = self.visit(cond)
+        if self.state.choosers:
+            counted = ast.BoolOp(ast.And(), [test, ast.parse(self.state.choosers, mode="eval").body])
+        name = self.state.aggregate("households", "n", counted)
         return ast.Compare(ast.BinOp(_link("household", name), ast.Sub(), test), [ast.Gt()], [ast.Constant(0)])
 
     def reindex(self, src, key):
@@ -657,6 +661,7 @@ class State:
     periods: Periods = Periods()
     accessibility: set[str] = field(default_factory=set)  # the zone columns the accessibility model makes
     skip: set[str] = field(default_factory=set)  # targets a python hook makes (wiring.yaml windows:), not translated
+    choosers: str = ""  # a model's preprocessor: the test that picks the model's choosers
     skim_ends: tuple[str, str] | None = None  # the zones od_skims[...] reads, as expressions: (origin, destination)
     skim_pairs: dict[str, tuple[str, str]] = field(
         default_factory=dict

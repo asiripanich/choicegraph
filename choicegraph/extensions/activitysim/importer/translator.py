@@ -292,6 +292,8 @@ class Translator(ast.NodeTransformer):
                     raise ImportError_("'in' needs a list")
                 eq = isin(left, c.elts)
                 out.append(ast.UnaryOp(ast.Not(), eq) if isinstance(op, ast.NotIn) else eq)
+            elif isinstance(op, ast.Lt) and _is_zone(left) and isinstance(c, ast.Constant) and c.value == 0:
+                out.append(call("isnull", left))  # ActivitySim's -1 for no zone is a null here
             else:
                 out.append(self._compared(left, op, c))
             left = c
@@ -590,6 +592,11 @@ def _first_letters(key: ast.expr) -> int:
 
 def _negated(x: ast.expr) -> ast.expr:
     return ast.Constant(not x.value) if isinstance(x, ast.Constant) else ast.UnaryOp(ast.Not(), x)
+
+
+def _is_zone(x: ast.expr) -> bool:
+    """Is a translated expression a column of zones (workplace_zone_id)."""
+    return isinstance(x, (ast.Name, ast.Attribute)) and ast.unparse(x).endswith("zone_id")
 
 
 def _is_flag(x: ast.expr) -> bool:
