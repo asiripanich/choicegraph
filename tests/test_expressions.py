@@ -217,6 +217,18 @@ def test_a_missing_value_stays_missing_in_min_max_and_clip():
         assert df.select(expr.to_polars(expr.parse(text, "t")).alias("v"))["v"].to_list() == want, text
 
 
+def test_no_number_is_not_more_than_one_in_polars():
+    """Polars takes a NaN to be more than any number, and pandas to be more than none."""
+    df = pl.DataFrame({"a": [0, 4, 5], "b": [0, 0, 2], "c": [-1.0, 0.25, 4.0]})
+    for text, want in (
+        ("a / b > 1", [None, True, True]),
+        ("a // b", [None, None, 2]),
+        ("log(c) > 1", [None, False, True]),
+        ("sqrt(c) > 1", [None, False, True]),
+    ):
+        assert df.select(expr.to_polars(expr.parse(text, "t")).alias("v"))["v"].to_list() == want, text
+
+
 def test_a_product_of_whole_numbers_does_not_wrap_at_32_bits():
     df = pl.DataFrame({"a": [1.0]})
     for text in ("60 * 60 * 24 * 30000 * a", "c.feet * c.feet * 100 * a"):
