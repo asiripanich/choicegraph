@@ -60,6 +60,7 @@ take the times they had when it was last skimmed, give or take skim_again: minut
 
 from __future__ import annotations
 
+import gc
 import warnings
 import zlib
 from collections.abc import Callable
@@ -177,7 +178,10 @@ def equilibrium(
         volumes[c.name] = _by_link(out, i, n)
     report = a.assignment.convergence_report
     found = float(report["rgap"][-1]), int(report["iteration"][-1])
-    return Loaded(np.array(a.congested_time), volumes, *found, a.assignment.loads())
+    loaded = Loaded(np.array(a.congested_time), volumes, *found, a.assignment.loads())
+    del a, out
+    gc.collect()  # AequilibraE's objects refer to each other, and would hold these matrices beside the next period's
+    return loaded
 
 
 def start_from(
@@ -186,9 +190,8 @@ def start_from(
     """Volumes of the classes' trips to start their assignment from, near where it ends (start.py). `last` is the
     equilibrium of other trips on the same roads, and was(class) are those trips. None when no part of them is left."""
     driven = [c for c in classes if c.demand.sum() > 0]
-    part = (
-        min(still_there(was(c.name), c.demand) for c in driven) if driven else 0.0
-    )  # a class at a time: they are large
+    # a class at a time: the matrices are large
+    part = min((still_there(was(c.name), c.demand) for c in driven), default=0.0)
     if part <= 0 or not last.loads:
         return None
     volumes = [part * last.volumes[c.name] for c in driven]
@@ -213,6 +216,7 @@ def _cheapest(
         for each, volumes in zip(found, a.assignment.volumes, strict=True):
             for i, v in zip(some, volumes, strict=True):
                 each[i] = v
+        a.assignment = None  # the two refer to each other, which would hold their matrices beside the next ones
     return found
 
 
