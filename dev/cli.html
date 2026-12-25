@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=4952fdd9" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=7d43a3ca" />
     
     
 
@@ -231,6 +231,7 @@
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
 <li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
@@ -1203,216 +1204,43 @@ error that names the closest one. The order is project.yaml, then local.yaml, th
 </section>
 <section id="explain">
 <h2>explain<a class="headerlink" href="#explain" title="Link to this heading">¶</a></h2>
-<p>Why one tour took its mode, and not the likeliest of the others:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">key</span><span class="o">=</span><span class="m">480412317</span>
-<span class="go">Tour 480412317 took DRIVEALONEFREE, as the model expected.</span>
-<span class="go">The model gave it 70%. Next was SHARED2FREE, at 14%.</span>
+<p>Says why choosers chose what they chose. <a class="reference internal" href="explain.html"><span class="std std-doc">Explain a choice</span></a> shows each answer with pictures.</p>
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --where key=480413001</span>
+Tour 480413001 took <span class="cg-t-taken">WALK_LOC</span>, against the odds.
+The model gave it <span class="cg-t-taken">2.4%</span>. Its favourite was <span class="cg-t-other">DRIVEALONEFREE</span>, at <span class="cg-t-other">61%</span>.
 
-<span class="go">Compared with SHARED2FREE:</span>
-<span class="go">  For it       age and household size</span>
-<span class="go">  Against it   cars owned</span>
-</pre></div>
-</div>
-<p>The same with every number, side by side (<code class="docutils literal notranslate"><span class="pre">--detail</span></code>):</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">key</span><span class="o">=</span><span class="m">480412317</span><span class="w"> </span>--detail
-<span class="go">Tour 480412317 took DRIVEALONEFREE, as the model expected.</span>
-<span class="go">The model gave it 70%. Next was SHARED2FREE, at 14%.</span>
+Compared with <span class="cg-t-other">DRIVEALONEFREE</span>:
+  <span class="cg-t-more">For it</span>       <span class="cg-t-more">downtown destination, running cost</span>
+  <span class="cg-t-less">Against it</span>   <span class="cg-t-less">cars owned, waiting, walking and access</span>
+  <span class="cg-t-chance">Chance</span>       decided it: without the random draw, <span class="cg-t-other">DRIVEALONEFREE</span> wins
+</pre></div></div>
+<p><code class="docutils literal notranslate"><span class="pre">--shares</span></code> gives the shares alone, one row for every option chosen:</p>
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --shares</span>
+176,155 tours chose.
 
-<span class="go">                                   taken          next         third</span>
-<span class="go">                          DRIVEALONEFREE   SHARED2FREE   SHARED3FREE</span>
+                   <span class="cg-t-quiet">took it</span>    <span class="cg-t-quiet">share</span>
 
-<span class="go">age and household size                 -         -1.37         -1.37</span>
-<span class="go">cars owned                             -         +0.20         -0.08</span>
-<span class="go">tolls                              -0.01         -0.01             -</span>
-<span class="go">running cost                       -0.15         -0.15         -0.15</span>
-<span class="go">walking and access                 -0.22         -0.22         -0.22</span>
-<span class="go">travel time                        -0.19         -0.19         -0.19</span>
-
-<span class="go">utility                            -0.57         -1.73         -2.00</span>
-<span class="go">random draw                        +1.30         +0.74         +0.67</span>
-<span class="go">total, the highest wins            +0.73         -1.00         -1.33</span>
-<span class="go">probability                          70%           14%          9.6%</span>
-
-<span class="go">9 more options were less likely and 9 were not available.</span>
-</pre></div>
-</div>
-<p>Each row is a part of the utility, named by the model's <a class="reference internal" href="models/spec.html#labels"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">labels:</span></code></span></a> or else by its coefficient,
-and the parts add up to the utility. The random draw is the one the run made.</p>
-<p>What sets the choosers of one option apart from those that could have taken it and did not (<code class="docutils literal notranslate"><span class="pre">--where</span> <span class="pre">option=WALK</span></code>,
-also with <code class="docutils literal notranslate"><span class="pre">--detail</span></code>):</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">option</span><span class="o">=</span>WALK
-<span class="go">12,062 tours took WALK. The model expected 12,108.</span>
-<span class="go">Another 65,263 tours could have taken it and did not.</span>
-
-<span class="go">  The difference   walking and access. It counts 4 times as much against it for the others.</span>
-<span class="go">  Next             cars owned, a fifth as much</span>
-<span class="go">  Chance           decided 5,528 of the 12,062: the model's favourite for them was another, mostly DRIVEALONEFREE</span>
-</pre></div>
-</div>
-<p>What would have changed the choice (<code class="docutils literal notranslate"><span class="pre">--what-if</span></code>), with the same random draw:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">key</span><span class="o">=</span><span class="m">480412317</span><span class="w"> </span>--what-if
-<span class="go">Tour 480412317 took DRIVEALONEFREE, as the model expected.</span>
-<span class="go">The model gave it 70%. Next was SHARED2FREE, at 14%.</span>
-
-<span class="go">With the same random draw, it would have taken</span>
-<span class="go">  DRIVE_HVY   if travel time counted 72% less</span>
-<span class="go">  WALK        if walking and access counted 93% less</span>
-
-<span class="go">No other part changes it alone, from nothing to 3 times as much: parking, fare, tolls, running cost,</span>
-<span class="go">taxi or ride-hail fare, cycling, waiting, transfers, density and terrain.</span>
-
-<span class="go">Only this model is made again, not the steps after it.</span>
-</pre></div>
-</div>
-<p>And who switches when a part of the utility counts double (<a class="reference internal" href="concepts/choice-log.html#what-would-have-changed-it"><span class="std std-ref">how to read it</span></a>):</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--what-if<span class="w"> </span><span class="nv">parking</span><span class="o">=</span><span class="m">2</span>
-<span class="go">If parking counted double, 1,610 of the 176,155 tours would have taken another option,</span>
-<span class="go">with the same random draws.</span>
-
-<span class="go">                   took it   would have   difference</span>
-
-<span class="go">  DRIVEALONEFREE    56,701       55,895         -806</span>
-<span class="go">  SHARED2FREE       40,226       39,914         -312</span>
-<span class="go">  WALK_LOC           5,884        6,169         +285</span>
-<span class="go">  DRIVE_HVY          2,641        2,884         +243</span>
-<span class="go">  WALK_HVY           2,409        2,555         +146</span>
-<span class="go">  WALK_LRF           3,048        3,185         +137</span>
-<span class="go">  SHARED3FREE       41,325       41,193         -132</span>
-<span class="go">  WALK              12,062       12,182         +120</span>
-<span class="go">  BIKE               2,647        2,751         +104</span>
-<span class="go">  TNC_SINGLE         4,985        5,029          +44</span>
-
-<span class="go">Only this model is made again, not the steps after it.</span>
-</pre></div>
-</div>
-<p>The choices of one household, a line each:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">household</span><span class="o">=</span><span class="m">332073</span>
-<span class="go">4 tours</span>
-<span class="go">  tour 480412317 took DRIVEALONEFREE (70%); next SHARED2FREE (14%)</span>
-<span class="go">  tour 480413001 took WALK_LOC (2.4%); its favourite was DRIVEALONEFREE (61%)</span>
-<span class="go">  tour 480414317 took DRIVEALONEFREE (73%); next SHARED2FREE (15%)</span>
-<span class="go">  tour 480414333 took SHARED2FREE (22%); its favourite was DRIVEALONEFREE (60%)</span>
-</pre></div>
-</div>
-<p>With no <code class="docutils literal notranslate"><span class="pre">--where</span></code>, every option with how many took it and how many the model expected:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice
-<span class="go">176,155 tours chose. 58% of them took the model's favourite.</span>
-
-<span class="go">                   took it   share   expected</span>
-
-<span class="go">  DRIVEALONEFREE    56,701     32%     56,764</span>
-<span class="go">  SHARED3FREE       41,325     23%     41,542</span>
-<span class="go">  SHARED2FREE       40,226     23%     40,009</span>
-<span class="go">  WALK              12,062    6.8%     12,108</span>
-<span class="go">  WALK_LOC           5,884    3.3%      5,906</span>
-<span class="go">  TNC_SINGLE         4,985    2.8%      5,051</span>
-<span class="go">  WALK_LRF           3,048    1.7%      3,035</span>
-<span class="go">  BIKE               2,647    1.5%      2,597</span>
-<span class="go">  DRIVE_HVY          2,641    1.5%      2,621</span>
-<span class="go">  WALK_HVY           2,409    1.4%      2,359</span>
-
-<span class="go">10 more options were taken less often.</span>
-
-<span class="go">To see why, ask about one option (option=DRIVEALONEFREE) or one chooser (key=...).</span>
-</pre></div>
-</div>
-<p>Weighted shares alone, one row for every option chosen:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--shares
-<span class="go">shape: (20, 4)</span>
-<span class="go">┌──────────────────┬────────────────┬─────────┬──────────┐</span>
-<span class="go">│ model            ┆ label          ┆ weight  ┆ share    │</span>
-<span class="go">│ ---              ┆ ---            ┆ ---     ┆ ---      │</span>
-<span class="go">│ str              ┆ str            ┆ f64     ┆ f64      │</span>
-<span class="go">╞══════════════════╪════════════════╪═════════╪══════════╡</span>
-<span class="go">│ tour_mode_choice ┆ DRIVEALONEFREE ┆ 56701.0 ┆ 0.321881 │</span>
-<span class="go">│ tour_mode_choice ┆ SHARED3FREE    ┆ 41325.0 ┆ 0.234595 │</span>
-<span class="go">│ tour_mode_choice ┆ SHARED2FREE    ┆ 40226.0 ┆ 0.228356 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK           ┆ 12062.0 ┆ 0.068474 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_LOC       ┆ 5884.0  ┆ 0.033402 │</span>
-<span class="go">│ tour_mode_choice ┆ TNC_SINGLE     ┆ 4985.0  ┆ 0.028299 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_LRF       ┆ 3048.0  ┆ 0.017303 │</span>
-<span class="go">│ tour_mode_choice ┆ BIKE           ┆ 2647.0  ┆ 0.015027 │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVE_HVY      ┆ 2641.0  ┆ 0.014992 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_HVY       ┆ 2409.0  ┆ 0.013675 │</span>
-<span class="go">│ tour_mode_choice ┆ TNC_SHARED     ┆ 1259.0  ┆ 0.007147 │</span>
-<span class="go">│ tour_mode_choice ┆ TAXI           ┆ 661.0   ┆ 0.003752 │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVE_LRF      ┆ 649.0   ┆ 0.003684 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_EXP       ┆ 583.0   ┆ 0.00331  │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVEALONEPAY  ┆ 250.0   ┆ 0.001419 │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVE_LOC      ┆ 214.0   ┆ 0.001215 │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVE_COM      ┆ 174.0   ┆ 0.000988 │</span>
-<span class="go">│ tour_mode_choice ┆ SHARED2PAY     ┆ 174.0   ┆ 0.000988 │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVE_EXP      ┆ 136.0   ┆ 0.000772 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_COM       ┆ 127.0   ┆ 0.000721 │</span>
-<span class="go">└──────────────────┴────────────────┴─────────┴──────────┘</span>
-</pre></div>
-</div>
-<div class="cg-figure">
-<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 634" role="img" aria-label="Tours by mode: DRIVEALONEFREE 32%, SHARED3FREE 23%, SHARED2FREE 23%, WALK 7%, WALK_LOC 3%, TNC_SINGLE 3%, WALK_LRF 2%, BIKE 2%, DRIVE_HVY 1%, WALK_HVY 1%, TNC_SHARED 1%, TAXI 0%, DRIVE_LRF 0%, WALK_EXP 0%, DRIVEALONEPAY 0%, DRIVE_LOC 0%, DRIVE_COM 0%, SHARED2PAY 0%, DRIVE_EXP 0%, WALK_COM 0%">
-<text class="cg-title" x="0" y="16">Tours by mode</text>
-<text class="cg-label" x="100" y="47" text-anchor="end">DRIVEALONEFREE</text>
-<path class="cg-bar" d="M110,34 h466.0 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-466.0 z"><title>DRIVEALONEFREE: 32.2% of tours</title></path>
-<text class="cg-value" x="588.0" y="47">32.2%</text>
-<text class="cg-label" x="100" y="77" text-anchor="end">SHARED3FREE</text>
-<path class="cg-bar" d="M110,64 h337.8 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-337.8 z"><title>SHARED3FREE: 23.4% of tours</title></path>
-<text class="cg-value" x="459.8" y="77">23.4%</text>
-<text class="cg-label" x="100" y="107" text-anchor="end">SHARED2FREE</text>
-<path class="cg-bar" d="M110,94 h329.5 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-329.5 z"><title>SHARED2FREE: 22.8% of tours</title></path>
-<text class="cg-value" x="451.5" y="107">22.8%</text>
-<text class="cg-label" x="100" y="137" text-anchor="end">WALK</text>
-<path class="cg-bar" d="M110,124 h96.5 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-96.5 z"><title>WALK: 6.9% of tours</title></path>
-<text class="cg-value" x="218.5" y="137">6.9%</text>
-<text class="cg-label" x="100" y="167" text-anchor="end">WALK_LOC</text>
-<path class="cg-bar" d="M110,154 h44.8 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-44.8 z"><title>WALK_LOC: 3.3% of tours</title></path>
-<text class="cg-value" x="166.8" y="167">3.3%</text>
-<text class="cg-label" x="100" y="197" text-anchor="end">TNC_SINGLE</text>
-<path class="cg-bar" d="M110,184 h37.5 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-37.5 z"><title>TNC_SINGLE: 2.8% of tours</title></path>
-<text class="cg-value" x="159.5" y="197">2.8%</text>
-<text class="cg-label" x="100" y="227" text-anchor="end">WALK_LRF</text>
-<path class="cg-bar" d="M110,214 h21.3 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-21.3 z"><title>WALK_LRF: 1.7% of tours</title></path>
-<text class="cg-value" x="143.3" y="227">1.7%</text>
-<text class="cg-label" x="100" y="257" text-anchor="end">BIKE</text>
-<path class="cg-bar" d="M110,244 h17.9 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-17.9 z"><title>BIKE: 1.5% of tours</title></path>
-<text class="cg-value" x="139.9" y="257">1.5%</text>
-<text class="cg-label" x="100" y="287" text-anchor="end">DRIVE_HVY</text>
-<path class="cg-bar" d="M110,274 h17.9 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-17.9 z"><title>DRIVE_HVY: 1.5% of tours</title></path>
-<text class="cg-value" x="139.9" y="287">1.5%</text>
-<text class="cg-label" x="100" y="317" text-anchor="end">WALK_HVY</text>
-<path class="cg-bar" d="M110,304 h16.0 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-16.0 z"><title>WALK_HVY: 1.4% of tours</title></path>
-<text class="cg-value" x="138.0" y="317">1.4%</text>
-<text class="cg-label" x="100" y="347" text-anchor="end">TNC_SHARED</text>
-<path class="cg-bar" d="M110,334 h6.4 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-6.4 z"><title>TNC_SHARED: 0.7% of tours</title></path>
-<text class="cg-value" x="128.4" y="347">0.7%</text>
-<text class="cg-label" x="100" y="377" text-anchor="end">TAXI</text>
-<path class="cg-bar" d="M110,364 h1.6 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-1.6 z"><title>TAXI: 0.4% of tours</title></path>
-<text class="cg-value" x="123.6" y="377">0.4%</text>
-<text class="cg-label" x="100" y="407" text-anchor="end">DRIVE_LRF</text>
-<path class="cg-bar" d="M110,394 h1.4 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-1.4 z"><title>DRIVE_LRF: 0.4% of tours</title></path>
-<text class="cg-value" x="123.4" y="407">0.4%</text>
-<text class="cg-label" x="100" y="437" text-anchor="end">WALK_EXP</text>
-<path class="cg-bar" d="M110,424 h0.8 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-0.8 z"><title>WALK_EXP: 0.3% of tours</title></path>
-<text class="cg-value" x="122.8" y="437">0.3%</text>
-<text class="cg-label" x="100" y="467" text-anchor="end">DRIVEALONEPAY</text>
-<path class="cg-bar" d="M110,454 h0.0 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-0.0 z"><title>DRIVEALONEPAY: 0.1% of tours</title></path>
-<text class="cg-value" x="122.0" y="467">0.1%</text>
-<text class="cg-label" x="100" y="497" text-anchor="end">DRIVE_LOC</text>
-<path class="cg-bar" d="M110,484 h0.0 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-0.0 z"><title>DRIVE_LOC: 0.1% of tours</title></path>
-<text class="cg-value" x="122.0" y="497">0.1%</text>
-<text class="cg-label" x="100" y="527" text-anchor="end">DRIVE_COM</text>
-<path class="cg-bar" d="M110,514 h0.0 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-0.0 z"><title>DRIVE_COM: 0.1% of tours</title></path>
-<text class="cg-value" x="122.0" y="527">0.1%</text>
-<text class="cg-label" x="100" y="557" text-anchor="end">SHARED2PAY</text>
-<path class="cg-bar" d="M110,544 h0.0 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-0.0 z"><title>SHARED2PAY: 0.1% of tours</title></path>
-<text class="cg-value" x="122.0" y="557">0.1%</text>
-<text class="cg-label" x="100" y="587" text-anchor="end">DRIVE_EXP</text>
-<path class="cg-bar" d="M110,574 h0.0 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-0.0 z"><title>DRIVE_EXP: 0.1% of tours</title></path>
-<text class="cg-value" x="122.0" y="587">0.1%</text>
-<text class="cg-label" x="100" y="617" text-anchor="end">WALK_COM</text>
-<path class="cg-bar" d="M110,604 h0.0 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-0.0 z"><title>WALK_COM: 0.1% of tours</title></path>
-<text class="cg-value" x="122.0" y="617">0.1%</text>
-<line class="cg-axis" x1="110" y1="28" x2="110" y2="628"/>
-</svg>
-</div>
+  DRIVEALONEFREE    <span class="cg-t-taken">56,701</span>      32%
+  SHARED3FREE       <span class="cg-t-taken">41,325</span>      23%
+  SHARED2FREE       <span class="cg-t-taken">40,226</span>      23%
+  WALK              <span class="cg-t-taken">12,062</span>     6.8%
+  WALK_LOC           <span class="cg-t-taken">5,884</span>     3.3%
+  TNC_SINGLE         <span class="cg-t-taken">4,985</span>     2.8%
+  WALK_LRF           <span class="cg-t-taken">3,048</span>     1.7%
+  BIKE               <span class="cg-t-taken">2,647</span>     1.5%
+  DRIVE_HVY          <span class="cg-t-taken">2,641</span>     1.5%
+  WALK_HVY           <span class="cg-t-taken">2,409</span>     1.4%
+  TNC_SHARED         <span class="cg-t-taken">1,259</span>    0.71%
+  TAXI                 <span class="cg-t-taken">661</span>    0.38%
+  DRIVE_LRF            <span class="cg-t-taken">649</span>    0.37%
+  WALK_EXP             <span class="cg-t-taken">583</span>    0.33%
+  DRIVEALONEPAY        <span class="cg-t-taken">250</span>    0.14%
+  DRIVE_LOC            <span class="cg-t-taken">214</span>    0.12%
+  DRIVE_COM            <span class="cg-t-taken">174</span>   0.099%
+  SHARED2PAY           <span class="cg-t-taken">174</span>   0.099%
+  DRIVE_EXP            <span class="cg-t-taken">136</span>   0.077%
+  WALK_COM             <span class="cg-t-taken">127</span>   0.072%
+</pre></div></div>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -1451,30 +1279,30 @@ also with <code class="docutils literal notranslate"><span class="pre">--detail<
 <p>Whether the draws agree with the probabilities is <code class="docutils literal notranslate"><span class="pre">--shares</span> <span class="pre">--analytic</span></code>, which computes utilities for the
 model again on the tables the run saved (<a class="reference internal" href="models/call.html#checking-a-run"><span class="std std-ref">calling one model</span></a>)
 and compares, by group (<code class="docutils literal notranslate"><span class="pre">--by</span></code> names a chooser column; the first rows of its table):</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--shares<span class="w"> </span>--analytic<span class="w"> </span>--by<span class="w"> </span>tour_type
-<span class="go">note: tour_mode_choice has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: tours.destination (written by activitysim.atwork_subtour_destination); tours.duration (written by activitysim.atwork_subtour_scheduling); tours.end (written by activitysim.atwork_subtour_scheduling); tours.start (written by activitysim.atwork_subtour_scheduling); tours.tour_mode (written by activitysim.school_escort_tour_modes, activitysim.atwork_subtour_mode_choice)</span>
-<span class="go">shape: (158, 5)</span>
-<span class="go">┌───────────┬────────────────┬──────────┬───────────┬───────────┐</span>
-<span class="go">│ tour_type ┆ alternative    ┆ analytic ┆ simulated ┆ z         │</span>
-<span class="go">│ ---       ┆ ---            ┆ ---      ┆ ---       ┆ ---       │</span>
-<span class="go">│ str       ┆ str            ┆ f64      ┆ f64       ┆ f64       │</span>
-<span class="go">╞═══════════╪════════════════╪══════════╪═══════════╪═══════════╡</span>
-<span class="go">│ eatout    ┆ BIKE           ┆ 0.012411 ┆ 0.01208   ┆ -0.274793 │</span>
-<span class="go">│ eatout    ┆ DRIVEALONEFREE ┆ 0.310198 ┆ 0.312945  ┆ 0.596136  │</span>
-<span class="go">│ eatout    ┆ DRIVEALONEPAY  ┆ 0.000216 ┆ 0.000254  ┆ 0.270005  │</span>
-<span class="go">│ eatout    ┆ DRIVE_COM      ┆ 0.00026  ┆ 0.000509  ┆ 1.435841  │</span>
-<span class="go">│ eatout    ┆ DRIVE_EXP      ┆ 0.001024 ┆ 0.001272  ┆ 0.905817  │</span>
-<span class="go">│ eatout    ┆ DRIVE_HVY      ┆ 0.005428 ┆ 0.004196  ┆ -1.800912 │</span>
-<span class="go">...</span>
-</pre></div>
-</div>
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --shares --analytic --by tour_type</span>
+  <span class="cg-t-quiet">tour_type  option</span>            <span class="cg-t-quiet">expected</span>     <span class="cg-t-quiet">took it</span>      <span class="cg-t-quiet">z</span>
+
+  eatout     BIKE                  1.2%        <span class="cg-t-taken">1.2%</span>   <span class="cg-t-quiet">-0.3</span>
+  eatout     DRIVEALONEFREE         31%         <span class="cg-t-taken">31%</span>   <span class="cg-t-quiet">+0.6</span>
+  eatout     DRIVEALONEPAY       0.022%      <span class="cg-t-taken">0.025%</span>   <span class="cg-t-quiet">+0.3</span>
+  eatout     DRIVE_COM           0.026%      <span class="cg-t-taken">0.051%</span>   <span class="cg-t-quiet">+1.4</span>
+  eatout     DRIVE_EXP             0.1%       <span class="cg-t-taken">0.13%</span>   <span class="cg-t-quiet">+0.9</span>
+  eatout     DRIVE_HVY            0.54%       <span class="cg-t-taken">0.42%</span>   <span class="cg-t-quiet">-1.8</span>
+  eatout     DRIVE_LOC            0.07%      <span class="cg-t-taken">0.076%</span>   <span class="cg-t-quiet">+0.2</span>
+  eatout     DRIVE_LRF             0.1%       <span class="cg-t-taken">0.13%</span>   <span class="cg-t-quiet">+0.9</span>
+  eatout     SHARED2FREE            25%         <span class="cg-t-taken">26%</span>   <span class="cg-t-quiet">+0.9</span>
+  eatout     SHARED2PAY          0.019%      <span class="cg-t-taken">0.013%</span>   <span class="cg-t-quiet">-0.5</span>
+  ...
+
+<span class="cg-t-quiet">z is how far the run&#x27;s draws are from the model&#x27;s chances. Beyond 3 either way: 0 of 158.</span>
+</pre></div></div>
 <p><code class="docutils literal notranslate"><span class="pre">z</span></code> is the difference in shares over the spread chance alone gives a run that draws one
 choice per chooser. Beyond about 3 in many rows is something to look at. A fractional run
 has <code class="docutils literal notranslate"><span class="pre">z</span></code> 0, as it logs the probabilities themselves. <code class="docutils literal notranslate"><span class="pre">--where</span></code> does not go with it: the
 comparison covers every chooser the run logged, and <code class="docutils literal notranslate"><span class="pre">--by</span></code> makes the groups.</p>
 <p>A model the run does not have, a filter that does not apply, or a key that made no choice is an error: <code class="docutils literal notranslate"><span class="pre">explain</span></code>
 says what it can use (the run's models, or the filters) and exits with 2. See
-<a class="reference internal" href="concepts/choice-log.html#explain"><span class="std std-ref">the choice log</span></a> for how to read the reasons.</p>
+<a class="reference internal" href="explain.html"><span class="std std-doc">Explain a choice</span></a> for how to read the reasons.</p>
 </section>
 <section id="coefficients">
 <h2>coefficients<a class="headerlink" href="#coefficients" title="Link to this heading">¶</a></h2>

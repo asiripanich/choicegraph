@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=4952fdd9" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=7d43a3ca" />
     
     
 
@@ -231,6 +231,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
 <li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
 <li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
@@ -1069,36 +1070,32 @@ summaries, under its names:</p>
 </pre></div>
 </div>
 <p>The shares of the tours' modes come from the log:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--shares
-<span class="go">shape: (20, 4)</span>
-<span class="go">┌──────────────────┬────────────────┬─────────┬──────────┐</span>
-<span class="go">│ model            ┆ label          ┆ weight  ┆ share    │</span>
-<span class="go">│ ---              ┆ ---            ┆ ---     ┆ ---      │</span>
-<span class="go">│ str              ┆ str            ┆ f64     ┆ f64      │</span>
-<span class="go">╞══════════════════╪════════════════╪═════════╪══════════╡</span>
-<span class="go">│ tour_mode_choice ┆ DRIVEALONEFREE ┆ 56701.0 ┆ 0.321881 │</span>
-<span class="go">│ tour_mode_choice ┆ SHARED3FREE    ┆ 41325.0 ┆ 0.234595 │</span>
-<span class="go">│ tour_mode_choice ┆ SHARED2FREE    ┆ 40226.0 ┆ 0.228356 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK           ┆ 12062.0 ┆ 0.068474 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_LOC       ┆ 5884.0  ┆ 0.033402 │</span>
-<span class="go">│ tour_mode_choice ┆ TNC_SINGLE     ┆ 4985.0  ┆ 0.028299 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_LRF       ┆ 3048.0  ┆ 0.017303 │</span>
-<span class="go">│ tour_mode_choice ┆ BIKE           ┆ 2647.0  ┆ 0.015027 │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVE_HVY      ┆ 2641.0  ┆ 0.014992 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_HVY       ┆ 2409.0  ┆ 0.013675 │</span>
-<span class="go">│ tour_mode_choice ┆ TNC_SHARED     ┆ 1259.0  ┆ 0.007147 │</span>
-<span class="go">│ tour_mode_choice ┆ TAXI           ┆ 661.0   ┆ 0.003752 │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVE_LRF      ┆ 649.0   ┆ 0.003684 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_EXP       ┆ 583.0   ┆ 0.00331  │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVEALONEPAY  ┆ 250.0   ┆ 0.001419 │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVE_LOC      ┆ 214.0   ┆ 0.001215 │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVE_COM      ┆ 174.0   ┆ 0.000988 │</span>
-<span class="go">│ tour_mode_choice ┆ SHARED2PAY     ┆ 174.0   ┆ 0.000988 │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVE_EXP      ┆ 136.0   ┆ 0.000772 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_COM       ┆ 127.0   ┆ 0.000721 │</span>
-<span class="go">└──────────────────┴────────────────┴─────────┴──────────┘</span>
-</pre></div>
-</div>
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --shares</span>
+176,155 tours chose.
+
+                   <span class="cg-t-quiet">took it</span>    <span class="cg-t-quiet">share</span>
+
+  DRIVEALONEFREE    <span class="cg-t-taken">56,701</span>      32%
+  SHARED3FREE       <span class="cg-t-taken">41,325</span>      23%
+  SHARED2FREE       <span class="cg-t-taken">40,226</span>      23%
+  WALK              <span class="cg-t-taken">12,062</span>     6.8%
+  WALK_LOC           <span class="cg-t-taken">5,884</span>     3.3%
+  TNC_SINGLE         <span class="cg-t-taken">4,985</span>     2.8%
+  WALK_LRF           <span class="cg-t-taken">3,048</span>     1.7%
+  BIKE               <span class="cg-t-taken">2,647</span>     1.5%
+  DRIVE_HVY          <span class="cg-t-taken">2,641</span>     1.5%
+  WALK_HVY           <span class="cg-t-taken">2,409</span>     1.4%
+  TNC_SHARED         <span class="cg-t-taken">1,259</span>    0.71%
+  TAXI                 <span class="cg-t-taken">661</span>    0.38%
+  DRIVE_LRF            <span class="cg-t-taken">649</span>    0.37%
+  WALK_EXP             <span class="cg-t-taken">583</span>    0.33%
+  DRIVEALONEPAY        <span class="cg-t-taken">250</span>    0.14%
+  DRIVE_LOC            <span class="cg-t-taken">214</span>    0.12%
+  DRIVE_COM            <span class="cg-t-taken">174</span>   0.099%
+  SHARED2PAY           <span class="cg-t-taken">174</span>   0.099%
+  DRIVE_EXP            <span class="cg-t-taken">136</span>   0.077%
+  WALK_COM             <span class="cg-t-taken">127</span>   0.072%
+</pre></div></div>
 <div class="cg-figure">
 <svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 634" role="img" aria-label="Tours by mode: DRIVEALONEFREE 32%, SHARED3FREE 23%, SHARED2FREE 23%, WALK 7%, WALK_LOC 3%, TNC_SINGLE 3%, WALK_LRF 2%, BIKE 2%, DRIVE_HVY 1%, WALK_HVY 1%, TNC_SHARED 1%, TAXI 0%, DRIVE_LRF 0%, WALK_EXP 0%, DRIVEALONEPAY 0%, DRIVE_LOC 0%, DRIVE_COM 0%, SHARED2PAY 0%, DRIVE_EXP 0%, WALK_COM 0%">
 <text class="cg-title" x="0" y="16">Tours by mode</text>
@@ -1169,26 +1166,25 @@ summaries, under its names:</p>
 <section id="ask-why">
 <span id="8-ask-why"></span><h2>8. Ask why<a class="headerlink" href="#ask-why" title="Link to this heading">¶</a></h2>
 <p>Every choice is in the log, so <code class="docutils literal notranslate"><span class="pre">explain</span></code> can say why any of them was made. The choices of one household:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">household</span><span class="o">=</span><span class="m">332073</span>
-<span class="go">4 tours</span>
-<span class="go">  tour 480412317 took DRIVEALONEFREE (70%); next SHARED2FREE (14%)</span>
-<span class="go">  tour 480413001 took WALK_LOC (2.4%); its favourite was DRIVEALONEFREE (61%)</span>
-<span class="go">  tour 480414317 took DRIVEALONEFREE (73%); next SHARED2FREE (15%)</span>
-<span class="go">  tour 480414333 took SHARED2FREE (22%); its favourite was DRIVEALONEFREE (60%)</span>
-</pre></div>
-</div>
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --where household=332073</span>
+4 tours
+  tour 480412317 took <span class="cg-t-taken">DRIVEALONEFREE</span> (70%); next <span class="cg-t-other">SHARED2FREE</span> (14%)
+  tour 480413001 took <span class="cg-t-taken">WALK_LOC</span> (2.4%); its favourite was <span class="cg-t-other">DRIVEALONEFREE</span> (61%)
+  tour 480414317 took <span class="cg-t-taken">DRIVEALONEFREE</span> (73%); next <span class="cg-t-other">SHARED2FREE</span> (15%)
+  tour 480414333 took <span class="cg-t-taken">SHARED2FREE</span> (22%); its favourite was <span class="cg-t-other">DRIVEALONEFREE</span> (60%)
+</pre></div></div>
 <p>And why one of its tours went the way it did:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">key</span><span class="o">=</span><span class="m">480412317</span>
-<span class="go">Tour 480412317 took DRIVEALONEFREE, as the model expected.</span>
-<span class="go">The model gave it 70%. Next was SHARED2FREE, at 14%.</span>
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --where key=480413001</span>
+Tour 480413001 took <span class="cg-t-taken">WALK_LOC</span>, against the odds.
+The model gave it <span class="cg-t-taken">2.4%</span>. Its favourite was <span class="cg-t-other">DRIVEALONEFREE</span>, at <span class="cg-t-other">61%</span>.
 
-<span class="go">Compared with SHARED2FREE:</span>
-<span class="go">  For it       age and household size</span>
-<span class="go">  Against it   cars owned</span>
-</pre></div>
-</div>
+Compared with <span class="cg-t-other">DRIVEALONEFREE</span>:
+  <span class="cg-t-more">For it</span>       <span class="cg-t-more">downtown destination, running cost</span>
+  <span class="cg-t-less">Against it</span>   <span class="cg-t-less">cars owned, waiting, walking and access</span>
+  <span class="cg-t-chance">Chance</span>       decided it: without the random draw, <span class="cg-t-other">DRIVEALONEFREE</span> wins
+</pre></div></div>
 <p><code class="docutils literal notranslate"><span class="pre">--detail</span></code> shows the numbers, and <code class="docutils literal notranslate"><span class="pre">--where</span> <span class="pre">option=WALK</span></code> asks about everyone who walked.
-<a class="reference internal" href="concepts/choice-log.html#explain"><span class="std std-ref">The choice log</span></a> says how to read the answers.</p>
+<a class="reference internal" href="explain.html"><span class="std std-doc">Explain a choice</span></a> shows how to read the answers, with pictures.</p>
 </section>
 <section id="the-same-in-python">
 <h2>The same in Python<a class="headerlink" href="#the-same-in-python" title="Link to this heading">¶</a></h2>
