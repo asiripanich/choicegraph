@@ -30,6 +30,7 @@ from .changes import (
     moved_since,
     origins,
     same,
+    step_names,
     where_it_stood,
     without,
 )
@@ -337,11 +338,6 @@ def entries_of(ws: "Workspace", loaded: "_Loaded", text: str) -> dict[str, Any]:
     """steps: of a text of the project's project.yaml, each step by its full name."""
     raw = load_yaml(plain(text)) or {}
     return ws._full_names(loaded, raw.get("steps") or {} if isinstance(raw, dict) else {})
-
-
-def step_names(text: str) -> list[str]:
-    """The names in steps: of a project.yaml, as written, in order."""
-    return [str(name) for name in (load_yaml(text) or {}).get("steps") or {}]
 
 
 def moved_beside(name: str, *texts: str) -> set[str]:

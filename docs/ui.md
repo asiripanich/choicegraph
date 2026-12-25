@@ -132,7 +132,8 @@ starter, also one made by hand or before the app started. In
 a project that owns its files, it is any difference from what the file held before the app first wrote it, for as long as the app runs.
 That is so too for a step that `steps:` in project.yaml adds, with `use:`, `python:` or `model:` or by its place alone (`{after: cdap}`): that the step is there is no change, and a setting,
 a move or a take out of it that you make in the app is one. So is a move that changes only the order of the lines of `steps:`,
-as of two steps that both go `after: free_parking`: it is listed at the step that was moved, whoever moved the others. The order of the terms does not change the utility, so a
+as of two steps that both go `after: free_parking`: it is listed at the step that was moved, whoever moved the others. In a
+project that owns its files, a line of `steps:` moved by hand is listed too while a move made in the app is, and goes back to where it stood. The order of the terms does not change the utility, so a
 term deleted and typed again elsewhere is no change. **Revert this model** and **Revert all** put what the list leaves out back as well:
 the term where it stood, with the comment that names it. **Revert this model** leaves the lines of other steps in project.yaml as they are.
 

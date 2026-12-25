@@ -18,7 +18,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import re
-from collections.abc import Collection, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, NamedTuple
@@ -28,9 +28,9 @@ import yaml
 from .._yaml import load_yaml
 from ..yaml_lines import key_lines
 from .edits import EditError, _written
-from .files import header_at
+from .files import carried, header_at, plain
 from .model import NOTE, TERM_KEYS, _term_spans
-from .step_edits import flow, with_comments
+from .step_edits import _children, flow, with_comments
 
 Path_ = tuple  # the keys to an entry: ("prepare", "derived", "tour_hour")
 Edit = tuple[int, int, list[str]]  # the lines from the first number to before the second become these
@@ -649,10 +649,90 @@ def shifted(then: list, now: list, light: Collection = ()) -> set:
 
 def moved_since(then: list, mine: list, now: list) -> tuple[set, set]:
     """(what stands in another order now than then, which of it the app alone has moved), where `mine` is what the app
-    alone would have left, and the rest was done by hand."""
+    alone would have left, and the rest was done by hand. What nobody moved is never of these: it kept its order."""
     apps = moved(then, mine) & set(now)
     by_hand = shifted(mine, now, apps) | {x for x in now if x in then and x not in mine}
-    return (shifted(then, now, apps) if by_hand else apps), apps - by_hand
+    return (shifted(then, now, apps | by_hand) if by_hand else apps), apps - by_hand
+
+
+def _joined(order: list, others: list, loose: Collection = ()) -> list:
+    """The order with what only `others` has put in, each after what it follows there. loose: those of the others that
+    say nothing of a place, as they have moved."""
+    out = list(order)
+    for k, x in enumerate(others):
+        if x not in order:
+            above = next((y for y in reversed(others[:k]) if y in out and y not in loose), None)
+            out.insert(0 if above is None else out.index(above) + 1, x)
+    return out
+
+
+def step_names(text: str) -> list[str]:
+    """The names in steps: of a project.yaml, as written, in order."""
+    return [str(name) for name in (load_yaml(text) or {}).get("steps") or {}]
+
+
+def _spans(text: str) -> dict[str, tuple[int, int]] | None:
+    """The lines of each entry of steps: in a project.yaml, with its comments; None when it is not written as a block."""
+    node: Any = yaml.compose(text)
+    steps = next((v for k, v in node.value if k.value == "steps"), None) if isinstance(node, yaml.MappingNode) else None
+    if steps is None or isinstance(steps, yaml.ScalarNode) and not steps.value:
+        return {}
+    if not isinstance(steps, yaml.MappingNode) or steps.flow_style:
+        return None
+    return {k: with_comments(text, first - 1, last) for k, (first, last) in _children(text, ("steps",)).items()}
+
+
+def _in_order(text: str, order: list[str], out: Collection[str] = ()) -> str:
+    """project.yaml's text with the entries of steps: in this order, and some left out; what is between them stays."""
+    spans, lines = _spans(text) or {}, text.splitlines(keepends=True)
+    names, said, at = _joined([x for x in order if x in spans], list(spans)), [], 0
+    for (first, last), name in zip(spans.values(), names):
+        said += [*lines[at:first], *(lines[slice(*spans[name])] if name not in out else [])]
+        at = last
+    return "".join([*said, *lines[at:]])
+
+
+def steps_carried(
+    other: str, after: str, now: str, moves: Callable[[list, list, list], list] | None = None
+) -> tuple[str, str]:
+    """`files.carried` for a project.yaml: what each entry of steps: says is carried on its own, wherever it stands, and
+    so is the order of them, so that an entry that moved is never half gone. The order that a person gave them is carried
+    when the two texts have them in one order; else it stays in `now` alone, as does an entry that is new below one that
+    moved. moves: the order of `other` when the app wrote `now`, from the orders of the three."""
+    if other == after:
+        return now, now
+    ended = [t if not t or t.endswith("\n") else t + ("\r\n" if "\r\n" in t else "\n") for t in (other, after, now)]
+    spans = [_spans(t) for t in ended]
+    if None in spans:
+        return carried(other, after, now, apart=True)
+    had, was, new = (list(s or {}) for s in spans)
+    late = moved(had, was) if moves is None else set()
+    under = next((k for k, x in enumerate(new) if x in late), len(new))
+    alone = {x for x in new[under:] if x not in was} if late else set()
+    first, second, third = (_in_order(t, new, alone) for t in ended)
+    out, clear = carried(first, second, third, apart=True)
+    if moves is not None:
+        out = _in_order(out, moves(had, was, new))
+    elif late:
+        loose = late | shifted(was, new, late)
+        out, clear = _in_order(out, _joined(had, new, loose)), _in_order(clear, _joined(was, new, loose))
+    if not (other if after.endswith("\n") == now.endswith("\n") else now).endswith("\n"):
+        out = out.rstrip("\r\n")
+    return out, clear if now.endswith("\n") else clear.rstrip("\r\n")
+
+
+def sent_last(had: list, was: list, new: list) -> list:
+    """The order `had` once the app has made `new` of `was`: what it moves or adds it writes after the others."""
+    late = moved(was, new) | set(new).difference(was)
+    return [*(x for x in had if x not in late), *(x for x in new if x in late)]
+
+
+def sent_back(original: str, had: list, was: list, new: list) -> list:
+    """The order `had` once a revert has made `new` of `was`: what went back stands where it stood in `original`."""
+    then = step_names(plain(original))
+    apps = moved(then, had)
+    back = shifted(was, new, apps)
+    return _joined(_joined([x for x in had if x not in back], [x for x in then if x in new], apps - back), new)
 
 
 def _inside(entries: dict[Path_, _Entry], parent: Path_) -> list[Path_]:

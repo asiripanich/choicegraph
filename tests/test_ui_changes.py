@@ -862,7 +862,99 @@ def test_who_moved_what_is_told_by_what_the_app_alone_would_have_left():
     assert since("acbd", "acbd") == ("bd", "bd")  # nothing by hand: b and then d
     assert since("acdb", "dacb") == ("bd", "b") and since("acdb", "bacd") == ("b", "")
     assert since("acdb", "dabc") == ("d", "")  # b is back where it was
+    assert since("acdb", "adbc") == ("bc", "b")  # and never d alone
     assert since("acdb", "acd") == ("", "") and since("abcd", "dabc") == ("d", "")
+
+
+def with_four(tmp_path: Path, ws: Workspace, own: bool) -> tuple[Workspace, Path, str]:
+    """A project whose steps: has a, b, c and d, all after make_tours: (it, its project.yaml, the text above them)."""
+    ws = Workspace(copy_city(tmp_path / "own")) if own else ws
+    project = ws.root / "project.yaml"
+    top = project.read_text() + "steps:\n"
+    project.write_text(top + "".join(line_of(f"n_{c}") for c in "abcd"))
+    return ws, project, top
+
+
+@pytest.mark.parametrize("own", [False, True])
+@pytest.mark.parametrize("by_hand", [None, "n_a", "n_b", "n_c", "n_d"])
+def test_two_moves_in_the_app_are_the_apps_whatever_was_typed_between_them(tmp_path, ws, own, by_hand):
+    ws, project, top = with_four(tmp_path, ws, own)
+    ws.edit("travel.n_b", None, "move_step", {"to": 1})
+
+    def typed(text: str) -> str:
+        return text.replace(f"# {by_hand}\n", "# as in 2023\n")
+
+    project.write_text(typed(project.read_text()))
+    ws.edit("travel.n_c", None, "move_step", {"to": 1})
+    text = project.read_text()
+    assert order_of(ws) == list("adbc")
+    assert {c["steps"][0][-1]: (c["here"], c["older"]) for c in items_of(ws)} == dict.fromkeys("bc", (True, False))
+    for sid, order in (("travel.n_c", "acdb"), ("travel.n_b", "abdc")):
+        ws.undo({"step": sid, "made_here": True})
+        assert order_of(ws) == list(order)
+        ws.undo({"bring_back": True})
+        assert project.read_text() == text
+    ws.undo({"all": True, "made_here": True})
+    assert project.read_text() == typed(top + "".join(line_of(f"n_{c}") for c in "abcd")) and items_of(ws) == []
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_a_move_by_hand_past_the_apps_leaves_out_the_steps_nobody_moved(tmp_path, ws, own):
+    ws, project, _ = with_four(tmp_path, ws, own)
+    ws.edit("travel.n_b", None, "move_step", {"to": 1})
+    project.write_text(project.read_text().replace(line_of("n_c"), "") + line_of("n_c"))
+    assert order_of(ws) == list("adbc")
+    said = {c["steps"][0][-1]: (c["here"], c["older"]) for c in items_of(ws)}
+    assert said == {"b": (True, False), "c": (False, True)}  # and not d
+    for what, order in (({"step": "travel.n_c"}, "acdb"), ({"all": True, "made_here": True}, "abdc")):
+        ws.undo(what)
+        assert order_of(ws) == list(order)
+        ws.undo({"bring_back": True})
+    ws.undo({"all": True})
+    assert order_of(ws) == list("abcd") and items_of(ws) == []
+
+
+@pytest.mark.parametrize("own", [False, True])
+@pytest.mark.parametrize("last", [False, True])
+def test_a_step_moved_by_hand_beside_the_apps_is_there_with_its_comment_after_any_revert(tmp_path, ws, own, last):
+    ws, project, top = with_four(tmp_path, ws, own)
+    was = project.read_text()
+    ws.edit("travel.n_a", None, "move_step", {"to": 1})
+    rest = project.read_text().replace(line_of("n_c"), "")
+    project.write_text(rest + line_of("n_c") if last else rest.replace(line_of("n_a"), line_of("n_c") + line_of("n_a")))
+    text, items = project.read_text(), items_of(ws)
+    assert order_of(ws) == list("bdac" if last else "bdca") and all(c["kind"] == "place" for c in items)
+    # c moved up past d is d moved down past c
+    assert len(items) == 2 and {c["steps"][0][-1] for c in items} <= ({"a", "c"} if last else {"a", "c", "d"})
+    for item in items:
+        assert not own or item["was"] == "after make_tours"  # there is no starter to compare with
+        ws.undo({"step": item["steps"][0]})
+        assert sorted(project.read_text().splitlines()) == sorted(was.splitlines())
+        ws.undo({"bring_back": True})
+        assert project.read_text() == text
+    ws.undo({"all": True})
+    assert project.read_text() == was and items_of(ws) == []
+
+
+def test_a_step_moved_by_hand_in_an_owned_package_after_the_app_moved_one_is_there_after_a_revert(tmp_path):
+    root = copy_city(tmp_path / "city")
+    code, listed = root / "packages/travel/steps.py", root / "packages/travel/package.yaml"
+    code.write_text(code.read_text() + "".join(f"\n\ndef {c}(step):\n    pass\n" for c in "abcd"))
+    items = {c: f"  - python: steps.{c}\n    reads: [tours]\n    writes: [tours.n_{c}]\n" for c in "abcd"}
+    listed.write_text(was := listed.read_text() + "".join(items.values()))
+    ws = Workspace(root)
+    ws.edit("travel.a", None, "move_step", {"to": 5})
+    assert labels_of(ws)[3:] == list("bcad")
+    listed.write_text(listed.read_text().replace(items["b"], "") + items["b"])
+    assert labels_of(ws)[3:] == list("cadb")
+    (item,) = items_of(ws)
+    assert item["was"].endswith("a, b, c, d") and item["now"].endswith("c, a, d, b")
+    ws.undo({"all": True})
+    assert listed.read_text() == was and items_of(ws) == []
+
+
+def labels_of(ws: Workspace) -> list[str]:
+    return [s["label"] for s in ws.steps()["steps"]]
 
 
 LOGSUMS = """\

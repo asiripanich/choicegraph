@@ -104,12 +104,17 @@ def put_back(before: str, after: str, now: str, apart: bool) -> str | None:
 
 def carried(other: str, after: str, now: str, apart: bool) -> tuple[str, str]:
     """`other`, and `after`, each with what changed from `after` to `now`, but for the changes that touch lines where
-    the two differ."""
+    the two differ. A line that goes in one place and comes in another has moved: both are carried, or neither."""
     base = _lines(after)
     ours, since = _hunks(base, _lines(other)), _hunks(base, _lines(now))
     if not ours:
         return now, now
     clear = [b for b in since if not any(_touch(a, b, apart) for a in ours)]
+    alone = [b for b in since if b not in clear]
+    for b in alone:  # which grows
+        halves = [c for c in clear if _moves(base, b, c) or _moves(base, c, b)]
+        clear = [c for c in clear if c not in halves]
+        alone += halves
     return _with_hunks(base, [*ours, *clear]), _with_hunks(base, clear)
 
 
@@ -125,6 +130,11 @@ def _touch(a: Hunk, b: Hunk, apart: bool) -> bool:
     if apart:
         return a[0] <= b[1] and b[0] <= a[1]
     return a[0] < b[1] and b[0] < a[1] or a[0] == a[1] == b[0] == b[1]
+
+
+def _moves(base: list[str], a: Hunk, b: Hunk) -> bool:
+    """Whether a line that `base` has once goes in the one hunk and comes in the other."""
+    return any(s.strip() and s in b[2] and base.count(s) == 1 for s in base[a[0] : a[1]])
 
 
 def _with_hunks(base: list[str], hunks: list[Hunk]) -> str:
