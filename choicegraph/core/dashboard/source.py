@@ -18,6 +18,7 @@ from ...errors import SpecError
 from ..packages.depends import to_load
 from ..saved import runs
 from ..world.layout import Layout
+from .counting import in_blocks
 
 if TYPE_CHECKING:
     from ..project import Project
@@ -34,6 +35,10 @@ class Source(Protocol):
 
     def made(self, table: str) -> set[str]:
         """The columns that steps made beside those of entities.yaml, which `stored` gives too. A derived column does not see them."""
+        ...
+
+    def filled(self, table: str) -> set[str]:
+        """The columns that `stored` gives with a value in some row."""
         ...
 
     def worked_out(self, table: str, name: str) -> pl.Series | None:
@@ -62,6 +67,10 @@ class OfProject:
 
     def made(self, table: str) -> set[str]:
         return self._project._held.columns(table)
+
+    def filled(self, table: str) -> set[str]:
+        df = self._project.view(table, set(), wide=False)
+        return {c for c in df.columns if df[c].null_count() < df.height}
 
     def worked_out(self, table: str, name: str) -> pl.Series | None:
         df = self._project._following(table, {name}, wide=False)
@@ -136,6 +145,14 @@ class OfFolder:
         its = set() if beside is None else set(beside[1]) - {self._project.declarations.entities[table].key}
         return its | self._project._held.columns(table)
 
+    def filled(self, table: str) -> set[str]:
+        out: set[str] = set()
+        for file in (self._rows(table), self._beside(table)):
+            if file is not None and file[1]:
+                found = self._read(file, *(pl.col(c).is_not_null().any() for c in sorted(file[1])))
+                out |= {c for c in found.columns if found[c][0]}
+        return out
+
     def worked_out(self, table: str, name: str) -> pl.Series | None:
         decl = self._project.declarations
         project = type(self._project)._load(self._run, only=to_load(decl, {table: {name}}), links=False)
@@ -149,13 +166,16 @@ class OfFolder:
         return none if file is None else self._read(file, "source", "target")
 
 
-def rows_of(keys: pl.Series, ids: pl.Series, at_a_time: int = 1 << 20) -> np.ndarray:
+def rows_of(keys: pl.Series, ids: pl.Series) -> np.ndarray:
     """The row that each key has among the ids, as int32: -1 for an empty one, or one that is not there."""
     index, out = RowIndex(_whole(ids)), np.empty(len(keys), np.int32)
-    for first in range(0, len(keys), at_a_time):
-        some = keys.slice(first, at_a_time)
+
+    def block(first: int, last: int) -> None:
+        some = keys.slice(first, last - first)
         found = index.find(_whole(some.fill_null(0)))
-        out[first : first + at_a_time] = np.where(some.is_null().to_numpy(), -1, found) if some.null_count() else found
+        out[first:last] = np.where(some.is_null().to_numpy(), -1, found) if some.null_count() else found
+
+    in_blocks(block, len(keys))
     return out
 
 

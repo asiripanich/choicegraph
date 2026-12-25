@@ -74,6 +74,9 @@ class _Made:
     heights: dict[str, int] = field(default_factory=dict)  # table -> its rows
     weights: dict[str, str] = field(default_factory=dict)  # table -> the weight of each row, where they differ
     hangs: dict[str, dict[str, str]] = field(default_factory=dict)  # level -> parent, row and other of its Hung
+    offered: dict[str, list[dict]] = field(
+        default_factory=dict
+    )  # level -> what a filter on it can be on, once asked for
 
 
 class Index:
@@ -112,7 +115,10 @@ class Index:
         files = self._arrays = InFolder(folder, of)
         saved = source.OfFolder(folder, self.project)
         self._columns = Columns(self.decl, saved, files, self._skims)
-        of["panels"] = _digest([(name, p.package, repr(p.summary)) for name, p in self._asked_for.shown.items()])
+        shown = [(name, p.package, repr(p.summary)) for name, p in self._asked_for.shown.items()]
+        steps = [repr(s) for p in self.project.packages for s in self.decl.packages[p].steps]
+        code = Path(offered.__file__ or "").read_text(encoding="utf-8")
+        of["panels"] = _digest([shown, steps, {t: repr(e.attrs) for t, e in self.decl.entities.items()}, code])
         found = files.read(of)
         try:
             if found is None:
@@ -121,7 +127,9 @@ class Index:
                     if found is None:
                         self._work_out()
                         saved.check()
-                        files.write({"of": of, **_said(self._made)}, _tables(self._made))
+                        loose = self._columns.loose()
+                        files.write({"of": of, **_said(self._made)}, _tables(self._made), _arrays(self._made), loose)
+                        self._columns.forget(loose)
         except OSError:  # a folder that cannot be written, a full disk: it is in memory, for as long as this index is
             if "_made" not in self.__dict__:
                 self._work_out()
@@ -160,6 +168,8 @@ class Index:
         """Everything that is kept in the run's folder."""
         self._made = self._make()
         self.tables({})
+        for table in self.tree:
+            self.columns(table)
 
     def _make_table(self, out: _Made, table: str, its: list[tuple[str, Panel]]) -> None:
         read, put, level = self._columns, self._arrays.put, self.tree.get(table)
@@ -271,8 +281,13 @@ class Index:
     # ---------------------------------------------------------------- what a filter can be on
     def columns(self, table: str) -> list[dict]:
         """The columns a filter on this table can be on (core.dashboard.offered)."""
-        zones = str(self.project.world.zones)
-        return offered.of_table(self.decl, self.project.packages, self._asked_for, table, zones)
+        if table not in self._made.offered:
+            writers, zones = offered.writers_of(self.decl, self.project.graph.touched), str(self.project.world.zones)
+            for each in self.tree:
+                self._made.offered[each] = offered.of_table(
+                    self.decl, writers, self._asked_for, self._columns.source, each, zones
+                )
+        return [dict(c) for c in self._made.offered[table]]
 
     def values(self, table: str, column: str, masks: Mapping[str, np.ndarray | None]) -> dict:
         """What the column holds in the rows the masks keep (core.dashboard.offered)."""
@@ -372,8 +387,14 @@ class Index:
 def _said(made: _Made) -> dict[str, Any]:
     """All of it but the tables, as plain values."""
     codes = {name: [c.codes, c.values] for name, c in made.panels.items()}
-    plain = ("left_out", "counts", "heights", "weights", "hangs")
+    plain = ("left_out", "counts", "heights", "weights", "hangs", "offered")
     return {"panels": codes, **{name: getattr(made, name) for name in plain}}
+
+
+def _arrays(made: _Made) -> set[str]:
+    """The names of its arrays."""
+    codes = {name for c in made.panels.values() for name in (c.codes, c.values) if name is not None}
+    return codes | {*made.weights.values()} | {name for sides in made.hangs.values() for name in sides.values()}
 
 
 def _tables(made: _Made) -> dict[str, pl.DataFrame]:

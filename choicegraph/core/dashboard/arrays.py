@@ -85,7 +85,7 @@ class InFolder:
         self.run, self.folder = Path(run), folder_of(run)
         self._of = _hash(json.dumps(of, sort_keys=True).encode())[:12]
         self._beside: dict[str, Path] | None = None  # the arrays that the runs beside this one have
-        self._made: set[str] = set()  # the files of the index being made
+        self._columns: dict[tuple[str, str], list[str]] = {}  # the columns kept, and the arrays of each
         self._spare = InMemory()  # what a full disk did not take
 
     def get(self, name: str) -> np.ndarray:
@@ -107,7 +107,7 @@ class InFolder:
                 return None
         except (OSError, pl.exceptions.PolarsError):
             return None
-        self._made.update([path.name, *(f"{array}.npy" for array in arrays)])
+        self._columns[table, name] = arrays
         empty = arrays[1] if len(arrays) > 1 else None
         return Column(arrays[0], said["values"][0] if said["coded"][0] else None, empty, said["wide"][0])
 
@@ -124,7 +124,6 @@ class InFolder:
     def _put(self, array: np.ndarray) -> str:
         name = _name(array)
         path = self.folder / f"{name}.npy"
-        self._made.add(path.name)
         if _holds(path, array):
             return name
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -159,7 +158,7 @@ class InFolder:
             new = self._new(path)
             pl.DataFrame({**said, "arrays": [arrays], "sizes": [sizes]}).with_columns(values).write_parquet(new)
             new.replace(path)
-            self._made.add(path.name)
+            self._columns[table, name] = arrays
 
     def _new(self, path: Path) -> Path:
         """Where the file is written before it takes its name, whole."""
@@ -172,13 +171,19 @@ class InFolder:
         with lock_file(self.folder / LOCK):
             yield
 
-    def write(self, said: dict[str, Any], tables: Mapping[str, pl.DataFrame]) -> None:
-        """Write what the arrays are for, and take out the files of an index before this one."""
+    def write(
+        self, said: dict[str, Any], tables: Mapping[str, pl.DataFrame], arrays: set[str], but: set[tuple[str, str]]
+    ) -> None:
+        """Write what the arrays are for, and take out every other file: those of an index before this one, and of the
+        columns (table, name) that need no place of their own. arrays: the names of those that `said` tells of."""
         columns = {f"{table}/{c}": [df[c]] for table, df in tables.items() for c in df.columns}
         new = self._new(self.folder / TABLES)
         pl.DataFrame(columns).write_parquet(new)
         new.replace(self.folder / TABLES)
-        files = {name: (self.folder / name).stat().st_size for name in sorted({*self._made, TABLES})}
+        used = arrays.union(*(its for at, its in self._columns.items() if at not in but))
+        kept = {at: its for at, its in self._columns.items() if used.issuperset(its)}
+        names = {f"{a}.npy" for a in used} | {self._column(*at).name for at in kept}
+        files = {name: (self.folder / name).stat().st_size for name in sorted({*names, TABLES})}
         new = self._new(self.folder / INDEX)
         new.write_text(json.dumps({**said, "tables": {t: df.columns for t, df in tables.items()}, "files": files}))
         new.replace(self.folder / INDEX)
