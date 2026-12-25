@@ -831,7 +831,15 @@ class Project:
         """Table `name` as summary `s` is given it: the columns it names, and of the derived ones only those. A python
         summary that names a table alone gets every column."""
         wanted = s.wanted(name) if s.kind == "python" else set(s.columns())
-        return self.view(name, columns=None if wanted is None else frozenset(wanted))
+        return self.view(name) if wanted is None else self._following(name, wanted)
+
+    def _following(self, entity: str, names: set[str]) -> pl.DataFrame:
+        """The entity with these columns, of which some are at the end of links (person.home_zone_id)."""
+        df = self.view(entity, columns=frozenset(names))
+        paths = sorted(n for n in names if "." in n)
+        if not paths:
+            return df
+        return df.with_columns(self.world.snapshot().path_values(entity, df, paths, self.view).values())
 
     # ---------------------------------------------------------------- for a run in blocks (core.parallel.blocks)
     def _run_once(self, package: str, index: int) -> None:
