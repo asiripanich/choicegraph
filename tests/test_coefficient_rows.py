@@ -15,6 +15,7 @@ from choicegraph.core.status import status
 from choicegraph.engine import load_coefficients
 from choicegraph.errors import SpecError
 from citydata import copy_city
+from projects import write_project
 
 RUN = ["-q", "--no-compile", "--option", "households=150"]
 TOUR_MODE = Path("models/tour_mode.csv")
@@ -144,3 +145,34 @@ def test_a_checkpoint_refuses_other_rows_for_a_step_that_ran(tmp_path, parent):
     (child / "tour_mode.csv").write_text("name,value\nb_cost,-0.8\n")
     with pytest.raises(SpecError, match="models/tour_mode.csv changed, read by travel.tour_mode"):
         resume.check(choicegraph.open(child, options={"households": 100}), kept, tmp_path)
+
+
+MODES = (
+    "model: {}\nunit: persons\nalternatives: [car, bus]\ncoefficients: go.csv\nutilities:\n  - p.t[chooser.k, alt]\n"
+)
+
+
+def two_models(root: Path, coefficients: str) -> Path:
+    """A project with the models go and again on one CSV, whose rows are of the codes 1 and 2."""
+    csv = "name,index,value,car,bus\nt,1,,2,0\nt,2,,-2,0\n"
+    models = {"go.yaml": MODES.format("go"), "again.yaml": MODES.format("again"), "go.csv": csv}
+    entities = "entities:\n  persons: {key: person_id, attrs: [k]}\n"
+    steps = "  - model: models/go.yaml\n  - model: models/again.yaml\n"
+    write_project(root, "def build(world, **_): ...\n", entities, steps, models, project=f"{coefficients}\n")
+    (root / "one.csv").write_text("name,index,value\nt,1/car,-1\n")
+    (root / "float.csv").write_text("name,index,value\nt,1.0/car,-2\n")
+    return root
+
+
+def test_a_changed_row_replaces_the_row_of_its_code_however_it_is_written(tmp_path):
+    project = two_models(tmp_path, "coefficients: {go: float.csv}")
+    assert describe(project).problems == []
+    (changed,) = ProjectDecl.load(project).load_package("travel").changed.values()
+    table = load_coefficients(changed).filter(pl.col("alt") == "car")
+    assert table.select("index", "value").rows() == [("1", -2.0), ("2", -2.0)]
+
+
+def test_two_models_may_not_change_the_same_row_in_two_forms(tmp_path):
+    project = two_models(tmp_path, "coefficients: {go: one.csv, again: float.csv}")
+    with pytest.raises(SpecError, match=r"a row of go\.csv is given twice, by go: t and by again: t"):
+        ProjectDecl.load(project).load_package("travel")

@@ -46,6 +46,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+from .data import key_text
 from .errors import SpecError
 from .spec_tree import (
     ALT,
@@ -553,7 +554,7 @@ def _parse_keys(raw, attributes: set[str], where: str) -> dict[str, Key]:
             body, listed = body["from"], body["values"]
             if not (isinstance(listed, list) and listed and all(isinstance(v, str | int | float) for v in listed)):
                 raise SpecError(f"{at}.values: give a list of the values the data takes")
-            values = tuple(str(v) for v in listed)
+            values = tuple(map(key_text, listed))
             if len(set(values)) != len(values):
                 raise SpecError(f"{at}.values: a value is listed twice")
         ref = _parse_ref(body, at)

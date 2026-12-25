@@ -218,13 +218,13 @@ def as_coef_table(coefficients, model: str) -> pl.DataFrame:
 
 
 def index_patterns(index: str, where: str = "coefficients") -> list[tuple[str, ...]]:
-    """The keys one CSV index matches, with lists spread out: "work|school/*" gives
-    ("work", "*") and ("school", "*"); "" gives (); a lone "*" gives ("*",)."""
+    """The keys one CSV index matches, each value as `key_text` writes it, with lists spread out: "work|school/*"
+    gives ("work", "*") and ("school", "*"); "" gives (); a lone "*" gives ("*",)."""
     if not index:
         return [()]
     options = []
     for part in index.split(KEY_SEP):
-        values = [v.strip() for v in part.split(ONE_OF)]
+        values = [key_text(v.strip()) for v in part.split(ONE_OF)]
         if any(not v for v in values):
             raise SpecError(f"{where}: index {index!r} has an empty value; write a value, a list a|b or *")
         if ANY in values and len(values) > 1:
@@ -313,7 +313,7 @@ class CompiledModel:
         seen: dict[tuple, str] = {}
         for n, idx, v, column in itertools.chain(self.coefficients.iter_rows(), self.constants.iter_rows()):
             for keys in index_patterns(idx, f"{where}: {n}"):
-                pattern = tuple(map(key_text, (*keys, column) if column else keys))  # the alternative is the last key
+                pattern = (*keys, key_text(column)) if column else keys  # the alternative is the last key
                 if (n, pattern) in seen:
                     raise SpecError(
                         f"{where}: rows {n},{seen[(n, pattern)]} and {n},{idx} both give {n}[{KEY_SEP.join(pattern)}]"
@@ -382,8 +382,7 @@ class CompiledModel:
         values its key declares, or (None,) for a value only the data knows."""
         if not isinstance(index, Ref):
             return (key_text(index),)
-        declared = next((k.values for k in self.spec.keys.values() if k.ref == index and k.values), None)
-        return (None,) if declared is None else tuple(map(key_text, declared))
+        return next((k.values for k in self.spec.keys.values() if k.ref == index and k.values), (None,))
 
     def _check_resolves(self) -> None:
         """Every parameter the spec indexes by alternatives only has a row for each

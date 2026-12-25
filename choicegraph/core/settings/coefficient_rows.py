@@ -67,11 +67,11 @@ def combine(below: Rows, raw: object, layer: Layer) -> Rows:
 # --------------------------------------------------------------------------- the changed files
 def apply(rows: Rows, pkg: PackageDecl) -> dict[Path, Path]:
     """{a coefficients file of the package, by its path in it: the file with the rows changed}."""
-    from ...engine import load_coefficients
+    from ...engine import index_patterns, load_coefficients
 
     mine = [(s.label, s) for s in pkg.models if s.label in rows]
     tables: dict[Path, pl.DataFrame] = {}
-    given: dict[tuple, str] = {}  # (file, the project.yaml that gives it, name, index) -> the model that gave the row
+    given: dict[tuple, str] = {}  # (file, the project.yaml that gives it, name, *keys) -> the model that gave the row
     for label, step in mine:
         model = step.load()
         for source, at in rows[label]:
@@ -80,7 +80,8 @@ def apply(rows: Rows, pkg: PackageDecl) -> dict[Path, Path]:
                 for spec, path, part in _parts(model, step.target, prefix, changes, pkg, tables, where):
                     for name, index in part.select("name", "index").iter_rows():
                         me = f"{label}: {prefix}.{name}" if prefix else f"{label}: {name}"
-                        first = given.setdefault((path, at.rpartition(":")[0], name, index), me)
+                        keys = index_patterns(index, where)
+                        first = given.setdefault((path, at.rpartition(":")[0], name, *keys), me)
                         if first != me:
                             raise SpecError(
                                 f"{where}: a row of {path.name} is given twice, by {first} and by {me}: "

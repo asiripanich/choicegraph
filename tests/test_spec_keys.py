@@ -86,6 +86,15 @@ def test_a_row_may_not_name_an_undeclared_value(index):
         compile_model(parse_spec(_raw(DECLARED)), _table(*FULL, ("b", index, 3.0)))
 
 
+@pytest.mark.parametrize("values", [[1, 2], [1.0, 2.0], ["1", "2.0"]])
+@pytest.mark.parametrize("rows", [("1", "2"), ("1.0", "2.0")])
+def test_declared_whole_numbers_are_the_codes_of_the_csv_in_either_form(values, rows):
+    keys = {"purpose": {"from": "chooser.tour_purpose", "values": values}}
+    spec = parse_spec(_raw(keys, ["p.b[purpose]"]))
+    model = compile_model(spec, _table(*((("b", row, float(i)) for i, row in enumerate(rows)))))
+    assert [model.parameter("b", (code,)) for code in ("1", "2")] == [0.0, 1.0]
+
+
 @pytest.mark.parametrize(
     ("keys", "message"),
     [
@@ -96,6 +105,7 @@ def test_a_row_may_not_name_an_undeclared_value(index):
         ({"purpose": {"from": "chooser.x"}}, "from: and values:"),
         ({"purpose": {"from": "chooser.x", "values": []}}, "give a list"),
         ({"purpose": {"from": "chooser.x", "values": ["a", "a"]}}, "listed twice"),
+        ({"purpose": {"from": "chooser.x", "values": [1, 1.0]}}, "listed twice"),
         (
             {k: {"from": "chooser.x", "values": ["a"]} for k in ("purpose", "other")},
             "declares values for chooser.x already",

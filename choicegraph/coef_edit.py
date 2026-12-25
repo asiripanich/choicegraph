@@ -24,6 +24,7 @@ from pathlib import Path
 import polars as pl
 
 from ._near import near
+from .data import key_text
 from .engine import ALT_COLUMN, KEY_SEP, SAMPLE_KEY, CompiledModel, index_patterns
 from .errors import SpecError
 
@@ -83,7 +84,7 @@ def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str
                     f"{model}: {name}[{keys}] ends in {alt!r}, which is not an alternative"
                     + near(alt, alternatives, f": {list(alternatives)}")
                 )
-        rows.append((name, KEY_SEP.join(parts), float(value), alt))
+        rows.append((name, KEY_SEP.join(map(key_text, parts)), float(value), alt))
     if len({(n, i, a) for n, i, _, a in rows}) != len(rows):
         raise SpecError(f"{model}: a coefficient is changed twice")
     return pl.DataFrame(rows, schema=_COLUMNS, orient="row")
