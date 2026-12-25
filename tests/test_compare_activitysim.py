@@ -337,7 +337,7 @@ def test_the_imported_project_chooses_what_activitysim_chose(imported, capsys):
     said = capsys.readouterr().out
     assert said.startswith(
         "24 of 25 models choose what ActivitySim chose, for 200 households.\n"
-        "1 of ActivitySim's 27 models was not compared, for the reasons below.\nAll 160 columns"
+        "1 of ActivitySim's 27 models was not compared, for the reasons below.\nAll 161 columns"
     )
     assert "nothing to correct in what was compared" in said
     assert "trip_purpose_and_destination: nobody had this choice to make in the run" in said

@@ -137,13 +137,22 @@ def _notes(m: ModelFound) -> list[str]:
         )
     known = _known(m.differ.filter(~pl.col("rounding")))
     out += [f"{r['count']:,} of these: {r['known_fault']}" for r in known.iter_rows(named=True)]
+    for none, had in (("choicegraph", "in ActivitySim and none here"), ("activitysim", "here and none in ActivitySim")):
+        if n := m.differ[none].null_count():
+            out.append(f"{n:,} of these had a choice {had}")
     if m.rounding:
         out.append(f"{m.rounding:,} more by rounding: the draw is within a millionth of the edge")
     if m.logsums_differ:
         out.append(f"{m.logsums_differ:,} logsums differ, by up to {m.logsum:.2g}")
+    if m.logsums_alone:
+        out.append(f"{m.logsums_alone:,} logsums on one side alone")
     for table, rows in m.rows_alone.items():
         theirs = rows["activitysim"].count()
         out.append(f"{theirs:,} {table} in ActivitySim alone, {rows.height - theirs:,} here alone")
+    if m.replaced:
+        out.append(f"{m.replaced:,} more not compared, as a later part of the step replaces them")
+    if m.apart:
+        out.append("what else it wrote is not compared, as it follows from these choices")
     return out
 
 
@@ -171,7 +180,7 @@ def _differ(models: list[ModelFound]) -> list[str]:
 
 def _how_many(m: ModelFound) -> str:
     said = [f"{m.faults:,} of {m.choices:,}"] if m.faults else []
-    said += ["its logsums"] if m.logsums_differ else []
+    said += ["its logsums"] if m.logsums_differ or m.logsums_alone else []
     return ", ".join([*said, *(f"rows of {table}" for table in m.rows_alone)])
 
 

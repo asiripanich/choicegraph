@@ -361,6 +361,26 @@ def test_a_choice_in_a_column_of_another_name_is_told_and_not_passed_over(tmp_pa
     assert names == ["auto_ownership_simulate"] and "households.vehicles" in why and found.unexplained
 
 
+# ---------------------------------------------------------------- the choosers
+def test_choosers_of_one_side_alone_are_counted(tmp_path, capsys):
+    """The project's filter drops the households of four; ActivitySim's dropped those of one, whose cars are empty."""
+    run = write_run(tmp_path / "run")
+    cars = pl.read_parquet(run / "pipeline.parquetpipeline/households/auto_ownership_simulate.parquet")
+    cars = cars.with_columns(pl.when(pl.col("size") > 1).then("cars"))
+    write_run(tmp_path / "run", steps={"auto_ownership_simulate": {"households": cars}, "free_parking": {}})
+    project = _change(
+        make(tmp_path / "p"),
+        (TRAVEL + "models/auto_ownership.yaml", "unit: households", "unit: households\nfilter: chooser.size < 4"),
+    )
+    assert main(["compare", "activitysim", str(run), str(project), "-o", str(tmp_path / "out")]) == 1
+    said = capsys.readouterr().out
+    assert f"\nauto_ownership_simulate      {N}      60  " in said
+    assert "30 of these had a choice in ActivitySim and none here" in said
+    assert "30 of these had a choice here and none in ActivitySim" in said
+    rows = pl.read_csv(tmp_path / "out/differences.csv")
+    assert rows["choicegraph"].null_count() == rows["activitysim"].null_count() == 30
+
+
 # ---------------------------------------------------------------- the words
 def test_a_column_that_differs_after_two_steps_is_counted_once():
     differ = pl.DataFrame({"person_id": [1], "activitysim": [1], "choicegraph": [2], "known_fault": [None]})

@@ -7,7 +7,7 @@ row. `Theirs.of` reads ActivitySim's tables after a step as the choice log of th
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import numpy as np
@@ -81,6 +81,50 @@ class Theirs:
         unknown = np.full(len(result.keys), np.nan)
         return Choices(result.keys, result.options, their, result.prob, unknown, unknown, unknown, unknown > 0)
 
+    def said(
+        self, step: ModelStep, model: Any, fills: Mapping[str, Any], after: int, made: bool = False
+    ) -> pl.DataFrame | None:
+        """(key, said): the choice of each chooser that had one to make in ActivitySim, in words; None where its tables do
+        not say. The others hold an empty value there, or the one that `fills` has for the column. made: only the
+        choices that ActivitySim's step after this place made."""
+        name = model.choosers
+        theirs, before = self.tables.theirs(name, after), self.tables.theirs(name, after - 1)
+        sequence, link = getattr(model, "sequence", None), step.options.get("link")
+        if theirs is None:
+            return None
+        if sequence is not None and set(sequence.keep) & set(theirs.columns):
+            columns = [c for c in sequence.keep if c in theirs.columns]
+        elif link is not None:
+            decl = self.project.declarations.link(name, link)
+            columns = [c for c in [None if decl is None else column_of(decl, theirs.columns)] if c is not None]
+        else:
+            columns = [step.as_column[0]] if step.as_column and step.as_column[0] in theirs.columns else []
+        if not columns:
+            return None
+        key = theirs.columns[0]
+        has = pl.Series([False] * theirs.height)
+        for c in columns:
+            has |= ~empty(theirs[c], fills.get(c, fills.get(str(link))))
+        if made and before is not None and set(columns) <= set(before.columns):
+            same = theirs.select(key, *columns).join(
+                before.select(key, *(pl.col(c).cast(theirs[c].dtype, strict=False) for c in columns)),
+                on=[key, *columns],
+                how="semi",
+                nulls_equal=True,
+            )
+            has &= ~theirs[key].is_in(same[key].implode())
+        raw = theirs.select(
+            pl.col(key).cast(pl.Int64).alias("key"),
+            pl.concat_str([whole(theirs[c]).cast(pl.String) for c in columns], separator="_", ignore_nulls=True),
+        )
+        raw.columns = ["key", "raw"]
+        out, chosen = raw.filter(has), self.of(step, model, after)
+        if chosen is None:
+            return out.rename({"raw": "said"})
+        words = pl.Series(self.labels(model)(chosen["option"].to_numpy()), dtype=pl.String)
+        named = chosen.select("key", words.alias("said")).unique("key")
+        return out.join(named, on="key", how="left", maintain_order="left").select("key", pl.coalesce("said", "raw"))
+
     def labels(self, model: Any) -> Callable[[np.ndarray], list[str | None]]:
         """Options in the words of the tables: a name, a zone's number, a tour's hours."""
         sequence = getattr(model, "sequence", None)
@@ -102,6 +146,20 @@ class Theirs:
             return model.alternatives_table, model.alternatives_from
         entity = model.alternatives_entity
         return self.project.view(entity), self.project.declarations.entities[entity].key
+
+
+def empty(values: pl.Series, fill: Any = None) -> pl.Series:
+    """Where a column of ActivitySim's holds what it writes for none: nothing, -1, False, an empty text, or `fill`."""
+    if values.dtype.is_float():
+        values = values.fill_nan(None)
+    none = values.is_null()
+    if values.dtype == pl.Boolean:
+        return none | ~values.fill_null(False)
+    if values.dtype.is_numeric():
+        none |= values.fill_null(-1) == -1
+        return none if fill is None else none | (values.fill_null(-1) == fill)
+    text = values.cast(pl.String).fill_null("")
+    return none | text.is_in(["", "-1", "nan", "None"] if fill is None else ["", "-1", "nan", "None", str(fill)])
 
 
 def names_of(model: Any) -> list[str]:

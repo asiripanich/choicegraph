@@ -32,8 +32,11 @@ class ModelFound:
     differ: pl.DataFrame = field(default_factory=lambda: pl.DataFrame(schema=CHOICE_SCHEMA))
     logsum: float | None = None  # the largest difference from the logsums ActivitySim wrote
     logsums_differ: int = 0
+    logsums_alone: int = 0  # that one side alone has
     rows_alone: dict[str, pl.DataFrame] = field(default_factory=dict)  # table -> the rows that one side alone made
     columns: int = 0  # compared after it
+    replaced: int = 0  # choices that a later part of the step replaces, so that ActivitySim's tables do not say them
+    apart: bool = False  # what else it wrote was not compared, as it follows from choices that differ
     limit: str = ""  # it had choosers, and why this command cannot compare their choices
     untold: str = ""  # it had choosers, and what in the project keeps their choices from being compared
     gain: float = 0.0  # how well ActivitySim's random numbers explain its choices
@@ -48,13 +51,13 @@ class ModelFound:
 
     @property
     def differs(self) -> bool:
-        return bool(self.faults or self.logsums_differ or self.rows_alone)
+        return bool(self.faults or self.logsums_differ or self.logsums_alone or self.rows_alone)
 
     @property
     def unexplained(self) -> bool:
         """Whether it differs in what no known fault of ActivitySim's explains."""
         ours = self.differ.filter(~pl.col("rounding") & pl.col("known_fault").is_null())
-        return bool(ours.height or self.logsums_differ or self.rows_alone)
+        return bool(ours.height or self.logsums_differ or self.logsums_alone or self.rows_alone)
 
 
 @dataclass
