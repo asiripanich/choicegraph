@@ -77,7 +77,9 @@ one logsum was 0.007 off.
 - ActivitySim's own faults, which the starters and an import do not repeat: a tour that school escorting moved still takes
   up its old hours in the models that read a person's free hours, and a count of tours times an hour is worked out in 8
   bits, where 8 times 16 is -128 (`non_mandatory_tour_scheduling`, for a person with six or more escort tours, or with
-  three or more tours where the day has 48 periods: 2 of 1,409 tours on MWCOG's example).
+  three or more tours where the day has 48 periods: 2 of 1,409 tours on MWCOG's example). For the same reason
+  a row such as `(df.duration ** 2) / 100` in a tour scheduling spec is wrong there from 12 hours on, as 144 is
+  more than 8 bits hold.
 - Transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the
   project gives.
 - The starter MTC project uses prototype_mtc's specs, so mode choice costs a mile

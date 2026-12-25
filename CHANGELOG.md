@@ -113,8 +113,9 @@ Import a folder again to get the changes below: a project that an earlier versio
 - A row whose call holds a keyword or an argument that the import does not read is left out with that reason. The import dropped it
   before, and the row ran with another meaning: `.str.contains('van', case=False)`, `.sum(min_count=1)`.
 - Rows that came out different from pandas now give its values: `.fillna(9)` of a household's count of tours, `pd.cut` of a value outside
-  its bins, a comparison with a blank, flags made numbers and added up, and a person's row that counts the tours of the household. `&`,
-  `|` and `~` on numbers are left out with a reason.
+  its bins, a comparison with a blank, flags made numbers and added up, a person's row that counts the tours of the household, a whole
+  number divided by 0 (`df.cars // df.workers`), and `&` beside a comparison without brackets in a mode choice's preprocessor. `&`, `|`
+  and `~` on numbers are left out with a reason.
 - A row or a file that the import cannot read no longer stops it: the report says why, and lint fails for it. Such are a row of the
   made-up households that reads land use, a file that a YAML names and no configs folder has, and a table without its columns.
 - `inherit_settings` works in every YAML of the configs, as in ActivitySim. It worked in `settings.yaml` alone, and the rest of another
@@ -128,11 +129,36 @@ Import a folder again to get the changes below: a project that an earlier versio
   took the examples' values before, without a word. This holds for the older names of settings (`hours:`, `SPECIFICATION`,
   `DESTINATION_SPEC`), a list of preprocessors, a `nontour_preprocessor` of its own, the columns that pick a row of a shares file, the
   segments of a location model, a spec sheet with its columns in another order, and cells such as `NA` and `-coef_x`.
+- The report names every setting in the YAML of a model, and in `network_los.yaml`, that the import did not read, except for those that
+  it knows to change no choice and those with the value that the project has anyway. It had a list of the settings to name before, and
+  a setting that was not in the list was left out without a word (`ORIG_ZONE_ID`, `LOGSUM_PREPROCESSOR`, a nested key). `column_map`
+  of `annotate_tables`, which gives columns other names, now fails lint, and `SEGMENTS` that leave out some of the size terms are in the
+  notes. `NESTS` without `LOGIT_TYPE: NL`, and the other way round, are refused for that model, as ActivitySim stops at them.
+- The sample of a destination model has a spec and a coefficients file of its own (`school_location_sample.csv`). A coefficient that both
+  of ActivitySim's sheets name with different values had the value of the final choice in the sample.
+- In CDAP, an interaction's coefficient that has the name of a coefficient of another term keeps its own value.
+- `FORCE_ESCORTEE_CHAUFFEUR_MODE_MATCH` is read from `tour_mode_choice.yaml` and `trip_mode_choice.yaml`, where ActivitySim has it. The
+  import looked for it in `school_escorting.yaml`, so `False` did nothing.
 - Tours are made and numbered in the order of the columns of the alternatives file. A type of tour that the step does not make is in
   the report, and lint fails for it.
-- An annotate row reads and gives each column as it is when the row runs. A column that a later model writes has its earlier value
-  under another name. A count of all of a person's tours while later models make more, and a column that a later file gives again, are
-  left out with a reason.
+- An annotate row reads each column as ActivitySim does. `persons.age` and `df.age` are the column from before the file, also after a row
+  of the file gave `age` again; a plain `age` is what the file gave. `'x' in persons.columns` is false for a column that a later model
+  makes, and `'start' in df.columns` depends on whether the chooser is a tour or a person. Where the settings do not say which columns a
+  table has, the row is left out with a reason. A column that a later model writes has its earlier value under another name. A count of
+  all of a person's tours while later models make more is left out with a reason, and so is a column that a later file gives again when a
+  model reads it before that file.
+- A random draw in a mode choice (`rng.lognormal_for_df`) is its mean only where every deviation is 0. With another deviation the row is
+  left out with a reason; the import took the mean, without a word.
+- The notes of the report name the rows that convert but may not do what they seem to: the number of a zone in a row
+  (`home_zone_id < 10`) when ActivitySim numbers the zones itself (`recode_pipeline_columns: True`), numbers of 8 bits that overflow in
+  ActivitySim, and a row with a coefficient and an empty Expression, which ActivitySim leaves out too (the telecommute rows in six of
+  MWCOG's `stop_frequency` files). Such notes were lost for a sample, a shares file, CDAP and the accessibilities.
+- `df.tour_type.shift(-1)` in a tour scheduling spec is the tour's own type, as in ActivitySim, whose table there has a row for each start
+  and end of a tour (SEMCOG). The import read it as the type of the person's next tour, which it is in a preprocessor only (MWCOG).
+  Anywhere else it is refused, as are `max(df.x)`, one number for the whole table, and `df.index`.
+- A row that was not converted is reported under the file that it is in. For a model with a spec for each purpose it was reported under the
+  first of these files.
+- `.isin([])` is false, as in pandas; the row converted before and stopped the run.
 - Settings of `settings.yaml` that a project does another way (`hh_ids`, `disable_destination_sampling`) are in the report, and so is a
   trip matrix whose name the file uses twice.
 
@@ -186,6 +212,8 @@ Import a folder again to get the changes below: a project that an earlier versio
   once); skims and trip matrices made in the shared phase count in the same pass; a scenario's loop starts from the base run's
   road times. The choices are now those of the run in one piece.
 - `activitysim.allocation` logs each tour's logsum over the vehicles; it logged 0.
+- A column that Polars works out (`derived:`, `where:`, a summary) is a missing number where it is 0 / 0, `x % 0` or the log or root of a
+  negative number. It was NaN, which Polars takes to be more than any number, so `a / b > 1` held for it.
 - A column declared with `draw:` holds its draws on rows a step makes (tours, trips, vehicles); it was empty.
 - The od kind no longer stops at a tour that can go nowhere from one origin: the tour chooses a pair with another origin.
 - The later tries of `trip_purpose_and_destination` read derived columns worked out from where the trips start in that try.

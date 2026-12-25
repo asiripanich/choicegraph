@@ -43,7 +43,9 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
      `recode_columns` is not applied, so zone ids stay as in the file), and settings it does not read
      (`the import does not read ...`). Go through the second kind one by one: each is a rule of the ActivitySim model
      that the project does not have yet. `use_shadow_pricing: True` is one: add a `shadow_pricing:` block to the specs of the
-     location models.
+     location models. A third kind names a row that converts but may not do what it seems to: it holds the number of a zone
+     (`home_zone_id < 10`) where ActivitySim numbers the zones itself, or a number that overflows in ActivitySim. Tell the
+     user of these, as ActivitySim's result is probably not what the author of the row meant.
    - *Unavailable (-999)*: rows that became `availability:` rules. Information, not work, unless a
      -999 was a calibrated value (then put the term back as a coefficient).
    - *Constants*: names made into `c.name` in `constants.yaml`.

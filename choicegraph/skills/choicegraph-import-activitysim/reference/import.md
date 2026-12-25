@@ -75,8 +75,13 @@ files, so it never writes over an edit. Put the folder under Git before you edit
 | Rows not converted | each row the import could not convert, with the reason, and a nest coefficient at the top that is not 1 (only when there are some) | yes |
 | What a run writes | the tables and matrices a run writes, and what was left out and why | check it |
 | Constants | the names made into `c.name`, renamed, or left as plain values | no |
-| Notes | settings the import changed or does not read, such as `households_sample_size` (use `--sample N`), `FAILFIX: drop_and_cleanup` and `use_shadow_pricing: True` | read it before the first run |
+| Notes | settings the import changed or does not read, such as `households_sample_size` (use `--sample N`), `FAILFIX: drop_and_cleanup` and `use_shadow_pricing: True`, and rows that convert but may not do what they seem to | read it before the first run |
 | Unavailable (-999) made availability | -999 terms that became `availability:` rules | only if a -999 was a calibrated value |
+
+A setting in the YAML of a model, or in `network_los.yaml`, that the import did not ask for is in the notes: `the import
+does not read ...`. It passes over in silence only the settings that change no choice, as far as it knows them: the
+names of tables and columns, how ActivitySim runs the model (chunks, sharrow, caches), and a value that is what the
+project does anyway.
 
 ## 3. Finish what is left
 
@@ -104,6 +109,34 @@ Some of ActivitySim's ways to write a row need care:
 - **Blanks** are made and filled where pandas does it: `fillna(0)`, a `map` with no value for a key, `pd.cut`
   outside its bins, a person whose household has no row in a `groupby`. A comparison with a blank is false, as
   in pandas.
+- **A division of whole numbers by 0** (`df.cars // df.workers`, `%`) is infinite or a blank in a row that starts with
+  `@` or makes a column, and 0 in the other rows of a spec, as in ActivitySim. A utility that comes out infinite or
+  blank stops the run, here too.
+- **`persons.age` and `age`** are two things in a file that makes columns: `persons.age` (or `df.age`) is the
+  column from before the file, also after a row of the file gave `age` again, and a plain `age` is what the file gave.
+  The project keeps the earlier one under another name (`age_input`, `own_age`) where a row reads it.
+- **`'x' in persons.columns`** is settled when you import, by the columns that ActivitySim's table has at that point of
+  the run. So it is false for a column that a later model makes, and in a tour mode choice it depends on who asks: a tour
+  has a `tour_type` and hours, a person who weighs up a workplace has not. When the settings do not list a table's columns
+  (`keep_columns`), the import cannot tell and leaves the row out.
+- **A random draw in a mode choice** (`rng.lognormal_for_df`, the wait for a taxi) is its mean where all the deviations
+  are 0, as in ActivitySim's examples. With another deviation the row is left out: a mode choice here draws no waits. In
+  an annotate file a draw becomes a column that the project draws, such as the value of time.
+- **The number of a zone in a row** (`home_zone_id < 10`, `.isin([1, 2])`, `% 2`) is another zone's in ActivitySim when the
+  settings have `recode_pipeline_columns: True`: it then numbers the zones itself, from 0. The project reads your own
+  numbers, and the notes name each such row.
+- **Numbers that outgrow their type.** ActivitySim keeps the hours of a tour in 8 bits, which hold -128 to 127, so
+  `(df.duration ** 2) / 100` in a tour scheduling spec is wrong there from 12 hours on. The project works out the right
+  number, so the two choose differently. The notes name a row that asks for 8 bits itself (`.astype(np.int8) * 5`).
+- **Numbers with fewer digits.** ActivitySim keeps the logarithm of a column of small whole numbers, such as ARC's
+  `np.log1p(time_window_overlap_adult)`, in 16 bits: 2.83398 for the logarithm of 17, which is 2.83321. It adds skims in 32
+  bits. choicegraph works with 64, so a choice can differ now and then, where the random number is within a thousandth of the
+  edge, or where a sum of skims comes out exactly at a limit of the row (a detour of 2.00 miles, and `< 2`).
+- **`df.tour_type.shift(-1)`** is the next row of ActivitySim's table, whoever's it is. In the preprocessor of
+  the mandatory tours that is the person's next tour, when the person has one, and the project reads it so. In a tour scheduling
+  spec the table has a row for each start and end of a tour, so the next row is the same tour's: the row reads the
+  tour's own type there, in ActivitySim and in the project, which is probably not what its author meant. The notes name both.
+- **A row with an empty Expression** is left out, as in ActivitySim, and the notes name it if it has a coefficient.
 - **`&`, `|` and `~` on numbers**, which pandas takes bit by bit, are refused and reported. Between flags they
   are `and`, `or` and `not`.
 - **A column of your data** can be numbers or flags, and the configs do not say which. The import takes it for
@@ -117,8 +150,9 @@ Some of ActivitySim's ways to write a row need care:
   report's reason names it.
 - **A count of all of a person's tours** in an annotate file is left out while a later model makes more tours,
   because the project's column would count those too. Test `tour_category` or `tour_type` in the row.
-- **A column that a later annotate file gives again** is left out there, because the models that run before
-  that file would read its value too. Give it another name in that file and in the specs after it.
+- **A column that a later annotate file gives again** is left out there when a model that runs before that file, or a
+  column of another table, reads it: the project has one column of a name, and they would read the later value. Give it
+  another name in that file and in the specs after it.
 - **A type of tour that ActivitySim's examples do not have**, in the alternatives file of a tour frequency model,
   is reported and not made: the step that makes the tours knows the examples' types only.
 
@@ -317,6 +351,9 @@ utilities:
 A row whose cells all name one coefficient, in every alternative, reads it without `[alt]` and fills `value`.
 Otherwise the cells fill the alternatives' columns. A coefficient that the sheet repeats across alternatives or
 rows is then copied into each cell, so changing it, or estimating it, treats the copies as separate.
+
+A model that first draws a sample of zones has a second spec and CSV for that, `<model>_sample`, so a coefficient that both
+of ActivitySim's sheets name can have another value in each.
 
 For one spec on its own, `benchmarks/activitysim/scripts/asim_spec.py` does the same conversion.
 
