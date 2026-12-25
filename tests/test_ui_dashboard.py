@@ -244,6 +244,7 @@ def test_bins_have_a_unit_only_where_something_says_it():
     words = Words(data={"od.DIST": "Miles to the zone"}, columns={"trips.far": "how far it goes"})
     assert _bins(words, "od.DIST", "") == {"of": "DIST", "unit": "miles"}
     assert _bins(words, "od.DIST", "km") == {"of": "DIST", "unit": "km"}  # the project's own word comes first
+    assert _bins(Words(data={"od.DIST": "Kilometres to the zone"}), "od.DIST", "")["unit"] == "kilometres"
     assert _bins(words, "trips.far", "") == {"of": "far", "unit": ""} == _bins(Words(), "trips.far", "")
 
 

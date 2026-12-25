@@ -1,7 +1,7 @@
 # Plain words for the names in ActivitySim's models, for the browser app (`choicegraph ui`, ui/words.py). A name that is
 # not here shows as it is written, so nothing in a run depends on this file. In a project, a comment at the end of a
-# term's line names the term and wins over `terms:`. Codes that differ by region (school_segment) are in a words.yaml
-# in the starter's own packages/activitysim.
+# term's line names the term and wins over `terms:`. What differs by region is in a words.yaml in the starter's own
+# packages/activitysim: codes (school_segment) and the unit of distance, which no text here names.
 
 # One sentence for each step.
 steps:
@@ -254,13 +254,13 @@ only:
 
 # Terms, by their (first) coefficient, or by <model>.<coefficient> for one model.
 terms:
-  dist_0_1: Distance, first mile
-  dist_1_2: Distance, mile 1 to 2
-  dist_2_5: Distance, miles 2 to 5
-  dist_5_15: Distance, miles 5 to 15
-  dist_15_up: Distance beyond 15 miles
-  dist_0_5_high: Higher income, first 5 miles
-  dist_5_up_high: Higher income, beyond 5 miles
+  dist_0_1: Distance, 0 to 1
+  dist_1_2: Distance, 1 to 2
+  dist_2_5: Distance, 2 to 5
+  dist_5_15: Distance, 5 to 15
+  dist_15_up: Distance beyond 15
+  dist_0_5_high: Higher income, distance 0 to 5
+  dist_5_up_high: Higher income, distance beyond 5
   mode_logsum: Ease of getting there, over all modes
   coef_drivers_2: 2 drivers
   coef_drivers_3: 3 drivers
@@ -452,7 +452,7 @@ who:
 
 # Data and names in expressions.
 data:
-  od.DIST: Miles to the zone
+  od.DIST: Distance to the zone
   chooser.income_segment: 'Income group: 1 low to 4 very high'
   logsum.tour_mode_choice: How easy the zone is to reach, over all modes
   dest.RETEMPN: Retail jobs in the zone
@@ -509,10 +509,10 @@ columns:
   persons.time_home_to_school: car time from home to school
   tours.num_escortees: how many children ride along
   tours.tour_mode: the main mode
-  trips.auto_distance: miles by car, 0 for other modes
+  trips.auto_distance: distance by car, 0 for other modes
   trips.depart_period: EA, AM, MD, PM or EV, from the hour it leaves
   trips.destination: the zone it goes to
-  trips.nonmotorized_distance: miles on foot or by bike, 0 for other modes
+  trips.nonmotorized_distance: distance on foot or by bike, 0 for other modes
   trips.number_of_participants: people on the tour
   trips.origin: the zone it leaves from
   trips.school_escort: true on a trip made only to escort
@@ -526,8 +526,8 @@ tables:
   trips_count: Trips
   person_tours: Person tours
   person_trips: Person trips
-  total_vmt: Vehicle miles
-  vmt_per_capita: Vehicle miles per person
+  total_vmt: Distance driven
+  vmt_per_capita: Distance driven per person
   tours_per_household_count: Tours per household
   trips_per_household_count: Trips per household
   trips_by_mode_count: Trips by mode.
@@ -538,15 +538,15 @@ tables:
   work_tours_tod_count: Work tours by the hour they leave home.
   school_tours_tod_count: School tours by the hour they leave home.
   non_mandatory_tours_tod_count: Other tours by the hour they leave home.
-  non_motorized_trip_distance_bins: Trips on foot or by bike, by their miles.
-  vmt_by_home_zone: Vehicle miles by the zone people live in.
-  vmt_by_work_zone: Vehicle miles by the zone people work in.
+  non_motorized_trip_distance_bins: Trips on foot or by bike, by their distance.
+  vmt_by_home_zone: Distance driven by the zone people live in.
+  vmt_by_work_zone: Distance driven by the zone people work in.
   persons_by_home_zone: People by the zone they live in.
   persons_by_work_zone: People by the zone they work in.
   low_income_persons_by_home_zone: People of low-income households by the zone they live in.
-  vmt_per_capita_by_home_taz: Vehicle miles per person by the zone people live in.
-  vmt_per_capita_by_work_taz: Vehicle miles per person by the zone people work in.
-  vmt_per_capita_by_home_taz_quintiles: Which fifth each home zone is in, by vehicle miles per person.
+  vmt_per_capita_by_home_taz: Distance driven per person by the zone people live in.
+  vmt_per_capita_by_work_taz: Distance driven per person by the zone people work in.
+  vmt_per_capita_by_home_taz_quintiles: Which fifth each home zone is in, by distance driven per person.
   taz_population_density_quintiles: Which fifth each zone is in, by residents per acre.
   low_income_share_by_taz_deciles: Which tenth each zone is in, by its share of low-income people.
 
@@ -580,8 +580,8 @@ settings:
     chunk_mb: Memory for one batch of households, in MB. Empty uses the standard size.
   trip_distances:
     heads: [Skim, Multiply by]
-    auto_distance: Miles by car, 0 for other modes.
-    nonmotorized_distance: Miles on foot or by bike, 0 for other modes.
+    auto_distance: Distance by car, 0 for other modes.
+    nonmotorized_distance: Distance on foot or by bike, 0 for other modes.
 
 # The keys of a table of probabilities: what each is, and other columns its value could come from.
 match:
