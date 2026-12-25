@@ -11,7 +11,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.data import DataContext, PeriodGroups, factorise
+from choicegraph.data import DataContext, PeriodGroups, factorise, key_texts
 from choicegraph.engine import compile_model
 from choicegraph.errors import DataError
 from choicegraph.evaluator import Evaluator
@@ -321,6 +321,23 @@ def test_a_whole_number_has_the_same_label_as_a_float():
     assert labels.tolist() == ["-1", "0", "2", "2.5", "10", "nan"]
     assert codes.tolist() == [4, 2, 5, 0, 1, 1, 3, 5]
     assert factorise(np.array([0.1, 3.0], dtype=np.float32))[0].tolist() == ["0.1", "3"]
+
+
+@pytest.mark.parametrize(
+    ("column", "texts"),
+    [
+        (pl.Series([1, 2, None]), ["1", "2", None]),
+        (pl.Series([1.0, 2.5, None]), ["1", "2.5", None]),
+        (pl.Series(["1.0", "None", None]), ["1", "None", None]),
+        (pl.Series(["b", "a", None], dtype=pl.Enum(["b", "a"])), ["b", "a", None]),
+        (pl.Series([True, None, False]), ["True", None, "False"]),
+        (pl.Series([], dtype=pl.Float64), []),
+    ],
+    ids=["whole numbers", "floats", "text", "enum", "true or false", "empty"],
+)
+def test_key_texts_of_a_column(column, texts):
+    got = key_texts(column)
+    assert got.to_list() == texts and got.dtype == pl.String
 
 
 def test_a_segment_has_one_label_whether_or_not_a_chooser_beside_it_has_none():

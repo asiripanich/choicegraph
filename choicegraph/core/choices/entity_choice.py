@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
-from ...data import DataContext
+from ...data import DataContext, key_text, key_texts
 from ...engine import BoundModel, CompiledModel, probabilities_and_logsums
 from ...errors import DataError, SpecError
 from ...no_alternative import closed_by_prices
@@ -223,7 +223,7 @@ def _with_measures(name: str, measures, table: pl.DataFrame, entity: str, world)
         for k, v in m.by:
             if k not in values.columns:
                 raise DataError(f"{name}: {m.measure} has no index {k!r}")
-            values = values.filter(pl.col(k).cast(pl.String) == v)
+            values = values.filter(key_texts(values[k]) == key_text(v))
         if not values.height:
             raise DataError(f"{name}: {m} has no values")
         if m.at not in table.columns:

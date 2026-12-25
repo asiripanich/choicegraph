@@ -176,6 +176,13 @@ def factorise(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return labels.astype(str), codes.ravel()
 
 
+def key_texts(column: pl.Series) -> pl.Series:
+    """The values of a column as `key_text` writes them; an empty cell stays empty."""
+    labels, codes = factorise(column.to_numpy())
+    text = pl.Series([key_text(label) for label in labels.tolist()], dtype=pl.String)
+    return text.gather(pl.Series(codes).set(column.is_null(), None))
+
+
 class PeriodGroups:
     """Time periods factorised once (tuned): labels plus an integer code per row."""
 

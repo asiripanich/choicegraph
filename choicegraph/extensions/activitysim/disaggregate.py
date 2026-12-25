@@ -49,7 +49,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import Declarations, SpecError, StepContext
+from choicegraph.extend import Declarations, SpecError, StepContext, key_text, key_texts
 from choicegraph.extensions.activitysim import settings
 
 KEYS = ("templates", "origins", "destinations", "columns", "merge_on", "nearest")  # its with:
@@ -109,7 +109,7 @@ def accessibility(ctx: StepContext) -> None:
                     raise SpecError(
                         f"{where}: columns: {column}: neither {chooser} nor {hh_entity} has a column {col!r}"
                     )
-                rows = rows.filter(pl.col(col).cast(pl.String) == str(value))
+                rows = rows.filter(key_texts(rows[col]) == key_text(value))
                 ls = ls.filter(pl.col(key).is_in(rows[decl.entities[table].key].implode()))
         per_household.append(ls.group_by(HOUSEHOLD).agg(pl.col("logsum").mean().alias(column)))
 

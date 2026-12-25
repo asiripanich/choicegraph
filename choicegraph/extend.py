@@ -18,7 +18,7 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
   `as_coef_table`, `logsumexp`, `softmax`, `apply_numpy`, `row_chunks`, `WORKING_COPIES`, `KEY_ROWS`, `SAMPLE_KEY`, `widen`.
 - Read a spec format of its own (`SPEC_TYPES`): `ExtensionModel`, `ChoiceModel`, `load_spec`, `named_file` (a file the spec
   names, from the package's folders), `read_spec_yaml` (a model's file without the step's settings), `read_yaml`, and the schema pieces `obj`, `described`, `STR`, `INT`, `BOOL`.
-- Find rows by key: `positions`.
+- Find rows by key: `positions`, and `key_text` and `key_texts` (a value and a column as the text that codes are compared by).
 - Meet a target or a capacity: `ShadowPrices`, `ShadowTargets`, `Solve`, and the module `expected`.
 - Write files: the module `outputs`, and `write_omx`.
 """
@@ -37,7 +37,7 @@ from .core.steps.step_context import StepContext
 from .core.tables.matrices import OdMatrices
 from .core.world.layout import Layout
 from .core.world.store import KEY_ROWS
-from .data import DataContext, positions
+from .data import DataContext, key_text, key_texts, positions
 from .engine import (
     SAMPLE_KEY,
     CompiledModel,
@@ -94,6 +94,8 @@ __all__ = [
     "described",
     "expected",
     "extension_model",
+    "key_text",
+    "key_texts",
     "load_spec",
     "read_spec_yaml",
     "read_yaml",
