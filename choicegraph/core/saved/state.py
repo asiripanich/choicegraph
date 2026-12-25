@@ -90,9 +90,8 @@ class Held:
             again = [c for c in have.columns if c in df.columns and c != key]
             if again:
                 others = have.select(key, *again).join(df, on=key, how="anti")
-                if others.height:  # as text: two models' labels have no type in common, and are narrowed below
-                    parts = (part.with_columns(pl.selectors.enum().cast(pl.String)) for part in (df, others))
-                    df = pl.concat(parts, how="diagonal_relaxed")
+                if others.height:
+                    df = _stacked(entity, df, others)
             df = have.drop(again).join(df, on=key, how="full", coalesce=True)
         self._frames[entity] = narrow_frame(df, {key})
 
@@ -119,7 +118,13 @@ class Held:
             if use:
                 df = df.drop(use, strict=False).join(have.select(key, *use), on=key, how="left", maintain_order="left")
         for column, (_, label) in self._chosen.get(entity, {}).items():
-            if label is not None and column in df.columns:
+            if label is None or column not in df.columns:
+                continue
+            if _sort_of(df.schema[column]) in (
+                "true/false",
+                "numbers",
+                "nulls",
+            ):  # a later step may have put text there
                 df = df.with_columns(pl.col(column).fill_null(False))
         return df
 
@@ -207,6 +212,31 @@ class Held:
             if choosers in keep:
                 df = df.filter(pl.col("key").is_in(pl.Series(keep[choosers]).implode()))
             self.chains[choosers, previous_by, alternatives] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
+
+
+def _stacked(entity: str, df: pl.DataFrame, others: pl.DataFrame) -> pl.DataFrame:
+    """The new rows df of some columns with the rows `others`, which hold the key and columns of df already. Labels are
+    stacked as text, as two models' labels have no type in common. Numbers and true/false make numbers; no other two
+    sorts of values make one column."""
+    for c in others.columns[1:]:
+        held, new = _sort_of(others.schema[c]), _sort_of(df.schema[c])
+        if others[c].null_count() == others.height:  # no value there, so its type says nothing
+            others = others.with_columns(pl.lit(None, df.schema[c]).alias(c))
+        elif df[c].null_count() == df.height:
+            df = df.with_columns(pl.lit(None, others.schema[c]).alias(c))
+        elif held != new and {held, new} != {"numbers", "true/false"}:
+            raise DataError(f"{entity}.{c} holds {held} and these rows are {new}; give one of them another name")
+    parts = (part.with_columns(pl.selectors.enum().cast(pl.String)) for part in (df, others))
+    return pl.concat(parts, how="diagonal_relaxed")
+
+
+def _sort_of(dtype: pl.DataType) -> str:
+    """The sort of values that a column of this type holds, in a message's words."""
+    if dtype.is_numeric():
+        return "numbers"
+    base = dtype.base_type()
+    names = {pl.String: "text", pl.Enum: "text", pl.Categorical: "text", pl.Boolean: "true/false"}
+    return names.get(base) or f"{base.__name__.lower()}s"  # lists, dates
 
 
 def write(project: Project, folder: Path, part: bool) -> dict:
