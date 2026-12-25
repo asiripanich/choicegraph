@@ -9,7 +9,6 @@ Either way the folder also gets `inputs/` (with a note on which files go there),
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import tempfile
@@ -19,7 +18,7 @@ import yaml
 
 from ..errors import SpecError
 from .packages import extensions
-from .saved.runs import CONFIG, write_config
+from .saved.runs import CONFIG, relative_to, write_config
 from .settings import extends
 from .world.catalog import parse_catalog
 
@@ -92,7 +91,7 @@ def make(name: str | Path, source: str = "mtc", copy_it: bool = False) -> Path:
                 "The model specs and coefficients are in `packages/`: edit them there."
             )
         else:
-            ref = ref or Path(os.path.relpath(start, folder.resolve())).as_posix()
+            ref = ref or relative_to(start, folder)
             (folder / "project.yaml").write_text(
                 "# Everything this file does not say comes from the project it extends. `choicegraph config` shows it all.\n"
                 + yaml.safe_dump({"extends": ref}, sort_keys=False),

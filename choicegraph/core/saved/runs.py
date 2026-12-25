@@ -202,8 +202,9 @@ def project_of(folder: str | Path, meta: dict | None = None) -> Path:
 
 def relative_to(path: str | Path, folder: str | Path) -> str:
     """`path` as it is written in a run folder: relative to the folder when it lies under the folder's
-    run (the caller decides that), else absolute."""
-    return Path(os.path.relpath(Path(path).resolve(), Path(folder).resolve())).as_posix()
+    run (the caller decides that), else absolute. On another drive of Windows it is absolute."""
+    path, folder = Path(path).resolve(), Path(folder).resolve()
+    return Path(os.path.relpath(path, folder) if path.drive == folder.drive else path).as_posix()
 
 
 def absolute(path: str | Path, folder: str | Path) -> Path:

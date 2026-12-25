@@ -210,7 +210,7 @@ def shown_as(models: Models, path: Path) -> str:
             if file == path:
                 return f"packages/{pkg.name}/{rel.as_posix()}"
     try:
-        return str(path.relative_to(models.decl.config.resolve()))
+        return path.relative_to(models.decl.config.resolve()).as_posix()
     except ValueError:
         return str(path)
 

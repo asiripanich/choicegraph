@@ -223,14 +223,14 @@ def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | N
         for rel in package_files(own):
             hit = next(((label, root) for label, root in below if (root / rel).is_file()), None)
             if hit is None:
-                added.append(str(rel))
+                added.append(rel.as_posix())
                 continue
             if str(rel) == "entities.yaml":  # not replaced: its tables and columns are added to the ones below
                 united.append(f"adds columns to {hit[0]}'s tables: {_columns_added(own / rel)}")
             else:
-                replaced.setdefault(hit[0], []).append(str(rel))
+                replaced.setdefault(hit[0], []).append(rel.as_posix())
             if (own / rel).read_bytes() == (hit[1] / rel).read_bytes():
-                notes.append(f"packages/{name}/{rel} is the same as {hit[0]}'s; delete it")
+                notes.append(f"packages/{name}/{rel.as_posix()} is the same as {hit[0]}'s; delete it")
         parts = [
             f"replaces {len(files)} file{'s' if len(files) != 1 else ''} of {label}: {_shown(files)}"
             for label, files in replaced.items()

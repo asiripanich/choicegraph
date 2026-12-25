@@ -103,13 +103,12 @@ def read(chain: list[Layer], name: str) -> Scenario:
         raise SpecError(
             f"--scenario {name!r}: name a file of scenarios/ without .yaml (letters, digits, '-', '_' and '.')"
         )
-    rel = Path(FOLDER) / f"{name}.yaml"
-    path = extends.find(chain, rel)
+    where = f"{FOLDER}/{name}.yaml"
+    path = extends.find(chain, Path(where))
     if path is None:
         have = names(chain)
         others = f"; it has {', '.join(have)}" if have else "; write the file, listing only what the scenario changes"
-        raise SpecError(f"--scenario {name}: the project has no {rel}{closest(name, have, others)}")
-    where = f"{FOLDER}/{name}.yaml"
+        raise SpecError(f"--scenario {name}: the project has no {where}{closest(name, have, others)}")
     raw = read_yaml(path)
     if not isinstance(raw, dict) or not raw:
         raise SpecError(f"{where}: a scenario is a mapping of what it changes: {', '.join(KEYS[1:])}")

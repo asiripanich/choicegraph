@@ -758,7 +758,7 @@ def add_run(commands: argparse._SubParsersAction) -> None:
 
 
 def cmd_run(args) -> int:
-    if args.resume_from and os.sep not in args.resume_from:  # a run's name; a path says itself
+    if args.resume_from and Path(args.resume_from).name == args.resume_from:  # a run's name; a path says itself
         args.resume_from = runs.resolve_run(args.resume_from)
     request = RunRequest.from_args(args)
     request.check()

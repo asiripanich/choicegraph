@@ -106,6 +106,6 @@ def missing_files(entries: Mapping[str, InputDecl], skims, root: Path, options: 
 def _shown(path: Path, root: Path) -> str:
     """The path from the project folder, when it is inside."""
     try:
-        return str(path.resolve().relative_to(Path(root).resolve()))
+        return path.resolve().relative_to(Path(root).resolve()).as_posix()
     except ValueError:
         return str(path)
