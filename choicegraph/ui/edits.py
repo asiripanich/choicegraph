@@ -148,14 +148,14 @@ class Session:
         """Inside the block these changes are written; when it fails, the files and what is known of them are as
         they were."""
         known = {path: replace(held) for path, held in self.files.items()}
-        reverted = self.reverted
+        reverted, known_then = self.reverted, self.known_then
         try:
             yield
         except BaseException:
             for c in changes:
                 if c.before is None or (files.read(c.path) if c.path.exists() else None) == c.after:
                     _store(c.path, c.before)
-            self.files, self.reverted = known, reverted
+            self.files, self.reverted, self.known_then = known, reverted, known_then
             raise
 
     def _put(self, changes: list[Change]) -> None:

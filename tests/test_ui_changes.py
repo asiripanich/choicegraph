@@ -464,6 +464,21 @@ def test_a_revert_brought_back_knows_a_hand_edit_from_the_apps_as_before_it(tmp_
     assert items_of(ws) == [before] and "p.h10" in spec.read_text()
 
 
+def test_a_revert_that_is_refused_leaves_the_one_before_it_to_be_brought_back(tmp_path):
+    project = copy_city(tmp_path / "own") / "project.yaml"
+    project.write_text(project.read_text() + "steps:\n  accessibility: null\n")
+    ws = Workspace(project.parent)
+    ws.edit(ACCESS, None, "put_back_step", {})
+    ws.edit(ACCESS, None, "take_out_step", {})
+    before = set_number(ws, "b_cost", "-9")["changes"]["groups"]
+    of = {c["name"]: c["id"] for g in before for c in g["items"]}
+    ws.undo({"items": [of["b_cost"]]})
+    with pytest.raises(EditError, match="nothing was taken back"):
+        ws.undo({"items": [of["in the run"]]})  # its package.yaml has it no more
+    ws.undo({"bring_back": True})
+    assert value_of(ws, "b_cost") == "-9" and ws.changes()["groups"] == before
+
+
 def test_an_undo_answers_with_the_step_the_page_shows_as_it_now_reads(ws):
     (item,) = set_number(ws, "b_cost", "-9")["changes"]["groups"][0]["items"]
     got = ws.undo({"items": [item["id"]], "open": {"step": MODE, "file": None}})
