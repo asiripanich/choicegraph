@@ -229,13 +229,17 @@ These were decided by the project owner. Don't change them without being asked.
   `core/packages/entity_files.py`; `core/packages/decl.py` holds the declarations only and knows no step class.
 - `core/world/store.py` is the state of a run and its writes, `core/world/snapshot.py` how a table is read: derived columns, sums over related
   rows, link paths (ask `Snapshot.path_values` for all the paths you need at once). What a derived column is worked out from is
-  `depends.stored`; nothing else follows formulas for it.
+  `depends.stored`; nothing else follows formulas for it. A `Snapshot` holds the tables, links and skims it was made with: ask for a new one
+  after a write, and read nothing from `world._rows` inside `snapshot.py`.
 - A file format has one owner, which also puts the files of blocks together: the choice log's is `core/world/log.py`, the state's
   `core/saved/state.py`. `core/parallel/merge.py` calls both and knows neither.
 - Whatever a step leaves outside the tables goes in a checkpoint too: a resumed run ends with the files of one that never stopped
-  (`tests/test_resume.py` compares every file).
+  (`tests/test_resume.py` compares every file). A checkpoint, and a part of a run in blocks, always keeps its tables and choices;
+  `save: {state: ...}` is about a finished run.
 - `core/launch.py` starts one run; several at once (`--seeds`, `--scenario a,b`) are in `core/side_by_side.py`.
 - The lines of `lint --verbose` are worked out when first read: add them with `graph.make_details.append(...)`.
+- A message never follows the order of a set, which differs from one process to the next: sort the names, or keep the file's order with
+  `dict.fromkeys`.
 - To find the rows of ids use `data.RowIndex` (extensions: `extend.positions`), not another argsort and searchsorted. For sparse keys in random
   order a Polars join can be faster, so measure.
 - A step that makes rows uses `world.add_rows(name, rows, links)`; filling missing columns with null by hand loses the draws of a `draw:` column.

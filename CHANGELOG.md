@@ -17,6 +17,8 @@ except where a fix below says otherwise. The first run after the update compiles
 - A column declared with `draw:` holds its draws on rows a step makes (tours, trips, vehicles); it was empty.
 - The od kind no longer stops at a tour that can go nowhere from one origin: the tour chooses a pair with another origin.
 - The later tries of `trip_purpose_and_destination` read derived columns worked out from where the trips start in that try.
+- A derived column that reads a skim (`skim('SOV_TIME', 'AM', ...)`) has the times that a road assignment wrote for every step after it;
+  it could keep the old times until a table was written.
 - When two `sequence:` steps for one table name different columns in `keep:`, the second no longer empties those of the first.
 
 ### Fixed
@@ -31,11 +33,18 @@ except where a fix below says otherwise. The first run after the update compiles
   their count for `skip_failed_households`, the outputs already written, their rows in `steps.csv`, the summed trip matrices, and the
   start of a scenario's loop and shadow prices. `--option save.reasons` and `kernels` hold after a resume, and in every block.
 - A checkpoint keeps the skims its steps read, and one saved over another replaces it. Checkpoints are also made after a loop.
+- A scenario carried on from a checkpoint warns when the base run it started from was run again since or is gone. `checkpoint_to` a
+  folder with an earlier run's checkpoints replaces them; the folder held a mix of two runs. `--until` in a project with
+  `save: {state: false}` saves a checkpoint that `--from` can carry on from.
+- `choicegraph.load(run).save()` saves the run where it is; it deleted the run's `config/`, after which the run could not be opened.
 - `Project.save(folder)` refuses a folder with files that are no saved run, and a resumed run is not saved over the checkpoint it came from.
-- `run --scenario a,b` and `--seeds` leave every earlier run in place when the command is refused.
+- `run --scenario a,b` and `--seeds` leave every earlier run in place when the command is refused, for a wrong `--memory` too, and
+  `--no-save` in blocks no longer writes a step's files into `runs/base`.
 - A derived column may end a link path at the key of the linked table (`z: origin.zone_id`), and may read `weight` when every weight is 1.
   Both passed `lint` and then failed.
-- A Python step that kept a snapshot while it changed a table could leave old values of derived columns for the steps after it.
+- A `step.snapshot` that a Python step holds while it writes goes on giving the tables and links of before the write, and nothing it works
+  out reaches later steps; it could mix rows and derived columns of before and after.
+- `explain` shows a term by the names it is written with where one attribute is another (`cost: fare`).
 - `cg.model` on a finished run: scheduling models with `inside:` and `carry:` start from the right times, and vehicle type models
   work when vehicles were added after the step ran.
 - `lint` checks codes in the attributes of every alternative, and accepts an `activitysim.allocation` step without `prefix:`.
@@ -52,6 +61,9 @@ except where a fix below says otherwise. The first run after the update compiles
 - Derived columns that read each other in a loop are refused by `lint`, with the way round; before, they failed during the run.
 - A mistake in an extension's models.yaml is named with its file, line and key.
 - When a step fails because a column is missing, the message no longer blames a column that is there.
+- `lint` and the refusals of a run in blocks name columns, tables and packages in the same order in every run.
+- `as:` with more than one column, or none, is an error; only the first column was made. In project.yaml's `steps:` a change of the
+  column takes the old one out with null: `as: {old: null, new: label}`.
 - `as:`, `link:` and `then:` on a python step, and `choosers:` on a model step, are errors; they did nothing. So is a whole number
   written as text or as 5.0 in the settings of an ActivitySim kind.
 
@@ -75,6 +87,8 @@ except where a fix below says otherwise. The first run after the update compiles
   `Declarations`, `OdMatrices`, `ShadowTargets`, `positions` and `softmax`; `expr` and `same_targets` are gone.
 - `load_spec` is in `choicegraph.spec_files`, the parts of an expression in `choicegraph.spec_tree`, and what moves OMX files in
   `choicegraph.omx`. Modules that only choicegraph uses moved into `kernels/`, `machine/` and the folders of `core/`.
+- `finish()` and `run_until()` refuse a checkpoint opened with `choicegraph.load`; `choicegraph.resume` checks it against the project and
+  runs on.
 - `Snapshot.path_values` takes all the link paths at once and returns `{path: values}`.
 - `choicegraph.spec_files.forget()` drops the specs, compiled models and expressions that a session keeps for the files it read.
 - `log.choices(model, run=..., columns=[...])` reads only the run and the columns named.
