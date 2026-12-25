@@ -49,6 +49,12 @@ class ModelFound:
     def differs(self) -> bool:
         return bool(self.faults or self.logsums_differ or self.rows_alone)
 
+    @property
+    def unexplained(self) -> bool:
+        """Whether it differs in what no known fault of ActivitySim's explains."""
+        ours = self.differ.filter(~pl.col("rounding") & pl.col("known_fault").is_null())
+        return bool(ours.height or self.logsums_differ or self.rows_alone)
+
 
 @dataclass
 class ColumnFound:
@@ -83,6 +89,12 @@ class Comparison:
     @property
     def differs(self) -> bool:
         return bool(self.failed or self.columns or any(m.differs for m in self.models))
+
+    @property
+    def unexplained(self) -> bool:
+        """Whether anything differs that no known fault of ActivitySim's explains: something to look into."""
+        columns = any(c.differ["known_fault"].null_count() for c in self.columns)
+        return bool(self.failed or columns or any(m.unexplained for m in self.models))
 
     @property
     def other_numbers(self) -> bool:

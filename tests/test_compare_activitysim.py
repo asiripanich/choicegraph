@@ -13,6 +13,7 @@ import pytest
 
 from choicegraph.cli import main
 from choicegraph.errors import DataError
+from choicegraph.extensions.activitysim.compare.columns import _made
 from choicegraph.extensions.activitysim.compare.comparison import compare
 from choicegraph.extensions.activitysim.compare.draws import Draws, normals, uniforms
 from choicegraph.extensions.activitysim.compare.known import COLUMNS
@@ -209,6 +210,18 @@ def test_a_column_activitysim_keeps_from_before_its_zone_changed_is_a_known_diff
     assert (column.step, column.column) == ("work_from_home", "works_in_town")
     assert column.known_fault == "ActivitySim worked it out after initialize_households and keeps it"
     assert set(column.differ["person_id"]) == {i for i in range(1, 21) if i % 3 < 2}
+    assert found.differs and not found.unexplained
+
+
+def test_rows_that_a_step_adds_without_a_columns_values_are_not_compared_in_it():
+    """ActivitySim adds the at-work subtours with no selected_vehicle: their mode choice works it out."""
+    before = pl.DataFrame({"tour_id": [1, 2], "vehicle": ["car", None]})
+    added = pl.DataFrame({"tour_id": [1, 2, 3], "vehicle": ["car", None, None]})
+    assert not _made(added, before, "vehicle").height
+    filled = added.with_columns(vehicle=pl.Series(["car", None, "van"]))
+    assert _made(filled, added, "vehicle").rows() == [(3, "van")]
+    cleared = added.with_columns(vehicle=pl.Series([None, None, "van"], dtype=pl.String))
+    assert _made(cleared, before, "vehicle").sort("tour_id").rows() == [(1, None), (3, "van")]
 
 
 def test_numbers_of_another_base_seed_are_recognised(tmp_path, capsys):
@@ -249,7 +262,11 @@ def test_a_run_of_other_households_is_refused(tmp_path):
 
 def test_what_one_side_lacks_and_shadow_prices_are_said(tmp_path):
     persons = pl.DataFrame({"person_id": [1], "telecommute": [0]})
-    steps = {"telecommute_frequency": {"persons": persons}, "workplace_location": {"persons": persons}}
+    steps = {
+        "compute_disaggregate_accessibility": {"proto_persons": persons},
+        "telecommute_frequency": {"persons": persons},
+        "workplace_location": {"persons": persons},
+    }
     run = _write_run(tmp_path / "run", log="shadow_pricing - check_fit\n", steps=steps)
     project = _project(tmp_path / "p")
     package = project / "packages/travel/package.yaml"
@@ -260,6 +277,7 @@ def test_what_one_side_lacks_and_shadow_prices_are_said(tmp_path):
         "the ActivitySim run used shadow prices; run it with use_shadow_pricing: False to compare them": [
             "workplace_location"
         ],
+        "it works on made-up households, which are in no table of the project": ["compute_disaggregate_accessibility"],
         "the project has no step for it": ["telecommute_frequency"],
         "the ActivitySim run has no step of this name": ["parking_two"],
     }
@@ -394,9 +412,10 @@ def _table(said: str) -> dict[str, list[str]]:
 def test_the_imported_project_chooses_what_activitysim_chose(imported, capsys):
     """Every model but one makes every choice, and every column and logsum is the same. Four tours stop elsewhere, by a
     fault of ActivitySim's that the report names."""
-    assert _compared(imported) == 1
+    assert _compared(imported) == 0
     said = capsys.readouterr().out
     assert said.startswith("24 of 25 models choose what ActivitySim chose, for 200 households.\nAll 158 columns")
+    assert "nothing to correct in the project" in said
     table = _table(said)
     assert len(table) == 26 and {m: row[1] for m, row in table.items() if row[1] not in ("0", "columns")} == {
         "stop_frequency": "4"

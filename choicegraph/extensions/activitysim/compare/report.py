@@ -32,7 +32,8 @@ def lines(found: Comparison, folder: Path) -> list[str]:
             f"Nearly every choice differs, so ActivitySim probably drew other random numbers than those of base seed "
             f"{found.base_seed}: look for rng_base_seed in the settings.yaml of its run and give it with --base-seed.",
         ]
-    out += ["", *_table(found.models)]
+    if table := _table(found.models):
+        out += ["", *table]
     if differ := _differ([m for m in found.models if m.differs]):
         out += ["", *differ]
     for name, why in found.failed.items():
@@ -80,11 +81,18 @@ def _answer(found: Comparison) -> list[str]:
     out = [f"{said} what ActivitySim chose, for {found.households:,} households." for said in out]
     wrong, every = len(found.columns), found.columns_compared
     which = f"{every - wrong} of the {every}" if wrong else f"All {every}"
-    return [*out, f"{which} columns that both sides work out hold the same values."]
+    out.append(f"{which} columns that both sides work out hold the same values.")
+    if found.differs and not found.unexplained:
+        out.append(
+            "What differs comes from faults of ActivitySim's own, named below: nothing to correct in the project."
+        )
+    return out
 
 
 def _table(models: list[ModelFound]) -> list[str]:
-    """A line per model, and below one that differs what is known of it."""
+    """A line per model, and below one that differs what is known of it. No table for no models."""
+    if not models:
+        return []
     rows = [("model", "choices", "differ", "logsums off by", "")]
     for m in models:
         off = "" if m.logsum is None else f"{m.logsum:.0e}" if m.logsum else "0"

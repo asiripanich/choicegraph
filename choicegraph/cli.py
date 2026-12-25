@@ -212,8 +212,8 @@ def add_compare_activitysim(commands: argparse._SubParsersAction) -> None:
         help="whether each model of a project chooses what ActivitySim chose, from its output folder",
         description="Run each model of the project from the tables of a finished ActivitySim 1.6 run, as they stood just "
         "before ActivitySim ran that model, with the random numbers ActivitySim drew, and list every choice and column "
-        "that differs. The exit code: 0 nothing differs apart from rounding, 1 something does, 2 the two cannot be "
-        "compared (the message says why).",
+        "that differs. The exit code: 0 nothing differs but by rounding or a known fault of ActivitySim's own, 1 "
+        "something else does, 2 the two cannot be compared (the message says why).",
     )
     p.add_argument("output", help="the output folder of the ActivitySim run, which holds pipeline.parquetpipeline/")
     p.add_argument(
@@ -251,7 +251,7 @@ def cmd_compare_activitysim(args) -> int:
     report.write(found, folder)
     for line in report.lines(found, folder):
         print(line)
-    return int(found.differs)
+    return int(found.unexplained)
 
 
 def add_list(commands: argparse._SubParsersAction) -> None:

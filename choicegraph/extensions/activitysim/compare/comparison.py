@@ -1,7 +1,8 @@
 """Every model and column of a project held against an ActivitySim run (`choicegraph compare activitysim`).
 
 found = compare(asim_output, project)
-found.differs                                         # whether anything does, apart from rounding
+found.differs, found.unexplained                      # whether anything does, apart from rounding; and from
+                                                      # ActivitySim's known faults
 print(*report.lines(found, folder), sep="\\n")
 """
 
@@ -28,6 +29,9 @@ from .tables import Tables
 
 SHOWN_IN_DETAIL = 3  # choosers whose utilities --model prints
 PRICED = ("school_location", "workplace_location")  # the ActivitySim steps that use shadow prices
+UNLIKE = {  # ActivitySim's steps whose tables hold nothing to compare -> why
+    "compute_disaggregate_accessibility": "it works on made-up households, which are in no table of the project"
+}
 
 
 def compare(
@@ -73,9 +77,9 @@ def compare(
         found.left_out[why] = [f"{table}.{column}" for table, column in sorted(columns.left_out)]
     if not models:
         covered = read_yaml(WIRING)["covered"]
-        lacks = [s for k, s in enumerate(run.steps) if k and not mine[s] and s not in covered and run.written(k)]
-        if lacks:
-            found.left_out["the project has no step for it"] = lacks
+        for k, step in enumerate(run.steps):
+            if k and not mine[step] and step not in covered and run.written(k):
+                found.left_out.setdefault(UNLIKE.get(step, "the project has no step for it"), []).append(step)
         if others:
             found.left_out["the ActivitySim run has no step of this name"] = [s.label for s in others]
     return found

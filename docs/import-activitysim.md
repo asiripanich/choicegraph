@@ -138,6 +138,7 @@ Then give the command its output folder and your project, which must read the sa
 $ choicegraph compare activitysim ASIM_OUTPUT OUT_DIR
 24 of 25 models choose what ActivitySim chose, for 200 households.
 All 158 columns that both sides work out hold the same values.
+What differs comes from faults of ActivitySim's own, named below: nothing to correct in the project.
 
 model                          choices  differ  logsums off by
 school_location                     55       0           4e-07
@@ -155,11 +156,11 @@ Not compared:
 All differences: compare-activitysim/differences.csv
 ```
 
-That is prototype_mtc's import on the 200 households of the test data (the table is shortened). The first two lines are
-the answer: how many models make all of ActivitySim's choices, and how many columns (the annotate files' and the
+That is prototype_mtc's import on the 200 households of the test data (the table is shortened). The first three lines
+are the answer: how many models make all of ActivitySim's choices, and how many columns (the annotate files' and the
 preprocessors' that both sides keep) hold the same values. Then comes a line per model, what differs, and what was not
-compared and why. The command ends with 0 when nothing differs apart from rounding, 1 when something does, and 2 when
-the two cannot be compared.
+compared and why. The command ends with 0 when nothing differs but by rounding or by a fault of ActivitySim's own that
+it recognises, 1 when something else does, and 2 when the two cannot be compared.
 
 `compare-activitysim/differences.csv` has a row for each differing choice: both choices, the probability your project
 gives each, the random number, and how far that number lies from the edge of ActivitySim's choice. A small distance is a
@@ -199,7 +200,7 @@ The report lists each of these under "Not compared", so that nothing is passed o
 
 - **Location models with shadow prices.** Run ActivitySim with `use_shadow_pricing: False` to compare them; the other
   models are compared either way.
-- **Destinations sampled among two-zone small zones** (PSRC, SANDAG). ActivitySim draws a sample of large zones and then
+- **Destinations sampled among two-zone small zones** (PSRC, SEMCOG, SANDAG). ActivitySim draws a sample of large zones and then
   a small zone in each, choicegraph draws small zones at once, so the samples hold other zones.
 - **A model that nobody in the run had to choose in**, a step that only one side has, and columns that only number rows.
 
@@ -210,16 +211,21 @@ message says which setting to change.
 
 ### What is left in ActivitySim's examples
 
-The examples were imported and compared with ActivitySim 1.6.0 on 400 households each (prototype_mtc on 200). The MTC
-starter was compared with prototype_mtc_extended on 10,000 households of the whole region:
+The examples were imported and compared with ActivitySim 1.6.0 on 2,000 households each (prototype_mtc_extended on
+5,000, production_semcog on 3,000), and the MTC starter with ActivitySim on 10,000 households of the whole region:
 
-| Example | Models that choose the same | What differs |
+| Example | Models that choose the same | What differs, all by faults of ActivitySim's |
 | --- | --- | --- |
-| prototype_mtc | 24 of 25 | `stop_frequency`, 4 of 380 choices: ActivitySim's fault |
-| prototype_arc | 25 of 26 | `stop_frequency`, 22 of 1,287: ActivitySim's fault |
-| prototype_mwcog | 26 of 29 | `stop_frequency`, 5 of 663: ActivitySim's fault; `non_mandatory_tour_scheduling`, 25 of 297: ActivitySim schedules a person's tours of every type in turn, the import one type after the other; one logsum of 357 in `trip_destination` is 0.005 off: the import takes the wait for a taxi on the way on from a stop at the stop, ActivitySim at the trip's start |
-| the MTC starter | 23 of 28 | 1,910 choices of four models, 1,876 of them in `trip_mode_choice`: all ActivitySim's faults; one logsum of 15,174 in `non_mandatory_tour_destination` is 0.007 off, as a random number of its sample lies on the edge between two zones |
-| placeholder_psrc | 18 of 19 | `stop_frequency`, 12 of 1,144: ActivitySim's fault; its six destination models are sampled among two-zone small zones and not compared |
+| prototype_mtc | 24 of 25 | `stop_frequency`, 39 of 3,970 choices |
+| prototype_mtc_extended | 26 of 28 | `stop_frequency`, 108 of 10,209; `trip_mode_choice`, 97 of 26,998 |
+| prototype_arc | 25 of 26 | `stop_frequency`, 82 of 6,388 |
+| prototype_mwcog | 27 of 29 | `stop_frequency`, 34 of 3,397; `non_mandatory_tour_scheduling`, 2 of 1,409 |
+| placeholder_psrc | 18 of 19 | `stop_frequency`, 75 of 5,890 |
+| production_semcog | 22 of 23 | `stop_frequency`, 124 of 7,025 |
+| the MTC starter | 23 of 28 | 1,910 choices of four models, 1,876 of them in `trip_mode_choice`; and no fault of ActivitySim's, one logsum of 15,174 in `non_mandatory_tour_destination` that is 0.007 off, as a random number of its sample lies on the edge between two zones |
+
+The six destination models of placeholder_psrc and production_semcog are sampled among two-zone small zones and not
+compared. ActivitySim ran production_semcog without its four university models.
 
 The faults of ActivitySim 1.6 that the command recognises, each written beside the choices it changes:
 

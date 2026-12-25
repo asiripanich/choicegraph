@@ -73,13 +73,10 @@ whole region: every choice and column that differed came from one of ActivitySim
   has the first school as its destination so its trips join up (ActivitySim uses the
   last), and the trip mode copy goes from the chauffeur to the child (ActivitySim's
   runs backwards, so a driver can take a child's mode).
-- ActivitySim's own faults, which the starters do not repeat: a tour that school escorting moved still takes up its old
-  hours in the models that read a person's free hours, and a count of tours times an hour is worked out in 8 bits, where
-  8 times 16 is -128 (`non_mandatory_tour_scheduling`, for a person with six or more escort tours, or with three or
-  more tours where the day has 48 periods).
-- An import of MWCOG's or SEMCOG's configs schedules a person's non-mandatory tours one type after the other, where
-  ActivitySim takes them in turn across types, so a person with tours of two types can get other hours (25 of 297 tours
-  on MWCOG's example).
+- ActivitySim's own faults, which the starters and an import do not repeat: a tour that school escorting moved still takes
+  up its old hours in the models that read a person's free hours, and a count of tours times an hour is worked out in 8
+  bits, where 8 times 16 is -128 (`non_mandatory_tour_scheduling`, for a person with six or more escort tours, or with
+  three or more tours where the day has 48 periods: 2 of 1,409 tours on MWCOG's example).
 - Transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the
   project gives.
 - The starter MTC project uses prototype_mtc's specs, so mode choice costs a mile
@@ -96,9 +93,5 @@ whole region: every choice and column that differed came from one of ActivitySim
   miles sampled and 0.965 choosing among every zone, in both.
   In a two-zone model the cap here counts the small zones with size, and ActivitySim's counts the
   large ones, so the two draw a different number of times where fewer than 30 zones have size.
-- ActivitySim keeps a tour's hours and a person's count of tours in one byte each. Where a spec
-  multiplies the two (MWCOG's escort tour scheduling), more than 127 wraps round to a negative
-  number: 34 half hours times 4 tours reads as -120. An imported project has the true product,
-  which moved 2 of 1,409 non-mandatory tours.
 - Trip scheduling ports the departure mode with `choose_most_initial` (logic version 1, as MTC runs it) and the relative
   mode (logic version 2, as SANDAG's ABM3 runs it), not `drop_and_cleanup` or the stop duration mode.

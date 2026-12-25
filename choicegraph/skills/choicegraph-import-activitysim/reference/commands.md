@@ -167,8 +167,8 @@ usage: choicegraph compare activitysim [-h] [--model NAME] [--base-seed N] [-o F
 
 Run each model of the project from the tables of a finished ActivitySim 1.6 run, as they stood
 just before ActivitySim ran that model, with the random numbers ActivitySim drew, and list every
-choice and column that differs. The exit code: 0 nothing differs apart from rounding, 1 something
-does, 2 the two cannot be compared (the message says why).
+choice and column that differs. The exit code: 0 nothing differs but by rounding or a known fault
+of ActivitySim's own, 1 something else does, 2 the two cannot be compared (the message says why).
 
 positional arguments:
   output                the output folder of the ActivitySim run, which holds

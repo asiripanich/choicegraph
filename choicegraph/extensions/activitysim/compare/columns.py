@@ -139,13 +139,16 @@ class Columns:
 
 
 def _made(theirs: pl.DataFrame, before: pl.DataFrame | None, column: str) -> pl.DataFrame:
-    """(key, column) of the rows whose value the step made."""
+    """(key, column) of the rows whose value the step made. New rows alone that are all blank it added without working the
+    column out: a later step does (the vehicle of at-work subtours)."""
     rows = theirs.select(theirs.columns[0], column)
     if before is None or column not in before.columns:
         return rows
     if before.height == theirs.height and before[column].equals(theirs[column]):
         return rows.clear()
-    return rows.join(before.select(before.columns[0], column), on=rows.columns, how="anti", nulls_equal=True)
+    made = rows.join(before.select(before.columns[0], column), on=rows.columns, how="anti", nulls_equal=True)
+    added = made.join(before, on=made.columns[0], how="anti")
+    return made.clear() if added.height == made.height == made[column].null_count() else made
 
 
 def differing(ours: pl.Series, theirs: pl.Series) -> np.ndarray:
