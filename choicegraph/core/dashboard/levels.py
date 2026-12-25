@@ -17,21 +17,16 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 import numpy as np
-import polars as pl
 
-from ...data import RowIndex
 from ..packages.decl import HOUSEHOLDS, Declarations
 from ..world.links import partitioned_entities
+from .columns import Columns
 from .counting import led
-
-if TYPE_CHECKING:
-    from ..world.store import World
+from .source import rows_of
 
 NONE = -1  # the row of a parent that a row does not have
-ROWS = 1 << 20  # rows looked up at a time
 
 
 @dataclass(frozen=True)
@@ -83,34 +78,21 @@ class Hung:
     other: np.ndarray | None = None
 
 
-def hung(world: World, level: Level) -> Hung:
+def hung(decl: Declarations, columns: Columns, level: Level) -> Hung:
     """Where the rows of a level that has a parent hang, in the order the tables hold them."""
     assert level.parent is not None and level.link is not None
-    snap, entities = world.snapshot(), world.decl.entities
-    mine = snap.columns(level.entity, set())
-    above = RowIndex(_ids(snap.columns(level.parent, set())[entities[level.parent].key]))
-    parent = _rows_of(mine[level.link], above)
+    link = decl.link(level.entity, level.link)
+    assert link is not None
+    parent = columns.rows(level.entity, link)
     if level.any_of is None:
         return Hung(parent)
-    pairs = snap.links(f"{level.entity}.{level.any_of}")
-    row = _rows_of(pairs["source"], RowIndex(_ids(mine[entities[level.entity].key])))
-    other = _rows_of(pairs["target"], above)
+    stored = columns.source.stored
+    ids, above = (stored(table, decl.entities[table].key) for table in (level.entity, level.parent))
+    assert ids is not None and above is not None
+    pairs = columns.source.pairs(f"{level.entity}.{level.any_of}")
+    row, other = rows_of(pairs["source"], ids), rows_of(pairs["target"], above)
     found = (row != NONE) & (other != NONE)
     return Hung(parent, row[found], other[found])
-
-
-def _ids(keys: pl.Series) -> np.ndarray:
-    return keys.cast(pl.Int64).to_numpy()
-
-
-def _rows_of(keys: pl.Series, among: RowIndex) -> np.ndarray:
-    """The row of each key, as int32 (NONE where there is none, or no key)."""
-    out = np.empty(len(keys), np.int32)
-    for first in range(0, len(keys), ROWS):
-        some = keys.slice(first, ROWS)
-        found = among.find(some.cast(pl.Int64).fill_null(0).to_numpy())
-        out[first : first + ROWS] = np.where(some.is_null().to_numpy(), NONE, found)
-    return out
 
 
 def narrow(

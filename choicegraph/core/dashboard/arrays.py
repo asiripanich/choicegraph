@@ -1,13 +1,15 @@
 """Where the arrays of a run's index are kept: in memory for a run that has just ended, or in the folder of a saved run.
 
     runs/base/state/dashboard/
-      <hash>.npy       one array, called by a hash of what it holds: two panels over the same column share it
-      tables.parquet   the small tables: each column of each is one list
-      index.json       what the arrays are for, and which run and which panels they were made of
+      <hash>.npy             one array, called by a hash of what it holds: two panels over the same column share it
+      <run>-<hash>.column    a column of the run's tables (core.dashboard.columns): its values, and the array it goes with
+      tables.parquet         the small tables of the panels: each column of each is one list
+      index.json             what the arrays are for, and which run and which panels they were made of
 
 An array that another run of the project has already is a hard link to that run's file (a scenario leaves the people as they were), so runs share it
 on disk and, as files are read with mmap, in memory. index.json is written last, in one step, so a folder without it or
-with files missing is one that a killed process left, and is made again. Deleting the folder loses nothing.
+with files missing is one that a killed process left, and is made again. A column that a filter names for the first time adds its
+files later. Deleting the folder loses nothing.
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ import hashlib
 import json
 import os
 import secrets
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -28,13 +30,14 @@ from ...errors import SpecError
 from ...machine.locks import lock_file
 from ..saved.runs import MARKERS
 from ..world.layout import Layout
+from .columns import Column
 
 FOLDER = "dashboard"  # in the run's state/
-INDEX, TABLES, LOCK = "index.json", "tables.parquet", ".lock"
+INDEX, TABLES, LOCK, COLUMN = "index.json", "tables.parquet", ".lock", ".column"
 
 
 class Arrays(Protocol):
-    """Arrays by name."""
+    """Arrays by name, and the columns that are made of them."""
 
     def put(self, array: np.ndarray) -> str:
         """Keep the array, and give the name it is under. Two equal arrays are one."""
@@ -42,12 +45,22 @@ class Arrays(Protocol):
 
     def get(self, name: str) -> np.ndarray: ...
 
+    def column(self, table: str, name: str) -> Column | None:
+        """A column that was kept; None when there is none."""
+        ...
+
+    def keep(self, table: str, name: str, column: Column) -> None: ...
+
 
 class InMemory:
     """The arrays of a run that is in memory itself."""
 
     def __init__(self) -> None:
         self._held: dict[str, np.ndarray] = {}
+
+    @property
+    def names(self) -> Collection[str]:
+        return self._held.keys()
 
     def put(self, array: np.ndarray) -> str:
         name = _name(array)
@@ -57,30 +70,64 @@ class InMemory:
     def get(self, name: str) -> np.ndarray:
         return self._held[name]
 
+    def column(self, table: str, name: str) -> Column | None:
+        return None  # core.dashboard.columns has it in memory already
+
+    def keep(self, table: str, name: str, column: Column) -> None:
+        pass
+
 
 class InFolder:
     """The arrays of a saved run, in its folder."""
 
-    def __init__(self, run: Path) -> None:
+    def __init__(self, run: Path, of: Mapping[str, Any]) -> None:
+        """of: what the run's columns depend on, as plain values. Those that were made of anything else are not read."""
         self.run, self.folder = Path(run), folder_of(run)
+        self._of = _hash(json.dumps(of, sort_keys=True).encode())[:12]
         self._beside: dict[str, Path] | None = None  # the arrays that the runs beside this one have
         self._made: set[str] = set()  # the files of the index being made
+        self._spare = InMemory()  # what a full disk did not take
 
     def get(self, name: str) -> np.ndarray:
         """The array, read from the file as it is used. Each is opened when it is asked for and closed after its use, as a dashboard
         of twenty runs would hold more files open than a system allows."""
+        if name in self._spare.names:
+            return self._spare.get(name)
         try:
             return np.asarray(np.load(self.folder / f"{name}.npy", mmap_mode="r"))
         except FileNotFoundError:
             raise SpecError(f"{self.run} is no longer the run that was opened: open it again") from None
 
+    def column(self, table: str, name: str) -> Column | None:
+        path = self._column(table, name)
+        try:
+            said = pl.read_parquet(path)
+            arrays, sizes = said["arrays"][0].to_list(), said["sizes"][0].to_list()
+            if sizes != [(self.folder / f"{array}.npy").stat().st_size for array in arrays]:
+                return None
+        except (OSError, pl.exceptions.PolarsError):
+            return None
+        self._made.update([path.name, *(f"{array}.npy" for array in arrays)])
+        empty = arrays[1] if len(arrays) > 1 else None
+        return Column(arrays[0], said["values"][0] if said["coded"][0] else None, empty, said["wide"][0])
+
+    def _column(self, table: str, name: str) -> Path:
+        return self.folder / f"{self._of}-{_hash(f'{table} {name}'.encode())}{COLUMN}"
+
     # ---------------------------------------------------------------- making it
     def put(self, array: np.ndarray) -> str:
+        try:
+            return self._put(array)
+        except OSError:  # a full disk, or a folder that is not ours to write to
+            return self._spare.put(array)
+
+    def _put(self, array: np.ndarray) -> str:
         name = _name(array)
         path = self.folder / f"{name}.npy"
         self._made.add(path.name)
         if _holds(path, array):
             return name
+        self.folder.mkdir(parents=True, exist_ok=True)
         if self._beside is None:
             self._beside = {p.name: p for p in _beside(self.run)}
         new = self._new(path)
@@ -92,10 +139,27 @@ class InFolder:
                 return name
             except OSError:  # a disk without links, or the run beside went away
                 new.unlink(missing_ok=True)
-        with open(new, "wb") as f:
-            np.save(f, array)
-        new.replace(path)
+        try:
+            with open(new, "wb") as f:
+                np.save(f, array)
+            new.replace(path)
+        finally:
+            new.unlink(missing_ok=True)
         return name
+
+    def keep(self, table: str, name: str, column: Column) -> None:
+        arrays = [column.array, *([] if column.empty is None else [column.empty])]
+        if any(a in self._spare.names for a in arrays):
+            return
+        sizes = [(self.folder / f"{a}.npy").stat().st_size for a in arrays]
+        said = {"table": table, "name": name, "coded": column.values is not None, "wide": column.wide}
+        values = pl.Series("values", [column.values if column.values is not None else pl.Series([None])])
+        path = self._column(table, name)
+        with contextlib.suppress(OSError):  # it is worked out again the next time
+            new = self._new(path)
+            pl.DataFrame({**said, "arrays": [arrays], "sizes": [sizes]}).with_columns(values).write_parquet(new)
+            new.replace(path)
+            self._made.add(path.name)
 
     def _new(self, path: Path) -> Path:
         """Where the file is written before it takes its name, whole."""
@@ -142,8 +206,13 @@ def folder_of(run: str | Path) -> Path:
 
 def _name(array: np.ndarray) -> str:
     whole = np.ascontiguousarray(array)
-    said = hashlib.blake2b(f"{whole.dtype.str}{whole.shape}".encode(), digest_size=12)
-    said.update(whole.data.cast("B") if whole.size else b"")
+    return _hash(f"{whole.dtype.str}{whole.shape}".encode(), whole.data.cast("B") if whole.size else b"")
+
+
+def _hash(*parts: bytes | memoryview) -> str:
+    said = hashlib.blake2b(digest_size=12)
+    for part in parts:
+        said.update(part)
     return said.hexdigest()
 
 

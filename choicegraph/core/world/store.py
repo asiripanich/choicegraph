@@ -654,12 +654,14 @@ class World:
         slice: tuple[int, int] | None = None,
         streams: RandomStreams | None = None,
         only: dict[str, set[str] | None] | None = None,
+        links: bool = True,
     ) -> "World":
         """A saved world. slice=(rank, blocks): only that block's households and what belongs to them
         (the world of a block that starts from a save: core.parallel.blocks); the other tables whole. only: the tables
         to read, each with the columns wanted besides its key and links to one row (None: every column); the other tables
         are left out, as are the other columns of a table (what a step that writes a file reads). A link to many rows is
-        read when it is among the columns wanted (`depends.stored` names it for a column that counts over it)."""
+        read when it is among the columns wanted (`depends.stored` names it for a column that counts over it). links: False
+        leaves out the links to one row that are not among them either."""
         folder = Path(folder)
         world = cls(decl, skims, streams=streams)
         keep: dict[str, np.ndarray] = {}
@@ -681,7 +683,7 @@ class World:
                 if only is not None and kind == "entity" and only[name] is not None:
                     have = lazy.collect_schema().names()
                     wanted = {decl.entities[name].key, WEIGHT, *only[name]}  # type: ignore[misc]
-                    wanted |= {link.name for link in decl.one_links(name)}
+                    wanted |= {link.name for link in decl.one_links(name)} if links else set()
                     lazy = lazy.select([c for c in have if c in wanted])
                 tables[name] = lazy.collect()
         world._max_key = {k: int(v) for k, v in json.loads((folder / "keys.json").read_text()).items()}

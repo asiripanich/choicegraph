@@ -4,9 +4,9 @@ index = Index.open(folder)                               # of a saved run
 masks = index.masks({"households": "income < 50000"})    # which rows of each table the filters keep
 index.tables(masks)["tour_mode_choice"].frame            # as models/summaries.yaml's tables are, of those rows
 
-The first time a run is opened, each panel is worked out once from the run's tables, as a code for each row (core.dashboard.coded), and
-the codes are kept in the run's folder (core.dashboard.arrays). From then on a question reads those files alone, and of the run's
-tables only the columns that a new filter names.
+The first time a run is opened, the columns that the panels read are turned into numbers (core.dashboard.columns) and each panel into a code
+for each row (core.dashboard.coded), which are kept in the run's folder (core.dashboard.arrays). From then on a question reads
+those files alone, and of the run's tables only a column that no filter has named before.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
+from ...data import Skims
 from ...errors import DataError, SpecError
 from ...narrow import WEIGHT
 from ..packages.decl import HOUSEHOLDS
@@ -32,9 +33,10 @@ from ..saved import runs
 from ..tables import expr as cexpr
 from ..tables.summaries import compute, merged
 from ..world.layout import Layout
-from . import arrays, coded, columns, counting
+from . import arrays, coded, columns, counting, offered, source
 from .arrays import Arrays, InFolder, InMemory
-from .coded import Coded, Rows
+from .coded import Coded
+from .columns import Columns
 from .levels import Hung, Level, hung, levels, narrow
 from .panels import Panel, Panels, panels
 
@@ -72,7 +74,6 @@ class _Made:
     heights: dict[str, int] = field(default_factory=dict)  # table -> its rows
     weights: dict[str, str] = field(default_factory=dict)  # table -> the weight of each row, where they differ
     hangs: dict[str, dict[str, str]] = field(default_factory=dict)  # level -> parent, row and other of its Hung
-    households: str = ""  # the key of each household
 
 
 class Index:
@@ -84,6 +85,7 @@ class Index:
         self._asked_for = shown or panels(self.decl, project.packages)
         self._folder: Path | None = None  # of a saved run, whose project then holds no table
         self._arrays: Arrays = InMemory()
+        self._columns = Columns(self.decl, source.OfProject(project), self._arrays, self._skims)
         self._filters: OrderedDict[tuple[str, str], np.ndarray] = OrderedDict()  # the rows each kept, as bits
         self._answers: OrderedDict[tuple, dict[str, Table]] = OrderedDict()
 
@@ -100,54 +102,51 @@ class Index:
                 "households: run it again with --option save.state=true"
             )
         index = cls(Project._load(folder, only={}))
-        index._folder = folder
-        index._take(InFolder(folder), meta)
+        index._take(folder, meta)
         return index
 
-    def _take(self, files: InFolder, meta: Mapping[str, Any]) -> None:
-        """Read what was worked out of the run, or work it out."""
-        of = {"run": [meta.get(k) for k in ("run_id", "ended", "key")], "panels": self._digest()}
+    def _take(self, folder: Path, meta: Mapping[str, Any]) -> None:
+        """Read what was worked out of the saved run in this folder, or work it out."""
+        self._folder = folder
+        of = {"run": [meta.get(k) for k in ("run_id", "ended", "key")], "columns": self._digest()}
+        files = self._arrays = InFolder(folder, of)
+        saved = source.OfFolder(folder, self.project)
+        self._columns = Columns(self.decl, saved, files, self._skims)
+        of["panels"] = _digest([(name, p.package, repr(p.summary)) for name, p in self._asked_for.shown.items()])
         found = files.read(of)
-        if found is None:
-            holds = runs.claim(files.run)
-            try:
+        try:
+            if found is None:
                 with files.alone():
                     found = files.read(of)  # another process may have made it while this one waited
                     if found is None:
-                        self._arrays = files
                         self._work_out()
-                        holds()  # that nothing was read of a run that took the folder meanwhile
+                        saved.check()
                         files.write({"of": of, **_said(self._made)}, _tables(self._made))
-                        return
-            except OSError:  # a folder that cannot be written, a full disk
-                self._arrays = InMemory()
+        except OSError:  # a folder that cannot be written, a full disk: it is in memory, for as long as this index is
+            if "_made" not in self.__dict__:
                 self._work_out()
-                return
-        self._arrays, self._made = files, _read(*found)
+        if found is not None:
+            self._made = _read(*found)
 
     def _digest(self) -> str:
-        """What the index depends on besides the run's tables: the panels, the formulas of the columns they read, the constants, and
-        the code that makes it."""
-        shown = [(name, p.package, repr(p.summary)) for name, p in self._asked_for.shown.items()]
+        """What the run's columns depend on besides its tables: the formulas and links of the tables, the constants, and the
+        code that makes them."""
         derived = {e.name: e.derived for e in self.decl.entities.values()}
-        levels_ = [dataclasses.astuple(level) for level in self.tree.values()]
-        code = [Path(m.__file__ or "").read_text(encoding="utf-8") for m in (arrays, coded)]
-        said = [shown, derived, levels_, repr(self.decl.constants), code]
-        return hashlib.sha256(json.dumps(said, sort_keys=True, default=str).encode()).hexdigest()
+        links = [dataclasses.astuple(level) for level in self.tree.values()]
+        code = [Path(m.__file__ or "").read_text(encoding="utf-8") for m in (arrays, coded, columns, source)]
+        return _digest([derived, links, repr(self.decl.constants), code])
+
+    @property
+    def _skims(self) -> Skims | None:
+        return self.project.world.current_skims()
 
     # ---------------------------------------------------------------- working it out
     @cached_property
     def _made(self) -> _Made:
         return self._make()
 
-    def _reading(self, wanted: Mapping[str, Collection[str] | None]) -> Project:
-        """The run, with these columns of its tables at least (None: every one)."""
-        if self._folder is None:
-            return self.project
-        return type(self.project)._load(self._folder, only=to_load(self.decl, wanted))
-
     def _make(self) -> _Made:
-        """Every panel's rows as codes, a table at a time, so that only one table and what it reads is in memory."""
+        """Every panel's rows as codes, a table at a time."""
         out = _Made()
         by_table: dict[str, list[tuple[str, Panel]]] = {table: [] for table in self.tree}
         for name, panel in self._asked_for.shown.items():
@@ -163,33 +162,23 @@ class Index:
         self.tables({})
 
     def _make_table(self, out: _Made, table: str, its: list[tuple[str, Panel]]) -> None:
-        level = self.tree.get(table)
-        wanted: dict[str, set[str]] = {table: {c for _, panel in its for c in panel.summary.columns()}}
+        read, put, level = self._columns, self._arrays.put, self.tree.get(table)
+        out.heights[table] = read.height(table)
+        weight = read.source.stored(table, WEIGHT)
+        if weight is not None and not (weight == 1.0).all():
+            out.weights[table] = put(weight.cast(pl.Float64).to_numpy())
         if level is not None and level.parent is not None:
-            wanted[table] |= {level.any_of} if level.any_of else set()
-            wanted.setdefault(level.parent, set())
-        project = self._reading(wanted)
-        keys = project._following(table, set(), wide=False)
-        out.heights[table] = keys.height
-        weight = keys[WEIGHT].cast(pl.Float64).to_numpy()
-        if not (weight == 1.0).all():
-            out.weights[table] = self._arrays.put(weight)
-        if level is not None and level.parent is None:
-            out.households = self._arrays.put(keys[self.decl.entities[table].key].cast(pl.Int64).to_numpy())
-        elif level is not None:
-            at = hung(project.world, level)
+            at = hung(self.decl, read, level)
             sides = {"parent": at.parent, "row": at.row, "other": at.other}
-            out.hangs[table] = {k: self._arrays.put(a) for k, a in sides.items() if a is not None}
-        rows = Rows(
-            lambda names: project._following(table, names, wide=False),
-            project.world.current_skims(),
-            self.decl.constants,
-        )
+            out.hangs[table] = {k: put(a) for k, a in sides.items() if a is not None}
         for name, panel in its:
             try:
-                out.panels[name] = coded.coded(panel.summary, rows, name, self._arrays.put)
+                out.panels[name] = coded.coded(
+                    panel.summary, read, name, self._arrays, self._skims, self.decl.constants
+                )
             except _CANNOT as exc:
                 out.left_out[name] = _line(exc)
+        read.rest()
 
     def _of_everyone(self, panel: Panel) -> pl.DataFrame:
         """The panel's table under no filter."""
@@ -211,7 +200,10 @@ class Index:
             written = Layout(self._folder).summaries(panel.package) / f"{s.name}.csv"
             if written.is_file():
                 return pl.read_csv(written, infer_schema_length=None)
-        return self._python(panel, self._of_everyone, self._reading({t: s.wanted(t) for t in s.tables()}))
+        project = self.project
+        if self._folder is not None:
+            project = type(project)._load(self._folder, only=to_load(self.decl, {t: s.wanted(t) for t in s.tables()}))
+        return self._python(panel, self._of_everyone, project)
 
     def _python(self, panel: Panel, of: Callable[[Panel], pl.DataFrame], project: Project) -> pl.DataFrame:
         """What a Python summary makes of the summaries it takes, `of` each, and of the project's tables."""
@@ -231,8 +223,9 @@ class Index:
         """table -> which of its rows the filters keep. without: households to leave out, with everything of theirs."""
         own = {table: self._kept(table, text) for table, text in filters.items()}
         if without:
-            keys = self._arrays.get(self._made.households)
-            there = ~np.isin(keys, np.fromiter(without, np.int64, len(without)))
+            keys = self._columns.source.stored(HOUSEHOLDS, self.decl.entities[HOUSEHOLDS].key)
+            assert keys is not None
+            there = ~np.isin(keys.to_numpy(), np.fromiter(without, np.int64, len(without)))
             own[HOUSEHOLDS] = there & own[HOUSEHOLDS] if HOUSEHOLDS in own else there
         out = Masks(narrow(self.tree, self._hung, own))
         out.asked = (tuple(sorted((t, _spaced(text)) for t, text in filters.items())), frozenset(without))
@@ -256,28 +249,15 @@ class Index:
         return kept
 
     def _work_out_filter(self, table: str, text: str) -> np.ndarray:
+        where = f"{table}: {text}"
         tree = cexpr.parse(text, table)
         if cexpr.aggregates(tree):
             raise SpecError(
-                f"{table}: {text}: a filter reads the columns of its own rows and those that links lead to, so it cannot count "
+                f"{where}: a filter reads the columns of its own rows and those that links lead to, so it cannot count "
                 "or add up other rows; make that a column of the table in entities.yaml, and name the column"
             )
-        names = cexpr.names(tree) | cexpr.paths(tree)
-        project = self._reading({table: names})
-        df = project._following(table, names, wide=False)
-        missing = [n for n in sorted(names) if n not in df.columns]
-        if missing:
-            raise DataError(f"{table}: {text}: {table} has no column {', '.join(missing)}")
-        kept = np.empty(df.height, bool)
-        want = cexpr.to_polars(tree, project.world.current_skims(), df.schema, self.decl.constants).alias("__kept")
-        for first in range(0, max(df.height, 1), coded.ROWS):
-            try:
-                some = df.slice(first, coded.ROWS).with_columns(want)["__kept"]
-            except pl.exceptions.PolarsError as exc:
-                raise SpecError(f"{table}: {text}: {_line(exc)}") from None
-            if some.dtype != pl.Boolean:
-                raise SpecError(f"{table}: {text}: a filter is true or false for each row, such as income < 50000")
-            kept[first : first + coded.ROWS] = some.fill_null(False).to_numpy()
+        kept = self._columns.kept(table, tree, where)
+        self._columns.rest()
         return kept
 
     def rows(self, masks: Mapping[str, np.ndarray | None]) -> dict[str, tuple[int, int]]:
@@ -290,14 +270,15 @@ class Index:
 
     # ---------------------------------------------------------------- what a filter can be on
     def columns(self, table: str) -> list[dict]:
-        """The columns a filter on this table can be on (core.dashboard.columns)."""
+        """The columns a filter on this table can be on (core.dashboard.offered)."""
         zones = str(self.project.world.zones)
-        return columns.of_table(self.decl, self.project.packages, self._asked_for, table, zones)
+        return offered.of_table(self.decl, self.project.packages, self._asked_for, table, zones)
 
     def values(self, table: str, column: str, masks: Mapping[str, np.ndarray | None]) -> dict:
-        """What the column holds in the rows the masks keep (core.dashboard.columns)."""
-        df = self._reading({table: {column}})._following(table, {column})
-        return columns.held(self.decl, df, table, column, masks.get(table))
+        """What the column holds in the rows the masks keep (core.dashboard.offered)."""
+        found = offered.held(self.decl, self._columns, self._arrays, table, column, masks.get(table))
+        self._columns.rest()
+        return found
 
     # ---------------------------------------------------------------- tables
     def tables(self, masks: Mapping[str, np.ndarray | None]) -> dict[str, Table]:
@@ -391,7 +372,7 @@ class Index:
 def _said(made: _Made) -> dict[str, Any]:
     """All of it but the tables, as plain values."""
     codes = {name: [c.codes, c.values] for name, c in made.panels.items()}
-    plain = ("left_out", "counts", "heights", "weights", "hangs", "households")
+    plain = ("left_out", "counts", "heights", "weights", "hangs")
     return {"panels": codes, **{name: getattr(made, name) for name in plain}}
 
 
@@ -405,6 +386,10 @@ def _read(said: Mapping[str, Any], tables: Mapping[str, pl.DataFrame]) -> _Made:
     codes = {name: Coded(tables[f"groups/{name}"], *names) for name, names in said["panels"].items()}
     rest = {f.name: said[f.name] for f in dataclasses.fields(_Made) if f.name not in ("panels", "everyone")}
     return _Made(codes, everyone, **rest)
+
+
+def _digest(said: object) -> str:
+    return hashlib.sha256(json.dumps(said, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def _spaced(text: str) -> str:

@@ -16,19 +16,19 @@ themselves, so that `merged` works out shares, means and histograms of both.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import polars as pl
 
 from ...data import Skims
-from ...narrow import widen_series
+from ..tables import expr as cexpr
 from ..tables.constants import Constants
 from ..tables.summaries import Summary, bin_of, counted_rows, equal_bins
-from .counting import Counted
+from .arrays import Arrays
+from .columns import Column, Columns, exact, numbered, smallest
+from .counting import BLOCK, Counted, in_blocks
 
-ROWS = 1 << 20  # rows worked out at a time
 FEW = 256  # a value with at most this many different numbers is part of the group
 DIRECT = 1 << 24  # groups that could be there: up to this many are looked up by their place in an array
 
@@ -42,63 +42,63 @@ class Coded:
     values: str | None = None
 
 
-class Rows:
-    """A table of a run, read a panel at a time."""
+@dataclass(frozen=True)
+class _Part:
+    """One of the things that tell the groups of a panel apart."""
 
-    def __init__(
-        self, read: Callable[[set[str]], pl.DataFrame], skims: Skims | None, constants: Constants | None
-    ) -> None:
-        """read: the table with these columns, as stored (narrow)."""
-        self._read, self._skims, self._constants = read, skims, constants
-        self._numbered: dict[str, tuple[np.ndarray, pl.Series]] = {}  # of the panels before, which share columns
+    name: str
+    values: pl.Series  # each once
+    numbers: np.ndarray  # the number of each row's value among them, once `places` has them
+    places: np.ndarray | None = None  # of a column of the run: the place in `values` of each of its own numbers
 
-    def of(self, s: Summary) -> pl.DataFrame:
-        """The table with the columns that the summary reads."""
-        return self._read(set(s.columns()))
-
-    def numbered(self, df: pl.DataFrame, column: str) -> tuple[np.ndarray, pl.Series]:
-        if column not in self._numbered:
-            self._numbered[column] = numbered(df[column])
-        return self._numbered[column]
-
-    def counted(self, s: Summary, df: pl.DataFrame, where: str) -> Iterator[tuple[np.ndarray, pl.DataFrame]]:
-        """The rows of df that the summary counts, some at a time: their places, and `__v`, the value of each."""
-        for first in range(0, max(df.height, 1), ROWS):
-            some = df.slice(first, ROWS).with_row_index("__row", first)
-            rows, _ = counted_rows(s, some, self._skims, where, self._constants)
-            yield rows["__row"].to_numpy(), rows
+    def of(self, first: int, last: int) -> np.ndarray:
+        some = self.numbers[first:last]
+        return some if self.places is None else self.places[some]
 
 
-def coded(s: Summary, rows: Rows, where: str, put: Callable[[np.ndarray], str]) -> Coded:
-    """The rows of `from:` as summary `s` (not a Python one) counts them. put: keeps an array and gives its name."""
-    df = rows.of(s)
-    n = df.height
-    kept = np.zeros(n, bool)
-    value = np.zeros(n) if s.kind == "stat" and s.value is not None else None
-    bins = np.zeros(n, np.uint32) if s.kind == "bins" else None
-    for at, some in rows.counted(s, df, where):
-        kept[at] = True
-        if value is not None:
-            value[at] = some["__v"].to_numpy()
-        if bins is not None:
-            v = some["__v"].to_numpy()
-            index = bin_of(s, v, where)
-            # a value just above an edge (by a billionth of the width) does not call for the equal bin it is in
-            bins[at] = 2 * index + (equal_bins(s, v) <= index if s.width else 0)
+def coded(
+    s: Summary, columns: Columns, where: str, arrays: Arrays, skims: Skims | None, constants: Constants | None
+) -> Coded:
+    """The rows of `from:` as summary `s` (not a Python one) counts them. where: starts a message about it."""
+    table = str(s.table)
+    n = columns.height(table)
+    held = columns.named(table, s.columns(), where)
+    kept, value, bins = np.ones(n, bool), None, None
+    if s.value is not None:
+        kept[:] = False
+        value = np.zeros(n) if s.kind == "stat" else None
+        bins = np.zeros(n, np.uint32) if s.kind == "bins" else None
+        alone = replace(s, by=(), share_of=None)
+        its = {name: held[name] for name in alone.columns()}
+
+        def block(first: int, last: int) -> None:
+            some, _ = counted_rows(alone, columns.frame(table, its, first, last), skims, where, constants)
+            at, v = some["__row"].to_numpy(), some["__v"].to_numpy()
+            kept[at] = True
+            if value is not None:
+                value[at] = v
+            if bins is not None:
+                index = bin_of(s, v, where)
+                # a value just above an edge (by a billionth of the width) does not call for the equal bin it is in
+                bins[at] = 2 * index + (equal_bins(s, v) <= index if s.width else 0)
+
+        in_blocks(block, n)
+    elif s.where is not None:
+        kept = columns.kept(table, cexpr.parse(s.where), where)
     keys = [*s.by, s.share_of] if s.share_of is not None else list(s.by)
-    parts: list[tuple[str, np.ndarray, pl.Series]] = [(k, *rows.numbered(df, k)) for k in keys]
+    parts = [_key(k, held[k], columns, arrays, n) for k in keys]
     if bins is not None:
         last = int(np.max(bins, initial=0))
-        parts.append(("__bin", bins, pl.Series(np.arange(last + 1))))
+        parts.append(_Part("__bin", pl.Series(np.arange(last + 1)), bins))
     if value is not None and (few := _few(value, kept, DIRECT // _product(parts))) is not None:
-        parts.append(("__v", *few))
+        parts.append(few)
         value = None
     codes, groups = _grouped(parts, kept)
     if s.kind == "bins":
         groups = _bins(s, groups)
     if value is not None:
-        return Coded(groups, put(codes), put(_exact(value)))
-    return Coded(groups, None if len(groups) == 1 and kept.all() else put(codes))
+        return Coded(groups, arrays.put(codes), arrays.put(exact(value)))
+    return Coded(groups, None if len(groups) == 1 and kept.all() else arrays.put(codes))
 
 
 def share(s: Summary, groups: pl.DataFrame, found: Counted) -> pl.DataFrame:
@@ -120,94 +120,78 @@ def share(s: Summary, groups: pl.DataFrame, found: Counted) -> pl.DataFrame:
     return out.select(*s.by, "count")
 
 
-# ---------------------------------------------------------------- numbers for values
-def numbered(column: pl.Series) -> tuple[np.ndarray, pl.Series]:
-    """(the number of each row's value, the values), as a step is given them (core.steps `handed`); an empty cell is one of them."""
-    n = len(column)
-    whole = column.cast(pl.UInt8) if column.dtype == pl.Boolean else column
-    whole = whole.to_physical() if isinstance(column.dtype, pl.Enum) else whole
-    if n and whole.dtype.is_integer() and column.null_count() < n:
-        low, high = int(whole.min()), int(whole.max())  # type: ignore[arg-type]
-        if high - low < max(4 * n, 1 << 16):  # each value has a place in an array; 0 is that of an empty cell
-            place = np.zeros(high - low + 2, bool)
-            places = lambda a: (whole.slice(a, ROWS).cast(pl.Int64) - low + 1).fill_null(0).to_numpy()
-            for first in range(0, n, ROWS):
-                place[places(first)] = True
-            number = np.cumsum(place) - 1
-            out = np.empty(n, smallest(number[-1]))
-            for first in range(0, n, ROWS):
-                out[first : first + ROWS] = number[places(first)]
-            found = pl.Series(np.flatnonzero(place) + low - 1)
-            if place[0]:
-                found = found.scatter(0, None)
-            if isinstance(column.dtype, pl.Enum):
-                return out, column.dtype.categories.gather(found).alias(column.name)
-            return out, widen_series(found.cast(column.dtype)).alias(column.name)
-    values = column.unique().sort()
-    table = values.to_frame("value").with_row_index("number")
-    at = column.to_frame("value").join(table, on="value", how="left", nulls_equal=True, maintain_order="left")["number"]
-    return at.to_numpy().astype(smallest(max(len(values) - 1, 0))), widen_series(values).alias(column.name)
+# ---------------------------------------------------------------- numbers for groups
+def _key(name: str, column: Column, columns: Columns, arrays: Arrays, n: int) -> _Part:
+    """A column that rows are grouped by."""
+    if column.values is None:
+        numbers, values = numbered(columns.some(column, 0, n))
+        return _Part(name, values.alias(name), numbers)
+    own, values = numbered(column.values)  # a formula or a link may give one value to several numbers
+    return _Part(name, values.alias(name), arrays.get(column.array), np.append(0, own.astype(np.int64)))
 
 
-def smallest(largest: int) -> type[np.unsignedinteger]:
-    """The smallest unsigned type that holds the number."""
-    return next(t for t in (np.uint8, np.uint16, np.uint32) if largest <= np.iinfo(t).max)
-
-
-def _product(parts: list[tuple[str, np.ndarray, pl.Series]]) -> int:
+def _product(parts: list[_Part]) -> int:
     out = 1
-    for _, _, values in parts:
-        out *= max(len(values), 1)
+    for part in parts:
+        out *= max(len(part.values), 1)
     return out
 
 
-def _few(value: np.ndarray, kept: np.ndarray, room: int) -> tuple[np.ndarray, pl.Series] | None:
-    """The values as `numbered` gives them, when they are few and at most `room`; None when they are many."""
+def _few(value: np.ndarray, kept: np.ndarray, room: int) -> _Part | None:
+    """The values as a part of the group, when they are few and at most `room`; None when they are many."""
     found = np.empty(0)
-    for first in range(0, len(value), ROWS):
-        found = np.union1d(found, value[first : first + ROWS][kept[first : first + ROWS]])
+    for first in range(0, len(value), BLOCK):
+        found = np.union1d(found, value[first : first + BLOCK][kept[first : first + BLOCK]])
         if len(found) > min(FEW, room):
             return None
     out = np.zeros(len(value), np.uint8)
-    for first in range(0, len(value) if len(found) else 0, ROWS):
-        some = np.searchsorted(found, value[first : first + ROWS])
-        out[first : first + ROWS] = np.where(kept[first : first + ROWS], some, 0)
-    return out, pl.Series(found, dtype=pl.Float64)
+    for first in range(0, len(value) if len(found) else 0, BLOCK):
+        some = np.searchsorted(found, value[first : first + BLOCK])
+        out[first : first + BLOCK] = np.where(kept[first : first + BLOCK], some, 0)
+    return _Part("__v", pl.Series(found, dtype=pl.Float64), out)
 
 
-def _grouped(parts: list[tuple[str, np.ndarray, pl.Series]], kept: np.ndarray) -> tuple[np.ndarray, pl.DataFrame]:
+def _grouped(parts: list[_Part], kept: np.ndarray) -> tuple[np.ndarray, pl.DataFrame]:
     """The code of each row, by what it holds in every part, and the groups that have rows, in the order of the parts' values."""
     n, most = len(kept), _product(parts)
 
-    def places(first: int) -> np.ndarray:
+    def places(first: int, last: int) -> np.ndarray:
         """The place, from 1, of some rows' groups among all that could be there; 0 for a row that is left out."""
-        out = np.zeros(min(ROWS, n - first), np.int64)
-        for _, numbers, values in parts:
-            out *= len(values)
-            out += numbers[first : first + ROWS]
-        return np.where(kept[first : first + ROWS], out + 1, 0)
+        out = np.zeros(last - first, np.int64)
+        for part in parts:
+            out *= len(part.values)
+            out += part.of(first, last)
+        out += 1
+        out *= kept[first:last]
+        return out
 
     if most <= DIRECT:
         there = np.zeros(most + 1, bool)
-        for first in range(0, n, ROWS):
-            there[places(first)] = True
+
+        def look(first: int, last: int) -> None:
+            there[places(first, last)] = True
+
+        in_blocks(look, n)
         there[0] = True
         found = np.flatnonzero(there)
-        number = np.cumsum(there) - 1
+        number = (np.cumsum(there) - 1).astype(smallest(len(found) - 1))
         find = lambda at: number[at]
     else:
         found = np.zeros(1, np.int64)
-        for first in range(0, n, ROWS):
-            found = np.union1d(found, places(first))
+        for some in in_blocks(lambda first, last: np.unique(places(first, last)), n):
+            found = np.union1d(found, some)
         find = lambda at: np.searchsorted(found, at)
     codes = np.empty(n, smallest(len(found) - 1))
-    for first in range(0, n, ROWS):
-        codes[first : first + ROWS] = find(places(first))
+
+    def write(first: int, last: int) -> None:
+        codes[first:last] = find(places(first, last))
+
+    in_blocks(write, n)
     at = found[1:] - 1
     columns = []
-    for name, _, values in reversed(parts):
-        at, one = np.divmod(at, max(len(values), 1))
-        columns.append(values.gather(one).alias(name))
+    for part in reversed(parts):
+        at, one = np.divmod(at, max(len(part.values), 1))
+        columns.append(part.values.gather(one).alias(part.name))
     return codes, pl.DataFrame(columns[::-1]) if columns else pl.DataFrame({"__one": np.zeros(len(found) - 1, bool)})
 
 
@@ -218,10 +202,3 @@ def _bins(s: Summary, groups: pl.DataFrame) -> pl.DataFrame:
     start, width = s.bins[:2] if s.width else (0.0, 0.0)
     most = pl.lit(start) + width * (bin_ + 1 - short) if s.width else pl.lit(None, pl.Float64)
     return groups.with_columns(__max=most, __bin=bin_)
-
-
-def _exact(value: np.ndarray) -> np.ndarray:
-    """The values in 4 bytes each, when that holds every one of them exactly."""
-    with np.errstate(over="ignore"):
-        small = value.astype(np.float32)
-    return small if np.array_equal(small, value) else value

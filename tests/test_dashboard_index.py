@@ -12,13 +12,14 @@ import polars as pl
 import pytest
 
 import dashboard_project
-from choicegraph.core.dashboard import arrays, coded, counting
+from choicegraph.core.dashboard import arrays, coded, columns, counting, source
 from choicegraph.core.dashboard.index import Index
 from choicegraph.core.dashboard.panels import panels
 from choicegraph.core.project import Project
 from choicegraph.core.tables import expr as cexpr
 from choicegraph.core.tables.summaries import compute, counted_rows, merged
 from choicegraph.errors import DataError, SpecError
+from choicegraph.narrow import widen_series
 from mtcdata import copy_slice, copy_starter
 
 
@@ -182,12 +183,50 @@ def test_the_blocks_shares_put_together_are_the_whole(plain):
                 assert sum(p[name].rows for p in parts) == want[name].rows
 
 
+def small_blocks(monkeypatch) -> None:
+    """Blocks of 100 rows, so that a table of the tests has several."""
+    monkeypatch.setattr(counting, "BLOCK", 100)
+    monkeypatch.setattr(columns, "BLOCK", 100)
+    monkeypatch.setattr(coded, "BLOCK", 100)
+    monkeypatch.setattr(counting.in_blocks, "__defaults__", (100,))
+
+
+@pytest.mark.parametrize("most", [columns.MOST, 5], ids=["few values", "many values"])
+def test_a_column_holds_what_a_step_is_given(run, plain, monkeypatch, most):
+    """Every column of the levels and the zones, and every path of one or two links, whether it is kept as numbers of its values
+    or as the values themselves."""
+    monkeypatch.setattr(columns, "MOST", most)
+    small_blocks(monkeypatch)
+    decl, project = plain.decl, plain.project
+    folder = columns.Columns(decl, source.OfFolder(run, project), arrays.InMemory(), None)
+    memory = columns.Columns(decl, source.OfProject(project), arrays.InMemory(), None)
+    for table in (*Index(project).tree, "zones"):
+        names = {c for c in project.view(table).columns if c != "weight"}
+        names |= {
+            f"{a.name}.{c}" for a in decl.one_links(table) for c in project.view(a.target).columns if c != "weight"
+        }
+        names |= {
+            f"{a.name}.{b.name}.{c}"
+            for a in decl.one_links(table)
+            for b in decl.one_links(a.target)
+            for c in [*decl.entities[b.target].attrs, *decl.entities[b.target].derived]
+        }
+        want = project._following(table, names)
+        for name in sorted(names):
+            for made in (folder, memory):
+                held = made.of(table, name)
+                got = widen_series(made.some(held, 0, made.height(table)))
+                assert got.to_list() == want[name].to_list(), (table, name)
+                assert got.dtype == want[name].dtype
+                if held.values is not None and "." not in name and name not in decl.entities[table].derived:
+                    assert made._arrays.get(held.array).dtype == np.uint8 or len(held.values) > 255
+
+
 @pytest.mark.slow
 def test_the_compiled_loops_give_what_numpy_gives(plain, monkeypatch):
     """Large tables are counted by compiled loops, a block of rows at a time on several threads."""
     monkeypatch.setattr(counting, "FEW", 0)
-    monkeypatch.setattr(counting, "BLOCK", 100)
-    monkeypatch.setattr(coded, "ROWS", 64)
+    small_blocks(monkeypatch)
     for filters in FILTERS.values():
         check(Index(plain.project), plain, filters)
     r = np.random.default_rng(0)
@@ -212,10 +251,10 @@ def test_the_compiled_loops_give_what_numpy_gives(plain, monkeypatch):
 
 def test_a_group_takes_a_byte_while_there_are_few():
     column = pl.Series("x", [7, None, 7, -2], dtype=pl.Int16)
-    codes, values = coded.numbered(column)
+    codes, values = columns.numbered(column)
     assert (codes.dtype, codes.tolist(), values.to_list()) == (np.uint8, [2, 0, 2, 1], [None, -2, 7])
     many = pl.Series("x", np.arange(300)[::-1])
-    codes, values = coded.numbered(many)
+    codes, values = columns.numbered(many)
     assert codes.dtype == np.uint16 and values.gather(codes).to_list() == many.to_list()
     for odd in (
         ["b", None, "a", "b"],
@@ -225,13 +264,13 @@ def test_a_group_takes_a_byte_while_there_are_few():
         [True, None, False],
     ):
         column = pl.Series("x", odd)
-        codes, values = coded.numbered(column)
+        codes, values = columns.numbered(column)
         assert values.gather(codes).to_list() == odd and values.n_unique() == len(values)
 
 
 def test_values_are_kept_whole():
-    assert coded._exact(np.array([0.5, 3.0, np.inf])).dtype == np.float32
-    assert coded._exact(np.array([0.1])).dtype == np.float64
+    assert columns.exact(np.array([0.5, 3.0, np.inf])).dtype == np.float32
+    assert columns.exact(np.array([0.1])).dtype == np.float64
 
 
 # ---------------------------------------------------------------- on disk
@@ -269,7 +308,7 @@ def test_a_run_is_worked_out_once(own, plain, monkeypatch):
 def test_a_question_asked_again_is_answered_from_memory(own, monkeypatch):
     index = Index.open(own / "runs" / "base")
     table = index.tables(index.masks({"persons": "age  > 10", "households": "size > 1"}))["how"].frame
-    monkeypatch.setattr(Index, "_reading", _never)
+    monkeypatch.setattr(Index, "_work_out_filter", _never)
     monkeypatch.setattr(Index, "partial", _never)
     masks = index.masks({"households": "size > 1", "persons": "age > 10"})
     assert index.tables(masks)["how"].frame is table
@@ -281,9 +320,9 @@ def test_a_run_replaced_under_the_same_name_is_worked_out_again(own):
     before = set(_files(run))
     dashboard_project.run(own, homes=30)
     new = Index.open(run)
-    check(new, Plain(Project.load(run)), FILTERS["every level"])
     said = json.loads((arrays.folder_of(run) / arrays.INDEX).read_text())
     assert set(_files(run)) == {*said["files"], arrays.INDEX} and before - set(_files(run))  # the old ones are gone
+    check(new, Plain(Project.load(run)), FILTERS["every level"])
     with pytest.raises(SpecError, match="open it again"):
         old.tables(old.masks({"households": "size > 1"}))
 
@@ -378,9 +417,23 @@ def test_a_filter_reads_only_the_columns_it_names(own, monkeypatch):
     asked = []
     load = Project._load.__func__
     monkeypatch.setattr(Project, "_load", classmethod(lambda cls, f, **k: asked.append(k["only"]) or load(cls, f, **k)))
-    index.masks({"trips": "miles > 1"})
+    read = source.OfFolder._read
+    monkeypatch.setattr(source.OfFolder, "_read", lambda self, file, *c: asked.append(c) or read(self, file, *c))
+    index.masks({"vehicles": "age > 3"})
+    assert asked == [("age",)]
+    asked.clear()
     index.masks({"households": "home_zone.county == 1"})
-    assert asked == [{"trips": {"miles"}}, {"households": {"home_zone"}, "zones": {"county"}}]
+    assert asked == [("county",), ("home_zone",), ("zone_id",)]
+    asked.clear()
+    index.masks({"households": "num_workers > 1"})  # a count of other rows, which the project makes
+    assert {str(c): v for c, v in asked[0].items()} == {
+        "households": {"num_workers"},
+        "persons": {"household", "person_id", "worker"},
+    }
+    again = Index.open(own / "runs" / "base")
+    asked.clear()
+    again.masks({"households": "num_workers == 0 and home_zone.county == 2", "vehicles": "age > 5"})
+    assert not asked  # it was kept beside the run
 
 
 def test_filters_kept_in_memory_are_bounded(own, monkeypatch):
@@ -396,7 +449,7 @@ def test_filters_kept_in_memory_are_bounded(own, monkeypatch):
     ("table", "text", "error", "says"),
     [
         ("zones", "jobs > 1", SpecError, "no filter reaches 'zones'"),
-        ("households", "incme > 1", DataError, "households has no column incme"),
+        ("households", "incme > 1", DataError, "households has no column 'incme'"),
         ("households", "income", SpecError, "true or false for each row"),
         ("households", "count(members, age > 5) > 1", SpecError, "make that a column of the table"),
         ("households", "home_zone.size > 1", DataError, "home_zone.size"),
