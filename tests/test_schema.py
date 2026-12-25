@@ -4,6 +4,7 @@ import json
 import shutil
 from importlib.resources import files
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from citydata import CITY, copy_city
@@ -11,8 +12,9 @@ import yaml
 
 from choicegraph._yaml import read_yaml
 from choicegraph.cli import main as cli
+from choicegraph.core import estimate, estimation, parameters
 from choicegraph.core.graph import describe
-from choicegraph.schema import GLOBS, KINDS, NOT_MODELS, check, problems, schema
+from choicegraph.schema import ESTIMATION, GLOBS, KINDS, NOT_MODELS, PARAMETERS, check, problems, schema
 from choicegraph.spec import SpecError, with_named_specs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +25,7 @@ NAMED = {
     "models.yaml": "extension_models",
     "summaries.yaml": "summaries",
     "constants.yaml": "constants",
+    "estimation.yaml": "estimation",
 }
 
 
@@ -34,7 +37,7 @@ def _repo_files():
             or "/." in rel
         ):
             continue
-        kind = NAMED.get(f.name)
+        kind = "parameters" if f.name.endswith(".parameters.yaml") else NAMED.get(f.name)
         if kind is None and f.name in NOT_MODELS:
             continue
         if kind is None and ("/models/" in rel or rel.startswith(("benchmarks/skims/specs/", "tests/data/"))):
@@ -96,6 +99,46 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
 def test_problems_name_the_key_and_what_is_wrong(data, kind, expected):
     found = problems(data, kind)
     assert any(expected in p for p in found), found
+
+
+def test_the_schemas_of_an_estimation_take_the_keys_its_reader_takes():
+    entries, one, none = PARAMETERS["properties"]["parameters"]["anyOf"]
+    models = ESTIMATION["properties"]["models"]["additionalProperties"]["anyOf"][0]
+    assert set(one["properties"]) == set(parameters.PARAMETER_KEYS) and entries["items"] is one
+    assert set(ESTIMATION["properties"]) == set(estimation.KEYS)
+    assert set(models["properties"]) == set(estimation.MODEL_KEYS)
+    assert all(ESTIMATION["properties"][k] is v for k, v in PARAMETERS["properties"].items())
+
+
+@pytest.mark.parametrize(
+    "good, bad, where, meant",
+    [
+        ("rows:", "row:", "parameters[0].row", "rows"),
+        ("keep_sign:", "keep_sgn:", "parameters[1].keep_sgn", "keep_sign"),
+        ("observed:", "observd:", "models.tour_mode.observd", "observed"),
+        ("min_choosers:", "min_choser:", "min_choser", "min_choosers"),
+    ],
+)
+def test_a_misspelt_key_of_an_estimation_is_refused_by_its_schema_and_its_reader(tmp_path, good, bad, where, meant):
+    folder = tmp_path / "estimations/modes"
+    shutil.copytree(ROOT / "tests/data/estimations/modes", folder)
+    (tmp_path / "survey").mkdir()
+    (tmp_path / "survey/project.yaml").write_text("name: survey\n")
+    file = folder / "estimation.yaml"
+    chain = [SimpleNamespace(folder=tmp_path)]
+    assert check(file, "estimation") == [] and estimation.read(chain, "modes").min_choosers == 20
+    file.write_text(file.read_text().replace(good, bad, 1))
+    line = file.read_text().split(bad)[0].count("\n") + 1
+    said = [p for p in check(file, "estimation") if f"{where}: unknown key" in p]
+    assert len(said) == 1 and f"estimation.yaml:{line}:" in said[0] and f"did you mean '{meant}'?" in said[0]
+    with pytest.raises(SpecError, match=f"{bad[:-1]}|needs rows:"):
+        estimation.read(chain, "modes")
+
+
+def test_a_parameters_file_is_no_model_spec():
+    assert "!**/models/**/*.parameters.yaml" in GLOBS["model"]
+    assert GLOBS["parameters"] == [f"**/*{estimate.SIDECAR}"]
+    assert problems({"parameters": [], "fixd": {}}, "parameters") == ["fixd: unknown key 'fixd'; did you mean 'fixed'?"]
 
 
 def test_every_form_of_step_takes_a_stage():

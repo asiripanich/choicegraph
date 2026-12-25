@@ -1,9 +1,9 @@
 """JSON Schemas for choicegraph's YAML files, and the check that lint runs with them.
 
-Seven kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
+Nine kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
 ``summaries.yaml``, ``constants.yaml``,
-a model spec (any YAML a step names with ``model:`` or ``spec:``) and an extension's
-``models.yaml``. Editors that read JSON Schema check and complete these files as you
+a model spec (any YAML a step names with ``model:`` or ``spec:``), an extension's
+``models.yaml``, an ``estimation.yaml`` and the ``<spec>.parameters.yaml`` beside a spec. Editors that read JSON Schema check and complete these files as you
 type; ``choicegraph schema PROJECT`` writes the schemas and points VS Code at them.
 
 The schemas name every key the loaders read, so a key they don't know (a typo such as
@@ -12,7 +12,7 @@ shape (expressions, alternatives, file names) are still checked by the loaders.
 
 :func:`check` runs a small checker that knows the parts of JSON Schema used here
 (type, properties, additionalProperties, required, enum, items, anyOf, if/then/else,
-minimum, $ref to $defs), so choicegraph needs no schema library.
+minimum, minItems, maxItems, $ref to $defs), so choicegraph needs no schema library.
 """
 
 from __future__ import annotations
@@ -26,7 +26,17 @@ from .spec import LEG_KEYS, SpecError
 
 NO_FORM = "is not one of the forms this key takes"
 DRAFT = "http://json-schema.org/draft-07/schema#"
-KINDS = ("project", "package", "entities", "model", "extension_models", "summaries", "constants")
+KINDS = (
+    "project",
+    "package",
+    "entities",
+    "model",
+    "extension_models",
+    "summaries",
+    "constants",
+    "estimation",
+    "parameters",
+)
 
 # ---------------------------------------------------------------- building blocks
 STR = {"type": "string"}
@@ -612,6 +622,97 @@ CONSTANTS = {
     "additionalProperties": {"anyOf": [NUM, {"type": "object", "additionalProperties": NUM}]},
 }
 
+# ---------------------------------------------------------------- estimation.yaml and <spec>.parameters.yaml
+# the keys of core.parameters.parse and core.estimation.read (a test holds them equal)
+_ROW = {
+    "anyOf": [STR, obj({"re": described(STR, "a regular expression, searched for in name[key/alternative]")}, ("re",))]
+}
+_ROWS = {
+    "anyOf": [*_ROW["anyOf"], {"type": "array", "items": _ROW, "minItems": 1}],
+    "description": "coefficients as the spec reads them: name, name[key/alternative] with * and a|b, {re: expression}, "
+    "or a list of these",
+}
+_MODEL_ROWS = {"type": "object", "additionalProperties": _ROWS}
+_BY = ("name", "index", "alt")
+_ENTRY = obj(
+    {
+        "rows": described(_MODEL_ROWS, "a model and its coefficients that the entry fits, such as {tour_mode: b_cost}"),
+        "group": {
+            "anyOf": [{"enum": ["one", "each", *_BY]}, {"type": "array", "items": {"enum": [*_BY]}}],
+            "description": "one (the default): one number for all the cells; each: a number for every cell; name, index "
+            "or alt, or a list of them: a number for each of their values",
+        },
+        "move": {
+            "type": "array",
+            "items": NUM,
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "how far the number may go from the value now: [lowest, highest], such as [-2, 2]",
+        },
+        "bounds": {
+            "type": ["array", "null"],
+            "items": {"type": ["number", "null"]},
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "where the value itself must stay: [lowest, highest], null for an open end",
+        },
+        "keep_sign": described(BOOL, "true: no cell crosses 0"),
+        "name": described(STR, "how the report calls the number"),
+    },
+    ("rows",),
+)
+_FITTED = {
+    "parameters": {
+        "anyOf": [{"type": "array", "items": _ENTRY}, _ENTRY, {"type": "null"}],
+        "description": "the coefficients to fit: a list of entries with rows:",
+    },
+    "fixed": {
+        "type": ["object", "null"],
+        "additionalProperties": _ROWS,
+        "description": "a model and its coefficients that keep their values",
+    },
+}
+PARAMETERS = obj(_FITTED)
+_COLUMN = {"type": "string", "pattern": r"^\w+\.\w+$"}
+_ESTIMATED = obj(
+    {
+        "observed": described(
+            _COLUMN, "the column that holds the choice, as table.column; the one the model writes by default"
+        ),
+        "weight": described(_COLUMN, "the column that weights each chooser, as table.column"),
+        "sample": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "how many zones each chooser draws, for a destination model; every zone by default",
+        },
+    }
+)
+ESTIMATION = obj(
+    {
+        "description": STR,
+        "survey": described(STR, "the project folder of the survey's tables, from this file's folder"),
+        "models": {
+            "type": "object",
+            "additionalProperties": {
+                "anyOf": [_ESTIMATED, {"type": "null"}],
+                "description": "where the survey has the model's choice (observed, weight, sample), or nothing",
+            },
+            "description": "the models to fit, in order: each reads the new values of those before it",
+        },
+        **_FITTED,
+        "min_choosers": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "a coefficient is fitted when this many choosers ask for a higher value and for a lower one "
+            "(10 by default)",
+        },
+        "hold_size_unit": described(
+            BOOL, "one weight in the size of a zone keeps its value, as the unit of the others (true by default)"
+        ),
+    },
+    ("survey", "models"),
+)
+
 _BODIES = {
     "project": PROJECT,
     "package": PACKAGE,
@@ -620,6 +721,8 @@ _BODIES = {
     "extension_models": EXTENSION_MODELS,
     "summaries": SUMMARIES,
     "constants": CONSTANTS,
+    "estimation": ESTIMATION,
+    "parameters": PARAMETERS,
 }
 TITLES = {
     "project": "choicegraph project.yaml",
@@ -629,6 +732,8 @@ TITLES = {
     "extension_models": "choicegraph extension models.yaml",
     "summaries": "choicegraph summaries.yaml",
     "constants": "choicegraph constants.yaml",
+    "estimation": "choicegraph estimation.yaml",
+    "parameters": "choicegraph parameters file: which coefficients of a spec an estimation fits",
 }
 
 
@@ -723,6 +828,8 @@ def _problems(value, s: dict, path: tuple) -> list[tuple[tuple, str]]:
                 out += _problems(v, extra, (*path, k))
     if isinstance(value, list) and len(value) < s.get("minItems", 0):
         out.append((path, f"needs at least {s['minItems']} item{'s' if s['minItems'] > 1 else ''}"))
+    if isinstance(value, list) and len(value) > s.get("maxItems", len(value)):
+        out.append((path, f"takes {s['maxItems']} items, not {len(value)}"))
     if isinstance(value, list) and isinstance(s.get("items"), dict):
         for i, v in enumerate(value):
             out += _problems(v, s["items"], (*path, i))
@@ -768,7 +875,7 @@ def check(path: str | Path, kind: str) -> list[str]:
 
 # ---------------------------------------------------------------- writing for editors
 # files of a package's models/ that are not model specs, by the names the starters give them
-NOT_MODELS = ("summaries.yaml", "write_tables.yaml", "trip_matrices.yaml", "classes.yaml")
+NOT_MODELS = ("summaries.yaml", "write_tables.yaml", "trip_matrices.yaml", "classes.yaml", "*.parameters.yaml")
 GLOBS = {
     "project": ["**/project.yaml"],
     "package": ["**/package.yaml"],
@@ -777,6 +884,8 @@ GLOBS = {
     "extension_models": [],
     "summaries": ["**/models/summaries.yaml"],
     "constants": ["**/constants.yaml"],
+    "estimation": ["**/estimations/*/estimation.yaml"],
+    "parameters": ["**/*.parameters.yaml"],
 }
 
 
