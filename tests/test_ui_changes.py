@@ -561,7 +561,7 @@ def made_here(ws: Workspace) -> dict[str, dict]:
 
 def test_what_the_app_changes_on_a_step_that_the_project_adds_is_a_change_of_its_own(adding):
     ws, project = adding, adding.root / "project.yaml"
-    was, tables = project.read_text(), "travel.third"
+    was, tables = project.read_text(), "travel.write_tables"
     assert "write_tables" not in ws.changes()["counts"] and not made_here(ws)  # that it is there is no change
     ws.edit(tables, None, "set_setting", {"key": "format", "value": "parquet"})
     ws.edit("travel.make_tours", None, "set_setting", {"key": "z", "value": "1"})
