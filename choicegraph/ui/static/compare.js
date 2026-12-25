@@ -106,10 +106,10 @@ export function CompareScreen({ hash, signature }) {
   </div>`;
 }
 
-// what the server says, as a sentence; a run's name at its start stays as it is
+// what the server says, as a sentence; the name of a run or of a file at its start stays as it is
 const sentence = (text, names = []) => {
   const t = text.trim();
-  const named = names.some((n) => t.startsWith(n) && !/\w/.test(t[n.length] || " "));
+  const named = /^\S+[/._]\w/.test(t) || names.some((n) => t.startsWith(n) && !/\w/.test(t[n.length] || " "));
   return (named ? t : first(t)) + (/[.!?]$/.test(t) ? "" : ".");
 };
 
