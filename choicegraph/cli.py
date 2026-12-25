@@ -395,7 +395,7 @@ def cmd_import(args) -> int:
         f"see {out / 'import_report.md'}"
     )
     if report.unfinished:
-        print("steps with rows left fail choicegraph lint until you write them (their spec has not_imported:)")
+        print("choicegraph lint fails until you write what is left: the project names it under not_imported:")
     return 0
 
 

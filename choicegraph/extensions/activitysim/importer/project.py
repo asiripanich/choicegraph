@@ -4,9 +4,9 @@
 
 settings.yaml's `models:` is the run order. Each model with a step in ../models.yaml becomes
 `use: activitysim.<model>` with its spec and coefficients imported (model.py); the others
-are listed in the report. A step whose spec has rows the importer could not convert carries
-`not_imported:`, so `choicegraph lint` fails until those are written by hand: the report
-(import_report.md) lists each row with the reason.
+are listed in the report. Rows the importer could not convert are named under `not_imported:`, in
+a step's spec or on the table in entities.yaml whose annotate file has them, so `choicegraph lint`
+fails until they are written by hand: the report (import_report.md) lists each row with the reason.
 """
 
 from __future__ import annotations

@@ -673,6 +673,9 @@ class State:
     )  # _PARTICIPANTS = pd.merge(joint_tour_participants, tours...)
     subsets: dict[str, ast.expr] = field(default_factory=dict)  # _JOINT_TOURS = tours[cond]: temp -> cond on tours
     aggregates: dict[str, dict[str, str]] = field(default_factory=dict)
+    taken: dict[str, dict[str, str]] = field(
+        default_factory=dict
+    )  # table -> {a column that another model needs: its text}
     fleet: Fleet | None = None  # the vehicles, in a project that has them
     vehicle_temps: dict[str, OneVehicle] = field(default_factory=dict)  # temporaries that say something of one vehicle
     derived: dict[str, str] = field(default_factory=dict)  # the columns that the file has made so far
@@ -723,8 +726,12 @@ class State:
 
     def add(self, table: str, name: str, text: str) -> str:
         """Another table's column for an expression, called `name` if no other column is. Returns what it is called."""
-        have = self.aggregates.setdefault(table, {})
-        while have.get(name, text) != text or (name not in have and name in self.columns.get(table, ())):
+        have, taken = self.aggregates.setdefault(table, {}), self.taken.get(table, {})
+        while (
+            have.get(name, text) != text
+            or taken.get(name, text) != text
+            or (name not in have and name in self.columns.get(table, ()))
+        ):
             name += "_"
         have[name] = text
         return name
@@ -761,7 +768,7 @@ class State:
             if expr == text:
                 return col
         col = f"{prefix}_{_slug(ast.unparse(test))}" if test is not None else prefix
-        while col in have:  # the name is a shortened slug: another condition may share it
+        while col in have or self.taken.get(table, {}).get(col, text) != text:  # a shortened slug: others may share it
             col += "_"
         have[col] = text
         return col

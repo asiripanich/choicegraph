@@ -58,6 +58,8 @@ Import a folder again to get the changes below: a project that an earlier versio
   the trip's own origin and the half tour's end for both legs.
 - The composition of a joint tour reads its household's columns, not those of the same name of its person (ARC).
 - A person who works from home has no workplace for the models after the one that decides it (MWCOG, SEMCOG).
+- `choicegraph lint` and a run fail for every row that was not converted. A row of an annotate file, of the made-up households, of CDAP's
+  spec or of a preprocessor of the hours was in the report only, and the project ran without it.
 
 ### Windows
 

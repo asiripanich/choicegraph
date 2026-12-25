@@ -21,6 +21,7 @@ from . import spec as imp
 from .coefficients import Coefficients
 from .configs import Configs, extension_yaml
 from .folder import ModelsFolder
+from .tables import reasons
 from .translator import ImportError_, Translator
 
 
@@ -112,6 +113,8 @@ def import_cdap(
         header="from ActivitySim's cdap_indiv_and_hhsize1.csv",
     )
     indiv.yaml["coefficients"] = "cdap.csv"
+    if indiv.skipped:
+        indiv.yaml["not_imported"] = reasons(indiv.skipped)
     if "orig." in str(indiv.yaml):  # zone columns of the person's home zone
         indiv.insert({"od": {"orig": "chooser.home_zone_id"}})
     rows = interactions(inter_csv)

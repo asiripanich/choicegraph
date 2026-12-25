@@ -79,8 +79,14 @@ files, so it never writes over an edit. Put the folder under Git before you edit
 
 ## 3. Finish what is left
 
-A step with rows not converted has `not_imported:` in its spec, so `choicegraph lint` fails until you write
-those rows as terms ([Choice model specs](https://cg.amarin.dev/stable/models/spec.html)) and delete the key. Then check the project:
+Each row that was not converted is named under `not_imported:`, and `choicegraph lint` and `choicegraph run`
+fail until you write it and delete the key:
+
+- in a step's spec, for a row of its spec or preprocessor: write it as a term or under `prepare:`
+  ([Choice model specs](https://cg.amarin.dev/stable/models/spec.html));
+- on a table in the package's `entities.yaml`, for a row of an annotate file: write it under `derived:`.
+
+Then check the project:
 
 ```console
 $ choicegraph lint OUT_DIR

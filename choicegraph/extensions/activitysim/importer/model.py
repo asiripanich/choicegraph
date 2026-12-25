@@ -21,7 +21,7 @@ from .configs import Configs, expression_rows
 from .folder import ModelsFolder
 from .periods import Periods
 from .report import ModelLine, Report
-from .tables import PERSONS_MERGED, Tables, targets
+from .tables import PERSONS_MERGED, Tables, reasons, targets
 from .translator import ImportError_, Translator, blank_with
 
 
@@ -131,7 +131,7 @@ class Model:
         self._add_prepare(got)
         self._wire(got)
         if got.skipped or self.skipped:
-            got.yaml["not_imported"] = _reasons([*self.skipped, *got.skipped])
+            got.yaml["not_imported"] = reasons([*self.skipped, *got.skipped])
         self.folder.add_spec(got)
         for column, test in (self.over.get("empties") or {}).items():
             self.tables.emptied[column] = ast.parse(test, mode="eval").body
@@ -168,7 +168,7 @@ class Model:
         )
         self._count(csv.name, rows, skipped)
         if skipped:
-            spec["not_imported"] = _reasons(skipped)
+            spec["not_imported"] = reasons(skipped)
         self.folder.add(self.label, spec, "from ActivitySim's accessibility.csv")
 
     def _probabilities(self) -> None:
@@ -195,7 +195,7 @@ class Model:
             out["prepare"] = {"derived": derived}
         out["probabilities"] = {"table": src.name, **{k: v for k, v in spec.items() if k in ("match", "between")}}
         if skipped:
-            out["not_imported"] = _reasons(skipped)
+            out["not_imported"] = reasons(skipped)
         self.folder.add(self.label, out, f"from ActivitySim's {src.name}", folded=True)
         self.line.note = f"{src.name} copied as the table of shares"
         self.line.with_ = {k: yml[v] for k, v in (spec.get("with") or {}).items() if v in yml}
@@ -271,17 +271,19 @@ class Model:
                 k: f"chooser.{k}" if re.match(r"(person|household|tour|orig)\.", v) else v for k, v in names.items()
             }
         alts_pre = yml.get("ALTS_PREPROCESSOR") or {}  # columns of the alternatives (tdd_alts) that the spec reads
-        if self.part and self.part.spec in alts_pre:
-            alts_pre = alts_pre[self.part.spec]
-        elif "SPEC" not in alts_pre:
-            # the tours' parts share one alternatives table: a part with no preprocessor reads what another part's makes
-            alts_pre = next((v for v in alts_pre.values() if isinstance(v, dict) and "SPEC" in v), {})
-        if (alts_csv := cfgs.path(alts_pre.get("SPEC"))) is not None:
-            rows = expression_rows(alts_csv)
-            made = self.tables.preprocess(rows, "tdd_alts", yml.get("CONSTANTS"), adds=["duration"])
+        # one for each spec of a tour scheduling model: they add to one table, and a spec may read what another's makes
+        each = {None: alts_pre} if "SPEC" in alts_pre else alts_pre
+        for spec, given in each.items():
+            if (alts_csv := cfgs.path(given.get("SPEC"))) is None:
+                continue
+            made = self.tables.preprocess(
+                expression_rows(alts_csv), "tdd_alts", yml.get("CONSTANTS"), adds=["duration"]
+            )
             self.tables.need("tdd_alts", made.columns)
             names |= {c: f"alt.{c}" for c in made.columns}
-            self.report.add_rows(self.asim, str(alts_pre["SPEC"]), made.skipped)
+            if made.skipped and spec in (None, self.part and self.part.spec):  # each once, and counted if it is left
+                self._count(alts_csv.name, len(made.skipped), made.skipped)
+                self.skipped += made.skipped
         alt_file = cfgs.path(over.get("alternative_columns"))
         if alt_file is not None:  # an alternatives table: its columns are the alternative's
             header = alt_file.read_text(encoding="utf-8").splitlines()[0]
@@ -509,7 +511,7 @@ class Model:
             )
         if sample is not None and sample_csv is not None:
             if sample.skipped:
-                sample.yaml["not_imported"] = _reasons(sample.skipped)
+                sample.yaml["not_imported"] = reasons(sample.skipped)
             self._count(sample_csv.name, sample.rows, sample.skipped, sample.unavailable)
             self.folder.add(f"{self.model}_sample", sample.yaml, sample.header)
 
@@ -680,11 +682,6 @@ class Model:
             self.folder.add_file(name, scheduling.GENERATED[name](self.cfgs))
         else:
             self.report.notes.append(f"{self.asim}: {name} (wiring.yaml {key}:) is not in the configs folders")
-
-
-def _reasons(skipped: list) -> list[str]:
-    """The rows that were not converted, for not_imported: in a spec, on which lint fails."""
-    return [f"{label}: {why}" for label, _expr, why in skipped]
 
 
 def _bracketed(test: str) -> str:

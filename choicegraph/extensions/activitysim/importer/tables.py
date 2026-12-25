@@ -13,6 +13,7 @@ from typing import Any
 from .annotate import LINKS, Annotated, Annotator, State, translate_file, translate_rows
 from .configs import Configs, expression_rows, extension_yaml
 from .report import ModelLine, Report
+from .translator import ImportError_
 from .vehicles import Fleet
 
 TABLES = {"land_use": "zones"}  # ActivitySim's table name -> choicegraph's
@@ -42,6 +43,7 @@ class Tables:
     written: dict[str, list[str]] = field(default_factory=dict)  # table -> the columns the project's models write
     done: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns the models imported so far write
     needed: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> the derived columns models read of it
+    unconverted: dict[str, list[str]] = field(default_factory=dict)  # table -> the rows of its files left to write
     emptied: dict[str, ast.expr] = field(default_factory=dict)  # a persons column -> for whom a model sets it to -1
     absent: dict[str, str] = field(default_factory=dict)  # a column no step makes -> the left out model that would
     stored: dict[str, list[str]] = field(default_factory=dict)  # table -> its columns that no file and no `as:` gives
@@ -165,6 +167,7 @@ class Tables:
                 bad = result.skipped[skipped:]
                 report.models.append(ModelLine(csv_name, "", result.rows - rows, len(bad), f"annotate of {table}"))
                 report.add_rows(csv_name, csv_name, bad)
+                self.unconverted.setdefault(table, []).extend(reasons(bad, csv_name))
             if self.fleet is not None and table == "tours":
                 self.fleet.learn(state.defs)
             self.derived[table] = result.columns
@@ -216,6 +219,7 @@ class Tables:
             aliases=self.aliases,
             fleet=self.fleet,
             temps=dict.fromkeys(self.absent, Annotator.BLANK),
+            taken=self.needed,
             **more,
         )
 
@@ -258,8 +262,10 @@ class Tables:
 
     def need(self, table: str, columns: dict[str, str]) -> None:
         """A model reads these columns of a table, which each expression gives."""
-        if columns:
-            self.needed.setdefault(table, {}).update(columns)
+        have = self.needed.setdefault(table, {}) if columns else {}
+        for column, text in columns.items():
+            if have.setdefault(column, text) != text:
+                raise ImportError_(f"two models make {table}.{column}: one as {have[column]}, the other as {text}")
 
     # ---- what they come to
     def entities(self, report: Report) -> dict[str, dict]:
@@ -293,7 +299,16 @@ class Tables:
         for table in sorted(self.needed, key=lambda t: t.endswith("_alts")):  # the alternatives' tables last
             entry = out.setdefault(table, {"key": entity_of(table).get("key")})
             entry.setdefault("derived", {}).update(self.needed[table])
+        for table, left in self.unconverted.items():
+            if left:
+                out[table]["not_imported"] = left
         return out
+
+
+def reasons(skipped: list[tuple[str, str, str]], file: str = "") -> list[str]:
+    """The rows that were not converted, for not_imported: in a spec or on a table, on which lint fails. file: where they
+    are, if not in the spec that says so."""
+    return [f"{label}{f' of {file}' if file else ''}: {why}" for label, _expr, why in skipped]
 
 
 def entity_of(table: str) -> dict:

@@ -24,7 +24,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
-from ...errors import SpecError
+from ...errors import SpecError, not_imported
 from ...narrow import WEIGHT
 from ...spec_files import file_names
 from ...yaml_lines import shown
@@ -59,6 +59,7 @@ class EntityDecl:
     alias: str | None = None  # namespace in specs (persons -> person)
     packages: list[str] = field(default_factory=list)
     checks: list[CheckDecl] = field(default_factory=list)  # formulas every loaded row should meet
+    not_imported: list[str] = field(default_factory=list)  # rows of ActivitySim's annotate files that are left to write
 
     @property
     def columns(self) -> list[str]:
@@ -335,6 +336,7 @@ class Declarations:
                 self.entities[e.name] = EntityDecl(
                     e.name, e.key, dict(e.attrs), dict(e.derived), e.weight, e.alias, list(e.packages), list(e.checks)
                 )
+                self.entities[e.name].not_imported += e.not_imported
                 continue
             if have.key != e.key:
                 raise SpecError(f"entity {e.name!r}: key {e.key!r} in {pkg.name} but {have.key!r} in {have.packages}")
@@ -347,6 +349,7 @@ class Declarations:
                 mine = have.attrs.get(a, column)
                 have.attrs[a] = merge(mine, column, f"entity {e.name!r}: {a} in {pkg.name} and {have.packages}")
             have.checks += [c for c in e.checks if c not in have.checks]
+            have.not_imported += e.not_imported
             have.derived.update(e.derived)
             have.weight = have.weight or e.weight
             have.alias = have.alias or e.alias
@@ -398,6 +401,11 @@ class Declarations:
                 if e.alias in aliases:
                     problems.append(f"alias {e.alias!r} is used by {aliases[e.alias]} and {e.name}")
                 aliases[e.alias] = e.name
+            if e.not_imported:
+                problems.append(
+                    f"{e.name}: {not_imported(e.not_imported)}; write them under derived: in entities.yaml and delete "
+                    "not_imported:"
+                )
             known = set(e.columns) | set(e.derived) | {link.name for link in self.one_links(e.name)}
             formulas = [(d, src) for d, src in e.derived.items()]
             formulas += [(f"checks[{i}]", c.that) for i, c in enumerate(e.checks)]

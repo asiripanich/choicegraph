@@ -44,7 +44,7 @@ class Report:
 
     @property
     def unfinished(self) -> bool:
-        """Has a step of the project rows that the user must write, so that its spec carries not_imported:."""
+        """Has the project rows that the user must write, which its files name under not_imported:."""
         return bool(self.rows) or any(m.step and m.note.startswith("not imported") for m in self.models)
 
     @property
@@ -100,8 +100,9 @@ class Report:
                 "",
                 "## Rows not converted",
                 "",
-                "A step with rows here carries `not_imported:` in its spec, so `choicegraph lint` fails until you",
-                "write these as terms (or derived variables) and delete the key.",
+                "Each is named under `not_imported:`: in the step's spec, or on the table in `entities.yaml` for a row of an",
+                "annotate file. `choicegraph lint` and a run fail until you write them (as terms, or as derived columns) and",
+                "delete the key.",
                 "",
                 "| model | file | label | expression | reason |",
                 "|---|---|---|---|---|",

@@ -16,7 +16,7 @@ from choicegraph.core.tables.expr import parse, to_polars
 
 from .configs import Configs, expression_rows
 from .report import ModelLine, Report
-from .tables import KEYS, Tables, entity_of
+from .tables import KEYS, Tables, entity_of, reasons
 from .translator import ImportError_
 
 STEP = "activitysim.disaggregate_accessibility"
@@ -75,6 +75,8 @@ def templates(
                     made = made.with_columns(pl.col(column).cast(pl.Int64))  # a clip of whole numbers, as pandas has it
             report.models.append(ModelLine(name, "", got.rows, len(got.skipped), f"annotate of the made-up {table}"))
             report.add_rows(name, name, got.skipped)
+            if got.skipped:
+                entities[table].setdefault("not_imported", []).extend(reasons(got.skipped, name))
         attrs = {*entity_of(table)["attrs"], *(entities.get(table, {}).get("attrs") or ())}
         ids = {KEYS[table]: KEYS[table], **{link: KEYS[to] for link, to in links.items()}}
         keep = [pl.col(f"proto_{column}").alias(name) for name, column in ids.items()]
