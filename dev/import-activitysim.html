@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=c548f3f4" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=370e01cc" />
     
     
 
@@ -203,6 +203,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
 <li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 </ul>
@@ -332,6 +333,12 @@
 <p><strong>One command turns an ActivitySim configs folder into a choicegraph project.</strong> It converts the settings, the
 specs, the coefficients, the annotate files and the preprocessors, and writes a report of anything it could
 not convert. Most of the work after that is reading the report.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/import.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/bdca33e900be98d4af864529a8670a51545407b2/videos/import.mp4" aria-label="Video: Bring your ActivitySim model, 2:41"></video>
+<figcaption><strong>Video, 2:41.</strong> One command converts a configs folder; then read the report, run it and check it. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>import<span class="w"> </span>activitysim<span class="w"> </span>configs<span class="w"> </span>myproject
 <span class="go">made myproject: 31 steps; 0 rows not converted, 0 models not imported; see myproject/import_report.md</span>
 </pre></div>

@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=c548f3f4" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=370e01cc" />
     
     
 
@@ -203,6 +203,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
 <li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 </ul>
@@ -371,6 +372,12 @@ under <code class="docutils literal notranslate"><span class="pre">scenarios/</s
 <p>The two runs use the same seed and the same households, so they differ only by what the scenario changes.</p>
 <p><strong>Coming from ActivitySim:</strong> there, a scenario is usually a copy of the configs folder with a few files changed.
 Here it is one file with only the changes, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> puts its results beside the base run's.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/scenarios.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/bdca33e900be98d4af864529a8670a51545407b2/videos/scenarios.mp4" aria-label="Video: Scenarios, 2:16"></video>
+<figcaption><strong>Video, 2:16.</strong> Double the transit fares in a small file, compare with the base run, and see how sure the answer is. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
 <section id="write-one">
 <h2>Write one<a class="headerlink" href="#write-one" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">examples/mtc_small/scenarios/dearer_driving.yaml</span></code> makes driving dearer:</p>

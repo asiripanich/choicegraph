@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=c548f3f4" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=370e01cc" />
     
     
 
@@ -203,6 +203,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
 <li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 </ul>
@@ -334,6 +335,12 @@ agree.</strong> The models make the day's trips, AequilibraE assigns the car tri
 the congested times go back to the models, until under 1% of the car trips move. The run below simulates 50,000
 households and settled in four passes: <strong>4 minutes 14 seconds, with a peak of 3.5 GB</strong> for the run itself, on a
 laptop in Docker.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/loop.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/bdca33e900be98d4af864529a8670a51545407b2/videos/loop.mp4" aria-label="Video: Demand and roads in a loop, 1:53"></video>
+<figcaption><strong>Video, 1:53.</strong> The models and the roads take turns until they agree. Recorded on a cloud machine with 4 cores, December 2026, so it takes longer there than in the figures on this page; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
 <p><code class="docutils literal notranslate"><span class="pre">examples/mtc_region</span></code> is ActivitySim's prototype_mtc_full example (1,454 zones) on choicegraph's models. Where
 people work and study and how many cars they own are chosen again in every pass, on the latest skims. The
 50,000 households (131,787 people) are a random 1.7% of the region's 2.88 million.</p>

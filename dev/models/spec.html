@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=c548f3f4" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=370e01cc" />
     
     
 
@@ -203,6 +203,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 </ul>
@@ -336,6 +337,12 @@ MTC example's models (they are written the same way).</p>
 ActivitySim spec sheet becomes one term under <code class="docutils literal notranslate"><span class="pre">utilities:</span></code>, and the coefficient names in its cells become
 rows of the coefficients CSV (<a class="reference internal" href="../import-activitysim.html#how-a-spec-is-converted"><span class="std std-ref">how the import converts them</span></a>).
 An <code class="docutils literal notranslate"><span class="pre">availability:</span></code> rule replaces a -999 term.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="../_static/video/read-a-model.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/bdca33e900be98d4af864529a8670a51545407b2/videos/read-a-model.mp4" aria-label="Video: Read and change a model, 2:19"></video>
+<figcaption><strong>Video, 2:19.</strong> Open the car ownership model, read one line of it, and change a few numbers. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="../videos.html">All videos</a></figcaption>
+</figure>
 <div class="cg-figure">
 <svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 250" role="img" aria-label="How a spec turns into a choice for one chooser. attributes give each alternative its values; availability drops the alternatives the chooser cannot take; utilities add up terms times coefficients from the CSV for the rest; probabilities come from a logit or nested logit; the choice is drawn and written to the choice log.">
   <defs><marker id="cg-sphead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>

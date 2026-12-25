@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=c548f3f4" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=370e01cc" />
     
     
 
@@ -203,6 +203,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 </ul>
@@ -332,6 +333,12 @@
 <p><strong>Put a Python file in a package folder, give the step a file in <code class="docutils literal notranslate"><span class="pre">models/</span></code>, list its name in
 <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, and name the package in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</strong> That is a step of your own. Every step says which tables and columns it reads and
 writes, so <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> can check the run before it starts and a run in blocks knows where it may go.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="../_static/video/own-step.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/bdca33e900be98d4af864529a8670a51545407b2/videos/own-step.mp4" aria-label="Video: Write your own step, 1:48"></video>
+<figcaption><strong>Video, 1:48.</strong> A few lines of Python become a step of the run, and lint checks them. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="../videos.html">All videos</a></figcaption>
+</figure>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">myregion</span><span class="o">/</span>
   <span class="n">project</span><span class="o">.</span><span class="n">yaml</span>                 <span class="n">names</span> <span class="n">the</span> <span class="n">package</span> <span class="ow">in</span> <span class="n">run</span><span class="p">:</span>
   <span class="n">packages</span><span class="o">/</span><span class="n">mysteps</span><span class="o">/</span>
