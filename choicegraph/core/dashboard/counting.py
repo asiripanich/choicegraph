@@ -1,18 +1,22 @@
 """Counting the rows that a filter keeps, group by group.
 
 Each row of a table has a code: 0 when a panel does not count it, else the number of its group. `counted` goes over the
-rows once, in blocks, and adds up what the panels of one table ask for. It never copies the rows: a row that the filter leaves
+rows once, in blocks, and adds up what the panels of one table ask for. It never copies the rows: a row that the panel leaves
 out is counted as code 0, whose sums nobody reads.
 
 A small table is added up with NumPy. A large one has the compiled loops of `kernel`, on several threads, which give the same
 numbers: the blocks do not depend on how many threads there are, and are put together in their order.
+
+Threads of Python and not of Numba (prange), whose own may be used by one caller at a time: a dashboard answers several.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import cached_property
+from typing import TypeVar
 
 import numpy as np
 
@@ -21,9 +25,10 @@ from ...machine import cores
 FEW = 200_000  # a table of fewer rows is added up with NumPy, in less time than it takes to load the compiled loops
 BLOCK = 1 << 20  # rows a thread takes at a time
 LANES = 4  # sums that the compiled loops keep side by side (see kernel)
-WIDE = 4096  # a panel with more groups than this has one lane
+WIDE = 4096  # for more groups than this they keep one
 ONE = np.ones(1)  # the weight of every row of a table without weights
-ALL = np.ones(1, bool)
+
+_T = TypeVar("_T")
 
 
 @dataclass(frozen=True)
@@ -55,21 +60,18 @@ def counted(asked: Sequence[Asked], keep: np.ndarray | None = None, weight: np.n
     if not asked:
         return []
     n = len(asked[0].codes)
-    size = max(BLOCK, 8 * max(a.groups for a in asked))
-    starts = range(0, max(n, 1), size)
-    part = lambda first: [_block(a, first, min(first + size, n), keep, weight, n >= FEW) for a in asked]
-    threads = min(cores.threads(), len(starts))
-    if threads > 1:
-        with ThreadPoolExecutor(threads, thread_name_prefix="choicegraph-dashboard") as pool:
-            blocks = list(pool.map(part, starts))
-    else:
-        blocks = [part(first) for first in starts]
+
+    def block(first: int, last: int) -> list[Counted]:
+        some = _Some(last - first, None if keep is None else keep[first:last])
+        return [_block(a, first, last, some, weight, n >= FEW) for a in asked]
+
+    blocks = in_blocks(block, n, max(BLOCK, 8 * max(a.groups for a in asked)))
     out = blocks[0]
-    for block in blocks[1:]:
-        for whole, more in zip(out, block, strict=True):
-            _add(whole, more)
-    for each in out:
-        if weight is None:
+    for more in blocks[1:]:
+        for whole, its in zip(out, more, strict=True):
+            _add(whole, its)
+    if weight is None:
+        for each in out:
             each.weights = each.rows.astype(np.float64)
     return out
 
@@ -95,15 +97,39 @@ def _add(whole: Counted, more: Counted) -> None:
         np.maximum(whole.high, more.high, out=whole.high)
 
 
-def _block(
-    asked: Asked, first: int, last: int, keep: np.ndarray | None, weight: np.ndarray | None, compiled: bool
-) -> Counted:
-    """The rows from first to last."""
-    codes = _closed(asked.codes[first:last])
-    kept = None if keep is None else _closed(keep[first:last])
+class _Some:
+    """The rows of a block that the filter keeps."""
+
+    def __init__(self, n: int, keep: np.ndarray | None) -> None:
+        """keep: a flag for each of the block's n rows (None: all are kept)."""
+        self._n, self.keep = n, keep
+        self.most = keep is None or 2 * int(np.count_nonzero(keep)) > n
+
+    @cached_property
+    def flags(self) -> np.ndarray:
+        return _closed(np.ones(self._n, np.uint8) if self.keep is None else np.asarray(self.keep).view(np.uint8))
+
+    @cached_property
+    def places(self) -> np.ndarray:
+        """The places of the rows that are kept."""
+        if self.keep is None:
+            return _closed(np.arange(self._n, dtype=np.uint32))
+        from .kernel import places
+
+        at = np.empty(
+            self._n + 1, np.uint32
+        )  # a place more: the loop writes each row's before it knows whether it is kept
+        return _closed(at[: places(self.flags, at)])
+
+
+def _block(asked: Asked, first: int, last: int, some: _Some, weight: np.ndarray | None, compiled: bool) -> Counted:
+    """What a panel asked for, of the rows from first to last."""
+    codes, size = _closed(asked.codes[first:last]), asked.groups + 1
     w = None if weight is None else _closed(weight[first:last])
     v = None if asked.values is None else _closed(asked.values[first:last])
-    return (_loops if compiled else _numpy)(codes, asked.groups + 1, kept, w, v, asked.extremes)
+    if compiled:
+        return _loops(codes, size, some, w, v, asked.extremes)
+    return _numpy(codes, size, some.keep, w, v, asked.extremes)
 
 
 def _closed(a: np.ndarray) -> np.ndarray:
@@ -135,45 +161,63 @@ def _numpy(
 
 
 def _loops(
-    codes: np.ndarray, size: int, keep: np.ndarray | None, w: np.ndarray | None, v: np.ndarray | None, extremes: bool
+    codes: np.ndarray, size: int, some: _Some, w: np.ndarray | None, v: np.ndarray | None, extremes: bool
 ) -> Counted:
-    from .kernel import add, count, reach  # Numba is loaded only for a large table
+    from .kernel import add, count, count_flags, reach  # Numba is loaded only for a large table
 
     lanes = 1 if size > WIDE else LANES
-    kept, step = (_closed(ALL), 0) if keep is None else (keep, 1)
     weight, by = (_closed(ONE), 0) if w is None else (w, 1)
     rows = np.zeros((lanes, size), np.int64)
-    count(codes, kept, step, rows)
+    if some.most:
+        count_flags(codes, some.flags, rows)
+    else:
+        count(codes, some.places, rows)
     out = Counted(rows.sum(0)[1:], np.zeros(size - 1))
     if w is not None:
         sums = np.zeros((lanes, size))
-        add(codes, kept, step, w, _closed(ONE), 0, sums)
+        add(codes, some.places, w, _closed(ONE), 0, sums)
         out.weights = sums.sum(0)[1:]
     if v is not None and extremes:
-        low, high = np.full((lanes, size), np.inf), np.full((lanes, size), -np.inf)
-        reach(codes, kept, step, v, weight, by, low, high)
-        out.low, out.high = low.min(0)[1:], high.max(0)[1:]
+        low, high = np.full(size, np.inf), np.full(size, -np.inf)
+        reach(codes, some.places, v, weight, by, low, high)
+        out.low, out.high = low[1:], high[1:]
     elif v is not None:
         sums = np.zeros((lanes, size))
-        add(codes, kept, step, v, weight, by, sums)
+        add(codes, some.places, v, weight, by, sums)
         out.total = sums.sum(0)[1:]
     return out
 
 
 def led(parent: np.ndarray, above: np.ndarray, own: np.ndarray | None = None) -> np.ndarray:
-    """Which rows are kept: those whose row of the table above is (`parent`, below 0 for none), and that `own` keeps."""
-    n = len(parent)
-    if not len(above):
-        return np.zeros(n, bool)
-    if n < FEW:
-        kept = (parent >= 0) & above[parent]
-        return kept if own is None else kept & own
-    from .kernel import lead
+    """Which rows are kept: those whose row of the table above is (`parent`, -1 for none), and that `own` keeps."""
+    table = np.append(above, False)  # the last place, which -1 is
+    out = np.empty(len(parent), bool)
 
-    out = np.empty(n, bool)
-    parent, above = _closed(parent), _closed(above)
-    mine, step = _closed(ALL if own is None else own), int(own is not None)
-    starts = range(0, n, BLOCK)
-    with ThreadPoolExecutor(min(cores.threads(), len(starts))) as pool:
-        list(pool.map(lambda a: lead(a, min(a + BLOCK, n), parent, above, mine, step, out), starts))
+    def some(first: int, last: int) -> None:
+        np.take(table, parent[first:last], out=out[first:last], mode="wrap")
+        if own is not None:
+            out[first:last] &= own[first:last]
+
+    in_blocks(some, len(parent))
     return out
+
+
+def taken(codes: np.ndarray, table: np.ndarray) -> np.ndarray:
+    """table[codes], for a table of flags."""
+    if len(codes) < FEW:
+        return table[codes]
+    from .kernel import take
+
+    out, table = np.empty(len(codes), bool), _closed(table)
+    in_blocks(lambda first, last: take(_closed(codes[first:last]), table, out[first:last]), len(codes))
+    return out
+
+
+def in_blocks(do: Callable[[int, int], _T], n: int, size: int = BLOCK) -> list[_T]:
+    """What `do` gives for each block of n rows, from its first to its last, on several threads."""
+    starts = range(0, max(n, 1), size)
+    threads = min(cores.threads(), len(starts))
+    if threads == 1:
+        return [do(first, min(first + size, n)) for first in starts]
+    with ThreadPoolExecutor(threads, thread_name_prefix="choicegraph-dashboard") as pool:
+        return list(pool.map(lambda first: do(first, min(first + size, n)), starts))
