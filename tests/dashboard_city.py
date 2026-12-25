@@ -102,11 +102,12 @@ def shares(rows: pl.DataFrame, column: str) -> dict[object, float]:
 
 
 def set_modes(run: Path, change: dict[int, str]) -> None:
-    """Have tours go by another mode in the saved run: tour id -> mode."""
+    """Have tours go by another mode in the saved run, which is another run from then on: tour id -> mode."""
     path = run / "state" / "extra" / "tours.parquet"
     df = pl.read_parquet(path)
     to = [change.get(t, m) for t, m in df.iter_rows()]
     df.with_columns(pl.Series("mode", to, dtype=df["mode"].dtype)).write_parquet(path)
+    edit_meta(run, key=f"{run.name} {sorted(change.items())}")
 
 
 def tables_of(run: Path, filters: dict) -> dict[str, Table]:
