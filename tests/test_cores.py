@@ -59,9 +59,9 @@ def test_the_command_starts_itself_again_with_the_pools_sized_to_the_cap(monkeyp
         pytest.skip("one core: there is nothing to cap")
     calls = []
     monkeypatch.setattr(os, "environ", os.environ.copy())  # apply sets the variables; leave the test run's alone
-    monkeypatch.setattr(os, "execv", lambda exe, argv: calls.append(argv))
+    monkeypatch.setattr(cores, "_start_over", lambda argv: calls.append(argv) or 3)
     code, note = cores.apply(1, ["run", "p", "--cores", "1"])
-    assert code == 1 and note is None and len(calls) == 1  # (the mock returns; the real execv does not)
+    assert code == 3 and note is None and len(calls) == 1
     assert calls[0] == python("-m", "choicegraph", "run", "p", "--cores", "1")
     assert os.environ["NUMBA_NUM_THREADS"] == os.environ["POLARS_MAX_THREADS"] == os.environ[cores.ENV] == "1"
     calls.clear()
@@ -70,7 +70,7 @@ def test_the_command_starts_itself_again_with_the_pools_sized_to_the_cap(monkeyp
 
 def test_nothing_starts_again_for_every_core_or_for_no_cap(monkeypatch, uncapped):
     monkeypatch.setattr(os, "environ", os.environ.copy())
-    monkeypatch.setattr(os, "execv", lambda exe, argv: pytest.fail("restarted"))
+    monkeypatch.setattr(cores, "_start_over", lambda argv: pytest.fail("restarted"))
     assert cores.apply(None, ["run", "p"]) == (None, None)
     assert cores.apply(cores.machine(), ["run", "p"]) == (None, None)
     assert cores.ENV not in os.environ
@@ -78,7 +78,7 @@ def test_nothing_starts_again_for_every_core_or_for_no_cap(monkeypatch, uncapped
 
 def test_more_cores_than_the_machine_has_use_the_machines_and_say_so(monkeypatch, uncapped):
     monkeypatch.setattr(os, "environ", os.environ.copy())
-    monkeypatch.setattr(os, "execv", lambda exe, argv: pytest.fail("restarted"))
+    monkeypatch.setattr(cores, "_start_over", lambda argv: pytest.fail("restarted"))
     code, note = cores.apply(cores.machine() + 7, ["run", "p"])
     assert code is None and f"this machine has {cores.machine()}" in note
 
