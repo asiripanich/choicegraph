@@ -502,11 +502,11 @@ in ActivitySim.</p>
 <h2>The starters<a class="headerlink" href="#the-starters" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">projects/mtc</span></code> in the extension is a starter project on ActivitySim's prototype_mtc
 data, which <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span> <span class="pre">--from</span> <span class="pre">mtc</span></code> extends (or copies, with <code class="docutils literal notranslate"><span class="pre">--copy</span></code>).
-<code class="docutils literal notranslate"><span class="pre">projects/mwcog</span></code> does the same on prototype_mwcog for the models MTC doesn't run (work
-from home, transit passes, free parking, telecommute frequency, and SANDAG ABM3's
-telecommute status), and <code class="docutils literal notranslate"><span class="pre">projects/sandag</span></code> is SANDAG's ABM3 resident model on its small
-sample. They are demonstrations and parity checks, not the scope: the extension
-covers every model ActivitySim 1.6.0 registers.</p>
+<code class="docutils literal notranslate"><span class="pre">projects/sandag</span></code> is SANDAG's ABM3 resident model on its small sample. They are
+demonstrations and parity checks, not the scope: the extension covers every model
+ActivitySim 1.6.0 registers. For another of ActivitySim's examples, such as
+prototype_mwcog with its work from home and transit pass models,
+<a class="reference internal" href="../../import-activitysim.html"><span class="std std-doc">import it</span></a>.</p>
 </section>
 <section id="models">
 <h2>Models<a class="headerlink" href="#models" title="Link to this heading">¶</a></h2>
@@ -516,8 +516,8 @@ checked against ActivitySim.</p>
 <summary>Plain choices: car ownership, work from home, telecommute, transit pass, free parking, vehicles, tour, subtour and trip mode, trip purpose</summary>
 <ul class="simple">
 <li><p>Auto ownership, work from home, transit pass subsidy and ownership, free parking and telecommute frequency:
-done (free parking also on MTC).</p></li>
-<li><p>Telecommute status: done on MWCOG with SANDAG ABM3's spec, its 2-3 days a week counted as 2.5. Over 3 seeds
+done. Free parking runs on MTC, all of them in an <a class="reference internal" href="../../import-activitysim.html"><span class="std std-doc">import</span></a> of prototype_mwcog.</p></li>
+<li><p>Telecommute status: done on SANDAG. It was checked on MWCOG's data with SANDAG ABM3's spec, its 2-3 days a week counted as 2.5. Over 3 seeds
 the share telecommuting by days a week is within 1.8 standard errors of days / 5.</p></li>
 <li><p>Vehicle type choice: done on MTC, from prototype_mtc_extended, one vehicle at a time by rounds without a
 timetable.</p></li>
@@ -543,9 +543,9 @@ project).</p></li>
 the mode kind's <code class="docutils literal notranslate"><span class="pre">pnr:</span></code> option reruns lot and tour mode choice for tours at full lots, checked on a small
 project. Transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the project gives.</p></li>
 <li><p>Parking location: done, as a plain location model through the parking zone (<code class="docutils literal notranslate"><span class="pre">od:</span> <span class="pre">via:</span> <span class="pre">alt</span></code>). prototype_arc's
-spec, which its example leaves switched off, is in tests/data/parking_location. It matches ActivitySim's
-probabilities on that example with parking switched on and made-up parking zones: 3,705 trips, largest
-difference 8.6e-8 (<code class="docutils literal notranslate"><span class="pre">benchmarks/activitysim/results/arc_parking_parity.json</span></code>).</p></li>
+spec, which its example leaves switched off, is in tests/data/parking_location. On that example with
+parking switched on and made-up parking zones, 2,000 households, all 1,703 trips park where ActivitySim's do
+(<a class="reference internal" href="../../import-activitysim.html#check-that-it-chooses-the-same"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">activitysim</span></code></span></a>).</p></li>
 </ul>
 </details>
 <details>

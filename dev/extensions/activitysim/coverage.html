@@ -354,7 +354,7 @@ one logsum was 0.007 off.</p>
 </tr>
 <tr class="row-odd"><td><p>initialize_landuse, initialize_households</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">inputs:</span></code> and derived columns in the project's entities</p></td>
-<td><p>every column on MTC and MWCOG</p></td>
+<td><p>every column on MTC, and on the examples that <a class="reference internal" href="../../import-activitysim.html#what-is-left-in-activitysim-s-examples"><span class="std std-ref">import</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>compute_accessibility</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">accessibility</span></code> (accessibility kind)</p></td>
@@ -370,15 +370,15 @@ one logsum was 0.007 off.</p>
 </tr>
 <tr class="row-odd"><td><p>work_from_home, transit_pass_subsidy, transit_pass_ownership, telecommute_frequency</p></td>
 <td><p>plain models</p></td>
-<td><p>MWCOG, 5 seeds</p></td>
+<td><p>choice by choice on MWCOG's example, all the same</p></td>
 </tr>
 <tr class="row-even"><td><p>telecommute_status</p></td>
 <td><p>plain model</p></td>
-<td><p>MWCOG with SANDAG ABM3's spec, 3 seeds</p></td>
+<td><p>MWCOG's data with SANDAG ABM3's spec, 3 seeds</p></td>
 </tr>
 <tr class="row-odd"><td><p>auto_ownership_simulate, free_parking</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">auto_ownership</span></code>, <code class="docutils literal notranslate"><span class="pre">free_parking</span></code></p></td>
-<td><p>40 seeds; also MWCOG</p></td>
+<td><p>40 seeds</p></td>
 </tr>
 <tr class="row-even"><td><p>vehicle_type_choice, vehicle_allocation</p></td>
 <td><p>plain and allocation kind</p></td>
@@ -446,7 +446,7 @@ one logsum was 0.007 off.</p>
 </tr>
 <tr class="row-even"><td><p>parking_location</p></td>
 <td><p>plain model through the parking zone</p></td>
-<td><p>probabilities on prototype_arc to 8.6e-8</p></td>
+<td><p>choice by choice on prototype_arc with parking switched on: all 1,703 the same</p></td>
 </tr>
 <tr class="row-odd"><td><p>tour_od_choice, tour_scheduling_probabilistic, initialize_tours</p></td>
 <td><p>od and start_end kinds; the project makes the tours</p></td>
