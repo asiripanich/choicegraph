@@ -9,9 +9,9 @@ import polars as pl
 import pytest
 import yaml
 
-from choicegraph.core.settings import extends
 from choicegraph.core.choices.capacity import Solve
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings import extends
 from choicegraph.core.settings.project_decl import ProjectDecl
 
 ROOT = Path(__file__).resolve().parents[1]

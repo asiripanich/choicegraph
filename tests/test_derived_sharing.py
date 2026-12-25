@@ -8,7 +8,6 @@ import time
 import numpy as np
 import pytest
 
-
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
 from toy_models import OD, legs_context

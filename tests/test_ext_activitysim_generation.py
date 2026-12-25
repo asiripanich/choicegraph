@@ -403,9 +403,8 @@ def test_a_frequency_choice_over_an_alternatives_table_is_called_the_same_way(tm
 
 def test_rows_are_numbered_within_each_choice_and_each_type():
     """make_rows against the plain loop it replaced: type, number, count, type number and type count per row."""
-    from types import SimpleNamespace
-
     import importlib
+    from types import SimpleNamespace
 
     make_rows = importlib.import_module("choicegraph.extensions.activitysim.generation").make_rows
     per = np.array([[2, 0, 1], [0, 0, 0], [1, 3, 0]])

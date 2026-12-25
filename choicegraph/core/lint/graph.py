@@ -28,23 +28,15 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from ...errors import SpecError
-from ...spec_files import reuse_loaded_specs
-from ...spec_tree import SKIM_NS
 from ..._near import near
 from ..._yaml import NOT_YAML
-from ...schema import NO_FORM, check
-from ...yaml_lines import shown
+from ...errors import SpecError
 from ...machine.memory import no_garbage_collection
-from ..tables import expr as cexpr
-from ..tables.constants import Constants
-from ..settings import coefficient_rows
-from ..settings.options import problems as option_problems
-from ..settings.project_decl import ProjectDecl
-from ..world.catalog import store_folders
+from ...schema import NO_FORM, check
+from ...spec_files import reuse_loaded_specs
+from ...spec_tree import SKIM_NS
+from ...yaml_lines import shown
 from ..packages.decl import Declarations, PackageDecl
-from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, these
-from ..packages.runplan import DEFAULT_FLOW, RunPlan, make_run_plan
 from ..packages.depends import (
     ALL,
     Dependency,
@@ -58,8 +50,16 @@ from ..packages.depends import (
     table_id,
 )
 from ..packages.extensions import package_roots
-from ..world.inputs import InputDecl, input_problems, need_notes, need_problems
+from ..packages.runplan import DEFAULT_FLOW, RunPlan, make_run_plan
+from ..settings import coefficient_rows
+from ..settings.options import problems as option_problems
+from ..settings.project_decl import ProjectDecl
+from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, these
+from ..tables import expr as cexpr
+from ..tables.constants import Constants
 from ..tables.matrices import OD_MATRICES
+from ..world.catalog import store_folders
+from ..world.inputs import InputDecl, input_problems, need_notes, need_problems
 from ..world.model_files import model_files
 from .problems import Problem
 from .unread import missing_files, packages_never_run, unread_rows

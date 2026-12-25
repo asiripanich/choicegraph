@@ -35,11 +35,11 @@ import yaml
 
 from ..._yaml import read_yaml
 from ...errors import SpecError
-from ..tables import constants as constants_file
 from ..packages import entity_files
-from ..settings import extends, scenarios
-from ..world.inputs import SAMPLE_OPTION
 from ..packages.runplan import DEFAULT_FLOW
+from ..settings import extends, scenarios
+from ..tables import constants as constants_file
+from ..world.inputs import SAMPLE_OPTION
 
 DEFAULT_NAME = "base"
 RUNS = "runs"

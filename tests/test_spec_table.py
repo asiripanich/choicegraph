@@ -8,12 +8,11 @@ import numpy as np
 import polars as pl
 import pytest
 
-
 from choicegraph import SpecError
-from choicegraph.engine import compile_model, load_coefficients
-from choicegraph.spec import parse_spec
 from choicegraph.cli import main as cli
+from choicegraph.engine import compile_model, load_coefficients
 from choicegraph.evaluator import Evaluator
+from choicegraph.spec import parse_spec
 from choicegraph.spec_tree import Ref
 from toy_data import build_context
 

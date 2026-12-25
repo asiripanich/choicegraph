@@ -5,9 +5,9 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim.departures import _neighbours, schedule
 from choicegraph.rng import RandomStreams
-from choicegraph.errors import SpecError
 from departures_project import REL, RELATIVE, SPEC, make
 
 

@@ -25,8 +25,8 @@ from typing import NamedTuple
 
 from ._near import near
 from ._yaml import SOLVE_KEYS, STEP_KEYS, parsed, split_step
-from .shadow import BALANCES
 from .errors import SpecError
+from .shadow import BALANCES
 from .spec import LEG_KEYS, SAMPLE_METHODS, SEQUENCE_KEYS
 from .spec_tree import ALT_LEGS
 from .yaml_lines import hold, located

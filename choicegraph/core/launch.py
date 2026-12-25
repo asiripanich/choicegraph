@@ -15,25 +15,25 @@ from functools import partial
 from pathlib import Path
 from typing import Any, TextIO
 
-from ..machine import cores as _cores, interrupt
 from ..errors import DataError, SpecError
+from ..machine import cores as _cores, interrupt
+from ..machine.memory import memory, parse_memory
+from .lint.graph import SystemGraph, describe
+from .packages.runplan import LoopEntry
 from .parallel import blocks, budget
+from .parallel.block_plan import Plan, make_plan
+from .project import Project
+from .reporting import failure, runlog
+from .reporting.board import Board
+from .reporting.progress import parse_heartbeat, rows_to, working
+from .reporting.screen import wanted
 from .saved import checkpoints, runs, seeds, warm
 from .settings import coefficient_rows, extends, local
-from .reporting import failure, runlog
-from .parallel.block_plan import Plan, make_plan
-from .reporting.board import Board
-from .lint.graph import SystemGraph, describe
-from .world.layout import Layout
-from ..machine.memory import memory, parse_memory
 from .settings.options import given as given_options
-from .reporting.progress import parse_heartbeat, rows_to, working
-from .project import Project
 from .settings.project_decl import ProjectDecl
-from .packages.runplan import LoopEntry
-from .reporting.screen import wanted
 from .settings.save import Checkpoint, parse_checkpoints
 from .status import checkpoint_before_stale, format_text, status
+from .world.layout import Layout
 
 
 def package_list(text: str | None) -> list[str] | None:

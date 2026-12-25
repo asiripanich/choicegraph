@@ -3,7 +3,6 @@
 import choicegraph
 from citydata import add_step, copy_city
 
-
 STEP = '''
 
 def no_cars(step):

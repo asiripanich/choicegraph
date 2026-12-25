@@ -8,6 +8,7 @@ import numpy as np
 import polars as pl
 import pytest
 
+from choicegraph.errors import SpecError
 from choicegraph.extensions.aequilibrae.transit import (
     Graph,
     Riding,
@@ -22,7 +23,6 @@ from choicegraph.extensions.aequilibrae.transit import (
     with_perceived,
     with_road_times,
 )
-from choicegraph.errors import SpecError
 
 needs_aequilibrae = pytest.mark.skipif(
     sys.platform == "darwin" and importlib.util.find_spec("aequilibrae") is None,

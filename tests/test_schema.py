@@ -9,20 +9,20 @@ from importlib.resources import files
 from pathlib import Path
 
 import pytest
-from citydata import CITY, PACKAGES, copy_city
 import yaml
 
 from choicegraph._yaml import SOLVE_KEYS, read_yaml
 from choicegraph.cli import main as cli
 from choicegraph.core.choices.capacity import EntityShadowPrice, Solve
 from choicegraph.core.choices.models import load_model
-from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.project_decl import ProjectDecl
-from choicegraph.schema import CHOICE_SPEC, ENTITY_SPEC, GLOBS, KINDS, NOT_MODELS, check, problems, schema
+from choicegraph.core.steps.package_files import load_package
 from choicegraph.errors import SpecError
+from choicegraph.schema import CHOICE_SPEC, ENTITY_SPEC, GLOBS, KINDS, NOT_MODELS, check, problems, schema
 from choicegraph.spec import GRID_KEYS, PREPARE_KEYS, PROBABILITY_KEYS, SAMPLE_KEYS, SHADOW_KEYS
 from choicegraph.spec_files import with_named_specs
+from citydata import CITY, PACKAGES, copy_city
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMED = {

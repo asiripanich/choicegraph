@@ -8,12 +8,12 @@ import sys
 import time
 
 import pytest
-from citydata import copy_city, copy_loop
 
 from choicegraph.cli import main
 from choicegraph.core.reporting import screen
 from choicegraph.core.reporting.board import Board
 from choicegraph.core.reporting.progress import At
+from citydata import copy_city, copy_loop
 
 OPT = ["--option", "households=30", "--no-compile"]
 

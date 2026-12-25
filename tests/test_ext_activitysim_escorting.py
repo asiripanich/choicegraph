@@ -9,12 +9,12 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
+from choicegraph.errors import SpecError
+from choicegraph.extensions.activitysim import escorting
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
-from choicegraph.data import DataContext
-from choicegraph.extensions.activitysim import escorting
-from choicegraph.errors import SpecError
 
 MODELS = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/mtc/packages/activitysim/models"
 

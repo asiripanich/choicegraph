@@ -40,12 +40,12 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from ...errors import SpecError
 from ...spec_tree import CONSTANT_PREFIX
-from ..tables import expr as cexpr
+from ..choices.skip import OPTION as SKIP_OPTION
 from ..packages import runplan
 from ..packages.decl import StepDecl
-from ..world.catalog import INPUTS_OPTION, SKIMS_OPTION
 from ..settings.options import KERNELS_OPTION, REASONS_OPTION, STATE_OPTION
-from ..choices.skip import OPTION as SKIP_OPTION
+from ..tables import expr as cexpr
+from ..world.catalog import INPUTS_OPTION, SKIMS_OPTION
 
 if TYPE_CHECKING:
     from ..choices.models import Models

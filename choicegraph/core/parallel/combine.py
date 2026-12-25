@@ -14,26 +14,26 @@ the summaries that the blocks could not add up read (`needed`).
 from __future__ import annotations
 
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
-from collections.abc import Sequence
 
 import polars as pl
 
-from ..saved import resume, runs, state
-from ..reporting import runlog
+from ..choices.skip import skipped_share
 from ..packages.decl import Declarations, StepDecl
-from ..world.layout import Layout
-from ..settings.options import STATE_OPTION
 from ..packages.depends import stored
 from ..packages.phases import BLOCKS, COMBINE
-from .merge import merge, read_skipped, read_steps, write_skipped
 from ..project import Project
+from ..reporting import runlog
+from ..reporting.progress import Tell
+from ..saved import resume, runs, state
+from ..settings.options import STATE_OPTION
+from ..tables.summaries import Summary, merged, partial, whole_region
+from ..world.layout import Layout
 from ..world.links import partitioned_entities
 from ..world.log import drop_choices
-from ..choices.skip import skipped_share
-from ..tables.summaries import Summary, merged, partial, whole_region
-from ..reporting.progress import Tell
+from .merge import merge, read_skipped, read_steps, write_skipped
 from .processes import Job
 
 if TYPE_CHECKING:

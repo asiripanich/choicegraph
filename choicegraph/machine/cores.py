@@ -15,8 +15,8 @@ import os
 import subprocess
 import sys
 
-from .spawn import python
 from ..errors import SpecError
+from .spawn import python
 
 ENV = "CHOICEGRAPH_CORES"  # the cap, for this process and the processes it starts (also settable by hand)
 POOLS = (  # the variables that size a thread pool; a cap sets every one of them

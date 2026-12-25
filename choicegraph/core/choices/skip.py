@@ -9,17 +9,17 @@ stops with the same error it would have stopped with.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
-from collections.abc import Iterable, Iterator
 
 import polars as pl
 
-from ...no_alternative import NoAlternative
 from ...errors import SpecError
+from ...no_alternative import NoAlternative
 from ..packages.decl import HOUSEHOLDS
 from ..world.layout import Layout
 from ..world.links import end_households, households_of

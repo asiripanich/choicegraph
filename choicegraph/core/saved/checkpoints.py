@@ -32,10 +32,10 @@ from typing import TYPE_CHECKING, Any
 
 from ..._near import near
 from ...errors import SpecError
-from . import runs
-from ..world.layout import OUTPUTS, Layout
 from ..settings.save import Checkpoint
 from ..tables.stack import link_file
+from ..world.layout import OUTPUTS, Layout
+from . import runs
 
 if TYPE_CHECKING:
     from ..project import Project

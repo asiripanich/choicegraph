@@ -4,8 +4,8 @@ import numpy as np
 import yaml
 
 import choicegraph
-from citydata import copy_city
 from choicegraph.extensions.activitysim.importer.accessibility import import_accessibility
+from citydata import copy_city
 
 ROWS = """Description,Target,Expression
 #,,auto peak

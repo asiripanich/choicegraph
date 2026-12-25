@@ -4,9 +4,9 @@ import polars as pl
 import pytest
 
 import choicegraph
+from allocation_project import SPEC, make
 from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
-from allocation_project import SPEC, make
 
 
 def test_each_level_writes_the_chosen_vehicle_type_or_non_hh_veh(tmp_path):

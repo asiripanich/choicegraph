@@ -8,16 +8,15 @@ import re
 
 import pytest
 
-
 import choicegraph
 from choicegraph import engine
-from choicegraph.kernels import plan, report as kernel_report, logsum_plan, utility_plan
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.project_decl import parse_kernels
 from choicegraph.errors import SpecError
+from choicegraph.kernels import logsum_plan, plan, report as kernel_report, utility_plan
+from citydata import copy_with_destination
 from kerneldata import A_Z, every_pair, named_context, named_model
 from toy_models import OD
-from citydata import copy_with_destination
 
 
 @pytest.fixture(scope="module")

@@ -38,12 +38,12 @@ from .phases import InBlocks
 
 if TYPE_CHECKING:
     from ..choices.choice import ChoiceResult
-    from ..tables.constants import Constants
     from ..choices.models import Models
     from ..project import Project
     from ..steps.step_checks import StepChecks
     from ..steps.step_context import StepContext
     from ..steps.steps import ModelStep
+    from ..tables.constants import Constants
 
 HOUSEHOLDS = "households"  # the entity a run in blocks divides, and a skipped household ends
 

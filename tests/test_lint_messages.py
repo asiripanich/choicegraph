@@ -5,10 +5,10 @@ import numpy as np
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.core.packages.extensions import extension_model
 from choicegraph.core.lint.graph import describe
-from choicegraph.omx import convert_omx, write_omx
+from choicegraph.core.packages.extensions import extension_model
 from choicegraph.errors import SpecError
+from choicegraph.omx import convert_omx, write_omx
 from citydata import copy_city
 
 

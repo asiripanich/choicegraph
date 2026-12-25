@@ -17,15 +17,15 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from ..packages.depends import node_id, stored
-from ..tables.matrices import OD_MATRICES
 from ..packages.phases import BLOCKS, COMBINE, ONCE, SHARED
-from ..world.links import partitioned_entities
+from ..tables.matrices import OD_MATRICES
 from ..tables.summaries import whole_region
+from ..world.links import partitioned_entities
 
 if TYPE_CHECKING:
     from ..lint.graph import SystemGraph
-    from ..project import Project
     from ..packages.runplan import PlanLoop
+    from ..project import Project
 
 
 @dataclass

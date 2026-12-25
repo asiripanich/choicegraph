@@ -8,8 +8,9 @@ RUN is the folder of a saved run (PROJECT/runs/NAME, or what --out named). READM
 import json
 import sys
 
-import choicegraph
 from measure import digest  # beside this script
+
+import choicegraph
 
 if __name__ == "__main__":
     for run in sys.argv[1:]:

@@ -57,6 +57,8 @@ from typing import Any, cast
 import numpy as np
 
 from ..evaluator import Evaluator, has_zone
+from ..spec import ChoiceModel
+from ..spec_tree import ALT, LEGS, PARAM, VIA_NS, leg_by_alternative
 from .plan import (
     ALT_END,
     GIVEN,
@@ -71,8 +73,6 @@ from .plan import (
     by_periods,
     coefficient_rows,
 )
-from ..spec import ChoiceModel
-from ..spec_tree import ALT, LEGS, PARAM, VIA_NS, leg_by_alternative
 
 ALT_KIND = "alt"  # the kind and the tag of a value per row of the alternatives table
 TABLE_KIND = "table"  # the tag of a value read from a table of (distinct row values) by (table rows)

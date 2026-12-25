@@ -10,9 +10,9 @@ from pathlib import Path
 import polars as pl
 import pytest
 import yaml
-from mtcdata import asim_configs
 
 from choicegraph.extensions.activitysim.importer.translator import ImportError_, Translator
+from mtcdata import asim_configs
 
 pytestmark = pytest.mark.slow
 

@@ -7,11 +7,11 @@ import numpy as np
 import pytest
 
 from choicegraph import SpecError
-from choicegraph.spec import parse_spec
 from choicegraph.cli import main
 from choicegraph.core.lint.graph import describe
 from choicegraph.schema import problems
 from choicegraph.skimstore import SkimStoreWriter
+from choicegraph.spec import parse_spec
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
 

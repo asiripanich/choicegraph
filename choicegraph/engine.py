@@ -17,22 +17,25 @@ destination logsums have a generated Numba kernel (logsum_plan.py, logsum_numba.
 from __future__ import annotations
 
 import ast
+import copy
 import difflib
 import functools
 import itertools
-import copy
+from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from collections.abc import Callable
 from typing import Any
 
 import numpy as np
 import polars as pl
 
-from .errors import DataError, SpecError
-from .data import DataContext
 from . import no_alternative
+from .data import DataContext
+from .errors import DataError, SpecError
+from .evaluator import Evaluator
+from .kernels.plan import NotPlanned, TextValue
+from .kernels.report import computed, given, refused
 from .no_alternative import (
     SHOWN,
     BlankUtilities,
@@ -64,9 +67,6 @@ from .spec_tree import (
     is_constant_name,
     param_reads_in,
 )
-from .kernels.report import computed, given, refused
-from .kernels.plan import NotPlanned, TextValue
-from .evaluator import Evaluator
 from .zonesample import Drawn, draw, keeping_sample_rows
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models

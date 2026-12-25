@@ -2,9 +2,14 @@
 usage: convert_all.py SRC.omx OUTDIR [formats,...]
 All outputs hold float32 (the source is float64)."""
 
-import json, os, sys, time, shutil
-import numpy as np
+import json
+import os
+import shutil
+import sys
+import time
+
 import h5py
+import numpy as np
 
 src, outdir = sys.argv[1], sys.argv[2]
 want = sys.argv[3].split(",") if len(sys.argv) > 3 else None
@@ -77,7 +82,9 @@ if on("zarr_lz4") or on("zarr_zstd"):
         times[fmt] = time.time() - t
 
 if on("feather") or on("feather_lz4") or on("parquet"):
-    import pyarrow as pa, pyarrow.feather as pf, pyarrow.parquet as pq
+    import pyarrow as pa
+    import pyarrow.feather as pf
+    import pyarrow.parquet as pq
 
     tab = pa.table({n: pa.array(np.asarray(mats[n]).ravel()) for n in names})
     if on("feather"):

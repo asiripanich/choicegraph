@@ -4,8 +4,8 @@ park (prototype_arc's spec, kept in tests/data/parking_location)."""
 from pathlib import Path
 
 import numpy as np
-import pytest
 import polars as pl
+import pytest
 
 import choicegraph
 from choicegraph.core.lint.graph import describe

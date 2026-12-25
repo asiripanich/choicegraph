@@ -6,8 +6,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import copy_city
 from choicegraph.errors import SpecError
+from citydata import copy_city
 
 
 def project(tmp_path, method: str | None, name: str = "proj"):

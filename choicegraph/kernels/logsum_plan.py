@@ -43,6 +43,8 @@ import polars as pl
 
 from ..data import DataContext
 from ..evaluator import Evaluator
+from ..spec import ChoiceModel
+from ..spec_tree import ALT, ALT_LEGS, LEGS, Ref
 from .plan import (
     ALT_END,
     PAIR,
@@ -57,8 +59,6 @@ from .plan import (
     by_periods,
     coefficient_rows,
 )
-from ..spec import ChoiceModel
-from ..spec_tree import ALT, ALT_LEGS, LEGS, Ref
 
 
 @dataclass(frozen=True)

@@ -4,13 +4,12 @@ names and the code, and the step can touch nothing else while it runs."""
 import pytest
 
 import choicegraph
-from citydata import CITY, add_step, copy_city
+from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages.contract import Contract
 from choicegraph.core.steps.package_files import load_package
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.steps.steps import PythonStep
 from choicegraph.errors import SpecError
-
+from citydata import CITY, add_step, copy_city
 
 STEPS = '''
 

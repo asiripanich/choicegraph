@@ -5,16 +5,15 @@ import shutil
 
 import pytest
 import yaml
-from mtcdata import asim_configs
 
 from choicegraph import SpecError
 from choicegraph.cli import main as cli
-from choicegraph.extensions.activitysim.importer import location
-from choicegraph.extensions.activitysim.importer import spec as imp
+from choicegraph.extensions.activitysim.importer import location, spec as imp
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
 from choicegraph.extensions.activitysim.importer.configs import Configs
 from choicegraph.extensions.activitysim.importer.project import import_project
 from choicegraph.extensions.activitysim.importer.translator import ImportError_
+from mtcdata import asim_configs
 
 SIZES = """model_selector,segment,JOBS,SHOPS,PUPILS
 workplace,low,1,0.5,0

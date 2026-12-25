@@ -9,15 +9,15 @@ import signal
 
 import polars as pl
 import pytest
-from blockdata import empty_job
-from citydata import copy_loop
 
+from blockdata import empty_job
 from choicegraph.cli import main
-from choicegraph.core.reporting import failure
-from choicegraph.machine import interrupt
-from choicegraph.core.project import Project
 from choicegraph.core.parallel.processes import run_alone
+from choicegraph.core.project import Project
+from choicegraph.core.reporting import failure
 from choicegraph.errors import TeamError
+from choicegraph.machine import interrupt
+from citydata import copy_loop
 
 OPT = ["--option", "households=30", "--no-compile"]
 

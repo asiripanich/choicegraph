@@ -2,12 +2,12 @@
 
 import pytest
 
-from citydata import copy_city
-from choicegraph.core.saved import runs
 from choicegraph.core.lint.graph import describe
-from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.packages.runplan import DEFAULT_FLOW, Ref, parse_flows
+from choicegraph.core.saved import runs
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
+from citydata import copy_city
 
 
 def with_flows(city, text):

@@ -12,10 +12,10 @@ from pathlib import Path
 import polars as pl
 import pytest
 import yaml
-from mtcdata import asim_configs, copy_slice, copy_starter
 
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.extensions.activitysim.importer.project import import_project
+from mtcdata import asim_configs, copy_slice, copy_starter
 
 pytestmark = pytest.mark.slow
 

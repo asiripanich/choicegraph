@@ -5,10 +5,9 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import add_step, copy_city
 from choicegraph.core.lint.graph import describe
 from choicegraph.errors import DataError
-
+from citydata import add_step, copy_city
 
 STEP = """
 

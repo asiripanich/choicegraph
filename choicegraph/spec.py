@@ -75,8 +75,8 @@ from .spec_tree import (
 if TYPE_CHECKING:
     import polars as pl
 
-    from .core.tables.constants import Constants
     from .core.choices.reasons import Reasons
+    from .core.tables.constants import Constants
 
 _MODEL_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 LEG_KEYS = ("orig", "dest", "period", "back_period", "primary", "via")  # of od:; primary: dp.; via: ov. vd. dv. vo.
@@ -1208,6 +1208,7 @@ def build_grid(raw: dict, id_name: str, where: str):
     column, which is named after the template alternative (for example tdd).
     """
     import polars as pl
+
     from .core.tables import expr as cexpr
 
     unknown = set(raw) - set(GRID_KEYS)

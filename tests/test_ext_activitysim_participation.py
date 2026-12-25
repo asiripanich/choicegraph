@@ -5,8 +5,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.extensions.activitysim.participation import fits
 from choicegraph.errors import SpecError
+from choicegraph.extensions.activitysim.participation import fits
 from participation_project import SPEC, make
 
 

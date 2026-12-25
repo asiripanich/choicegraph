@@ -5,9 +5,9 @@ import polars as pl
 import pytest
 
 from choicegraph import SpecError
+from choicegraph.cli import main
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
-from choicegraph.cli import main
 from toy_models import OD, legs_context
 
 

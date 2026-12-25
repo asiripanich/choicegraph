@@ -94,13 +94,14 @@ addopts = "--durations=5 -n auto --dist worksteal"   # tests run on every core (
 [tool.ruff]
 target-version = "py311"
 line-length = 120
+src = [".", "tests"]  # the tests' helper modules are ours, for the order of imports
 
 [tool.ruff.lint]
 # Bug rules: syntax errors, pyflakes (undefined or unused names) and bugbear; noqa and type: ignore comments that
 # are unused or say no code; a few spellings with one plain form; and the order of imports. Style is left to the
 # formatter.
 select = [
-    "E7", "E9", "F", "B", "PLE", "PGH", "RUF013", "RUF100",
+    "E7", "E9", "F", "B", "I", "PLE", "PGH", "RUF013", "RUF100",
     "UP033", "UP035", "C416", "C420", "PIE794", "PIE796", "PIE800", "RET501", "PLR1711",
 ]
 ignore = [
@@ -109,6 +110,9 @@ ignore = [
     "E731",   # a lambda given a name: often the plainest form
     "E741",   # one-letter names such as l: the maths uses them
 ]
+
+[tool.ruff.lint.isort]
+combine-as-imports = true
 
 [tool.mypy]
 python_version = "3.11"

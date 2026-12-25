@@ -20,21 +20,21 @@ from multiprocessing.connection import Connection, wait
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ...errors import TeamError
 from ...machine import cores as _cores
 from ...machine.spawn import SPAWN
-from ...errors import TeamError
 from ...spec_files import save_kept, take_kept
 from ..reporting import failure, runlog
 from ..reporting.board import Board, Lines
-from ..world.layout import block_saves
-from ..steps.team import ALONE, BlockTeam, Carried, Team, _Member, add
 from ..saved.warm import COLD, Warm
+from ..steps.team import ALONE, BlockTeam, Carried, Team, _Member, add
+from ..world.layout import block_saves
 
 if TYPE_CHECKING:
-    from .block_plan import Plan
     from ..launch import RunRequest
-    from .phase_work import PhaseResult
     from ..reporting.progress import At
+    from .block_plan import Plan
+    from .phase_work import PhaseResult
 
 
 @dataclass(frozen=True)

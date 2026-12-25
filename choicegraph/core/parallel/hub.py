@@ -13,13 +13,13 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..reporting.board import Board
-from .combine import finish
-from ..world.layout import block_saves, shared_saves
 from ...machine.memory import PeakWatch
-from .phase_work import PhaseResult, together
-from ..packages.phases import COMBINE
 from ..choices.skip import skipped_share
+from ..packages.phases import COMBINE
+from ..reporting.board import Board
+from ..world.layout import block_saves, shared_saves
+from .combine import finish
+from .phase_work import PhaseResult, together
 from .processes import Job, Work, run_alone, run_blocks, run_team
 
 if TYPE_CHECKING:

@@ -7,11 +7,10 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import copy_city
-from choicegraph.core.packages import extensions
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages import extensions
 from choicegraph.errors import SpecError
-
+from citydata import copy_city
 
 KIND = """
 from choicegraph.extend import Kind, SpecError, never

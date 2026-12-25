@@ -8,8 +8,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import chunk_counts
 from choicegraph.core.packages import extensions
+from citydata import chunk_counts
 from projects import write_project
 
 ENTITIES = """

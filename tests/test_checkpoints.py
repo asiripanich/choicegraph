@@ -5,12 +5,12 @@ import json
 import pytest
 
 import choicegraph
-from citydata import add_step, assert_same, copy_city
 from choicegraph.cli import main
 from choicegraph.core.project import Project
 from choicegraph.core.saved.checkpoints import find
 from choicegraph.core.settings.save import Checkpoint, parse_checkpoints
 from choicegraph.errors import SpecError
+from citydata import add_step, assert_same, copy_city
 
 
 def folders(root):

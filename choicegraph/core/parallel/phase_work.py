@@ -18,18 +18,18 @@ from pathlib import Path
 
 import polars as pl
 
-from .block_plan import Plan
+from ...machine.memory import memory
 from ..choices.choice import ChoiceSummary
-from .combine import write_sums
 from ..packages.decl import HOUSEHOLDS
 from ..packages.depends import node_id
-from ..world.layout import Layout, block_saves, shared_saves
-from ...machine.memory import memory
 from ..packages.phases import BLOCKS, ONCE
 from ..project import Project
 from ..saved.resume import Made
-from .processes import Job
 from ..steps.team import Carried, Team
+from ..world.layout import Layout, block_saves, shared_saves
+from .block_plan import Plan
+from .combine import write_sums
+from .processes import Job
 
 
 @dataclass(frozen=True)

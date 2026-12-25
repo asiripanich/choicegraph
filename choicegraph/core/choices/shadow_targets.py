@@ -23,8 +23,8 @@ from ..world.layout import Layout
 
 if TYPE_CHECKING:
     from ...evaluator import Evaluator
-    from .choice import ChoiceResult
     from ..steps.step_context import StepContext
+    from .choice import ChoiceResult
 
 
 class ShadowTargets:

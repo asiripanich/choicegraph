@@ -4,9 +4,9 @@ import pytest
 
 from choicegraph import SpecError
 from choicegraph.engine import compile_model
+from choicegraph.schema import problems
 from choicegraph.spec import parse_spec
 from choicegraph.spec_tree import Ref
-from choicegraph.schema import problems
 
 
 def _raw(keys, utilities=("p.b[purpose]", "p.asc[purpose, alt]"), **extra):

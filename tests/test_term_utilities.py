@@ -5,15 +5,13 @@ sums that replaced it must give what the array gives."""
 import numpy as np
 import pytest
 
-
 import choicegraph
-from citydata import CITY
 from choicegraph import engine
-from choicegraph.rng import RandomStreams
 from choicegraph.engine import BoundModel, compile_model
+from choicegraph.rng import RandomStreams
 from choicegraph.spec_files import load_spec
+from citydata import CITY
 from toy_data import SPECS, build_context
-
 
 mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
 dest = compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode})

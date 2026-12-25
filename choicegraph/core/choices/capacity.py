@@ -26,8 +26,8 @@ from dataclasses import dataclass, fields
 import numpy as np
 import polars as pl
 
-from ...errors import DataError, SpecError
 from ...engine import softmax
+from ...errors import DataError, SpecError
 from ...shadow import BALANCES
 
 METHODS = ("expected",)  # the methods the core solves with; extensions add their own

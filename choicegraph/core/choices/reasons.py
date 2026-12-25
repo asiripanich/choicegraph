@@ -39,8 +39,8 @@ import numpy as np
 import yaml
 
 from ..._yaml import load_yaml
-from ...rng import StepStream, _key
 from ...errors import SpecError
+from ...rng import StepStream, _key
 from ..packages.decl import HOUSEHOLDS
 from ..world.links import link_path, linked_keys, reached
 

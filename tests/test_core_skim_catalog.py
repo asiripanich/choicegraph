@@ -8,15 +8,15 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import copy_city
-from choicegraph.core.world.catalog import SkimCatalog, SkimSource, build_catalog, parse_catalog
-from choicegraph.core.world.log import ChoiceLog
 from choicegraph.core.project import Project
 from choicegraph.core.steps.team import BlockTeam
-from choicegraph.errors import DataError, SpecError
+from choicegraph.core.world.catalog import SkimCatalog, SkimSource, build_catalog, parse_catalog
+from choicegraph.core.world.log import ChoiceLog
 from choicegraph.data import Skims
+from choicegraph.errors import DataError, SpecError
 from choicegraph.omx import export_omx
 from choicegraph.skimstore import SkimStoreWriter, store_digest
+from citydata import copy_city
 
 
 def store(folder, zones, scale=1.0):

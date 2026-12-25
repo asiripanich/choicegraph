@@ -15,8 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ...errors import SpecError
-from .options import STATE_OPTION
 from ..choices.reasons import NONE, Reasons, parse_reasons
+from .options import STATE_OPTION
 
 KEY = "save"
 KEYS = ("reasons", "state", "checkpoints")

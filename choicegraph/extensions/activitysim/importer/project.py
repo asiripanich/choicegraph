@@ -25,8 +25,7 @@ from . import unread
 from .configs import Configs, extension_yaml
 from .folder import ModelsFolder
 from .model import Import, Model, Planned, parts_of
-from .outputs import STEPS as OUTPUTS
-from .outputs import add_outputs, add_trip_columns
+from .outputs import STEPS as OUTPUTS, add_outputs, add_trip_columns
 from .periods import MTC, Periods
 from .report import ModelLine, Report
 from .tables import read_tables

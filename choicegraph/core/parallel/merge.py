@@ -27,9 +27,9 @@ import polars as pl
 from ..packages.decl import Declarations
 from ..reporting.progress import saved_steps
 from ..saved import runs, state
+from ..tables.stack import stack_files
 from ..world.layout import Layout
 from ..world.log import ChoiceLog
-from ..tables.stack import stack_files
 
 
 def merge(

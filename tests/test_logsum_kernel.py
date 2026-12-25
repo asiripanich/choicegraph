@@ -12,21 +12,20 @@ import numpy as np
 import polars as pl
 import pytest
 
-
+from choicegraph import engine
+from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
+from choicegraph.evaluator import varies_for
+from choicegraph.kernels import cache, logsum_numba, logsum_plan, report as kernel_report, runtime
+from choicegraph.kernels.logsum_plan import LogsumInputs, plan_logsums
+from choicegraph.kernels.plan import Leg, NotPlanned
+from choicegraph.no_alternative import BlankUtilities, NoAlternative
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
-from choicegraph.kernels import cache, report as kernel_report, runtime, logsum_numba, logsum_plan
-from choicegraph import engine
-from choicegraph.data import DataContext
 from choicegraph.spec_tree import Ref
-from choicegraph.kernels.plan import Leg, NotPlanned
-from choicegraph.evaluator import varies_for
-from choicegraph.kernels.logsum_plan import LogsumInputs, plan_logsums
-from choicegraph.no_alternative import BlankUtilities, NoAlternative
-from toy_data import SPECS, build_context
 from kerneldata import A_Z, bind_both, every_pair, named_context, named_model, numpy_logsums
+from toy_data import SPECS, build_context
 from toy_models import OD
 
 

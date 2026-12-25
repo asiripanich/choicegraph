@@ -7,13 +7,13 @@ import pytest
 
 import choicegraph
 from choicegraph import cli
-from choicegraph.core.packages.depends import ALL
+from choicegraph.core.choices.models import Models
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.lint.trace import trace
+from choicegraph.core.packages.depends import ALL
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
-from choicegraph.core.lint.trace import trace
 from citydata import CITY, copy_city
-from choicegraph.core.choices.models import Models
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 

@@ -4,12 +4,12 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import CITY, copy_city
 from choicegraph import coef_edit
 from choicegraph.engine import compile_model, load_coefficients
-from choicegraph.evaluator import Evaluator
 from choicegraph.errors import SpecError
+from choicegraph.evaluator import Evaluator
 from choicegraph.spec_files import load_spec
+from citydata import CITY, copy_city
 
 CHANGES = {
     "asc[low/shared_ride]": 0.5,

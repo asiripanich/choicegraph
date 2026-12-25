@@ -7,11 +7,11 @@ import sys
 
 import polars as pl
 import pytest
-from citydata import add_step, copy_city
 
 import choicegraph
 from choicegraph import ChoicegraphError, DataError, NotRun, SpecError
 from choicegraph.errors import TeamError
+from citydata import add_step, copy_city
 
 
 @pytest.fixture(scope="module")

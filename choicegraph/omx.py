@@ -25,9 +25,9 @@ from typing import Any
 
 import numpy as np
 
-from .machine import cores as _capped
 from .data import RowIndex
 from .errors import DataError
+from .machine import cores as _capped
 from .skimstore import ALL, Entry, SkimStore, SkimStoreWriter, writing
 
 

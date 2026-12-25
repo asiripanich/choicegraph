@@ -10,11 +10,11 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 import pytest
-from mtcdata import copy_slice, copy_starter, toy_roads, toy_transit
 
 from choicegraph.cli import main as cli
 from choicegraph.core.lint.graph import describe
 from choicegraph.skimstore import SkimStore
+from mtcdata import copy_slice, copy_starter, toy_roads, toy_transit
 
 pytestmark = pytest.mark.slow
 

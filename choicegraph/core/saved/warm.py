@@ -30,10 +30,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ...errors import SpecError
-from . import runs, seeds
-from ..world.layout import Layout
 from ..packages.runplan import DEFAULT_FLOW
 from ..steps.steps import ModelStep
+from ..world.layout import Layout
+from . import runs, seeds
 
 if TYPE_CHECKING:
     from ..project import Project

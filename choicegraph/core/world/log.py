@@ -34,8 +34,8 @@ import polars as pl
 
 from ..._near import near
 from ...errors import SpecError
-from ..tables.stack import link_file
 from ..tables.matrices import DEMAND_SCHEMA
+from ..tables.stack import link_file
 from .links import link_target, linked_keys
 
 if TYPE_CHECKING:

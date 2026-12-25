@@ -22,8 +22,8 @@ import sys
 import time
 from typing import TYPE_CHECKING, Any, TextIO
 
-from . import runlog
 from ...machine.memory import own_bytes
+from . import runlog
 from .progress import span
 
 if TYPE_CHECKING:

@@ -32,13 +32,13 @@ from pathlib import Path
 
 from ..._yaml import read_yaml
 from ...errors import SpecError
-from . import coefficient_rows, local
-from ..tables import constants
 from ..packages import entity_files, extensions, step_changes
 from ..packages.decl import DEFAULT_CHUNK_MB
-from ..steps.package_files import step_names
-from .options import FLAGS
 from ..packages.runplan import packages_of, parse_flows
+from ..steps.package_files import step_names
+from ..tables import constants
+from . import coefficient_rows, local
+from .options import FLAGS
 
 KEY = "extends"
 MERGED = ("options", "inputs")  # the project.yaml keys that merge by key; every other key replaces whole

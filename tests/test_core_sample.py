@@ -5,8 +5,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.errors import DataError, SpecError
 from choicegraph.core.project import load
+from choicegraph.errors import DataError, SpecError
 from projects import write_project
 
 ENTITIES = """

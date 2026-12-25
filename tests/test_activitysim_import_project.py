@@ -6,10 +6,10 @@ import pytest
 import yaml
 
 from choicegraph import SpecError
-from choicegraph.spec import parse_spec
 from choicegraph.cli import main as cli
 from choicegraph.extensions.activitysim.importer.configs import Configs
 from choicegraph.extensions.activitysim.importer.project import import_project
+from choicegraph.spec import parse_spec
 
 SETTINGS = """
 inherit_settings: true

@@ -8,15 +8,13 @@ import pytest
 
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
-from choicegraph.no_alternative import BlankUtilities
-from choicegraph.spec import parse_spec
-from choicegraph.extensions.activitysim.importer import cdap
-from choicegraph.extensions.activitysim.importer import segments as asim_segments
-from choicegraph.extensions.activitysim.importer import spec as imp
+from choicegraph.extensions.activitysim.importer import cdap, segments as asim_segments, spec as imp
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
 from choicegraph.extensions.activitysim.importer.configs import Configs
 from choicegraph.extensions.activitysim.importer.periods import Periods
 from choicegraph.extensions.activitysim.importer.translator import ImportError_, Translator
+from choicegraph.no_alternative import BlankUtilities
+from choicegraph.spec import parse_spec
 
 SPEC = """Label,Description,Expression,car,bus,walk
 util_ivt,time,time,coef_ivt,coef_ivt,coef_ivt

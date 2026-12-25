@@ -8,14 +8,13 @@ import numpy as np
 import polars as pl
 import pytest
 
-from toy_data import SPECS, build_context
-
 from choicegraph import DataError, SkimStore, convert_omx, export_omx, omx as omx_files
 from choicegraph.data import DataContext, Skims
 from choicegraph.engine import compile_model
 from choicegraph.omx import make_store, omx_changed, write_omx
 from choicegraph.skimstore import SkimStoreWriter, store_digest, sync_store
 from choicegraph.spec_files import load_spec
+from toy_data import SPECS, build_context
 
 h5py = pytest.importorskip("h5py")
 

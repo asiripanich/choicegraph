@@ -8,8 +8,8 @@ import pytest
 
 import choicegraph
 from choicegraph import DataError, SpecError
-from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.tables.summaries import compute, parse_summaries
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
@@ -265,8 +265,8 @@ def test_which_summaries_blocks_add_up(tmp_path):
     """A summary of a divided table is added up by blocks, unless it reads skims or a column that adds up rows of the
     whole region; a python summary that reads a divided table is worked out from every household's rows."""
     from choicegraph.core.settings.project_decl import ProjectDecl
-    from choicegraph.core.world.links import partitioned_entities
     from choicegraph.core.tables.summaries import whole_region
+    from choicegraph.core.world.links import partitioned_entities
 
     root = tmp_path / "city"
     shutil.copytree(CITY, root)

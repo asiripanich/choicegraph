@@ -6,18 +6,17 @@ import numpy as np
 import polars as pl
 import pytest
 
-
 import choicegraph
 import choicegraph.kernels.gather
 from choicegraph import SkimStore
-from choicegraph.data import PARALLEL_GATHER_MIN, DataContext, PeriodGroups
-from choicegraph.engine import compile_model
-from choicegraph.skimstore import SkimStoreWriter, store_digest, sync_store
-from choicegraph.spec import parse_spec
-from choicegraph.core.world.catalog import build_catalog, parse_catalog
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.tables.matrices import sum_trips
+from choicegraph.core.world.catalog import build_catalog, parse_catalog
+from choicegraph.data import PARALLEL_GATHER_MIN, DataContext, PeriodGroups
+from choicegraph.engine import compile_model
 from choicegraph.errors import DataError
+from choicegraph.skimstore import SkimStoreWriter, store_digest, sync_store
+from choicegraph.spec import parse_spec
 from choicegraph.twozone import SmallZones, SmallZonesWriter, TwoZoneSkims, write_two_zone_store
 from projects import write_project
 

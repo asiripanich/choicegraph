@@ -1,18 +1,18 @@
 """cg.model(name) on a destination model (every zone, in chunks), on a model that reads another
 model's logsum (changing that model's coefficients), and on a choice among entities with shadow prices."""
 
+from dataclasses import replace
+
 import numpy as np
 import polars as pl
 import pytest
 
 import choicegraph
-from citydata import CITY, DESTINATION, copy_with_destination
 from choicegraph import coef_edit
-from dataclasses import replace
-
 from choicegraph.core.steps import call
 from choicegraph.core.steps.call import ModelCall
 from choicegraph.errors import DataError, SpecError
+from citydata import CITY, DESTINATION, copy_with_destination
 
 
 @pytest.fixture(scope="module")

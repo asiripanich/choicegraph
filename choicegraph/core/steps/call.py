@@ -31,8 +31,8 @@ import numpy as np
 import polars as pl
 
 from ... import coef_edit
-from ...errors import DataError, SpecError
 from ...engine import SAMPLE_KEY, BoundModel, CompiledModel
+from ...errors import DataError, SpecError
 from ...spec import ChoiceModel
 from ..choices import entity_choice, expected
 from ..choices.capacity import Solve

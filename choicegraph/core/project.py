@@ -39,41 +39,29 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
-from ..machine import limits
 from .._near import near
 from ..errors import DataError, SpecError
-from ..no_alternative import NoAlternative
 from ..kernels.report import collecting
+from ..machine import limits
+from ..machine.memory import memory
+from ..narrow import WEIGHT, weighted
+from ..no_alternative import NoAlternative
 from ..rng import RandomStreams
 from ..spec import ChoiceModel
+from ..yaml_lines import at_file
 from .choices.choice import ChoiceResult, ChoiceSummary
 from .choices.chunks import noting_all_at_once
 from .choices.entity_choice import EntityChoice
-from .saved import checkpoints, resume as saved_resume, runs, state as saved_state, warm
-from .settings.save import parse_checkpoints
-from .world.layout import Layout
-from .world.catalog import build_catalog
-from .packages.contract import Contract
-from .packages.depends import StepReads
-from .packages.decl import HOUSEHOLDS, PackageDecl, StepDecl
-from ..narrow import WEIGHT, weighted
-from ..yaml_lines import at_file
-from .world.checks import check_inputs, check_needed
-from .world.inputs import SAMPLE_OPTION, adapter, load_inputs
-from .world.model_files import model_files, read_model_files
 from .choices.models import Models
-from .world.log import ChoiceLog
-from .steps.loop import LoopState
-from .tables.matrices import OdMatrices
-from ..machine.memory import memory
-from .reporting.progress import Progress, saved_steps
-from .packages.runplan import PlanLoop, Ref, RunPlan, make_run_plan
-from .choices.skip import OPTION as SKIP_OPTION, Skipper, parse_skip_limit
-from .world.links import end_households, households_of, link_path
 from .choices.reasons import Reasons, Scope, parse_reasons
-from .world.store import World
-from .steps.team import ALONE, Carried, Team
-from .tables.summaries import Summary, compute_all
+from .choices.skip import OPTION as SKIP_OPTION, Skipper, parse_skip_limit
+from .packages.contract import Contract
+from .packages.decl import HOUSEHOLDS, PackageDecl, StepDecl
+from .packages.depends import StepReads
+from .packages.runplan import PlanLoop, Ref, RunPlan, make_run_plan
+from .reporting.progress import Progress, saved_steps
+from .saved import checkpoints, resume as saved_resume, runs, state as saved_state, warm
+from .saved.why import explain
 from .settings.options import (
     FLAGS,
     KERNELS_OPTION,
@@ -83,13 +71,25 @@ from .settings.options import (
     given as given_options,
 )
 from .settings.project_decl import ProjectDecl, parse_kernels
-from .steps.steps import ModelStep, PythonStep
-from .saved.why import explain
+from .settings.save import parse_checkpoints
+from .steps.loop import LoopState
 from .steps.step_context import StepContext, handed
+from .steps.steps import ModelStep, PythonStep
+from .steps.team import ALONE, Carried, Team
+from .tables.matrices import OdMatrices
+from .tables.summaries import Summary, compute_all
+from .world.catalog import build_catalog
+from .world.checks import check_inputs, check_needed
+from .world.inputs import SAMPLE_OPTION, adapter, load_inputs
+from .world.layout import Layout
+from .world.links import end_households, households_of, link_path
+from .world.log import ChoiceLog
+from .world.model_files import model_files, read_model_files
+from .world.store import World
 
 if TYPE_CHECKING:
-    from .steps.call import ModelCall
     from .lint.graph import SystemGraph
+    from .steps.call import ModelCall
     from .world.log import Explanation
 
 KINDS = ("micro", "fractional")

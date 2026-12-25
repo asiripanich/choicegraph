@@ -27,10 +27,10 @@ from collections.abc import Callable, Iterator, Mapping
 
 import numpy as np
 
+from .logsum_plan import LogsumInputs, LogsumPlan
 from .plan import Value, example_legs
 from .runtime import CompiledKernel
 from .source import CELL, TOP, ValueWriter
-from .logsum_plan import LogsumInputs, LogsumPlan
 
 _HEADER = '''"""Written by choicegraph.kernels.logsum_numba; do not edit."""
 import numpy as np

@@ -18,10 +18,10 @@ from pathlib import Path
 import yaml
 
 from ..errors import SpecError
-from .settings import extends
 from .packages import extensions
-from .world.catalog import parse_catalog
 from .saved.runs import CONFIG, write_config
+from .settings import extends
+from .world.catalog import parse_catalog
 
 GITIGNORE = "inputs/\nruns/\nlocal.yaml\n.choicegraph/\n__pycache__/\n"
 

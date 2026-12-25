@@ -34,29 +34,29 @@ from typing import Any
 import polars as pl
 
 from . import __version__, schema
-from .kernels import cache
-from .machine import cores, interrupt, limits
 from ._near import near
 from .core import agent_skills, compare, new, own_files, status
-from .core.parallel import budget
-from .core.settings import extends
-from .core.lint import render, trace
-from .core.saved import runs, seeds, why
-from .core.parallel.block_plan import make_plan
 from .core.choices.models import overlay_constants
+from .core.launch import NotRun, RunRequest, execute, option_pairs, package_list, say_extends, say_local
+from .core.lint import render, trace
+from .core.lint.graph import describe
 from .core.packages.columns import to_markdown
 from .core.packages.extensions import package_roots
-from .core.lint.graph import describe
-from .core.launch import NotRun, RunRequest, execute, option_pairs, package_list, say_extends, say_local
+from .core.packages.phases import PHASES
+from .core.parallel import budget
+from .core.parallel.block_plan import make_plan
+from .core.project import Project
+from .core.saved import runs, seeds, why
+from .core.saved.warm import base_name
+from .core.settings import extends
+from .core.settings.options import check as check_options
+from .core.settings.project_decl import ProjectDecl
 from .core.side_by_side import run_each
 from .core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
-from .core.settings.options import check as check_options
-from .core.packages.phases import PHASES
-from .core.project import Project
-from .core.settings.project_decl import ProjectDecl
-from .core.saved.warm import base_name
 from .engine import compile_model
 from .errors import ChoicegraphError, DataError, SpecError
+from .kernels import cache
+from .machine import cores, interrupt, limits
 from .spec_files import load_spec
 
 

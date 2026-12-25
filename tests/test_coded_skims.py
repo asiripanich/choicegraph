@@ -6,12 +6,12 @@ import polars as pl
 import pytest
 
 from choicegraph import SkimStore, convert_omx, export_omx
+from choicegraph.data import CodedMatrix, DataContext
 from choicegraph.engine import compile_model
 from choicegraph.skimstore import MAX_CODES, SkimStoreWriter, store_digest, sync_store
 from choicegraph.spec_files import load_spec
-from choicegraph.data import CodedMatrix, DataContext
-from toy_data import SPECS
 from kerneldata import bind_both, named_context
+from toy_data import SPECS
 
 
 @pytest.fixture(scope="module")

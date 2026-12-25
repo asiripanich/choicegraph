@@ -8,11 +8,16 @@ Tests
   rows_100  destination choice pattern: 100 origins x all destinations x 12 measures, one period
 """
 
-import json, os, re, sys, time
+import json
+import os
+import re
+import sys
+import time
+
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
-from formats import open_format, files_of
+from formats import files_of, open_format
 
 fmt, test, mode = sys.argv[1], sys.argv[2], sys.argv[3]
 MEASURES = [

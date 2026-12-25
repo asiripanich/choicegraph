@@ -240,8 +240,8 @@ def test_a_run_folder_moved_away_opens_with_its_config_and_the_inputs_named(city
 
 
 def test_the_config_copy_holds_every_adapter_file_the_project_names(tmp_path):
-    from choicegraph.core.world.inputs import InputDecl
     from choicegraph.core.settings.project_decl import ProjectDecl
+    from choicegraph.core.world.inputs import InputDecl
 
     root = tmp_path / "p"
     (root / "packages" / "a").mkdir(parents=True)

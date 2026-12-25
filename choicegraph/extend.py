@@ -25,20 +25,18 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 
 from ._yaml import read_spec_yaml, read_yaml
 from .core.choices import expected
-from .core.steps import outputs
 from .core.choices.capacity import Solve
 from .core.choices.choice import METHOD, ChoiceResult, combine
 from .core.choices.chunks import WORKING_COPIES, row_chunks
 from .core.choices.models import ExtensionModel
-from .spec import ChoiceModel
+from .core.choices.shadow_targets import ShadowTargets
 from .core.packages.decl import Declarations
 from .core.packages.extensions import ExtensionStep, Kind, extension_model, never
-from .core.world.layout import Layout
-from .core.tables.matrices import OdMatrices
-from .core.choices.shadow_targets import ShadowTargets
+from .core.steps import outputs
 from .core.steps.step_context import StepContext
+from .core.tables.matrices import OdMatrices
+from .core.world.layout import Layout
 from .core.world.store import KEY_ROWS
-from .errors import DataError, SpecError
 from .data import DataContext, positions
 from .engine import (
     SAMPLE_KEY,
@@ -49,13 +47,15 @@ from .engine import (
     logsumexp,
     softmax,
 )
+from .errors import DataError, SpecError
 from .evaluator import Evaluator
 from .expressions import apply_numpy
 from .narrow import widen
+from .omx import write_omx
 from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_with_errors
 from .schema import BOOL, INT, STR, described, obj
 from .shadow import ShadowPrices
-from .omx import write_omx
+from .spec import ChoiceModel
 from .spec_files import load_spec, named_file
 
 __all__ = [

@@ -6,11 +6,11 @@ from dataclasses import replace
 import polars as pl
 import pytest
 
+from blockdata import city_project, fake_blocks, plan_of, shadow_with_tours, two_loops
 from choicegraph.core.parallel import budget
-from choicegraph.machine import memory
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
-from blockdata import city_project, fake_blocks, plan_of, shadow_with_tours, two_loops
+from choicegraph.machine import memory
 
 
 def gb(n: float, asked: bool = False) -> budget.Budget:

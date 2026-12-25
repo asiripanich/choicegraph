@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from ..tables.matrices import Msa, OdMatrices
 from ..packages.runplan import PlanLoop
+from ..tables.matrices import Msa, OdMatrices
 
 
 class LoopState:

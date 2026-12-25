@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import copy
 import functools
-import pickle
 import hashlib
+import pickle
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager

@@ -20,17 +20,17 @@ import polars as pl
 from ..._near import near
 from ...engine import load_coefficients
 from ...errors import SpecError
-from ...spec import ChoiceModel
-from ...spec_tree import SKIM_NS, Ref
-from ...spec_files import load_logsum_spec, load_sample_spec
 from ...kernels.plan import NotPlanned
 from ...kernels.utility_plan import GIVEN_NS
+from ...spec import ChoiceModel
+from ...spec_files import load_logsum_spec, load_sample_spec
+from ...spec_tree import SKIM_NS, Ref
 from ...yaml_lines import shown
-from ..tables import expr as cexpr
 from ..choices.models import constants_of
 from ..packages.contract import LOG, Contract
 from ..packages.decl import Declarations, PackageDecl, StepDecl
 from ..packages.depends import ALL, Touched, label, measure_id, read_by, table_id
+from ..tables import expr as cexpr
 from ..tables.matrices import OD_MATRICES
 from ..world.links import relations_of
 

@@ -4,9 +4,14 @@ full read, 10,000 scattered OD lookups through a memory map, and
 sequential prefetch then lookups.
 usage: net_test.py NETDIR   (writes two files there and deletes them after)"""
 
-import json, os, shutil, sys, time
-import numpy as np
+import json
+import os
+import shutil
+import sys
+import time
+
 import h5py
+import numpy as np
 
 net = sys.argv[1]
 os.makedirs(net, exist_ok=True)

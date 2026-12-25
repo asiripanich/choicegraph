@@ -32,15 +32,15 @@ from pathlib import Path
 
 import polars as pl
 
-from ..reporting.board import Board
-from .hub import Hub, Outcome
-from ..steps.loop import LoopState
-from ..tables.matrices import OdMatrices
-from .merge import read_skipped, read_steps
-from .phase_work import Block, OncePass, SharedPass, shared
 from ..packages.phases import BLOCKS, COMBINE, ONCE, SHARED
+from ..reporting.board import Board
 from ..reporting.progress import SCHEMA
 from ..saved.resume import Made
+from ..steps.loop import LoopState
+from ..tables.matrices import OdMatrices
+from .hub import Hub, Outcome
+from .merge import read_skipped, read_steps
+from .phase_work import Block, OncePass, SharedPass, shared
 from .processes import Job
 
 

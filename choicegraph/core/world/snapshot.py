@@ -19,8 +19,8 @@ from typing import TYPE_CHECKING, cast
 
 import polars as pl
 
-from ...errors import DataError
 from ...data import DataContext, RowIndex
+from ...errors import DataError
 from ...narrow import WEIGHT, narrow, narrowable, weighted
 from ..packages.decl import LinkDecl
 from ..tables import expr as cexpr

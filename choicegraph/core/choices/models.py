@@ -19,11 +19,11 @@ from ...spec import ChoiceModel, model_name
 from ...spec_files import load_logsum_spec, load_sample_spec, load_spec, named_file, reused
 from ...spec_tree import CONSTANT_PREFIX, is_constant_name
 from ...yaml_lines import at_file
+from ..packages.decl import Declarations, PackageDecl
+from ..packages.extensions import find_spec_type
 from ..tables import expr as cexpr
 from ..tables.constants import Constants
-from ..packages.decl import Declarations, PackageDecl
 from .entity_choice import EntityChoice, parse_entity_choice
-from ..packages.extensions import find_spec_type
 
 if TYPE_CHECKING:
     from ..settings.project_decl import ProjectDecl

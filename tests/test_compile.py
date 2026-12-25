@@ -13,15 +13,14 @@ import numpy as np
 import pytest
 
 from choicegraph import SkimStore
-from choicegraph.kernels import cache, logsum_numba, logsum_plan
+from choicegraph.cli import main as cli
+from choicegraph.core.compile_kernels import find
 from choicegraph.engine import compile_model
+from choicegraph.kernels import cache, logsum_numba, logsum_plan
+from choicegraph.kernels.logsum_plan import inputs, plan_logsums
 from choicegraph.skimstore import SkimStoreWriter
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
-from choicegraph.cli import main as cli
-from choicegraph.core.compile_kernels import find
-from choicegraph.kernels.logsum_plan import plan_logsums
-from choicegraph.kernels.logsum_plan import inputs
 from citydata import CITY
 from toy_data import SPECS, build_context
 

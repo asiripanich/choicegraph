@@ -115,6 +115,7 @@ def _inverse_cdf(P: np.ndarray, U: np.ndarray) -> np.ndarray:
             cum /= cum[:, -1:]
         return np.stack([np.argmax(cum > U[:, d : d + 1], axis=1) for d in range(U.shape[1])], axis=1)
     import numba
+
     from .kernels.pick import inverse_cdf  # imported only for large problems
 
     out = np.empty(U.shape, dtype=np.int64)

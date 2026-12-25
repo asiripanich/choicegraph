@@ -10,18 +10,6 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from choicegraph.core.parallel import blocks, combine
-from choicegraph.core.saved import state
-from choicegraph.core.packages.decl import Declarations, EntityDecl
-from choicegraph.core.launch import RunRequest
-from choicegraph.core.parallel.phase_work import Block
-from choicegraph.core.packages.phases import BLOCKS, COMBINE, ONCE, SHARED
-from choicegraph.core.project import load
-from choicegraph.core.settings.project_decl import ProjectDecl
-from choicegraph.core.choices.rounds import Chain
-from choicegraph.core.saved.state import Held
-from choicegraph.timetable import Timetable
-from citydata import copy_city, copy_loop
 from blockdata import (
     CITY_STEPS,
     NOTE,
@@ -34,6 +22,18 @@ from blockdata import (
     whole_run,
     workplaces,
 )
+from choicegraph.core.choices.rounds import Chain
+from choicegraph.core.launch import RunRequest
+from choicegraph.core.packages.decl import Declarations, EntityDecl
+from choicegraph.core.packages.phases import BLOCKS, COMBINE, ONCE, SHARED
+from choicegraph.core.parallel import blocks, combine
+from choicegraph.core.parallel.phase_work import Block
+from choicegraph.core.project import load
+from choicegraph.core.saved import state
+from choicegraph.core.saved.state import Held
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.timetable import Timetable
+from citydata import copy_city, copy_loop
 from shadow_project import solved
 
 
@@ -565,8 +565,8 @@ def test_matrices_save_and_load(tmp_path):
 def test_a_block_adds_nothing_up_with_the_others_and_runs_nothing_once(tmp_path):
     import multiprocessing as mp
 
-    from choicegraph.core.tables.matrices import Cells, OdMatrices
     from choicegraph.core.steps.team import BlockTeam
+    from choicegraph.core.tables.matrices import Cells, OdMatrices
     from choicegraph.errors import TeamError
 
     team = BlockTeam(1, 3, tmp_path / "block", mp.get_context("spawn").Value("q", 5))

@@ -18,14 +18,14 @@ import polars as pl
 
 from ...data import RowIndex
 from ...engine import BoundModel, CompiledModel
-from ...zonesample import keeping_sample_rows
+from ...no_alternative import BlankUtilities
 from ...rng import RandomStreams, pick
 from ...spec_tree import AT, PARAM
-from .chunks import Prepare, chunk_slices, chunked, opened
+from ...zonesample import keeping_sample_rows
 from ..reporting.progress import counted
 from .capacity import CapacityResult
+from .chunks import Prepare, chunk_slices, chunked, opened
 from .reasons import keep_mask
-from ...no_alternative import BlankUtilities
 from .skip import SKIPPER, skip_choosers
 
 

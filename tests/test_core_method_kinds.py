@@ -8,18 +8,16 @@ import numpy as np
 import polars as pl
 import pytest
 
-
 import allocation_project as allocation
+import choicegraph
+import joint_project as joint
 import leg_departures_project as legs
 import od_project as od
 import participation_project as participation
 import pnr_capacity_project as pnr
-import joint_project as joint
-
-import choicegraph
-from citydata import copy_city
-from choicegraph.rng import RandomStreams
 from choicegraph.extensions.activitysim.joint import compile_joint
+from choicegraph.rng import RandomStreams
+from citydata import copy_city
 
 
 def method(proj: Path, name: str) -> Path:

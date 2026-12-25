@@ -3,8 +3,8 @@
 import os
 
 import pytest
-from blockdata import empty_job
 
+from blockdata import empty_job
 from choicegraph import engine
 from choicegraph.engine import compile_model
 from choicegraph.errors import SpecError

@@ -15,7 +15,6 @@ import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.choices.shadow_targets import ShadowTargets
 from choicegraph.shadow import same_targets
-
 from shadow_project import core, make
 
 QUIET = ["-q", "--no-compile"]
@@ -146,7 +145,6 @@ def test_the_location_kind_starts_ctramp_from_the_base_and_simulation_afresh(tmp
 def test_a_choice_among_entities_in_a_loop_starts_from_the_iteration_before(tmp_path, monkeypatch):
     import choicegraph
     from choicegraph.core.steps.step_context import StepContext
-
     from citydata import PACKAGES, copy_city
 
     city = copy_city(tmp_path / "city", *PACKAGES)

@@ -32,9 +32,9 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.lint.graph import describe
-from choicegraph.machine.memory import memory
 from choicegraph.core.project import Project
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.machine.memory import memory
 
 NEWEST = pl.CompatLevel.newest()
 SKIP_TYPES = (

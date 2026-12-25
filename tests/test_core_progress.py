@@ -13,13 +13,13 @@ import pytest
 from polars.testing import assert_frame_equal
 
 import choicegraph
-from citydata import copy_loop
-from choicegraph.core.reporting import progress
 from choicegraph.core.packages.decl import PackageDecl
 from choicegraph.core.parallel.merge import read_steps
+from choicegraph.core.reporting import progress
+from choicegraph.core.reporting.progress import Progress, logger, rows_to
 from choicegraph.core.steps.steps import PythonStep
 from choicegraph.machine.memory import memory
-from choicegraph.core.reporting.progress import Progress, logger, rows_to
+from citydata import copy_loop
 
 
 def project(tmp_path):

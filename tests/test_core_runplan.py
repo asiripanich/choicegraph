@@ -3,12 +3,12 @@
 import pytest
 
 import choicegraph
-from citydata import copy_city, copy_loop
-from choicegraph.core.packages import runplan
-from choicegraph.core.steps.package_files import load_package
-from choicegraph.core.packages.depends import Touched
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages import runplan
+from choicegraph.core.packages.depends import Touched
+from choicegraph.core.steps.package_files import load_package
 from choicegraph.errors import SpecError
+from citydata import copy_city, copy_loop
 
 
 def test_the_plan_lists_each_loaded_package_in_run_order_with_its_loop_span(tmp_path):

@@ -11,10 +11,10 @@ walked once and never changed; how a coefficient by alternative is marked; and h
 from __future__ import annotations
 
 import ast
-import sys
 import copy
 import functools
 import re
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol

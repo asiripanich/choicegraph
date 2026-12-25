@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.core.world.catalog import inputs_folder, skims_folder
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.world.catalog import inputs_folder, skims_folder
 from choicegraph.errors import SpecError
 
 OPT = ["-q", "--no-compile"]

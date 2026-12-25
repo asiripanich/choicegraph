@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from choicegraph.core.settings import extends
-from choicegraph.core.packages import step_changes
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages import step_changes
+from choicegraph.core.settings import extends
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
 from citydata import child_of

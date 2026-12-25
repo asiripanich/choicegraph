@@ -23,16 +23,15 @@ from typing import TYPE_CHECKING, ClassVar
 
 import polars as pl
 
-from ...machine import cores as _cores
 from ...errors import DataError, SpecError
-from ...machine import memory
+from ...machine import cores as _cores, memory
 from ..packages.decl import HOUSEHOLDS
 from ..world.inputs import SAMPLE_OPTION, read_input, sample_file, table_file
 from ..world.store import parse_sample
 
 if TYPE_CHECKING:
-    from .block_plan import Plan
     from ..settings.project_decl import ProjectDecl
+    from .block_plan import Plan
 
 # ----------------------------------------------------------------------------------------- the figures
 # Own memory in GB is `fixed + households x kb / 1e6` (a Figure). Fit to the full MTC region on a Mac (2.9 million

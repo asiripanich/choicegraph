@@ -5,15 +5,15 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import CITY
 from choicegraph.core.choices.entity_choice import parse_entity_choice
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
+from citydata import CITY
 
 
 # ===================================================================== entity choice grammar
 def test_entity_choice_values_come_from_a_coefficient_csv(tmp_path):
-    from choicegraph.core.choices.models import load_model, compile_any
+    from choicegraph.core.choices.models import compile_any, load_model
 
     head = "model: firm_location\nchooser: firms\nalternatives: buildings\nutility:\n  - p.rent * price\n"
     spec = tmp_path / "firm_location.yaml"

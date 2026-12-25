@@ -1,17 +1,16 @@
 """A model step is given the derived columns its spec reads, and no others; describe lists them."""
 
-from dataclasses import replace
-
 import sys
+from dataclasses import replace
 
 import numpy as np
 import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages.contract import Contract
 from choicegraph.core.steps.step_context import StepContext
-from choicegraph.core.lint.graph import describe
 from choicegraph.errors import DataError, SpecError
 from derived_project import project
 from projects import write_project

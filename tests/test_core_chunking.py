@@ -8,13 +8,13 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import chunk_counts, copy_city
 from choicegraph.core.choices import choice, chunks
-from choicegraph.core.settings import local
-from choicegraph.core.steps import step_context
 from choicegraph.core.packages.decl import DEFAULT_CHUNK_MB
+from choicegraph.core.settings import local
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.steps import step_context
 from choicegraph.errors import SpecError
+from citydata import chunk_counts, copy_city
 from projects import write_project
 
 CITY = Path(__file__).resolve().parent / "data" / "city"

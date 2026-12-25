@@ -10,10 +10,10 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import copy_city
 from choicegraph.core.packages import extensions
 from choicegraph.errors import SpecError
 from choicegraph.testing import assert_chunking
+from citydata import copy_city
 
 ROOT = Path(__file__).resolve().parent.parent
 EXTENSIONS = ROOT / "choicegraph" / "extensions"

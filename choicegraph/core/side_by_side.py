@@ -23,10 +23,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
+from ..errors import SpecError
 from ..machine import cores as _cores
 from ..machine.memory import parse_memory
 from ..machine.spawn import python
-from ..errors import SpecError
 from .launch import NotRun, has_loop, option_pairs, package_list
 from .lint.graph import describe
 from .parallel import budget

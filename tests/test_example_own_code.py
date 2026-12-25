@@ -6,12 +6,12 @@ import importlib.util
 import os
 from pathlib import Path
 
-import choicegraph
 import polars as pl
 import pytest
 import yaml
 from polars.testing import assert_frame_equal
 
+import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import Project
 from choicegraph.core.settings.project_decl import ProjectDecl

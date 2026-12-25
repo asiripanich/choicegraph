@@ -11,7 +11,12 @@ Prints one JSON line of timings and memory. Linux only: memory is read from /pro
 
 from __future__ import annotations
 
-import argparse, json, multiprocessing as mp, re, sys, time
+import argparse
+import json
+import multiprocessing as mp
+import re
+import sys
+import time
 from pathlib import Path
 
 import numpy as np

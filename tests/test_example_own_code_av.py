@@ -5,24 +5,23 @@ ActivitySim's prototype_mtc data (ASIM_EXAMPLE, the folder that holds data/): th
 import os
 from pathlib import Path
 
+import cg_av
 import numpy as np
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
 import choicegraph
+from choicegraph.core.choices.models import load_model
+from choicegraph.core.launch import RunRequest
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages.extensions import find_kind
+from choicegraph.core.packages.phases import SHARED
 from choicegraph.core.parallel import blocks
 from choicegraph.core.parallel.block_plan import make_plan
-from choicegraph.core.choices.models import load_model
-from choicegraph.core.packages.extensions import find_kind
-from choicegraph.core.lint.graph import describe
-from choicegraph.core.launch import RunRequest
-from choicegraph.core.packages.phases import SHARED
 from choicegraph.core.project import Project, load
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
-
-import cg_av
 
 STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "own_code"

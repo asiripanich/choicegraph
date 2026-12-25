@@ -15,14 +15,13 @@ import numpy as np
 import polars as pl
 import pytest
 
-
-from choicegraph.engine import compile_model
-from choicegraph.spec import parse_spec
 from choicegraph.core.tables import expr
 from choicegraph.core.tables.constants import Constants
 from choicegraph.data import DataContext
-from choicegraph.expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, NODES, OPERATIONS, UNARY
+from choicegraph.engine import compile_model
 from choicegraph.errors import SpecError
+from choicegraph.expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, NODES, OPERATIONS, UNARY
+from choicegraph.spec import parse_spec
 from kerneldata import A_Z, every_pair, named_context, named_model, numpy_logsums
 
 pytestmark = pytest.mark.usefixtures("nan_is_compared")

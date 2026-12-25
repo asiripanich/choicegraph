@@ -7,8 +7,8 @@ import pytest
 import yaml
 
 from choicegraph.core.choices.entity_choice import parse_entity_choice
-from choicegraph.extensions.activitysim.joint_spec import parse_joint_spec
 from choicegraph.errors import SpecError
+from choicegraph.extensions.activitysim.joint_spec import parse_joint_spec
 from choicegraph.spec import parse_spec
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"

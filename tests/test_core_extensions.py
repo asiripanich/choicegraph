@@ -7,8 +7,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.packages import extensions
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages import extensions
 from choicegraph.errors import SpecError
 
 CITY = Path(__file__).resolve().parent / "data" / "city"

@@ -5,13 +5,13 @@ import os
 
 import pytest
 
+from blockdata import city_project, fake_blocks, shadow_with_tours
+from choicegraph.core.parallel import budget
+from choicegraph.core.parallel.processes import threads_for
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.errors import SpecError
 from choicegraph.machine import cores
 from choicegraph.machine.spawn import python
-from choicegraph.core.parallel import budget
-from choicegraph.core.settings.project_decl import ProjectDecl
-from choicegraph.core.parallel.processes import threads_for
-from choicegraph.errors import SpecError
-from blockdata import city_project, fake_blocks, shadow_with_tours
 
 
 @pytest.fixture

@@ -4,7 +4,6 @@ import numpy as np
 import polars as pl
 import pytest
 
-
 from choicegraph import DataError
 from choicegraph.data import RowIndex
 from toy_data import build_context

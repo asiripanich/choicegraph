@@ -9,16 +9,15 @@ from polars.testing import assert_frame_equal
 
 import choicegraph
 from blockdata import city_project, plan_of, whole_run
-from citydata import copy_loop
 from choicegraph import DataError, SpecError
 from choicegraph.cli import main as cli
-from choicegraph.core.parallel import blocks
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.launch import RunRequest
-from choicegraph.core.steps.outputs import parse_tables
+from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages.phases import BLOCKS
+from choicegraph.core.parallel import blocks
 from choicegraph.core.settings.project_decl import ProjectDecl
-
+from choicegraph.core.steps.outputs import parse_tables
+from citydata import copy_loop
 
 STEP = """  - stage: outputs
     use: activitysim.write_tables

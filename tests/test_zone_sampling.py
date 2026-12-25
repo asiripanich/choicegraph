@@ -5,15 +5,14 @@ import numpy as np
 import polars as pl
 import pytest
 
-
 from choicegraph import SpecError, zonesample
 from choicegraph.engine import SAMPLE_KEY, compile_model
-from choicegraph.spec import parse_spec
 from choicegraph.errors import DataError
 from choicegraph.rng import RandomStreams
+from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_sample_spec, load_spec
-from toy_data import build_context
 from projects import write_project
+from toy_data import build_context
 from toy_models import PLACE, PLACE_OD, mode_model, place_sampler, place_spec
 
 

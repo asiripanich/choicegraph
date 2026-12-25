@@ -6,12 +6,12 @@ import numpy as np
 import pytest
 
 import choicegraph
-from citydata import add_step, copy_city
-from choicegraph.core.world.catalog import SkimCatalog, SkimSource
 from choicegraph.core.lint.graph import describe
-from choicegraph.errors import DataError, SpecError
+from choicegraph.core.world.catalog import SkimCatalog, SkimSource
 from choicegraph.data import Skims
+from choicegraph.errors import DataError, SpecError
 from choicegraph.skimstore import SkimStack, SkimStore, SkimStoreWriter, store_digest
+from citydata import add_step, copy_city
 
 ZONES = [1, 2, 3]
 

@@ -1,7 +1,13 @@
 """SkimStore lookups, cold. usage: bench_store.py N"""
 
-import sys, os, time, json, re
+import json
+import os
+import re
+import sys
+import time
+
 import numpy as np
+
 from choicegraph import SkimStore
 
 n = int(sys.argv[1])

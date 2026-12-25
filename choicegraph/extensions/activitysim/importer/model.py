@@ -14,8 +14,7 @@ from pathlib import Path
 
 import polars as pl
 
-from . import accessibility, cdap, location, scheduling, segments
-from . import spec as imp
+from . import accessibility, cdap, location, scheduling, segments, spec as imp
 from .coefficients import Coefficients
 from .configs import Configs
 from .folder import ModelsFolder

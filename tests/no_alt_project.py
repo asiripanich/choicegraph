@@ -4,6 +4,7 @@ person and one tour each, tours 3 and 7 are the bad ones. The model step is `cho
 second step `after` reads tours (a choice among the same two alternatives, for every tour)."""
 
 from pathlib import Path
+
 from projects import write_project
 
 DATA = """

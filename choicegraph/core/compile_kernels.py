@@ -26,18 +26,18 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..engine import SAMPLE_KEY, CompiledModel
+from ..evaluator import varies_for
+from ..kernels import logsum_numba, runtime, utility_numba
+from ..kernels.logsum_plan import LogsumPlan, plan_logsums, worth_a_row_kernel
+from ..kernels.plan import NotPlanned, read_only
+from ..kernels.utility_plan import UtilityPlan, plan_utilities
 from ..machine import cores
 from ..machine.spawn import SPAWN
-from .project import Project
-from ..engine import SAMPLE_KEY, CompiledModel
 from ..skimstore import SkimStore
-from ..kernels import runtime, logsum_numba, utility_numba
-from ..kernels.plan import NotPlanned, read_only
-from ..evaluator import varies_for
-from ..kernels.logsum_plan import LogsumPlan, plan_logsums, worth_a_row_kernel
 from ..spec import ChoiceModel
 from ..spec_tree import Ref
-from ..kernels.utility_plan import UtilityPlan, plan_utilities
+from .project import Project
 
 MAX_PROCESSES = 4  # compiles at once by default: each needs about 0.7 GB
 

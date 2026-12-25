@@ -5,12 +5,12 @@ import re
 from pathlib import Path
 
 import pytest
-from citydata import CITY, copy_city
 
-from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_json
+from choicegraph.core.steps.package_files import load_package
 from choicegraph.errors import SpecError
+from citydata import CITY, copy_city
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECTS = ROOT / "choicegraph" / "extensions" / "activitysim" / "projects"

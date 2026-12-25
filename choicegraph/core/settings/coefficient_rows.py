@@ -24,11 +24,11 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
+from ..._near import closest, near
 from ...errors import SpecError
 from ...spec import ChoiceModel
 from ...spec_files import load_logsum_spec, load_sample_spec
 from ...yaml_lines import key_lines
-from ..._near import closest, near
 from ..choices.models import ExtensionModel, specs_of
 from ..packages.decl import PackageDecl
 
@@ -212,9 +212,9 @@ def _changed(spec, table: pl.DataFrame, changes: pl.DataFrame, where: str) -> pl
 # --------------------------------------------------------------------------- the cache folder
 def _write(table: pl.DataFrame, path: Path, package: str) -> Path:
     """The table as a coefficients CSV in the cache folder, in a folder named by its contents."""
-    from ...kernels.cache import folder
     from ...coef_edit import csv_layout
     from ...engine import ALT_COLUMN
+    from ...kernels.cache import folder
 
     alternatives = [a for a in table[ALT_COLUMN].unique(maintain_order=True) if a]
     text = (

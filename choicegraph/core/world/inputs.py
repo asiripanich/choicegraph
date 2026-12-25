@@ -44,9 +44,9 @@ import polars as pl
 
 from ..._near import near
 from ...errors import DataError, SpecError
-from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
 from ..packages.decl import HOUSEHOLDS
 from ..packages.own_code import load_file
+from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
 
 SAMPLE_OPTION = "sample"  # the option that says which households a run uses, as sample: of the project does
 

@@ -36,8 +36,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from . import no_alternative
-from .errors import DataError
 from .data import factorise
+from .errors import DataError
 from .evaluator import Evaluator
 from .kernels.report import computed
 from .no_alternative import BlankUtilities, NoAlternative, blank_availability

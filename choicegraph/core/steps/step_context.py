@@ -10,24 +10,24 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
-from ...errors import DataError, SpecError
 from ...data import DataContext
-from ...narrow import WEIGHT, narrow_frame, weighted, widen
 from ...engine import CompiledModel, compile_model
+from ...errors import DataError, SpecError
+from ...narrow import WEIGHT, narrow_frame, weighted, widen
 from ...rng import RandomStreams
 from ...spec import ChoiceModel, Lookup
 from ...timetable import Timetable
-from ..choices.rounds import timetable_for
 from ..choices.choice import ChoiceResult, ChoiceSummary, run_prepared
 from ..choices.chunks import all_at_once, bound_chunks, model_chunks, row_chunks
-from ..tables import expr as cexpr
-from ..world.layout import Layout
+from ..choices.rounds import timetable_for
 from ..packages.contract import LOG, Contract
 from ..packages.decl import Declarations, PackageDecl, StepDecl
-from ..world.log import LOOP_COLUMNS, ChoiceLog
+from ..tables import expr as cexpr
 from ..tables.matrices import OdMatrices
-from .steps import ModelStep
+from ..world.layout import Layout
+from ..world.log import LOOP_COLUMNS, ChoiceLog
 from ..world.store import World
+from .steps import ModelStep
 from .team import BlockTeam, Team
 
 if TYPE_CHECKING:

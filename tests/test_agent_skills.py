@@ -3,12 +3,12 @@
 import re
 
 import pytest
-from citydata import copy_city
 
 import choicegraph
 from choicegraph.cli import main as cli
 from choicegraph.core import agent_skills as skills
 from choicegraph.errors import SpecError
+from citydata import copy_city
 
 SOURCE = skills.bundled()["choicegraph-specs"]
 

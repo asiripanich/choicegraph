@@ -8,10 +8,10 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.shadow import ShadowPrices
 from choicegraph.errors import SpecError
-from pnr_capacity_project import PNR, make as make_pnr
+from choicegraph.shadow import ShadowPrices
 from od_project import make as make_od
+from pnr_capacity_project import PNR, make as make_pnr
 from shadow_project import make as make_location
 
 CITY = Path(__file__).resolve().parent / "data" / "city"

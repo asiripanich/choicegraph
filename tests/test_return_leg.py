@@ -3,7 +3,6 @@
 import numpy as np
 import pytest
 
-
 from choicegraph import SpecError
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec

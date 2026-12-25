@@ -4,7 +4,9 @@ walk, bike, walk-local-bus, walk-heavy-rail), 3 nests, same rows, same
 coefficients and purpose-specific coefficient template. Writes an ActivitySim
 config folder that overrides only the tour mode choice files."""
 
-import csv, sys, re
+import csv
+import re
+import sys
 
 src, dst = sys.argv[1], sys.argv[2]
 KEEP = ["DRIVEALONEFREE", "SHARED2FREE", "SHARED3FREE", "WALK", "BIKE", "WALK_LOC", "WALK_HVY"]

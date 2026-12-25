@@ -38,12 +38,12 @@ import polars as pl
 from ...errors import DataError
 from ...narrow import narrow_frame
 from ...timetable import Timetable
-from . import resume, runs
-from ..packages.decl import Declarations
 from ..choices.rounds import Chain
+from ..packages.decl import Declarations
 from ..tables.matrices import OdMatrices
 from ..tables.stack import link_file, stack_files
 from ..world.layout import Layout
+from . import resume, runs
 
 if TYPE_CHECKING:
     from ..project import Project

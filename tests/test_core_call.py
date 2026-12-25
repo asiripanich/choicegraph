@@ -5,8 +5,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import CITY, copy_loop
 from choicegraph.errors import DataError, SpecError
+from citydata import CITY, copy_loop
 
 
 @pytest.fixture(scope="module")

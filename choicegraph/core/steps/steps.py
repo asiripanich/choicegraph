@@ -33,6 +33,7 @@ import numpy as np
 import polars as pl
 
 from ...errors import DataError, SpecError
+from ...narrow import WEIGHT
 from ...no_alternative import NoAlternative
 from ...spec import ChoiceModel
 from ...spec_files import files_of_spec, with_named_specs
@@ -45,16 +46,15 @@ from ..choices.choice import ChoiceResult, choosing
 from ..choices.chunks import chunked, gated
 from ..choices.entity_choice import EntityChoice
 from ..choices.models import ExtensionModel, compile_any, constants_of, load_model, overlay_constants, specs_of
+from ..choices.reasons import logging_reasons
+from ..choices.skip import skipping
 from ..packages.contract import Contract, parse
 from ..packages.decl import Declarations, StepDecl
 from ..packages.depends import lacking, measure_id, table_id
-from ...narrow import WEIGHT
 from ..packages.extensions import ExtensionStep, find_kind, find_step
-from ..world.log import choice_column
-from ..tables.matrices import OD_MATRICES, OdMatrices, sum_trips
 from ..packages.phases import COMBINE, ONCE, InBlocks
-from ..choices.reasons import logging_reasons
-from ..choices.skip import skipping
+from ..tables.matrices import OD_MATRICES, OdMatrices, sum_trips
+from ..world.log import choice_column
 from .step_checks import BAD_SPEC, MODELS
 from .team import OD_SUM
 

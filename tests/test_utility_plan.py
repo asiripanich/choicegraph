@@ -14,10 +14,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-
 from choicegraph.engine import compile_model
-from choicegraph.spec import parse_spec
-from choicegraph.spec_files import load_spec
 from choicegraph.errors import DataError
 from choicegraph.evaluator import Evaluator
 from choicegraph.kernels.plan import Leg, NotPlanned, TextValue
@@ -27,6 +24,8 @@ from choicegraph.kernels.utility_plan import (
     utility_coefficients,
     utility_data,
 )
+from choicegraph.spec import parse_spec
+from choicegraph.spec_files import load_spec
 from kerneldata import (
     CASES,
     COEFS,

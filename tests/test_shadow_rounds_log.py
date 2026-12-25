@@ -6,7 +6,6 @@ import pytest
 
 import choicegraph
 from choicegraph.cli import main
-
 from shadow_project import core, make
 
 

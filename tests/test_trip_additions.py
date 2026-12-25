@@ -4,7 +4,6 @@ import numpy as np
 import polars as pl
 import pytest
 
-
 from choicegraph import DataError, SpecError
 from choicegraph.data import DataContext, Skims
 from choicegraph.engine import compile_model

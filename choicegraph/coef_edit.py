@@ -24,7 +24,7 @@ from pathlib import Path
 import polars as pl
 
 from ._near import near
-from .engine import ALT_COLUMN, SAMPLE_KEY, KEY_SEP, CompiledModel, index_patterns
+from .engine import ALT_COLUMN, KEY_SEP, SAMPLE_KEY, CompiledModel, index_patterns
 from .errors import SpecError
 
 _KEY = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")

@@ -10,7 +10,6 @@ import choicegraph
 from choicegraph.errors import DataError
 from citydata import copy_with_destination
 
-
 CITY = Path(__file__).resolve().parent / "data" / "city"
 
 

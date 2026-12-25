@@ -38,15 +38,15 @@ from typing import TYPE_CHECKING, NamedTuple, TextIO, TypeVar
 import polars as pl
 
 from ...errors import SpecError
-from . import failure
 from ...machine import interrupt
 from ...machine.memory import memory
+from . import failure
 
 if TYPE_CHECKING:
-    from .board import Lines
     from ..packages.decl import PackageDecl
-    from ..steps.loop import LoopState
     from ..packages.runplan import PlanLoop
+    from ..steps.loop import LoopState
+    from .board import Lines
 
 logger = logging.getLogger("choicegraph.run")
 WAIT = 10.0  # seconds before a step that has not ended says it is running

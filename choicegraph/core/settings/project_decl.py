@@ -7,23 +7,23 @@ from pathlib import Path
 
 from ..._near import closest
 from ...errors import SpecError
-from ..choices.choice import METHODS
-from . import coefficient_rows, extends, local, options as project_options, scenarios
-from ..tables import constants as constants_file
-from ..packages import step_changes
-from ..world.catalog import Entry, parse_catalog
-from ..packages.decl import DEFAULT_CHUNK_MB, Declarations, PackageDecl
-from ..steps.package_files import load_package
-from ..world.inputs import SAMPLE_OPTION, InputDecl, parse_inputs
-from .options import KERNELS_OPTION
-from ..tables.constants import Constants
-from .scenarios import Scenario
-from .extends import Layer
-from ..packages.extensions import package_roots
 from ...yaml_lines import at_file, key_lines
-from ..packages.runplan import DEFAULT_FLOW, RunEntry, packages_of, parse_flows
+from ..choices.choice import METHODS
 from ..choices.skip import NONE as NO_SKIP, OPTION as SKIP_OPTION, SkipLimit, parse_skip_limit
+from ..packages import step_changes
+from ..packages.decl import DEFAULT_CHUNK_MB, Declarations, PackageDecl
+from ..packages.extensions import package_roots
+from ..packages.runplan import DEFAULT_FLOW, RunEntry, packages_of, parse_flows
+from ..steps.package_files import load_package
+from ..tables import constants as constants_file
+from ..tables.constants import Constants
+from ..world.catalog import Entry, parse_catalog
+from ..world.inputs import SAMPLE_OPTION, InputDecl, parse_inputs
+from . import coefficient_rows, extends, local, options as project_options, scenarios
+from .extends import Layer
+from .options import KERNELS_OPTION
 from .save import KEY as SAVE, Save, parse as parse_save
+from .scenarios import Scenario
 
 # keys that save: took over: {key: how it is written now}
 MOVED = {

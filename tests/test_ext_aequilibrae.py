@@ -2,8 +2,8 @@
 demand and supply loop around them. AequilibraE has no macOS wheels, so on a Mac the
 assignment tests run in scripts/container_checks.sh."""
 
-import re
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -12,11 +12,11 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import copy_city
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.steps.steps import ShippedStep
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, check, equilibrium, skim
+from citydata import copy_city
 
 # skipped on a Mac only: on Linux a missing AequilibraE must fail, not skip
 needs_aequilibrae = pytest.mark.skipif(

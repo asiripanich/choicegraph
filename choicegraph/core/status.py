@@ -28,10 +28,10 @@ from pathlib import Path
 
 from ..errors import SpecError
 from ..machine.memory import no_garbage_collection
-from .saved import resume, runs
-from .packages.depends import node_id
 from .choices.models import Models
+from .packages.depends import node_id
 from .packages.runplan import first_change, make_run_plan, saved as saved_plan
+from .saved import resume, runs
 
 
 @dataclass

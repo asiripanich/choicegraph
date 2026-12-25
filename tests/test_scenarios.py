@@ -11,8 +11,8 @@ import yaml
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core import side_by_side
-from choicegraph.core.settings.extends import config_rows
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings.extends import config_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError

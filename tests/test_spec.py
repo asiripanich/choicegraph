@@ -4,12 +4,11 @@ import numpy as np
 import polars as pl
 import pytest
 
-
 from choicegraph import SpecError
 from choicegraph.engine import compile_model
+from choicegraph.expressions import FUNCTIONS
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
-from choicegraph.expressions import FUNCTIONS
 from toy_data import MODE7, SPECS, build_context
 
 OD = {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"}

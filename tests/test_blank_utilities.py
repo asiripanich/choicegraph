@@ -7,16 +7,15 @@ import numpy as np
 import polars as pl
 import pytest
 
-
 import choicegraph
-from choicegraph import DataError
-from choicegraph.engine import compile_model
-from choicegraph.spec import parse_spec
-from choicegraph.data import DataContext
-from choicegraph.no_alternative import BlankUtilities, NoAlternative
-from toy_models import PLACE_OD, place_spec
-from kerneldata import bind_tours, run_plain, table_context, table_model
 import joint_project
+from choicegraph import DataError
+from choicegraph.data import DataContext
+from choicegraph.engine import compile_model
+from choicegraph.no_alternative import BlankUtilities, NoAlternative
+from choicegraph.spec import parse_spec
+from kerneldata import bind_tours, run_plain, table_context, table_model
+from toy_models import PLACE_OD, place_spec
 
 
 @pytest.fixture(scope="module")
@@ -142,8 +141,8 @@ def test_a_run_stops_by_default_and_writes_every_blank_row(tmp_path):
 def test_a_sample_model_with_blank_utilities_stops_the_sample(fused, monkeypatch):
     """The model that draws a sample names the term whether NumPy or the compiled sample kernel computes it."""
     from choicegraph import engine
-    from choicegraph.rng import RandomStreams
     from choicegraph.engine import SAMPLE_KEY
+    from choicegraph.rng import RandomStreams
     from toy_data import build_context
 
     base = build_context(n_tours=200)

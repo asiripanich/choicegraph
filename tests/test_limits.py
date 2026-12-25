@@ -4,9 +4,9 @@ import sys
 
 import pytest
 
-from choicegraph.machine import limits
 from choicegraph.cli import main
 from choicegraph.errors import DataError
+from choicegraph.machine import limits
 
 resource = pytest.importorskip("resource")
 

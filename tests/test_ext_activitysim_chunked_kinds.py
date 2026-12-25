@@ -2,13 +2,13 @@
 prepare and bind their choosers a chunk at a time, and what they choose does not depend on the chunk size."""
 
 import pytest
+
 import allocation_project as allocation
+import choicegraph
 import departures_project as departures
 import leg_departures_project as leg_departures
 import stops_project as stops
 import trips_project as trips
-
-import choicegraph
 from choicegraph.core.choices.choice import METHOD
 from choicegraph.core.choices.chunks import chunked
 

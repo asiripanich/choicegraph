@@ -13,16 +13,16 @@ import yaml
 
 import choicegraph
 from choicegraph import cli
-from choicegraph.core.tables import constants as constants_file, expr as cexpr
-from choicegraph.core.settings import extends
-from choicegraph.core.tables.constants import Constants
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings import extends
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
+from choicegraph.core.tables import constants as constants_file, expr as cexpr
+from choicegraph.core.tables.constants import Constants
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
-from choicegraph.schema import check
 from choicegraph.errors import SpecError
+from choicegraph.schema import check
 from choicegraph.spec import parse_spec
 from citydata import copy_city
 

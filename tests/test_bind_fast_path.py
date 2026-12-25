@@ -11,14 +11,13 @@ import numpy as np
 import polars as pl
 import pytest
 
-
+from choicegraph.data import DataContext, PeriodGroups, factorise
 from choicegraph.engine import compile_model
+from choicegraph.errors import DataError
+from choicegraph.evaluator import Evaluator
 from choicegraph.shadow import ShadowPrices
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
-from choicegraph.errors import DataError
-from choicegraph.data import DataContext, PeriodGroups, factorise
-from choicegraph.evaluator import Evaluator
 from choicegraph.spec_tree import Ref
 from toy_data import MODE7, SPECS, build_context, build_fractional_context
 

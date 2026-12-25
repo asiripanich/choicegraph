@@ -56,10 +56,10 @@ from typing import Any
 
 import numpy as np
 
-from .machine.locks import lock_file
-from .machine.limits import ensure_open_files
-from .errors import DataError
 from .data import CodedMatrix, Skims
+from .errors import DataError
+from .machine.limits import ensure_open_files
+from .machine.locks import lock_file
 
 ALIGN = 16384  # each matrix starts at a multiple of this many bytes in skims.bin
 VALUES_ALIGN = 64  # and each table of values at a multiple of this

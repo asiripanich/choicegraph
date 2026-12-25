@@ -17,8 +17,8 @@ import polars as pl
 import yaml
 
 from choicegraph.core.packages.decl import Declarations
-from choicegraph.core.steps.outputs import column_of, logsum_of, parse_tables, path_of, problems_of
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.steps.outputs import column_of, logsum_of, parse_tables, path_of, problems_of
 from choicegraph.core.tables.summaries import Summary, parse_summaries
 from choicegraph.errors import SpecError
 

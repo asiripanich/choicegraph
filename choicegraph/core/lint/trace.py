@@ -16,8 +16,8 @@ from dataclasses import dataclass, field
 from ...errors import SpecError
 from ..packages.decl import Declarations
 from ..packages.depends import ALL
-from .graph import SystemGraph
 from ..steps.step_checks import known
+from .graph import SystemGraph
 
 
 @dataclass

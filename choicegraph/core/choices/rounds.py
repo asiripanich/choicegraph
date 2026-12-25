@@ -33,8 +33,7 @@ import numpy as np
 import polars as pl
 
 from ...errors import SpecError
-from ...spec import ChoiceModel
-from ...spec import Sequence as SequenceSpec
+from ...spec import ChoiceModel, Sequence as SequenceSpec
 from ...timetable import Timetable
 from .choice import ChoiceResult, combine, run_prepared
 

@@ -12,22 +12,20 @@ import numpy as np
 import polars as pl
 import pytest
 
-
 import choicegraph
-from choicegraph.kernels import runtime, utility_numba, utility_plan
 from choicegraph import SpecError, engine, zonesample
+from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, BoundModel, compile_model
+from choicegraph.evaluator import Evaluator
+from choicegraph.kernels import runtime, utility_numba, utility_plan
+from choicegraph.kernels.plan import NotPlanned
+from choicegraph.kernels.report import KernelRefused, collecting
+from choicegraph.kernels.utility_numba import source
+from choicegraph.kernels.utility_plan import plan_utilities, utility_inputs
 from choicegraph.rng import RandomStreams
 from choicegraph.shadow import ShadowPrices
 from choicegraph.spec import parse_spec
-from choicegraph.evaluator import Evaluator
-from choicegraph.kernels.report import KernelRefused, collecting
-from choicegraph.kernels.plan import NotPlanned
-from choicegraph.kernels.utility_numba import source
-from choicegraph.kernels.utility_plan import plan_utilities, utility_inputs
-from choicegraph.data import DataContext
 from choicegraph.timetable import Timetable
-from projects import write_project
 from kerneldata import (
     CASES,
     COEFS,
@@ -42,8 +40,9 @@ from kerneldata import (
     table_model,
     table_spec,
 )
-from toy_models import PLACE, mode_model, place_sampler, place_spec
+from projects import write_project
 from toy_data import tdd_alts
+from toy_models import PLACE, mode_model, place_sampler, place_spec
 
 pytestmark = pytest.mark.usefixtures("nan_is_compared")
 

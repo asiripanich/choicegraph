@@ -11,7 +11,6 @@ from pathlib import Path
 
 from .graph import Edge, Node, SystemGraph
 
-
 _STEPS = ("model", "python")  # the kinds of node that are steps
 
 

@@ -34,14 +34,14 @@ import numpy as np
 import polars as pl
 import yaml
 
-from ...errors import DataError
 from ...data import Skims
+from ...errors import DataError
 from ...narrow import WEIGHT, label_type, narrow, narrowable
 from ...rng import RandomStreams
+from ..packages.decl import HOUSEHOLDS, Declarations, EntityDecl
 from ..packages.depends import ALL, Names, stored
 from .catalog import SkimCatalog, SkimSource
 from .snapshot import Snapshot
-from ..packages.decl import HOUSEHOLDS, Declarations, EntityDecl
 
 # A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)
 KEY_BASE = 1000

@@ -41,13 +41,13 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
-from ...narrow import wide_type
 from ...errors import SpecError
+from ...narrow import wide_type
 from ..packages.decl import HOUSEHOLDS, STREAM_CHUNK_MB
-from ..world.layout import Layout
 from ..reporting.progress import counted
-from ..world.links import household_links
 from ..tables.stack import stack_files
+from ..world.layout import Layout
+from ..world.links import household_links
 
 if TYPE_CHECKING:
     from ..project import Project
