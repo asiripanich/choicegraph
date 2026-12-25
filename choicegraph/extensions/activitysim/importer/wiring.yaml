@@ -159,6 +159,7 @@ models:
       files: &tdd_files {tdd_alts: tour_departure_and_duration_alternatives.csv}
       sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
       availability: {tdd: tt.fits}
+    tours: tour_type   # of a config with TOUR_SPEC_SEGMENTS, a step for each spec: it names tour types
     logsum: &tdd_logsum   # of a config with LOGSUM_SETTINGS: what the mode choice logsum at each hour reads of the tour
       person: [age, value_of_time]
       household: [auto_ownership, hhsize, num_workers]
@@ -170,7 +171,7 @@ models:
         is_atwork_subtour: "False"
         is_escort: tour_type == 'escort'
         free_parking_available: "False"
-  # mandatory tours: ActivitySim's SPEC_SEGMENTS (work, school) are two specs, one step each, and the spec
+  # mandatory tours: a step for each spec that TOUR_SPEC_SEGMENTS names (importer/scheduling.py), and the spec
   # reads the mode choice logsum of the tour at each alternative's periods
   mandatory_tour_scheduling:
     names: *tdd_names
@@ -180,12 +181,11 @@ models:
       files: *tdd_files
       sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
       availability: {tdd: tt.fits}
-    parts:
-      work: {spec: {filter: "chooser.tour_type == 'work'"}}
-      school:
-        spec: {filter: "chooser.tour_type == 'school'"}
-        univ: {spec: {filter: "chooser.tour_type == 'school' and not person.is_university"}}   # beside a part univ
-      univ: {spec: {filter: "chooser.tour_type == 'school' and person.is_university"}}   # a config with a spec for them
+    tours:   # as TOUR_SPEC_SEGMENTS calls them, each with the test that picks them (ActivitySim's code calls a student's univ)
+      work: chooser.tour_type == 'work'
+      school: chooser.tour_type == 'school' and not person.is_university
+      univ: chooser.tour_type == 'school' and person.is_university
+    together: {school and univ: chooser.tour_type == 'school'}   # where the two have one spec
     logsum:
       <<: *tdd_logsum
       chooser:

@@ -1,10 +1,15 @@
 """The importer's tour scheduling models: a step for each spec that ActivitySim picks by the tour's segment, in the
 order it schedules a person's tours, with the mode choice logsum of the tour's own purpose."""
 
+from pathlib import Path
+
 import pytest
 import yaml
 
+from choicegraph.extensions.activitysim.importer import scheduling
+from choicegraph.extensions.activitysim.importer.configs import Configs, load_yaml_file
 from choicegraph.extensions.activitysim.importer.project import import_project
+from choicegraph.extensions.activitysim.importer.translator import ImportError_
 from mtcdata import asim_configs
 
 SETTINGS = "inherit_settings: true\nmodels: [mandatory_tour_scheduling, non_mandatory_tour_scheduling]\n"
@@ -57,3 +62,87 @@ def test_a_non_mandatory_tours_logsum_is_worked_out_for_each_hour(models):
     assert spec["logsum_inputs"]["tour_mode_choice"]["out_period"] == "alt.out_period"
     made = spec["prepare"]["derived"]
     assert made["tour_purpose"] == "tour_type" and made["is_mandatory"] == "False"
+
+
+WIRED = load_yaml_file(Path(scheduling.__file__).with_name("wiring.yaml"))["models"]
+FILES = {"SPEC": "x.csv", "COEFFICIENTS": "x_coefficients.csv"}
+
+
+def _parts(folder, model: str, segments: dict, specs: list, **more):
+    """(name -> (its spec, the tours it picks), the notes) of a model whose configs hold these two settings."""
+    (folder / "non_mandatory_tour_frequency_alternatives.csv").write_text(
+        "escort,shopping,maint,eatout,tot_tours\n0,0,0,0,0\n"
+    )
+    yml = {"TOUR_SPEC_SEGMENTS": segments, "SPEC_SEGMENTS": dict.fromkeys(specs, FILES), **more}
+    parts, notes = scheduling.parts(WIRED[f"{model}_tour_scheduling"], yml, Configs([folder]))
+    return {
+        p.name: (p.spec, p.filter.removeprefix("(chooser.tour_category == 'non_mandatory') and ")) for p in parts
+    }, notes
+
+
+def test_a_tour_gets_the_spec_that_tour_spec_segments_names(tmp_path):
+    """SEMCOG's with the spec under another name than its tours, and with one for both kinds of students beside an unused."""
+    student, pupil = (
+        "chooser.tour_type == 'school' and person.is_university",
+        "chooser.tour_type == 'school' and not person.is_university",
+    )
+    got, notes = _parts(
+        tmp_path,
+        "mandatory",
+        {"work": "work", "school": "school", "univ": "university"},
+        ["work", "school", "university"],
+    )
+    assert got == {
+        "work": ("work", "chooser.tour_type == 'work'"),
+        "school": ("school", pupil),
+        "university": ("university", student),
+    }
+    assert notes == []
+    got, notes = _parts(
+        tmp_path, "mandatory", {"work": "work", "school": "school", "univ": "school"}, ["work", "school", "univ"]
+    )
+    assert got["school"] == ("school", "chooser.tour_type == 'school'") and list(got) == ["work", "school"]
+    assert notes == [
+        "SPEC_SEGMENTS has univ, which TOUR_SPEC_SEGMENTS gives to no tour of the model, so nothing uses it"
+    ]
+
+
+def test_tour_types_with_one_spec_share_a_step_where_they_are_scheduled_one_after_the_other(tmp_path):
+    """A person's tours are scheduled by their number, which follows the types: escort, shopping, maint, eatout."""
+    segments = {"eatout": "fun", "shopping": "buy", "maint": "buy", "escort": "fun"}
+    got, notes = _parts(tmp_path, "non_mandatory", segments, ["buy", "fun"])
+    assert list(got.items()) == [
+        ("fun_escort", ("fun", "chooser.tour_type == 'escort'")),
+        ("buy", ("buy", "(chooser.tour_type == 'shopping' or chooser.tour_type == 'maint')")),
+        ("fun_eatout", ("fun", "chooser.tour_type == 'eatout'")),
+    ]
+    assert notes == []
+
+
+def test_types_whose_logsum_is_for_other_hours_have_a_step_each(tmp_path):
+    (tmp_path / scheduling.SEGMENTS_FILE).write_text("tour_purpose,time_period,start,end\n,AM,6,8\nmaint,AM,7,9\n")
+    segments = {"escort": "one", "shopping": "one", "maint": "one", "eatout": "one"}
+    assert list(_parts(tmp_path, "non_mandatory", segments, ["one"])[0]) == ["one"]
+    got, _ = _parts(tmp_path, "non_mandatory", segments, ["one"], LOGSUM_SETTINGS="tour_mode_choice.yaml")
+    assert list(got) == ["one_escort", "one_maint", "one_eatout"]
+
+
+def test_a_tour_type_or_a_spec_left_over_is_reported(tmp_path):
+    _, notes = _parts(tmp_path, "non_mandatory", {"escort": "a", "shopping": "a", "maint": "a", "fishing": "a"}, ["a"])
+    assert notes == [
+        "TOUR_SPEC_SEGMENTS gives no spec for the eatout tours, so ActivitySim gives them no hours, nor does the project",
+        "TOUR_SPEC_SEGMENTS has fishing, which is no type of the model's tours, so its spec a is not used for it",
+    ]
+    with pytest.raises(ImportError_, match="names b, which SPEC_SEGMENTS does not have"):
+        _parts(tmp_path, "mandatory", {"work": "b"}, ["work"])
+    with pytest.raises(ImportError_, match="SPEC_SEGMENTS without TOUR_SPEC_SEGMENTS"):
+        _parts(tmp_path, "mandatory", {}, ["work"])
+
+
+def test_a_spec_that_the_segments_do_not_have_is_a_step_not_imported(tmp_path):
+    (tmp_path / "configs").mkdir()
+    (tmp_path / "configs" / "settings.yaml").write_text("inherit_settings: true\nmodels: [mandatory_tour_scheduling]\n")
+    text = (asim_configs("prototype_mwcog") / "mandatory_tour_scheduling.yaml").read_text()
+    (tmp_path / "configs" / "mandatory_tour_scheduling.yaml").write_text(text.replace("univ: univ", "univ: college"))
+    report = import_project([tmp_path / "configs", asim_configs("prototype_mwcog")], tmp_path / "out")
+    assert report.not_imported == ["mandatory_tour_scheduling"]

@@ -76,7 +76,7 @@ class Report:
             out += [f"- {n}" for n in self.outputs]
         out += self.constants.markdown()
         if self.notes:
-            out += ["", "## Notes", ""] + [f"- {n}" for n in self.notes]
+            out += ["", "## Notes", ""] + [f"- {n}" for n in dict.fromkeys(self.notes)]
         if self.unavailable:
             out += [
                 "",

@@ -21,10 +21,10 @@ from choicegraph._yaml import load_yaml
 from choicegraph.core.packages.extensions import find_step
 from choicegraph.errors import SpecError
 
-from . import disaggregate, escorting, unread, vehicles
+from . import disaggregate, escorting, scheduling, unread, vehicles
 from .configs import Configs, extension_yaml
 from .folder import ModelsFolder
-from .model import Import, Model, Planned, parts_of
+from .model import Import, Model, Planned
 from .outputs import STEPS as OUTPUTS, add_outputs, add_trip_columns
 from .periods import MTC, Periods
 from .report import ModelLine, Report
@@ -174,15 +174,21 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
         return [{"use": f"activitysim.{model}", "spec": f"models/{same}.yaml"}]
     steps = [dict(step) for step in over.get("before", [])]
     unit = planned.entry["choosers"]
-    parts = list(parts_of(over, planned.yml))  # a model ActivitySim segments into specs: one step each
-    if set(parts) <= set(order := _tour_types(run.cfgs)):
-        # ActivitySim numbers a person's tours in this order and schedules them by number, whatever their type
-        parts.sort(key=order.index)
+    parts: list[scheduling.Part] = []  # a model ActivitySim segments into specs: one step each
+    failed: Exception | None = None
+    if over.get("tours"):
+        try:
+            parts, notes = scheduling.parts(over, planned.yml, run.cfgs)
+            report.notes += [f"{asim}: {note}" for note in notes]
+        except UNREADABLE as exc:
+            failed = exc
     for part in parts or [None]:
-        label = f"{model}_{part}" if part else model
+        label = f"{model}_{part.name}" if part else model
         line = ModelLine(asim, label, 0, 0)
         try:
-            Model(run, planned, line, part).convert()
+            if failed:
+                raise failed
+            Model(run, planned, line, part, parts).convert()
         except UNREADABLE as exc:
             run.folder.add(label, {"model": label, "unit": unit, "not_imported": [str(exc)]}, folded=True)
             line.note = f"not imported: {exc}"
@@ -193,12 +199,6 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
             step["with"] = line.with_
         steps.append({**step, **(over.get("step") or {})})
     return [*steps, *map(dict, run.then.get(model, []))]
-
-
-def _tour_types(cfgs: Configs) -> list[str]:
-    """The non-mandatory tour types, in the order a person's tours are numbered."""
-    path = cfgs.path("non_mandatory_tour_frequency_alternatives.csv")
-    return path.read_text(encoding="utf-8").splitlines()[0].split(",") if path else []
 
 
 def _wiring_text(cfgs: Configs) -> str:

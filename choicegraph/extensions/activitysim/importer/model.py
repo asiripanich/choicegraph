@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -44,24 +44,6 @@ class Planned:
         return [str(k) for k in as_] if isinstance(as_, dict) else [str(as_)] if as_ else []
 
 
-def parts_of(over: dict, yml: dict) -> dict:
-    """The specs a model is imported as, one step each: wiring.yaml's parts: that the config has a spec for, or, for a
-    config that gives a spec per tour type (SPEC_SEGMENTS), one part per type that picks its tours. ActivitySim does not
-    read the SPEC of a config that has TOUR_SPEC_SEGMENTS."""
-    given = yml.get("SPEC_SEGMENTS")
-    if over.get("parts"):
-        parts = {name: part for name, part in over["parts"].items() if name in (given or over["parts"])}
-        return {name: next((part[k] for k in parts if k in part), part) for name, part in parts.items()}
-    if (yml.get("SPEC") and not yml.get("TOUR_SPEC_SEGMENTS")) or not isinstance(given, dict):
-        return {}
-    base = (over.get("spec") or {}).get("filter")
-    out = {}
-    for seg in yml["SPEC_SEGMENTS"]:
-        pick = f"chooser.tour_type == '{seg}'"
-        out[seg] = {"spec": {"filter": f"({base}) and {pick}" if base else pick}}
-    return out
-
-
 @dataclass
 class Import:
     """What the models of one import share."""
@@ -75,8 +57,8 @@ class Import:
 
 
 class Model:
-    """One model on its way from its files in the configs to its files in the project. A model whose yaml lists a spec
-    per tour type (SPEC_SEGMENTS: work, school) is imported once per `part`, as <model>_<part>.
+    """One model on its way from its files in the configs to its files in the project. A tour scheduling model with
+    several specs (SPEC_SEGMENTS: work, school) is imported once per part of its tours, as <model>_<part>.
 
     `convert` runs the phases; each leaves what it found here for the ones after it."""
 
@@ -86,21 +68,26 @@ class Model:
     segments: list[dict]  # those that have a spec or a column of a spec each: their SPEC, COEFFICIENTS and NAME
     segment_column: str | None  # the chooser's column that holds a segment
 
-    def __init__(self, shared: Import, planned: Planned, line: ModelLine, part: str | None = None):
+    def __init__(
+        self,
+        shared: Import,
+        planned: Planned,
+        line: ModelLine,
+        part: scheduling.Part | None = None,
+        parts: Sequence[scheduling.Part] = (),
+    ):
         self.cfgs, self.tables, self.report, self.folder = shared.cfgs, shared.tables, shared.report, shared.folder
         self.origins: dict[str, str] = shared.wiring["origin"]
-        self.asim, self.model, self.part = planned.asim, planned.model, part
+        self.asim, self.model, self.part, self.parts = planned.asim, planned.model, part, parts
         self.line = line  # its line of the report, where its rows are counted
         self.label = line.step
         self.unit: str = planned.entry["choosers"]
         over, yml = planned.over, planned.yml
-        self.whole = yml  # its yaml with every part's files
         if "SPEC" not in yml and "SPECIFICATION" in yml:  # ARC's trip_departure_choice names it so
             yml = {**yml, "SPEC": yml["SPECIFICATION"]}
         if part:
-            mine = parts_of(over, yml)[part] or {}
-            over = {**over, "spec": {**(over.get("spec") or {}), **(mine.get("spec") or {})}}
-            yml = {**yml, **(yml.get("SPEC_SEGMENTS") or {}).get(part, {})}  # this part's SPEC and COEFFICIENTS
+            over = {**over, "spec": {**(over.get("spec") or {}), "filter": part.filter}}
+            yml = {**yml, **yml["SPEC_SEGMENTS"][part.spec]}  # this part's SPEC and COEFFICIENTS
         self.folder.later[self.label] = {column for table in PERSONS_MERGED for column in self.tables.later(table)}
         self.over: dict = over  # what wiring.yaml says of it
         self.yml: dict = yml
@@ -284,8 +271,8 @@ class Model:
                 k: f"chooser.{k}" if re.match(r"(person|household|tour|orig)\.", v) else v for k, v in names.items()
             }
         alts_pre = yml.get("ALTS_PREPROCESSOR") or {}  # columns of the alternatives (tdd_alts) that the spec reads
-        if self.part in alts_pre:
-            alts_pre = alts_pre[self.part]
+        if self.part and self.part.spec in alts_pre:
+            alts_pre = alts_pre[self.part.spec]
         elif "SPEC" not in alts_pre:
             # the tours' parts share one alternatives table: a part with no preprocessor reads what another part's makes
             alts_pre = next((v for v in alts_pre.values() if isinstance(v, dict) and "SPEC" in v), {})
@@ -577,9 +564,9 @@ class Model:
         """A tour's logsum, computed for each start and end hour (tdd), as ActivitySim does with LOGSUM_SETTINGS."""
         if not self.yml.get("LOGSUM_SETTINGS"):
             return
-        self.tables.need("tdd_alts", scheduling.tdd_columns(self.cfgs, list(parts_of(self.over, self.whole))))
+        self.tables.need("tdd_alts", scheduling.tdd_columns(self.cfgs, self.parts))
         has_segments = self.cfgs.path(scheduling.SEGMENTS_FILE) is not None
-        if not scheduling.logsum(got, self.yml, str(self.part), segments=has_segments):
+        if self.part is None or not scheduling.logsum(got, self.yml, self.part, segments=has_segments):
             return
         block, _ = self._logsum_chooser(self.over["logsum"])
         block["tour_purpose"] = "tour_type"
