@@ -8,7 +8,6 @@ cannot close, so what a run only wants out of the way goes with `delete`, which 
 
 from __future__ import annotations
 
-import contextlib
 import gc
 import os
 import shutil
@@ -73,8 +72,8 @@ def in_use(folder: Path) -> bool:
 
 def delete(path: Path) -> None:
     """Delete a file or a folder that a run is done with. Windows refuses while another process maps a file of it, by that
-    name or by any other hard link to it, as the runs that start from one base run do with its road times. What cannot be
-    deleted then stays, which takes room on the disk and stops nothing."""
+    name or by any other hard link to it, as the runs that start from one base run do with its road times. That file then
+    stays, which takes room on the disk and stops nothing, and the rest of the folder goes."""
     act = (
         partial(shutil.rmtree, path)
         if path.is_dir() and not path.is_symlink()
@@ -85,12 +84,15 @@ def delete(path: Path) -> None:
     except PermissionError:
         if sys.platform != "win32":
             raise
+        shutil.rmtree(path, ignore_errors=True)  # goes on past what is held, where the one above stopped
 
 
 def discard(folder: str | Path) -> None:
     """Delete a temporary folder. What cannot be deleted stays, and is no error."""
-    with contextlib.suppress(OSError):
+    try:
         insist(lambda: shutil.rmtree(folder), Path(folder))
+    except OSError:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 @contextmanager

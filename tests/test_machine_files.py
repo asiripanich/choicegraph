@@ -122,10 +122,12 @@ def test_what_another_program_reads_stays_and_stops_nothing(tmp_path, held):
     """Taking the state out of a finished run, and the room that a run of a study takes."""
     for name, act in (("lean", state.drop), ("base_001", study_runs.thin)):
         times = _times(tmp_path / name / "state" / "skims" / "iter_02", 1) / "skims.bin"
-        (tmp_path / name / "state" / "world").mkdir()
+        others = [tmp_path / name / "state" / f"world{n}" for n in range(20)]  # some are listed after the skims
+        for other in others:
+            other.mkdir()
         held(times)
         act(tmp_path / name)
-        assert times.exists() and not (tmp_path / name / "state" / "world").exists()
+        assert times.exists() and not any(other.exists() for other in others)
 
 
 def test_a_scenario_leaves_the_road_times_of_the_base_that_another_run_reads(tmp_path, held):
