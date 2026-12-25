@@ -117,6 +117,7 @@ def test_the_table_lists_a_row_for_each_cell_and_a_line_for_each_group():
 def test_a_mistake_in_the_block_is_named_where_it_is():
     for change, problem in [
         ({"move": [1, 2]}, r"move: is \[lowest, highest\] around 0"),
+        ({"move": [0, None]}, r"\[0\]: move: is \[lowest, highest\], how far"),
         ({"bounds": [2, 1]}, "bounds: the lowest is below the highest"),
         ({"keep_sign": "yes"}, "keep_sign: is true or false"),
         ({"group": "zone"}, "group: is one .* or one or more of name, index, alt"),
@@ -138,7 +139,8 @@ def test_a_mistake_in_the_block_is_named_where_it_is():
 
 def test_a_pattern_that_picks_nothing_or_a_cell_in_two_groups_is_an_error():
     for entries, problem in [
-        ([{"rows": {"tour_mode": "asc[*/tram]"}}], "is no cell of its coefficients file"),
+        ([{"rows": {"tour_mode": "asc[*/trian]"}}], r"no cell of its coefficients file; asc has asc\[\*/train\], asc"),
+        ([{"rows": {"tour_mode": "asc[low,train]"}}], r"asc has asc\[low/train\], .* its keys joined by /: name"),
         ([{"rows": {"tour_mode": "b_cots"}}], "coefficients like it: b_cost"),
         ([{"rows": {"tour_mode": {"re": "^asc.*tram"}}}], "An expression is searched for in a cell written"),
         ([{"rows": {"tour_mod": "asc"}}], "the run has no model tour_mod .*closest: tour_mode"),
@@ -153,3 +155,23 @@ def test_a_pattern_that_picks_nothing_or_a_cell_in_two_groups_is_an_error():
     ]:
         with pytest.raises(SpecError, match=problem):
             _groups(*entries)
+
+
+def test_cells_that_stay_are_in_no_group():
+    """An estimation's fixed: (a calibration has none): neither bounds: nor how far the others may move counts them."""
+    entry = parameters.parse(
+        [{**ASC, "rows": {"tour_mode": "asc"}, "bounds": [-2.7, 1]}], "estimation.yaml: parameters"
+    )
+    tables = {"tour_mode": TABLE}
+    with pytest.raises(SpecError, match=r"asc\[high/bike\] is -3 in its file, outside bounds"):
+        parameters.groups(entry, tables)
+    stay = {c for c in parameters.cells("tour_mode", TABLE) if c.index == "high"}
+    found, _ = parameters.groups(entry, tables, stay)
+    assert [[c.value for c in g.cells] for g in found] == [[0.1, -0.2], [-2.5]]
+    assert found[1].lo == pytest.approx(-0.2)
+    assert parameters.groups(entry, tables, set(parameters.cells("tour_mode", TABLE)))[0] == []
+
+
+def test_a_star_in_brackets_is_the_csvs_own_star_row():
+    found, _ = _groups({"rows": {"tour_mode": "asc[[*]/train]"}})
+    assert [c.written for c in found[0].cells] == ["asc[*/train]"]

@@ -8,10 +8,11 @@
         keep_sign: true                             # no cell crosses 0
         name: asc                                   # how outputs call the number
 
-A row pattern is a coefficient the way the spec reads it, `name[key/key]`, the last key the alternative for a
-coefficient read by alternative. `*` stands for any text in a name or a key, `a|b` for either, and a name alone takes
-every cell of that name. `{re: TEXT}` is a regular expression instead, searched for in the cell written that way. A
-pattern picks cells of the CSV as written: the row `asc,*` is one cell for each alternative it has a value for.
+A row pattern is a cell as the CSV writes it, `name[key/key]`, the last key the alternative for a
+coefficient read by alternative. `*` stands for any text in a name or a key, `[*]` for the CSV's own `*` row, `a|b`
+for either, and a name alone takes every cell of that name. `{re: TEXT}` is a regular expression instead, searched for
+in the cell written that way. A pattern picks cells of the CSV as written: the row `asc,*` is one cell for each
+alternative it has a value for.
 
 `group:` says which cells share one number: `one` (the default) all the cells of the entry, `each` one number for
 every cell, or one or more of `name`, `index` and `alt` for a number for each value of these. A calibration adds the
@@ -29,7 +30,7 @@ from __future__ import annotations
 import difflib
 import fnmatch
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -138,7 +139,7 @@ def _pair(value, where: str, what: str, open_ends: bool = False) -> tuple:
     for v in value if ok else ():
         ok = ok and ((v is None and open_ends) or (isinstance(v, (int, float)) and not isinstance(v, bool)))
     if not ok:
-        raise SpecError(f"{where}: is [lowest, highest], {what}")
+        raise SpecError(f"{where} is [lowest, highest], {what}")
     return tuple(None if v is None else float(v) for v in value)
 
 
@@ -311,28 +312,41 @@ class Cells:
         hit = [c for c in (self._by_name.get(m[1], []) if m and plain else self.all) if _matches(pattern, c)]
         if hit:
             return hit
-        near = difflib.get_close_matches(m[1], sorted({c.name for c in self.all}), n=3) if m is not None else []
         raise SpecError(
             f"{where}: {pattern.shown!r} is no cell of its coefficients file"
-            + (f"; coefficients like it: {', '.join(near)}" if near else "")
+            + ("" if m is None else self._like(m[1], pattern.text))
             + (
                 f". An expression is searched for in a cell written name[key/alternative], such as {self.all[0].written}"
                 if pattern.regex and self.all
-                else ". Write a coefficient as the spec reads it: name[key/alternative]"
+                else ". Write a cell as the coefficients CSV has it, its keys joined by /: name[key/alternative]"
             )
         )
 
+    def _like(self, name: str, text: str) -> str:
+        """What the file has instead: the cells of the name, those like the pattern first, or the names like it."""
+        written = [c.written for c in self.all if _fits(name, c.name)]
+        if not written:
+            near = difflib.get_close_matches(name, sorted({c.name for c in self.all}), n=3)
+            return f"; coefficients like it: {', '.join(near)}" if near else ""
+        first = difflib.get_close_matches(text, written, n=6, cutoff=0.0)
+        more = f" and {len(written) - len(first)} more" if len(written) > len(first) else ""
+        return f"; {name} has {', '.join(first)}{more}"
 
-def groups(entries: tuple[Parameter, ...], tables: dict[str, pl.DataFrame]) -> tuple[list[Group], list[str]]:
+
+def groups(
+    entries: tuple[Parameter, ...], tables: dict[str, pl.DataFrame], stay: Collection[Cell] = ()
+) -> tuple[list[Group], list[str]]:
     """(the groups the entries make, notes on cells left out). tables: for each model they name, its coefficient
-    table. Raises SpecError for a model or a pattern that picks nothing, a cell two groups hold, and two entries
-    that make a group of one name."""
+    table. stay: cells no group takes, whatever the entries say; an entry with no other cell makes no group. Raises
+    SpecError for a model or a pattern that picks nothing, a cell two groups hold, and two entries that make a group
+    of one name."""
     out: list[Group] = []
     notes: list[str] = []
     taken: dict[tuple, str] = {}
     every: dict[str, Cells] = {}
     for entry in entries:
         found: dict[tuple, dict[Cell, None]] = {}  # the cells of each group, in order
+        kept = False  # whether a cell it picks is one of stay
         for model, patterns in entry.rows.items():
             if model not in tables:
                 near = difflib.get_close_matches(model, list(tables), n=3)
@@ -353,9 +367,12 @@ def groups(entries: tuple[Parameter, ...], tables: dict[str, pl.DataFrame]) -> t
                 for cell in hit:
                     if abs(cell.value) >= UNAVAILABLE:
                         continue
+                    if cell in stay:
+                        kept = True
+                        continue
                     key = tuple(getattr(cell, p) for p in entry.group)
                     found.setdefault(key, {})[cell] = None
-        if not found:
+        if not found and not kept:
             raise SpecError(f"{entry.where}: every cell its rows pick switches an alternative off; nothing can change")
         base = entry.name or "; ".join(f"{m}: {' '.join(p.shown for p in ps)}" for m, ps in entry.rows.items())
         for key, those in found.items():
