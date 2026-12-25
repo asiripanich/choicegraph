@@ -24,7 +24,7 @@ import polars as pl
 
 from ..errors import SpecError
 from .compare import FOLDER, Comparison, clear, read_region, together, totals
-from .dashboard.board import SEEDS, STUDY, Beside, Board, View
+from .dashboard.board import SEEDS, STUDY, Beside, Board, View, written
 from .dashboard.rows import Column, Shown
 from .saved import runs
 from .saved.beside import side_by_side
@@ -106,7 +106,7 @@ def _tables(view: View, name: str, b: Beside, segment: Segment | None, out_of_re
             c.values[s.name] = None if s.summary.kind == "python" else (s.summary.stat or "share")
             was, now = (None if t is None else t.frame for t in (column.pairs[k] if column else (None, None)))
             if whole and s.step is None:  # no row is left out, so they are as the runs wrote them
-                was, now = (r.summaries.get(s.name) for r in (c.base, c.scenario))
+                was, now = (written(r.folder, s) for r in (c.base, c.scenario))
             if was is not None and now is not None:
                 table = side_by_side(was, now, shown.keys, zero=s.summary.kind != "python")
                 (c.summaries if s.step is None else c.models)[s.name] = table

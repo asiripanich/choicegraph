@@ -81,11 +81,6 @@ class _Seen:
     tree: dict[str, Level] = field(default_factory=dict)
     rows: Counts = field(default_factory=dict)  # {}: not known
 
-    def whole(self, panel: Panel) -> pl.DataFrame | None:
-        """The table for everyone of one of the project's summaries, as the run wrote it."""
-        path = Layout(self.folder).summaries(panel.package) / f"{panel.summary.name}.csv"
-        return pl.read_csv(path, infer_schema_length=None) if panel.step is None and path.is_file() else None
-
 
 @dataclass
 class Beside:
@@ -486,7 +481,7 @@ def _panels(
             left_out.setdefault(name, "it can't be worked out for the rows that the filters keep")
             continue
         left_out.pop(name, None)
-        whole = top.whole(panel) if panel.summary.kind == "python" else None
+        whole = written(top.folder, panel) if panel.summary.kind == "python" else None
         shown.append(Shown(panel, decl, keys_for(panel, tables, whole), base, columns))
     notes = {}
     for run, names in unlike.items():
@@ -600,6 +595,12 @@ def _command(base: str, beside: Mapping[str, Beside], asked: Mapping[str, str], 
 
 
 # --------------------------------------------------------------------------- small things
+def written(folder: Path, panel: Panel) -> pl.DataFrame | None:
+    """The table for everyone of one of the project's summaries, as the run in `folder` wrote it. None for a model."""
+    path = Layout(folder).summaries(panel.package) / f"{panel.summary.name}.csv"
+    return pl.read_csv(path, infer_schema_length=None) if panel.step is None and path.is_file() else None
+
+
 def _keep(held: "OrderedDict[tuple, T]", key: tuple, most: int, make: Callable[[], T]) -> T:
     """What was made for this key before, or made now. The `most` asked for last are held."""
     if key not in held:
