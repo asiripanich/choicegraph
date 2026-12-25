@@ -19,7 +19,7 @@ from pathlib import Path
 import polars as pl
 
 from . import spec as imp
-from .configs import Configs
+from .configs import Configs, read_table
 from .periods import Periods, by_value
 from .segments import segment_value
 from .translator import ImportError_
@@ -37,13 +37,11 @@ def size_terms(cfgs: Configs, selector: str) -> dict[str, dict[str, float]]:
     path = cfgs.path("destination_choice_size_terms.csv")
     if path is None:
         return {}
-    lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if not ln.lstrip().startswith("#")]
-    df = pl.read_csv("\n".join(lines).encode())
+    df = read_table(path, "model_selector", "segment").filter(pl.col("model_selector") == selector)
     out: dict[str, dict[str, float]] = {}
-    for row in df.filter(pl.col("model_selector") == selector).iter_rows(named=True):
-        out[str(row["segment"])] = {
-            c: float(v) for c, v in row.items() if c not in ("model_selector", "segment") and v not in (None, 0)
-        }
+    for row in df.iter_rows(named=True):
+        weights = {c: float(v) for c, v in row.items() if c not in ("model_selector", "segment") and v}
+        out[str(row["segment"])] = {c: weight for c, weight in weights.items() if weight}
     return out
 
 

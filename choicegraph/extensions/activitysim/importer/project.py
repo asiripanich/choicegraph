@@ -22,7 +22,7 @@ from choicegraph.core.packages.extensions import find_step
 from choicegraph.errors import SpecError
 
 from . import disaggregate, escorting, scheduling, unread, vehicles
-from .configs import Configs, extension_yaml
+from .configs import Configs, extension_yaml, header
 from .folder import ModelsFolder
 from .model import Import, Model, Planned
 from .outputs import STEPS as OUTPUTS, add_outputs, add_trip_columns
@@ -35,7 +35,7 @@ from .translator import UNREADABLE
 def import_project(config_dirs: list, out: str | Path, name: str | None = None) -> Report:
     cfgs = Configs(config_dirs)
     out = Path(out)
-    settings = cfgs.settings()
+    settings = cfgs.yaml("settings")
     if not settings.get("models"):
         where = ", ".join(str(d) for d in cfgs.dirs)
         missing = "settings.yaml lists no models" if cfgs.path("settings.yaml") else "there is no settings.yaml"
@@ -91,7 +91,10 @@ def _plan(settings: dict, run: Import) -> list[Planned]:
                 run.tables.absent[column] = asim
                 run.report.notes.append(f"{asim} is not imported, so the column {column} that it writes reads as blank")
         elif asim in wiring["split"]:
-            plan += _split(asim, cfgs.yaml(asim), known, run)
+            try:
+                plan += _split(asim, cfgs.yaml(asim), known, run)
+            except UNREADABLE as exc:
+                run.tables.leave_out("households", asim, exc, run.report)
         elif asim in shipped:
             step = dict(shipped[asim])
             plan.append(Planned(asim, cfgs.yaml(step.pop("yaml", asim)), step))
@@ -144,10 +147,7 @@ def _add_annotate_files(planned: Planned, run: Import) -> set[tuple[str, str]]:
         ("annotate_households", "households"),
         ("annotate_tours", "tours"),
     ):
-        name = (planned.yml.get(key) or {}).get("SPEC")
-        csv = run.cfgs.path(name)
-        if csv is not None:
-            made |= run.tables.add_annotate(table, str(name), csv)
+        made |= run.tables.add_annotate(table, (planned.yml.get(key) or {}).get("SPEC"), run.cfgs, run.report)
     return made
 
 
@@ -164,7 +164,7 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
             try:
                 step["with"] = disaggregate.settings(planned.yml, run.cfgs, run.tables, models)
             except UNREADABLE as exc:
-                report.models.append(ModelLine(asim, "", 0, 0, f"not imported: {exc}"))
+                run.tables.leave_out("households", asim, exc, report)
                 return []
         found = find_step(step["use"])
         assert found is not None, step["use"]  # wiring.yaml names the extension's own steps
@@ -305,8 +305,8 @@ def _two_zones(maz: dict, taz_files: list[str], data: Path, run: Import) -> dict
     report = run.report
     pairs: dict[str, list[str]] = {}
     for name in maz.get("tables") or []:
-        header = (data / name).open(encoding="utf-8").readline().strip().split(",") if (data / name).exists() else []
-        pairs[name] = [c for c in header if c not in ("OMAZ", "DMAZ")]
+        columns = header(data / name) if (data / name).is_file() else []
+        pairs[name] = [c for c in columns if c not in ("OMAZ", "DMAZ")]
         if not pairs[name]:
             report.notes.append(
                 f"maz_to_maz table {name}: name its skim columns under pair_skims in inputs.zones.args of project.yaml"

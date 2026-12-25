@@ -7,7 +7,7 @@ import yaml
 
 from choicegraph import SpecError
 from choicegraph.cli import main as cli
-from choicegraph.extensions.activitysim.importer.configs import Configs
+from choicegraph.extensions.activitysim.importer.configs import NOT_FOUND, Configs
 from choicegraph.extensions.activitysim.importer.project import import_project
 from choicegraph.spec import parse_spec
 
@@ -163,7 +163,7 @@ def test_the_first_configs_folder_wins_and_settings_inherit(tmp_path):
     (mp / "settings.yaml").write_text("inherit_settings: true\nhouseholds_sample_size: 50\nmodels: [free_parking]\n")
     (mp / "free_parking.csv").write_text(FREE_SPEC.splitlines()[0] + "\n" + FREE_SPEC.splitlines()[1] + "\n")
     cfgs = Configs([mp, base])
-    settings = cfgs.settings()
+    settings = cfgs.yaml("settings")
     assert settings["models"] == ["free_parking"] and settings["households_sample_size"] == 50
     assert "input_table_list" in settings  # inherited from the next folder
     assert cfgs.path("free_parking.csv").parent == mp.resolve()
@@ -173,6 +173,25 @@ def test_the_first_configs_folder_wins_and_settings_inherit(tmp_path):
     assert report.rows == []  # the first folder's spec has only the row that converts
     project = yaml.safe_load((out / "project.yaml").read_text())
     assert "sample" not in project and "options" not in project  # every household
+
+
+def test_a_models_yaml_inherits_as_activitysim_has_it(tmp_path):
+    """From the folder after it, and from there by another name: each key as the first that sets it has it."""
+    yamls = {
+        "a/tours.yaml": "inherit_settings: True\nSPEC: mine.csv\n",
+        "b/tours.yaml": "inherit_settings: usual.yaml\nSPEC: b.csv\nCONSTANTS: {speed: 3.5}\n",
+        "b/usual.yaml": "CONSTANTS: {speed: 9.0, more: 1.0}\nCOEFFICIENTS: usual.csv\n",
+        "c/tours.yaml": "LOGIT_TYPE: MNL\n",
+        "c/usual.yaml": "LOGIT_TYPE: MNL\n",
+        "c/own.yaml": "inherit_settings: own.yaml\n",
+    }
+    for name, text in yamls.items():
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text(text)
+    cfgs = Configs([tmp_path / folder for folder in "abc"])
+    assert cfgs.yaml("tours") == {"SPEC": "mine.csv", "CONSTANTS": {"speed": 3.5}, "COEFFICIENTS": "usual.csv"}
+    with pytest.raises(SpecError, match="own.yaml inherits its settings from itself"):
+        cfgs.yaml("own")
 
 
 def test_a_key_written_twice_in_a_config_keeps_its_last_value(tmp_path):
@@ -213,12 +232,12 @@ def test_a_file_the_configs_do_not_have_is_reported_not_raised(tmp_path):
                 "trip_scheduling_choice.yaml": "SPEC: trip_scheduling_choice.csv\n",
                 "trip_scheduling_choice.csv": "Description,Expression,stage_one\nlength,main_leg_duration,1\n",
             },
-            "tour_departure_and_duration_alternatives.csv is not in the configs folders",
+            f"tour_departure_and_duration_alternatives.csv {NOT_FOUND}",
         ),
         (
             "trip_purpose",
             {"trip_purpose.yaml": "PROBS_SPEC: shares.csv\n"},
-            "shares.csv is not in the configs folders",
+            f"shares.csv {NOT_FOUND}",
         ),
         (
             "stop_frequency",
@@ -236,9 +255,9 @@ def test_a_file_the_configs_do_not_have_is_reported_not_raised(tmp_path):
                 "- {primary_purpose: work, SPEC: stops_work.csv}\n- {primary_purpose: school, SPEC: stops_school.csv}\n",
                 "stops_work.csv": "Description,Expression,none,one\nout,df.outbound,0.5,0.5\n",
             },
-            "stops_school.csv not found in the configs folders (a folder that this one inherits from? --configs-dir)",
+            f"stops_school.csv {NOT_FOUND}",
         ),
-        ("compute_accessibility", {}, "accessibility.csv not found"),
+        ("compute_accessibility", {}, f"accessibility.csv {NOT_FOUND}"),
     ],
 )
 def test_a_model_that_cannot_be_converted_is_a_line_of_the_report(tmp_path, asim, files, why):

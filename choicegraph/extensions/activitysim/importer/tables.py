@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .annotate import LINKS, MAY_BE_BLANK, Annotated, Annotator, State, translate_file, translate_rows
-from .configs import Configs, expression_rows, extension_yaml
+from .configs import Configs, expression_rows, extension_yaml, header
 from .report import ModelLine, Report
 from .translator import ImportError_
 from .vehicles import Fleet
@@ -106,10 +106,23 @@ class Tables:
         return written | {column for column in self._annotated(table) if (table, column) not in self.assigned}
 
     # ---- what adds to them
-    def add_annotate(self, table: str, name: str, csv: Path) -> set[tuple[str, str]]:
-        """Another annotate file for a table, `name` in the configs. Returns what it assigns: `assigned`, once it ran."""
-        self.annotate.setdefault(table, []).append((name, str(csv)))
-        made = targets(csv)
+    def leave_out(self, table: str, what: str, why: object, report: Report) -> None:
+        """Say in the report, and on the table for lint, that a whole file or model of the configs is not converted."""
+        report.models.append(ModelLine(what, "", 0, 0, f"not imported: {why}"))
+        report.add_rows(what, what, [("all of it", "", why)])
+        self.unconverted.setdefault(table, []).append(f"{what}: {why}")
+
+    def add_annotate(self, table: str, name: str | None, cfgs: Configs, report: Report) -> set[tuple[str, str]]:
+        """Another annotate file for a table, `name` in a yaml. Returns what it assigns: `assigned`, once it ran."""
+        try:
+            csv = cfgs.file(name)
+            made = targets(csv) if csv else []
+        except ImportError_ as exc:
+            self.leave_out(table, str(name), exc, report)
+            return set()
+        if csv is None:
+            return set()
+        self.annotate.setdefault(table, []).append((str(name), str(csv)))
         have = self.columns.setdefault(table, [])
         have += [t for t in made if t not in have]
         return {(table, t) for t in made}
@@ -301,7 +314,7 @@ class Tables:
             entry.setdefault("derived", {}).update(self.needed[table])
         for table, left in self.unconverted.items():
             if left:
-                out[table]["not_imported"] = left
+                out.setdefault(table, {"key": entity_of(table).get("key")})["not_imported"] = left
         return out
 
 
@@ -391,14 +404,16 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
         for entry in cfgs.yaml(init).get("annotate_tables") or []:
             spec = entry.get("annotate") or {}
             table = TABLES.get(entry.get("tablename"), entry.get("tablename"))
-            csv = cfgs.path(spec.get("SPEC"))
-            if csv is not None:
-                out.assigned |= out.add_annotate(table, str(spec["SPEC"]), csv)
+            out.assigned |= out.add_annotate(table, spec.get("SPEC"), cfgs, report)
     acc = cfgs.path(cfgs.yaml("accessibility").get("SPEC", "accessibility"))
     if acc is not None:
+        try:
+            made = targets(acc)
+        except ImportError_:  # the model says so in the report, if the configs run it
+            made = []
         have = out.columns.setdefault("zones", [])
-        have += [t for t in targets(str(acc)) if t not in have]
-        out.attached.setdefault("zones", set()).update(targets(str(acc)))
+        have += [t for t in made if t not in have]
+        out.attached.setdefault("zones", set()).update(made)
     return out
 
 
@@ -412,10 +427,9 @@ def _check_files(cfgs: Configs, settings: dict, tables: Tables, report: Report) 
         path = folder / str(entry.get("filename") or f"{entry['tablename']}.csv")
         if not path.is_file() or path.suffix != ".csv" or not entry.get("keep_columns"):
             continue
-        with path.open(encoding="utf-8") as f:
-            header = {c.strip() for c in f.readline().split(",")}
+        have = header(path)
         renamed = {str(b): str(a) for a, b in (entry.get("rename_columns") or {}).items()}  # new name -> the file's
-        lacks = [str(c) for c in entry["keep_columns"] if renamed.get(str(c), str(c)) not in header]
+        lacks = [str(c) for c in entry["keep_columns"] if renamed.get(str(c), str(c)) not in have]
         if lacks:
             report.notes.append(
                 f"{path.name}: settings keep_columns lists {', '.join(lacks)}, which the file lacks: "

@@ -17,7 +17,7 @@ import polars as pl
 
 from . import accessibility, cdap, escorting, location, scheduling, segments, spec as imp, vehicles
 from .coefficients import Coefficients
-from .configs import Configs, expression_rows
+from .configs import NOT_FOUND, Configs, csv_text, expression_rows, header, read_table
 from .folder import ModelsFolder
 from .periods import Periods
 from .report import ModelLine, Report
@@ -154,9 +154,8 @@ class Model:
         self.line.note = f"{n_inter} interaction rows; cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv"
 
     def _accessibility(self) -> None:
-        csv = self.cfgs.path("accessibility.csv")
-        if csv is None:
-            raise ImportError_("accessibility.csv not found")
+        csv = self.cfgs.file(self.yml.get("SPEC", "accessibility.csv"))
+        assert csv is not None
         spec, skipped, rows = accessibility.import_accessibility(
             csv, self.cfgs.constants.plain_for(self.constants, "accessibility"), model=self.label
         )
@@ -170,18 +169,17 @@ class Model:
         utilities, so the spec is the preprocessor's columns and a probabilities: block over that table."""
         spec, yml = self.over["probabilities"], self.yml
         name = yml.get(spec["file"]) or spec.get("default")  # a config that leaves the key out: ActivitySim's file name
-        src = self.cfgs.path(name)
-        if src is None:
-            raise ImportError_(f"{name} is not in the configs folders")
+        src = self.cfgs.file(name)
+        assert src is not None
         derived: dict = dict(spec.get("prepare") or {})
         skipped: list = []
-        pre_csv = self.cfgs.path((yml.get("preprocessor") or {}).get("SPEC"))
+        pre_csv = self.cfgs.file((yml.get("preprocessor") or {}).get("SPEC"))
         if pre_csv is not None:
             result = self.tables.preprocess(expression_rows(pre_csv), self.unit, yml.get("CONSTANTS"))
             derived = {**result.columns, **derived}
             skipped = result.skipped
             self._count(pre_csv.name, result.rows, skipped)
-        self.folder.add_file(src.name, src.read_bytes())
+        self.folder.add_file(src.name, csv_text(src).encode())
         if "pairs" in spec:
             self._note_missing_pairs(src, *spec["pairs"])
         out: dict = {"model": self.label, "unit": self.unit}
@@ -196,7 +194,7 @@ class Model:
 
     def _note_missing_pairs(self, table: Path, first: str, second: str) -> None:
         """The pairs of two columns' values that a table of shares has no rows for: a trip of one stops the run."""
-        rows = pl.read_csv(table, comment_prefix="#", infer_schema=False)
+        rows = read_table(table)
         if not {first, second} <= set(rows.columns):  # its shares are the same for all of them
             return
         have = set(rows.select(first, second).iter_rows())
@@ -233,22 +231,17 @@ class Model:
         if listed and cfgs.path(name) is None:  # a file per segment: the first names the model's rows in the report
             name = listed[0].get("SPEC")
         self.segments = [{**e, "SPEC": e.get("SPEC") or name} for e in listed]
-        csv = cfgs.path(name)
+        csv = cfgs.file(name)
         if csv is None:
-            raise ImportError_("no single SPEC csv (segmented or kind-specific models are imported with their wiring)")
+            raise ImportError_("its yaml names no SPEC")
         self.csv = csv
-        files = [yml.get(k) for k in ("COEFFICIENTS", "COEFFICIENT_TEMPLATE", "LEGACY_COEFFICIENTS")]
-        files += [e.get(k) for e in self.segments for k in ("SPEC", "COEFFICIENTS")]
-        if missing := [name for name in files if name and cfgs.path(name) is None]:
-            raise ImportError_(
-                f"{', '.join(missing)} not found in the configs folders (a folder that this one inherits from? --configs-dir)"
-            )
         # ARC's legacy file is a template too: a column of numbers per segment, read by name inside an `@` expression
         template = yml.get("COEFFICIENT_TEMPLATE") or yml.get("LEGACY_COEFFICIENTS")
+        files = cfgs.file(yml.get("COEFFICIENTS")), cfgs.file(template)
         if template and not over.get("segment"):
             raise ImportError_("a coefficient template needs the column that segments it (wiring.yaml segment:)")
-        self.coefs = Coefficients.read(cfgs.path(yml.get("COEFFICIENTS")), cfgs.path(template), over.get("segment"))
-        settings = {k: v for k, v in cfgs.settings().items() if isinstance(v, (int, float, str, bool))}
+        self.coefs = Coefficients.read(*files, over.get("segment"))
+        settings = {k: v for k, v in cfgs.yaml("settings").items() if isinstance(v, (int, float, str, bool))}
         self.constants |= {f"setting:{k}": v for k, v in settings.items()}
 
     def _name_columns(self) -> None:
@@ -268,7 +261,7 @@ class Model:
         # one for each spec of a tour scheduling model: they add to one table, and a spec may read what another's makes
         each = {None: alts_pre} if "SPEC" in alts_pre else alts_pre
         for spec, given in each.items():
-            if (alts_csv := cfgs.path(given.get("SPEC"))) is None:
+            if (alts_csv := cfgs.file(given.get("SPEC"))) is None:
                 continue
             made = self.tables.preprocess(
                 expression_rows(alts_csv), "tdd_alts", yml.get("CONSTANTS"), adds=["duration"]
@@ -278,17 +271,16 @@ class Model:
             if made.skipped and spec in (None, self.part and self.part.spec):  # each once, and counted if it is left
                 self._count(alts_csv.name, len(made.skipped), made.skipped)
                 self.skipped += made.skipped
-        alt_file = cfgs.path(over.get("alternative_columns"))
+        alt_file = cfgs.file(over.get("alternative_columns"))
         if alt_file is not None:  # an alternatives table: its columns are the alternative's
-            header = alt_file.read_text(encoding="utf-8").splitlines()[0]
-            names |= {c.strip(): f"alt.{c.strip()}" for c in header.split(",")}
+            names |= {c: f"alt.{c}" for c in header(alt_file)}
         self.names = names
 
     def _read_preprocessor(self) -> None:
         """The preprocessor's rows as columns of the chooser."""
         over, yml = self.over, self.yml
         pre = yml.get("preprocessor") or yml.get("PREPROCESSOR") or {}  # ARC's trip_departure_choice writes it so
-        csv = self.cfgs.path(pre.get("SPEC"))
+        csv = self.cfgs.file(pre.get("SPEC"))
         if csv is None:
             return
         windows = over.get("windows") or {"gives": {}}
@@ -346,7 +338,7 @@ class Model:
         hours = {
             c: e for c, e in self.tables.needed.get("persons", {}).items() if re.search(r"_tour\d+_(start|end)$", c)
         }
-        plain, spec = {**earlier, **self.prepare}, [self.csv.read_text(encoding="utf-8")]
+        plain, spec = {**earlier, **self.prepare}, [csv_text(self.csv)]
         columns, note = escorting.wrapped(plain, hours)
         self.prepare = imp.reached(columns, spec)
         line = f"school_escorting: {note}"  # once for its three choices
@@ -369,7 +361,7 @@ class Model:
             "lognormal_sd_zero": True,  # waits are their means, as the starter does
             **mode.get("flags", {}),
         }
-        csv = self.cfgs.path((self.yml.get("preprocessor") or {}).get("SPEC"))
+        csv = self.cfgs.file((self.yml.get("preprocessor") or {}).get("SPEC"))
         reach: dict[str, str] = {}
         of_vehicles: dict[str, str] = {}
         if csv is not None:
@@ -417,7 +409,7 @@ class Model:
         if fleet is None or not mine:
             return rows, {}
         others = [row for row in rows if row not in mine]
-        text = "\n".join([self.csv.read_text(encoding="utf-8"), *(expr for _, expr in others)])
+        text = "\n".join([csv_text(self.csv), *(expr for _, expr in others)])
         given = self.over["mode"].get("prepare") or {}
 
         def columns(lacks: Iterable[str]) -> dict[str, str]:
@@ -437,7 +429,7 @@ class Model:
     ) -> imp.Imported:
         """A spec's file. sheet: its rows, if they are not as the file has them; column: the only one to read."""
         return imp.import_spec(
-            imp.read_spec(csv) if sheet is None else sheet,
+            read_table(csv, "Expression") if sheet is None else sheet,
             coefs,
             alternatives=[column] if column else None,
             model=self.label,
@@ -461,12 +453,12 @@ class Model:
         sheet: pl.DataFrame | None = None
         numbers: dict[str, dict[str, float]] = {}
         if self.over.get("column_segments"):  # the columns hold numbers: each row's number is a coefficient of its own
-            sheet, numbers = imp.name_cells(imp.read_spec(self.csv), [e["NAME"] for e in self.segments])
+            sheet, numbers = imp.name_cells(read_table(self.csv, "Expression"), [e["NAME"] for e in self.segments])
         parts: dict[str, imp.Imported] = {}
         for e in self.segments:
-            csv, column = self.cfgs.path(e["SPEC"]), None
-            assert csv is not None  # _find_files looked for each
-            coefs = Coefficients.read(self.cfgs.path(e.get("COEFFICIENTS")))
+            csv, column = self.cfgs.file(e["SPEC"]), None
+            assert csv is not None  # the model has a SPEC for a segment that names none
+            coefs = Coefficients.read(self.cfgs.file(e.get("COEFFICIENTS")))
             if numbers:
                 coefs = Coefficients(numbers[e["NAME"]])
             if self.over.get("segment_columns"):  # the spec column of this segment
@@ -495,7 +487,7 @@ class Model:
     # ---- a spec: what ActivitySim's engine makes for it
     def _destination(self, got: imp.Imported) -> None:
         """A destination choice, with its sample's spec in a file of its own."""
-        sample_csv = self.cfgs.path(self.yml.get("SAMPLE_SPEC"))
+        sample_csv = self.cfgs.file(self.yml.get("SAMPLE_SPEC"))
         sample = self._translate(sample_csv, self.coefs) if sample_csv is not None else None
         rewrite = self._trip_destination if self.over["destination"].get("trips") else self._zone_destination
         corrected = rewrite(got, sample)
@@ -650,7 +642,7 @@ class Model:
             if rename.get("alt") == "tdd" and "duration" not in self.tables.all_columns("tdd_alts"):
                 self.tables.need("tdd_alts", {"duration": "end - start"})  # tour scheduling reads alt.duration
         for name in over.get("copy") or []:  # files a step reads that no spec names
-            self._copy(name, "copy")
+            self._copy(name)
         for old, new in (over.get("rewrite") or {}).items():  # a name the spec reads that is not a column of anything
             got.yaml = _replace_text(got.yaml, old, new)
         spec = dict(over.get("spec") or {})
@@ -665,19 +657,21 @@ class Model:
                 have[alt] = f"{expr} and {_bracketed(have[alt])}" if alt in have else expr
         got.insert({k: v for k, v in spec.items() if k not in got.yaml})
         for name in (spec.get("files") or {}).values():
-            self._copy(name, "files")
+            self._copy(name)
 
-    def _copy(self, name: str, key: str) -> None:
-        """A file that the step reads, beside its spec. key: what names it in wiring.yaml."""
-        src = self.cfgs.path(name)
+    def _copy(self, name: str) -> None:
+        """A file that the step reads, beside its spec."""
         if name in self.folder:  # the import has made it of the file
             return
+        src = self.cfgs.path(name)
         if src is not None:
-            self.folder.add_file(name, src.read_bytes())
+            self.folder.add_file(name, csv_text(src).encode())
         elif name in scheduling.GENERATED:  # ActivitySim's python makes it, not a config file
             self.folder.add_file(name, scheduling.GENERATED[name](self.cfgs))
-        else:
-            self.report.notes.append(f"{self.asim}: {name} (wiring.yaml {key}:) is not in the configs folders")
+        else:  # the spec is right without it
+            lost = [(name, "", NOT_FOUND)]
+            self.skipped += lost
+            self._count(name, 0, lost)
 
 
 def _bracketed(test: str) -> str:

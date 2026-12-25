@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from choicegraph.extensions.activitysim.escorting import WHO
 
-from .configs import Configs
+from .configs import Configs, cut_rows
 from .report import Report
 
 READ = {
@@ -61,8 +61,8 @@ SAME = {  # a setting whose usual value is what choicegraph's step does
 
 
 def notes(cfgs: Configs, models: dict[str, dict], report: Report) -> None:
-    """Add a line to the report for the settings in each of these models' yamls that the import leaves out, and for
-    shadow pricing."""
+    """Add a line to the report for the settings in each of these models' yamls that the import leaves out, for the rows
+    that a # cuts, and for shadow pricing."""
     for model, yml in models.items():
         left = [
             f"`{key}: {' '.join(str(value).split())[:60]}`"
@@ -75,7 +75,13 @@ def notes(cfgs: Configs, models: dict[str, dict], report: Report) -> None:
         left = [k for k in left if k != f"`CLEANUP: {usual}`"]
         if left:
             report.notes.append(f"{model}: the import does not read {', '.join(left)}")
-    if cfgs.settings().get("use_shadow_pricing"):
+    for name, path in cfgs.read.items():
+        if path.suffix == ".csv" and (lines := cut_rows(path)):
+            report.notes.append(
+                f"{name}, line {', '.join(lines)}: a # that is not in quotes ends the row, for ActivitySim too, so the "
+                "cells after it are not read"
+            )
+    if cfgs.yaml("settings").get("use_shadow_pricing"):
         shadow = cfgs.yaml("shadow_pricing")
         priced = ", ".join(map(str, (shadow.get("shadow_pricing_models") or {}).values())) or "the location models"
         report.notes.append(

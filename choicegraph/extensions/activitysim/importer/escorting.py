@@ -17,7 +17,7 @@ from collections import Counter
 
 from choicegraph.extensions.activitysim.escorting import WHO as WHO_IS_ESCORTED
 
-from .configs import Configs
+from .configs import Configs, header
 from .tables import Tables
 from .translator import ImportError_, inlined
 
@@ -32,10 +32,9 @@ def stages(yml: dict, cfgs: Configs, wired: dict) -> list[tuple[str, dict, dict]
     """(the extension's model, its yaml, what wiring.yaml says of it) for each choice. wired: wiring.yaml's
     school_escorting:."""
     alts = str(yml.get("ALTS"))
-    path = cfgs.path(alts)
-    if path is None:
-        raise ImportError_(f"{alts} is not in the configs folders")
-    columns = [c.strip() for c in path.read_text(encoding="utf-8").splitlines()[0].split(",")]
+    path = cfgs.file(alts)
+    assert path is not None
+    columns = header(path)
     out = []
     before: dict[str, str] = {}
     for stage in STAGES:

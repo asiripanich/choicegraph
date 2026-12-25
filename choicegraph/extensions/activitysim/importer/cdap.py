@@ -19,7 +19,7 @@ import polars as pl
 
 from . import spec as imp
 from .coefficients import Coefficients
-from .configs import Configs, extension_yaml
+from .configs import Configs, extension_yaml, read_table
 from .folder import ModelsFolder
 from .tables import reasons
 from .translator import ImportError_, Translator
@@ -28,10 +28,11 @@ from .translator import ImportError_, Translator
 def interactions(csv: Path) -> list[dict]:
     """INTERACTION_COEFFICIENTS rows as the kind's `interactions:` entries."""
     out: list[dict] = []
-    for line in csv.read_text(encoding="utf-8").splitlines()[1:]:
-        if not line.strip() or line.lstrip().startswith("#"):
+    columns = ("activity", "interaction_ptypes", "coefficient")
+    for row in read_table(csv, *columns).select(columns).iter_rows():
+        alt, kind, coef = ((cell or "").strip() for cell in row)
+        if not any((alt, kind, coef)):
             continue
-        alt, kind, coef = (c.strip() for c in line.split(",")[:3])
         if re.fullmatch(r"\d+", kind):
             out.append({"alt": alt, "types": [int(c) for c in kind], "coef": coef})
         elif re.fullmatch(r"\*+", kind):
@@ -44,9 +45,9 @@ def interactions(csv: Path) -> list[dict]:
 def fixed_proportions(csv: Path, constants: dict, names: dict, kinds: dict[str, str] | None = None) -> dict:
     """FIXED_RELATIVE_PROPORTIONS_SPEC as a spec of log shares: a person's alternative is
     chosen in proportion to the row that its expression selects."""
-    df = imp.read_spec(csv)
+    df = read_table(csv, "Expression")
     translator = Translator(constants, names, kinds=kinds)
-    alts = [c for c in df.columns if c not in ("Description", "Expression")]
+    alts = [c for c in df.columns if c not in ("Label", "Description", "Expression")]
     attributes, availability = {}, {}
     for alt in alts:
         terms = []
@@ -95,16 +96,16 @@ def import_cdap(
 
     Returns the individual model's Imported (rows and skipped rows for the report), how many
     interaction rows there are, and the step's `with:`."""
-    indiv_csv = cfgs.path(yml["INDIV_AND_HHSIZE1_SPEC"])
-    coef_csv = cfgs.path(yml["COEFFICIENTS"])
-    inter_csv = cfgs.path(
-        yml.get("INTERACTION_COEFFICIENTS", "cdap_interaction_coefficients.csv")
-    )  # ActivitySim's default name
-    if indiv_csv is None or coef_csv is None or inter_csv is None:
-        raise ImportError_("cdap needs INDIV_AND_HHSIZE1_SPEC, COEFFICIENTS and INTERACTION_COEFFICIENTS files")
+    indiv_csv, coef_csv = cfgs.file(yml.get("INDIV_AND_HHSIZE1_SPEC")), cfgs.file(yml.get("COEFFICIENTS"))
+    inter_csv, prop_csv = (  # with ActivitySim's default names
+        cfgs.file(yml.get(key, f"cdap_{key.removesuffix('_SPEC').lower()}.csv"))
+        for key in ("INTERACTION_COEFFICIENTS", "FIXED_RELATIVE_PROPORTIONS_SPEC")
+    )
+    if indiv_csv is None or coef_csv is None or inter_csv is None or prop_csv is None:
+        raise ImportError_("cdap.yaml has no INDIV_AND_HHSIZE1_SPEC or no COEFFICIENTS")
     coefs = Coefficients.read(coef_csv)
     indiv = imp.import_spec(
-        imp.read_spec(indiv_csv),
+        read_table(indiv_csv, "Expression"),
         coefs,
         model="cdap_indiv",
         unit="persons",
@@ -152,7 +153,5 @@ def import_cdap(
         "interactions": rows,
     }
     folder.add("cdap", members)
-    prop_csv = cfgs.path(yml.get("FIXED_RELATIVE_PROPORTIONS_SPEC"))
-    if prop_csv is not None:
-        folder.add("cdap_extra", _flag_reads(fixed_proportions(prop_csv, constants, names, kinds)))
+    folder.add("cdap_extra", _flag_reads(fixed_proportions(prop_csv, constants, names, kinds)))
     return indiv, len(rows), {"workers": persons.get("WORKER") or [], "children": persons.get("CHILD") or []}

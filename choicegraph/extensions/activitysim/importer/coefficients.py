@@ -13,8 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import polars as pl
-
+from .configs import read_table
 from .translator import attribute, call, isin
 
 UNAVAILABLE = -999.0
@@ -92,7 +91,7 @@ def _rows(csv: str | Path | None) -> list[dict[str, Any]]:
     """The rows of a coefficients file that name a coefficient."""
     if csv is None:
         return []
-    df = pl.read_csv(csv, infer_schema=False, comment_prefix="#")
+    df = read_table(csv, "coefficient_name")
     rows = [{column: cell and cell.strip() for column, cell in row.items()} for row in df.iter_rows(named=True)]
     return [row for row in rows if row["coefficient_name"]]
 

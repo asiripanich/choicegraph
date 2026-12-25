@@ -12,7 +12,7 @@ from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.extensions.activitysim.importer import cdap, escorting, segments as asim_segments, spec as imp
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
-from choicegraph.extensions.activitysim.importer.configs import Configs, expression_rows
+from choicegraph.extensions.activitysim.importer.configs import Configs, cut_rows, expression_rows, header, read_table
 from choicegraph.extensions.activitysim.importer.periods import Periods
 from choicegraph.extensions.activitysim.importer.translator import CALLS, ImportError_, Translator
 from choicegraph.extensions.activitysim.importer.vehicles import Fleet
@@ -33,7 +33,7 @@ COEFS = {"coef_ivt": -0.1, "coef_asc_bus": 0.4, "coef_asc_walk": 0.6, "coef_cars
 def _import(tmp_path, coefs=COEFS, template=None, **extra):
     (tmp_path / "s.csv").write_text(SPEC)
     return imp.import_spec(
-        imp.read_spec(tmp_path / "s.csv"), _coefficients(coefs, template), model="m", unit="tours", **extra
+        read_table(tmp_path / "s.csv"), _coefficients(coefs, template), model="m", unit="tours", **extra
     )
 
 
@@ -151,7 +151,7 @@ def test_a_coefficient_that_is_unavailable_in_some_segments_becomes_availability
     )
     template = {"coef_x": {"work": -999.0, "school": -0.5}, "coef_ivt": {"work": "coef_ivt", "school": "coef_ivt"}}
     coefs = _coefficients({"coef_ivt": -0.1}, template)
-    got = imp.import_spec(imp.read_spec(tmp_path / "s.csv"), coefs, model="m", unit="tours")
+    got = imp.import_spec(read_table(tmp_path / "s.csv"), coefs, model="m", unit="tours")
     assert got.yaml["availability"] == {"car": "not (chooser.age > 20 and chooser.purpose == 'work')"}
     condition = "chooser.age > 20 and chooser.purpose == 'work'"
     assert got.unavailable == [imp.Unavailable("util_x", "car", "coef_x", ("work",), condition)]
@@ -159,7 +159,7 @@ def test_a_coefficient_that_is_unavailable_in_some_segments_becomes_availability
 
     everywhere = {"coef_x": {"work": -999.0, "school": -999.0}, "coef_ivt": template["coef_ivt"]}
     coefs = _coefficients({"coef_ivt": -0.1}, everywhere)
-    got = imp.import_spec(imp.read_spec(tmp_path / "s.csv"), coefs, model="m", unit="tours")
+    got = imp.import_spec(read_table(tmp_path / "s.csv"), coefs, model="m", unit="tours")
     assert got.yaml["availability"] == {"car": "not (chooser.age > 20)"}
     assert got.unavailable == [imp.Unavailable("util_x", "car", "coef_x", None, "chooser.age > 20")]
     assert not any("coef_x" in t for t in got.yaml["utilities"])
@@ -220,7 +220,7 @@ def test_a_row_with_no_coefficient_in_any_column_is_no_term_and_is_not_translate
         "util_ivt,time,time,coef_ivt,coef_ivt\n"
         'util_blank,nothing,"@reindex(land_use.area_type, df.dest_taz) < 2",,\n'
     )
-    got = imp.import_spec(imp.read_spec(tmp_path / "s.csv"), Coefficients(COEFS), model="m", unit="tours")
+    got = imp.import_spec(read_table(tmp_path / "s.csv"), Coefficients(COEFS), model="m", unit="tours")
     assert got.skipped == []
     assert got.yaml["utilities"] == ["p.coef_ivt * chooser.time"]
 
@@ -235,7 +235,7 @@ def test_a_number_coefficient_is_a_coefficient_of_its_own_when_segments_merge(tm
     specs, tables = {}, {}
     for seg, extra in (("a", "\nutil_fixed,fixed,0.5 * (age > 3),coef_ivt,,"), ("b", "")):
         (tmp_path / f"{seg}.csv").write_text(SPEC.splitlines()[0] + "\n" + SPEC.splitlines()[1] + extra + "\n")
-        got = imp.import_spec(imp.read_spec(tmp_path / f"{seg}.csv"), Coefficients(COEFS), model="m", unit="tours")
+        got = imp.import_spec(read_table(tmp_path / f"{seg}.csv"), Coefficients(COEFS), model="m", unit="tours")
         specs[seg], tables[seg] = got.yaml, got.coefficients
     specs["a"]["utilities"].append("0.5 * (chooser.age > 3)")
     utilities, table = asim_segments.merge(specs, tables, "chooser.purpose")
@@ -267,6 +267,24 @@ def test_a_flag_and_a_count_of_free_hours_is_whether_the_count_is_odd():
 def test_df_get_reads_the_column_or_gives_the_default():
     assert _t("@df.get('umich_worker', default=0)", **{"has:umich_worker": True}) == "chooser.umich_worker"
     assert _t("@df.get('umich_worker', default=0)") == "0"
+
+
+def test_a_csv_of_the_configs_is_read_as_pandas_reads_it(tmp_path):
+    """With comment="#": it ends a row, but not inside quotes, where it does not make the row a comment either."""
+    (tmp_path / "s.csv").write_bytes(
+        b'\xef\xbb\xbf# a note, "of mine\r\nLabel, Expression,car,car,\r\n\r\n'
+        b'u1,x > 1,c1,c2,\r\nu2 # old,x > 2,c1\r\n"# u3, new","x == ""#""",c3 # as c1,c4\r\n'
+    )
+    got = read_table(tmp_path / "s.csv", "Label", "Expression")
+    assert got.columns == ["Label", "Expression", "car", "car.1", "Unnamed: 4"]
+    assert got.rows() == [
+        ("u1", "x > 1", "c1", "c2", None),
+        ("u2 ", None, None, None, None),
+        ("# u3, new", 'x == "#"', "c3 ", None, None),
+    ]
+    assert cut_rows(tmp_path / "s.csv") == ["5", "6"] and header(tmp_path / "s.csv")[0] == "Label"
+    with pytest.raises(ImportError_, match="s.csv has no column Target"):
+        read_table(tmp_path / "s.csv", "Target")
 
 
 def test_a_preprocessor_identity_row_is_not_a_column(tmp_path):

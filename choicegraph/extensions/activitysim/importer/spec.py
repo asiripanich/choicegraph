@@ -16,7 +16,6 @@ import ast
 import re
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 import polars as pl
@@ -139,14 +138,6 @@ def import_preprocessor(
     return out
 
 
-def read_spec(path: str | Path) -> pl.DataFrame:
-    """A spec sheet as it is written, all text, without the rows that are commented out (#)."""
-    df = pl.read_csv(path, infer_schema=False, truncate_ragged_lines=True)
-    df = df.rename({c: c.strip() for c in df.columns})
-    lab = df.columns[0]
-    return df.filter(pl.col(lab).is_null() | ~pl.col(lab).str.strip_chars().str.starts_with("#"))
-
-
 def name_cells(sheet: pl.DataFrame, columns: list[str]) -> tuple[pl.DataFrame, dict[str, dict[str, float]]]:
     """A spec whose columns hold the coefficients as numbers (ARC's trip_departure_choice: a column per direction),
     with each row's numbers named after the row, the same name in every column, so the columns merge into one term
@@ -191,7 +182,7 @@ def import_spec(
 ) -> Imported:
     """Import a simple_simulate (alternatives as columns) or interaction spec (one Coefficient column).
 
-    sheet:     the spec's rows (read_spec)
+    sheet:     the spec's rows (configs.read_table)
     names:     column name -> 'ns.column' (e.g. {'start': 'alt.start', 'size_term': 'dest.size_work'})
     nests:     ActivitySim NESTS block (nested logit)
     kinds, members, missing: what the translator asks of the tables (Translator)

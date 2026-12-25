@@ -10,7 +10,7 @@ from choicegraph import SpecError
 from choicegraph.cli import main as cli
 from choicegraph.extensions.activitysim.importer import location, spec as imp
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
-from choicegraph.extensions.activitysim.importer.configs import Configs
+from choicegraph.extensions.activitysim.importer.configs import Configs, read_table
 from choicegraph.extensions.activitysim.importer.project import import_project
 from choicegraph.extensions.activitysim.importer.translator import ImportError_
 from mtcdata import asim_configs
@@ -31,7 +31,7 @@ def rewritten(folder, rows, selector="workplace", yml=YML, columns="low,high", t
     (folder / "destination_choice_size_terms.csv").write_text(SIZES)
     (folder / "settings.yaml").write_text("models: []\n")
     (folder / "s.csv").write_text(f"Label,Description,Expression,{columns}\n" + "\n".join(rows) + "\n")
-    got = imp.import_spec(imp.read_spec(folder / "s.csv"), Coefficients(), model="m", unit="persons", **more)
+    got = imp.import_spec(read_table(folder / "s.csv"), Coefficients(), model="m", unit="persons", **more)
     corrected = then(got, yml, Configs([folder]), **({"selector": selector} if selector else {}))
     return got, corrected
 

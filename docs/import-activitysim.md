@@ -57,7 +57,8 @@ $ choicegraph import activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...] [-
 ```
 
 `CONFIGS_DIR` is the first of `activitysim run`'s `-c` folders. `--configs-dir` adds the later ones, and a file
-comes from the first folder that has it, as in ActivitySim.
+comes from the first folder that has it, as in ActivitySim. A YAML with `inherit_settings: True` also takes the
+keys that it does not set from the file of that name in the folders after it.
 
 The import takes seconds and copies no data. `OUT_DIR` is a new folder: the import refuses one that holds
 files, so it never writes over an edit. Put the folder under Git before you edit it.
@@ -90,6 +91,9 @@ Then check the project:
 $ choicegraph lint OUT_DIR
 ```
 
+A file that a YAML names and no folder has, or that is not a table with the columns it needs, is named there too.
+Import again with the folder that has it (`--configs-dir`).
+
 Some of ActivitySim's ways to write a row need care:
 
 - **The size of a destination** (`size_term`, or `size_terms.get(...)` in trip destination) becomes the sum of land
@@ -105,6 +109,8 @@ Some of ActivitySim's ways to write a row need care:
   column of whole numbers. A column that some row compares with a number other than 0 or 1 is a number
   everywhere. Look at such a row if your column is another kind: two columns of true and false that a row adds
   up are `or` in pandas.
+- **A `#` outside quotes** ends its row, as ActivitySim reads the files. The report's notes name the lines where
+  that leaves out cells, and a row with a note in quotes that starts with `#` counts.
 - **A keyword or an argument that the import does not read**, such as `case=False`, leaves the row out: the
   report's reason names it.
 

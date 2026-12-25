@@ -11,7 +11,7 @@ from pathlib import Path
 import polars as pl
 
 from . import spec as imp
-from .configs import Configs
+from .configs import Configs, header, read_table
 from .periods import Periods, by_value
 from .translator import ImportError_
 
@@ -87,8 +87,7 @@ def _tour_types(cfgs: Configs) -> list[str]:
     path = cfgs.path("non_mandatory_tour_frequency_alternatives.csv")
     if path is None:
         return []
-    header = path.read_text(encoding="utf-8").splitlines()[0].split(",")
-    return [c for c in map(str.strip, header) if c != "tot_tours"]
+    return [c for c in header(path) if c != "tot_tours"]
 
 
 def _hours(cfgs: Configs) -> dict[str | None, dict[str, tuple[str, str]]]:
@@ -98,7 +97,7 @@ def _hours(cfgs: Configs) -> dict[str | None, dict[str, tuple[str, str]]]:
     if path is None:
         return {}
     out: dict[str | None, dict[str, tuple[str, str]]] = {}
-    for row in pl.read_csv(path, comment_prefix="#", infer_schema=False).iter_rows(named=True):
+    for row in read_table(path, "time_period", "start", "end").iter_rows(named=True):
         if row["time_period"]:
             tour = (row.get("tour_purpose") or "").strip() or None
             out.setdefault(tour, {})[row["time_period"].strip()] = (row["start"].strip(), row["end"].strip())
@@ -153,10 +152,9 @@ def logsum(got: imp.Imported, yml: dict, part: Part, *, segments: bool = True) -
 
 def max_duration(cfgs: Configs) -> int:
     """The longest tour the start-and-end alternatives allow: the hours (or half hours) a leg's stops can take."""
-    path = cfgs.path("tour_departure_and_duration_alternatives.csv")
-    if path is None:
-        raise ImportError_("tour_departure_and_duration_alternatives.csv is not in the configs folders")
-    table = pl.read_csv(path, comment_prefix="#", infer_schema=False).select(pl.all().cast(pl.Int64))
+    path = cfgs.file("tour_departure_and_duration_alternatives.csv")
+    assert path is not None
+    table = read_table(path, "start", "end").select(pl.col("start", "end").cast(pl.Int64))
     return int((table["end"] - table["start"]).max())  # type: ignore[arg-type]
 
 

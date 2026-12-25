@@ -59,3 +59,39 @@ def test_lint_names_the_rows_left_in_every_kind_of_file(tmp_path):
     problems = "\n".join(describe(tmp_path / "out").problems)
     for left in ("persons: the ActivitySim import could not convert left_a of annotate_persons", "left_b of", "left_c"):
         assert left in problems
+
+
+def test_a_row_or_a_file_that_cannot_be_read_does_not_end_the_import(tmp_path):
+    """A made-up household is in no zone yet, one file is not there, and one has another header."""
+    proto = theirs("prototype_mtc_extended", "annotate_proto_households.csv").rstrip("\n") + "\n"
+    zone = '"reindex(land_use.area_type, households.home_zone_id) < 4"'
+    files = {
+        "annotate_proto_households.csv": proto + f",urban,{zone}\n,rich,households.income > 90000\n",
+        "annotate_landuse.csv": "Description,target,Expression\n,x,land_use.TOTHH\n",
+        "school_location.yaml": theirs("prototype_mtc", "school_location.yaml").replace("_school\n", "_pupils\n"),
+        "school_escorting.yaml": "ALTS: ways.csv\n",
+    }
+    models = ["initialize_landuse", "compute_disaggregate_accessibility", "school_location", "school_escorting"]
+    report = variant(tmp_path, EXTENDED, models, files)
+    assert {(row.model, row.label) for row in report.rows} == {
+        ("annotate_proto_households", "urban"),
+        ("annotate_landuse", "all of it"),
+        ("annotate_persons_pupils", "all of it"),
+        ("school_escorting", "all of it"),
+    }
+    problems = "\n".join(describe(tmp_path / "out").problems)
+    for why in (
+        "urban of annotate_proto_households: it reads home_zone_id.area_type, which a made-up row has only once it is",
+        "annotate_landuse: annotate_landuse.csv has no column Target",
+        "annotate_persons_pupils: annotate_persons_pupils not found in the configs folders",
+        "school_escorting: ways.csv not found in the configs folders",
+    ):
+        assert why in problems
+
+
+def test_a_file_that_excel_saved_reads_the_same(tmp_path):
+    """Excel puts a byte order mark before the first name."""
+    alts = "non_mandatory_tour_frequency_alternatives.csv"
+    variant(tmp_path, EXTENDED, ["non_mandatory_tour_frequency"], {alts: "\ufeff" + theirs("prototype_mtc", alts)})
+    spec = str(model(tmp_path, "non_mandatory_tour_frequency"))
+    assert "alt.escort" in spec and "chooser.escort " not in spec

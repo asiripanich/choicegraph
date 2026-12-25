@@ -65,6 +65,12 @@ Import a folder again to get the changes below: a project that an earlier versio
 - Rows that came out different from pandas now give its values: `.fillna(9)` of a household's count of tours, `pd.cut` of a value outside
   its bins, a comparison with a blank, flags made numbers and added up, and a person's row that counts the tours of the household. `&`,
   `|` and `~` on numbers are left out with a reason.
+- A row or a file that the import cannot read no longer stops it: the report says why, and lint fails for it. Such are a row of the
+  made-up households that reads land use, a file that a YAML names and no configs folder has, and a table without its columns.
+- `inherit_settings` works in every YAML of the configs, as in ActivitySim. It worked in `settings.yaml` alone, and the rest of another
+  YAML's settings were lost.
+- The CSV files are read as ActivitySim reads them: the byte order mark that Excel writes is no part of the first column's name, a `#`
+  outside quotes ends the row, and a row whose description is in quotes and starts with `#` counts.
 
 ### Windows
 

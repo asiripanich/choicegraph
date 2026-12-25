@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 import polars as pl
 
-from .configs import Configs
+from .configs import Configs, read_numbers
 from .translator import ImportError_, call, identifier, parse
 
 if TYPE_CHECKING:
@@ -266,7 +266,7 @@ def type_choice(yml: dict, cfgs: Configs) -> tuple[dict, pl.DataFrame, dict[str,
         raise ImportError_(
             "the types need VEHICLE_TYPE_DATA_FILE, and combinatorial_alts of body_type, age and fuel_type"
         )
-    rows = pl.read_csv(path, comment_prefix="#")
+    rows = read_numbers(path, "vehicle_year", "body_type", "fuel_type")
     age = 1 + pl.lit(int(yml["FLEET_YEAR"])) - pl.col("vehicle_year")
     rows = rows.filter(
         pl.col("body_type").is_in(parts["body_type"])
