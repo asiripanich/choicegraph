@@ -34,17 +34,28 @@ except where a fix below says otherwise. The first run after the update compiles
   start of a scenario's loop and shadow prices. `--option save.reasons` and `kernels` hold after a resume, and in every block.
 - A checkpoint keeps the skims its steps read, and one saved over another replaces it. Checkpoints are also made after a loop.
 - A scenario carried on from a checkpoint warns when the base run it started from was run again since or is gone. `checkpoint_to` a
-  folder with an earlier run's checkpoints replaces them; the folder held a mix of two runs. `--until` in a project with
+  folder with an earlier run's checkpoints replaces them, and called again in a run it keeps those the run made; the folder held a mix
+  of two runs. `--until` in a project with
   `save: {state: false}` saves a checkpoint that `--from` can carry on from.
-- `choicegraph.load(run).save()` saves the run where it is; it deleted the run's `config/`, after which the run could not be opened.
+- A resume warns when the skim store is not the one that the steps before the checkpoint read. `run --from` keeps to `cores:` of the
+  run's project.
+- `run_until` a step of a loop gives the skims that step read, whatever `keep_versions:` says; their files could be gone.
+- `choicegraph.load(run).save()` saves the run where it is, with the name, times, memory and git commit it had; it deleted the run's
+  `config/`, after which the run could not be opened.
 - `Project.save(folder)` refuses a folder with files that are no saved run, and a resumed run is not saved over the checkpoint it came from.
-- `run --scenario a,b` and `--seeds` leave every earlier run in place when the command is refused, for a wrong `--memory` too, and
-  `--no-save` in blocks no longer writes a step's files into `runs/base`.
+- `run --scenario a,b` and `--seeds` leave every earlier run in place when the command is refused, for a wrong `--memory` too, and wait
+  for the runs still going when another cannot start. `--no-save` in blocks no longer writes a step's files into `runs/base`.
+- `--workers auto --blocks B` runs B blocks, as many at once as fit the memory; when the run did not fit in one piece, B was ignored.
+  The estimate of how many fit counts the shared phase, which runs on as many processes.
+- `choicegraph compare` takes a run's folder from outside a project, as `status` does, and says how to compare two runs when it is
+  given two run folders; it ignored the second.
 - A derived column may end a link path at the key of the linked table (`z: origin.zone_id`), and may read `weight` when every weight is 1.
   Both passed `lint` and then failed.
-- A `step.snapshot` that a Python step holds while it writes goes on giving the tables and links of before the write, and nothing it works
-  out reaches later steps; it could mix rows and derived columns of before and after.
-- `explain` shows a term by the names it is written with where one attribute is another (`cost: fare`).
+- A `step.snapshot` that a Python step holds while it writes goes on giving the tables, links and skims of before the write (skims for as
+  long as `keep_versions:` keeps their version), and nothing it works out reaches later steps; it could mix rows and derived columns of
+  before and after.
+- `explain` shows a term by the names it is written with where one attribute is another (`cost: fare`), and with brackets around a
+  comparison or a sum: `b * (age > 16)`, not `b * age > 16`. `explain --shares` lists options of equal weight by name.
 - `cg.model` on a finished run: scheduling models with `inside:` and `carry:` start from the right times, and vehicle type models
   work when vehicles were added after the step ran.
 - `lint` checks codes in the attributes of every alternative, and accepts an `activitysim.allocation` step without `prefix:`.
@@ -60,7 +71,12 @@ except where a fix below says otherwise. The first run after the update compiles
 - `lint` checks the settings under `with:` and `shadow_pricing:` of every ActivitySim kind, and the columns they name.
 - Derived columns that read each other in a loop are refused by `lint`, with the way round; before, they failed during the run.
 - A mistake in an extension's models.yaml is named with its file, line and key.
-- When a step fails because a column is missing, the message no longer blames a column that is there.
+- When a step fails because a column is missing, the message no longer blames a column that is there, and names every table that has the
+  column and could be meant. For a `then:` hook it says what to add to its `reads:`.
+- A coefficients file that is not there is named with the spec and the line that names it. An error in the model of a logsum, a sample or
+  a joint choice points at its own file.
+- A coefficient read both as `p.x[alt]` and by an alternative's name (`p.x['bus']`) is refused whichever alternative is listed first; with
+  `bus` first it was accepted.
 - `lint` and the refusals of a run in blocks name columns, tables and packages in the same order in every run.
 - `as:` with more than one column, or none, is an error; only the first column was made. In project.yaml's `steps:` a change of the
   column takes the old one out with null: `as: {old: null, new: label}`.
@@ -73,6 +89,8 @@ except where a fix below says otherwise. The first run after the update compiles
 - Derived columns that follow links: 0.1 s in place of 0.8 s for 1.4 million tours with five link paths.
 - Finding the rows of ids, coding text columns, storing a column of a large table, trip matrices, shadow price rounds, vehicle
   allocation, the transit assignment's graph, and `explain` on a model with many alternatives.
+- Derived columns that no step will read again are let go when a step ends: the MTC starter ends with 0.9 KB held per household in place
+  of 3.4 KB.
 - With `skip_failed_households:`, steps after the first skipped household no longer walk every table again.
 - `choicegraph import activitysim` takes about a quarter to a third less time.
 
@@ -87,6 +105,9 @@ except where a fix below says otherwise. The first run after the update compiles
   `Declarations`, `OdMatrices`, `ShadowTargets`, `positions` and `softmax`; `expr` and `same_targets` are gone.
 - `load_spec` is in `choicegraph.spec_files`, the parts of an expression in `choicegraph.spec_tree`, and what moves OMX files in
   `choicegraph.omx`. Modules that only choicegraph uses moved into `kernels/`, `machine/` and the folders of `core/`.
+- `run_dir=` of `choicegraph.open`, and `into=` of `choicegraph.resume`, is the run's own folder, as `--out` is of the command's: a run that
+  is there is set aside as NAME.before until the new one is saved, a folder with other files is refused, and so is saving the run to a
+  folder that holds it. An earlier run's files stayed among the new ones.
 - `finish()` and `run_until()` refuse a checkpoint opened with `choicegraph.load`; `choicegraph.resume` checks it against the project and
   runs on.
 - `Snapshot.path_values` takes all the link paths at once and returns `{path: values}`.

@@ -694,7 +694,7 @@ class LogQuery:
             df.group_by("model", "label")
             .agg(pl.col("weight").sum())
             .with_columns((pl.col("weight") / pl.col("weight").sum().over("model")).alias("share"))
-            .sort("model", "weight", descending=[False, True])
+            .sort("model", "weight", "label", descending=[False, True, False])
         )
 
     def explain(self, top: int = 2, reasons: pl.DataFrame | None = None) -> Explanation:

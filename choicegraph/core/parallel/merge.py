@@ -82,8 +82,6 @@ def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozen
 # --------------------------------------------------------------------------- small files
 def _shadow(first: Layout, where: Layout) -> None:
     if first.shadow.exists():
-        if where.shadow.exists():
-            shutil.rmtree(where.shadow)
         shutil.copytree(first.shadow, where.shadow)
 
 

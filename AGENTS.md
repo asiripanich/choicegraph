@@ -229,13 +229,18 @@ These were decided by the project owner. Don't change them without being asked.
   `core/packages/entity_files.py`; `core/packages/decl.py` holds the declarations only and knows no step class.
 - `core/world/store.py` is the state of a run and its writes, `core/world/snapshot.py` how a table is read: derived columns, sums over related
   rows, link paths (ask `Snapshot.path_values` for all the paths you need at once). What a derived column is worked out from is
-  `depends.stored`; nothing else follows formulas for it. A `Snapshot` holds the tables, links and skims it was made with: ask for a new one
-  after a write, and read nothing from `world._rows` inside `snapshot.py`.
+  `depends.stored`; nothing else follows formulas for it. A `Snapshot` goes on giving the tables, links and skims it was made with: ask for a
+  new one after a write, and read nothing of the world as it is now inside `snapshot.py`. The world drops its snapshot when a step starts and
+  ends, so keep nothing on one that a later step needs. A handle from `step.prepare` keeps its rows and reads the skims as they are at each run.
 - A file format has one owner, which also puts the files of blocks together: the choice log's is `core/world/log.py`, the state's
   `core/saved/state.py`. `core/parallel/merge.py` calls both and knows neither.
 - Whatever a step leaves outside the tables goes in a checkpoint too: a resumed run ends with the files of one that never stopped
   (`tests/test_resume.py` compares every file). A checkpoint, and a part of a run in blocks, always keeps its tables and choices;
   `save: {state: ...}` is about a finished run.
+- A run has its folder (`run_dir`) to itself from when it starts: `runs.prepare` (`core/saved/runs.py`) sets aside what an earlier run left
+  there, and nothing else removes it. The code that writes a run only writes.
+- A command is in one place in `cli.py`: `add_NAME` declares its flags right above `cmd_NAME`, which does the work and returns the exit code;
+  `build_parser` only lists them, in the order of the help.
 - `core/launch.py` starts one run; several at once (`--seeds`, `--scenario a,b`) are in `core/side_by_side.py`.
 - The lines of `lint --verbose` are worked out when first read: add them with `graph.make_details.append(...)`.
 - A message never follows the order of a set, which differs from one process to the next: sort the names, or keep the file's order with
