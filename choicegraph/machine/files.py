@@ -8,6 +8,7 @@ cannot close, so what a run only wants out of the way goes with `delete`, which 
 
 from __future__ import annotations
 
+import atexit
 import gc
 import os
 import shutil
@@ -34,6 +35,7 @@ class Mapped(Protocol):
 
 
 _MAPPED: weakref.WeakSet[Mapped] = weakref.WeakSet()
+_AFTER: list[Callable[[], None]] = []  # what `once_gone` does as a garbage collection ends
 _WAITS = (0.0, 0.1, 0.2, 0.4, 0.8)  # seconds: a virus scanner, or a program that only reads the file, soon lets go
 
 
@@ -68,6 +70,29 @@ def in_use(folder: Path) -> bool:
     """Whether to delete the folder takes from this process what it still reads there. Elsewhere than on Windows a mapped
     file can be read after it is deleted."""
     return sys.platform == "win32" and bool(_mapped(folder))
+
+
+def once_gone(owner: object, folder: Path, act: Callable[[], None]) -> weakref.finalize:
+    """`act()`, which deletes files in `folder`, when `owner`, which may map some of them, is gone or Python ends."""
+    return weakref.finalize(owner, _going, folder, act)
+
+
+def _going(folder: Path, act: Callable[[], None]) -> None:
+    """The owner is about to go. Mostly a garbage collection takes it, with what it maps, which `insist` then no longer
+    finds and which is closed only as the collection ends: on Windows `act` waits for that. As Python ends, `weakref` turns
+    the collections off and the owner is still whole."""
+    if sys.platform != "win32" or _mapped(folder) or not gc.isenabled():
+        act()
+        return
+    _AFTER.append(act)
+    if _collected not in gc.callbacks:
+        gc.callbacks.append(_collected)
+        atexit.register(_collected, "stop", {})
+
+
+def _collected(phase: str, info: dict) -> None:
+    while phase == "stop" and _AFTER:
+        _AFTER.pop()()
 
 
 def delete(path: Path) -> None:

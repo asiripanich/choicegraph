@@ -34,6 +34,7 @@ import time
 import weakref
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -46,7 +47,7 @@ from ..engine import SAMPLE_KEY, CompiledModel
 from ..errors import DataError, SpecError
 from ..kernels.report import collecting
 from ..machine import limits
-from ..machine.files import discard
+from ..machine.files import discard, once_gone
 from ..machine.memory import memory
 from ..narrow import WEIGHT, weighted
 from ..no_alternative import NoAlternative
@@ -465,7 +466,7 @@ class Project:
     def _write_to_scratch(self, folder: Path) -> None:
         """What the steps write goes to `folder`, a temporary one that goes with the project; `save` takes it along."""
         self.run_dir, self._temporary = folder, True
-        self._clean_up = weakref.finalize(self, discard, folder)
+        self._clean_up = once_gone(self, folder, partial(discard, folder))
 
     def _not_a_saved_run(self, or_resumed: bool = False) -> None:
         """Refuse to run what choicegraph.load gave: a resume alone checks that a checkpoint still fits the project.

@@ -31,9 +31,9 @@ from __future__ import annotations
 import contextlib
 import shutil
 import warnings
-import weakref
 from collections.abc import Callable, Iterable
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -41,7 +41,7 @@ import numpy as np
 import polars as pl
 
 from ...errors import DataError, SpecError
-from ...machine.files import delete, in_use
+from ...machine.files import delete, in_use, once_gone
 from ...narrow import narrow_frame
 from ...timetable import Timetable
 from ..choices.rounds import Chain
@@ -308,7 +308,7 @@ def drop(folder: Path, by: Project | None = None) -> None:
     keep = [here.shadow, here.checkpoints]
     if by is not None and in_use(here.skims):
         keep.append(here.skims)
-        weakref.finalize(by, _drop_ours, runs.claim(folder), folder)
+        once_gone(by, here.skims, partial(_drop_ours, runs.claim(folder), folder))
     for path in list(here.state.iterdir()) if here.state.is_dir() else ():
         if path not in keep:
             delete(path)

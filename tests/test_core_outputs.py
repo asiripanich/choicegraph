@@ -3,7 +3,6 @@ the run (`write_tables`): chunked, in ActivitySim's names, and joined from the b
 
 import gc
 from pathlib import Path
-from types import SimpleNamespace
 
 import polars as pl
 import pytest
@@ -21,7 +20,6 @@ from choicegraph.core.saved import runs
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.core.steps.outputs import parse_tables
-from choicegraph.machine import files
 from citydata import copy_loop
 
 STEP = """  - stage: outputs
@@ -263,9 +261,8 @@ def test_a_project_that_keeps_its_results_only_runs_and_saves_again(tmp_path):
         assert read(tmp_path / name, "tours").height > 0 and not (tmp_path / name / "state").exists()
 
 
-def test_windows_keeps_the_road_times_that_a_project_still_reads(tmp_path, monkeypatch):
+def test_windows_keeps_the_road_times_that_a_project_still_reads(tmp_path, as_windows):
     """Elsewhere a map outlives its file. There the file goes with the project, unless its folder is another run's by then."""
-    monkeypatch.setattr(files, "sys", SimpleNamespace(platform="win32"))
     proj, out, lean = loop_project(tmp_path), tmp_path / "out", {"save.state": False}
     cg = run(proj, out, **lean)
     assert [p.name for p in (out / "state").iterdir()] == ["skims"]  # the rest went
@@ -280,6 +277,17 @@ def test_windows_keeps_the_road_times_that_a_project_still_reads(tmp_path, monke
     assert choicegraph.load(out).model("tour_mode").probabilities().height > 0
     args = ["run", str(proj), "--option", "households=100", "-q", "--no-compile", "--option", "save.state=false"]
     assert cli([*args, "--name", "one"]) == 0 and not (proj / "runs" / "one" / "state").exists()  # nobody reads on
+
+
+def test_the_temporary_folder_of_a_project_goes_with_it_on_windows(tmp_path, as_windows):
+    """With the road times in it, which the project has open to the last."""
+    cg = choicegraph.open(loop_project(tmp_path), options={"households": 100})
+    cg.simulate()
+    folder = cg.run_dir
+    assert cg.model("tour_mode").probabilities().height > 0 and list(folder.rglob("skims.bin"))
+    del cg
+    gc.collect()
+    assert not folder.exists()
 
 
 def test_the_command_line_says_how_many_tables_it_saved(tmp_path, capsys):
