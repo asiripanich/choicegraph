@@ -15,6 +15,21 @@ can change between releases, and no compatibility shims are kept.
   in the order listed, a destination with the logsum of the tour mode values fitted before it. Destinations are fitted over
   every zone, in memory that does not grow with the survey, or to a sample of zones for each chooser (`sample: 200`),
   corrected for the draws, for regions with tens of thousands of zones.
+- `choicegraph schema` writes schemas for `estimation.yaml` and `<spec>.parameters.yaml` too.
+
+### Changed
+
+- Errors for links, zones and periods with no match name the first of them, and `lint` says where it looked for a skim file
+  when neither it nor its store is there.
+
+### Fixed
+
+- Where two models read one coefficients CSV, a scenario's changed rows could be overridden without a word by the project's
+  rows under the other model, and a child's by its parent's. The nearest now wins.
+- Changed rows inherited from a parent also count when the child does not list their model, which was an error.
+- A changed row for several keys (`a|b`) no longer crashes, and one with a lone `*` is no longer refused.
+- A run with `skip_failed_households:` no longer crashes when the sample model leaves a chooser no zone, and a blank value in a
+  sample model with two zone levels is named.
 
 ## 0.1.0 (2026-12-25)
 

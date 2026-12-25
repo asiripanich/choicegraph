@@ -632,17 +632,19 @@ that reads each first. Without `--out` the text goes to the terminal.
 
 ```console
 $ choicegraph schema examples/mtc_small --vscode
-wrote 7 schemas to examples/mtc_small/.choicegraph/schemas
+wrote 9 schemas to examples/mtc_small/.choicegraph/schemas
 set yaml.schemas in examples/mtc_small/.vscode/settings.json
 ```
 
 Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or
 `--out FOLDER`): `project.yaml`, `package.yaml`, `entities.yaml`,
-`summaries.yaml`, `constants.yaml`, model specs, and an extension's `models.yaml`. With `--vscode` it also adds the files to VS Code's
+`summaries.yaml`, `constants.yaml`, model specs, an extension's `models.yaml`, and for [estimation](estimation.md)
+`estimation.yaml` and `<spec>.parameters.yaml`. With `--vscode` it also adds the files to VS Code's
 `yaml.schemas` setting (for the YAML extension), keeping the settings already there;
 without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
 shapes as you type, completes key names, and shows each key's description on hover.
-Model specs are matched as any YAML under a `models/` folder.
+Model specs are matched as any YAML under a `models/` folder, but for the few files there that are no spec, such as
+`<spec>.parameters.yaml`.
 
 The schemas come from `choicegraph/schema.py`, which `lint` checks with too, so run
 the command again after upgrading choicegraph. A schema checks the shape of a file:

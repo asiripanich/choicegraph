@@ -58,7 +58,7 @@ region with the road assignment loop.
 
 - **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
   to a survey, with their nest scales and size terms, and destinations over every zone or a sample. Models in
-  rounds are not fitted yet.
+  rounds are not fitted yet, and no real survey has been fitted.
 
 ## Not yet
 

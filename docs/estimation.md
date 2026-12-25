@@ -28,7 +28,8 @@ inputs:
   trips: {file: trips, links: {tour: tour_id, person: person_id}}
 ```
 
-Its package.yaml lists only the steps that make a column the survey lacks. The models themselves need not be there:
+When its files hold every column the models read, that is all. When they lack one, `lint` names the step that makes it.
+List that step in a package.yaml of the survey's own; the models need not be there:
 
 ```yaml
 # survey/packages/activitysim/package.yaml
@@ -36,6 +37,9 @@ package: activitysim
 steps:
   accessibility: [accessibility_peak, accessibility_offpeak]
 ```
+
+The survey does not take your project's `sample:`, nor the stages and loops of its `run:`, and it needs no input that the
+models do not read, such as a road network. Keep changed coefficients in your project, not in the survey's.
 
 **2. Name the models**, in your project:
 
@@ -49,8 +53,22 @@ models:
     weight: trips.expansion_factor      # leave out to count every chooser once
 ```
 
+A yes or no may be observed in any True/False column. For alternatives that are the rows of a grid
+(`alternatives_from: {grid: ...}`) the column holds the row's number, from 0. Two models of one name, in two packages, go in
+two estimations.
+
 **3. Say which coefficients to fit.** A project made by `choicegraph import activitysim` has this already: a
-`<spec>.parameters.yaml` beside each spec, with ActivitySim's own coefficients. Otherwise add it to estimation.yaml:
+`<spec>.parameters.yaml` beside each spec, with ActivitySim's own coefficients. Where ActivitySim's spec has the numbers
+themselves (most of ARC's), that file holds them all, so name the ones to fit yourself. Otherwise add it to estimation.yaml. The
+shortest way fits every coefficient the survey can tell, each by itself, and holds the rest:
+
+```yaml
+parameters:
+  - rows: {trip_mode_choice: "*"}
+    group: each
+```
+
+Or name them. A coefficient belongs to one entry:
 
 ```yaml
 parameters:
@@ -64,6 +82,23 @@ fixed:
   trip_mode_choice: ["asc[*/walk]"]             # cells that keep their values
 ```
 
+| In `rows:` and `fixed:` | Picks |
+| --- | --- |
+| `asc` | every cell of that name |
+| `asc[*/bus]` | `*` is any text |
+| `asc[low/bus\|rail]` | either |
+| `asc[[*]/bus]` | only the CSV's own `*` row |
+| `{re: "^asc"}` | what the regular expression finds |
+
+| `group:` | Fits |
+| --- | --- |
+| nothing, or `one` | **one number for all the cells of the entry**. Cells that differ now become equal, and `lint` says so |
+| `each` | a number for every cell |
+| `name`, `index`, `alt` or a list of them | a number for each value of these |
+
+A row of the CSV for several keys (`work|school`) is one cell. `choicegraph schema my_project --vscode` makes VS Code check
+these files as you type.
+
 **4. Check it, then fit:**
 
 ```console
@@ -73,6 +108,9 @@ modes: 2 models on the tables of /work/survey
   runs first: accessibility_peak, accessibility_offpeak
   tour_mode_choice  observed: tours.tour_mode
   trip_mode_choice  observed: trips.reported_mode, weighted by trips.expansion_factor
+  fits 279 coefficients of tour_mode_choice
+  fits 264 coefficients of trip_mode_choice
+tour_mode_choice: writing the bundle
 tour_mode_choice: 35,609 of 35,788 choosers written
   left out 179: the observed alternative is not available to them: DRIVE_HVY 54, WALK_HVY 22, WALK_LRF 20, ...
 ...
@@ -87,33 +125,40 @@ trip_mode_choice: 95 of 264 coefficients fitted to 43,580 choosers
   held 69: changes no one's choice
 ```
 
-`lint --estimation` loads no data. `estimate` checks each observed choice.
+`lint --estimation` loads no data. `estimate` checks each observed choice. A long fit says how far it is.
 
 A list of several models is fitted [one after the other](#several-models-in-order).
 
-**5. Read `runs/modes/estimation/report.md`, and try the new values.** They are a scenario, so your project has not changed:
+**5. Read `runs/modes/estimation/report.md`, and try the new values.** They are a scenario, so your project has not changed.
+The report sets the share of each mode as observed beside the shares by the present and the fitted values; look there
+first when a constant is fixed, held or shared:
 
 ```console
 $ choicegraph run my_project --scenario modes_estimated
 $ choicegraph estimate modes my_project --accept
 ```
 
-`--accept` makes them the project's own: it writes the changed rows to `coefficients/<model>.csv` and names that file in
-project.yaml. It does not fit again. It refuses, and writes nothing, when the last fit did not settle or when one of the
-coefficients has changed since.
+`--accept` makes them the project's own. A row your project already changes gets its new value where it stands, and the
+rest go to a CSV under `coefficients/` that project.yaml then names. It does not fit again. It refuses, and writes nothing,
+when the last fit did not settle, or when a fitted model has changed since: a coefficient, a constant, its spec or a
+logsum it reads.
 
 ## What is fitted
 
 - **Plain and nested logit**, with each coefficient that multiplies something in the utilities. Two may multiply each other,
-  as in cost times the value of time.
+  as in cost times the value of time. The cost may start at 0 or with the wrong sign. When it has `keep_sign: true` and
+  the choices want it on the other side of 0, the fit does not settle and the report says why.
 - **Models that share a coefficients file are fitted together**, as ActivitySim's tour mode and at-work subtour mode
   are. So are models that one entry of `parameters:` names together.
 - **An entry for a model in estimation.yaml replaces its `.parameters.yaml` whole.** `fixed:` always counts. The report says
   which file was used.
+- **One number for cells that differ now** can fit worse than the values they have. The report warns when it does.
 - **The scales of nests**, each between 0 and that of the nest around its own ([more](#nest-scales)).
 - **The weights in the size of a zone** ([more](#the-size-of-a-zone)).
 - `move:` and `bounds:` limit a number: `move: [-0.5, 0.5]` from where it is now, `bounds: [0, 1]` in all. Without them it
   goes where the choices take it.
+- A coefficient cannot be called `fixed`, `chosen`, `alternative` or `sample_correction`, nor a weight of a size `base`: the
+  bundle has columns of those names. `lint` says so.
 
 ### Several models, in order
 
@@ -128,6 +173,7 @@ models:
 ```
 
 - In the wrong order, `lint` and `estimate` stop and print the right one.
+- You can also accept the modes first and fit the destination in an estimation of its own. Its logsum has the accepted values.
 - When a fit does not settle, the models that read its logsum are not fitted. The others are. No value is kept.
 - The standard errors take the logsum as known: its own error is not in them. The report says so.
 - A step that runs before the models, such as disaggregate accessibility, has the project's old values. Lint and the
@@ -177,7 +223,8 @@ All of them gave back the values the choices were simulated with, within about t
 own memory. In San Diego most of the time is the tour mode logsum, which is computed for the sampled zones only.
 
 - **The number is yours to pick**, and need not be the `size:` a run draws. More draws give smaller standard errors, up to
-  those of every zone; the standard errors in the report count what the sample leaves out.
+  those of every zone; the standard errors in the report count what the sample leaves out. A number at or above the number of
+  zones takes every zone.
 - **Draws are with replacement**, whatever `method:` the spec has. The likely zones are drawn several times, so 200 draws
   give fewer than 200 zones.
 - **Log-likelihoods are of the choice among the sampled zones.** Compare them only between fits of the same sample. The same
@@ -188,7 +235,8 @@ own memory. In San Diego most of the time is the tour mode logsum, which is comp
 - A chooser whose zone the sample model gives no chance is left out, and counted.
 - The spec needs a `sample:` model to draw from.
 
-**Shadow prices are left out**: a school or work location model is fitted as if each zone had room for all who want it.
+**Shadow prices are left out**: a school or work location model is fitted as if each zone had room for all who want it, and
+a choice among dwellings as if each were free.
 
 ### Nest scales
 
@@ -204,10 +252,12 @@ In `log(1 + p.size_jobs * dest.jobs + p.size_homes * dest.homes)`, `size_jobs` a
 
 - **Only their ratio says much, so one weight is held as the unit**: the one that makes up most of the size of the zones
   people chose. The report names it. Hold another in `fixed:` to make it the unit, or fit every weight with
-  `hold_size_unit: false`.
+  `hold_size_unit: false`. Segments whose sizes share a weight have one unit in all.
 - **A weight of 0 stays 0.** To see whether a column belongs in the size, start its weight above 0. One that falls to a
   thousandth of its start is reported as going to zero.
 - A weight has a standard error and no t, as it cannot be below 0.
+- The term is `log(...)` or `log1p(...)`, with or without a coefficient before it. A number before it (`0.5 * log(...)`)
+  leaves the weights held.
 - The size must be the same for everyone, or everyone of a segment (`p.size_jobs[income_group]`): it reads only
   `dest.` columns. The weights of another keep their values.
 
@@ -225,6 +275,8 @@ entities:
   tours: {key: tour_id, derived: {household_weight: person.household.survey_weight}}
 ```
 
+An empty weight leaves the row out. Text that is no number stops the estimation, which names it.
+
 Weights count as shares: doubling them all changes nothing. The report says how many choosers of equal weight would say as
 much. The log-likelihoods are weighted sums, so do not test one model against another with their difference.
 
@@ -240,6 +292,9 @@ A coefficient the survey cannot tell keeps its value. The report names each one 
 | inside a term | a power, such as a Box-Cox one |
 | the unit of its size, or 0 in its size | [the size of a zone](#the-size-of-a-zone) |
 
+What is held is judged where the fit starts, and again where it settles. If the choices tell a number by then, such as a
+value of time when the cost started at 0, the fit goes on with it.
+
 **Standard errors** are robust and take the choices of a household together, because one household's choices
 are not independent. They take what is held as known.
 
@@ -252,13 +307,24 @@ A chooser is left out, and counted, when the model could not have made its choic
 | no observed choice | the question was not answered |
 | no weight, or one that is not above 0 | |
 | the observed choice is not an alternative of the model | another code or spelling: recode the survey's column |
-| a utility is blank | a value the model reads is missing |
-| no alternative is available to them | |
+| a utility is blank | a value the model reads is missing: in a term, in `availability:`, a link (a tour with no person), or the zone or period a skim is read by. The line names the column |
+| no alternative is available to them | with a sample, also when the sample model leaves them no zone |
 | the observed alternative is not available to them | the survey and the model disagree: a transit trip where the skims have no transit |
-| the observed alternative is switched off | the same, where the spec uses a -999 term |
+| the observed alternative is switched off | the same, where the spec uses a -999 term. Or a coefficient is in the wrong unit now, such as dollars an hour for dollars a minute |
 | the sample model gives the observed alternative no chance | the same, with [a sample of zones](#a-sample-of-zones) |
 
 `left_out.parquet` in each bundle names them. Many of one kind point at the spec, the skims or the coding.
+
+A formula can hide a missing value: `where(start <= 5, 'EA', ..., 'EV')` makes a tour with no start hour an evening tour.
+Have the survey check for it, and the estimation stops with the tours' ids:
+
+```yaml
+# survey/packages/activitysim/entities.yaml
+entities:
+  tours: {key: tour_id, checks: [{that: isnull(start) == 0, says: a tour has a start hour}]}
+```
+
+A blank value in a term of the model whose logsum is read (tour mode, for a destination) still stops the estimation.
 
 ## The files
 
@@ -267,12 +333,12 @@ A chooser is left out, and counted, when the model could not have made its choic
 | File | A row per | Holds |
 | --- | --- | --- |
 | `report.md` | | the fit, to read |
-| `estimates.csv` | number | the value before and after, its standard error, or why it is held |
+| `estimates.csv` | number | the value before and after, its standard error, or why it is held. For one number of several cells, `before` is their mean; `before_lowest` and `before_highest` say how far they differ |
 | `cells.csv` | cell of a coefficients file | the value before and after |
-| `fit.json` | | log-likelihoods, steps, and whether each fit settled |
+| `fit.json` | | log-likelihoods, steps, whether each fit settled, and what the models were, for `--accept` |
 
 and `runs/modes/estimation/<model>/` the bundle it was fitted to. `--bundle-only` writes the bundles and stops, for a fit of
-your own:
+your own. It replaces the last fit's report, so `--accept` then needs a new fit:
 
 | File | A row per | Holds |
 | --- | --- | --- |
