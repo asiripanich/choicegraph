@@ -265,20 +265,27 @@ $ choicegraph run --from runs/ck --out runs/rest
 
 ![A checkpoint, and what a resume checks before it runs on](call-resume.svg)
 
-- **The checkpoint is not touched.** The resume copies the choice log to `into/log`,
+- **The checkpoint is not touched.** The resume copies the choice log to `into/state/log`,
   writes its own skim versions under `into`, and only reads those the checkpoint holds,
   so one checkpoint can be resumed again and again, for example with
   another coefficient file for the steps still to run. Without `into` the rest goes to a
   temporary folder.
+- **Only `resume` runs on.** `choicegraph.load` reads a checkpoint without the checks below, so what it
+  gives can be looked at and called, not run.
 - **What the saved steps read must be as it was.** A checkpoint records a hash of each
   file a step it holds the result of read: the spec, the coefficient CSV of the model and
   of every model it reads (`logsums:`, `sample:`), and the Python modules it names
-  (`prepare: python`, `then:`, a python step). A resume refuses when one changed or is
+  (`prepare: python`, `then:`, a python step). It records the step's settings and the constants its
+  models read as well. A resume refuses when one changed or is
   gone, and names the file and the step. Files only steps still to run read may change:
   that is what a checkpoint is for. A run order or step list that changed before the
-  checkpoint is refused too.
-- **Not covered:** `entities.yaml` and `constants`, and the input data. Changed skims
-  are a warning (the skim versions that are gone or differ), not a refusal.
+  checkpoint is refused too, and so is a setting of the whole run in `project.yaml`, such as `seed:`,
+  `method:`, `options:`, `inputs:` or `skims:`, unless the command gave it.
+- **Not covered:** `entities.yaml`, and what is in the input data and the skim store. A skim version that the
+  run wrote and that is gone or differs is a warning, not a refusal.
+- **What the run keeps** is up to `project.yaml` as it is now ([`save:`](../concepts/packages.md#what-a-run-keeps)),
+  where the command did not say. A checkpoint itself always has its tables and choices, also with
+  `save: {state: false}`.
 - **A checkpoint inside a loop cannot be resumed**, because the loop's earlier iterations
   are not in the tables. Save the checkpoint before the loop instead: the loop then runs
   from its start.
@@ -321,5 +328,5 @@ save: {checkpoints: all}                     # or none, or [tour_mode, accessibi
   earlier run left in `folder` go when the first new one is written, so a folder never mixes two runs.
 - `--resume-after STEP` picks the checkpoint made after that step; without it, `run --from RUN` starts at the latest checkpoint before the first step `choicegraph status` calls stale (and does nothing if none is). A resume is checked as any other (see above).
 - No checkpoint is made inside a loop, or after the run's last step, which is the finished run.
-- Checkpoints need the world and the choice log, so not `save: {state: false}`, and
+- Checkpoints as the run goes do not go with `save: {state: false}`, and need
   the run's folder to put them in (not `--no-save`). `--until` saves one checkpoint and cannot go with `--checkpoint`.

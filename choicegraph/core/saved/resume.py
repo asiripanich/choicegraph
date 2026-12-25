@@ -15,8 +15,8 @@ one names (its logsums, its sample, the models of its members) and the files the
 probabilities or of alternatives), and the Python modules it names (prepare: python, then:). For a python step: its
 module. For every step: the files its settings name, and a hash of the settings, which project.yaml's steps: may change.
 Recorded apart: in state.project the settings of the whole run (seed, method, options, inputs:, skims:), and in
-state.declared each package's entities.yaml. Not recorded: the input data; changed skims are warned about when the
-state is read (core.saved.state).
+state.declared each package's entities.yaml. Not recorded: what is in the input data. The skim versions a run wrote that
+are gone or differ are warned about when the state is read (core.saved.state).
 
 Constants (constants.yaml, c.name) are recorded by value, not by file: for each step the constants its models read
 (a hash of each), and apart the constants the tables' formulas read (entities.yaml derived columns and checks),

@@ -271,7 +271,7 @@ A run's folder has two parts. `outputs/` is what you open in other tools and is 
 
 By default a run also keeps the world and the choice log, which `choicegraph explain`
 reads and which take most of the disk. `state: false` leaves them out, and that run
-can't be explained or loaded again. To decide for one run, use
+can't be explained or loaded again (a checkpoint that `--until` saves has them all the same). To decide for one run, use
 `--option save.state=false`. A study can then keep its base run whole and only the
 tables of its scenarios. Everything in `outputs/` is always kept.
 

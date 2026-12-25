@@ -1009,7 +1009,7 @@ class Project:
         runs the rest of it, and the result equals a run that never stopped.
 
         The checkpoint stays as it was, so it can be resumed again: the choice log is copied to
-        into/log and the run writes there, with its skim versions (into: a new temporary folder when
+        into/state/log and the run writes there, with its skim versions (into: a new temporary folder when
         left out).
         A change to a file that a step the checkpoint holds read (a spec, a coefficient file, a
         Python module) is refused, naming the file and the step; core.saved.resume says what is covered."""
