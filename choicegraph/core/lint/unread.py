@@ -14,6 +14,7 @@ from ...spec import ChoiceModel
 from ...spec_files import load_logsum_spec, load_sample_spec
 from ..choices.entity_choice import EntityChoice
 from ..choices.models import ExtensionModel
+from ..steps.step_checks import BAD_SPEC
 from ..world.catalog import store_folders
 from ..world.inputs import InputDecl, table_file
 
@@ -50,7 +51,7 @@ def _reads(model, seen: set[int]) -> Iterator[tuple[Path, set[str]]]:
         try:
             subs = [load_logsum_spec(model, name) for name in model.logsums]
             subs += [load_sample_spec(model)] if model.sample else []
-        except (SpecError, OSError, KeyError, TypeError, ValueError):
+        except BAD_SPEC:
             return  # reported where the model is checked
     for sub in subs:
         yield from _reads(sub, seen)
@@ -70,7 +71,7 @@ def unread_rows(models: Iterable, root: Path) -> list[str]:
     for path, names in read.items():
         try:
             rows = load_coefficients(path)["name"].unique(maintain_order=True).to_list()
-        except (SpecError, OSError, KeyError, TypeError, ValueError, pl.exceptions.PolarsError):
+        except (*BAD_SPEC, pl.exceptions.PolarsError):
             continue  # reported where the model is compiled
         unread = [r for r in rows if r not in names]
         if unread:
