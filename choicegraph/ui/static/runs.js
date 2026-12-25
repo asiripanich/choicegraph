@@ -160,8 +160,9 @@ function signed(x) {
 
 export function Table({ t, changes }) {
   // changes: columns ending in _change are signed and coloured
+  const numbers = t.columns.map((_, i) => t.rows.some((r) => typeof r[i] === "number"));
   return html`<div class="table-wrap"><table class="data">
-    <thead><tr>${t.columns.map((c) => html`<th class=${c.endsWith("_change") ? "r chg" : ""}>${c.replace(/_/g, " ")}</th>`)}</tr></thead>
+    <thead><tr>${t.columns.map((c, i) => html`<th class=${c.endsWith("_change") ? "r chg" : numbers[i] ? "r" : ""}>${c.replace(/_/g, " ")}</th>`)}</tr></thead>
     <tbody>${t.rows.map((r) => html`<tr>${r.map((v, i) => {
       const chg = changes && t.columns[i].endsWith("_change") || t.columns[i] === "change";
       const cls = typeof v === "number" ? `r mono${chg && v > 0 ? " up" : chg && v < 0 ? " down" : ""}` : "";

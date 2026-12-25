@@ -166,16 +166,47 @@ right are the project's saved runs, as `choicegraph list` lists them.
 
 ## Results
 
-![a scenario beside its base run: what moved most, time and memory, and each summary side by side](ui-results.png)
+![a saved run: how long it took, what an edit since would recompute, and its summaries](ui-results.png)
 
 The **Results** tab opens a saved run: its summaries as tables, its time per step, and which steps an edit made
-since would recompute (what [`choicegraph status`](cli.md) says), each a link to the step. Pick a second run
-**Beside** it to see the two the way `choicegraph compare SCENARIO --base BASE` does: what moved most first, the
-time and memory of each run, trips, roads and transit when the runs have them, and every summary side by side. A run of several seeds (`--seeds`)
-is listed with a run for each seed; to compare the seeds as a whole, use `choicegraph compare`.
-Runs of different household samples or seeds are not compared until you press **Compare them anyway**, and whatever
-else the two were told differently is listed above the tables. Nothing is written unless you press **Save these
-tables**, which writes `runs/SCENARIO/compare/` as the command does.
+since would recompute (what [`choicegraph status`](cli.md) says), each a link to the step. A run of several seeds
+(`--seeds`) is listed with a run for each seed. Pick a second run under **Beside it** and press **Compare** to see the two on
+the next tab.
+
+## Compare
+
+![a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures](ui-compare.png)
+
+The **Compare** tab puts saved runs beside a base, for everyone or for one part of the population. Each run that you
+tick on the left gets a colour, which it keeps on every chart. From the fifth run on, the colours come again with
+squares in place of dots.
+
+**Who and what to count** has a box for each level: households, people, tours and trips. A filter keeps the rows
+you ask for on its own level and what belongs to them on the levels after it, never what they belong to: a filter on
+trips leaves the households whole. **+ Filter** lists the columns of that table: from the inputs, of the areas (the
+columns of a zone, such as the county a household lives in), and those that a model made, where each run uses its own. Tick
+values, give a from and a to, or write the expression yourself, as in the `where:` of a summary.
+
+**Save as segment** gives the filters a name. It shows the lines it adds to `segments.yaml`, and writes them when you press
+**Save segment**. A named segment also works on the command line: the line under the title prints the same numbers
+with `choicegraph compare`, and **Save these tables** writes the tables that the command writes. A study (`choicegraph study`)
+can show everyone, and the segments that were saved before its runs.
+
+Below stand the headline figures and a panel for each decision, in run order, and for each summary of the project:
+
+![tour_mode_choice by its nests: a dot for each run on a line at zero, with the range over seeds or over the runs of a study](ui-compare-panels.png)
+
+- **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. With several
+  seeds, or in a study, a line shows the range. A filled dot is a change whose range leaves out zero. A hollow dot could be
+  chance, and so is every dot of a single run. With a 95% range, about 1 change in 20 looks clear by chance.
+- **Values** draws the base and each run as bars, and **Table** gives the numbers.
+- **Open**, or a click in the list of decisions, shows one decision at full width with all its options and numbers.
+- A model with nests shows the nests first. A long list shows the rows that changed most.
+- Changes of fewer than 500 rows are faded, and a panel says so when a filter does not narrow it.
+
+A run of other households or another seed than the base is not shown until you press **Compare anyway**, and then a warning stays.
+What no filter reaches (roads, transit, the trips in the matrices, time and memory) is at the foot of the page, for
+everyone. The page's address holds all you picked, so a reload, a bookmark and the back button show the same.
 
 ## The files stay the truth
 
