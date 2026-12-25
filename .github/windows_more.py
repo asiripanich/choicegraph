@@ -137,6 +137,7 @@ for on in ("1", "0"):
         if made.returncode:
             print(made.stderr.decode(errors="replace")[-600:])
             continue
+        cg("run", ".", cwd=root / "trial", show=2)
         if cg("run", root / "trial", "--workers", "2", show=5 if on == "1" else 30) == 0:
             longest = max((len(str(p)) for p in root.rglob("*")), default=0)
             print("longest path of the project and the run:", longest)
