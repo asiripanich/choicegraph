@@ -10,6 +10,7 @@ that names no key there gets the file alone.
 
 from __future__ import annotations
 
+import functools
 import os
 import re
 from collections.abc import Iterator
@@ -26,8 +27,10 @@ _TOKEN = re.compile(r"\[(\d+)\]|([^.\[\]]+)")
 _held: ContextVar[list[tuple[SpecError, bool]] | None] = ContextVar("choicegraph_held_errors", default=None)
 
 
+@functools.lru_cache(maxsize=512)
 def key_lines(text: str) -> dict[tuple, int]:
-    """The 1-based line of every key and list item in a YAML document, by its path."""
+    """The 1-based line of every key and list item in a YAML document, by its path. Worked out once for a text, as a
+    run reads its packages several times: everyone who asks gets the same mapping, to read and never change."""
     out: dict[tuple, int] = {}
     try:
         root = compose(text)

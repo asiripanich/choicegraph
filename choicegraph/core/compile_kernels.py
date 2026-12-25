@@ -102,7 +102,7 @@ def compiled_models(project: Project) -> Iterator[object]:
     """The compiled model of every model step of the project, in run order."""
     for package in project.packages:
         for step in project.declarations.packages[package].models:
-            yield project._compiled(step)[1]
+            yield project._models.of(step)[1]  # not project._compiled, which hashes the step's files for a run to save
 
 
 def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:

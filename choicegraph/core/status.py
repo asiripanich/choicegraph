@@ -27,6 +27,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from ..errors import SpecError
+from ..machine.memory import no_garbage_collection
 from .saved import resume, runs
 from .packages.depends import node_id
 from .choices.models import Models
@@ -60,6 +61,7 @@ class Status:
         return out
 
 
+@no_garbage_collection()  # it keeps nearly all it makes: the models of the lint and its own
 def status(
     run: str | Path, project: str | Path | None = None, flow: str | None = None, scenario: str | None = None
 ) -> Status:
