@@ -48,6 +48,8 @@ from . import resume, runs
 if TYPE_CHECKING:
     from ..project import Project
 
+Keys = Callable[[str], pl.Series | None]  # a table -> the keys of some of its rows; None: every row
+
 _TIMETABLE_ARRAYS = ("owners", "alt_ids", "starts", "ends", "periods", "windows")
 
 
@@ -79,9 +81,10 @@ class Held:
         made = set() if frame is None else set(frame.columns) - {self._key(entity)}
         return made | set(self._chosen.get(entity, ()))
 
-    def attach(self, entity: str, df: pl.DataFrame) -> None:
+    def attach(self, entity: str, df: pl.DataFrame, keys: Keys, labels: bool = False) -> None:
         """The key and columns of df. The rows that df does not have keep what these columns held, as those of a stored
-        column do, so several steps can each make a part of one."""
+        column do, so several steps can each make a part of one. keys: gives the keys of the rows the table has now.
+        labels: the column holds the labels of models' choices, before and now, some of which may be numbers."""
         key = self._key(entity)
         if key not in df.columns:
             raise DataError(f"attach {entity}: needs the key column {key!r}")
@@ -90,16 +93,24 @@ class Held:
             again = [c for c in have.columns if c in df.columns and c != key]
             if again:
                 others = have.select(key, *again).join(df, on=key, how="anti")
+                if _clash(df, others, labels):  # perhaps only with rows that have left the table since
+                    others = self._rows(entity, others, keys(entity))
+                if clash := _clash(df, others, labels):
+                    raise DataError(f"{entity}.{clash}; give one of them another name")
                 if others.height:
-                    df = _stacked(entity, df, others)
+                    df = _stacked(df, others)
             df = have.drop(again).join(df, on=key, how="full", coalesce=True)
         self._frames[entity] = narrow_frame(df, {key})
 
-    def attach_choice(self, entity: str, column: str, df: pl.DataFrame, model: str, label: str | None) -> None:
+    def attach_choice(
+        self, entity: str, column: str, df: pl.DataFrame, model: str, label: str | None, keys: Keys
+    ) -> None:
         """attach() for the column `as:` makes of a model's choices. label: the option a flag is True for, so that it is
         False, not null, in the rows the model did not choose for."""
-        self._chosen[entity] = {**self._chosen.get(entity, {}), column: (model, label)}
-        self.attach(entity, df)
+        chosen = self._chosen.get(entity, {})
+        labels = label is None and column in chosen and chosen[column][1] is None
+        self._chosen[entity] = {**chosen, column: (model, label)}
+        self.attach(entity, df, keys, labels)
 
     def clear(self, entity: str, keys: pl.Series, columns: Iterable[str]) -> None:
         """Empty these columns, those there are, in the rows with these keys."""
@@ -139,7 +150,7 @@ class Held:
         out.chains = {k: chain.copy() for k, chain in self.chains.items()}
         return out
 
-    def part(self, keys: Callable[[str], pl.Series | None]) -> Held:
+    def part(self, keys: Keys) -> Held:
         """The columns made for some rows of each entity: those whose keys `keys` gives (None: every row)."""
         out = Held(self._declarations)
         out._chosen = dict(self._chosen)
@@ -211,18 +222,30 @@ class Held:
             self.chains[choosers, previous_by, alternatives] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
 
 
-def _stacked(entity: str, df: pl.DataFrame, others: pl.DataFrame) -> pl.DataFrame:
-    """The new rows df of some columns with the rows `others`, which hold the key and columns of df already. Labels are
-    stacked as text, as two models' labels have no type in common. Numbers and true/false make numbers; no other two
-    sorts of values make one column."""
+def _clash(df: pl.DataFrame, others: pl.DataFrame, labels: bool) -> str:
+    """Which column of the new rows df and of the rows `others`, which hold it already, would mix two sorts of values,
+    or ''. Numbers and true/false make numbers, and labels that are whole numbers are text beside other labels."""
+    fit = [{"numbers", "true/false"}, {"numbers", "text"}] if labels else [{"numbers", "true/false"}]
     for c in others.columns[1:]:
         held, new = _sort_of(others.schema[c]), _sort_of(df.schema[c])
-        if others[c].null_count() == others.height:  # no value there, so its type says nothing
+        if held != new and {held, new} not in fit and not _empty(df[c]) and not _empty(others[c]):
+            return f"{c} holds {held} and these rows are {new}"
+    return ""
+
+
+def _empty(column: pl.Series) -> bool:
+    """Whether it holds no value, so that its type says nothing."""
+    return column.null_count() == len(column)
+
+
+def _stacked(df: pl.DataFrame, others: pl.DataFrame) -> pl.DataFrame:
+    """The new rows df of some columns with the rows `others`, which hold the key and columns of df already. Labels are
+    stacked as text, as two models' labels have no type in common."""
+    for c in others.columns[1:]:
+        if _empty(others[c]):
             others = others.with_columns(pl.lit(None, df.schema[c]).alias(c))
-        elif df[c].null_count() == df.height:
+        elif _empty(df[c]):
             df = df.with_columns(pl.lit(None, others.schema[c]).alias(c))
-        elif held != new and {held, new} != {"numbers", "true/false"}:
-            raise DataError(f"{entity}.{c} holds {held} and these rows are {new}; give one of them another name")
     parts = (part.with_columns(pl.selectors.enum().cast(pl.String)) for part in (df, others))
     return pl.concat(parts, how="diagonal_relaxed")
 

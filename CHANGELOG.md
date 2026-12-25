@@ -81,7 +81,8 @@ except where a fix below says otherwise. The first run after the update compiles
 - `cg.model` on a finished run: scheduling models with `inside:` and `carry:` start from the right times, and vehicle type models
   work when vehicles were added after the step ran.
 - `lint` checks codes in the attributes of every alternative, and accepts an `activitysim.allocation` step without `prefix:`.
-- The counts that `activitysim.generation` reads may be derived columns; `lint` accepted them and the step failed.
+- The counts that `activitysim.generation` reads may be derived columns; `lint` accepted them and the step failed. A count that a Python
+  step attaches is named in that step's `writes:` (`mtf_alts.twice`, not only `mtf_alts`), as for any column that a model reads.
 - Text that a Python step puts in the place of a flag made by `as: {column: label}` can be read; every later read of the table failed.
 - A constant can be read in the `supply:` of `shadow_pricing:`. Two different expressions of coefficients in one spec, such as
   `p.a / (p.b * p.c)` and `p.a / p.b * p.c`, no longer share a value.

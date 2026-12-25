@@ -57,4 +57,4 @@ def scale_operating_cost(ctx) -> None:
     # each process of a run in blocks holds the vehicles of its households, perhaps none
     total, n = ctx.team.sum("operating costs of all vehicles", np.array([known.sum(), known.count()], dtype=float))
     if n:
-        ctx.world.update("vehicles", cost.with_columns(pl.col("auto_operating_cost") * (mean / (total / n))))
+        ctx.world.update("vehicles", cost.with_columns(pl.col("auto_operating_cost") * float(mean / (total / n))))

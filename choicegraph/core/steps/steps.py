@@ -484,7 +484,7 @@ class ModelStep(StepDecl):
         if column in e.attrs:  # a declared column is stored, so formulas over it see it
             project.world.update(result.chooser, v)
         else:
-            project._held.attach_choice(result.chooser, column, v, result.model, label)
+            project._held.attach_choice(result.chooser, column, v, result.model, label, project._keys)
 
     def _move(self, ctx: StepContext, result: ChoiceResult) -> None:
         """link: moves each chooser to the entity it chose."""

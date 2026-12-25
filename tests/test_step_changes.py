@@ -65,7 +65,13 @@ def test_a_mistake_in_a_change_is_placed_at_its_line_of_project_yaml(tmp_path, p
 
 
 @pytest.mark.parametrize(
-    "above, both", [({"description": "mine"}, False), ({"after": "make_tours"}, False), ({"reads": []}, True)]
+    "above, both",
+    [
+        ({"description": "mine"}, False),
+        ({"after": "make_tours"}, False),
+        ({"reads": []}, False),
+        ({"chunk_mb": "few"}, True),
+    ],
 )
 def test_a_mistake_in_a_parents_change_is_placed_in_the_parents_project_yaml(tmp_path, parent, above, both):
     mid = child_of(parent, tmp_path / "mid", steps={"travel.tour_mode": {"chunk_mb": "lots"}})

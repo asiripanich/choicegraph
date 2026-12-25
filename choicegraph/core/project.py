@@ -722,11 +722,7 @@ class Project:
         part = copy.copy(self)
         part.world = self.world._part(rows, links)
 
-        def keys(entity: str) -> pl.Series | None:
-            key = self.declarations.entities[entity].key
-            return part.world.snapshot().columns(entity, set())[key] if entity in rows else None
-
-        part._held = self._held.part(keys)
+        part._held = self._held.part(lambda entity: part._keys(entity) if entity in rows else None)
         return part
 
     def _sandbox(self) -> "Project":
@@ -796,7 +792,11 @@ class Project:
     def attach(self, entity: str, df: pl.DataFrame) -> None:
         """Columns a python step works out for this run only (vacant floorspace):
         later steps see them, nothing is stored in the world."""
-        self._held.attach(entity, df)
+        self._held.attach(entity, df, self._keys)
+
+    def _keys(self, entity: str) -> pl.Series:
+        """The keys of the rows a table has now."""
+        return self.world.snapshot().columns(entity, set())[self.declarations.entities[entity].key]
 
     def summaries(self) -> dict[str, pl.DataFrame]:
         """Each package's models/summaries.yaml, over the packages that ran: name -> table."""

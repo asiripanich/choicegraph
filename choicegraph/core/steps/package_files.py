@@ -142,6 +142,7 @@ def _steps(
             st = _step(pkg, item, settings.get(item.label))
         except SpecError as exc:  # the package's own steps have been read already, so a change is at fault
             at = [place for place in at if place.keys - {*step_changes.PLACES, "description"}] or at
+            at = [place for place in at if any(f"{key}: " in str(exc) for key in place.keys)] or at
             if not at or getattr(exc, "file", None):
                 raise
             raise placed(exc, at[0].file, at[0].line, step_changes.also(at)) from exc

@@ -260,9 +260,29 @@ def test_a_column_kept_for_some_rows_takes_values_of_one_sort(tmp_path, held, ne
     assert cg.view("persons")["start"].to_list() == [True, False, True, None]
 
 
+def test_a_row_that_left_the_table_does_not_hold_its_columns_to_one_sort_of_value(tmp_path):
+    cg = project(tmp_path, ["senior"])
+    cg.attach("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "start": [3, 4, 5, 6]}))
+    cg.world.remove("persons", [4])
+    cg.attach("persons", pl.DataFrame({"person_id": [1, 2, 3], "start": ["a", "b", "c"]}))
+    assert cg.view("persons")["start"].to_list() == ["a", "b", "c"]
+
+
+def test_labels_that_are_whole_numbers_go_with_another_models_labels(tmp_path):
+    cg = project(tmp_path, ["senior"])
+    for persons, cars, label in (([1, 2], [0, 1], None), ([3, 4], ["2", "3plus"], None)):
+        made = pl.DataFrame({"person_id": persons, "cars": cars})
+        cg._held.attach_choice("persons", "cars", made, "own", label, cg._keys)
+    assert cg.view("persons")["cars"].to_list() == ["0", "1", "2", "3plus"]
+    with pytest.raises(DataError, match="persons.cars holds text and these rows are numbers"):  # not a label
+        cg.attach("persons", pl.DataFrame({"person_id": [1], "cars": [4]}))
+
+
 def test_text_can_take_the_place_of_a_flag_that_a_model_made(tmp_path):
     cg = project(tmp_path, ["senior"])
-    cg._held.attach_choice("persons", "goes", pl.DataFrame({"person_id": [1, 2], "goes": [True, False]}), "go", "go")
+    cg._held.attach_choice(
+        "persons", "goes", pl.DataFrame({"person_id": [1, 2], "goes": [True, False]}), "go", "go", cg._keys
+    )
     assert cg.view("persons")["goes"].to_list() == [True, False, False, False]
     cg.attach("persons", pl.DataFrame({"person_id": [1, 2], "goes": ["far", None]}))
     assert cg.view("persons")["goes"].to_list() == ["far", None, None, None]

@@ -503,7 +503,7 @@ def a_block_left(save, extra, timetables=None, chains=None):
     """Save what one block held (attached tables; {key: owners}; {key: (keys, positions)}); what its run.json says."""
     held = Held(DECL)
     for table, df in extra.items():
-        held.attach(table, df)
+        held.attach(table, df, lambda _: None)
     alts = [np.array(x) for x in ([1, 2], [5, 6], [7, 8], [5, 6, 7, 8])]  # ids, starts, ends, periods
     for key, owners in (timetables or {}).items():
         held.timetables[key] = Timetable(np.array(owners), *alts, windows=np.array([[o] * 4 for o in owners], np.int8))

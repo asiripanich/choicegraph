@@ -636,7 +636,7 @@ class StepContext:
             self.project.world.update(model.choosers, new.select(e.key, *stored))
         rest = [c for c in values if c not in e.attrs]
         if rest:
-            self.project._held.attach(model.choosers, new.select(e.key, *rest))
+            self.project.attach(model.choosers, new.select(e.key, *rest))
 
     def timetable(self, owner: str, alternatives: str) -> Timetable:
         """The time windows of `owner` (e.g. persons) over the start-end table

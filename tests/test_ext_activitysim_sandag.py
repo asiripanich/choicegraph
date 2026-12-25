@@ -4,6 +4,7 @@ import csv
 import re
 from pathlib import Path
 
+import polars as pl
 import pytest
 
 import choicegraph
@@ -70,10 +71,9 @@ def test_trip_matrices_name_ABM3s_files_and_tables():
         assert {c["occupancy"][shared] for c in classes.values() if shared in c.get("occupancy", {})} == {occupancy}
 
 
-def test_scale_operating_cost_gives_the_mean_asked_for():
+@pytest.mark.parametrize("cost", [pl.Float32, pl.Float64])
+def test_scale_operating_cost_gives_the_mean_asked_for(cost):
     from types import SimpleNamespace
-
-    import polars as pl
 
     from choicegraph.core.steps.team import Team
     from choicegraph.extensions.activitysim.vehicles import scale_operating_cost
@@ -83,12 +83,13 @@ def test_scale_operating_cost_gives_the_mean_asked_for():
         options={"mean": 30.0},
         package=SimpleNamespace(name="activitysim"),
         key={"vehicles": "vehicle_id"}.get,
-        table=lambda name: pl.DataFrame({"vehicle_id": [1, 2], "auto_operating_cost": [10.0, 30.0]}),
+        table=lambda name: pl.DataFrame({"vehicle_id": [1, 2], "auto_operating_cost": pl.Series([10, 30], dtype=cost)}),
         world=SimpleNamespace(update=lambda name, df: stored.update({name: df})),
         team=Team(),
     )
     scale_operating_cost(ctx)
-    assert stored["vehicles"]["auto_operating_cost"].to_list() == [15.0, 45.0]
+    got = stored["vehicles"]["auto_operating_cost"]
+    assert got.to_list() == [15.0, 45.0] and got.dtype == cost
 
 
 def test_trips_that_carry_school_children_cannot_be_drive_alone():
