@@ -61,6 +61,7 @@ dev = [
     "pre-commit>=4.7.0",
     "cg-av",   # examples/own_code/cg_av: the extension that the own_code example's av.target_share kind comes from
 ]
+browser = ["playwright>=1.63"]   # tests/test_browser.py; then `playwright install firefox`, or --browser chrome for the one you have
 docs = ["sphinx>=8", "myst-parser>=4", "furo>=2024.8", "sphinx-copybutton>=0.5"]
 
 [tool.uv.sources]

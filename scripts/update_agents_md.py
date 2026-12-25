@@ -74,8 +74,8 @@ def _pytest_options() -> list[tuple[str, str]]:
     found = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "addoption":
-            flag = node.args[0].value
-            help_ = next(k.value.value for k in node.keywords if k.arg == "help")
+            said = {k.arg: k.value.value for k in node.keywords if isinstance(k.value, ast.Constant)}
+            flag, help_ = f"{node.args[0].value} {said.get('metavar', '')}".strip(), said["help"]
             found.append((flag, help_))
     return found
 
