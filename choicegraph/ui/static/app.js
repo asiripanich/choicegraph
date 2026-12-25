@@ -182,10 +182,14 @@ function App() {
   const shownFile = ((step && step.files || []).find((f) => f.open) || {}).file || null;
   const edit = useCallback((op, args) => stepEdit(step.id, op, args, shownFile), [step, shownFile]);
   const undo = useCallback((what) => once(JSON.stringify(what), async () => {
+    const from = here.current;
+    clearTimeout(later.current);
+    later.current = null;
     setSaving((n) => n + 1);
     try {
-      const out = await api("undo", what);
+      const out = await api("undo", from.id ? { ...what, open: { step: from.id, file: from.file } } : what);
       setChanges(out.changes);
+      if (out.step && !out.step.error && here.current === from) setStep(out.step);  // not only once lint has looked
       setNotice(null);
       await loadAll();
     } catch (e) {

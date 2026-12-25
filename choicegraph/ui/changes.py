@@ -91,9 +91,9 @@ def without(base: str, now: str, suffix: str, ids: Iterable[str], through: str |
 
 def origins(
     found: list[Difference], base: str, original: str, now: str, suffix: str
-) -> dict[str, tuple[list[Difference], bool]]:
+) -> dict[str, tuple[list[Difference], bool, str | None]]:
     """For each change from base to now (found through `original`): the changes from `original` to now that are part
-    of it, and whether `original` had it already, whatever its value then."""
+    of it, whether `original` had it already, whatever its value then, and that value (None: it was not there)."""
     since, before = changes_between(original, now, suffix), changes_between(base, original, suffix)
     out = {}
     for c in found:
@@ -103,8 +103,23 @@ def origins(
             old = any(isinstance(s.where, _Slot) and (s.where.base, s.where.now) == c.where[:2] for s in before)
         else:
             part, old = [s for s in since if _same_place(s, c)], any(_same_place(s, c) for s in before)
-        out[c.id] = (part, old)
+        out[c.id] = (part, old, _held(original, c, suffix))
     return out
+
+
+def _held(text: str, c: Difference, suffix: str) -> str | None:
+    """What a text holds in the place of a change."""
+    if isinstance(c.where, _Slot):
+        return None if c.where.through is None else _entries(text).terms[c.where.through].value
+    if suffix == ".csv":
+        row = _csv_rows(text).rows.get(c.where[0])
+        if row is None:
+            return None if c.kind == "row" else "not there"
+        return _said(row) if c.kind == "row" else row.cells.get(c.where[1], "")
+    value: Any = _entries(text).raw
+    for key in c.where:
+        value = _by_name(value).get(key) if isinstance(value, dict) else None
+    return None if value is None else _flow(_Entry(c.where, 0, 0, value))
 
 
 def _same_place(a: Difference, b: Difference) -> bool:
@@ -356,13 +371,27 @@ def _yaml_changes(base: str, now: str, through: str | None) -> list[Difference]:
 
 def _slots(base: str, now: str, through: str | None) -> list[_Slot]:
     """The terms of base and now side by side, in the order they have with every one that is gone put back
-    (`_terms_without`), each followed from one to the other through the text between."""
+    (`_terms_without`). One that reads the same in both is the same term, whatever it was in between; a changed one is
+    followed from one to the other through the text between."""
     a, b = _entries(base).terms, _entries(now).terms
     between = a if through is None else _entries(through).terms
     of_through = {i: h for h, i in _matched(a, between) if h is not None and i is not None}
     of_now = {j: i for i, j in _matched(between, b) if i is not None and j is not None}
     of_base = {h: i for i, h in of_through.items()}
-    kept = {of_through[i] for i in of_now.values() if i in of_through}
+    links = {j: h for h, j in _matched(a, b) if h is not None and j is not None and a[h].value == b[j].value}
+    for j, i in of_now.items():
+        h = of_through.get(i)
+        if h is not None and all((h < h2) == (j < j2) and h != h2 and j != j2 for j2, h2 in links.items()):
+            links[j] = h
+    top, first = 0, 0
+    for j, h in [*sorted(links.items()), (len(b), len(a))]:  # gone and new since the text between, in one place
+        went = [k for k in range(top, h) if k in of_base]
+        came = [k for k in range(first, j) if of_now.get(k) is None or of_now[k] in of_through]
+        for x, y in _matched([a[k] for k in went], [b[k] for k in came]):
+            if x is not None and y is not None:
+                links[came[y]] = went[x]
+        top, first = h + 1, j + 1
+    kept = set(links.values())
     gone = [_Slot(h, of_base.get(h), None) for h in range(len(a)) if h not in kept]
     out: list[_Slot] = []
 
@@ -372,9 +401,8 @@ def _slots(base: str, now: str, through: str | None) -> list[_Slot]:
 
     go_up_to(min(kept, default=len(a)))
     for j in range(len(b)):
-        i = of_now.get(j)
-        h = of_through.get(i) if i is not None else None
-        out.append(_Slot(h, i, j))
+        h = links.get(j)
+        out.append(_Slot(h, of_now.get(j), j))
         if h is not None:
             go_up_to(min((k for k in kept if k > h), default=len(a)))
     return out

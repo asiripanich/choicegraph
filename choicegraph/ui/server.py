@@ -12,7 +12,8 @@
     GET /api/run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py)
     GET /api/compare?base=&scenario=   (&anyway=1 for runs of different households or seeds) two saved runs side by side, as `choicegraph compare` (POST: also save them)
     POST /api/edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
-    POST /api/undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true}
+    POST /api/undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
+                             open: {step, file}: answers that step again too
     POST /api/run            start `choicegraph run` ({name, flow, scenario, memory, workers}; replace: the name of a
                              saved run it may replace); POST /api/stop stops it
 

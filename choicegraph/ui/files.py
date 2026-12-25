@@ -18,6 +18,8 @@ import re
 import secrets
 from pathlib import Path
 
+from ..spec import SpecError
+
 MARK = "\ufeff"  # what Excel writes in front of "CSV UTF-8"
 
 
@@ -26,10 +28,19 @@ def read(path: Path) -> str:
     return path.read_bytes().decode("utf-8")
 
 
+def may_write(path: Path) -> None:
+    """Refuse a file that is locked: a new file can take its place all the same, but someone made it read only so that
+    it stays."""
+    if path.exists() and not os.access(path, os.W_OK):
+        raise SpecError(f"{path.name} is read only; make it writable to change it here")
+
+
 def write(path: Path, text: str) -> None:
     """Write the file whole or not at all: a new file beside it takes its place once it is on the disk, so a full disk
-    or a stop halfway leaves the old one. It keeps the file's mode, and a link still leads to the same file."""
+    or a stop halfway leaves the old one. It keeps the file's mode, and a link still leads to the same file. A read-only
+    file is refused."""
     path = path.resolve()
+    may_write(path)
     new = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
     try:
         with new.open("xb") as f:

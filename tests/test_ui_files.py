@@ -5,6 +5,7 @@ import time
 
 import pytest
 
+from choicegraph.spec import SpecError
 from choicegraph.ui import files
 from choicegraph.ui.edits import EditError, edit_rows, edit_terms
 from choicegraph.ui.model import read_rows
@@ -208,3 +209,17 @@ def test_a_written_file_keeps_its_mode_and_a_link_leads_to_the_same_file(tmp_pat
     files.write(link, "b\n")
     assert link.is_symlink() and real.read_text() == "b\n" and real.stat().st_mode & 0o777 == 0o640
     assert sorted(p.name for p in tmp_path.iterdir()) == ["link.csv", "real.csv"]
+
+
+def test_a_file_that_is_read_only_is_refused_by_name_and_stays(ws, monkeypatch):
+    path = ws.root / CSV
+    path.chmod(0o444)
+    was, access = path.read_bytes(), files.os.access
+    # as for a person: the superuser, whom tests may run as, may write any file
+    monkeypatch.setattr(files.os, "access", lambda p, how: access(p, how) and (how != files.os.W_OK or path != p))
+    with pytest.raises(SpecError, match="^tour_mode.csv is read only; make it writable to change it here$"):
+        set_cost(ws, "-9")
+    assert path.read_bytes() == was and ws.changes()["total"] == 0
+    assert not list(path.parent.glob("*.tmp"))
+    ws.edit(STEP, None, "delete_term", {"index": 0})  # the spec is not locked
+    assert ws.changes()["total"] == 1

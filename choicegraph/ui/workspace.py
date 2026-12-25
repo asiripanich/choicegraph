@@ -13,7 +13,7 @@ import hashlib
 import os
 import re
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -587,26 +587,26 @@ class Workspace:
         file again goes, so that the starter's later changes reach the project."""
         from .history import needless
 
-        self._write_if_it_loads(changes)
+        self._write_if_it_loads(changes, self.session.write)
         gone = needless(self, [c.path for c in changes])
         if gone:
             self.session.write(gone)
             self._reread()
 
-    def _write_if_it_loads(self, changes: list[Change], revert: bool = False) -> None:
-        """Write the changes and read the files again. When the project loaded before them and does not now, they are
+    def _write_if_it_loads(self, changes: list[Change], write: Callable[[list[Change]], None]) -> None:
+        """Write the changes (write: a way of the session's) and read the files again. When the project loaded before them and does not now, they are
         taken back at once and refused with the loader's reason."""
         loaded = self._current().loaded is not None
         try:
             with self.session.all_or_nothing(changes):
-                (self.session.revert if revert else self.session.write)(changes)
+                write(changes)
                 self._reread()
                 if loaded and self._current().loaded is None:
                     raise EditError(self._current().error or "the project does not load with it")
         except EditError as exc:
             self._state = None
             why = re.sub(r"^\S+?:\d+: ", "", str(exc))  # the line of a starter that the value is merged into
-            what = "taken back" if revert else "written"
+            what = "taken back" if write == self.session.revert else "written"
             raise EditError(f"the project would not load, so nothing was {what}: {why}") from None
         except BaseException:
             self._state = None
@@ -906,7 +906,7 @@ class Workspace:
         it now reads (None when it was taken out)."""
         with self._at_once():  # from reading the files to writing them, so two edits at once are both kept
             made = self._put_back(step_id) if op == "put_back_step" else self._plan_step_edit(step_id, op, args)
-            self._write_if_it_loads([made])
+            self._write_if_it_loads([made], self.session.write)
             if op == "take_out_step" and made.path.name == "package.yaml" and made.before is not None:
                 self.session.taken_out[step_id] = plain(made.before)
         loaded = self.state().loaded
@@ -1083,12 +1083,13 @@ class Workspace:
 
     def undo(self, args: dict) -> dict:
         """Take changes back: {items: [ids]}, {step: the changes of one step}, {all: true}; made_here: only those the
-        app made. {bring_back: true} undoes the last revert."""
+        app made. {bring_back: true} undoes the last revert. open: {step, file}: the step the page shows, to answer with
+        as it now reads."""
         from . import history
 
         with self._at_once():
             if args.get("bring_back"):
-                self._write_if_it_loads(self.session.brought_back())
+                self._write_if_it_loads(self.session.brought_back(), self.session.bring_back)
             else:
                 ids = args.get("items")
                 if ids is None:
@@ -1102,8 +1103,12 @@ class Workspace:
                         if (args.get("all") or step in i.steps) and (i.here or not args.get("made_here"))
                     ]
                 changes = history.take_back(self, ids, made_here=bool(args.get("made_here")))
-                self._write_if_it_loads(changes, revert=True)
-            return {"changes": self.changes()}
+                self._write_if_it_loads(changes, self.session.revert)
+            out: dict = {"changes": self.changes()}
+            shown = args.get("open")
+            if isinstance(shown, dict):
+                out["step"] = self.step(str(shown.get("step", "")), shown.get("file") or None)
+            return out
 
     def changes(self) -> dict:
         """What the project changes in its models and steps, one change at a time (history.py)."""

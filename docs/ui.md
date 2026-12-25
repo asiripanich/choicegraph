@@ -129,13 +129,14 @@ starter, also one made by hand or before the app started. In
 a project that owns its files, it is any difference from what the file held before the app first wrote it, for as long as the app runs.
 
 A revert asks before it takes back what was changed by hand or before the app started. **Revert only what changed since** leaves those, and a
-number that was changed before and again since goes back to what it was when the app started. A revert does what it says or nothing:
+number that was changed before and again since goes back to what it was when the app started. A step taken out that had changed settings
+before goes back with them or without. What you had already put back as the starter has it is in no list, and stays so. A revert does what it says or nothing:
 one it cannot do exactly, or that would leave a project that does not load, is refused with the reason.
 
 Each edit changes only its own lines: a term is the lines from its `- ` to the next item, a coefficient row is
 one line of the CSV, and comments, line ends and every other line stay as they were. An edit that would not read back as
 meant, a term that is two terms, a value that is not a number, or a change the project would not load with is refused with the
-reason, and nothing is written. An edit shows at once, and lint checks
+reason, and nothing is written. So is a change of a file that is read only. An edit shows at once, and lint checks
 the project again when you pause.
 
 A starter's files are never written. The first edit copies the one file it needs into the project's own package folder, at the same

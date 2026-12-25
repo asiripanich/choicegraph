@@ -1,10 +1,13 @@
 """What a project changes, one change at a time, and taking changes back: one, a model's, all, and back again."""
 
+import csv
 import random
+from collections import Counter
 from pathlib import Path
 
 import pytest
 
+from choicegraph._yaml import load_yaml
 from choicegraph.ui.changes import changes_between, same, without
 from choicegraph.ui.edits import EditError, edit_terms
 from choicegraph.ui.workspace import Workspace
@@ -12,6 +15,7 @@ from citydata import copy_city
 
 MODE, ACCESS = "travel.tour_mode", "travel.accessibility"
 CSV = "packages/travel/models/tour_mode.csv"
+SPEC_FILE = "packages/travel/models/tour_mode.yaml"
 
 ROWS = "name,index,value,a,note\n# constants\nasc,low,,1.0,\nasc,high,,2.0,\nb_cost,,-0.50,,per dollar\nb_time,,1,,\n"
 SPEC = """\
@@ -313,3 +317,227 @@ def test_the_run_order_of_an_owned_package_says_which_step_was_taken_out(tmp_pat
     ws.edit(ACCESS, None, "move_step", {"to": 0})
     (item,) = ws.changes()["groups"][0]["items"]
     assert item["name"] == "order of the steps" and item["now"] == "accessibility, make_tours, tour_mode"
+
+
+def terms_of(ws: Workspace) -> list[str]:
+    return [t["text"] for t in ws.step(MODE)["model"]["terms"]]
+
+
+def items_of(ws: Workspace) -> list[dict]:
+    return [c for g in ws.changes()["groups"] for c in g["items"]]
+
+
+def test_a_term_taken_out_before_the_app_started_and_put_back_is_no_change_and_is_there_once(ws):
+    starter = terms_of(ws)
+    ws.edit(MODE, None, "delete_term", {"index": 5})
+    ws.edit(MODE, None, "delete_term", {"index": 1})
+    again = Workspace(ws.root)
+    (item,) = [c for c in items_of(again) if c["was"] == starter[1]]
+    again.undo({"items": [item["id"]]})
+    assert terms_of(again) == starter[:5]
+    assert [(c["was"], c["now"]) for c in items_of(again)] == [(starter[5], None)]
+
+    spec = again.root / SPEC_FILE  # and one put back by hand
+    spec.write_text(spec.read_text().replace("  - p.b_bike_dist", "  - p.b_bike") + "")
+    spec.write_text(spec.read_text().replace("\navailability:", f"  - {starter[5]}\n\navailability:"))
+    assert terms_of(again) == starter and items_of(again) == []
+
+
+def test_a_term_that_is_put_back_while_another_reads_like_a_changed_one_leaves_the_list(ws):
+    starter = terms_of(ws)
+    ws.edit(MODE, None, "set_term", {"index": 1, "text": starter[5]})
+    again = Workspace(ws.root)
+    again.edit(MODE, None, "add_term", {"index": 1, "text": starter[5]})
+    (item,) = [c for c in items_of(again) if c["was"] == starter[1]]
+    again.undo({"items": [item["id"]]})
+    assert [(c["was"], c["now"]) for c in items_of(again)] == [(None, starter[5])]
+
+
+def value_of(ws: Workspace, name: str) -> str:
+    return next(r["values"]["value"] for r in ws.step(MODE)["model"]["rows"] if r["name"] == name)
+
+
+def test_an_undo_does_not_bring_back_an_old_number_that_had_been_put_back(ws):
+    set_number(ws, "b_pass", "3")
+    a = Workspace(ws.root)
+    set_number(a, "b_cost", "-1")
+    a.undo({"all": True})
+    set_number(a, "b_cost", "-0.4")
+    (item,) = items_of(a)
+    a.undo({"items": [item["id"]]})
+    assert (value_of(a, "b_pass"), value_of(a, "b_cost")) == ("0.8", "-0.35") and items_of(a) == []
+
+
+@pytest.mark.parametrize("how", [{}, {"made_here": True}])
+def test_one_that_was_put_back_stays_so_when_the_rest_goes_back_to_what_it_was_when_the_app_started(ws, how):
+    set_number(ws, "b_pass", "3")
+    set_number(ws, "wtp_wait", "0.5")
+    b = Workspace(ws.root)
+    set_number(b, "b_pass", "0.8")
+    set_number(b, "b_cost", "-1")
+    (cost,) = [c for c in items_of(b) if c["here"]]
+    for what in ({"items": [cost["id"]]}, {"all": True, "made_here": True}):
+        b.undo({**what, **how})
+        assert (value_of(b, "b_pass"), value_of(b, "b_cost"), value_of(b, "wtp_wait")) == ("0.8", "-0.35", "0.5")
+        b.undo({"bring_back": True})
+
+
+def test_a_step_put_back_in_the_run_stays_when_another_change_is_undone(ws):
+    project = ws.root / "project.yaml"
+    project.write_text(project.read_text() + "steps:\n  accessibility: null\n")
+    c = Workspace(ws.root)
+    c.edit(ACCESS, None, "put_back_step", {})
+    c.edit("travel.make_tours", None, "set_setting", {"key": "a", "value": "1"})
+    (item,) = items_of(c)
+    assert not item["older"]
+    c.undo({"items": [item["id"]]})
+    assert ACCESS in [s["id"] for s in c.steps()["steps"]] and items_of(c) == []
+    c.edit(ACCESS, None, "set_setting", {"key": "a", "value": "1"})  # it was out of the run then, with no settings
+    assert [(i["here"], i["older"]) for i in items_of(c)] == [(True, False)]
+
+
+def test_what_a_thing_was_when_the_app_started_is_said_of_that_thing(ws):
+    project = ws.root / "project.yaml"
+    project.write_text(project.read_text() + "steps:\n  accessibility:\n    with: {a: 5, b: {c: 1}}\n")
+    set_number(ws, "b_pass", "3")
+    path = ws.root / CSV
+    path.write_text("".join(s for s in path.read_text().splitlines(keepends=True) if not s.startswith("b_pass")))
+    was = project.read_text()
+    again = Workspace(ws.root)
+    again.edit(MODE, None, "add_rows", {"rows": [{"name": "b_pass", "value": "2"}]})
+    again.edit(ACCESS, None, "set_setting", {"key": "b", "value": "7"})
+    held = {c["name"]: (c["older"], c["held"], c["held_changed"]) for c in items_of(again) if c["here"]}
+    assert held == {"b_pass": (True, "not there", False), "b": (True, "{c: 1}", False)}
+    again.edit(ACCESS, None, "take_out_step", {})
+    (out,) = [c for c in items_of(again) if c["name"] == "in the run"]
+    assert (out["older"], out["held"], out["held_changed"]) == (True, None, True)
+    again.undo({"items": [out["id"]], "made_here": True})
+    assert project.read_text() == was
+
+
+def test_a_setting_that_becomes_a_mapping_is_one_change_and_goes_back_to_the_value_it_was(ws):
+    project = ws.root / "project.yaml"
+    project.write_text(project.read_text() + "steps:\n  accessibility:\n    with: {a: 5}\n")
+    again = Workspace(ws.root)
+    again.edit(ACCESS, None, "set_setting", {"key": "a", "value": "{c: 1, d: 2}"})
+    again.edit(ACCESS, None, "set_setting", {"key": "b", "value": "1"})
+    (a, _) = items_of(again)
+    assert (a["name"], a["was"], a["held"], a["now"]) == ("a", None, "5", "{c: 1, d: 2}")
+    again.undo({"items": [a["id"]], "made_here": True})
+    assert load_yaml(project.read_text())["steps"] == {"accessibility": {"with": {"a": 5, "b": 1}}}
+
+
+def test_a_revert_brought_back_knows_a_hand_edit_from_the_apps_as_before_it(tmp_path):
+    ws = Workspace(copy_city(tmp_path / "city"))
+    spec = ws.root / SPEC_FILE
+    ws.edit(MODE, None, "delete_term", {"index": 2})
+    spec.write_text(spec.read_text().replace("  - p.b_pass", "  - p.h10 * od.dist\n  - p.b_pass"))
+    (before,) = items_of(ws)
+    assert (before["here"], before["older"]) == (False, True)
+    ws.undo({"items": [before["id"]]})
+    ws.undo({"bring_back": True})
+    assert items_of(ws) == [before] and "p.h10" in spec.read_text()
+
+
+def test_an_undo_answers_with_the_step_the_page_shows_as_it_now_reads(ws):
+    (item,) = set_number(ws, "b_cost", "-9")["changes"]["groups"][0]["items"]
+    got = ws.undo({"items": [item["id"]], "open": {"step": MODE, "file": None}})
+    rows = got["step"]["model"]["rows"]
+    assert [r["values"]["value"] for r in rows if r["name"] == "b_cost"] == ["-0.35"]
+    assert not got["step"]["checked"]  # before lint has looked
+
+
+# ---------------------------------------------------------------------- a random walk
+def held_in(root: Path, city: Path) -> tuple[dict, Counter]:
+    """What the project says, read without the app: ({place: value} of numbers, entries and steps:, the terms)."""
+
+    def text(name: str) -> str:
+        return ((root if (root / name).exists() else city) / name).read_text()
+
+    out = {}
+    for row in csv.DictReader(s for s in text(CSV).splitlines() if s.strip() and not s.startswith("#")):
+        key = (row.pop("name"), row.pop("index"))
+        out[key] = "a row"
+        for column, v in row.items():
+            if v:
+                out[(*key, column)] = v if column == "note" else str(float(v))
+    spec = load_yaml(text(SPEC_FILE))
+    terms = Counter(" ".join(str(t).split()) for t in spec.pop("utilities"))
+    steps = (load_yaml((root / "project.yaml").read_text()) or {}).get("steps") or {}
+    out |= {("spec", k): repr(v) for k, v in spec.items()} | {("step", k): repr(v) for k, v in steps.items()}
+    return out, terms
+
+
+def by_hand(ws: Workspace, r: random.Random) -> None:
+    """A line changed, taken out or put in, in an editor."""
+    path = ws.root / r.choice([CSV, SPEC_FILE])
+    if not path.exists():
+        return
+    lines = path.read_text().splitlines(keepends=True)
+    start = "b_" if path.suffix == ".csv" else "  - p."
+    k = r.choice([n for n, s in enumerate(lines) if s.startswith(start)])
+    new = f"b_hand{r.randrange(99)},,1\n" if path.suffix == ".csv" else f"  - p.h{r.randrange(3)} * od.dist\n"
+    if path.suffix == ".csv" and "-0.35" in "".join(lines):
+        new = r.choice([new, lines[k].replace(",,", ",*,", 1)])
+    lines[k : k + 1] = r.choice([[], [new], [lines[k], new], [new, lines[k]], ["# mine\n", lines[k]]])
+    if any(s.startswith(start) for s in lines):
+        path.write_text("".join(lines))
+
+
+def check_one_undo(ws: Workspace, r: random.Random, city: Path) -> None:
+    """An undo of one change changes what it names and nothing else, and can be taken back."""
+    items = items_of(ws)
+    if not items:
+        return
+    c, files, (now, terms) = r.choice(items), files_in(ws.root), held_in(ws.root, city)
+    says = [(i["kind"], i["at"], i["was"], i["now"]) for i in items]
+    ws.undo({"items": [c["id"]]})
+    left = [(i["kind"], i["at"], i["was"], i["now"]) for i in items_of(ws)]
+    assert left.count(says[items.index(c)]) < says.count(says[items.index(c)]), c
+    then, terms_then = held_in(ws.root, city)
+    differ = {k for k in now.keys() | then.keys() if now.get(k) != then.get(k)}
+    if c["kind"] == "term":
+        want = terms + Counter([c["was"]] if c["was"] else [])
+        want.subtract([c["now"]] if c["now"] else [])
+        assert (differ, terms_then) == (set(), +want), c
+    else:
+        assert terms_then == terms, c
+        where = {k if c["kind"] in ("entry", "setting", "place") else k[0] for k in differ}  # one entry, or one row
+        assert len(where) <= 1 and (c["kind"] not in ("number", "row") or where <= {c["name"]}), (c, differ)
+    ws.undo({"bring_back": True})
+    assert (files_in(ws.root), items_of(ws)) == (files, items)
+
+
+# seeds whose walks have caught a term listed twice, an old value back unasked and a hand edit taken for the app's
+@pytest.mark.parametrize("seed, extending", [(6, True), (12, True), (18, True), (29, True), (35, True), (35, False)])
+def test_after_any_edits_by_the_app_and_by_hand_and_restarts_an_undo_is_exact(tmp_path, ws, seed, extending):
+    city, r = tmp_path / "city", random.Random(seed)
+    start = terms_of(ws)
+    if extending:
+        project = ws.root / "project.yaml"
+        project.write_text(project.read_text() + "steps:\n  accessibility: null\n")
+    else:
+        ws = Workspace(copy_city(tmp_path / "own"))
+    opened, others = files_in(ws.root), False  # others: made by hand since the app started
+    for _ in range(8):
+        what = r.choice(["edit", "edit", "back", "by hand", "undo", "restart"])
+        if what == "edit":
+            random_edit(ws, r)
+        elif what == "back":  # a term of the starter's, once more or again
+            ws.edit(MODE, None, "add_term", {"index": r.randrange(len(terms_of(ws))), "text": r.choice(start)})
+        elif what == "by hand":
+            by_hand(ws, r)
+            others = True
+        elif what == "undo" and items_of(ws):
+            ws.undo(r.choice([{"items": [r.choice(items_of(ws))["id"]]}, {"all": True}]))
+        elif what == "restart":
+            ws = Workspace(ws.root)
+            opened, others = files_in(ws.root), False
+        check_one_undo(ws, r, city)
+    if items_of(ws):
+        ws.undo({"all": True})
+    assert items_of(ws) == []
+    if extending:
+        assert held_in(ws.root, city) == held_in(city, city)
+    elif not others:
+        assert files_in(ws.root) == opened
