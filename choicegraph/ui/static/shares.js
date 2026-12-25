@@ -1,7 +1,7 @@
 // A step drawn from a table of shares: the strip of keys the table is matched by, where each key's value comes from
 // and how to change it, and the table itself.
 import { html, useEffect, useState } from "./vendor/preact-htm.js";
-import { hourName, labelOf, percent, plural, soft } from "./common.js";
+import { hourName, labelOf, leave, percent, plural, soft, useDraft } from "./common.js";
 import { Files } from "./sheet.js";
 
 const ROWS_SHOWN = 40;
@@ -43,11 +43,11 @@ export function Shares({ step, edit, undo, open, find, finder, changes }) {
   const widths = keys.map((k) => Math.min(170, Math.max(62, 18 + 7.4 * Math.max(...k.values.map((v) => String(v).length), ...k.name.split("_").map((p) => p.length + 1)))));
   const cols = `20px ${widths.map((w) => `${w}px`).join(" ")} repeat(${sheet.columns.length}, ${wide}px)`;
   const mark = (j) => `${j === on ? "onk " : ""}${j === n - 1 ? "lastk" : ""}`;
-  const flip = (name) => setChosen(chosen === name ? null : name);
+  const flip = (name) => leave() && setChosen(chosen === name ? null : name);
   const mine = changes.groups.flatMap((g) => g.items).filter((c) => c.kind === "entry" && c.steps.includes(step.id));
   const changeOf = (k) => mine.find((c) => c.name === `match by ${k.key}`);
   return html`
-    <div class="toolbar">${finder}${pick === null ? null : html`<div class="segs" role="group" aria-label=${keys[0].name}>${lead.map((v) => html`<button class=${`seg${v === pick ? " on" : ""}`} onClick=${() => { setOnly(v); setEverything(false); }}>${keys[0].names[v] || v}</button>`)}</div>`}</div>
+    <div class="toolbar">${finder}${pick === null ? null : html`<div class="segs" role="group" aria-label=${keys[0].name}>${lead.map((v) => html`<button class=${`seg${v === pick ? " on" : ""}`} aria-pressed=${v === pick ? "true" : "false"} onClick=${() => { setOnly(v); setEverything(false); }}>${keys[0].names[v] || v}</button>`)}</div>`}</div>
     <div class="mstrip"><span class="ml"><b>Match by</b><span class="sm mut">Click one to see or change where its value comes from</span></span>
       ${keys.map((k) => html`<button key=${k.name} class=${`mk${k.name === chosen ? " on" : ""}${changeOf(k) ? " mch" : ""}`} aria-expanded=${k.name === chosen ? "true" : "false"} onClick=${() => flip(k.name)}>
         <span class="mn">${soft(k.name)}</span><span class="mf" title=${k.source}>from <span class="mono">${brief(k.source)}</span></span></button>`)}</div>
@@ -72,6 +72,7 @@ function MatchPanel({ item, file, change, edit, undo, open }) {
   const [text, setText] = useState(item.source);
   useEffect(() => { setText(item.source); }, [item.source]);
   const typed = text.trim() !== item.source.trim();
+  useDraft(typed && text.trim() ? text : null, "formula");
   const put = (value) => edit("set_value", { path: ["prepare", "derived", item.key], value: value.trim() === item.standard ? "" : value.trim(), text: true });
   const values = item.values.filter((v) => v !== "");
   const said = values.length > 12 ? values.every((v) => /^\d+$/.test(v)) ? `${Math.min(...values)} to ${Math.max(...values)}` : `${values.slice(0, 10).join(", ")} and ${values.length - 10} more` : values.join(", ");

@@ -1,7 +1,8 @@
 // The Run screen, which starts `choicegraph run` and follows it, and the Results screen, which opens a saved run or puts
 // two side by side.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api, labelOf, stageName } from "./common.js";
+import { api, labelOf, soft, stageName } from "./common.js";
+import { Problems } from "./problems.js";
 
 // ---------------------------------------------------------------------- the Run screen
 // It starts `choicegraph run` (the command is shown) and follows the run's progress.jsonl: one row per step.
@@ -62,7 +63,7 @@ export function RunScreen({ project, order, open }) {
         ${asking && asking === name && replaces ? html`<div class="notice" role="alert"><span>The results saved in${" "}
           <span class="mono">runs/${name}</span> are deleted once the new run finishes. To keep them, give the new run another name, such as <span class="mono">${data.free_name}</span>.</span>
           <button class="btn" onClick=${() => setAsking(null)}>Keep them</button></div>` : null}
-        ${problems.length ? html`<div class="fit bad">Lint found ${problems.length} problem${problems.length === 1 ? "" : "s"}, so a run would stop before it starts. Fix ${problems.length === 1 ? "it" : "them"} on the Models screen first.</div>` : null}
+        ${problems.length ? html`<div class="fit bad">Lint found ${problems.length} problem${problems.length === 1 ? "" : "s"}, so a run would stop before it starts.<${Problems} problems=${problems} open=${open} /></div>` : null}
         ${error ? html`<div class="notice" role="alert"><span>${error}</span><button class="btn" onClick=${() => setError(null)}>Close</button></div>` : null}
         <div class="run-tools">
           <button class="btn strong" disabled=${going || problems.length > 0} onClick=${start}>${asking && asking === name && replaces ? `Replace runs/${name}` : "Start the run"}</button>
@@ -108,7 +109,8 @@ function RunSteps({ order, progress, open }) {
     const mark = !p ? "waiting" : p.status;
     items.push(html`<button class=${`step run-${mark}`} onClick=${() => open(s.id)} title=${`${s.label}: ${mark}`}>
       <span class="sn">${s.number}</span><span class="mark" aria-hidden="true">${mark === "done" ? "✓" : mark === "running" ? "●" : mark === "stopped" ? "✗" : "·"}</span>
-      <span class="sl">${s.label}</span>
+      <span class="sl">${soft(s.label)}</span>
+      ${s.problems ? html`<span class="bang" title="It does not fit: open it to see why">!</span>` : null}
       ${p && p.status === "done" ? html`<span class="secs mono">${fmtSeconds(p.seconds)}</span>` : null}
     </button>`);
   }
@@ -123,7 +125,7 @@ function RunNow({ run }) {
   const state = run.running ? "running" : run.status || "stopped";
   return html`<section class="card">
     <div class="run-head"><h2>runs/${run.name}</h2>
-      <span class=${`chip ${state === "finished" ? "good" : state === "running" ? "" : "bad"}`}>${state}</span>
+      <span role="status" class=${`chip ${state === "finished" ? "good" : state === "running" ? "" : "bad"}`}>${state}</span>
       <span class="mut">${fmtSeconds(run.seconds)}${run.running && run.progress.memory_gb != null ? ` · ${run.progress.memory_gb} GB in use now` : ""}${run.running && run.progress.processes > 1 ? ` · ${run.progress.processes} processes` : ""}</span></div>
     ${run.followed ? html`<p class="mut">This page did not start this run: it was started from a shell, or before the app was last started.</p>` : null}
     ${now.length ? html`<p>Now: ${now.map((s) => html`<span class="chip">${s.name}${s.iteration ? `, pass ${s.iteration}` : ""}${s.where.filter(Boolean).length ? ` in ${s.where.filter(Boolean).join(", ")}` : ""}</span> `)}</p>` : null}
