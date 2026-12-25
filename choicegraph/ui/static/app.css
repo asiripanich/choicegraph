@@ -359,7 +359,7 @@ table.data th, table.data td { white-space: nowrap; }
 table.data th { position: sticky; top: 0; background: #fff; }
 tr.run-running td { background: #fff8e6; }
 tr.run-stopped td { color: var(--bad); }
-.console { background: var(--soft); border: 1px solid var(--line); font: 12px/1.5 var(--mono); padding: 10px 12px; border-radius: 8px; max-height: 320px; overflow: auto; white-space: pre; margin: 0; }
+.console { background: var(--soft); border: 1px solid var(--line); font: 12px/1.5 var(--mono); padding: 10px 12px; border-radius: 8px; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
 .saved { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
 .rail .saved { margin: 14px 16px; overflow: auto; }
 .rail .pick { margin: 0 16px 10px; }

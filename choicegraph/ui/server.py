@@ -154,8 +154,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._refuse(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "send JSON")
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if size > MAX_BODY:
-                return self._refuse(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too large")
+            if not 0 <= size <= MAX_BODY:
+                return self._refuse(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "no size, or too large")
             body = json.loads(self.rfile.read(size) or b"{}")
             if not isinstance(body, dict):
                 raise ValueError("send a JSON object")

@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from choicegraph.core.saved.runs import process
 from choicegraph.errors import SpecError
 from choicegraph.ui.runner import Runner, command, free_name, summarise
 from choicegraph.ui.workspace import Workspace
@@ -65,10 +66,11 @@ def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypat
     folder = tmp_path / "runs" / "one"
     folder.mkdir(parents=True)
     code = (
-        "import json, os, pathlib, signal, sys, time\n"
+        "import json, pathlib, signal, sys, time\n"
+        "from choicegraph.core.saved.runs import process\n"
         "run, asked = pathlib.Path(sys.argv[1]), []\n"
         "signal.signal(signal.SIGINT, lambda *_: asked.append(1))\n"
-        "say = lambda s: run.write_text(json.dumps({'status': s, 'pid': os.getpid(), 'started': '2026-01-01T00:00:00'}))\n"
+        "say = lambda s: run.write_text(json.dumps({'status': s, **process(), 'started': '2026-01-01T00:00:00'}))\n"
         "say('running')\n"
         "while len(asked) < 2: time.sleep(0.01)\n"
         "say('stopped')\n"
@@ -88,6 +90,18 @@ def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypat
         assert proc.wait(20) == 0 and json.loads((folder / "run.json").read_text())["status"] == "stopped"
     finally:
         proc.kill()
+
+
+def test_a_run_of_another_machine_is_not_followed(tmp_path, monkeypatch):
+    # runs/ on a shared drive: a process of this machine may have the number that the other's run was given
+    monkeypatch.setattr("choicegraph.ui.runner._is_run", lambda pid: True)
+    folder = tmp_path / "runs" / "one"
+    folder.mkdir(parents=True)
+    said = {"status": "running", "started": "2026-01-01T00:00:00", **process()}
+    (folder / "run.json").write_text(json.dumps(said))
+    assert Runner(tmp_path).status()["name"] == "one"
+    (folder / "run.json").write_text(json.dumps({**said, "host": "another"}))
+    assert not Runner(tmp_path).status().get("running")
 
 
 @pytest.mark.slow

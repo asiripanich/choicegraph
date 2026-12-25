@@ -1,6 +1,7 @@
 """`choicegraph ui` results: one saved run read from its folder, and two side by side as `choicegraph compare`."""
 
 import json
+import shutil
 
 import pytest
 
@@ -72,3 +73,13 @@ def test_a_run_of_several_seeds_lists_each_seeds_run(two):
     for name in ("often/seed_9", "often", "often/../base"):
         with pytest.raises(SpecError, match="no saved run"):
             two.run(name)
+
+
+def test_a_comparison_is_saved_with_the_run_when_runs_are_kept_outside_the_project(two, tmp_path):
+    shutil.copytree(two.root / "runs", tmp_path / "kept")
+    local = two.root / "local.yaml"
+    local.write_text(f"runs_dir: {tmp_path / 'kept'}\n")
+    try:
+        assert two.compare("base", "dearer", save=True)["saved"] == str(tmp_path / "kept" / "dearer" / "compare")
+    finally:
+        local.unlink()

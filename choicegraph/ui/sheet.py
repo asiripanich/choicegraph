@@ -31,6 +31,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..data import key_text
 from ..engine import ANY, _covers, _wildness, index_patterns
 from ..errors import SpecError
 from .files import plain, read
@@ -96,7 +97,7 @@ class _Cells:
                 for c, column in enumerate(view.columns):
                     if not row.values[column].strip():
                         continue
-                    key = keys if column == "value" else (*keys, column)
+                    key = keys if column == "value" else (*keys, key_text(column))
                     cell = r * self.width + c
                     if ANY in key:
                         self.wild.setdefault(row.name, []).append((key, cell))
@@ -109,7 +110,8 @@ class _Cells:
         return min(fits)[1] if fits else None
 
     def at(self, name: str, key: tuple[str, ...], alternative: str | None) -> int:
-        full = key if alternative is None else (*key, alternative)
+        key = tuple(map(key_text, key))  # as a run looks a row up: 1.0 is the code 1
+        full = key if alternative is None else (*key, key_text(alternative))
         cell = self.exact.get((name, full))
         if cell is None:
             cell = self._best(self.wild.get(name, []), full)

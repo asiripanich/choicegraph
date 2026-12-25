@@ -119,14 +119,6 @@ def summarise(path: Path, going: bool = True) -> dict:
     return {"steps": rows, "memory_gb": round(sum(held), 2) if held else None, "processes": len(busy)}
 
 
-def _written(folder: Path) -> int | None:
-    """When the folder's run.json was written: it tells two runs of one name apart, and moving a run leaves it."""
-    try:
-        return (folder / "run.json").stat().st_mtime_ns
-    except OSError:
-        return None
-
-
 def _meta(folder: Path) -> dict:
     try:
         meta = json.loads((folder / "run.json").read_text())
@@ -162,7 +154,7 @@ class Runner:
         self.ended: float | None = None
         self.output: Path | None = None  # what the run prints, until its folder has a run.log
         self.told_to_stop = False
-        self.replaces: int | None = None  # when the run.json of the run that this one replaces was written
+        self.replaces: str | None = None  # the key (run.json) of the run that this one replaces
         self.followed: tuple[str, int] | None = None  # (name, process) of a run the app did not start
         self._lock = threading.Lock()
 
@@ -181,7 +173,7 @@ class Runner:
                 raise SpecError(
                     f"runs/{folder.name} holds a saved run; give this one another name, or say it replaces it"
                 )
-            self.name, self.replaces = folder.name, _written(folder)
+            self.name, self.replaces = folder.name, _meta(folder).get("key")
             out = tempfile.NamedTemporaryFile(prefix="choicegraph-ui-run-", suffix=".txt", delete=False)
             self.output = Path(out.name)
             env = {**os.environ, "PYTHONUNBUFFERED": "1"}
@@ -262,7 +254,9 @@ class Runner:
         for path in runs.run_folder(self.root, "base").parent.glob("*/run.json"):
             meta = _meta(path.parent)
             pid = meta.get("pid")
-            if meta.get("status") == "running" and isinstance(pid, int) and _is_run(pid):
+            if meta.get("status") != "running" or meta.get("host") != runs.process()["host"]:
+                continue  # over, or a run of another machine or container, whose process ids are not ours
+            if isinstance(pid, int) and _is_run(pid):
                 found.append((str(meta.get("started")), path.parent.name, pid))
         return max(found)[1:] if found else None
 
@@ -337,7 +331,7 @@ class Runner:
             self.ended = time.time()
         code = None if going else self.proc.poll()
         # the folder holds the run this one replaces until this one starts, and again when it stopped before a step
-        ours = _written(folder) not in (None, self.replaces)
+        ours = meta.get("key") not in (None, self.replaces)
         status = meta.get("status") if ours else None
         if status is None and code is not None:  # it ended before it had a folder: refused, or failed as it started
             status = (

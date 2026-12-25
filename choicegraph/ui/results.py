@@ -129,7 +129,9 @@ def compare_view(root: Path, base: str, scenario: str, save: bool = False, anywa
         result = compare(b, a, anyway=anyway)
     except OtherPeople as exc:
         return {"base": base, "scenario": scenario, "refused": exc.why}
-    saved = str(result.write(b / FOLDER).relative_to(root)) if save else None
+    saved = result.write(b / FOLDER).resolve() if save else None
+    if saved is not None and saved.is_relative_to(root):  # runs_dir: of local.yaml may be anywhere
+        saved = saved.relative_to(root)
     ranked = []
     for name, df in result.summaries.items():
         big = _biggest(name, df, result.values.get(name))
@@ -163,5 +165,5 @@ def compare_view(root: Path, base: str, scenario: str, save: bool = False, anywa
         "summaries": ranked,
         "only_one": result.only_one,
         "left_out": result.left_out,
-        "saved": saved,
+        "saved": None if saved is None else str(saved),
     }

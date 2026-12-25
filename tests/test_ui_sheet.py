@@ -4,6 +4,8 @@ the plain words for them."""
 import pytest
 
 from choicegraph.ui.hours import hours_of, lane
+from choicegraph.ui.model import ModelView, Row
+from choicegraph.ui.sheet import _Cells
 from choicegraph.ui.words import Words, plain_name
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
@@ -51,6 +53,13 @@ def test_a_coefficient_that_is_not_read_by_alternative_is_one_number_for_the_row
     refs = {r["name"]: r for some in model["sheet"]["refs"] for r in some}
     assert refs["b_cost"]["span"] == "wide" and [value(model, c) for c in refs["b_cost"]["cells"][""]] == ["-0.35"]
     assert refs["b_one_car"]["span"] == "each"
+
+
+def test_a_whole_number_with_a_decimal_point_is_the_same_key_as_in_a_run():
+    # as in a CSV that pandas wrote from a column with an empty cell
+    rows = [Row(k, "asc", k, n, {"value": v}, "", []) for n, (k, v) in enumerate([("1.0", "0.5"), ("2.0", "-1")])]
+    cells = _Cells(ModelView("a.yaml", "a.yaml", None, [], None, None, ["value"], rows, []))
+    assert (cells.at("asc", ("1",), None), cells.at("asc", ("2.0",), None)) == (0, 1)
 
 
 def test_the_tree_of_nests_has_a_scale_for_each_and_the_scales_are_not_called_unused(model):
