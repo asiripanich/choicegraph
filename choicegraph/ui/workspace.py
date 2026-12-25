@@ -1,7 +1,7 @@
 """What the app's screens show, read from the project's files: the run order, one step, its model, and whether
 it fits. Every answer is plain JSON (dicts and lists).
 
-A step is named `package.label`, as a saved run names it (core.runplan.step_id). The run order is
+A step is named `package.label`, as a saved run names it (core.packages.runplan.step_id). The run order is
 `describe()`'s plan, the one lint and `run` use; whether a step fits is what lint says about it. The files are
 read again whenever one of the project's own files (or a parent's, through `extends:`) has changed, so an edit
 made by hand or by an agent shows on the next request.
@@ -14,9 +14,9 @@ import os
 import re
 import threading
 from collections import Counter
-from collections.abc import Iterator
-from contextlib import contextmanager
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -35,6 +35,7 @@ _GONE = object()  # Workspace._order: the project's own steps: has no entry for 
 
 if TYPE_CHECKING:
     from ..core.lint.graph import SystemGraph
+    from ..core.lint.problems import Problem
     from ..core.packages.decl import Declarations, PackageDecl, StepDecl
     from ..core.packages.step_changes import Names
     from ..core.settings.project_decl import ProjectDecl
@@ -54,6 +55,7 @@ class _Loaded:
     _names: "dict[str, Names] | None" = None
     _files: dict[Path, list[str]] | None = None
     _writers: dict[str, list[str]] | None = None
+    _listed: dict[str, set[str]] = field(default_factory=dict)  # a package -> Workspace.lists' answer for it
 
     def files(self, ws: "Workspace") -> dict[Path, list[str]]:
         """The files of each step's model and settings -> the steps that read them."""
@@ -95,6 +97,15 @@ class _State:
     checked: bool = True  # False: read again after an edit, with lint's answer from before it
 
 
+@dataclass
+class _Fault:
+    """One of lint's problems."""
+
+    text: str
+    steps: list[str]  # the steps to mend it in
+    readers: list[str]  # those that only read a file it is in, such as the mode choice a logsum comes from
+
+
 class Workspace:
     """One project, read for the app."""
 
@@ -103,6 +114,7 @@ class Workspace:
         if not (self.root / "project.yaml").exists():
             raise SpecError(f"{root}: no project.yaml")
         self.flow = flow
+        self._flows: dict[str, Workspace] = {}  # flow -> the project read with that one, for the Run screen
         self._state: _State | None = None
         self._folders: list[Path] = [self.root]
         self._answering = False  # in an edit: its answer may come before lint has checked the project again
@@ -190,7 +202,7 @@ class Workspace:
             return
         if _run_of(old.declarations) != _run_of(declarations):
             return
-        loaded = _Loaded(decl, declarations, old.graph, old.ids, old.words)
+        loaded = _Loaded(decl, declarations, old.graph, old.ids, old.words, _listed=old._listed)
         self._state = _State(self.signature(), loaded=loaded, checked=False)
 
     @contextmanager
@@ -211,7 +223,6 @@ class Workspace:
 
     def _read(self, sig: str) -> _State:
         from ..core.lint.graph import describe
-        from ..core.packages.extensions import installed
         from ..core.packages.runplan import step_id
         from ..core.settings.project_decl import ProjectDecl
 
@@ -225,10 +236,13 @@ class Workspace:
             return _State(sig, error=shorter(str(exc), self.root))
         if any(NOT_YAML in p for p in graph.problems):  # lint goes on without the file; the page keeps what it shows
             return _State(sig, error=self._unreadable() or graph.problems[0])
-        shipped = installed()
-        folders = [shipped[name] for name in declarations.packages if name in shipped]
+        folders = [Path(root) for p in declarations.packages.values() for root in p.roots]
+        try:
+            words = words_for(folders)
+        except yaml.YAMLError as exc:
+            return _State(sig, error=self._unreadable() or str(exc))
         ids = {step_id(declarations.packages[p].steps[i]): (p, i) for p, i in graph.plan.steps}
-        return _State(sig, loaded=_Loaded(decl, declarations, graph, ids, words_for(folders)))
+        return _State(sig, loaded=_Loaded(decl, declarations, graph, ids, words))
 
     def _unreadable(self) -> str:
         """The first YAML file of the project, or of one it extends, that does not read, with the line and why."""
@@ -256,6 +270,48 @@ class Workspace:
                 return f"{layer.label}: {p.relative_to(layer.folder.resolve())}"
         return str(p)
 
+    def _faults(self, loaded: _Loaded) -> list[_Fault]:
+        """Lint's problems, each once: two steps that use one spec have the same one."""
+        graph = loaded.graph
+        out: dict[str, _Fault] = {}
+        for p in graph.problems:
+            at, touched = [], []
+            for sid, (package, index) in loaded.ids.items():
+                step = loaded.declarations.packages[package].steps[index]
+                own = shown(step.file) if step.folder and step.file else None
+                if p.step == f"s:{package}:{index}" or p.step is None and own and p.file == own:
+                    at.append(sid)
+                elif re.search(rf", which {re.escape(step.label)} reads| first by {re.escape(step.label)}$", p):
+                    at.append(sid)  # a column or a table nobody has, at the first step to read it
+                elif own and p.file == own:
+                    at.append(sid)  # two steps in one file
+                elif p in graph.problems_of(f"s:{package}:{index}"):
+                    touched.append(sid)
+            if not at:  # of no step's own file: those that read it have to show it
+                at, touched = touched, []
+            text = self._fault_text(loaded, p, at)
+            fault = out.setdefault(text, _Fault(text, [], []))
+            fault.steps += [s for s in at if s not in fault.steps]
+            fault.readers += [s for s in touched if s not in fault.readers]
+        for fault in out.values():
+            fault.readers = [s for s in fault.readers if s not in fault.steps]
+        return list(out.values())
+
+    def _fault_text(self, loaded: _Loaded, p: "Problem", at: list[str]) -> str:
+        """What is wrong, without the step's place in its package, and (the file) as the page names files."""
+        said, where = str(p), ""
+        if p.file:
+            line = f":{p.line}" if p.line else ""
+            said = said.removeprefix(f"{p.file}{line}: ")
+            where = f" ({self._shown(p.file) if Path(p.file).exists() else p.file}{line})"
+        said = re.sub(r"^\w+\.steps\[\d+\](?: \S+)?: ", "", said)
+        for sid in at:
+            said = said.removeprefix(f"{sid.partition('.')[2]}: ")
+        for layer in loaded.decl.chain[1:]:
+            for folder in (layer.folder.resolve(), shown(layer.folder)):
+                said = said.replace(f"{folder}/", f"{layer.label}: ")
+        return shorter(said, self.root) + where
+
     def owned(self, path: str | Path) -> bool:
         return Path(path).resolve().is_relative_to(self.root)
 
@@ -271,16 +327,19 @@ class Workspace:
                 flow=graph.flow,
                 flows=list(decl.flows),
                 order=graph.order_text,
-                problems=[shorter(p, self.root) for p in graph.problems],
+                problems=[{"text": f.text, "steps": f.steps} for f in self._faults(s.loaded)],
             )
         return out
 
     def steps(self) -> dict:
         """The run order: every step in the order it runs, with its stage and loop."""
+        from .left_out import left_out
+
         loaded = self.state().loaded
         if loaded is None:
             return {"error": self.state().error, "steps": [], "loops": [], "taken_out": []}
         plan = loaded.graph.plan
+        at = [sid for f in self._faults(loaded) for sid in f.steps]
         steps = []
         scopes = {name: "stage" if self._in_place(loaded, name) else "package" for name in loaded.declarations.packages}
         for k, (package, index) in enumerate(plan.steps):
@@ -297,7 +356,7 @@ class Workspace:
                     "kind": self._kind(step),
                     "stage": plan.stages[k],
                     "loop": None if loop is None else loop.name,
-                    "problems": len(_problems(loaded.graph, step, index)),
+                    "problems": at.count(f"{package}.{step.label}"),
                     "scope": scopes[package],
                     "list": {"owned": scopes[package] == "stage"} if step.file else None,
                 }
@@ -306,6 +365,10 @@ class Workspace:
             {"id": name, "package": name.partition(".")[0], "label": name.partition(".")[2]}
             for name, change in self._own_changes(loaded).items()
             if change is None
+        ]
+        taken_out += [
+            {"id": sid, "package": sid.partition(".")[0], "label": sid.partition(".")[2]}
+            for sid in left_out(self, loaded)
         ]
         loops = [
             {"name": lp.name, "first": lp.first, "last": lp.last, "max_iterations": lp.max_iterations}
@@ -347,6 +410,7 @@ class Workspace:
         loop = None if position is None else graph.plan.loop_of(position)
         names = {f"s:{p}:{i}": sid for sid, (p, i) in loaded.ids.items()}
         feeds = _feeds(graph, f"s:{package}:{index}", names)
+        faults = self._faults(loaded)
         out: dict = {
             "error": None,
             "id": step_id,
@@ -361,7 +425,8 @@ class Workspace:
             "writes": list(node.writes) if node else [],
             "reads_from": feeds["from"],
             "read_by": feeds["to"],
-            "problems": [shorter(p, self.root) for p in _problems(graph, step, index)],
+            "problems": [f.text for f in faults if step_id in f.steps],
+            "reads_unfit": list(dict.fromkeys(sid for f in faults if step_id in f.readers for sid in f.steps)),
             "checked": state.checked,
             "settings": self._settings_json(loaded, package, step),
             "list": self._list_json(loaded, package, index, step) if step.file else None,
@@ -413,7 +478,7 @@ class Workspace:
             found = named_file(wanted, name, folders)
             return found if found.exists() else None
 
-        sheet = lay_out(view, words, step.label, beside, self._shown)
+        sheet = lay_out(view, words, step.label, beside, self._shown, names_in)
         for key in sheet["keys"] if sheet is not None and sheet["shape"] == "shares" else ():
             key["standard"] = names_in.standard(key["key"])
             if not key["written"]:
@@ -422,6 +487,10 @@ class Workspace:
         view.names = names_in.json()
         model = view.to_json()
         model["sheet"] = sheet
+        before = list(loaded.ids)[: list(loaded.ids).index(step_id)]
+        needs = loaded.graph.needs  # what the inputs have, also of a column that a later step writes again
+        later = {c for c, by in loaded.writers().items() if not set(by) & set(before)} - {n.name for n in needs}
+        model["offered"] = names_in.offered(later, {*loaded.decl.inputs, *(n.entity for n in needs)})
         model["brief"] = {k: self._brief(loaded, view.parts, k, v) for k, v in names_in.found.items()}
         model["tree"] = nests_of(view, words)
         csv = view.coefficients_path and Path(view.coefficients_path).resolve()
@@ -516,7 +585,11 @@ class Workspace:
             return self._set_value(step_id, file, args)
         with self._at_once():  # held from reading the files to writing them, so two edits at once are both kept
             pkg, spec, csv_path = self._spec_of(step_id, file)
-            if op in ROW_OPS and csv_path is not None and _changed_rows(pkg, spec, csv_path.name) is not None:
+            if (
+                (op in ROW_OPS or args.get("rows"))
+                and csv_path is not None
+                and _changed_rows(pkg, spec, csv_path.name) is not None
+            ):
                 raise EditError(
                     f"coefficients: in project.yaml changes rows of {csv_path.name}, and the app does not edit those "
                     f"yet; change them in the CSV that project.yaml names"
@@ -530,12 +603,30 @@ class Workspace:
         file again goes, so that the starter's later changes reach the project."""
         from .history import needless
 
-        self.session.write(changes)
-        self._reread()
+        self._write_if_it_loads(changes, self.session.write)
         gone = needless(self, [c.path for c in changes])
         if gone:
             self.session.write(gone)
             self._reread()
+
+    def _write_if_it_loads(self, changes: list[Change], write: Callable[[list[Change]], None]) -> None:
+        """Write the changes (write: a way of the session's) and read the files again. When the project loaded before them and does not now, they are
+        taken back at once and refused with the loader's reason."""
+        loaded = self._current().loaded is not None
+        try:
+            with self.session.all_or_nothing(changes):
+                write(changes)
+                self._reread()
+                if loaded and self._current().loaded is None:
+                    raise EditError(self._current().error or "the project does not load with it")
+        except EditError as exc:
+            self._state = None
+            why = re.sub(r"^\S+?:\d+: ", "", str(exc))  # the line of a starter that the value is merged into
+            what = "taken back" if write == self.session.revert else "written"
+            raise EditError(f"the project would not load, so nothing was {what}: {why}") from None
+        except BaseException:
+            self._state = None
+            raise
 
     def _set_value(self, step_id: str, file: str | None, args: dict) -> dict:
         """One entry of the step's spec, or of the file of a step without one, set to a value ("" takes it out)."""
@@ -768,15 +859,20 @@ class Workspace:
     ) -> list[tuple[str, str]] | None:
         """The package's steps, (label, stage) in order, were the project's own steps: entry `name` set to change
         (_GONE: no entry), where it stands or after the others (last); None when that does not read."""
-        from ..core.packages import step_changes
-        from ..core.packages.extensions import package_roots
-        from ..core.steps.package_files import load_package
-
         own = dict(self._own_changes(loaded))
         if change is _GONE or last:
             own.pop(name, None)
         if change is not _GONE:
             own[name] = change
+        return self._arranged(loaded, package, own)
+
+    def _arranged(self, loaded: _Loaded, package: str, own: dict) -> list[tuple[str, str]] | None:
+        """The package's steps, (label, stage) in order, were the project's own steps: these; None when that does not
+        read."""
+        from ..core.packages import step_changes
+        from ..core.packages.extensions import package_roots
+        from ..core.steps.package_files import load_package
+
         try:
             mine = step_changes.parse(own, loaded.decl.packages).get(package, {})
             changes = step_changes.combine(self._parent_changes(loaded, package), mine)
@@ -785,13 +881,22 @@ class Workspace:
             return None
         return [(s.label, s.stage) for s in pkg.steps]
 
+    def lists(self, loaded: _Loaded, step_id: str) -> bool:
+        """Whether the package has the step in its order without the project's own steps:."""
+        package = step_id.partition(".")[0]
+        if package not in loaded._listed:
+            order = self._arranged(loaded, package, {}) if package in loaded.decl.packages else None
+            loaded._listed[package] = {f"{package}.{label}" for label, _ in order or ()}
+        return step_id in loaded._listed[package]
+
     def _place_change(
         self, loaded: _Loaded, package: str, index: int, step: "StepDecl", op: str, args: dict
-    ) -> tuple[object, bool]:
+    ) -> tuple[object, bool] | None:
         """What the project's own steps: entry of the step becomes for a move or a take out: TAKE_OUT, a mapping, or
         None (no entry: the order the project wants is the one the files give without it); and whether it goes
         after the other entries. They apply in the order they are written, so a second move of a step may only come
-        out right once the moves written after its first have been made."""
+        out right once the moves written after its first have been made. None when no entry of the step gives the
+        order."""
         from ..core.packages import step_changes
         from .step_edits import TAKE_OUT
 
@@ -825,27 +930,84 @@ class Workspace:
             got = self._order(loaded, package, name, None if entry is TAKE_OUT else entry, last)
             if got == want:
                 return (None if entry is _GONE else entry), last
-        raise EditError("this move can't be written as one line of steps: in project.yaml; edit project.yaml")
+        return None
+
+    def _other_move(self, loaded: _Loaded, package: str, index: int, to: int) -> str:
+        """What to do in place of a move that no line of the step itself can say: the same change of places as a move
+        of the step beside it, else a move first of those whose own lines put them beside it."""
+        from ..core.packages.step_changes import PLACES
+
+        steps = loaded.declarations.packages[package].steps
+        label = steps[index].label
+        if abs(to - index) == 1 and self._place_change(loaded, package, to, steps[to], "move_step", {"to": index}):
+            return f"move {steps[to].label} {'up' if to > index else 'down'} instead, which gives the same order"
+        held = [
+            name.partition(".")[2]
+            for name, entry in self._own_changes(loaded).items()
+            if name.startswith(f"{package}.") and isinstance(entry, dict)
+            if any(str(entry.get(word)).removeprefix(f"{package}.") == label for word in PLACES[:2])
+        ]
+        if held:
+            names = " and ".join(held)
+            return f"steps: puts {names} right beside {label}, so move {names} first, or edit project.yaml"
+        return "edit project.yaml"
 
     def step_edit(self, step_id: str, op: str, args: dict) -> dict:
         """A change of a step's settings or of its place in its package (step_edits.py), written, and the step as
         it now reads (None when it was taken out)."""
         with self._at_once():  # from reading the files to writing them, so two edits at once are both kept
             made = self._put_back(step_id) if op == "put_back_step" else self._plan_step_edit(step_id, op, args)
-            self.session.write([made])
-            self._state = None
+            lost = self._loses(step_id, made) if made.path.name == "project.yaml" else None
+            self._write_if_it_loads([made], self.session.write)
+            if made.path.name == "project.yaml":
+                self.session.nulled.pop(step_id, None)
+                self.session.lost.pop(step_id, None)
+                if lost:
+                    self.session.lost[step_id] = lost
+                if op == "take_out_step":
+                    self.session.nulled[step_id] = made
+            elif op == "take_out_step" and made.before is not None:
+                self.session.taken_out[step_id] = plain(made.before)
         loaded = self.state().loaded
         there = op != "take_out_step" and (loaded is None or step_id in loaded.ids)
         return {"step": self.step(step_id) if there else None, "changes": self.changes()}
 
+    def _entry_change(self, step_id: str, name: str, entry: object, last: bool = False) -> Change:
+        """The step's entry in steps: of project.yaml set to this (step_edits.set_step_change), with the comments that
+        it lost before."""
+        from .step_edits import set_step_change
+
+        def put(text: str) -> str:
+            key, text = self._fuller(step_id, name, text) if entry is not None else (name, text)
+            return set_step_change(text, key, entry, last)
+
+        return change(self.root / "project.yaml", put)
+
+    def _fuller(self, step_id: str, name: str, text: str) -> tuple[str, str]:
+        """(the key of the step's entry in steps:, project.yaml's text) with the comments that the entry lost to the
+        app's edits, unless someone wrote in it since."""
+        from .changes import with_its_comments
+
+        lost = self.session.lost.get(step_id)
+        return with_its_comments(text, name, *lost) if lost else (name, text)
+
+    def _loses(self, step_id: str, made: Change) -> tuple[str, str, str] | None:
+        """What to keep in Session.lost of an edit of the step's entry; None when no comment of it goes."""
+        from .step_edits import _comments
+
+        loaded, after = self._current().loaded, plain(made.after or "")
+        name = self._key(loaded, step_id) if loaded else step_id
+        key, fuller = self._fuller(step_id, name, plain(made.before or ""))
+        return (key, fuller, after) if len(_comments(after)) < len(_comments(fuller)) else None
+
     def _plan_step_edit(self, step_id: str, op: str, args: dict) -> Change:
         from .step_edits import (
+            keeping,
             merge_patch,
             parse_value,
             reorder,
             reorder_stage,
             set_file_with,
-            set_step_change,
             set_step_with,
             with_value,
         )
@@ -853,7 +1015,6 @@ class Workspace:
         loaded, package, index, pkg, step = self._find(step_id)
         if not step.file:
             raise EditError(f"{step_id} is not listed in a package.yaml or in project.yaml")
-        project = self.root / "project.yaml"
         name = self._key(loaded, f"{package}.{step.label}")
         if op in ("set_setting", "unset_setting", "restore_setting"):
             key = str(args.get("key") or "").strip()
@@ -861,6 +1022,7 @@ class Workspace:
                 raise EditError(f"{key!r} is not a setting's name: letters, digits and _")
             inner = tuple(str(k) for k in args.get("path") or ())
             value = parse_value(str(args.get("value", ""))) if op == "set_setting" and args.get("value") else None
+            entered = value
             if op == "set_setting" and inner:  # one entry of a setting that is a mapping
                 held = self._prices(loaded, package, step)[0] if key == PRICES else None
                 now = step.options.get(PRICES) if key == PRICES else (step.options.get("with") or {}).get(key)
@@ -869,7 +1031,7 @@ class Workspace:
                 op = "unset_setting"
             if key == PRICES:
                 entry = self._prices_change(loaded, package, step, op, value)
-                return change(project, lambda text: set_step_change(text, name, entry or None))
+                return self._entry_change(step_id, name, entry or None)
             written, base, own = self._with(loaded, package, step)
             desired = dict(written)
             if op == "set_setting":
@@ -886,7 +1048,9 @@ class Workspace:
                 def put_with(text: str) -> str:
                     now = _at(load_yaml(text), item)
                     new = dict(now.get("with") or {}) if isinstance(now, dict) else {}
-                    if op == "set_setting":
+                    if op == "set_setting" and inner and isinstance(new.get(key), dict):  # as the file writes the rest
+                        new[key] = with_value(new[key], inner, entered)
+                    elif op == "set_setting":
                         new[key] = value
                     else:
                         new.pop(key, None)
@@ -894,11 +1058,11 @@ class Workspace:
 
                 made = change(file, put_with)
             else:
-                patch = merge_patch(base, desired)
+                patch = keeping(own.get("with"), merge_patch(base, desired), desired)
                 entry = {k: v for k, v in own.items() if k != "with"}
                 if patch:
                     entry["with"] = patch
-                made = change(project, lambda text: set_step_change(text, name, entry or None))
+                made = self._entry_change(step_id, name, entry or None)
         elif op in ("move_step", "take_out_step"):
             if op == "take_out_step" and len(pkg.steps) == 1:
                 raise EditError(f"it is the only step of package {package}; take the package out of run: instead")
@@ -913,12 +1077,13 @@ class Workspace:
                 else:
                     made = change(self._list_file(pkg), lambda text: reorder(text, at[1], to))
             else:
-                place, last = self._place_change(loaded, package, index, step, op, args)
-
-                def put(text: str) -> str:
-                    return set_step_change(set_step_change(text, name, None) if last else text, name, place)
-
-                made = change(project, put)
+                found = self._place_change(loaded, package, index, step, op, args)
+                if found is None:
+                    said = self._other_move(loaded, package, index, int(args.get("to", index)))
+                    what = "move" if op == "move_step" else "take out"
+                    raise EditError(f"this {what} can't be written as one line of steps: in project.yaml; {said}")
+                place, last = found
+                made = self._entry_change(step_id, name, place, last)
         else:
             raise EditError(f"no step edit {op}")
         return made
@@ -927,7 +1092,7 @@ class Workspace:
         """The project's own steps: entry of the step once how its shadow prices are found is set to value, taken out
         (`shadow_pricing: null`, no shadow prices) or put back. It goes there whoever owns the step's file: what the
         prices must fit stays in the spec."""
-        from .step_edits import merge_patch
+        from .step_edits import keeping, merge_patch
 
         own = self._own_changes(loaded).get(f"{package}.{step.label}") or {}
         entry = {k: v for k, v in own.items() if k != PRICES}
@@ -936,25 +1101,69 @@ class Workspace:
             if not isinstance(value, dict):
                 raise EditError("shadow_pricing is a mapping, such as {method: simulation, max_iterations: 10}")
             if value != (starter or {}):
-                entry[PRICES] = merge_patch(below, value)
+                entry[PRICES] = keeping(own.get(PRICES), merge_patch(below, value), value)
         elif op == "unset_setting" and starter is not None:
             entry[PRICES] = None
         return entry
 
     def _put_back(self, step_id: str) -> Change:
-        """Drop the project's own `null` of a step in steps:, so the step runs again where its files put it."""
-        from .step_edits import set_step_change
+        """Put what the project's own steps: said of a step back in place of its `null` there (nothing, for one that
+        was null when the app started: the step runs where its files put it); or name it again in the project's own
+        package.yaml. When its place cannot be had there, such as after a step that is out of the run too, the entry
+        goes after the others, or says its settings alone."""
+        from ..core.packages.step_changes import PLACES
+        from .changes import as_it_stood
+        from .files import put_back
+        from .history import entries_of, moved_beside
+        from .left_out import left_out
+        from .step_edits import put_last, set_step_change
 
         loaded = self.state().loaded
         if loaded is None:
             raise EditError(self.state().error or "the project could not be read")
         own = self._own_changes(loaded)
+        missing = {} if step_id in own else left_out(self, loaded)
+        if step_id in missing:
+            return change(*missing[step_id])
         if step_id not in own or own[step_id] is not None:
             raise EditError(f"this project's steps: does not take {step_id} out")
-        key = self._key(loaded, step_id)
-        return change(self.root / "project.yaml", lambda text: set_step_change(text, key, None))
+        key, project = self._key(loaded, step_id), self.root / "project.yaml"
+        out = self.session.nulled.get(step_id)
+        before = plain((out and out.before) or self.session.original(project) or "")
+        held = entries_of(self, loaded, before).get(step_id)
+        settings = {k: v for k, v in (held or {}).items() if k not in PLACES}
+        ways = [(held, False), (held, True), (settings, False)]
+        package = step_id.partition(".")[0]
+        reads = (w for w in ways if self._order(loaded, package, step_id, w[0] or _GONE, w[1]) is not None)
+        entry, last = next(reads, ways[0])
+
+        def put(text: str) -> str:
+            back = in_place(text)
+            return put_last(back, key) if last else back
+
+        def in_place(text: str) -> str:
+            back = set_step_change(text, key, entry)
+            if entry != held:
+                return back
+            whole = put_back(before, plain(out.after or ""), text, apart=False) if out else None  # comments and all
+            with suppress(yaml.YAMLError):  # the lines beside it are others now
+                if whole is not None and load_yaml(whole) == load_yaml(back):
+                    return whole
+            late = moved_beside(key, before, plain(self.session.mine(project) or text), text)
+            return as_it_stood(before, set_step_change(text, key, None), ("steps", key), back, late)
+
+        return change(project, put)
 
     # ------------------------------------------------------------------ runs
+    def of_flow(self, flow: str) -> dict:
+        """The run order and lint's problems of a flow of run:, which may be another than the app shows."""
+        ws = self
+        if flow and flow != self.project().get("flow"):
+            with self._lock:
+                ws = self._flows.setdefault(flow, Workspace(self.root, flow))
+        project = ws.project()
+        return {"flow": flow, "error": project["error"], "problems": project.get("problems", []), "order": ws.steps()}
+
     def runs(self) -> dict:
         """The project's saved runs (as `choicegraph list` lists them), the scenarios it can run, and the run the
         app started."""
@@ -985,27 +1194,24 @@ class Workspace:
 
     def undo(self, args: dict) -> dict:
         """Take changes back: {items: [ids]}, {step: the changes of one step}, {all: true}; made_here: only those the
-        app made. {bring_back: true} undoes the last revert."""
+        app made. {bring_back: true} undoes the last revert. open: {step, file}: the step the page shows, to answer with
+        as it now reads."""
         from . import history
 
         with self._at_once():
             if args.get("bring_back"):
-                self.session.bring_back()
+                self._write_if_it_loads(self.session.brought_back(), self.session.bring_back)
             else:
-                ids = args.get("items")
-                if ids is None:
-                    found = history.changes(self)
-                    step = args.get("step")
-                    if step is None and not args.get("all"):
-                        raise EditError("say which changes to take back")
-                    ids = [
-                        i.id
-                        for i in found
-                        if (args.get("all") or step in i.steps) and (i.here or not args.get("made_here"))
-                    ]
-                history.take_back(self, ids)
-            self._reread()
-            return {"changes": self.changes()}
+                ids, step = args.get("items"), None if args.get("all") else args.get("step")
+                if ids is None and step is None and not args.get("all"):
+                    raise EditError("say which changes to take back")
+                changes = history.take_back(self, ids, step, made_here=bool(args.get("made_here")))
+                self._write_if_it_loads(changes, self.session.revert)
+            out: dict = {"changes": self.changes()}
+            shown = args.get("open")
+            if isinstance(shown, dict):
+                out["step"] = self.step(str(shown.get("step", "")), shown.get("file") or None)
+            return out
 
     def changes(self) -> dict:
         """What the project changes in its models and steps, one change at a time (history.py)."""
@@ -1054,21 +1260,20 @@ def _is_model(step: "StepDecl") -> bool:
     return isinstance(step, ModelStep)
 
 
-def _problems(graph: "SystemGraph", step: "StepDecl", index: int) -> list[str]:
-    """Lint's problems with a step: those about it or in a spec it reads, those in the file of its settings, and a
-    column of the inputs that it is the first to read and nobody has (its own writer may come later in the run)."""
-    found = graph.problems_of(f"s:{step.package}:{index}")
-    own = shown(step.file) if step.folder and step.file else None
-    reads = f", which {step.label} reads"
-    return [*found, *(p for p in graph.problems if p not in found and (own and p.file == own or reads in p))]
-
-
 def _run_row(name: str, meta: dict, size: int | None) -> dict:
-    """A saved run in the list the Run and Results screens show."""
+    """A saved run in the list the Run and Results screens show. outcome: its status in one word, also for a run of
+    several seeds or a study; opens: whether the Results screen can show it."""
+    from ..core.saved import runs
+
     scenario = meta.get("scenario")
+    outcome = meta.get("outcome") or runs.status(meta)
+    several = "seeds" in meta or "wanted" in meta  # run --seeds, or a study: their runs are in the folder
     return {
         "name": name,
-        **{k: meta.get(k) for k in ("status", "started", "seconds", "peak_gb", "message")},
+        **{k: meta.get(k) for k in ("started", "seconds", "peak_gb", "message")},
+        "status": meta.get("status") if several else outcome,
+        "outcome": outcome,
+        "opens": not several and outcome not in ("running", "unreadable"),
         "scenario": scenario.get("name") if isinstance(scenario, dict) else scenario,
         "mb": None if size is None else round(size / 1e6, 1),
     }

@@ -28,20 +28,26 @@ import itertools
 import re
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..data import key_text
 from ..engine import ANY, _covers, _wildness, index_patterns
 from ..errors import SpecError
+from .effects import Effect, effect_of, is_coefficient, untouched
 from .files import plain, read
-from .hours import BY, hours_of, lane
+from .hours import BY, Lane, Value, by_hour_of, hours_of, lane, reads_of, shape_of
 from .model import ModelView, Term
 from .parts import ATTRIBUTES, PREPARE, sets_of
 from .words import Words, plain_name
 
+if TYPE_CHECKING:
+    from .parts import Names
+
 NO_CELL = -1
 ALL_ROWS = "all"  # the column of the coefficients that no key picks, when most of them are such
+_ASKS = re.compile(r"chooser\.(\w+) == (\w+)")
 _SHARE = re.compile(r"([\d.]+) \* \(chooser\.(\w+) == (\w+)\)")
 
 
@@ -62,20 +68,25 @@ def refs_of(term: Term) -> list[Ref]:
     found: dict[Ref, None] = {}
     inside: set[ast.AST] = set()
     for node in ast.walk(tree):  # from the outside in, so p.x[k] comes before its p.x
-        keys: list[ast.expr] = []
-        name = node
-        if isinstance(node, ast.Subscript):
-            keys = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
-            name = node.value
-        if name in inside or not (
-            isinstance(name, ast.Attribute) and isinstance(name.value, ast.Name) and name.value.id == "p"
-        ):
-            continue
-        inside.add(name)
-        said = [ast.unparse(k) for k in keys]
-        found[Ref(name.attr, tuple(k for k in said if k != "alt"), "alt" in said)] = None
+        ref = None if node in inside else _ref_at(node)
+        if ref is not None:
+            inside.update(ast.walk(node))
+            found[ref] = None
     order = {n: i for i, n in enumerate(term.coefficients)}
     return sorted(found, key=lambda r: order.get(r.name, len(order)))
+
+
+def _ref_at(node: ast.AST) -> Ref | None:
+    """The coefficient an expression is, as refs_of gives it."""
+    if not is_coefficient(node):
+        return None
+    keys: list[ast.expr] = []
+    if isinstance(node, ast.Subscript):
+        keys = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
+        node = node.value
+    assert isinstance(node, ast.Attribute)
+    said = [ast.unparse(k) for k in keys]
+    return Ref(node.attr, tuple(k for k in said if k != "alt"), "alt" in said)
 
 
 class _Cells:
@@ -133,9 +144,11 @@ class _Key:
     uses: int = 0
 
 
-def _keys_of(refs: list[Ref], cells: _Cells, words: Words, step: str) -> list[_Key]:
-    """The keys, with those that share values (`purpose` and `chooser.primary_purpose`) as one. A key whose values
-    the rows may not all name has one more, `*`: a chooser of any other value, who reads the rows of `*`."""
+def _keys_of(refs: list[Ref], cells: _Cells, words: Words, step: str, raw: dict) -> list[_Key]:
+    """The keys, with those that share values (`purpose` and `chooser.primary_purpose`) as one. A key has the values
+    that the spec lists (`values:`); without a list, those its rows name, and one more, `*`, when they may not name
+    them all: a chooser of any other value, who reads the rows of `*`."""
+    listed = _listed(raw)
     values: dict[str, dict[str, None]] = {}
     uses: Counter[str] = Counter()
     for ref in refs:
@@ -149,7 +162,7 @@ def _keys_of(refs: list[Ref], cells: _Cells, words: Words, step: str) -> list[_K
                     mine[keys[i]] = None
     out: list[_Key] = []
     for name, found in values.items():
-        got = list(found)
+        got = listed.get(name) or list(found)
         only = words.only.get(step, {}).get(name)
         if only:
             got = [v for v in got if v in only]
@@ -167,10 +180,21 @@ def _keys_of(refs: list[Ref], cells: _Cells, words: Words, step: str) -> list[_K
             key.values.sort(key=lambda v: places[v] or 0)
         elif all(v.isdigit() for v in key.values):
             key.values.sort(key=int)
-        if key.values and not any(step in words.only and n in words.only[step] for n in key.names):
+        told = any(n in listed or n in words.only.get(step, {}) for n in key.names)
+        if key.values and not told:
             if _has_others(refs, cells, key, words):
                 key.values.append(ANY)
     return [k for k in out if k.values]
+
+
+def _listed(raw: dict) -> dict[str, list[str]]:
+    """Each key whose values the spec lists: `keys: {party: {from: chooser.party, values: [indiv, joint]}}`."""
+    keys = raw.get("keys")
+    return {
+        str(name): [str(v) for v in said["values"]]
+        for name, said in (keys.items() if isinstance(keys, dict) else ())
+        if isinstance(said, dict) and isinstance(said.get("values"), list)
+    }
 
 
 def _has_others(refs: list[Ref], cells: _Cells, key: _Key, words: Words) -> bool:
@@ -258,27 +282,31 @@ def lay_out(
     step: str,
     find: Callable[[str], Path | None],
     shown: Callable[[Path], str],
+    names: "Names",
 ) -> dict | None:
     """The spec's table, or None for a spec that has none (its other parts still show). find gives a file the spec
-    names, as a run finds it."""
+    names, as a run finds it; names says what the names in the spec mean."""
     raw = view.raw
     if isinstance(raw.get("probabilities"), dict):
         return _shares(view, words, step, find, shown)
     if isinstance(raw.get("interactions"), list):
-        return _together(view, words)
+        types = names.member_codes(str(raw.get("member")), str(raw.get("member_type")))
+        return _together(view, _with_codes(words, {str(raw.get("member_type")): types}))
     if not view.terms:
         return None
-    fixed = None if view.rows and any(t.coefficients for t in view.terms) else _fixed(view, words)
+    asked = {f"chooser.{c}" for t in view.terms for c, _ in _ASKS.findall(t.text)}
+    refs = [refs_of(t) for t in view.terms]
+    every = [r for some in refs for r in some]
+    words = _with_codes(words, _codes_of(names, sorted(asked | {k for r in every for k in r.keys})))
+    fixed = None if view.rows and any(t.coefficients for t in view.terms) else _fixed(view, words, names)
     if fixed is not None:
         return fixed
     model = str(raw.get("model") or step)
-    refs = [refs_of(t) for t in view.terms]
-    every = [r for some in refs for r in some]
     cells = _Cells(view)
-    keys = _keys_of(every, cells, words, step)
+    keys = _keys_of(every, cells, words, step, raw)
     alternatives = _alternatives(view, every)
     pairs = _pairs(raw, find)
-    hours = None if pairs is None or alternatives else _hours(view, refs, pairs, words, model)
+    hours = None if pairs is None or alternatives else _hours(view, refs, pairs, words, keys, names)
     out: dict = {"groups": []}
     down: _Key | None = None  # the key that is the columns
     if hours is not None:
@@ -302,14 +330,33 @@ def lay_out(
         for k in picks
     ]  # fmt: skip
     ids = [c["id"] for c in out["columns"]]
-    out["refs"] = [[_ref_json(r, cells, ids, out["shape"], down, picks, words) for r in some] for some in refs]
+    of_all = alternatives if out["shape"] == "alternatives" else []
+    out["refs"] = [
+        [
+            {**_ref_json(r, cells, ids, out["shape"], down, picks, words), **_effect_json(t, r, view, of_all, names)}
+            for r in some
+        ]
+        for t, some in zip(view.terms, refs)
+    ]
     out["labels"] = [label_of(t, some, words, model) for t, some in zip(view.terms, refs)]
     if hours is None:
-        out["rows"] = _rows(refs)
         out["blocks"] = _blocks(view, words)
+        out["rows"] = _rows(refs, out["blocks"]["of"] if out["blocks"] else None)
     unused = [i for i, r in enumerate(view.rows) if not r.used_by and not _nest_scale(view, r.name)]
     out["unused"] = unused
     return out
+
+
+def _codes_of(names: "Names", columns: list[str]) -> dict[str, dict[str, str]]:
+    """What the project's own `codes:` say of the values of these keys and columns."""
+    return {c.rpartition(".")[2]: names.codes(c) for c in columns if not c.isdigit() and c[:1] not in "'\""}
+
+
+def _with_codes(words: Words, said: dict[str, dict[str, str]]) -> Words:
+    """The words, with the project's own codes: one code may mean another thing in another region, so the project's
+    come before the extension's."""
+    mine = {c: {v: t[:1].upper() + t[1:] for v, t in codes.items()} for c, codes in said.items() if codes}
+    return replace(words, codes={**words.codes, **mine})
 
 
 def _nest_scale(view: ModelView, name: str) -> bool:
@@ -351,18 +398,58 @@ def _ref_json(
     }
 
 
-def _rows(refs: list[list[Ref]]) -> list[list[int]]:
-    """The terms of each row: those that read the same coefficients the same way share one."""
+def _effect_json(term: Term, ref: Ref, view: ModelView, alternatives: list[str], names: "Names") -> dict:
+    """What the number does (effects.py): sign, the amounts it is multiplied by, and the options it does not touch."""
+    try:
+        tree = ast.parse(term.text, mode="eval").body
+    except (SyntaxError, RecursionError):
+        return {"sign": 0, "amounts": [], "off": []}
+
+    def sign_of(node: ast.AST) -> int:
+        name = node.value if isinstance(node, ast.Subscript) else node
+        rows = [r for r in view.rows if isinstance(name, ast.Attribute) and r.name == name.attr]
+        signs = {(x > 0) - (x < 0) for r in rows for x in map(_number, r.values.values()) if x}
+        return signs.pop() if len(signs) == 1 else 0
+
+    parts = [p for p in view.parts if p.section == ATTRIBUTES]
+    known = {p.name for p in parts}
+
+    def define(name: str, alternative: str) -> str | None:
+        if name not in known:
+            return None
+        mine = [p for p in parts if p.name == name]
+        own = next((p for p in mine if alternative in p.alternatives), None)
+        every = own or next((p for p in mine if not p.under), None)
+        return every.text if every is not None else "0"
+
+    def is_ref(node: ast.AST) -> bool:
+        return _ref_at(node) == ref
+
+    effect: Effect = effect_of(tree, is_ref, sign_of, names.yes_no)
+    return {**asdict(effect), "off": untouched(tree, is_ref, alternatives, define)}
+
+
+def _rows(refs: list[list[Ref]], blocks: list | None = None) -> list[list[int]]:
+    """The terms of each row: those that read the same coefficients the same way share one. blocks: the block each
+    term stands in; a row is in one block."""
     out: dict[object, list[int]] = {}
     for i, some in enumerate(refs):
-        out.setdefault(tuple(some) if some else i, []).append(i)
+        out.setdefault((blocks[i] if blocks else None, tuple(some)) if some else i, []).append(i)
     return list(out.values())
 
 
+def _asks_once(text: str) -> dict[str, str]:
+    """The columns that a term asks one value of; `ptype == 4 or ptype == 5` stands under neither."""
+    asked: dict[str, set[str]] = {}
+    for column, value in _ASKS.findall(text):
+        asked.setdefault(column, set()).add(value)
+    return {c: next(iter(values)) for c, values in asked.items() if len(values) == 1}
+
+
 def _blocks(view: ModelView, words: Words) -> dict | None:
-    """A column of the chooser that every term asks a value of (`chooser.ptype == 3`): the terms then stand under that
+    """A column of the chooser that every term asks one value of (`chooser.ptype == 3`): the terms then stand under that
     value. None when there is no such column."""
-    asks = [dict(re.findall(r"chooser\.(\w+) == (\w+)", t.text)) for t in view.terms]
+    asks = [_asks_once(t.text) for t in view.terms]
     for column in asks[0] if asks else ():
         values = [a.get(column) for a in asks]
         if all(v is not None for v in values) and len(set(values)) > 2:
@@ -394,30 +481,81 @@ def _pairs(raw: dict, find: Callable[[str], Path | None]) -> list[tuple[int, int
 
 
 def _hours(
-    view: ModelView, refs: list[list[Ref]], pairs: list[tuple[int, int]], words: Words, model: str
+    view: ModelView, refs: list[list[Ref]], pairs: list[tuple[int, int]], words: Words, keys: list[_Key], names: "Names"
 ) -> dict | None:
-    """The parts of a schedule's table, or None when no term is tied to an hour."""
+    """The parts of a schedule's table, or None when no term is tied to an hour. The hours of some terms may differ by
+    the picked keys (`late_start` of a shopping tour): `by_pick` has the parts for each choice of the keys in `picks`,
+    by the places of the options joined with a comma, as the cells of a coefficient have (_ref_json)."""
     hours = hours_of(pairs)
     attributes = {p.name: p.text for p in view.parts if p.section == ATTRIBUTES and not p.under}
-    lanes = [lane(t.text, hours, attributes) if len(some) == 1 else None for t, some in zip(view.terms, refs)]
-    if not any(lanes):
+    texts = [t.text if len(some) == 1 else None for t, some in zip(view.terms, refs)]
+    known: dict[str, bool] = {}  # an amount -> whether it is only a yes or no
+
+    def tied(text: str, given: dict[str, Value] | None = None) -> Lane | None:
+        la = lane(text, hours, attributes, given)
+        for a in la.amounts if la is not None else ():
+            if a not in known:
+                known[a] = names.yes_no(ast.parse(a, mode="eval").body)
+        return None if la is None else replace(la, amounts=[a for a in la.amounts if not known[a]])
+
+    reads = [set() if text is None else reads_of(text, attributes) for text in texts]
+    lanes = [None if text is None else tied(text) for text in texts]
+    columns = [_columns_of(k, view.raw) for k in keys]
+    picks = [i for i, mine in enumerate(columns) if any(mine & asked for asked in reads)]
+    by_pick = {}
+    for some in itertools.product(*(range(len(keys[i].values)) for i in picks)):
+        values = [(i, keys[i].values[o]) for i, o in zip(picks, some)]
+        given = {c: _constant(v) for i, v in values if v != ANY for c in columns[i]}
+        mine = [tied(t, given) if t and given.keys() & asked else la for t, asked, la in zip(texts, reads, lanes)]
+        by_pick[",".join(map(str, some))] = _hour_parts(view, mine, hours, attributes, words)
+    if not any(table["parts"] for table in by_pick.values()):
         return None
+    first = next(iter(by_pick.values()))
     clock = hours["start"][-1] <= 24
-    # everyone's own row of each part, whose numbers give the bars of the chances
-    common = Counter(la.who for la in lanes if la is not None and la.first is not None).most_common(1)
+    return {"clock": clock, "pairs": pairs, **first, "picks": picks, "by_pick": by_pick if picks else {}}
+
+
+def _columns_of(key: _Key, raw: dict) -> set[str]:
+    """The columns of the chooser whose value a key is: `tour_type: {from: chooser.tour_type}`."""
+    keys = raw.get("keys") if isinstance(raw.get("keys"), dict) else {}
+    assert isinstance(keys, dict)
+    said = [keys.get(name, name) for name in key.names]
+    return {str(s.get("from") if isinstance(s, dict) else s).strip() for s in said}
+
+
+def _constant(value: str) -> Value:
+    """A key's value, text in the CSV, as a spec writes it."""
+    if value in ("True", "False"):
+        return value == "True"
+    return int(value) if re.fullmatch(r"-?\d+", value) else value
+
+
+def _hour_parts(
+    view: ModelView, lanes: list[Lane | None], hours: dict[str, list[int]], attributes: dict[str, str], words: Words
+) -> dict:
+    """The rows of leaving, getting back and the time away. rest: the terms no single hour decides; off: those that are
+    0 for the picked values; common: whom the terms that the chances are worked out from hold for."""
+    # the terms that hold for everyone, or for most (every tour but escorting), whose numbers give the chances
+    most = Counter(la.who for la in lanes if la is not None and la.first is not None and not la.amounts).most_common(1)
+    common = {"", most[0][0]} if most else {""}
     parts = []
     for by in BY:
         rows: list[dict] = []
         for i, la in enumerate(lanes):
-            if la is None or la.by != by:
+            if la is None or la.by != by or la.nothing:
                 continue
             if la.factors:
-                step = {round(b - a, 9) for a, b in zip(la.factors, la.factors[1:])}
-                each = {"factors": la.factors, "even": step.pop() if len(step) == 1 else None}
+                text = by_hour_of(view.terms[i].text, attributes)
+                each = {
+                    "factors": la.factors,
+                    "shape": shape_of(hours[by], la.factors),
+                    "text": text,
+                    "amounts": la.amounts,
+                }
                 rows.append({"terms": [i], "who": la.who, "runs": [], "each": each})
                 continue
             assert la.first is not None and la.last is not None
-            run = {"term": i, "from": hours[by].index(la.first), "count": la.last - la.first + 1}
+            run = {"term": i, "from": hours[by].index(la.first), "count": la.last - la.first + 1, "amounts": la.amounts}
             row = next((r for r in rows if r["who"] == la.who and r["runs"] and _free(r["runs"], run)), None)
             if row is None:
                 rows.append({"terms": [i], "who": la.who, "runs": [run], "each": None})
@@ -427,12 +565,15 @@ def _hours(
         for row in rows:
             shared = len(row["terms"]) > 2
             row["label"] = (words.who.get(row["who"]) or ("" if row["who"] else "Everyone")) if shared else ""
-            row["common"] = bool(common) and bool(row["runs"]) and row["who"] == common[0][0]
+            row["common"] = row["who"] in common
         rows.sort(key=lambda r: 2 if r["each"] else 0 if len(r["terms"]) > 2 else 1)
         if rows:
             parts.append({"by": by, "hours": hours[by], "rows": rows})
     rest = [i for i, la in enumerate(lanes) if la is None]
-    return {"clock": clock, "pairs": pairs, "parts": parts, "rest": rest}
+    off = [i for i, la in enumerate(lanes) if la is not None and la.nothing]
+    held = most[0][0] if most else ""
+    said = words.who.get(held, held).lower() if held else "everyone"
+    return {"parts": parts, "rest": rest, "off": off, "common": said}
 
 
 def _free(runs: list[dict], run: dict) -> bool:
@@ -534,7 +675,7 @@ def _together(view: ModelView, words: Words) -> dict:
     }
 
 
-def _fixed(view: ModelView, words: Words) -> dict | None:
+def _fixed(view: ModelView, words: Words, names: "Names") -> dict | None:
     """Shares written in the spec by the chooser's type, `0.8 * (chooser.ptype == 1) + ...` for each alternative."""
     found: dict[str, dict[str, float]] = {}
     column = ""
@@ -544,6 +685,7 @@ def _fixed(view: ModelView, words: Words) -> dict | None:
                 found.setdefault(p.under, {})[value] = float(share)
     if not found or len(view.terms) > 1:
         return None
+    words = _with_codes(words, _codes_of(names, [f"chooser.{column}"]))
     types = dict.fromkeys(t for some in found.values() for t in some)
     order = sorted(types, key=lambda t: (words.place(t, column) or 0, t))
     return {

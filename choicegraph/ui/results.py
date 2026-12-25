@@ -13,6 +13,7 @@ import math
 from pathlib import Path
 
 from ..errors import SpecError
+from .runner import summarise
 
 ROWS = 300  # rows of a table sent to the page
 
@@ -64,8 +65,9 @@ def _folder(root: Path, name: str) -> Path:
 
 def _steps(folder: Path) -> list[dict]:
     path = folder / "steps.csv"
-    if not path.exists():
-        return []
+    if not path.exists():  # it stopped before the end, where steps.csv is written: the steps it had begun
+        begun = summarise(folder / "progress.jsonl", going=False)["steps"]
+        return [{**s, "parts": s["ended"]} for s in begun]
     out: dict[tuple, dict] = {}
     for r in csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))):
         key = (r.get("package"), r.get("name"), r.get("loop"), r.get("iteration"))
@@ -89,6 +91,7 @@ def run_view(root: Path, name: str) -> dict:
 
     folder = _folder(root, name)
     meta = runs.read(folder)
+    meta["status"] = runs.status(meta)  # stopped, when its process is gone and wrote no end
     summaries = []
     outputs = Layout(folder).outputs
     for path in sorted(outputs.glob("*/summaries/*.csv")):

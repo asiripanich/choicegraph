@@ -1,6 +1,6 @@
 // The page of a step that is not a choice model: what it reads, what it writes, and its settings.
-import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { first, plural } from "./common.js";
+import { html, useContext, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { first, plural, Stopped, useDraft } from "./common.js";
 import { Steps } from "./shares.js";
 
 export function Flow({ step, edit, open }) {
@@ -62,12 +62,13 @@ export function Settings({ step, edit }) {
 function SetCell({ cell, label, fixed, save }) {
   const [text, setText] = useState(cell.value);
   const own = useRef(null);
+  const locked = useContext(Stopped);
   useEffect(() => { setText(cell.value); }, [cell.value]);
   if (fixed) return html`<span class="mono sm fixed" title="Set by the extension">${cell.value}</span>`;
   const changed = cell.value !== cell.was;
-  const put = async () => { const now = own.current.value; if (now.trim() !== cell.value && !await save(now)) setText(cell.value); };
+  const put = async (e) => { const now = e.target.value; if (now.trim() !== cell.value && !await save(now)) setText(cell.value); };
   const title = `${label}${changed ? `, was ${cell.was === "" ? "not set" : cell.was}` : ""}`;
-  return html`<span><input ref=${own} class=${`txt${changed ? " edited" : ""}`} aria-label=${title} title=${title} spellcheck="false" placeholder=${cell.hint || ""} value=${text}
+  return html`<span><input ref=${own} class=${`txt${changed ? " edited" : ""}`} aria-label=${title} title=${title} spellcheck="false" readonly=${locked} placeholder=${cell.hint || ""} value=${text}
     onInput=${(e) => setText(e.target.value)} onBlur=${put}
     onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setText(cell.value); requestAnimationFrame(() => own.current && own.current.blur()); } }} /></span>`;
 }
@@ -75,8 +76,11 @@ function SetCell({ cell, label, fixed, save }) {
 function NewSetting({ edit, close, file }) {
   const [key, setKey] = useState("");
   const [value, setValue] = useState("");
+  const box = useRef(null);
+  useEffect(() => { box.current.querySelector("input").focus(); }, []);
+  useDraft(key.trim() || value.trim() ? key + value : null, "setting");
   const add = async () => { if (key.trim() && value.trim() && await edit("set_setting", { key: key.trim(), value })) close(); };
-  return html`<div class="newset"><label class="sm">Name <input class="txt" value=${key} placeholder="max_iterations" onInput=${(e) => setKey(e.target.value)} /></label>
+  return html`<div class="newset" ref=${box} onKeyDown=${(e) => { if (e.key === "Escape") close(); }}><label class="sm">Name <input class="txt" value=${key} placeholder="max_iterations" onInput=${(e) => setKey(e.target.value)} /></label>
     <label class="sm">Value <input class="txt" value=${value} placeholder="10, [1, 2] or {a: 1}" onInput=${(e) => setValue(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") add(); }} /></label>
     <button class="btn strong" disabled=${!key.trim() || !value.trim()} onClick=${add}>Add</button><button class="btn" onClick=${close}>Cancel</button>
     <span class="mut sm">${first("saved in")} ${file}</span></div>`;

@@ -114,6 +114,7 @@ def summary(folder: str | Path) -> dict:
     whole = f"{len(done)} runs finished" if len(done) == len(wanted) else f"{len(done)} of {len(wanted)} runs"
     return {
         **meta,
+        "outcome": runs.status(meta),  # in one word
         "status": f"study running, {whole}" if runs.status(meta) == "running" else f"study, {whole}",
         "scenario": ",".join(meta.get("scenarios") or []) or None,
         "seconds": round(sum(run["seconds"] for run in done), 1) if done else None,

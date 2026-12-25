@@ -4,6 +4,7 @@
     GET /static/...          its scripts and styles
     GET /api/project         the project: name, parents, flows, lint's problems
     GET /api/steps           the run order
+    GET /api/flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
     GET /api/step?id=&file=  one step and its model (file: another spec the step reads)
     GET /api/signature       changes when a file of the project changes; the page asks every two seconds
     GET /api/changes         what the project changes in its models and steps, one change at a time (history.py)
@@ -14,7 +15,8 @@
     POST /api/dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
     POST /api/dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
     POST /api/edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
-    POST /api/undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true}
+    POST /api/undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
+                             open: {step, file}: answers that step again too
     POST /api/run            start `choicegraph run` ({name, flow, scenario, memory, workers}; replace: the name of a
                              saved run it may replace); POST /api/stop stops it
 
@@ -131,6 +133,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(ws.project())
             if route == "steps":
                 return self._json(ws.steps())
+            if route == "flow":
+                return self._json(ws.of_flow(query.get("name", "")))
             if route == "step":
                 return self._json(ws.step(query.get("id", ""), query.get("file") or None))
             if route == "signature":

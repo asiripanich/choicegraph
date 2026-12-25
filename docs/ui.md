@@ -24,12 +24,22 @@ rest of the page.
 
 - **One table is the model.** A row is a term of the utility, a column is an option, and a cell is the coefficient:
   blue makes the option more likely, orange less. Click a number to change it.
+- **The colour is what the term does**, not the sign of the number: a coefficient that the term takes away, or that
+  multiplies a cost, has the colour of its effect. It gets stronger up to the number at the end of the scale above
+  the table, and stays the same beyond it. A pale cell multiplies an amount, such as minutes or dollars, so its size
+  does not say how much it matters. A number that makes nothing more or less likely, such as a divisor, has no colour.
 - **Click a term** to read its whole expression, with what each name in it means. **Find** keeps the rows with a word.
 - **A key of the coefficients is a row of buttons** over the table (Work, School, University): the table shows the
   numbers of the one you pick.
 - **A nest is one column** until you open it with ▸, and a row that holds one number for every column shows it once.
-- **Fits** or **Does not fit** is what [`choicegraph lint`](cli.md#lint) says about the step; click it to see why.
+  Where the term is 0 for some options, the row says which ones its number is for. **1 of 5** under a number says that
+  only one option of the closed nest has one.
+- **Fits** or **Does not fit** is what [`choicegraph lint`](cli.md#lint) says about the step; click it to see why. A step
+  that only takes a logsum from a spec with a problem says **Reads a step that does not fit**, with a link to where to mend it.
   **Reads 14 steps, read by 7** opens the links to them.
+- **2 problems found**, at the top right of every screen, lists each problem of the project once, with a link to its step.
+- **The address is where you are**: the step and its tab, the Run screen, or the runs you compare. Back, Forward, a reload
+  and a bookmark work. A step you come back to has the tab, the open term and the Find you left it with.
 
 What the columns are depends on the model:
 
@@ -41,7 +51,13 @@ What the columns are depends on the model:
 | a household's joint day pattern | the options, with a tab each for a person alone, the people together, and the sixth person on |
 | a table of shares | the options, after the keys a row is matched by |
 
-![A work tour's schedule: a column for each hour, with the chance the first row of each part gives on its own](ui-hours.png)
+![A work tour's schedule: a column for each hour, with the chance that the terms for everyone give on their own](ui-hours.png)
+
+In a schedule, a term such as *for each hour before 9* has one number, and each hour is coloured by what the term adds
+there: point at an hour for the sum. The bars show how likely each hour would be if only the terms that hold for everyone counted.
+They leave out the terms of some travellers only, those that multiply an amount, such as a number of trips, and those that
+no single hour decides, such as travel time. Where the hours of a term differ by a key, such as the tour type, the table and the
+bars are those of the value you pick, and the terms that are always 0 for it stand at the end.
 
 ### Match by
 
@@ -54,6 +70,7 @@ Click one to see what it is, the steps that write it, and to take its value from
 ### Nests
 
 **Nests** draws the tree, with each scale in its box to change. A scale of 0 or less, or above its parent's, says so.
+A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other.
 
 ![The nests of tour_mode_choice as a tree, a scale in each nest](ui-nests.png)
 
@@ -85,7 +102,9 @@ A name inside a definition opens too, and the trail at the top (`ivt / ivot / ch
 ### Plain names
 
 *Lives alone* and *Each tour chooses how to travel* come from `words.yaml` in the extension's folder: plain words for
-its steps, alternatives, codes, coefficients and columns. A name that is not in it shows as words made from the name
+its steps, alternatives, codes, coefficients and columns. What a code means may differ by region, so a project's own words come
+first: the `codes:` of a column in `entities.yaml`, then a `words.yaml` in a package folder of the project, then the
+one of the starter it extends, and the extension's last. A name that is in none of them shows as words made from the name
 (`coef_age_16_plus` as *Age 16 plus*). To name a term of your own, put a comment at the end of its line; that comes first:
 
 ```yaml
@@ -99,9 +118,12 @@ Nothing in a run reads these words.
 
 ![Four numbers changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo](ui-edit.png)
 
-- **Change a number**: click it, type, and press Enter to go to the one below. Leave it empty for a blank cell.
+- **Change a number**: click it, type, and press Enter to go to the one below. Leave it empty for a blank cell, or press
+  Esc to leave it as it was. You can type over a number that is still being saved: the last one you entered is kept, and Esc drops only
+  what you typed since. When the file got another number while you typed, yours is not written and the app says so.
 - **Add a term**, or **Edit**, **Copy** or **Delete** an open one. While you type, the coefficients and columns that fit show under the
-  box, and brackets are checked. A term that names a coefficient without a number has **Add it**, which adds its rows at 0.
+  box, and brackets are checked. A term that names a coefficient without a number has **Add it**: **Save** then writes its
+  rows too, at 0 for each option, and **Cancel** writes nothing. The app asks before a click elsewhere, also in the **⋯** menu, loses a term you are writing.
 - A number that several terms or models use says so, because an edit changes them all.
 
 The bar at the bottom counts what the project changes, and so does the badge of each step. **Show changes** lists each one,
@@ -113,12 +135,29 @@ the old value and the new, with:
 - **Bring my changes back** (or **Undo the last revert**), if that was not what you meant.
 
 In a project that [extends](concepts/packages.md#extending-another-project) a starter, a change is any difference from the
-starter, also one made by hand or before the app started; a revert asks before it takes those. In
+starter, also one made by hand or before the app started. In
 a project that owns its files, it is any difference from what the file held before the app first wrote it, for as long as the app runs.
+That is so too for a step that `steps:` in project.yaml adds, with `use:`, `python:` or `model:` or by its place alone (`{after: cdap}`): that the step is there is no change, and a setting,
+a move or a take out of it that you make in the app is one. So is a move that changes only the order of the lines of `steps:`,
+as of two steps that both go `after: free_parking`: it is listed at the step that was moved, whoever moved the others. In a
+project that owns its files, a line of `steps:` moved by hand is listed too while a move made in the app is, and goes back to where it stood. Of the steps that a
+package.yaml of the project's own lists, the list has their order as one change under **Run order**, each step taken out there too, and what
+a step written out there says, such as a setting, under that step. **Undo** or **Revert the order** changes only which steps run and where: a step
+that runs keeps its settings, and a step you added by hand stays. A step taken out is written in
+package.yaml again as it was before you changed it in the app; **Put back** keeps what you set in it. When you put a step in another stage by
+hand on or beside the lines that the app moved, or anywhere in a list by stage once the app has written it, the stages and the order are listed as one change, and go back together. The order of the terms does not change the utility, so a
+term deleted and typed again elsewhere is no change. **Revert this model** and **Revert all** put what the list leaves out back as well:
+the term where it stood, with the comment that names it. **Revert this model** leaves the lines of other steps in project.yaml as they are.
+
+A revert asks before it takes back what was changed by hand or before the app started. **Revert only what changed since** leaves those, and a
+number that was changed before and again since goes back to what it was when the app started. A step taken out that had changed settings
+before goes back with them or without. What you had already put back as the starter has it is in no list, and stays so. A revert does what it says or nothing:
+one it cannot do exactly, or that would leave a project that does not load, is refused with the reason.
 
 Each edit changes only its own lines: a term is the lines from its `- ` to the next item, a coefficient row is
-one line of the CSV, and comments, line ends and every other line stay as they were. An edit that would not read back as
-meant, a term that is two terms, or a value that is not a number is refused and nothing is written. An edit shows at once, and lint checks
+one line of the CSV, and line ends and every other line, comments too, stay as they were. An edit that would not read back as
+meant, a term that is two terms, a value that is not a number, or a change the project would not load with is refused with the
+reason, and nothing is written. So is a change of a file that is read only. An edit shows at once, and lint checks
 the project again when you pause.
 
 ### Which file an edit goes to
@@ -143,29 +182,41 @@ project. When a revert leaves the copy the same as the starter's file, the copy 
   empty it to take it out, or **Add a setting**. One the extension fills in says **standard value**. A setting the step does not
   take, or a misspelt one, shows under **Does not fit**, as in `choicegraph lint`.
 - **Drag a step** to another place in its package, or use **Move up**, **Move down** and **Take out** in its **⋯** menu.
-  The steps the project took out are listed under the run order, each with **Put back**.
+  A line shows where it lands, and the steps it cannot go beside fade.
+  The steps the project took out are listed under the run order, each with **Put back**. A step that you took out since the app
+  started comes back with the settings and the place that `steps:` in project.yaml gave it, or at the starter's place when
+  that place was beside a step that is out of the run too. In a package the project owns
+  these are the steps taken out since the app started, those of the starter it is a copy of, and models of your own that its list does not name.
+  A step that `steps:` in project.yaml adds comes back with **Undo**, where it was.
   A step that now reads a column before it is written does not fit.
 
 Where it writes, [in a picture](#which-file-an-edit-goes-to):
 
 - A setting of a starter's step goes to `steps:` in project.yaml, as the smallest change that gives the value
   you asked for (the starter's file is not copied). How shadow prices are found always goes there.
-- A setting of a step whose `models/<step>.yaml` the project owns is changed in that file: one line of its
-  `with:`, and a comment at its end stays. The same goes for a step written out in the project's own package.yaml.
+- A setting of a step whose `models/<step>.yaml` the project owns is changed in that file: the lines of its
+  `with:` that differ, and the comments beside them stay. The same goes for a step written out in the project's own package.yaml.
 - A move or a take out in a starter's package is one line of `steps:` in project.yaml
   ([changing one step](concepts/packages.md#changing-one-step)): `after:` the step before it, `first_in:` its stage when it is
   first, or `null` to take it out. The starter's `package.yaml` is not copied, so its later changes still reach
-  the project. A step moved back to where the starter has it loses its line.
+  the project. A step moved back to where the starter has it loses its line. A line that has to apply after the others goes below them.
+  A move that would need the line of another step is refused, and says which step to move instead.
 - In a package.yaml the project owns (and whose steps project.yaml does not move), a move or take out edits
   that file in place: the step's name moves in its stage's list. Such moves stay inside a stage.
 
+In both files a step's comments are those on its lines and those right above it. They go where the step's lines go: along with a move, out when
+the lines go, and back with **Put back**, **Undo** and **Bring my changes back**. The app remembers those of a line that went, for as long as it runs: a step that you
+move past the starter's place, where it needs no line, has them again on its next line. A comment that a blank line sets apart stays where it is, as does one right above a `- stage:` line.
+
 ## Running
 
-![the Run screen while accessibility runs: steps done and running, and what the run prints](ui-run.png)
+![the Run screen while non_mandatory_tour_frequency runs: steps done and running, and what the run prints](ui-run.png)
 
 The **Run** tab starts `choicegraph run` with a name, and a flow, scenario, memory budget and number of workers
 when you give them. It shows the command it runs, the same as you would type. A run saves to `runs/NAME` like any
-other, and lint's check before it starts is the same, so the button waits until every step fits.
+other, and lint's check before it starts is the same, so the button waits until every step fits. In a project with
+several flows, the form starts at the one the app shows (`--flow`), and the run order and the check on this screen follow
+the flow you choose.
 
 The name offered is a free one (`base`, then `run-2`, or the scenario's), so a run you have is never replaced by
 default. Type the name of a saved run to replace it: the button then asks once more, by name. The saved run is kept
@@ -174,19 +225,23 @@ beside the new one as `NAME.before` until the new one finishes, and stays when t
 While it runs, the run order marks each step done, running or stopped, and a table gives each step's seconds,
 rows and peak memory, with the memory the run holds now. All of it comes from the run folder's
 `progress.jsonl`, which every process of the run writes to, so steps that run in blocks show which blocks are in
-them. **Stop it** stops the run as Ctrl-C would, and its run.json says stopped. A run that goes on all the same
+them; the peak of such a step is that of its processes added up, as in `steps.csv`. **Stop** at the top of the run stops
+it as Ctrl-C would, and its run.json says stopped. A run that goes on all the same
 is asked again, and ended after 20 seconds. A run goes on if you stop the
-app, and the app follows a run that is going when it opens, whether an earlier app or a shell started it. On the
-right are the project's saved runs, as `choicegraph list` lists them. A [study](studies.md) made by
-`choicegraph study` is listed too; read it with that command, as Results opens single runs.
+app, and the app follows a run that is going when it opens, whether an earlier app or a shell started it. Of a run of
+several seeds it shows the seed that started last, and **Stop** stops them all.
+
+A finished run has **See the results**. One that failed says why in a red box at its top, with a link to the step it
+failed in. On the right are the project's saved runs, as `choicegraph list` lists them; click one to see its results.
+A [study](studies.md) made by `choicegraph study` is listed too; it opens on the [Compare](#compare) tab, as Results opens single runs.
 
 ### A calibration
 
-![the Run screen while a calibration goes on: the steps of pass 1 done, workplace_location of pass 2 running, and what the calibration prints](ui-calibrate.png)
+![the Run screen while a calibration goes on: the steps of pass 1 done, mandatory_tour_scheduling_work of pass 2 running, and what the calibration prints](ui-calibrate.png)
 
 Start a [calibration](calibration.md) from the command line; the app does not start one. The Run screen follows it as it
-follows any run, with each step's pass beside its name, and **Stop it** puts the last result back. A finished calibration
-is a run and a scenario of its name, to open or compare on the Results screen.
+follows any run, with each step's pass beside its name, and **Stop** puts the last result back. A finished calibration
+is a run and a scenario of its name, to open on the Results tab or put beside others on the Compare tab.
 
 After `choicegraph calibrate NAME --accept`, a model shows its calibrated numbers. In a project that extends a starter they
 are rows of `coefficients/<model>.csv`, which `coefficients:` in project.yaml names. The app does not change the numbers of such a model
@@ -196,10 +251,12 @@ yet: a line over the table says which file to edit.
 
 ![a saved run: how long it took, what an edit since would recompute, and its summaries](ui-results.png)
 
-The **Results** tab opens a saved run: its summaries as tables, its time per step, and which steps an edit made
-since would recompute (what [`choicegraph status`](cli.md) says), each a link to the step. A run of several seeds
-(`--seeds`) is listed with a run for each seed. Pick a second run under **Beside it** and press **Compare** to see the two on
-the next tab.
+The **Results** tab opens a saved run, `base` until you click another in the list: its summaries as tables, its time per
+step, and which steps an edit made since would recompute (what [`choicegraph status`](cli.md) says), each a link to the
+step. A run that failed or was stopped opens too, with the message and the steps it got through. One that is still going
+has the steps so far, and its summaries once it has ended. A run of several seeds (`--seeds`) is listed with a run for each seed.
+**Compare with** on an open run puts it beside others on the next tab: a scenario beside the project as it is, and
+any other run as the base.
 
 ## Compare
 
@@ -251,7 +308,8 @@ copy of the address while this app runs. Its token is new at each start.
 
 The app keeps nothing of its own: every edit is a change to a file you could make by hand. It reads `project.yaml`, the packages and the specs, and reads them again when
 one changes, so an edit made by hand or by an agent shows within a few seconds. A file that does not read, halfway
-through an edit by hand, is named with its line, and the page goes on once it reads again. Everything it shows is also on the
+through an edit by hand, is named with its line, and the page goes on once it reads again. When the app itself stops, the
+page says so and its numbers can only be read, until you start it again and open the new address. Everything it shows is also on the
 command line: `lint`, `graph`, `spec show`, `coefficients`.
 
 ## Safety

@@ -2,6 +2,7 @@
 
     set_term     replace term i of the utilities with new text
     add_term     put a new term after term i (or at the end)
+                 either takes rows: too, those of the coefficients it names for the first time, written with it
     delete_term  take term i out
     set_cells    change cells of coefficient rows (value, or an alternative's column), all of them or none
     add_rows     add coefficient rows at the end of the CSV
@@ -28,8 +29,10 @@ import csv
 import io
 import math
 import re
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 
 import yaml
@@ -61,8 +64,11 @@ def change(path: Path, edit: Callable[[str], str]) -> Change:
 
 @dataclass
 class _File:
-    original: str  # what it held before the app's first edit, with every change made since outside the app
-    after: str | None  # what the app left in it; None: no such file
+    original: str  # what it held before the app's first edit, with the changes made since outside the app
+    after: str | None  # what it held when the app last looked; None: no such file
+    mine: (
+        str  # what the app alone would have left: without a change made outside the app on or beside a line of its own
+    )
 
 
 @dataclass
@@ -72,53 +78,144 @@ class Session:
 
     files: dict[Path, _File] = field(default_factory=dict)
     reverted: list[tuple[Path, str, str | None]] = field(default_factory=list)  # (file, before, after)
+    known_then: dict[Path, _File] = field(default_factory=dict)  # what was known of the files before that revert
+    taken_out: dict[str, str] = field(default_factory=dict)  # a step -> its package.yaml just before it was taken out
+    nulled: dict[str, Change] = field(default_factory=dict)  # a step -> the edit of project.yaml that took it out
+    # a step whose entry in steps: lost a comment -> (the entry's key, project.yaml with the comment, and without)
+    lost: dict[str, tuple[str, str, str]] = field(default_factory=dict)
 
     def original(self, path: Path) -> str | None:
         """The file as it was before the app's edits, with the changes made outside the app since; None for a file
         the app has not written."""
+        held = self._look(path)
+        return None if held is None else held.original
+
+    def mine(self, path: Path) -> str | None:
+        """The file as the app alone would have left it: not the file as it is when someone changed a line that the
+        app had changed, or one beside it."""
+        held = self._look(path)
+        return None if held is None else held.mine
+
+    def _look(self, path: Path) -> _File | None:
+        """What is known of the file, with the changes made outside the app since the last look put in what it held
+        before the app: all but those that touch the app's own."""
         held = self.files.get(path)
         if held is None:
             return None
         now = files.read(path) if path.exists() else None
-        if now != held.after and now is not None and held.after is not None:
-            theirs = files.put_back(held.original, held.after, now, apart=path.suffix != ".csv")
-            if theirs is not None:  # else a line the app wrote was changed since: it stays one of the app's
-                held.original = theirs
+        if now == held.after or now is not None and not _reads(path, now):  # half written, by hand
+            return held
+        if now is not None and held.after is not None:
+            original, clear = _carried(path, held.original, held.after, now)
+            mine = _carried(path, held.mine, held.after, clear)[0]
+            if _reads(path, original) and _reads(path, mine):
+                held.mine = mine
+                held.original = original
+            if now == held.original:
+                held.mine = now
         held.after = now
-        return held.original
+        return held
 
     def write(self, changes: list[Change]) -> None:
-        """Write one edit."""
-        self._put(changes)
+        """Write one edit: every file of it, or none."""
+        self._put(changes, back=False)
         self.reverted = []
 
     def revert(self, changes: list[Change]) -> None:
         """Write a revert, and keep what it took away."""
-        self._put(changes)
+        for c in changes:
+            self._look(c.path)
+        known = {c.path: replace(self.files[c.path]) for c in changes if c.path in self.files}
+        self._put(changes, back=True)
+        self.known_then = known
         self.reverted = [(c.path, c.before, c.after) for c in changes if c.before is not None]
 
-    def bring_back(self) -> None:
+    def brought_back(self) -> list[Change]:
+        """The changes that undo the last revert."""
         for path, _, after in self.reverted:
             if (files.read(path) if path.exists() else None) != after:
                 raise EditError(f"{path.name} was changed since the revert; nothing was brought back")
-        self._put([Change(path, after, before) for path, before, after in self.reverted])
-        self.reverted = []
+        return [Change(path, after, before) for path, before, after in self.reverted]
 
-    def _put(self, changes: list[Change]) -> None:
+    def bring_back(self, changes: list[Change]) -> None:
+        """Write what the last revert took away. Which of it the app made, and which a person, is as it was before."""
+        known = self.known_then
+        self.write(changes)
         for c in changes:
-            if c.after == c.before:
-                continue
-            if self.original(c.path) is None:
-                self.files[c.path] = _File(c.before if c.before is not None else _source(c.copied_from), c.before)
-            if c.after is None:
-                c.path.unlink(missing_ok=True)
-                for folder in c.path.parents:
-                    if not _emptied(folder) or folder.name == "packages":
-                        break
+            if c.path in known:
+                self.files[c.path] = replace(known[c.path])
             else:
-                c.path.parent.mkdir(parents=True, exist_ok=True)
-                files.write(c.path, c.after)
-            self.files[c.path].after = c.after
+                self.files.pop(c.path, None)
+
+    @contextmanager
+    def all_or_nothing(self, changes: list[Change]) -> Iterator[None]:
+        """Inside the block these changes are written; when it fails, the files and what is known of them are as
+        they were."""
+        known = {path: replace(held) for path, held in self.files.items()}
+        reverted, known_then = self.reverted, self.known_then
+        try:
+            yield
+        except BaseException:
+            for c in changes:
+                if c.before is None or (files.read(c.path) if c.path.exists() else None) == c.after:
+                    _store(c.path, c.before)
+            self.files, self.reverted, self.known_then = known, reverted, known_then
+            raise
+
+    def _put(self, changes: list[Change], back: bool) -> None:
+        """back: the changes are a revert."""
+        from .changes import in_their_places, sent_back, sent_last
+
+        changes = [c for c in changes if c.after != c.before]
+        with self.all_or_nothing(changes):
+            for c in changes:
+                held = self._look(c.path)
+                if held is None:
+                    start = c.before if c.before is not None else _source(c.copied_from)
+                    held = self.files[c.path] = _File(start, c.before, start)
+                _store(c.path, c.after)
+                if c.after is not None and c.before is not None:
+                    moves = partial(sent_back, held.original) if back else sent_last
+                    moves = in_their_places if c.path.name == "package.yaml" else moves
+                    mine = _carried(c.path, held.mine, c.before, c.after, moves)[0]
+                    held.mine = mine if _reads(c.path, mine) else held.mine
+                if c.after is not None and (c.before is None or c.after == held.original):
+                    held.mine = c.after
+                held.after = c.after
+
+
+def _carried(path: Path, other: str, after: str, now: str, moves: Callable | None = None) -> tuple[str, str]:
+    """What changed from `after` to `now` put onto another text of the file, and onto `after`, where it is clear of what
+    they differ in (`files.carried`, and `steps_carried` for the entries of steps:)."""
+    from .changes import steps_carried
+
+    if path.name in ("project.yaml", "package.yaml"):
+        return steps_carried(other, after, now, moves)
+    return files.carried(other, after, now, path.suffix != ".csv")
+
+
+def _store(path: Path, text: str | None) -> None:
+    """Write a file, or take it away (None) with the folders that leaves empty."""
+    if text is not None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        files.write(path, text)
+        return
+    files.may_write(path)
+    path.unlink(missing_ok=True)
+    for folder in path.parents:
+        if not _emptied(folder) or folder.name == "packages":
+            break
+
+
+def _reads(path: Path, text: str) -> bool:
+    """Whether a YAML file's text is YAML; a CSV always reads."""
+    if path.suffix == ".csv":
+        return True
+    try:
+        load_yaml(files.plain(text))
+    except yaml.YAMLError:
+        return False
+    return True
 
 
 def _emptied(folder: Path) -> bool:
@@ -228,10 +325,11 @@ def edit_terms(text: str, op: str, index: int | None, new: str | None, expect: s
 
 
 # ---------------------------------------------------------------------- rows
-def _rows(text: str) -> tuple[list[str], list[str]]:
+def _rows(text: str) -> tuple[list[str], int, list[str]]:
+    """(the CSV's lines, which of them is the header, from 0, and its columns)."""
     lines = text.splitlines(keepends=True)
-    header = next(csv.reader([lines[0]])) if lines else []
-    return lines, header
+    top = files.header_at(lines)
+    return lines, top, next(csv.reader([lines[top]])) if top < len(lines) else []
 
 
 def _line(cells: list[str], end: str) -> str:
@@ -261,20 +359,25 @@ def _number(value: str) -> str:
         raise EditError(f"{value!r} is not a number; a cell holds a number or is blank") from None
     if not math.isfinite(x):
         raise EditError(f"{value!r} is not a finite number")
+    if not _NUMBER.fullmatch(value):  # Python reads 1_000 and digits of other scripts too, a run does not
+        raise EditError(f"{value!r} is not a number a run reads; write it as {x:.15g}")
     return value
 
 
-def _with_column(lines: list[str], header: list[str], column: str) -> tuple[list[str], list[str]]:
+_NUMBER = re.compile(r"[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?", re.ASCII)
+
+
+def _with_column(lines: list[str], top: int, header: list[str], column: str) -> tuple[list[str], list[str]]:
     """Every line with a blank cell for a column the CSV lacks, before note (or at the end)."""
     at = header.index(NOTE) if NOTE in header else len(header)
     out = []
     for n, line in enumerate(lines):
         end = "\n" if line.endswith("\n") else ""
-        if n > 0 and (not line.strip() or line.lstrip().startswith("#")):
+        if n != top and (not line.strip() or line.lstrip().startswith("#")):
             out.append(line)
             continue
         cells = _written(line, len(header))
-        cells.insert(at, column if n == 0 else "")
+        cells.insert(at, column if n == top else "")
         out.append(",".join(cells) + end)
     return out, [*header[:at], column, *header[at:]]
 
@@ -284,20 +387,31 @@ def _key(cells: dict[str, str]) -> str:
     return f"{name}/{index}" if index else name
 
 
-def edit_rows(text: str, op: str, line: int | None, expect: str | None, values: dict[str, str]) -> str:
+def edit_rows(
+    text: str, op: str, line: int | None, expect: str | None, values: dict[str, str], was: str | None = None
+) -> str:
     """The CSV's text with one row edit made. line: the row's line (from 1); expect: its key (name or name/index) as
-    the page read it. values: the cells to set (set_cells: of this one row; add_rows: of one new row)."""
-    lines, header = _rows(text)
+    the page read it. values: the cells to set (set_cells: of this one row; add_rows: of one new row). was: what the
+    page showed in the cells when the new value was typed (refused if the file holds something else)."""
+    lines, top, header = _rows(text)
     if "name" not in header:
         raise EditError("the coefficients CSV has no name column")
     end = "\n"
     if line is not None:
-        if not 2 <= line <= len(lines):
+        if not top + 2 <= line <= len(lines):
             raise EditError(f"the CSV has no row on line {line}")
         cells = next(csv.reader([lines[line - 1].rstrip("\r\n")]))
         got = dict(zip(header, cells))
         if expect is not None and _key(got) != expect:
             raise EditError("the CSV changed since the page read it; it has been read again")
+        for column, value in values.items() if was is not None else ():
+            now = got.get(column, "").strip()
+            if now != str(was).strip():
+                raise EditError(
+                    f"{_key(got)} was changed in the file while you typed: it is {now or 'blank'} now, not "
+                    f"{str(was).strip() or 'blank'}. {value.strip() or 'The blank'} was not written; type it again "
+                    f"to replace it"
+                )
         end = "\n" if lines[line - 1].endswith("\n") else ""
     if op == "delete_row":
         assert line is not None
@@ -307,7 +421,7 @@ def edit_rows(text: str, op: str, line: int | None, expect: str | None, values: 
             if column in ("name", "index", NOTE):
                 continue
             if column not in header:
-                lines, header = _with_column(lines, header, column)
+                lines, header = _with_column(lines, top, header, column)
         clean = {
             c: (v.strip() if c in ("name", "index", NOTE) else _number(v)) for c, v in values.items() if c in header
         }
@@ -324,7 +438,7 @@ def edit_rows(text: str, op: str, line: int | None, expect: str | None, values: 
             if not name or not name.replace("_", "a").isalnum() or name[0].isdigit():
                 raise EditError(f"{name!r} is not a coefficient name: letters, digits and _, not starting with a digit")
             key = _key(clean)
-            for row in csv.DictReader(io.StringIO("".join(lines))):
+            for row in csv.DictReader(io.StringIO("".join(lines[top:]))):
                 if _key({k: (v or "").strip() for k, v in row.items() if k}) == key:
                     raise EditError(f"the CSV already has a row {key}")
             if lines and not lines[-1].endswith("\n"):
@@ -334,7 +448,7 @@ def edit_rows(text: str, op: str, line: int | None, expect: str | None, values: 
         raise EditError(f"no row edit {op}")
     out = "".join(lines)
     try:  # the CSV still reads as coefficients would
-        list(csv.DictReader(io.StringIO(out)))
+        list(csv.DictReader(io.StringIO("".join(lines[top:]))))
     except csv.Error as exc:
         raise EditError(f"the edit would break the CSV: {exc}") from None
     return out
@@ -352,7 +466,11 @@ def own_copy(path: Path, pkg, project_root: Path) -> Path:
 
 def plan_edit(op: str, spec: Path, csv_path: Path | None, pkg, project_root: Path, args: dict) -> list[Change]:
     """The changes one edit makes, not yet written: the file it edits (a copy in the project when the project does
-    not own it)."""
+    not own it), and for a term that comes with rows: the CSV too."""
+    if op in TERM_OPS and args.get("rows"):
+        term = {k: v for k, v in args.items() if k != "rows"}
+        both = [(op, term), ("add_rows", {"rows": args["rows"]})]
+        return [c for one, its in both for c in plan_edit(one, spec, csv_path, pkg, project_root, its)]
     if op in TERM_OPS:
         target = spec
 
@@ -370,7 +488,8 @@ def plan_edit(op: str, spec: Path, csv_path: Path | None, pkg, project_root: Pat
             for row in args.get("rows") or []:
                 text = edit_rows(text, op, None, None, {str(k): str(v) for k, v in row.items()})
             for cell in args.get("cells") or []:
-                text = edit_rows(text, op, cell["line"], cell.get("expect"), {str(cell["column"]): str(cell["value"])})
+                values = {str(cell["column"]): str(cell["value"])}
+                text = edit_rows(text, op, cell["line"], cell.get("expect"), values, cell.get("was"))
             return text
 
     else:

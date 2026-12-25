@@ -7,6 +7,9 @@ from choicegraph._yaml import load_yaml
 from choicegraph.cli import main
 from choicegraph.ui.edits import EditError
 from choicegraph.ui.step_edits import (
+    TAKE_OUT,
+    add_from,
+    add_to_stage,
     flow,
     merge_patch,
     reorder,
@@ -14,6 +17,7 @@ from choicegraph.ui.step_edits import (
     set_file_with,
     set_step_change,
     set_step_with,
+    set_value,
     stage_range,
 )
 from choicegraph.ui.workspace import Workspace
@@ -68,12 +72,41 @@ def test_moves_stay_in_the_stage_and_the_stage_line_goes_to_the_new_first_step()
         reorder(PACKAGE, 1, 3)
 
 
-def test_take_out_keeps_the_stage_and_the_comments():
+def test_take_out_keeps_the_stage_and_the_comments_of_the_other_steps():
     out = reorder(PACKAGE, 0, None)
     assert load_yaml(out)["steps"][:2] == [{"stage": "first", "use": "x.b"}, "x.c"] and "# about c" in out
-    assert reorder(PACKAGE, 2, None) == PACKAGE.replace("  - x.c\n", "")
+    assert reorder(PACKAGE, 2, None) == PACKAGE.replace("  # about c\n  - x.c\n", "")
     with pytest.raises(EditError, match="only step of its stage"):
         reorder(PACKAGE.replace("  - use: x.e\n", ""), 3, None)
+
+
+def test_the_comments_right_above_a_step_go_where_it_goes_and_what_a_blank_line_sets_apart_stays():
+    a, b, c = "  - x.a\n", "  # b: the 2023 survey\n  - use: x.b\n    # end of b\n", "  # c: ask Ana\n  - x.c\n"
+    top, apart = "package: p\nsteps:\n", "\n  # evening\n\n"
+    text = top + a + apart + b + c
+    assert reorder(text, 1, 2) == top + a + apart + c + b
+    assert reorder(text, 0, 2) == top + b + apart + c + a and reorder(text, 2, 0) == top + c + apart + a + b
+    assert reorder(text[:-1], 0, 2) == top + b + apart + c + a  # with no line break at the end
+    assert reorder(text, 1, None) == top + a + apart + c
+    for index in range(3):
+        assert load_yaml(add_from(reorder(text, index, None), text, index)) == load_yaml(text)
+    assert add_from(reorder(text, 1, None), text, 1) == text and add_from(reorder(text, 2, None), text, 2) == text
+    # one above a stage: line is the stage's, one under it the step's
+    staged = top + "  # the day\n  - stage: day\n    # a: ask Bo\n    use: x.a\n" + b
+    moved = top + "  # the day\n  - stage: day\n    # b: the 2023 survey\n    use: x.b\n    # end of b\n"
+    assert reorder(staged, 0, 1) == moved + "  # a: ask Bo\n  - use: x.a\n"
+    assert reorder(reorder(staged, 0, 1), 0, 1) == staged
+
+
+def test_a_step_in_a_list_by_stage_keeps_its_comment_when_it_moves_or_is_put_back():
+    text = "steps:\n  s:\n    # a: ask Bo\n    - a\n    - b\n\n    # c: ask Ana\n    - c\n"
+    a, c = "    # a: ask Bo\n    - a\n", "    # c: ask Ana\n    - c\n"
+    assert reorder_stage(text, "s", 0, 2) == f"steps:\n  s:\n    - b\n{c}\n{a}"
+    for k, before in enumerate(([], ["a"], ["a", "b"])):
+        gone = reorder_stage(text, "s", k, None)
+        assert gone.count("#") == (2 if k == 1 else 1)
+        out = add_to_stage(gone, "s", "abc"[k], before, text)
+        assert load_yaml(out) == load_yaml(text) and a in out and c in out
 
 
 def test_project_yaml_steps_entries_are_added_replaced_and_taken_out():
@@ -197,8 +230,28 @@ def test_in_a_project_that_owns_its_package_a_setting_is_written_there(tmp_path)
     ws.edit("travel.accessibility", None, "take_out_step", {"index": 2})
     assert [s["label"] for s in ws.steps()["steps"]] == ["make_tours", "tour_mode"]
     assert (root / "project.yaml").read_text().count("steps:") == 0  # its own list is edited in place
+    ws.edit("travel.accessibility", None, "put_back_step", {})
+    assert package.read_text() == before.replace(
+        "    writes: [travel.logsum]\n", "    writes: [travel.logsum]\n    with: {purposes: [work]}\n"
+    )
     ws.undo({"all": True})
     assert package.read_text() == before
+
+
+def test_a_model_of_the_projects_own_that_its_list_does_not_name_can_be_put_in(tmp_path):
+    root = copy_city(tmp_path / "city")
+    package = root / "packages" / "travel" / "package.yaml"
+    models = package.parent / "models"
+    (models / "make_tours.yaml").write_text("python: steps.make_tours\nreads: [persons]\nwrites: [tours]\n")
+    listed = "steps:\n  make: [make_tours]\n  mode: [tour_mode]\n"
+    package.write_text(package.read_text().partition("steps:")[0] + listed)
+    (models / "tour_mode_2.yaml").write_text((models / "tour_mode.yaml").read_text())
+    (models / "notes.yaml").write_text("what: no step\n")
+    ws = Workspace(root)
+    assert [t["label"] for t in ws.steps()["taken_out"]] == ["tour_mode_2"]
+    ws.edit("travel.tour_mode_2", None, "put_back_step", {})
+    assert package.read_text().endswith("  mode: [tour_mode, tour_mode_2]\n")
+    assert ws.steps()["taken_out"] == [] and len(ws.steps()["steps"]) == 3
 
 
 def test_a_step_moved_again_after_others_moved_still_takes_one_line(tmp_path):
@@ -221,6 +274,26 @@ def test_a_step_moved_again_after_others_moved_still_takes_one_line(tmp_path):
     assert (child / "project.yaml").read_text() == "name: child\nextends: ../city\n"
 
 
+def test_a_move_that_only_the_step_beside_it_can_make_says_so(tmp_path):
+    copy_city(tmp_path / "city")
+    project = tmp_path / "child" / "project.yaml"
+    project.parent.mkdir()
+    was = "name: child\nextends: ../city\nsteps:\n  accessibility: {after: make_tours}\n"
+    was += "  travel.count: {python: steps.count, after: accessibility, reads: [tours], writes: [tours.n]}\n"
+    project.write_text(was)
+    ws = Workspace(project.parent)
+    assert labels(ws) == ["make_tours", "accessibility", "count", "tour_mode"]
+    with pytest.raises(EditError, match="move count up instead, which gives the same order"):
+        ws.edit("travel.accessibility", None, "move_step", {"to": 2})
+    with pytest.raises(EditError, match="puts count right beside accessibility, so move count first"):
+        ws.edit("travel.accessibility", None, "move_step", {"to": 3})
+    with pytest.raises(EditError, match="this take out can't be .* so move count first"):
+        ws.edit("travel.accessibility", None, "take_out_step", {})
+    assert project.read_text() == was
+    ws.edit("travel.count", None, "move_step", {"to": 1})
+    assert labels(ws) == ["make_tours", "count", "accessibility", "tour_mode"]
+
+
 BY_STAGE = """\
 # the order
 steps:
@@ -240,7 +313,7 @@ def test_in_a_list_by_stage_the_names_change_places_and_the_rest_stays():
     assert reorder_stage("steps: {s: [a, b]}\n", "s", 1, None) == "steps: {s: [a]}\n"
     got = reorder_stage(BY_STAGE, "second", 0, 1)
     assert got == BY_STAGE.replace(
-        "    - x.d   # about d\n    # before e\n    - e\n", "    - e\n    # before e\n    - x.d   # about d\n"
+        "    - x.d   # about d\n    # before e\n    - e\n", "    # before e\n    - e\n    - x.d   # about d\n"
     )
     assert reorder_stage(BY_STAGE, "second", 2, None) == BY_STAGE.replace("    - {use: x.f}\n", "")
     with pytest.raises(EditError, match="only step"):
@@ -262,6 +335,87 @@ def test_a_setting_in_the_steps_own_file_changes_one_line():
         "  types:\n    - a\n    - b\n", "  types: [a]\n  add: 1\n"
     )
     assert set_file_with(block, {"n": 5}) == block.replace("  types:\n    - a\n    - b\n", "")
+
+
+TUNED = """\
+extends: activitysim/mtc
+steps:   # local changes
+  trip_scheduling:
+    # calibrated 2024, memo 12
+    with:
+      first_hour: 4   # night shift
+      max_iterations: 50
+      hours:   # by period
+        am: [6, 7]  # the peak
+        pm: 16
+  free_parking: null
+"""
+
+
+def test_a_change_in_project_yaml_leaves_the_lines_and_comments_beside_it():
+    was = {"first_hour": 4, "max_iterations": 50, "hours": {"am": [6, 7], "pm": 16}}
+    out = set_step_change(TUNED, "trip_scheduling", {"with": {**was, "max_iterations": 60}})
+    assert out == TUNED.replace("max_iterations: 50", "max_iterations: 60")
+    out = set_step_change(TUNED, "trip_scheduling", {"with": {**was, "hours": {"am": [6], "pm": 16}, "n": None}})
+    assert out == TUNED.replace("[6, 7]", "[6]").replace("        pm: 16\n", "        pm: 16\n      n: null\n")
+    out = set_step_change(TUNED, "trip_scheduling", {"with": was, "after": "cdap"})
+    assert out == TUNED.replace("  free_parking", "    after: cdap\n  free_parking")
+    assert set_step_change(TUNED, "trip_scheduling", {"with": was}) == TUNED
+
+
+def test_an_entry_that_goes_last_or_gets_another_place_keeps_its_comments():
+    text = "steps:\n  # why\n  a:\n    after: b   # memo\n    # end\n  # c\n  c: null   # out\n    # more\n"
+    a, c = text[len("steps:\n") : text.index("  # c\n")], text[text.index("  # c\n") :]
+    assert set_step_change(text, "a", {"after": "b"}, at_end=True) == "steps:\n" + c + a
+    out = set_step_change(text, "a", {"before": "d"}, at_end=True)
+    assert out == "steps:\n" + c + a.replace("after: b", "before: d")
+    assert set_step_change(text, "x", TAKE_OUT) == text + "  x: null\n"
+
+
+def test_comments_inside_a_value_that_becomes_one_line_go_above_it():
+    text = "with:\n  types:   # which\n    - a  # the first\n    - b\nmodel: m\n"
+    out = set_file_with(text, {"types": ["a"]})
+    assert out == "with:\n  # which\n  # the first\n  types: [a]\nmodel: m\n"
+    out = set_step_change(TUNED, "trip_scheduling", TAKE_OUT)
+    assert "  # calibrated 2024, memo 12\n" in out and "\n  trip_scheduling: null\n" in out
+
+
+def test_the_last_change_goes_from_under_a_steps_line_with_a_comment_or_on_one_line():
+    top = "name: x\n"
+    commented = top + "steps:  # local changes\n  free_parking: null\n"
+    gone = set_step_change(commented, "free_parking", None)
+    assert gone == top + "steps: {}  # local changes\n"
+    assert set_step_change(gone, "free_parking", TAKE_OUT) == commented
+    assert set_step_change(top + "steps: {free_parking: null}\n", "free_parking", None) == top
+    out = set_step_change(top + "steps: {a: null, b: {after: c}}  # ours\nrun: [p]\n", "a", None)
+    assert out == top + "steps:  # ours\n  b: {after: c}\nrun: [p]\n"
+    assert set_step_change(top + "steps:  # none yet\n", "a", TAKE_OUT) == top + "steps:  # none yet\n  a: null\n"
+
+
+def test_a_block_with_of_a_package_yaml_changes_at_the_settings_that_differ():
+    text = "steps:\n  - use: x.a\n    with:\n      # tuned\n      n: 1  # one\n      m: {k: 1}\n  - use: x.b\n"
+    assert set_step_with(text, 0, {"n": 2, "m": {"k": 1}}) == text.replace("n: 1 ", "n: 2 ")
+    assert set_step_with(text, 0, {"n": 1, "m": {"k": 1}, "o": 3}) == text.replace("{k: 1}\n", "{k: 1}\n      o: 3\n")
+    with pytest.raises(EditError, match="starts with with:"):
+        set_step_with("steps:\n  - with: {n: 1}\n    use: x.a\n", 0, None)
+
+
+def test_an_entry_of_a_setting_changes_its_own_line():
+    text = "with:\n  columns:\n    # the skims hold miles x 100\n    a: [DIST, 0.01]\n    b: SR2   # a shared taxi\nmodel: m\n"
+    out = set_file_with(text, {"columns": {"a": ["DIST", 0.01], "b": "SOV"}})
+    assert out == text.replace("b: SR2 ", "b: SOV ")
+    assert set_value(text, ("with", "columns", "b"), "SOV") == out
+
+
+def test_a_step_taken_out_of_a_list_goes_back_where_it_stood():
+    for index in range(5):
+        if index not in (3, 4):  # with one of two gone, the other cannot say which stage it was before
+            gone = reorder(PACKAGE, index, None)
+            assert load_yaml(add_from(gone, PACKAGE, index)) == load_yaml(PACKAGE)
+    assert add_from(reorder(PACKAGE, 2, None), PACKAGE, 2) == PACKAGE
+    for stage, k, name, before in (("first", 0, "a", []), ("first", 2, "c", ["a", "b"]), ("second", 1, "e", ["d"])):
+        gone = reorder_stage(BY_STAGE, stage, k, None)
+        assert load_yaml(add_to_stage(gone, stage, name, before)) == load_yaml(BY_STAGE)
 
 
 def rows(step) -> dict[str, dict]:
@@ -325,5 +479,21 @@ def test_in_a_project_that_owns_steps_listed_by_name_their_own_files_change(tmp_
     assert listed.read_text() == order.replace("auto_ownership, free_parking]", "free_parking, auto_ownership]")
     ws.edit("activitysim.auto_ownership", None, "take_out_step", {})
     assert listed.read_text() == order.replace("auto_ownership, free_parking]", "free_parking]")
+    (item,) = [c for g in ws.changes()["groups"] if g["name"] == "Run order" for c in g["items"]]
+    assert (item["name"], item["was"], item["now"]) == ("auto_ownership", "runs in long_term", "taken out")
+    again = Workspace(root)  # started again, it knows from the starter the project is a copy of
+    assert [t["id"] for t in again.steps()["taken_out"]] == ["activitysim.auto_ownership"]
+    again.edit("activitysim.auto_ownership", None, "put_back_step", {})
+    assert listed.read_text() == order and again.steps()["taken_out"] == []
+
+    columns = package / "models" / "trip_distances.yaml"
+    was = columns.read_text()
+    path = {"key": "columns", "path": ["auto_distance", "SHARED2PAY"], "value": "SOV_DIST"}
+    ws.edit("activitysim.trip_distances", None, "set_setting", path)
+    assert len(set(was.splitlines()) ^ set(columns.read_text().splitlines())) == 2  # one line, old and new
+    (item,) = [c for g in ws.changes()["groups"] if g["step"].endswith("trip_distances") for c in g["items"]]
+    assert item["name"] == "with.columns.auto_distance.SHARED2PAY"
+    ws.undo({"items": [item["id"]]})
+    assert columns.read_text() == was
     ws.undo({"all": True})
     assert (step.read_text(), listed.read_text()) == (before, order)

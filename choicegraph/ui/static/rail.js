@@ -1,6 +1,6 @@
 // The steps in the order they run. A step is dragged to another place; a badge counts what the project changes in it.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { stageName } from "./common.js";
+import { soft, stageName } from "./common.js";
 
 const DOTS = { model: "model", "own code": "own", code: "code" };
 
@@ -11,7 +11,7 @@ export function RunOrder({ order, current, open, stepEdit, counts }) {
   useEffect(() => {  // keep the open step in sight
     const row = list.current && list.current.querySelector('[aria-current="true"]');
     if (row) row.scrollIntoView({ block: "nearest" });
-  }, [current]);
+  }, [current, order.steps.findIndex((s) => s.id === current)]);  // also when it was moved
   // where a step can be dropped: anywhere in its package (a line of steps: in project.yaml), or in its stage
   // (a package.yaml the project owns, edited in place)
   const group = (s) => s.scope === "package" ? s.package : `${s.package}|${s.stage}`;
@@ -33,7 +33,9 @@ export function RunOrder({ order, current, open, stepEdit, counts }) {
     if (head !== stage) { out.push(html`<div class="stage">${stageName(s.stage)}${several ? html`<span class="mono"> ${s.package}</span>` : null}</div>`); stage = head; }
     const fits = drag && drag !== s && group(drag) === group(s);
     const n = counts[s.id];
-    out.push(html`<button class=${`step${over === s.id && fits ? " drop" : ""}${drag === s ? " dragging" : ""}`}
+    // a step dragged down lands after the one it is dropped on, a step dragged up before it
+    const mark = over === s.id && fits ? drag.index < s.index ? " drop after" : " drop" : drag === s ? " dragging" : drag && !fits ? " nodrop" : "";
+    out.push(html`<button class=${`step${mark}`}
         data-kind=${DOTS[s.kind] || "matrices"} aria-current=${s.id === current ? "true" : "false"} onClick=${() => open(s.id)}
         title=${`${s.label}: ${s.kind}. Drag it to another place in its ${s.scope}.`} draggable="true"
         onDragStart=${(e) => { setDrag(s); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", s.id); }}
@@ -42,7 +44,7 @@ export function RunOrder({ order, current, open, stepEdit, counts }) {
         onDragLeave=${() => setOver(null)}
         onDrop=${(e) => { e.preventDefault(); const d = drag; setDrag(null); setOver(null);
           if (d && fits) stepEdit(d.id, "move_step", { index: d.index, to: s.index }); }}>
-      <span class="sn">${s.number}</span><span class="sl">${s.label}</span>
+      <span class="sn">${s.number}</span><span class="sl">${soft(s.label)}</span>
       ${s.problems ? html`<span class="bang" title="It does not fit: open it to see why">!</span>` : null}
       ${n ? html`<span class="nc" title=${`${n} changed here`}>${n}</span>` : null}
     </button>`);
@@ -51,11 +53,12 @@ export function RunOrder({ order, current, open, stepEdit, counts }) {
   const out = order.taken_out || [];
   return html`<aside class="rail" aria-label="Run order">
     <h2>Run order</h2>
-    <p class="hint">Click to open, drag to move.</p>
+    <p class="hint" role="status">${!drag ? "Click to open, drag to move." : drag.scope === "stage" ? `${drag.label} can move only inside ${stageName(drag.stage)}.` :
+      several ? `${drag.label} can move only among the steps of ${drag.package}.` : "The line shows where it lands."}</p>
     <div class="list" ref=${list}>${order.error ? html`<p class="error">${order.error}</p>` : items}</div>
     ${out.length ? html`<div class="taken-out" aria-label="Taken out of the run">
       <div class="stage">Taken out of the run</div>
-      ${out.map((t) => html`<div class="taken-row"><span class="sl">${several ? `${t.package}.` : ""}${t.label}</span>
+      ${out.map((t) => html`<div class="taken-row"><span class="sl">${several ? `${t.package}.` : ""}${soft(t.label)}</span>
         <button class="link" onClick=${() => stepEdit(t.id, "put_back_step", {})}>Put back</button></div>`)}
     </div>` : null}
   </aside>`;

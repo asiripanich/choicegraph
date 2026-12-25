@@ -249,7 +249,10 @@ def test_bins_have_a_unit_only_where_something_says_it():
 
 def test_what_no_filter_reaches_is_there_for_everyone(app, city):
     got = ask(app, "/beside", base="base", run="dearer")[1]
-    assert got["told"] and "runs" in got["tables"]  # the coefficient that was edited between them; time and memory
+    assert (
+        "tour_mode.csv" in got["edited"] and got["told"] == []
+    )  # an edit is mostly what a person wants to see: it stands apart
+    assert "runs" in got["tables"]  # time and memory
     assert "trips" not in got["tables"]
     small = [("base", {"car": 1.2}), ("dearer", {"car": 1.0, "bus": 2.0})]
     for name, matrices in small:

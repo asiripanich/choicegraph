@@ -10,19 +10,20 @@ import { bases, called, calledShort, put, readHash, start, take, VIEWS, withSlot
 import { Table } from "./runs.js";
 
 const PAGE = Math.random().toString(36).slice(2);  // this page, so that the server can drop its older questions
+let asked = 0;  // the questions so far, which goes on when the screen is left and opened again
 
 // ---------------------------------------------------------------------- the screen
-export function CompareScreen({ hash, signature }) {
+// visit(address, replace): opens an address of the page; replace: in place of the one that is open
+export function CompareScreen({ hash, visit, signature }) {
   const state = readHash(hash);
   const [runs, setRuns] = useState(null);
   const [answer, setAnswer] = useState(null);  // {key, view}: the last answer, and the question it is to
   const [error, setError] = useState(null);  // {key, text}
   const [again, setAgain] = useState(0);  // a question asked again, after a segment was saved
   const [saving, setSaving] = useState(false);
-  const asked = useRef(0);
   const charts = useRef(null);  // where the charts start, above the bar that stays in view
   const was = useRef(null);  // the decision that was open before; null until the first answer is drawn
-  const go = (what) => { location.hash = writeHash({ ...state, ...what }); };
+  const go = (what) => visit(writeHash({ ...state, ...what }));
   const list = () => api("dashboard/runs").then((d) => setRuns(d.runs), (e) => { setRuns((r) => r || []); setError({ key: null, text: String(e.message || e) }); });
 
   useEffect(() => {  // the runs, and again when the person comes back to the page
@@ -32,7 +33,7 @@ export function CompareScreen({ hash, signature }) {
     return () => document.removeEventListener("visibilitychange", on);
   }, []);
   useEffect(() => {  // the first time there is nothing in the address: show what is most likely wanted
-    if (runs && runs.length && !state.base && bases(runs).length) location.replace(writeHash({ ...state, ...start(runs) }));
+    if (runs && runs.length && !state.base && bases(runs).length) visit(writeHash({ ...state, ...start(runs) }), true);
   }, [runs, hash]);
 
   const known = new Set((runs || []).map((r) => r.name));
@@ -43,14 +44,14 @@ export function CompareScreen({ hash, signature }) {
   const key = JSON.stringify([state.base, here, state.filters, state.anyway]);
   useEffect(() => {  // the last click wins: an answer to an older question is dropped here, or not worked out at all
     if (!ready) return;
-    const n = ++asked.current;
+    const n = ++asked;
     const q = new URLSearchParams({ base: state.base, runs: here.join(","), filters: JSON.stringify(state.filters), anyway: state.anyway.join(","), page: PAGE, asked: n });
     api(`dashboard?${q}`).then((view) => {
-      if (n !== asked.current || view.superseded) return;
+      if (n !== asked || view.superseded) return;
       setAnswer({ key, view });
       setError(null);
     }, (e) => {
-      if (n !== asked.current) return;
+      if (n !== asked) return;
       setError({ key, text: String(e.message || e) });
       list();  // a run may be gone since
     });
@@ -324,6 +325,7 @@ function Beside({ base, columns, anyway, filtered }) {
     <summary><h2>Roads, transit, time and memory</h2><span class="mut sm">For everyone. ${filtered ? "The filters above do not reach these." : "Filters do not reach these."}</span></summary>
     ${runs.length > 1 ? html`<div class="cviews" role="group" aria-label="Which run">${runs.map((r) => html`<button class="mono" aria-pressed=${r === run} onClick=${() => setPick(r)}>${r}</button>`)}</div>` : null}
     ${!open ? null : !v ? html`<p class="mut">Reading ${run} and ${base}. Adding up the trips in the matrices takes some seconds…</p>` : v.error || v.refused ? html`<p class="error">${sentence(v.error || v.refused, [run, base])}</p>` : html`
+      ${v.edited ? html`<div class="fit plain">Edited between the two runs: ${v.edited}</div>` : null}
       ${v.told.length ? html`<div class="fit bad">${run} and ${base} were told different things, so not every change is the scenario's:<ul>${v.told.map((t) => html`<li>${t}</li>`)}</ul></div>` : null}
       ${out.length ? html`<div class="fit bad">Households that a run skipped are left out of both: ${out.map(([k, n]) => `${n} by ${k}`).join(", ")}.</div>` : null}
       ${Object.entries(v.tables).map(([k, t]) => html`<h3>${TABLES[k] || k}</h3>${t.total ? html`<${Table} t=${{ columns: Object.keys(t.total), rows: [Object.values(t.total)], height: 1 }} changes=${true} />

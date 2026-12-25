@@ -1,6 +1,7 @@
 # Plain words for the names in ActivitySim's models, for the browser app (`choicegraph ui`, ui/words.py). A name that is
 # not here shows as it is written, so nothing in a run depends on this file. In a project, a comment at the end of a
-# term's line names the term and wins over `terms:`.
+# term's line names the term and wins over `terms:`. Codes that differ by region (school_segment) are in a words.yaml
+# in the starter's own packages/activitysim.
 
 # One sentence for each step.
 steps:
@@ -171,10 +172,6 @@ codes:
     2: Medium income
     3: High income
     4: Very high income
-  school_segment:
-    1: School
-    2: High school
-    3: University
   auto_ownership:
     0: No car
     1: 1 car
@@ -209,6 +206,9 @@ codes:
     Transit: Transit
     Non-Motorized: Walk or bike
     Ride Hail: Taxi, ride-hail
+  party:
+    indiv: Alone
+    joint: Together
 
 # Alternatives under the name of their nest.
 short:
@@ -242,6 +242,12 @@ short:
 
 # Models whose choosers have only some of a key's values.
 only:
+  joint_tour_destination:
+    party:
+    - joint
+  non_mandatory_tour_destination:
+    party:
+    - indiv
   atwork_subtour_mode_choice:
     purpose:
     - atwork
@@ -274,26 +280,26 @@ terms:
   coef_retail_transit_no_workers: Shops reached by transit, no workers
   coef_retail_transit_workers: Shops reached by transit, with workers
   coef_auto_time_saving_per_worker: Commute time a car saves, per worker
-  coef_hh_income_30_up: Income, $30k to $75k
-  coef_density_0_10_no_workers: Density up to 10, no workers
-  coef_cars1_density_10_up_no_workers: Density above 10, no workers
-  coef_cars1_density_10_up_workers: Density above 10, with workers
-  coef_asc_county: Lives in Solano
-  coef_retail_non_motor: Shops reached on foot, no workers
-  coef_density_10_up_no_workers: Density above 10, no workers (2+ cars)
+  coef_hh_income_30_up: Income, $30k to $125k
+  coef_density_0_10_no_workers: Density up to 10
+  coef_cars1_density_10_up_no_workers: Density above 10, no workers (1 car)
+  coef_cars1_density_10_up_workers: Density above 10, with workers (1 car)
+  coef_asc_county: Lives in Solano, Napa or Sonoma
+  coef_retail_non_motor: Shops reached on foot
+  coef_density_10_up_no_workers: Density above 10 (2+ cars)
   coef_age1619_da_multiplier: Aged 16 to 19
   coef_hhsize1_sr_multiplier: Lives alone
   coef_hhsize2_sr_multiplier: Household of two
   coef_age16p_sr_multiplier: Aged 16 or over
   ASC_no_auto: Household has no car
-  ASC_auto_deficient: Fewer cars than workers
+  ASC_auto_deficient: Has a car, but fewer than workers
   ASC_auto_sufficient: A car for every worker
   joint_ASC_no_auto: Joint tour, no car
-  joint_ASC_auto_deficient: Joint tour, fewer cars than workers
+  joint_ASC_auto_deficient: Joint tour, has a car but fewer than workers
   joint_ASC_auto_sufficient: Joint tour, a car for every worker
   ASC: Constant
   transit_CBD_ASC: Going to the city centre
-  coef_ivt: Travel time and cost
+  coef_ivt: Travel time and cost  # ActivitySim's cost terms have the coefficient of its time
   coef_age010_trn_multiplier: Child aged 10 or under
   walk_light_rail_ASC: Light rail, walking to it
   walk_ferry_ASC: Ferry, walking to it
@@ -308,7 +314,7 @@ terms:
   coef_pre_driving_age_child_who_is_too_young_for_school_asc: Constant
   coef_non_working_adult_interaction_with_more_cars_than_workers: More cars than workers
   coef_retired_interaction_with_more_cars_than_workers: More cars than workers
-  coef_part_time_worker_interaction_with_income_more_than_100k: Income over $100k
+  coef_part_time_worker_interaction_with_income_more_than_100k: Income $100k or more
   coef_pre_driving_age_child_who_is_in_school_interaction_with_age_6_to_9_M: Aged 6 to 9
   coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_age_0_to_1_M: Aged under 2
   coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_age_4_to_5_M: Aged 4 to 5
@@ -341,13 +347,13 @@ terms:
   coef_part_time_worker_interaction_with_income_less_than_20k_H: Income under $20k
   coef_part_time_worker_interaction_with_income_between_50k_and_100k_H: Income $50k to $100k
   coef_non_working_adult_interaction_with_income_between_50k_and_100k_H: Income $50k to $100k
-  coef_non_working_adult_interaction_with_income_more_than_100k_H: Income over $100k
+  coef_non_working_adult_interaction_with_income_more_than_100k_H: Income $100k or more
   coef_driving_age_child_who_is_in_school_interaction_with_less_than_20k_H: Income under $20k
   coef_driving_age_child_who_is_in_school_interaction_income_between_50k_and_100k_H: Income $50k to $100k
-  coef_driving_age_child_who_is_in_school_interaction_with_income_more_than_100k_H: Income over $100k
+  coef_driving_age_child_who_is_in_school_interaction_with_income_more_than_100k_H: Income $100k or more
   coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_income_between_50k_and_100k_H: Income
     $50k to $100k
-  coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_income_more_than_100k_H: Income over $100k
+  coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_income_more_than_100k_H: Income $100k or more
   coef_free_flow_round_trip_auto_time_shift_effects_departure: Longer commute
   coef_free_flow_round_trip_auto_time_shift_effects_duration: Longer commute
   coef_part_time_worker_departure_shift_effects: Part-time worker
@@ -378,14 +384,17 @@ terms:
   coef_previously_scheduled_tour_ends_in_this_departure_hour: Leaves in the hour the last tour ended
   coef_previously_scheduled_tour_begins_in_this_arrival_hour: Gets back in the hour the next tour starts
   coef_adjacent_window_exists_before_this_departure_hour_first_tour_interaction: Free hour just before, first of
-    two tours
-  coef_adjacent_window_exists_after_this_arrival_hour_first_tour_interaction: Free hour just after, first of two
-    tours
+    several tours
+  coef_adjacent_window_exists_after_this_arrival_hour_first_tour_interaction: Free hour just after, first of
+    several tours
   coef_adjacent_window_exists_before_this_departure_hour_second_plus_tour_interaction: Free hour just before, second
-    tour
+    tour or later
   coef_adjacent_window_exists_after_this_arrival_hour_second_plus_tour_interaction: Free hour just after, second
-    tour
+    tour or later
   coef_remaining_tours_to_be_scheduled_div_number_of_unscheduled_hours: Tours left to fit, per free hour left
+  joint_tour_scheduling.coef_free_flow_round_trip_auto_time_shift_effects_duration: Longer drive there and back
+  joint_tour_scheduling.coef_destination_in_cbd_duration_shift_effects: Going to the city centre
+  non_mandatory_tour_scheduling.coef_destination_in_cbd_duration_shift_effects: Going to the city centre
   workplace_location.size_RETEMPN: Jobs in the zone, by sector
   free_parking.coef_asc_san_francisco: Works in San Francisco
   free_parking.coef_asc_santa_clara: Works in Santa Clara

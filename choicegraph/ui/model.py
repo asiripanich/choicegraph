@@ -22,7 +22,7 @@ import yaml
 from .._yaml import load_yaml
 from ..spec_tree import CONSTANT, PARAM
 from ..yaml_lines import key_lines
-from .files import plain, read
+from .files import header_at, plain, read
 from .parts import Names, Part, alternatives_of, nest_tree, read_parts
 
 TERM_KEYS = ("utilities", "utility")
@@ -180,11 +180,10 @@ def item_comment(lines: list[str], value: object) -> str:
 def read_rows(path: Path) -> tuple[list[str], list[Row]]:
     """The CSV's value columns (value, then alternatives) and its rows as written."""
     text = plain(read(path))
-    reader = csv.reader(io.StringIO(text))
-    top = 1
+    lines = text.splitlines(keepends=True)
+    top = header_at(lines) + 1
+    reader = csv.reader(io.StringIO("".join(lines[top - 1 :])))
     header = next(reader, [])
-    while header and header[0].lstrip().startswith("#"):  # comments above the header
-        top, header = top + 1, next(reader, [])
     columns = [c for c in header if c not in ("name", "index", NOTE)]
     rows = []
     for n, cells in enumerate(reader, start=top + 1):

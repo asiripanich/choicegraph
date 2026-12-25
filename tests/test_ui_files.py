@@ -5,6 +5,7 @@ import time
 
 import pytest
 
+from choicegraph.errors import SpecError
 from choicegraph.ui import files
 from choicegraph.ui.edits import EditError, edit_rows, edit_terms
 from choicegraph.ui.model import read_rows
@@ -111,6 +112,14 @@ def test_an_undo_that_would_leave_a_yaml_line_without_its_parent_is_refused():
     assert files.put_back(before, after, "# mine\n" + after, apart=True) == "# mine\n" + before
 
 
+def test_a_line_that_moved_is_carried_whole_or_not_at_all():
+    was, after = "a\nb\nc\nd\ne\nf\n", "b\nc\nd\na\ne\nf\n"  # the app moved a
+    beside = "b\nd\na\nc\ne\nf\n"  # by hand: c to right after a
+    assert files.carried(was, after, beside, apart=True) == (was, after)
+    apart = "b\nc\nd\na\nf\ne\n"
+    assert files.carried(was, after, apart, apart=False) == ("a\nb\nc\nd\nf\ne\n", apart)
+
+
 def test_a_copy_edited_by_hand_stays_when_the_edit_that_made_it_is_undone(tmp_path):
     copy_city(tmp_path / "city")
     child = tmp_path / "child"
@@ -165,3 +174,61 @@ def test_rows_that_project_yaml_changes_are_shown_as_the_run_reads_them_and_not_
     assert model["coefficients_shown"] == CSV and model["coefficients_owned"]
     with pytest.raises(EditError, match="coefficients: in project.yaml"):
         set_cost(ws, "-9")
+
+
+def test_a_write_that_fails_leaves_the_files_as_they_were_and_no_other_file(ws, monkeypatch):
+    before = {p: p.read_bytes() for p in ws.root.rglob("*") if p.is_file()}
+
+    def full(*_: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as m:
+        m.setattr(files.os, "fsync", full)
+        with pytest.raises(OSError, match="No space"):
+            set_cost(ws, "-9")
+    assert {p: p.read_bytes() for p in ws.root.rglob("*") if p.is_file()} == before
+    assert ws.changes()["total"] == 0
+    assert set_cost(ws, "-9")["changes"]["total"] == 1
+
+
+def test_a_revert_of_two_files_that_fails_at_the_second_puts_the_first_back(ws, monkeypatch):
+    set_cost(ws, "-9")
+    ws.edit(STEP, None, "delete_term", {"index": 0})
+    held, write, wrote = {n: (ws.root / n).read_bytes() for n in (CSV, SPEC)}, files.write, []
+
+    def second_fails(path, text: str) -> None:
+        wrote.append(path)
+        if len(wrote) == 2:
+            raise OSError(28, "No space left on device")
+        write(path, text)
+
+    with monkeypatch.context() as m:
+        m.setattr(files, "write", second_fails)
+        with pytest.raises(OSError, match="No space"):
+            ws.undo({"all": True})
+    assert {n: (ws.root / n).read_bytes() for n in (CSV, SPEC)} == held
+    assert ws.changes()["total"] == 2 and not ws.changes()["can_bring_back"]
+
+
+def test_a_written_file_keeps_its_mode_and_a_link_leads_to_the_same_file(tmp_path):
+    real, link = tmp_path / "real.csv", tmp_path / "link.csv"
+    real.write_text("a\n")
+    real.chmod(0o640)
+    link.symlink_to(real)
+    files.write(link, "b\n")
+    assert link.is_symlink() and real.read_text() == "b\n" and real.stat().st_mode & 0o777 == 0o640
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["link.csv", "real.csv"]
+
+
+def test_a_file_that_is_read_only_is_refused_by_name_and_stays(ws, monkeypatch):
+    path = ws.root / CSV
+    path.chmod(0o444)
+    was, access = path.read_bytes(), files.os.access
+    # as for a person: the superuser, whom tests may run as, may write any file
+    monkeypatch.setattr(files.os, "access", lambda p, how: access(p, how) and (how != files.os.W_OK or path != p))
+    with pytest.raises(SpecError, match="^tour_mode.csv is read only; make it writable to change it here$"):
+        set_cost(ws, "-9")
+    assert path.read_bytes() == was and ws.changes()["total"] == 0
+    assert not list(path.parent.glob("*.tmp"))
+    ws.edit(STEP, None, "delete_term", {"index": 0})  # the spec is not locked
+    assert ws.changes()["total"] == 1

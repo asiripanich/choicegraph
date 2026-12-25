@@ -18,11 +18,13 @@ run has is refused unless the request says it replaces that run by name. The run
 and deletes it when it finishes (core.saved.runs.prepare).
 
 When the app has no run of its own going, it follows one that is: a run an earlier app started, or a shell. The run's
-run.json holds its process, so the page can show it and stop it.
+run.json holds its process, so the page can show it and stop it (core.saved.runs.going says whether it still goes). Of a run of
+several seeds it shows the seed that started last, and Stop stops them all.
 """
 
 from __future__ import annotations
 
+import contextlib
 import itertools
 import json
 import os
@@ -33,6 +35,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 from ..errors import SpecError
@@ -55,7 +58,8 @@ def free_name(root: Path) -> str:
 
 def command(root: Path, args: dict) -> list[str]:
     """The `choicegraph run` command for the page's form."""
-    cmd = [sys.executable, "-m", "choicegraph", "run", str(root)]
+    # -P: the `choicegraph` command does not look for modules in the project's folder either (a queue.py there)
+    cmd = [sys.executable, "-P", "-m", "choicegraph", "run", str(root)]
     name = str(args.get("name") or "").strip() or free_name(root)
     if not set(name) <= NAME_CHARS or name[0] in ".-":
         raise SpecError(f"{name!r} is not a run name: letters, digits, _ . and -, not starting with . or -")
@@ -71,9 +75,10 @@ def command(root: Path, args: dict) -> list[str]:
 
 def summarise(path: Path, going: bool = True) -> dict:
     """progress.jsonl as one row per step (package, step number) and pass, in the order the run started them, with how
-    many of its processes have started and ended it and its seconds; and the memory held now by the processes that
-    are in a step (each one's latest line). going: whether the run still goes; in one that ended, a step with no end
-    line stopped (a killed process writes none)."""
+    many of its processes have started and ended it, its seconds, and the peaks of its processes added up, as steps.csv
+    has them (core.parallel.merge); and the memory held now by the processes that are in a step (each one's latest
+    line). going: whether the run still goes; in one that ended, a step with no end line stopped (a killed process
+    writes none)."""
     steps: dict[tuple, dict] = {}
     memory: dict[str, float] = {}  # where -> the memory its latest line gave
     try:
@@ -103,7 +108,9 @@ def summarise(path: Path, going: bool = True) -> dict:
             s["seconds"] = max(s["seconds"], float(e.get("seconds") or 0))
             s["rows"] += int(e.get("rows") or 0)
             if e.get("peak_gb") is not None:
-                s["peak_gb"] = max(s["peak_gb"] or 0, e["peak_gb"])
+                so_far, peak = s["peak_gb"] or 0, e["peak_gb"]
+                # the run's own process, which has no name, goes on after its blocks and not beside them
+                s["peak_gb"] = round(so_far + peak, 3) if where and part is None else max(so_far, peak)
         if e.get("memory_gb") is not None:
             memory[where] = float(e["memory_gb"])
     rows = []
@@ -122,26 +129,54 @@ def summarise(path: Path, going: bool = True) -> dict:
 
 
 def _meta(folder: Path) -> dict:
-    try:
-        meta = json.loads((folder / "run.json").read_text())
-    except (OSError, ValueError):
-        return {}
-    return meta if isinstance(meta, dict) else {}
+    """The run.json of a run's folder, or the seeds.json of a run of several seeds."""
+    from ..core.saved import seeds
+
+    for marker in ("run.json", seeds.FILE):
+        try:
+            meta = json.loads((folder / marker).read_text())
+        except (OSError, ValueError):
+            continue
+        return meta if isinstance(meta, dict) else {}
+    return {}
 
 
-def _is_run(pid: int) -> bool:
-    """Whether the process is a choicegraph run: a number in an old run.json may be another program's by now."""
+def _seconds(meta: dict, going: bool) -> float | None:
+    """How long a run has taken, by its run.json: until now while it goes, else what it says itself (a run of several
+    seeds says when it began and ended). None when it does not say."""
+    if not going and meta.get("seconds") is not None:
+        return meta["seconds"]
     try:
-        out = subprocess.run(
-            ["ps", "-ww", "-p", str(pid), "-o", "command="],  # -ww: the whole line, however narrow the terminal is
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=5,
+        ended = time.time() if going else datetime.fromisoformat(str(meta.get("ended"))).timestamp()
+        return round(max(0.0, ended - datetime.fromisoformat(str(meta.get("started"))).timestamp()), 1)
+    except ValueError:
+        return None
+
+
+def _reason(console: list[str]) -> str | None:
+    """Why the command did not run, from what it printed: its last message (`choicegraph run: `), else its last report
+    of a failure (core.reporting.failure.report), else its last line."""
+
+    def beside(line: str) -> bool:  # what may stand around the reason, and is none
+        return line.startswith(
+            ("no step ran, so ", "full traceback: ", "Traceback (most recent call last)", "kernels: ")
         )
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return "choicegraph" in out.stdout
+
+    for starts in (("choicegraph run: ",), ("stopped: ", "FAILED: ", "FAILED in ")):
+        at = max((k for k, line in enumerate(console) if line.startswith(starts)), default=None)
+        if at is not None:
+            said = "\n".join(itertools.takewhile(lambda line: not beside(line), console[at:])).strip()
+            return said if said.startswith("FAILED") else said.removeprefix(starts[0])
+    return next((line.strip() for line in reversed(console) if line.strip() and not beside(line)), None)
+
+
+def _failed_steps(progress: dict, status: object) -> dict:
+    """The same progress; a step that a failed run stopped in is the one that failed."""
+    if status == "failed":
+        for s in progress["steps"]:
+            if s["status"] == "stopped":
+                s["status"] = "failed"
+    return progress
 
 
 class Runner:
@@ -152,6 +187,7 @@ class Runner:
         self.proc: subprocess.Popen | None = None
         self.cmd: list[str] = []
         self.name = ""
+        self.flow = ""  # the flow asked for; empty: the first of run:
         self.started = 0.0
         self.ended: float | None = None
         self.output: Path | None = None  # what the run prints, until its folder has a run.log
@@ -189,6 +225,7 @@ class Runner:
                     env=env,
                     start_new_session=True,  # Ctrl-C in the app's terminal stops the app, not the run
                 )
+            self.flow = cmd[cmd.index("--flow") + 1] if "--flow" in cmd else ""
             self.cmd, self.started, self.ended = cmd, time.time(), None
             self.told_to_stop, self.followed = False, None
         return self.status()
@@ -253,16 +290,17 @@ class Runner:
         from ..core.saved import runs
 
         found = []
-        for path in runs.run_folder(self.root, "base").parent.glob("*/run.json"):
-            meta = _meta(path.parent)
-            pid = meta.get("pid")
-            if meta.get("status") != "running" or meta.get("host") != runs.process()["host"]:
-                continue  # over, or a run of another machine or container, whose process ids are not ours
-            if isinstance(pid, int) and _is_run(pid):
-                found.append((str(meta.get("started")), path.parent.name, pid))
+        for folder in runs.run_folder(self.root, "base").parent.glob("*"):
+            meta = _meta(folder)
+            if meta.get("host") != runs.process()["host"]:
+                continue  # over, or of another machine or container, whose process ids are not ours
+            if runs.going(meta):
+                found.append((str(meta.get("started")), folder.name, meta["pid"]))
         return max(found)[1:] if found else None
 
     def _stop_followed(self) -> dict:
+        from ..core.saved import runs, seeds
+
         now = self._going()
         if self.followed is None or now != self.followed:
             raise SpecError("no run is going")
@@ -271,8 +309,12 @@ class Runner:
         def send(sign: int) -> None:
             if os.getpgid(pid) == pid:  # a run an app started has a group of its own: its processes with it
                 os.killpg(pid, sign)
-            else:
-                os.kill(pid, sign)
+                return
+            for meta in seeds.run_metas(runs.run_folder(self.root, name)).values():
+                if runs.going(meta):  # one seed's run, which the process of them all waits for
+                    with contextlib.suppress(ProcessLookupError):
+                        os.kill(meta["pid"], sign)
+            os.kill(pid, sign)
 
         try:
             send(signal.SIGINT)
@@ -283,9 +325,7 @@ class Runner:
 
     def _follow(self) -> dict | None:
         """The run the app follows without having started it, or None."""
-        from datetime import datetime
-
-        from ..core.saved import runs
+        from ..core.saved import runs, seeds
 
         now = self._going()
         self.followed = now or self.followed  # one that ended stays shown, as the app's own does
@@ -294,28 +334,34 @@ class Runner:
         name = self.followed[0]
         folder = runs.run_folder(self.root, name)
         meta = _meta(folder)
-        seconds = meta.get("seconds")
-        if seconds is None:
-            try:
-                seconds = round(time.time() - datetime.fromisoformat(str(meta.get("started"))).timestamp(), 1)
-            except ValueError:
-                seconds = 0.0
-        status = meta.get("status")
+        shown, message, of_seeds = name, meta.get("message"), seeds.is_seeds(folder)
+        if of_seeds:  # the seed that started last; its run says what it does
+            metas = seeds.run_metas(folder)
+            message = next((m["message"] for m in metas.values() if m.get("message")), None)
+            if metas:
+                seed = max(metas, key=lambda k: (str(metas[k].get("started")), k))
+                folder = seeds.folder_of(folder, seed)
+                shown = f"{name}/{folder.name}"
+        status = "running" if now is not None else runs.status(meta)
         return {
             "started": True,
             "followed": True,
             "name": name,
+            "shown": shown,
             "command": None,
+            "flow": _meta(folder).get("flow"),
             "running": now is not None,
             "returncode": None,
-            "seconds": seconds,
-            "status": "stopped" if status == "running" and now is None else status,
+            "seconds": _seconds(meta, now is not None),
+            "status": status,
+            "message": message,
             "console": self._tail(folder / "run.log"),
-            "progress": summarise(folder / "progress.jsonl", now is not None),
+            "progress": _failed_steps(summarise(folder / "progress.jsonl", now is not None), status),
         }
 
     def status(self) -> dict:
-        """The run the app started (or follows): its command, whether it goes, its output, and its steps so far."""
+        """The run the app started (or follows): its command, whether it goes, its output, and its steps so far.
+        shown: the run whose steps they are, name/seed_K in a run of several seeds. seconds: None until it has begun."""
         from ..core.saved import runs
 
         if not self.running():
@@ -334,20 +380,29 @@ class Runner:
         code = None if going else self.proc.poll()
         # the folder holds the run this one replaces until this one starts, and again when it stopped before a step
         ours = meta.get("key") not in (None, self.replaces)
-        status = meta.get("status") if ours else None
+        status, message = (meta.get("status"), meta.get("message")) if ours else (None, None)
+        console = self.console()
         if status is None and code is not None:  # it ended before it had a folder: refused, or failed as it started
             status = (
                 "finished" if code == 0 else "stopped" if self.told_to_stop or code < 0 or code == 130 else "failed"
             )
+            message = _reason(console) if status == "failed" else None
+        seconds = _seconds(meta, going) if ours else None
+        if seconds is None and self.ended is not None:
+            seconds = round(self.ended - self.started, 1)
+        progress = summarise(folder / "progress.jsonl", going) if ours else summarise(Path(""))
         return {
             "started": True,
             "followed": False,
             "name": folder.name,
-            "command": " ".join(["choicegraph", *self.cmd[3:]]),
+            "shown": folder.name if ours else None,
+            "command": " ".join(["choicegraph", "run", ".", *self.cmd[6:]]),  # as typed in the project's folder
+            "flow": self.flow or None,
             "running": going,
             "returncode": code,
-            "seconds": round((self.ended or time.time()) - self.started, 1),
+            "seconds": seconds,
             "status": status,
-            "console": self.console(),
-            "progress": summarise(folder / "progress.jsonl", going) if ours else summarise(Path("")),
+            "message": message,
+            "console": console,
+            "progress": _failed_steps(progress, status),
         }

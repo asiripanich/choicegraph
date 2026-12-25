@@ -4,10 +4,14 @@ import json
 import threading
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import pytest
 
+import choicegraph
+from choicegraph.ui.changes import changes_between
 from choicegraph.ui.edits import EditError, edit_rows, edit_terms
+from choicegraph.ui.model import read_rows
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
@@ -115,6 +119,45 @@ def child(tmp_path):
     return tmp_path
 
 
+def test_a_number_that_changed_since_the_page_read_it_is_not_replaced(child):
+    out = edit_rows(CSV, "set_cells", 4, "b_cost", {"value": "-0.75"}, was="-0.5")
+    assert out == CSV.replace("b_cost,,-0.5,", "b_cost,,-0.75,")
+    with pytest.raises(EditError, match="it is -0.5 now, not -0.4. -0.75 was not written"):
+        edit_rows(CSV, "set_cells", 4, "b_cost", {"value": "-0.75"}, was="-0.4")
+    with pytest.raises(EditError, match="it is -0.5 now, not blank"):
+        edit_rows(CSV, "set_cells", 4, "b_cost", {"value": "-0.75"}, was="")
+
+    ws = Workspace(child / "city")
+    row = next(r for r in ws.step("travel.tour_mode")["model"]["rows"] if r["name"] == "b_cost")
+    cell = {"line": row["line"], "expect": "b_cost", "column": "value", "was": row["values"]["value"]}
+    ws.edit("travel.tour_mode", None, "set_cells", {"cells": [{**cell, "value": "-7"}]})
+    csv = child / "city" / "packages" / "travel" / "models" / "tour_mode.csv"
+    before = csv.read_text()
+    with pytest.raises(EditError, match="it is -7 now"):  # what a page that has not read the -7 yet sends
+        ws.edit("travel.tour_mode", None, "set_cells", {"cells": [{**cell, "value": "-8"}]})
+    assert csv.read_text() == before
+
+
+def test_a_term_and_the_rows_of_its_new_coefficient_are_one_edit(child):
+    ws = Workspace(child / "child")
+    own = child / "child" / "packages"
+    rows = [{"name": "b_new", "train": "0", "bus": "0"}]
+    with pytest.raises(EditError, match="one term"):  # a term that is refused leaves no row behind
+        ws.edit("travel.tour_mode", None, "add_term", {"text": "p.b_new[alt] * a + p.b * c", "rows": rows})
+    with pytest.raises(EditError):  # and rows that are refused leave no term
+        ws.edit("travel.tour_mode", None, "add_term", {"text": "p.b_new[alt]", "rows": [{"name": "b_new", "bus": "x"}]})
+    assert not own.exists()
+
+    got = ws.edit("travel.tour_mode", None, "add_term", {"text": "p.b_new[alt] * hh.cars", "rows": rows})
+    model = got["step"]["model"]
+    row = next(r for r in model["rows"] if r["name"] == "b_new")
+    assert model["terms"][-1]["missing"] == [] and (row["values"]["train"], row["values"]["bus"]) == ("0", "0")
+    assert ws.step("travel.tour_mode")["problems"] == []
+
+    ws.undo({"all": True})
+    assert not own.exists()
+
+
 def test_a_starters_file_is_copied_on_its_first_edit_and_undo_all_takes_the_copies_away(child):
     ws = Workspace(child / "child")
     starter = child / "city" / "packages" / "travel" / "models"
@@ -205,3 +248,65 @@ def test_a_term_added_to_a_starters_spec_leaves_the_specs_it_names_where_they_ar
     assert shown["error"] is None and shown["model"]["terms"] and not shown["model"]["owned"]
     ws.edit(step, sample, "add_term", {"text": "p.b_new * od.DIST"})  # its own copy is the one the run reads
     assert ws.step(step, sample)["model"]["owned"] and (models / sample).exists()
+
+
+@pytest.mark.parametrize("value", ["1_000", "\u0663", "1e", "0x1"])
+def test_a_number_that_a_run_would_not_read_is_refused(value):
+    with pytest.raises(EditError, match="not a number"):
+        edit_rows(CSV, "set_cells", 4, "b_cost", {"value": value})
+
+
+def test_a_number_and_a_row_of_every_starters_coefficients_can_be_edited():
+    """Each as the run reads it: some have comments above the header."""
+    starters = Path(choicegraph.__file__).parent / "extensions"
+    found = 0
+    for path in sorted(starters.glob("*/projects/*/packages/*/models/*.csv")):
+        text = path.read_text()
+        columns, rows = read_rows(path)
+        named = [r for r in rows if r.name]
+        if "value" not in columns or not named:
+            continue
+        found += 1
+        row = named[0]
+        column = next(c for c, v in row.values.items() if v)
+        out = edit_rows(text, "set_cells", row.line, row.key, {column: "0.123"})
+        assert [(c.kind, c.name, c.now) for c in changes_between(text, out, ".csv")] == [("number", row.name, "0.123")]
+        assert edit_rows(text, "add_rows", None, None, {"name": "b_new", "value": "0"}).startswith(text.rstrip("\n"))
+        assert len(edit_rows(text, "delete_row", row.line, row.key, {}).splitlines()) == len(text.splitlines()) - 1
+    assert found > 40
+
+
+def test_comments_and_blank_lines_above_the_header_stay():
+    text = "# made by hand\n\n" + CSV
+    out = edit_rows(text, "set_cells", 5, "asc", {"c": "2"})
+    assert out.splitlines()[:4] == ["# made by hand", "", "name,index,value,a,b,c,note", "# a comment"]
+    with pytest.raises(EditError, match="no row on line 3"):
+        edit_rows(text, "delete_row", 3, None, {})
+
+
+def test_an_edit_the_project_does_not_load_with_is_taken_back_at_once_and_says_why(child):
+    ws = Workspace(child / "child")
+    project = child / "child" / "project.yaml"
+    ws.edit("travel.tour_mode", None, "delete_term", {"index": 5})
+    was = project.read_text()
+    with pytest.raises(EditError, match="would not load, so nothing was written: .*no shadow_pricing: block"):
+        ws.edit("travel.tour_mode", None, "set_setting", {"key": "shadow_pricing", "value": "{method: expected}"})
+    assert project.read_text() == was and ws.project()["error"] is None
+    assert ws.changes()["total"] == 1  # the edit before it is still there to undo
+    ws.undo({"all": True})
+    assert ws.changes()["total"] == 0
+
+
+def test_a_revert_the_project_does_not_load_with_is_refused_and_changes_nothing(tmp_path):
+    root = copy_city(tmp_path / "city")
+    package = root / "packages" / "travel" / "package.yaml"
+    ws = Workspace(root)
+    ws.edit("travel.accessibility", None, "take_out_step", {})
+    said = {"python": "steps.accessibility", "after": "make_tours", "reads": ["zones"], "writes": ["travel.logsum"]}
+    project = root / "project.yaml"  # where a person puts the step in again
+    project.write_text(project.read_text() + f"steps:\n  travel.accessibility: {said}\n")
+    held = package.read_text()
+    (item,) = ws.changes()["groups"][0]["items"]
+    with pytest.raises(EditError, match="would not load, so nothing was taken back: .*accessibility"):
+        ws.undo({"items": [item["id"]]})
+    assert package.read_text() == held and ws.project()["error"] is None and ws.changes()["total"] == 1

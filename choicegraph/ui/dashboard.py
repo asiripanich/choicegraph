@@ -121,8 +121,10 @@ class Dashboard:
 
     def beside(self, base: str, run: str, anyway: bool = False) -> dict:
         """What no filter reaches, of one run beside the base: roads, transit, trips in the matrices, time and memory, and
-        what else the two were told differently."""
+        what else the two were told differently. edited: what was edited between the two, apart from the rest: a change that
+        is most often the one to see."""
         from ..core.compare import OtherPeople, compare
+        from ..core.saved.beside import EDITED
         from .results import frame
 
         try:
@@ -140,7 +142,8 @@ class Dashboard:
         return {
             "base": base,
             "run": run,
-            "told": found.told,
+            "told": [line for line in found.told if not line.startswith(EDITED)],
+            "edited": next((line.removeprefix(EDITED) for line in found.told if line.startswith(EDITED)), None),
             "left_out": found.left_out,
             "tables": said,
         }

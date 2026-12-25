@@ -1,5 +1,7 @@
 """The parts of a spec beside its terms, and what the app says a name in an expression is."""
 
+import ast
+
 import pytest
 import yaml
 
@@ -105,6 +107,37 @@ def test_a_column_answers_with_the_step_that_writes_it_or_its_formula(ws):
     assert "".join(t["text"] for t in names["hh.income_k"]["formula"]) == "clip(income / 1000, 10, 250)"
 
 
+def test_a_new_term_is_offered_the_columns_that_are_filled_by_then(ws):
+    from choicegraph.core.packages.decl import Declarations, EntityDecl, LinkDecl
+    from choicegraph.ui.parts import Names
+
+    offered = ws.step("travel.tour_mode")["model"]["offered"]
+    assert {"chooser.purpose", "chooser.home_zone", "person.age", "person.licensed_adult"} <= set(offered)
+
+    derived = {"busy": "count(tours) > 2", "far": "home.distance > 9"}
+    declared = Declarations(
+        entities={
+            "persons": EntityDecl("persons", "person_id", {}, derived),
+            "homes": EntityDecl("homes", "home_id", {}, {"distance": "2 * miles", "near": "miles < 1"}),
+            "tours": EntityDecl("tours", "tour_id"),
+        },
+        links={
+            "persons.home": LinkDecl("home", "persons", "homes"),
+            "tours.person": LinkDecl("person", "tours", "persons", back="tours"),
+        },
+    )
+    names = Names({}, [], tokens, declared, {}, {}, {}, "persons", None)
+
+    def got(*later: str) -> set[str]:
+        return {c for c in names.offered(set(later), ["persons", "homes"]) if not c.endswith(("_id", ".weight"))}
+
+    assert got() == {"chooser.busy", "chooser.far", "home.distance", "home.near"}
+    assert got("tours rows") == {"chooser.far", "home.distance", "home.near"}  # no tour to count yet
+    assert got("homes.miles") == {"chooser.busy"}  # nor what is worked out from a column nobody has written
+    assert got("persons.home") == {"chooser.busy"}
+    assert got("homes rows") == got()  # the inputs have homes, whoever adds more
+
+
 def test_a_prepared_column_of_the_same_name_reads_the_tables_own(tmp_path):
     from choicegraph.core.packages.decl import Declarations, EntityDecl
     from choicegraph.ui.parts import Names
@@ -127,3 +160,20 @@ def test_a_prepared_column_of_the_same_name_reads_the_tables_own(tmp_path):
     # as another step's logsum spec, its own prepare: is not used
     names = ask({"old": "False"})
     assert not names["chooser.old"]["parts"] and names["chooser.old"]["formula"][0]["text"] == "False"
+
+
+def test_a_prepared_1_that_a_step_fills_in_is_an_amount_and_a_yes_or_no_is_not(tmp_path):
+    from choicegraph.core.packages.decl import Declarations, EntityDecl
+    from choicegraph.ui.parts import Names
+
+    prepare = '    occup: 1   # set by the step\n    joint: "False"\n    old: age >= 65\n'
+    (tmp_path / "m.yaml").write_text(SPEC.replace("    old: age >= 65\n", prepare))
+    view = read_model(tmp_path / "m.yaml", lambda name: None, "m.yaml")
+    declared = Declarations(entities={"persons": EntityDecl("persons", "person_id", {}, {})})
+    names = Names(view.raw, view.parts, tokens, declared, {}, {}, {}, "persons", None)
+
+    def yes_no(text):
+        return names.yes_no(ast.parse(text, mode="eval").body)
+
+    assert not yes_no("chooser.occup") and not yes_no("chooser.occup * (chooser.old == 1)")
+    assert yes_no("chooser.joint") and yes_no("chooser.old") and yes_no("1")

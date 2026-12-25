@@ -60,6 +60,9 @@ def other_people(a: Results, b: Results) -> str:
     return ""
 
 
+EDITED = "the project was edited between the two runs: "
+
+
 def told_differently(a: Results, b: Results) -> list[str]:
     """The flow, packages, mode and options that the runs do not share, but for the options the scenario itself sets."""
     out = []
@@ -79,7 +82,7 @@ def told_differently(a: Results, b: Results) -> list[str]:
     edits = edited_between(a, b)
     if edits:
         more = f" and {len(edits) - SHOWN} more" if len(edits) > SHOWN else ""
-        out.append(f"the project was edited between the two runs: {', '.join(edits[:SHOWN])}{more}")
+        out.append(f"{EDITED}{', '.join(edits[:SHOWN])}{more}")
     if _other_skims(a, b):
         out.append("the skims changed between the two runs, so part of the change is theirs")
     made = [str(s.meta.get("choicegraph")) for s in (a, b)]

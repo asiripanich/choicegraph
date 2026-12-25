@@ -40,11 +40,28 @@ def test_one_run_has_its_steps_summaries_and_what_an_edit_made_stale(two):
         two.run("nothing")
 
 
+def test_a_run_that_was_killed_can_be_opened(two):
+    folder = two.root / "runs" / "killed"
+    folder.mkdir()
+    meta = {"status": "running", "pid": 2**22 + 12, "started": "2026-01-01T00:00:00+00:00"}
+    (folder / "run.json").write_text(json.dumps(meta))
+    lines = [
+        {"event": e, "package": "travel", "step": 1, "name": "make_tours", "seconds": 1.5} for e in ("start", "end")
+    ]
+    lines.append({"event": "start", "package": "travel", "step": 2, "name": "tour_mode"})
+    (folder / "progress.jsonl").write_text("\n".join(map(json.dumps, lines)))
+    row = {r["name"]: r for r in two.runs()["runs"]}["killed"]
+    assert (row["status"], row["outcome"], row["opens"]) == ("stopped", "stopped", True)
+    v = two.run("killed")
+    assert v["meta"]["status"] == "stopped" and [s["status"] for s in v["steps"]] == ["done", "stopped"]
+
+
 @pytest.mark.slow  # a process for each seed
 def test_a_run_of_several_seeds_lists_each_seeds_run(two):
     assert main(["run", str(two.root), "--name", "often", "--seeds", "2", *OPT]) == 0
     rows = {r["name"]: r for r in two.runs()["runs"]}
     assert [n for n in rows if n.startswith("often")] == ["often", "often/seed_42", "often/seed_43"]
+    assert (rows["often"]["outcome"], rows["often"]["opens"]) == ("finished", False) and rows["often/seed_42"]["opens"]
     assert rows["often"]["status"] == "2 seeds finished" and rows["often/seed_43"]["status"] == "finished"
     assert two.run("often/seed_43")["meta"]["seed"] == 43
     for name in ("often/seed_9", "often", "often/../base"):

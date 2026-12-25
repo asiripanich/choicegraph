@@ -56,6 +56,18 @@ export function start(runs) {
   return { base: base ? base.name : "", places: base ? likely(runs, base).map((r) => r.name) : [] };
 }
 
+// What stands beside a saved run when it is compared: a scenario beside the project as it is, and any other run as the base
+// of those that most likely stand beside it. with: what it is compared with, in words. Seeds are compared as a whole:
+// base/seed_1 is a part of base. null: nothing can stand beside it
+export function beside(runs, name) {
+  const run = runs.find((r) => r.name === name.split("/")[0]);
+  const others = run ? likely(runs, run) : [];
+  if (!others.length) return null;
+  const base = run.scenario && bases(others).find((r) => !r.scenario);
+  if (base) return { base: base.name, places: [run.name], with: called(base) };
+  return { base: run.name, places: others.map((r) => r.name), with: others.length === 1 ? others[0].name : `${others.length} other runs` };
+}
+
 // what a run is called: that of a study is the project as it is, whatever its folder
 const AS_IT_IS = "the project as it is";
 export const called = (run) => run && run.study ? `${run.study} (${AS_IT_IS})` : run ? run.name : "";

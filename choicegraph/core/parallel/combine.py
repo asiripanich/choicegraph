@@ -156,6 +156,8 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
             runs.write_config(decl, folder)
         meta["name"] = job.name
         meta.update(job.warm.record())
+        if runs.is_run(folder):  # merge reads a block's times: the run began before its blocks, and has no end yet
+            meta.update(started=runs.read(folder).get("started"), ended=None, seconds=None)
         # read by the project loaded below, which works out the summaries: the run has no end yet
         runs.write(folder, {**meta, "status": "running", "saved_run": True})
         base = folder

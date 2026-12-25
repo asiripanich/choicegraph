@@ -2249,9 +2249,8 @@ def killed_trial(root: Path, name: str, run_folder: Path) -> str:
         meta = runs.read(Path(run_folder))
     except (SpecError, OSError, ValueError):
         meta = {}
-    pid = meta.get("pid")
-    if meta.get("status") == "running" and isinstance(pid, int) and runs.alive(pid):
-        return f"calibration {name} is still running (process {pid}); wait for it to finish"
+    if runs.going(meta):
+        return f"calibration {name} is still running (process {meta['pid']}); wait for it to finish"
     return (
         f"calibration {name} was stopped before it finished, so scenarios/{name}.yaml is not its last result (it is "
         f"a trial of one of its passes, or not there); the last result waits in {aside.parent.parent}. Run "
