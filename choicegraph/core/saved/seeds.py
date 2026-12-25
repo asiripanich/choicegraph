@@ -124,7 +124,7 @@ class Record:
         self._write()
 
     def _write(self) -> None:
-        (self.folder / FILE).write_text(json.dumps(self.meta, indent=1))
+        runs.put(self.folder / FILE, self.meta)
 
     def add(self, seed: int, status: str) -> None:
         """How the run of a seed ended; after the last one, how they all did."""

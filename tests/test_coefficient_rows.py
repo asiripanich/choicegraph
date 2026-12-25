@@ -172,6 +172,19 @@ def test_a_changed_row_replaces_the_row_of_its_code_however_it_is_written(tmp_pa
     assert table.select("index", "value").rows() == [("1", -2.0), ("2", -2.0)]
 
 
+def test_a_space_for_no_index_is_no_index(tmp_path, parent):
+    assert values(
+        child_of(parent, tmp_path / "child", {"tour_mode": "name,index,value\nb_cost, ,-0.7\n"}), "b_cost"
+    ) == [-0.7]
+
+
+def test_a_file_may_not_change_the_same_row_in_two_forms(tmp_path):
+    project = two_models(tmp_path, "coefficients: {go: both.csv}")
+    (project / "both.csv").write_text("name,index,value\nt,1/car,-1\nt,1.0/car,-2\n")
+    with pytest.raises(SpecError, match=r"changed twice: t\[1/car\] \(1 and 1\.0 are one code\)"):
+        ProjectDecl.load(project).load_package("travel")
+
+
 def test_two_models_may_not_change_the_same_row_in_two_forms(tmp_path):
     project = two_models(tmp_path, "coefficients: {go: one.csv, again: float.csv}")
     with pytest.raises(SpecError, match=r"a row of go\.csv is given twice, by go: t and by again: t"):

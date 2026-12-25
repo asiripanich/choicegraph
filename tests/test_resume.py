@@ -310,7 +310,9 @@ def test_a_run_that_was_set_aside_goes_on_when_it_is_renamed_back(loop, tmp_path
     want = files_of(one.save(tmp_path / "copy"))
     two = choicegraph.open(loop, options={"households": 20}, run_dir=run)
     two.simulate()
-    with pytest.raises(SpecError, match=f"to go on with it, remove {run} and rename run.before to run"):
+    with pytest.raises(
+        SpecError, match=f"to go on with it, stop the new run, remove {run} and rename run.before to run"
+    ):
         one.save(tmp_path / "again")
     shutil.rmtree(run)
     (tmp_path / "run.before").rename(run)

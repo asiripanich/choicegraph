@@ -2,7 +2,9 @@
 
 import json
 import os
+import shutil
 import warnings
+from pathlib import Path
 
 import pytest
 
@@ -100,6 +102,36 @@ def test_a_run_that_was_half_deleted_does_not_stop_the_next(city, monkeypatch, l
     assert not any(before.iterdir()) or meta(before)["status"] == "deleted"  # not finished: half of its files are gone
     assert main(["run", str(city), *OPT]) == 0
     assert meta(base)["status"] == "finished" and not before.exists()
+
+
+def test_a_copy_of_a_run_made_with_links_stays_when_the_run_is_replaced(city, tmp_path):
+    base, kept = city / "runs" / "base", tmp_path / "kept"
+    assert main(["run", str(city), *OPT]) == 0
+    was = meta(base)
+    shutil.copytree(base, kept, copy_function=os.link)
+    assert main(["run", str(city), *OPT]) == 0
+    assert meta(kept) == was and meta(base)["key"] != was["key"]
+
+
+def test_deleting_a_linked_run_leaves_what_the_link_leads_to(tmp_path):
+    run, link = tmp_path / "run", tmp_path / "link"
+    runs.Record.start(run, tmp_path, "run", 0)
+    link.symlink_to(run)
+    runs.clear(link)
+    assert not link.is_symlink() and meta(run)["status"] == "running"
+
+
+def test_a_full_disk_does_not_stop_the_finished_run_from_coming_back(tmp_path, monkeypatch):
+    run = tmp_path / "run"
+    runs.Record.start(run, tmp_path, "run", 0).end("finished")
+    was, replaced = meta(run), runs.prepare(run)
+    runs.Record.start(run, tmp_path, "run", 1)
+    with monkeypatch.context() as full:
+        full.setattr(Path, "write_text", lambda *a, **k: (_ for _ in ()).throw(OSError("No space left on device")))
+        replaced.put_back()
+    assert meta(run) == was
+    replaced.put_back()  # and what someone put back by hand is not deleted
+    assert meta(run) == was
 
 
 def test_a_bad_name_is_refused(city, capsys):

@@ -25,6 +25,7 @@ moved or zipped. The project is recorded relative to the run folder when the run
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -223,7 +224,15 @@ def _dump(folder: Path, meta: dict) -> None:
     said = {k: v for k, v in meta.items() if k not in ("pid", "host")}
     if meta["status"] == "running":
         said.update(process())
-    (folder / "run.json").write_text(json.dumps(said, indent=1, default=str))
+    put(folder / "run.json", said)
+
+
+def put(marker: Path, said: dict) -> None:
+    """Write a run.json or seeds.json in one step: when that fails the old one is still whole, and a copy of the run
+    made with hard links keeps its own."""
+    new = marker.with_name(marker.name + ".new") if marker.exists() else marker
+    new.write_text(json.dumps(said, indent=1, default=str))
+    new.replace(marker)
 
 
 def process() -> dict:
@@ -354,7 +363,7 @@ def claim(folder: Path) -> Callable[[], None]:
             return
         kept, where = _beside(folder), ""
         if holds(kept):
-            back = f"to go on with it, remove {folder} and rename {kept.name} to {folder.name}"
+            back = f"to go on with it, stop the new run, remove {folder} and rename {kept.name} to {folder.name}"
             where = f"; it is in {kept} until the new run is saved ({back})"
         raise SpecError(
             f"{folder} no longer holds this run: the folder was written again, or removed, since this project was "
@@ -454,8 +463,9 @@ class Replaced:
         clear(self.kept)
 
     def put_back(self) -> None:
-        clear(self.folder)
-        self.kept.rename(self.folder)
+        if self.kept.exists():  # else someone put it back already, and it is the run in the folder
+            clear(self.folder)
+            self.kept.rename(self.folder)
 
     def after_a_failure(self) -> str:
         """Keep the run beside the one that failed, if it had finished, and say where it is."""
@@ -505,11 +515,14 @@ def prepare_each(folders: list[Path]) -> list[Replaced | None]:
 def clear(folder: Path) -> None:
     """Delete a run's folder, if it is there. What makes it a run goes last, and no longer says it is finished: when
     this is cut short, a later run may still replace what is left, and nobody takes it for a whole run."""
+    if folder.is_symlink():  # what it leads to is not ours to delete
+        folder.unlink()
     if not folder.exists():
         return
     markers = [folder / m for m in MARKERS if (folder / m).exists()]
     for marker in markers:
-        marker.write_text(json.dumps({"status": "deleted"}))
+        with contextlib.suppress(OSError):  # a full disk
+            put(marker, {"status": "deleted"})
     for path in list(folder.iterdir()):
         if path not in markers:
             shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink()

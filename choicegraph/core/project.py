@@ -870,8 +870,8 @@ class Project:
         final: False leaves out the summaries, which a run split across
         the blocks' saves put together (core.parallel.merge).
         folder: left out, the run's own folder (run_dir), or runs/<name> of the project when it has none. A run that is
-        there is replaced, once this one is written: a save that fails leaves it as it was. Where no run was, what was
-        written stays, and can be loaded when only the summaries are missing.
+        there is replaced, once this one is written: a save that fails leaves a finished one as it was. Where none was,
+        what was written stays, and can be loaded when only the summaries are missing.
         A finished run has the layout of core.world.layout (outputs/ and state/); a checkpoint, and a part of a
         run in blocks, keep world/, log/ and state/ at the top of their folder."""
         if folder is None:
@@ -892,12 +892,28 @@ class Project:
             checkpoints.copy_outputs(self.run_dir, folder, reuse)
             self._save(folder, reuse, final)
         except BaseException:
-            if replaced is not None:
-                replaced.put_back()
+            self._save_failed(folder, replaced)
             raise
         if replaced is not None:
             replaced.delete()
         return folder
+
+    @staticmethod
+    def _save_failed(folder: Path, replaced: runs.Replaced | None) -> None:
+        """Leave the better of the two runs in `folder`: the one that was there, unless it had failed too and this one
+        can be loaded (only its summaries are missing)."""
+        try:
+            said = runs.read(folder)
+        except (SpecError, ValueError):  # a disk so full that run.json is not there, or empty
+            said = {}
+        if replaced is not None:
+            if replaced.finished or not said.get("saved_run"):
+                replaced.put_back()
+                return
+            replaced.delete()
+        if said:
+            with contextlib.suppress(OSError):
+                runs.write(folder, {**said, "status": "failed"})
 
     def _begin(self, replaced: runs.Replaced | None) -> None:
         """The run has run_dir to itself from here on, and its run.json says it is running. replaced: the run that was

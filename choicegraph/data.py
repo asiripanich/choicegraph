@@ -148,10 +148,13 @@ def gather_od(m: "np.ndarray | CodedMatrix", o: np.ndarray, d: np.ndarray, rows:
         gather(np.asarray(m), o, d, rows, out)
 
 
+_TRUTH = {"true": "True", "false": "False"}
+
+
 def key_text(value: object) -> str:
     """A value as the text that rows are looked up by. A whole number has no .0: NumPy reads a column of codes with an
-    empty cell as floats, and its 1.0 is still the code 1."""
-    text = str(value)
+    empty cell as floats, and its 1.0 is still the code 1. True and False are as Python writes them, for true too."""
+    text = _TRUTH.get(str(value), str(value))
     whole = text.removesuffix(".0")
     return whole if whole.removeprefix("-").isdecimal() else text
 

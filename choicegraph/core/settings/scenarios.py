@@ -169,7 +169,7 @@ def read_coefficients(path: Path, where: str) -> pl.DataFrame:
         raise SpecError(f"{where}: {path.name}: value is a number on every row") from None
     if "index" not in table.columns:
         table = table.with_columns(index=pl.lit(""))
-    return table.select("name", pl.col("index").fill_null(""), "value")
+    return table.select("name", pl.col("index").fill_null("").str.strip_chars(), "value")
 
 
 def apply_constants(constants: Constants, scenario: Scenario) -> Constants:

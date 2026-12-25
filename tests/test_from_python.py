@@ -14,7 +14,7 @@ from blockdata import city_project
 from choicegraph.core.packages import extensions
 from choicegraph.core.packages.own_code import load_file
 from choicegraph.core.project import Project
-from choicegraph.core.saved import runs
+from choicegraph.core.saved import runs, state as saved_state
 from choicegraph.core.status import status
 from choicegraph.core.world.layout import Layout
 from choicegraph.errors import SpecError
@@ -90,7 +90,7 @@ def test_a_run_that_its_summaries_stop_is_read_back_and_saved(city, tmp_path, mo
         for save in (lambda: choicegraph.run(city, options=options), project.save, lambda: project.save(new)):
             with pytest.raises(ZeroDivisionError):
                 save()
-    for run, said in ((base, "failed"), (own, "running"), (new, "running")):
+    for run, said in ((base, "failed"), (own, "running"), (new, "failed")):
         assert runs.read(run)["status"] == said and not status(run).stale
         back = choicegraph.load(run)
         assert back.log.count() == project.log.count() > 0 and back.view("tours").equals(project.view("tours"))
@@ -98,6 +98,35 @@ def test_a_run_that_its_summaries_stop_is_read_back_and_saved(city, tmp_path, mo
         meta = runs.read(saved)
         assert meta["status"] == "finished" and not {"message", "pid", "host"} & meta.keys()
         assert (saved / "outputs" / "travel" / "summaries").is_dir()
+
+
+def test_the_last_of_two_saves_that_failed_is_the_one_that_stays(city, tmp_path, monkeypatch):
+    """Unless less of it was written: then the one before it can still be loaded."""
+    run = tmp_path / "run"
+
+    def fails(households: int, stop: object, at: str) -> int:
+        project = choicegraph.open(city, options={"households": households})
+        project.simulate()
+        with monkeypatch.context() as broken, pytest.raises(ZeroDivisionError):
+            broken.setattr(stop, at, lambda *a, **k: 1 / 0)
+            project.save(run)
+        assert [p.name for p in run.parent.glob("run*")] == ["run"]
+        return choicegraph.load(run).options["households"]
+
+    assert fails(30, Project, "_write_results") == 30
+    assert fails(20, Project, "_write_results") == 20
+    assert fails(40, saved_state, "write") == 20
+
+
+@pytest.mark.slow
+def test_a_run_in_blocks_that_its_summaries_stop_is_read_back(loop, tmp_path, monkeypatch):
+    with monkeypatch.context() as broken, pytest.raises(ZeroDivisionError):
+        broken.setattr(Project, "_write_results", lambda *a, **k: 1 / 0)
+        choicegraph.run(loop, options={"households": 30}, blocks=2)
+    base = loop / "runs" / "base"
+    assert runs.read(base)["status"] == "failed" and not status(base).stale
+    back = choicegraph.load(base).save(tmp_path / "back")
+    assert runs.read(back)["status"] == "finished" and not status(back).stale
 
 
 def test_a_run_on_a_sample_is_read_back(city):

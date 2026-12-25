@@ -11,7 +11,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.data import DataContext, PeriodGroups, factorise, key_texts
+from choicegraph.data import DataContext, PeriodGroups, factorise, key_text, key_texts
 from choicegraph.engine import compile_model
 from choicegraph.errors import DataError
 from choicegraph.evaluator import Evaluator
@@ -338,6 +338,17 @@ def test_a_whole_number_has_the_same_label_as_a_float():
 def test_key_texts_of_a_column(column, texts):
     got = key_texts(column)
     assert got.to_list() == texts and got.dtype == pl.String
+
+
+@pytest.mark.parametrize("row", ["true", "True", True])
+def test_a_true_or_false_column_finds_its_row_however_the_word_is_written(row):
+    raw = {"model": "m", "unit": "persons", "alternatives": ["car", "bus"], "utilities": ["p.t[chooser.k, alt]"]}
+    rows = {"name": ["t", "t"], "index": [str(row), "*"], "value": [None, None], "car": [2.0, 0.5], "bus": 0.0}
+    ctx = DataContext({"persons": pl.DataFrame({"person_id": [1, 2], "k": [True, False]})}, {"persons": "person_id"})
+    bound = compile_model(parse_spec(raw), pl.DataFrame(rows)).bind(ctx)
+    assert bound.utilities()[:, 0].tolist() == [2.0, 0.5]
+    assert (key_texts(pl.Series([True, False, None])) == key_text(row)).to_list() == [True, False, None]
+    assert (key_texts(pl.Series(["true", "false"])) == key_text(row)).to_list() == [True, False]
 
 
 def test_a_segment_has_one_label_whether_or_not_a_chooser_beside_it_has_none():

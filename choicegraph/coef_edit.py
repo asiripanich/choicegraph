@@ -19,6 +19,7 @@ the sample model; the rest is a key as above (`logsum.mode.asc[walk]`).
 from __future__ import annotations
 
 import re
+from collections import Counter
 from pathlib import Path
 
 import polars as pl
@@ -85,8 +86,12 @@ def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str
                     + near(alt, alternatives, f": {list(alternatives)}")
                 )
         rows.append((name, KEY_SEP.join(map(key_text, parts)), float(value), alt))
-    if len({(n, i, a) for n, i, _, a in rows}) != len(rows):
-        raise SpecError(f"{model}: a coefficient is changed twice")
+    times = Counter((name, index, alt) for name, index, _, alt in rows)
+    twice = [
+        n + (f"[{i}/{a}]" if i and a else f"[{i or a}]" if i or a else "") for (n, i, a), k in times.items() if k > 1
+    ]
+    if twice:
+        raise SpecError(f"{model}: changed twice: {', '.join(twice)} (1 and 1.0 are one code)")
     return pl.DataFrame(rows, schema=_COLUMNS, orient="row")
 
 

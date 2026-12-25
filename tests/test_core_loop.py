@@ -12,7 +12,7 @@ from choicegraph.core.packages.decl import Declarations, PackageDecl, StepDecl
 from choicegraph.core.packages.runplan import make_run_plan, parse_run
 from choicegraph.core.project import load
 from choicegraph.core.steps.package_files import load_package
-from choicegraph.core.tables.matrices import Cells, Msa, OdMatrices, sum_trips
+from choicegraph.core.tables.matrices import Cells, Msa, OdMatrices, settings, sum_trips
 from choicegraph.errors import DataError, SpecError
 from citydata import copy_city, copy_loop
 from sequence_project import make
@@ -56,6 +56,17 @@ def test_a_class_without_modes_counts_every_row_by_its_weight():
     rows = TOURS.with_columns(weight=pl.Series([2.0, 1.0, 1.0]))
     m = sum_trips("t", "trucks", rows, "tour_id", opts, None, np.array([10, 20, 30]))
     assert m.keys() == [("truck", "all")] and m.dense(("truck", "all"))[0, 1] == 2
+
+
+@pytest.mark.parametrize("modes", [[1, 2], ["1", "2"]])
+def test_codes_in_columns_of_floats_are_found(modes):
+    """An empty cell makes a column of codes one of floats."""
+    opts = {"origin": "o", "destination": "d", "period": "out", "mode_column": "mode", "from": "tours"}
+    opts["classes"] = {"car": {"modes": modes, "occupancy": {modes[1]: 2}}, "bus": {"modes": [3]}}
+    name, options = settings({"od_matrices": opts}, "x", lambda _: None)
+    rows = TOURS.with_columns(mode=pl.Series([1.0, 2.0, 3.0]), out=pl.Series([8.0, 8.0, 9.0]))
+    m = sum_trips("t", name, rows, "tour_id", options, None, np.array([10, 20, 30]))
+    assert m.keys() == [("bus", "9"), ("car", "8")] and m.dense(("car", "8")).sum() == 1.5
 
 
 def test_zones_outside_the_skims_and_missing_zones_are_refused():

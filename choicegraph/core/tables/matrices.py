@@ -43,7 +43,7 @@ import polars as pl
 
 from ..._near import near
 from ..._yaml import read_yaml
-from ...data import RowIndex
+from ...data import RowIndex, key_text, key_texts
 from ...errors import DataError, SpecError
 
 OD_MATRICES = "od_matrices"  # the step's key, and what its matrices go by: od_matrices.NAME
@@ -160,16 +160,16 @@ def _class(c: dict, at: str, body: dict) -> dict:
     modes = c.get("modes")
     if not isinstance(modes, (str, list, type(None))):
         raise SpecError(f"{at}: modes: is a mode, or a list of modes")
-    modes = [] if modes is None else [modes] if isinstance(modes, str) else [str(m) for m in modes]
+    modes = [] if modes is None else [key_text(m) for m in ([modes] if isinstance(modes, str) else modes)]
     if modes and "mode" not in body and "mode_column" not in body:
         raise SpecError(f"{at} lists modes; name the mode model with mode:, or the column with mode_column:")
     occupancy = c.get("occupancy") or {}
     if not isinstance(occupancy, dict) or not all(
-        str(m) in modes and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
+        key_text(m) in modes and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
         for m, v in occupancy.items()
     ):
         raise SpecError(f"{at}: occupancy: maps some of its modes to people per vehicle above 0")
-    out = {"modes": modes, "occupancy": {str(m): float(v) for m, v in occupancy.items()}}
+    out = {"modes": modes, "occupancy": {key_text(m): float(v) for m, v in occupancy.items()}}
     only = c.get("where")
     if only is None:
         return out
@@ -333,8 +333,9 @@ def sum_trips(
         if column and column not in rows.columns:
             raise DataError(f"{where}: {options['from']} has no column {column!r}")
         weight = rows["weight"].cast(pl.Float64) if "weight" in rows.columns else pl.Series(np.ones(rows.height))
-        mode = pl.col(column).cast(pl.String) if column else pl.lit(None, pl.String)
+        mode = pl.col(column) if column else pl.lit(None, pl.String)
         rows = rows.with_columns(weight.alias("weight"), mode.alias("mode"))
+    rows = rows.with_columns(key_texts(rows["mode"]).alias("mode"))
     times = options.get("weight")
     if times:
         if times not in rows.columns:
@@ -367,7 +368,7 @@ def sum_trips(
             oi, di = positions(o_col, picked[o_col]), positions(d_col, picked[d_col])
             periods, codes = ["all"] if picked.height else [], None
             if p_col is not None:
-                p = picked[p_col].cast(pl.String)
+                p = key_texts(picked[p_col])
                 if p.null_count():
                     raise DataError(f"{where}: {p.null_count()} rows of {options['from']} have no {p_col}")
                 periods = sorted(p.unique().to_list())

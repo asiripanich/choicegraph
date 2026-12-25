@@ -176,10 +176,12 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
         for planned in plan.in_phase(BLOCKS):
             step = loaded.packages[planned.package].steps[planned.index]
             step.join_blocks(saves, folder, partitioned_entities(declarations))
-        project._write_results(folder, sums)
         if looped is not None:
             told = resume.record(project)
             meta["state"].update(ran=project._ran, **{k: told[k] for k in ("reads", "settings", "constants")})
+        # everything but the summaries is there: when one of them stops the run, it can be read back
+        runs.write(folder, {**meta, "status": "running", "saved_run": save_state})
+        project._write_results(folder, sums)
     del project
     if saving:
         for name in ("blocks", "shared", "passes", "tail"):
