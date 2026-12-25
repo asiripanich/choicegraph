@@ -954,10 +954,10 @@ def cmd_schema(args) -> int:
 
 
 def _find_project(args) -> None:
-    """A project left out is the one this folder is in. `list`, `status` and `skills` look for it themselves, and
-    `run --from` knows it."""
+    """A project left out is the one this folder is in. `run --from` knows its project; `list`, `compare`, `status` and
+    `skills` look for it themselves (a run given as a folder needs none)."""
     left_out = hasattr(args, "project") and args.project is None
-    if not left_out or args.command in ("list", "status", "skills") or getattr(args, "resume_from", None):
+    if not left_out or args.command in ("list", "compare", "status", "skills") or getattr(args, "resume_from", None):
         return
     found = runs.find_project()
     if found is None:

@@ -145,6 +145,14 @@ def test_rows_only_one_run_has_count_zero_and_rows_without_keys_match_in_order()
     assert total.rows() == [(4.0, 5.0, 1.0)]
 
 
+def test_a_run_given_as_a_folder_is_compared_from_anywhere(city, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)  # in no project
+    assert main(["compare", str(city / "runs" / "short_walks")]) == 0
+    assert "short_walks beside base" in capsys.readouterr().out
+    assert main(["compare", "short_walks"]) == 2
+    assert "short_walks is no folder, and there is no project.yaml" in capsys.readouterr().err
+
+
 def test_compare_needs_a_finished_base(city):
     meta = city / "runs" / "base" / "run.json"
     meta.write_text(meta.read_text().replace('"status": "finished"', '"status": "failed"'))
