@@ -458,7 +458,8 @@ class Project:
         """Save a checkpoint into folder after each step wanted as the run goes: "all", or the
         names of some steps. Each is a folder choicegraph.resume reads, and a table the step did
         not replace is linked to the checkpoint before's file, not written again (core.saved.checkpoints).
-        keep="latest" leaves only the newest folder. "none" stops checkpointing."""
+        keep="latest" leaves only the newest folder. "none" stops checkpointing. The checkpoints that are in folder
+        already, an earlier run's, go when the first of these is written."""
         spec = parse_checkpoints(
             {"steps": list(steps) if isinstance(steps, tuple) else steps, "keep": keep}, "checkpoint"
         )

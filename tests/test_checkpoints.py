@@ -113,6 +113,18 @@ def test_keeping_the_latest_leaves_one_folder_that_still_resumes(city, tmp_path)
     assert_same(choicegraph.resume(only, into=tmp_path / "rest").finish(), whole)
 
 
+def test_the_checkpoints_of_a_run_replace_those_of_the_run_before_it(city, tmp_path):
+    root = tmp_path / "ck"
+    choicegraph.open(city, options={"households": 30}).checkpoint_to(root).simulate()
+    assert [f.name for f in sorted(root.iterdir())] == ["001_travel_make_tours", "002_travel_tour_mode"]
+    choicegraph.open(city, options={"households": 20}).checkpoint_to(root, ["tour_mode"]).simulate()
+    (only,) = root.iterdir()
+    resumed = choicegraph.resume(only)
+    assert only.name == "001_travel_tour_mode" and resumed.options["households"] == 20
+    with pytest.raises(SpecError, match="ck holds the checkpoint that this run carries on from"):
+        resumed.checkpoint_to(root)
+
+
 def test_only_the_steps_named_are_checkpointed(city, tmp_path):
     cg = choicegraph.open(city, options={"households": 30})
     cg.log._stream_to(tmp_path / "run" / "state" / "log")

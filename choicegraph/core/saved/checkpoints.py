@@ -97,7 +97,12 @@ class Writer:
         self.project, self.root, self.spec = project, Path(root), spec
         self.steps = {project._in_run(name, "checkpoint") for name in spec.names}  # (package, index); none: every step
         self.reuse = Reuse()
-        self.made: list[Path] = []
+        self.old = [m.parent for m in self.root.glob("*/checkpoint.json")]  # go once the next one is written
+        if project._saved_run is not None and project._saved_run.resolve() in [f.resolve() for f in self.old]:
+            raise SpecError(
+                f"{self.root} holds the checkpoint that this run carries on from, which its own would replace: save them "
+                "to another folder"
+            )
         self.seq = 0
 
     def after(self, plan, done: int) -> Path | None:
@@ -132,11 +137,10 @@ class Writer:
             )
         )
         self.reuse = reuse.next(folder)
-        if self.spec.keep == "latest":
-            for old in self.made:
+        for old in self.old:
+            if old != folder:
                 shutil.rmtree(old, ignore_errors=True)  # what newer folders share is theirs too (hard links)
-            self.made = []
-        self.made.append(folder)
+        self.old = [folder] if self.spec.keep == "latest" else []
         return folder
 
 
