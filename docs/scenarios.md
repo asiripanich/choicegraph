@@ -81,7 +81,8 @@ skims:
   as [codes](skims.md#design-rules), as it does most, costs no memory. One it keeps as float32 is copied by each process that
   reads it, 4 bytes a cell: 9 MB a matrix for the MTC region.
 
-`times:` beside `store:` scales the store named there. `project.yaml` may hold it too, beside its `store:`; the
+`times:` beside `store:` scales the store named there. Beside a list of stores it is the last entry, for the skims of them all:
+`skims: [skims.omx, new_line.omx, {times: {"*_FAR": 1.2}}]`. `project.yaml` may hold it too, beside its `store:`; the
 scenario's `skims:` then replaces it. `run.json` and the choice log keep the numbers beside the store's digest, so a scaled run is
 never taken for one that is not.
 

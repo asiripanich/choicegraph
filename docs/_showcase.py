@@ -56,6 +56,8 @@ def build(docs: Path, root: Path) -> None:
         "kernel-pipeline",
         "skims-flow",
         "skim-versions",
+        "skims-list",
+        "traffic-trips",
         "workers-run",
         "loop-blocks",
         "why-faster",
