@@ -1,0 +1,20 @@
+$ choicegraph explain WORK/run tour_mode_choice --where key=480412317 --detail
+Tour 480412317 took DRIVEALONEFREE, as the model expected.
+The model gave it 70%. Next was SHARED2FREE, at 14%.
+
+                                   taken          next         third
+                          DRIVEALONEFREE   SHARED2FREE   SHARED3FREE
+
+age and household size                 -         -1.37         -1.37
+cars owned                             -         +0.20         -0.08
+tolls                              -0.01         -0.01             -
+running cost                       -0.15         -0.15         -0.15
+walking and access                 -0.22         -0.22         -0.22
+travel time                        -0.19         -0.19         -0.19
+
+utility                            -0.57         -1.73         -2.00
+random draw                        +1.30         +0.74         +0.67
+total, the highest wins            +0.73         -1.00         -1.33
+probability                          70%           14%          9.6%
+
+9 more options were less likely and 9 were not available.

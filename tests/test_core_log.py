@@ -109,24 +109,16 @@ def test_where_and_explain(world):
     assert q.frame["key"].to_list() == [2, 3]
     e = q.explain()
     assert e.count == 2
-    assert e.text == (
-        "2 tours chose walk; top reasons: time -1.0, cost +0.5\n  tour_id 2 chose walk (p 0.4)\n  tour_id 3 chose walk (p 0.6)"
-    )
-    one = log.where(model="tour_mode", key=4).explain()
-    assert one.text == "tour_id 4 chose bus (p 0.3); top reasons: time -1.0, cost +0.5"
-    assert str(log.where(model="tour_mode").explain()).startswith("4 tours made the tour_mode choice")
+    why = "\n\nCompared with the average option:\n  For it       cost\n  Against it   time"
+    assert e.text == "2 tours took walk.\n  tour 2 took walk (40%)\n  tour 3 took walk (60%)" + why
+    assert log.where(model="tour_mode", key=4).explain().text == "Tour 4 took bus (30%)." + why
+    assert str(log.where(model="tour_mode").explain()).startswith("4 tours chose.\n")
 
 
-def test_explain_says_how_far_ahead_an_error_term_choice_came(world):
+def test_the_log_keeps_the_margin_an_error_term_choice_won_by(world):
     log = ChoiceLog(world)
     _modes(log, margin=[0.25, np.inf, np.nan, 1.5])  # one option only, then no margin
     assert log.frame["margin"].to_list() == [0.25, np.inf, None, 1.5]
-    lines = log.where(model="tour_mode", option="walk").explain().text.splitlines()[1:]
-    assert lines == ["  tour_id 2 chose walk (p 0.4)", "  tour_id 3 chose walk (p 0.6)"]  # nothing to say: no margin
-    assert log.where(model="tour_mode", key=4).explain().text.startswith("tour_id 4 chose bus (p 0.3, ahead by 1.5);")
-    _modes(log, margin=[0.139, 1005.4, 12.34, 1e-4])  # a re-run replaces the margins
-    lines = log.where(model="tour_mode", option="walk").explain().text.splitlines()[1:]
-    assert lines == ["  tour_id 2 chose walk (p 0.4, ahead by 1,005)", "  tour_id 3 chose walk (p 0.6, ahead by 12.3)"]
 
 
 def _tours(log, model, reasons=None):
@@ -156,15 +148,12 @@ def test_explain_tells_a_model_without_reasons_from_reasons_not_kept(world, tmp_
     _tours(log, "mode", reasons=none_kept)
     for held in (log, ChoiceLog.load(tmp_path / "log")):
         text = held.where(model="cdap").explain().text
-        name = "tour_id" if held is log else "key"  # a log read alone has no world to name the key
-        assert text == f"{name} 1 chose a (p 0.5) (cdap does not record reasons)"
-        assert (
-            "no reasons were kept for these choices; rerun with --option save.reasons=all"
-            in held.where(model="mode").explain().text
-        )
+        name = "Tour" if held is log else "Key"  # a log read alone has no world to name the key
+        assert text == f"{name} 1 took a (50%).\n\nNote: this kind of model keeps no reasons."
+        assert "or run with --option save.reasons=all" in held.where(model="mode").explain().text
 
 
-def test_explain_shows_small_values_and_shortens_long_expressions(world):
+def test_explain_shortens_long_expressions(world):
     log = ChoiceLog(world)
     size = "log(1 + " + " + ".join(f"p.size_{i} * dest.jobs_{i}" for i in range(9)) + ")"
     name = "coef_alternative_specific_constant_for_one_out_stop[chooser.primary_purpose]"  # names stay whole
@@ -173,7 +162,7 @@ def test_explain_shows_small_values_and_shortens_long_expressions(world):
     _tours(log, "place", reasons=why)
     e = log.where(model="place").explain(top=4)
     short = "log(1 + p.size_0 * dest.jobs_0 + p.size_1 * dest.jobs_1 +..."
-    assert e.text.endswith(f"top reasons: {name} +12.3, {short} +0.5, small +0.026, tiny -0.00012")
+    assert e.text.endswith(f"  For it       {name}, {short}, small\n  Against it   tiny")
     assert size in e.terms["term"].to_list()
 
 
@@ -300,10 +289,7 @@ def test_household_filter_follows_links_to_persons_and_tours(family):
     assert keys == {"move": [1], "survival": [10, 11], "tour_mode": [100, 101]}
     assert family.where(model="tour_mode", households=[1, 2]).frame.height == 3  # entity name, a list
     text = family.where(model="tour_mode", household=1).explain().text
-    assert text.splitlines()[1:] == [
-        "  tour_id 100 chose a (p 0.25)",
-        "  tour_id 101 chose a (p 0.25)",
-    ]
+    assert text.splitlines()[1:3] == ["  tour 100 took a (25%)", "  tour 101 took a (25%)"]
 
 
 def test_household_filter_needs_choosers_that_link_to_households(family):
@@ -317,9 +303,9 @@ def test_explain_lists_each_choice_only_for_a_few(family):
     from choicegraph.core.world import log as log_module
 
     q = family.where(model="survival")
-    assert len(q.explain().text.splitlines()) == 4
+    assert "\n  person 10 took a (25%)\n" in q.explain().text
     old, log_module.EACH = log_module.EACH, 2
     try:
-        assert len(q.explain().text.splitlines()) == 1
+        assert "person 10" not in q.explain().text
     finally:
         log_module.EACH = old

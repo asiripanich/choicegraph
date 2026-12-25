@@ -36,6 +36,10 @@ utilities:
   - p.dist_15_plus * max(od.DIST - 15, 0)
   - log(1 + 0.742 * dest.RETEMPN + 0.258 * dest.HEREMPN)
   - p.mode_logsum * logsum.tour_mode_choice
+labels:
+  distance: [DIST]
+  places to go: [RETEMPN, HEREMPN]
+  ease of travel: [mode_logsum]
 availability:
   zone: dest.RETEMPN + dest.HEREMPN > 0
 logsum_inputs:
