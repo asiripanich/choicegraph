@@ -99,20 +99,27 @@ one in an early model does not spread to the models after it.
    ```
 
    Use a few thousand households: a small error in a coefficient changes no choice among a few hundred. The project
-   needs no `--sample`, as the command takes the run's households.
+   needs no `--sample`, as the command takes the run's households. The `choices` column of the report says how much
+   each model was tested: with the 41 joint tours of 2,000 households even a wrong sign often changes no choice. The
+   report names the models with fewer than 100 choices; for those, ask for a run on more households.
 3. **Compare.** `choicegraph compare activitysim ASIM_OUTPUT OUT`, where `ASIM_OUTPUT` holds
-   `pipeline.parquetpipeline/`. It ends with 0 when nothing differs, 1 when something does, 2 when the two cannot be
-   compared (the message says which setting to change).
-4. **Correct the columns that differ first, then the models in the order of the run.** The models after a wrong
+   `pipeline.parquetpipeline/`. It ends with 0 only when nothing is left to look into: what differs, if anything, is
+   rounding or a fault of ActivitySim's own that the report names. It ends with 1 when something is left: any other
+   difference, a model that the project lacks or that could not run, a step of its own that changes ActivitySim's
+   columns, or steps in another order. It ends with 2 when the two cannot be compared (the message says why).
+   The first lines say how many models were not compared: a 0 says nothing of those (point 7).
+4. **Clear "To look into" and "Run in another order" first**: give the project the step it lacks, move the step, or
+   explain to the user why a step of its own changes ActivitySim's columns.
+5. **Correct the columns that differ next, then the models in the order of the run.** The models after a wrong
    column are compared with ActivitySim's values of it. For a model, `--model NAME` prints the terms of the utilities of
    the first choices that differ. Hold them against the rows of ActivitySim's spec: a missing term, another
    coefficient, a rule of availability. A model whose logsums differ has its fault in the mode choice spec it reads
    or in its `logsum_inputs:`. When that is not enough, run ActivitySim again with `trace_hh_id:` set to the
    `household` in `differences.csv` and compare its traced terms one by one. A spec row you wrote by hand is the first
    suspect.
-5. **Leave ActivitySim's own faults.** A line such as `4 of these: ActivitySim counts ...` names one that the command
-   recognises. Do not copy it into the project unless the user asks for it. The exit code stays 1.
-6. **Read "Not compared"** at the end of the report, and compare counts for those models alone: location models with
+6. **Leave ActivitySim's own faults.** A line such as `4 of these: ActivitySim counts ...` names one that the command
+   recognises. Do not copy it into the project unless the user asks for it. When nothing else differs the exit code is 0.
+7. **Read "Not compared"** at the end of the report, and compare counts for those models alone: location models with
    shadow prices, destinations sampled among two-zone small zones, a region's own steps. Run both sides whole on
    the same households, 3 or more seeds each (`rng_base_seed` in ActivitySim's settings.yaml, `--seeds 3` here), and
    compare the shares in the `final_*` tables. ActivitySim's `households_sample_size` takes the first N households and
@@ -123,7 +130,7 @@ one in an early model does not spread to the models after it.
 ## Tell the user
 
 Say what was imported (steps, rows converted), what is left (the models with no step, each row not
-converted, with the reason), and the first two lines of the comparison: how many models choose the same, for how many
-households. Then name each model or column that still differs with its cause, or say that you did not find it, and what
-was not compared. Say so when you could not compare for lack of data or of an ActivitySim run: a project
+converted, with the reason), and the first lines of the comparison: how many models choose the same, for how many
+households, and how many were not compared. Then name each model or column that still differs with its cause, or say that
+you did not find it, what was not compared, and the models with too few choices to be sure of. Say so when you could not compare for lack of data or of an ActivitySim run: a project
 that lints clean has not been compared.

@@ -32,9 +32,13 @@ class ModelFound:
     differ: pl.DataFrame = field(default_factory=lambda: pl.DataFrame(schema=CHOICE_SCHEMA))
     logsum: float | None = None  # the largest difference from the logsums ActivitySim wrote
     logsums_differ: int = 0
+    logsums_alone: int = 0  # that one side alone has
     rows_alone: dict[str, pl.DataFrame] = field(default_factory=dict)  # table -> the rows that one side alone made
     columns: int = 0  # compared after it
-    untold: str = ""  # it had choosers, and why their choices could not be compared
+    replaced: int = 0  # choices that a later part of the step replaces, so that ActivitySim's tables do not say them
+    apart: bool = False  # what else it wrote was not compared, as it follows from choices that differ
+    limit: str = ""  # it had choosers, and why this command cannot compare their choices
+    untold: str = ""  # it had choosers, and what in the project keeps their choices from being compared
     gain: float = 0.0  # how well ActivitySim's random numbers explain its choices
 
     @property
@@ -47,13 +51,13 @@ class ModelFound:
 
     @property
     def differs(self) -> bool:
-        return bool(self.faults or self.logsums_differ or self.rows_alone)
+        return bool(self.faults or self.logsums_differ or self.logsums_alone or self.rows_alone)
 
     @property
     def unexplained(self) -> bool:
         """Whether it differs in what no known fault of ActivitySim's explains."""
         ours = self.differ.filter(~pl.col("rounding") & pl.col("known_fault").is_null())
-        return bool(ours.height or self.logsums_differ or self.rows_alone)
+        return bool(ours.height or self.logsums_differ or self.logsums_alone or self.rows_alone)
 
 
 @dataclass
@@ -81,20 +85,31 @@ class Comparison:
     base_seed: int
     models: list[ModelFound] = field(default_factory=list)  # those compared, in ActivitySim's order
     failed: dict[str, str] = field(default_factory=dict)  # ActivitySim's step -> why the project's could not run
-    left_out: dict[str, list[str]] = field(default_factory=dict)  # why -> the models not compared
+    left_out: dict[str, list[str]] = field(default_factory=dict)  # why -> what the command cannot compare
+    lost: dict[str, list[str]] = field(default_factory=dict)  # why -> what the project keeps from being compared
+    order: list[str] = field(default_factory=list)  # the steps that the project runs in another order, a line each
+    asked: list[str] = field(default_factory=list)  # ActivitySim's models that were to be compared
     columns: list[ColumnFound] = field(default_factory=list)  # those that differ
     columns_compared: int = 0
     explained: list[tuple[str, int, pl.DataFrame]] = field(default_factory=list)  # step, chooser, our utilities
 
     @property
+    def not_compared(self) -> list[str]:
+        """ActivitySim's models that were not."""
+        names = {name for some in (self.left_out, self.lost) for names in some.values() for name in names}
+        return [step for step in self.asked if step in names]
+
+    @property
     def differs(self) -> bool:
-        return bool(self.failed or self.columns or any(m.differs for m in self.models))
+        return bool(self.failed or self.lost or self.order or self.columns or any(m.differs for m in self.models))
 
     @property
     def unexplained(self) -> bool:
-        """Whether anything differs that no known fault of ActivitySim's explains: something to look into."""
+        """Whether anything is left to look into: a difference that no known fault of ActivitySim's explains, a step in
+        another order, or one that something in the project keeps from being compared."""
         columns = any(c.differ["known_fault"].null_count() for c in self.columns)
-        return bool(self.failed or columns or any(m.unexplained for m in self.models))
+        models = any(m.unexplained for m in self.models)
+        return bool(self.failed or self.lost or self.order or columns or models)
 
     @property
     def other_numbers(self) -> bool:

@@ -5,8 +5,11 @@ alternative our probabilities give with ActivitySim's number, the one ActivitySi
 from the edge of ActivitySim's alternative. The step itself goes on with ActivitySim's choices, so a difference in one
 round makes none in the next.
 
-How many numbers ActivitySim took before the choice (the waits a mode choice draws, which the importer replaces by their
-mean) is read off the choices: of every count up to draws.AHEAD, the one under which they are likeliest.
+A mode choice of ActivitySim's, and a model that reads the logsum of one, draws waits before the choice, which the importer
+replaces by their mean. How many is read off the choices (`Watch.waits`): of every count up to draws.AHEAD, the one under
+which they are likeliest. It has to be likelier by far than every other, or the model has too few choices to be compared;
+once a model has shown it, it holds for every later one of the same mode choice. No other model draws any, and nothing is
+read off: with few choices, some other count would make a wrong one look right.
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ from ..joint import BoundJoint
 from .draws import AHEAD, Draws
 
 WRONG = 0.02  # how often a choice may differ and its numbers still be the right ones, in telling how many were taken
+CLEAR = 5.0  # how much likelier the count of waits has to make the choices than any other, as a logarithm: 150 times
 
 
 @dataclass
@@ -65,20 +69,23 @@ class _Seen:
 class Watch:
     """draws: ActivitySim's numbers. theirs: ActivitySim's choices (key, option), which the step takes in place of its own;
     None where it goes on with its own (a kind that draws again until a party fits). by_key: an option is the key of a row of
-    the alternatives' table, not its place among the alternatives. fault: our bound model as a known fault of
+    the alternatives' table, not its place among the alternatives. counts: how many counts of waits to weigh, 1 for a model
+    that draws none. usual: the count that a model before it showed. fault: our bound model as a known fault of
     ActivitySim's has it. explain: how many differing choosers to work out the utilities of."""
 
     draws: Draws
     stream: str
     theirs: pl.DataFrame | None
     by_key: bool = False
+    counts: int = AHEAD
+    usual: int | None = None
     orders: list[np.ndarray] = field(default_factory=list)  # that ActivitySim may have the alternatives in, not ours
     fault: Callable[[Any], Any | None] = lambda bound: None
     explain: int = 0
     explained: list[tuple[int, pl.DataFrame]] = field(default_factory=list)  # chooser, BoundModel.explain's rows
     logsums: list[tuple[np.ndarray, np.ndarray]] = field(default_factory=list)
-    untold: str = ""  # why its choices cannot be compared, though ActivitySim's tables say them
-    _seen: list[_Seen] = field(default_factory=list)
+    limit: str = ""  # why its choices cannot be compared, though ActivitySim's tables say them
+    _looks: list[list[_Seen]] = field(default_factory=list)  # for our order of the alternatives, then for each other
     _chosen: list[Choices] = field(default_factory=list)
 
     def see(self, bound: Any) -> None:
@@ -90,29 +97,37 @@ class Watch:
         options = bound.alt_ids.astype(np.int64) if self.by_key else np.arange(bound.J)
         self.logsums.append((ids, LS))
         if bound.picks is not None and isinstance(bound.ctx.skims, TwoZoneSkims):
-            self.untold = "ActivitySim draws a sample of small zones in two steps, choicegraph in one: other zones"
-        if not len(ids) or self.theirs is None or self.untold:
+            self.limit = "ActivitySim draws a sample of small zones in two steps, choicegraph in one: other zones"
+        if not len(ids) or self.theirs is None or self.limit:
             return
         if bound.picks is not None:  # its zones were drawn first: one number for each that it may choose, 30 at most
             sampled = self.draws.first(f"{self.stream}.sample", ids) + bound.picks.sum(axis=1).astype(np.int64)
             self.draws.take_up_to(self.stream, ids, sampled)
-        numbers = self.draws.ahead(self.stream, ids)
+        numbers = self.draws.ahead(self.stream, ids, self.counts)
         taken = self.draws.taken(self.stream, ids)
-        order = np.arange(P.shape[1])
-        seen = self._look(ids, P, options, numbers, order)
-        for other in self.orders:  # the one under which ActivitySim's choices are likeliest
-            as_other = self._look(ids, P, options, numbers, other)
-            if self._gain(as_other).max() > self._gain(seen).max():
-                order, seen = other, as_other
-        wrong = (seen.ours != seen.theirs[:, None]).any()
-        if wrong and (as_theirs := self.fault(bound)) is not None:
-            theirs_with = self._look(ids, as_theirs.probabilities(), options, numbers, order)
-            seen.known = theirs_with.ours == seen.theirs[:, None]
-        self._seen.append(seen)
-        waits = self.waits()[0]
+        orders = [np.arange(P.shape[1]), *self.orders]
+        if not self._looks:
+            self._looks = [[] for _ in orders]
+        looks = [self._look(ids, P, options, numbers, order) for order in orders]
+        wrong = [bool((seen.ours != seen.theirs[:, None]).any()) for seen in looks]
+        if any(wrong) and (as_theirs := self.fault(bound)) is not None:
+            for seen, order in zip(looks, orders):
+                theirs_with = self._look(ids, as_theirs.probabilities(), options, numbers, order)
+                seen.known = theirs_with.ours == seen.theirs[:, None]
+        for so_far, seen in zip(self._looks, looks):
+            so_far.append(seen)
+        waits = self.waits()
         self.draws.take_up_to(self.stream, ids, taken + waits + 1)
-        if wrong and len(self.explained) < self.explain:
-            self._explain(bound, seen, options, waits)
+        if any(wrong) and len(self.explained) < self.explain:
+            self._explain(bound, looks[self._order()], options, waits)
+
+    def _order(self) -> int:
+        """The order of the alternatives under which ActivitySim's choices are likeliest, over all choosers seen."""
+        return int(np.argmax([gains.max() for gains in map(self._gains, self._looks)])) if self._looks else 0
+
+    @property
+    def _seen(self) -> list[_Seen]:
+        return self._looks[self._order()] if self._looks else []
 
     @property
     def took_theirs(self) -> bool:
@@ -162,23 +177,53 @@ class Watch:
             order = pl.col("alternative").replace_strict(both, range(len(both)))
             self.explained.append((int(seen.ids[i]), why.sort(order, maintain_order=True)))
 
-    def waits(self) -> tuple[int, float]:
-        """(how many numbers ActivitySim took between those the step knows of and the choice, how much likelier that
-        makes its choices than numbers of no relation to them, as a logarithm)."""
-        gain = sum((self._gain(s) for s in self._seen), np.zeros(AHEAD))
-        best = int(np.argmax(gain))
-        return (best if gain[best] > gain[0] else 0), float(gain[best])
+    def waits(self) -> int:
+        """How many numbers ActivitySim took between those the step knows of and the choice."""
+        return self._waits()[0]
+
+    def _waits(self) -> tuple[int, bool]:
+        """(that count, whether these choices show it, or those of a model before did)."""
+        if self.counts == 1 or not self._looks:
+            return 0, True
+        if self.usual is not None:
+            return self.usual, True
+        gains = self._gains(self._seen)
+        best, second = np.argsort(-gains, kind="stable")[:2]
+        return int(best), bool(gains[best] - gains[second] >= CLEAR)
+
+    @property
+    def shows(self) -> int | None:
+        """The count of waits, where it is known."""
+        count, shown = self._waits()
+        return count if shown else None
+
+    @property
+    def doubt(self) -> bool:
+        """Whether nothing says how many waits there were, and no choice differs under some counts but not under others."""
+        if self._waits()[1]:
+            return False
+        agrees = np.all([(s.ours == s.theirs[:, None]).all(axis=0) for s in self._seen], axis=0)
+        return bool(agrees.any() and not agrees.all())
+
+    @property
+    def gain(self) -> float:
+        """How much likelier ActivitySim's numbers make its choices than numbers of no relation to them, as a logarithm."""
+        return float(self._gains(self._seen)[self.waits()]) if self._looks else 0.0
+
+    def _gains(self, seen: list[_Seen]) -> np.ndarray:
+        """That logarithm for each count of waits."""
+        return sum((self._gain(s) for s in seen), np.zeros(self.counts))
 
     @staticmethod
     def _gain(s: _Seen) -> np.ndarray:
-        """That logarithm for each count, from one group."""
+        """And from one group."""
         p = np.clip(s.p_theirs, 1e-9, 1 - 1e-9)[:, None]
         told = np.where(s.ours == s.theirs[:, None], np.log((1 - WRONG) / p), np.log(WRONG / (1 - p)))
         return told[(s.p_theirs > 0) & (s.p_theirs < 1) & (s.theirs >= 0)].sum(axis=0)
 
     def choices(self) -> Choices | None:
         """Every choice seen; None when the step showed none."""
-        k = self.waits()[0]
+        k = self.waits()
         parts = list(self._chosen)
         for s in self._seen:
             u = s.draws[:, k]

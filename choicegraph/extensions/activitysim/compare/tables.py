@@ -6,11 +6,15 @@
 
 A choicegraph table takes from ActivitySim's what it stores: the rows, the columns it declares or that a step makes, and
 the links. What it works out itself (derived columns) it goes on working out, from ActivitySim's values.
+
+Where ActivitySim's step empties a column that the project's step leaves (`Emptied`: the workplace of those who work from
+home), the tables keep what the column held before, as the project's own do in a run.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from functools import cached_property
 
 import numpy as np
 import polars as pl
@@ -31,17 +35,20 @@ FIXED = ("households", "persons", "zones")  # their rows are the project's input
 LINK_COLUMNS = {"chauffeur": "chauf_id", "chauffeur_tour": "chauf_tour_id"}
 WINDOWS = "person_windows"
 HOUSEHOLD_STEP = "initialize_households"  # where ActivitySim draws what a household or person has at random
+Emptied = Mapping[str, Iterable[str]]  # ActivitySim's step -> the columns that it empties and the project's steps leave
 
 
 class Tables:
     """The project's tables, moved from one state of the ActivitySim run to another."""
 
-    def __init__(self, project: Project, run: AsimRun, base_seed: int):
+    def __init__(self, project: Project, run: AsimRun, base_seed: int, emptied: Emptied | None = None):
         self.project, self.run, self.base_seed = project, run, base_seed
         self.decl = project.declarations
         self.at = -1
+        self._emptied = emptied or {}
         self._own: dict[str, pl.DataFrame] = {}  # what the project's step wrote and ActivitySim has no column for
         self._held: dict[str, pl.DataFrame] = {}  # what each table was last set to
+        self._kept: dict[str, list[tuple[int, str, pl.DataFrame]]] = {}
         self.made = self._made_by_steps()
         self._check_inputs()
 
@@ -56,26 +63,45 @@ class Tables:
                         made.setdefault(table, set()).add(column)
         return made
 
+    @cached_property
+    def written(self) -> set[tuple[str, str]]:
+        """The (table, column) pairs that any step of the project's run writes."""
+        return {w for t in self.project.graph.touched if t.in_plan for w in t.writes}
+
     def _check_inputs(self) -> None:
-        """The project has the zones, households and persons of the run."""
+        """The project has the zones, households and persons of the run, and no other zones or persons of the run's
+        households: those would be lost without a word when its tables are set to ActivitySim's."""
+        homes: pl.Series | None = None
         for name in FIXED:
-            theirs = self.theirs(name, len(self.run.steps) - 1)
+            theirs, ours = self.theirs(name, len(self.run.steps) - 1), self.project.view(name, set())
             if theirs is None:
                 continue
             key = self.decl.entities[name].key
-            have = self.project.view(name, set())[key]
-            lacks = theirs.filter(~pl.col(key).is_in(have.implode()))[key].to_list()
-            if lacks:
-                raise DataError(
-                    f"{len(lacks)} {name} of the ActivitySim run are not in the project's inputs, such as "
-                    f"{', '.join(map(str, lacks[:5]))}. Give both the same input files (inputs: in project.yaml, or "
-                    f"--inputs-dir)"
-                )
+            self._refuse(name, theirs[key], ours[key], "of the ActivitySim run are not in the project's inputs")
+            if name == "households":
+                homes = theirs[key]  # the run may hold a sample of the project's
+                continue
+            of = ""
+            if name == "persons" and homes is not None:
+                ours, of = ours.filter(pl.col("household").is_in(homes.implode())), " of its households"
+            self._refuse(name + of, ours[key], theirs[key], "in the project's inputs are not in the ActivitySim run")
+
+    @staticmethod
+    def _refuse(what: str, rows: pl.Series, others: pl.Series, why: str) -> None:
+        """Stop when the others lack any of these rows."""
+        alone = rows.filter(~rows.is_in(others.implode())).to_list()
+        if alone:
+            raise DataError(
+                f"{len(alone)} {what} {why}, such as {', '.join(map(str, alone[:5]))}. Give both the same input files "
+                f"(inputs: in project.yaml, or --inputs-dir)"
+            )
 
     # ---------------------------------------------------------------- ActivitySim's side
     def theirs(self, name: str, at: int | None = None) -> pl.DataFrame | None:
         """ActivitySim's table behind the choicegraph table `name`, with choicegraph's name for the key; None when there
-        is none yet."""
+        is none yet, or none here."""
+        if name not in self.decl.entities:
+            return None
         at = self.at if at is None else at
         key = self.decl.entities[name].key
         found: pl.DataFrame | None = None
@@ -97,7 +123,52 @@ class Tables:
                 found = found.join(df.select(key, *new), on=key, how="left", maintain_order="left")
         if found is None:
             return None
-        return self._with_rows(name, self.run.with_own_zones(found, self._zone_links(name, found)))
+        found = self._with_rows(name, self.run.with_own_zones(found, self._zone_links(name, found)))
+        for since, column, before in self._left(name):
+            if at >= since:  # what a later step of ActivitySim's puts there counts again
+                empty = pl.col(column).is_null() | (pl.col(column) < 0)
+                kept = found.select(key, column).join(before, on=key, how="left", maintain_order="left")
+                values = pl.when(empty).then(pl.coalesce("_kept", column)).otherwise(column)
+                found = found.with_columns(kept.select(values.alias(column)))
+        return found
+
+    def _left(self, name: str) -> list[tuple[int, str, pl.DataFrame]]:
+        """(ActivitySim's step, column, the values it had before in the rows that the step emptied) of the columns of a
+        table that ActivitySim's steps empty and the project's leave."""
+        if name not in self._kept:
+            self._kept[name] = []  # what is read below is as ActivitySim has it
+            key = self.decl.entities[name].key
+            for step, columns in self._emptied.items():
+                at = self.run.steps.index(step)
+                now, before = self.theirs(name, at), self.theirs(name, at - 1)
+                for column in columns:
+                    if now is None or before is None or column not in now.columns or column not in before.columns:
+                        continue
+                    both = now.select(key, pl.col(column).alias("_now")).join(
+                        before.select(key, pl.col(column).alias("_kept")), on=key
+                    )
+                    was = both.filter((pl.col("_now").is_null() | (pl.col("_now") < 0)) & (pl.col("_kept") >= 0))
+                    self._kept[name].append((at, column, was.select(key, "_kept")))
+        return self._kept[name]
+
+    def left(self) -> dict[str, list[str]]:
+        """Why -> the columns that hold what ActivitySim's step emptied, and in how many rows."""
+        out: dict[str, list[str]] = {}
+        for name, columns in self._kept.items():
+            for at, column, rows in columns:
+                step = self.run.steps[at]
+                why = f"ActivitySim's {step} empties it and the project's does not: its value from before was compared"
+                if rows.height:
+                    out.setdefault(why, []).append(f"{name}.{column} of {rows.height:,} {name}")
+        return out
+
+    def columns_of(self, name: str, at: int) -> set[str]:
+        """The columns of the choicegraph table `name`, and its links, that ActivitySim's table had by then."""
+        theirs = self.theirs(name, at)
+        if theirs is None:
+            return set()
+        links = {link.name for link in self.decl.one_links(name) if column_of(link, theirs.columns) is not None}
+        return {*theirs.columns, *links}
 
     def _with_rows(self, name: str, df: pl.DataFrame) -> pl.DataFrame:
         """The table with a column of the row for each link of ours to a table of alternatives whose columns ActivitySim
@@ -188,8 +259,12 @@ class Tables:
             self.project.attach(name, theirs.select(pl.col(key).cast(pl.Int64), *(whole(theirs[c]) for c in made)))
 
     def write(self, name: str, rows: pl.DataFrame) -> None:
-        """Columns of choicegraph's own, by key: stored where the table declares them, else kept for the run."""
+        """Columns and links of choicegraph's own, by key: stored where the table declares them, else kept for the run."""
         e = self.decl.entities[name]
+        for link in self.decl.one_links(name):
+            if link.name in rows.columns:
+                self._link(link, rows.select(pl.col(e.key).alias("source"), pl.col(link.name).alias("target")))
+                rows = rows.drop(link.name)
         stored = [c for c in rows.columns if c in e.attrs]
         if stored:
             self.project.world.update(name, rows.select(e.key, *stored))

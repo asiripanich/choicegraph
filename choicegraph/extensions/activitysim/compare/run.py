@@ -3,7 +3,7 @@
     run = AsimRun(folder)
     run.steps                    # ["initialize_landuse", ..., "trip_mode_choice", ...]
     run.table("tours", 12)       # the tours after step 12, zones with their own numbers; None before there are any
-    run.written(12)              # the tables that step 12 wrote
+    run.changed(12)              # the tables that step 12 changed
 
 ActivitySim keeps a Parquet file of each table for each step that wrote it, in pipeline.parquetpipeline, and
 checkpoints.parquet says which file holds which table after which step. A run that did not keep them, or that several
@@ -91,6 +91,21 @@ class AsimRun:
         """The tables that the step at this place wrote."""
         return {t for t, step in self._files[at].items() if step == self.steps[at]}
 
+    def changed(self, at: int) -> set[str]:
+        """Those of them that it left with other rows, columns or values than it found."""
+        out = set()
+        for name in self.written(at):
+            old, new = self._files[at - 1].get(name) if at else None, self.steps[at]
+            if old is None or not (self._file(name, old).is_file() and self._file(name, new).is_file()):
+                out.add(name)
+                continue
+            before, after = (pl.read_parquet(self._file(name, step), hive_partitioning=False) for step in (old, new))
+            if before.height != after.height or set(after.columns) - set(before.columns):
+                out.add(name)
+            elif any(not after[c].equals(before[c]) for c in after.columns):
+                out.add(name)
+        return out
+
     def table(self, name: str, at: int) -> pl.DataFrame | None:
         """The table as it stood after the step at this place; None where there was none yet. Its key, the pandas index,
         comes first."""
@@ -103,8 +118,11 @@ class AsimRun:
             self._read[name, step] = self._load(name, step)
         return self._read[name, step]
 
+    def _file(self, name: str, step: str) -> Path:
+        return self.pipeline / name / f"{step}.parquet"
+
     def _load(self, name: str, step: str) -> pl.DataFrame:
-        file = self.pipeline / name / f"{step}.parquet"
+        file = self._file(name, step)
         if not file.is_file():
             raise DataError(f"{file} is missing, though checkpoints.parquet names it: copy the whole output folder")
         df = pl.read_parquet(file, hive_partitioning=False)

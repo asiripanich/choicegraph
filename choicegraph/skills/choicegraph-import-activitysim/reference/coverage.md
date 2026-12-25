@@ -10,7 +10,8 @@ results are in `benchmarks/activitysim/results/mtc_full_parity.json`).
 Your own project can be checked choice by choice: `choicegraph compare activitysim` runs its models with a finished
 ActivitySim run's tables and random numbers
 ([how](import.md#6-check-that-it-chooses-the-same)). The MTC starter was, on 10,000 households of the
-whole region: every choice and column that differed came from one of ActivitySim's faults that the Gaps below name.
+whole region: every choice and column that differed came from one of ActivitySim's faults that the Gaps below name, and
+one logsum was 0.007 off.
 
 | ActivitySim step | Here | Checked against ActivitySim |
 | --- | --- | --- |
