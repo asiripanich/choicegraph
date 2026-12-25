@@ -48,9 +48,8 @@ class Counted:
     rows: np.ndarray  # int64: how many rows, whatever their weight
     weights: np.ndarray  # float64: their weight
     total: np.ndarray | None = None  # the weighted sum of the values
-    low: np.ndarray | None = (
-        None  # the least and the largest value of the rows with a weight; inf and -inf where there is none
-    )
+    # the least and the largest value of the rows with a weight; inf and -inf where there is none
+    low: np.ndarray | None = None
     high: np.ndarray | None = None
 
 
@@ -116,9 +115,7 @@ class _Some:
             return _closed(np.arange(self._n, dtype=np.uint32))
         from .kernel import places
 
-        at = np.empty(
-            self._n + 1, np.uint32
-        )  # a place more: the loop writes each row's before it knows whether it is kept
+        at = np.empty(self._n + 1, np.uint32)  # one more: a place is written before it is known to be kept
         return _closed(at[: places(self.flags, at)])
 
 

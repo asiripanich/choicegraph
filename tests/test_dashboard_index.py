@@ -6,10 +6,12 @@ import json
 import os
 import shutil
 from collections.abc import Collection, Mapping
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import polars as pl
 import pytest
+from polars.testing import assert_frame_equal
 
 import dashboard_project
 from choicegraph.core.dashboard import arrays, coded, columns, counting, offered, source
@@ -367,6 +369,17 @@ def test_a_build_that_is_killed_leaves_nothing_that_is_trusted(own, plain, monke
     assert not (folder / arrays.INDEX).exists()
     check(Index.open(run), plain, FILTERS["trips"])
     assert not list(folder.glob("*.new"))
+
+
+def test_two_that_open_a_run_at_once_work_it_out_once(own, monkeypatch):
+    made: list[int] = []
+    work_out = Index._work_out
+    monkeypatch.setattr(Index, "_work_out", lambda self: (made.append(1), work_out(self)))
+    with ThreadPoolExecutor(2) as both:
+        first, second = both.map(Index.open, [own / "runs" / "base"] * 2)
+    assert made == [1]
+    for name, table in first.tables({}).items():
+        assert_frame_equal(second.tables({})[name].frame, table.frame)
 
 
 def test_runs_share_the_arrays_they_have_in_common(own, monkeypatch):

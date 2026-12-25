@@ -75,12 +75,12 @@ class _Made:
     heights: dict[str, int] = field(default_factory=dict)  # table -> its rows
     weights: dict[str, str] = field(default_factory=dict)  # table -> the weight of each row, where they differ
     hangs: dict[str, dict[str, str]] = field(default_factory=dict)  # level -> parent, row and other of its Hung
-    offered: dict[str, list[dict]] = field(
-        default_factory=dict
-    )  # level -> what a filter on it can be on, once asked for
+    offered: dict[str, list[dict]] = field(default_factory=dict)  # level -> what its filters can be on, once asked for
 
 
 class Index:
+    """What a run's panels hold under any filter. One thread at a time asks it; what it asks for is worked out on several."""
+
     def __init__(self, project: Project, shown: Panels | None = None) -> None:
         """Of a run in memory. Its rows are made into codes when they are first asked for, and stay in memory with it."""
         self.project = project

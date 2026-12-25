@@ -91,10 +91,6 @@ class Columns:
             self._rows[table, link.name] = found
         return found
 
-    def lead(self, table: str, link: str, rows: np.ndarray) -> None:
-        """Take what `rows` gave for a link before."""
-        self._rows[table, link] = rows
-
     def rest(self) -> None:
         """Let go of what is only of use while several columns are made."""
         self._rows.clear()
