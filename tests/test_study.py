@@ -117,6 +117,7 @@ def city(ran, tmp_path, monkeypatch):
     return City()
 
 
+@pytest.mark.slow
 def test_a_study_makes_its_runs_and_says_what_moves_them(city, capsys):
     assert city.study() == 0
     out = capsys.readouterr().out
@@ -163,6 +164,7 @@ def test_the_same_command_carries_on(city, capsys):
     assert city.study("--runs", "2") == 0 and city.names() == []
 
 
+@pytest.mark.slow
 def test_more_or_fewer_draws(city, capsys):
     assert city.study("--runs", "1") == 0
     numbers = city.folder / "runs" / "short_001" / "numbers.parquet"
@@ -378,6 +380,7 @@ def test_a_study_replaced_by_one_that_stops_is_kept_until_the_new_one_is_whole(c
     assert not kept.exists()
 
 
+@pytest.mark.slow
 def test_draws_that_always_fail_do_not_stop_the_others_twice(city, capsys):
     city.fails |= {"short_000", "base_001", "short_001"}
     assert city.study("--runs", "3") == 1 and set(city.names()) >= city.fails
