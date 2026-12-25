@@ -155,7 +155,7 @@ def _seconds(meta: dict, going: bool) -> float | None:
 
 def _reason(console: list[str]) -> str | None:
     """Why the command did not run, from what it printed: its last message (`choicegraph run: `), else its last report
-    of a failure (core.failure.report), else its last line."""
+    of a failure (core.reporting.failure.report), else its last line."""
 
     def beside(line: str) -> bool:  # what may stand around the reason, and is none
         return line.startswith(
