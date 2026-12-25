@@ -5,7 +5,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import copy_city
+from citydata import add_step, copy_city
 from choicegraph.core.tables import expr as cexpr
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html, to_svg
@@ -37,6 +37,29 @@ def test_derived_columns_read_skims(project):
     assert np.allclose(tours["commute_km"].to_numpy(), sk.lookup("dist", o, d, "AM"))
     expect = sk.lookup("car_time", o, d, "AM") + sk.lookup("car_time", d, o, "IP")
     assert np.allclose(tours["round_trip_min"].to_numpy(), expect)
+
+
+CONGEST = """
+
+def congest(step):
+    before = step.snapshot
+    first = before.table("tours")
+    with step.write_skims() as w:
+        for period in ("AM", "IP"):
+            w.add("car_time", period, np.full((25, 25), 500.0))
+    now = step.table("tours")
+    step.attach("tours", now.select("tour_id", congested="round_trip_min").with_columns(first=first["round_trip_min"],
+        held=before.formula("tours", "skim('car_time', 'AM', home_zone, dest_zone)")))
+"""
+
+
+def test_a_derived_column_follows_a_skim_version_and_a_snapshot_from_before_it_does_not(project, tmp_path):
+    step = "  - python: steps.congest\n    reads: [tours]\n    writes: [skims.car_time, tours]\n"
+    cg = choicegraph.open(add_step(project, step, CONGEST), run_dir=tmp_path / "run", options={"households": 50})
+    cg.run_package("travel")
+    tours = cg.view("tours")
+    assert (tours["congested"] == 1000).all() and (tours["round_trip_min"] == 1000).all()
+    assert (tours["first"] < 1000).all() and (tours["held"] < 500).all()
 
 
 def test_graph_shows_skims_an_entity_reads(project):

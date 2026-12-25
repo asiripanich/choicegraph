@@ -159,6 +159,10 @@ class SkimCatalog:
         out._versions = list(self._versions)
         return out
 
+    def same_as(self, other: SkimCatalog) -> bool:
+        """Whether a model reads the same skims from both. Opens no store."""
+        return self._source is other._source and self._versions[-1:] == other._versions[-1:]
+
     # ---------------------------------------------------------------- versions
     def versions(self) -> list[SkimVersion]:
         return list(self._versions)

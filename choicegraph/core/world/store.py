@@ -191,8 +191,9 @@ class World:
         self._measures: dict[str, pl.DataFrame] = {}
         self._max_key: dict[str, int] = {}
         self._snapshot: Snapshot | None = None
+        self._skims = self.skim_catalog.copy()  # the skims that the snapshot and the derived columns kept read
         # Derived columns outlive a snapshot: each is kept until something it is worked out from is written.
-        self._derived: dict[tuple[str, str], tuple] = {}  # (entity, column) -> skims, values
+        self._derived: dict[tuple[str, str], pl.Series] = {}  # (entity, column) -> values
         self._reads: dict[tuple[str, str], Names] = {}  # (entity, column) -> all it is worked out from
         self._wanted: frozenset[tuple[str, str]] | None = None  # None: keep every derived column
         self.sample_rates: dict[str, float] = {}  # table -> the share of its input rows that sample kept
@@ -308,7 +309,7 @@ class World:
     # ---------------------------------------------------------------- writes
     def _changed(self, written: Collection[tuple[str, str]] = ()) -> None:
         """written: the columns and links written, as (table, name), and (table, ALL) for a table that gained or lost
-        rows. Name everything written: derived columns that read none of it are kept."""
+        rows, or ("skims", ALL). Name everything written: derived columns that read none of it are kept."""
         self._snapshot = None
         for at in list(self._derived):
             if any(read in written or (read[0], ALL) in written for read in self._reads[at]):
@@ -317,10 +318,7 @@ class World:
     def _kept(self, name: str, d: str, by: Snapshot) -> pl.Series | None:
         """Derived column d of an entity as an earlier snapshot worked it out, if nothing it reads has changed. None for
         a snapshot from before the last write: what is kept holds for the tables as they are now."""
-        if by is not self._snapshot:
-            return None
-        skims, values = self._derived.get((name, d), (None, None))
-        return values if skims is self.current_skims() else None
+        return self._derived.get((name, d)) if by is self._snapshot else None
 
     def _keep(self, name: str, values: pl.Series, by: Snapshot) -> None:
         """Keep a derived column for the snapshots after the one it was worked out by, unless that one is from before
@@ -330,7 +328,7 @@ class World:
             return
         if at not in self._reads:
             self._reads[at] = stored(self.decl, {at})
-        self._derived[at] = (self.current_skims(), values)
+        self._derived[at] = values
 
     def _entity(self, name: str):
         try:
@@ -590,7 +588,10 @@ class World:
 
     # ---------------------------------------------------------------- reads
     def snapshot(self) -> Snapshot:
-        """The tables as they stand: the same snapshot until a table is written."""
+        """The tables as they stand: the same snapshot until a table is written or models read other skims."""
+        if not self._skims.same_as(self.skim_catalog):
+            self._skims = self.skim_catalog.copy()
+            self._changed({("skims", ALL)})
         if self._snapshot is None:
             self._snapshot = Snapshot(self)
         return self._snapshot

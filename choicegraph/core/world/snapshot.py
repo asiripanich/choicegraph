@@ -44,14 +44,14 @@ def _plain_inner(inner: str, have: set[str]) -> bool:
 
 @dataclass
 class Snapshot:
-    """The tables as they stood when the snapshot was made. One held across a write goes on giving the rows and links
-    of before the write, also for what it is first asked for afterwards; `World.snapshot()` gives the new ones."""
+    """The tables as they stood when the snapshot was made. One held across a write goes on giving the rows, links and
+    skims of before the write, also for what it is first asked for afterwards; `World.snapshot()` gives the new ones."""
 
     world: World
 
     def __post_init__(self) -> None:
         # the frames, not copies of them: a write makes a new frame (see World)
-        self._rows, self._links = dict(self.world._rows), dict(self.world._links)
+        self._rows, self._links, self._skims = dict(self.world._rows), dict(self.world._links), self.world._skims
         self._tables: dict[str, pl.DataFrame] = {}
         self._partial: dict[str, pl.DataFrame] = {}  # derived columns worked out so far
         self._counted: dict[tuple[str, str], pl.Series] = {}  # (entity, aggregate's text): worked out together
@@ -145,7 +145,7 @@ class Snapshot:
             ready = [d for d in todo if not (cexpr.reads(derived[d], name).names & set(derived)) - have]
             df = self._with_reads(name, [derived[d] for d in ready])
             ready = [d for d in ready if d not in self._partial[name].columns]  # not one that another table asked for
-            skims = world.current_skims()
+            skims = self._skims.current()
             values = df.with_columns(  # not select: a column that is a constant has the table's height
                 cexpr.to_polars(cexpr.parse(derived[d], name), skims, df.schema, world.decl.constants).alias(d)
                 for d in ready
@@ -204,7 +204,7 @@ class Snapshot:
         self.columns(name, set(cexpr.reads(source, name).names))
         df = self._with_reads(name, [source])
         tree, constants = cexpr.parse(source, name), self.world.decl.constants
-        value = cexpr.to_polars(tree, self.world.current_skims(), df.schema, constants)
+        value = cexpr.to_polars(tree, self._skims.current(), df.schema, constants)
         return df.with_columns(value.alias("_value"))["_value"]
 
     def _aggregate_with_others(self, name: str, aggs: list[ast.Call]) -> None:
@@ -254,7 +254,7 @@ class Snapshot:
             pairs = self.links(link.id).select(pl.col("source").alias("_owner"), pl.col("target").alias(rkey))
         paths = sorted({p for inner in inners if inner is not None for p in cexpr.paths(inner)})
         rows = rows.with_columns(self.path_values(related, rows, paths).values())
-        skims = self.world.current_skims()
+        skims = self._skims.current()
         values = [
             (pl.lit(True) if inner is None else cexpr.to_polars(inner, skims, rows.schema, decl.constants)).alias(
                 f"_v{i}"
@@ -399,7 +399,7 @@ class Snapshot:
             tables,
             ids,
             cast("dict[str, tuple[str, str] | str]", rel),
-            self.world.current_skims(),
+            self._skims.current(),
             zones,
             _pos_cache={} if positions is None else positions,
             links=frozenset(link.name for entity in decl.entities for link in decl.one_links(entity)),
