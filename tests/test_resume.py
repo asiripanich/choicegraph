@@ -456,6 +456,14 @@ def test_a_projects_own_copy_or_changed_rows_of_a_parents_file_are_refused(city,
 
 def test_a_changed_setting_is_refused_and_not_passed_over(city, tmp_path):
     """A resumed run keeps the checkpoint's seed and options, so an edit to one would do nothing."""
+def test_files_with_the_line_ends_of_windows_are_unchanged(city, tmp_path):
+    """git writes them so in a copy of the project on Windows, where a checkpoint of another machine goes on."""
+    ck = checkpoint(city, tmp_path, "accessibility")
+    for file in [*(city / "packages").rglob("*.yaml"), *(city / "packages").rglob("*.csv")]:
+        file.write_bytes(file.read_bytes().replace(b"\n", b"\r\n"))
+    choicegraph.resume(ck, into=tmp_path / "rest")
+
+
     ck = checkpoint(city, tmp_path, "accessibility")  # make_tours and tour_mode ran
     project = city / "project.yaml"
     was = project.read_text()
