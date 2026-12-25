@@ -113,38 +113,28 @@ def read(chain: list[Layer], name: str) -> Study:
         others = f"; it has {', '.join(have)}" if have else "; write the file: which numbers vary, and how"
         raise SpecError(f"the project has no {FOLDER}/{name}{SUFFIX}{closest(name, have, others)}")
     where = f"{FOLDER}/{name}{SUFFIX}"
-    raw = read_yaml(path, kind="study")
-    if not isinstance(raw, dict) or not raw:
-        raise SpecError(f"{where}: a study is a mapping of {', '.join(KEYS)}")
+    raw = read_yaml(path, kind="study")  # which checks that runs: and vary: are there, and what type each value has
     for key in raw:
         if key not in KEYS:
             hint = near(str(key), KEYS, f"; a study holds {', '.join(KEYS)}")
             raise SpecError(f"{where}: no key {key!r}{'; it goes under vary:' if key in HEADINGS else hint}")
-    description = raw.get("description") or ""
-    if not isinstance(description, str):
-        raise SpecError(f"{where}: description: is text")
-    if "runs" not in raw:
-        raise SpecError(f"{where}: runs: says how many draws to make, as runs: 100")
     keep = raw.get("keep", RESULTS)
     if keep not in KEEP:
         raise SpecError(f"{where}: keep: is {' or '.join(KEEP)}, not {keep!r}")
-    several = _scenarios(raw.get("scenarios"), chain, where)
-    varied = _varied(raw.get("vary"), where, key_lines(path.read_text()))
-    return Study(name, path, description, whole(raw["runs"], f"{where}: runs:"), several, varied, keep)
+    several = _scenarios(raw.get("scenarios", []), chain, where)
+    varied = _varied(raw["vary"], where, key_lines(path.read_text()))
+    draws = whole(raw["runs"], f"{where}: runs:")
+    return Study(name, path, raw.get("description", "").strip(), draws, several, varied, keep)
 
 
-def whole(value: object, where: str) -> int:
+def whole(value: int, where: str) -> int:
     """The number of draws."""
-    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
-        raise SpecError(f"{where} is a whole number of 1 or more, not {value!r}")
+    if value < 1:
+        raise SpecError(f"{where} is a whole number of 1 or more, not {value}")
     return value
 
 
-def _scenarios(raw: object, chain: list[Layer], where: str) -> tuple[str, ...]:
-    if raw is None:
-        return ()
-    if not isinstance(raw, list) or not all(isinstance(s, str) for s in raw):
-        raise SpecError(f"{where}: scenarios: is a list of names, as [free_transit]; got {raw!r}")
+def _scenarios(raw: list[str], chain: list[Layer], where: str) -> tuple[str, ...]:
     if len(set(raw)) < len(raw):
         raise SpecError(f"{where}: scenarios: names one twice: {', '.join(raw)}")
     have = scenarios.names(chain)
@@ -159,9 +149,9 @@ def _scenarios(raw: object, chain: list[Layer], where: str) -> tuple[str, ...]:
     return tuple(raw)
 
 
-def _varied(raw: object, where: str, lines: dict[tuple, int]) -> tuple[Varied, ...]:
+def _varied(raw: dict, where: str, lines: dict[tuple, int]) -> tuple[Varied, ...]:
     """The entries of vary:, each with its range and the name of its input."""
-    if not isinstance(raw, dict) or not raw:
+    if not raw:
         raise SpecError(f"{where}: vary: says what varies, under {', '.join(f'{h}:' for h in HEADINGS)}")
     found = list(_entries(raw, where, lines))
     # what the results call each input: its name:, else the entry's own name, with its model where two have the same
@@ -175,8 +165,8 @@ def _varied(raw: object, where: str, lines: dict[tuple, int]) -> tuple[Varied, .
             continue
         here = ": ".join(x for x in (at, "vary", heading, model, what) if x)
         name = entry.get("name")
-        if name is not None and (not isinstance(name, str) or not name.strip()):
-            raise SpecError(f"{here}: name: is text, what the results call the input")
+        if name is not None and not name.strip():
+            raise SpecError(f"{here}: name: is what the results call the input, not blank")
         input_ = name or (full if count[what] > 1 else what)
         if input_ in called:
             raise SpecError(f"{here}: {called[input_][1]} is called {input_!r} too; give one of them another name:")
@@ -210,19 +200,16 @@ def _entries(raw: dict, where: str, lines: dict[tuple, int]) -> Iterator[tuple[s
             hint = near(str(heading), HEADINGS, f"; it takes {', '.join(HEADINGS)}")
             raise SpecError(f"{where}: vary: no key {heading!r}{hint}")
         at = f"{where}:{lines.get(('vary', heading), 1)}: vary: {heading}"
-        if not isinstance(entries, dict) or not entries:
+        if not entries:
             what = "a model to its coefficients" if heading == COEFFICIENTS else "a name to its range"
             raise SpecError(f"{at}: maps {what}, as {{name: {{from: -20%, to: +20%}}}}")
         models: dict = entries if heading == COEFFICIENTS else {None: entries}
         for model, those in models.items():
             path = ("vary", heading) if model is None else ("vary", heading, str(model))
-            if not isinstance(those, dict) or not those:
+            if not those:
                 raise SpecError(f"{at}: {model}: maps a coefficient to its range, as {{coef_ivt: {{sd: 10%}}}}")
             for what, entry in those.items():
                 line = f"{where}:{lines.get((*path, str(what)), 1)}"
-                if not isinstance(entry, dict):
-                    said = ": ".join(x for x in (line, "vary", heading, model, str(what)) if x)
-                    raise SpecError(f"{said}: says how it varies, as {ranges.FORMS}, not {entry!r}")
                 yield heading, None if model is None else str(model), str(what), entry, line
 
 

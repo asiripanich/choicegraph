@@ -1,0 +1,244 @@
+"""`choicegraph study`: the runs it makes, carries on from and puts together (core.study, core.saved.study_runs). The
+project's own run is a real one of the test city; the drawn ones are stand-ins, copies of it whose summary says what
+their scenario file changed."""
+
+import json
+import shutil
+from pathlib import Path
+
+import polars as pl
+import pytest
+import yaml
+
+from choicegraph.cli import main
+from choicegraph.core import side_by_side
+from choicegraph.core.saved import runs, study_runs
+from citydata import Ended, copy_city
+
+SMALL = ["--sample", "30", "--at-once", "2"]
+
+
+@pytest.fixture(scope="module")
+def ran(tmp_path_factory):
+    """The city with a study of two constants and a scenario, and the run that base_000 of a study makes."""
+    city = copy_city(tmp_path_factory.mktemp("study") / "city")
+    spec = city / "packages" / "travel" / "models" / "tour_mode.yaml"
+    spec.write_text(spec.read_text().replace("od.dist <= 3", "od.dist <= c.walk_limit"))
+    (city / "constants.yaml").write_text("walk_limit: 3\nbike_limit: 12\n")
+    (city / "scenarios").mkdir()
+    (city / "scenarios" / "short.yaml").write_text("constants: {walk_limit: 1}\n")
+    (city / "studies").mkdir()
+    study = {
+        "description": "how far can walking move?",
+        "runs": 9,
+        "scenarios": ["short"],
+        "vary": {
+            "constants": {
+                "walk_limit": {"from": "-50%", "to": "+50%"},
+                "bike_limit": {"from": "-5%", "to": "+5%", "name": "bikes"},
+            }
+        },
+    }
+    (city / "studies" / "limits.yaml").write_text(yaml.safe_dump(study, sort_keys=False))
+    out = city / "runs" / "limits" / "runs" / "base_000"
+    argv = ["run", str(city), "--quiet", "--sample", "30", "--out", str(out), "--option", "save.state=true"]
+    assert main([*argv, "--no-compile"]) == 0
+    made = city.parent / "base_000"
+    out.rename(made)
+    shutil.rmtree(city / "runs")
+    return city, made
+
+
+@pytest.fixture()
+def city(ran, tmp_path, monkeypatch):
+    """A copy of the project, where a run takes no time: `started` keeps the command lines, and `fails` the names of the
+    runs that fail."""
+    project, made = ran
+    shutil.copytree(project, tmp_path / "city")
+
+    class City:
+        root = tmp_path / "city"
+        folder = root / "runs" / "limits"
+        started: list = []
+        fails: set = set()
+
+        def study(self, *args):
+            self.started.clear()
+            return main(["study", "limits", str(self.root), *SMALL, *args])
+
+        def names(self):
+            return [Path(argv[argv.index("--out") + 1]).name for argv in self.started]
+
+        def edit(self, file, old, new):
+            path = self.root / file
+            assert old in path.read_text()
+            path.write_text(path.read_text().replace(old, new))
+
+    def start(argv, console):
+        City.started.append(argv)
+        out = Path(argv[argv.index("--out") + 1])
+        shutil.rmtree(out, ignore_errors=True)
+        shutil.copytree(made, out)
+        meta, failed = json.loads((out / "run.json").read_text()), out.name in City.fails
+        meta |= {"name": out.name, "peak_gb": 0.5} | ({"status": "failed", "message": "no luck"} if failed else {})
+        if "--scenario" in argv:
+            file = Path(argv[argv.index("--scenario") + 1])
+            says = yaml.safe_load(file.read_text()).get("constants", {})
+            walk = says.get("walk_limit", 3)
+            meta |= {"scenario": file.stem, "scenario_file": str(file)}
+            (out / "outputs" / "travel" / "summaries" / "tour_count.csv").write_text(f"count\n{1000 + 100 * walk}\n")
+        (out / "run.json").write_text(json.dumps(meta))
+        return Ended(int(failed))
+
+    City.started, City.fails = [], set()
+    monkeypatch.setattr(side_by_side, "start", start)
+    monkeypatch.setattr(side_by_side.time, "sleep", lambda s: None)
+    return City()
+
+
+def test_a_study_makes_its_runs_and_says_what_moves_them(city, capsys):
+    assert city.study() == 0
+    out = capsys.readouterr().out
+    assert "9 draws, for the project and for short: 20 runs" in out
+    assert "walk_limit  3               from -50% to +50%" in out
+    first, *others = city.started
+    assert city.names()[:5] == ["base_000", "short_000", "base_001", "short_001", "base_002"] and len(others) == 19
+    assert "--scenario" not in first and first[-1] == "save.state=true"
+    for argv in others:
+        assert argv[argv.index("--base") + 1] == str(city.folder / "runs" / "base_000")
+        assert "save.state=false" in argv and "sample=30" in argv
+    # what is left: base_000 whole, of the others what their results are read from
+    assert (city.folder / "runs" / "base_000" / "state").is_dir()
+    left = {p.name for p in (city.folder / "runs" / "short_004").iterdir()}
+    assert left == {"run.json", "run.log", "steps.csv", "outputs", "numbers.parquet"}
+    assert {p.name for p in (city.folder / "runs" / "short_004" / "outputs" / "travel").iterdir()} == {"summaries"}
+    # what it says
+    inputs = pl.read_csv(city.folder / "inputs.csv")
+    assert inputs.columns == ["draw", "walk_limit", "bikes"] and inputs.row(0) == (0, 3.0, 12.0)
+    tours = pl.read_csv(city.folder / "ranges" / "totals.csv").filter(row="tour_count")
+    base, short, change = tours.iter_rows(named=True)
+    walk = inputs["walk_limit"][1:]
+    assert base["scenario"] == "base"
+    assert [base["low"], base["high"]] == pytest.approx([1000 + 100 * walk.min(), 1000 + 100 * walk.max()], abs=0.05)
+    assert (base["moved_by"], base["share"]) == ("walk_limit", pytest.approx(1, abs=0.01))
+    assert short["low"] == pytest.approx(1000 + 100 * walk.min() / 3, abs=0.05)  # a percent of the scenario's own 1
+    assert change["scenario"] == "short beside base" and change["high"] == pytest.approx(
+        -200 * walk.min() / 3, abs=0.05
+    )
+    assert "walk_limit 100%" in out and (city.folder / "report.html").read_text().count("walk_limit") > 2
+    every = pl.read_parquet(city.folder / "values.parquet")
+    assert every.select("scenario", "draw").unique().height == 20
+
+
+def test_the_same_command_carries_on(city, capsys):
+    city.fails |= {"short_003"}
+    assert city.study("--runs", "4") == 1
+    out = capsys.readouterr().out
+    assert "1 of 10 runs failed and are left out; the same command tries them again:\n  short_003: no luck" in out
+    assert study_runs.read(city.folder)["status"] == "failed"
+    city.fails.clear()
+    assert city.study("--runs", "4") == 0 and city.names() == ["short_003"]
+    assert "9 of 10 runs are there already; 1 to go" in capsys.readouterr().out
+    assert city.study("--runs", "4") == 0 and city.names() == []
+    assert city.study("--runs", "5") == 0 and city.names() == ["base_005", "short_005"]
+    assert city.study("--runs", "2") == 0 and city.names() == []  # the first 2 draws of the 5
+    assert "all 2 runs lie between" in capsys.readouterr().out
+    assert city.study("--runs", "2", "--plan") == 0
+    assert "nothing was run (--plan); 6 of 6 runs are there" in capsys.readouterr().out
+
+
+def test_a_study_that_was_killed_reads_the_run_that_had_finished(city):
+    assert city.study("--runs", "2") == 0
+    meta = study_runs.read(city.folder)
+    for name in ("base_001", "base_002"):  # finished, and going, when the study was killed
+        meta["runs"][name]["status"] = "running"
+        (city.folder / "runs" / name / "numbers.parquet").unlink()
+    runs.put(city.folder / "study.json", meta | {"status": "running", "pid": 2**22 + 1})
+    going = city.folder / "runs" / "base_002" / "run.json"
+    going.write_text(going.read_text().replace('"finished"', '"running"'))
+    assert city.study("--runs", "2") == 0 and city.names() == ["base_002"]
+
+
+@pytest.mark.parametrize(
+    ("file", "old", "new", "args", "said"),
+    [
+        ("studies/limits.yaml", "+50%", "+40%", (), "walk_limit: 3, from -50% to +50%, now 3, from -50% to +40%"),
+        ("constants.yaml", "12", "11", (), "bikes: 12, from -5% to +5%, now 11, from -5% to +5%"),
+        ("scenarios/short.yaml", "1", "1.5", (), "scenarios/short.yaml"),
+        (
+            "packages/travel/models/tour_mode.csv",
+            "-0.35",
+            "-0.3",
+            (),
+            "the project: coefficients changed: tour_mode.csv",
+        ),
+        ("project.yaml", "seed: 42", "seed: 43", (), "seed: 42, now 43"),
+        ("project.yaml", "3000", "3000", ("--option", "firms=7"), "option firms: 2000, now 7"),
+    ],
+)
+def test_runs_of_another_project_are_not_mixed(city, capsys, file, old, new, args, said):
+    assert city.study("--runs", "1") == 0
+    city.edit(file, old, new)
+    capsys.readouterr()
+    assert city.study("--runs", "1", *args) == 2 and city.names() == []
+    err = capsys.readouterr().err
+    assert "the 4 runs in" in err and "--again" in err and f"  - {said}" in err
+    assert city.study("--runs", "1", "--again", *args) == 0 and len(city.names()) == 4
+    assert [p.name for p in (city.root / "runs").iterdir()] == ["limits"]  # the one it replaced is gone
+
+
+def test_a_study_that_cannot_go_on(city, capsys):
+    assert city.study("--runs", "3") == 0
+    before = (city.folder / "study.json").read_text()
+    city.fails |= {"base_000"}
+    assert city.study("--runs", "3", "--again") == 1 and city.names() == ["base_000"]
+    out = capsys.readouterr().out
+    assert "base_000, the project as it is, failed, so the study stops here" in out
+    assert "no run finished, so" in out and (city.folder / "study.json").read_text() == before
+    city.fails = {f"{s}_{k:03d}" for s in ("base", "short") for k in range(9)} - {"base_000"}
+    type(city).fails = city.fails
+    assert city.study("--runs", "3", "--again") == 1 and len(city.names()) < 6
+    assert "drawn runs all failed, so the study stops here" in capsys.readouterr().out
+    assert (city.root / "runs" / "limits.before").is_dir()  # the finished one is kept until this one has its runs
+
+
+def test_what_a_study_refuses(city, capsys):
+    city.edit("constants.yaml", "walk_limit: 3", "walk_limit: three")
+    assert city.study() == 2
+    city.edit("constants.yaml", "walk_limit: three", "walk_limit: 3")
+    city.edit("packages/travel/models/tour_mode.yaml", "c.walk_limit", "c.walk_limits")
+    capsys.readouterr()
+    assert city.study() == 2 and "lint found problems in base, so nothing was run" in capsys.readouterr().err
+    assert not city.folder.exists()
+    city.folder.mkdir(parents=True)
+    (city.folder / "run.json").write_text("{}")
+    city.edit("packages/travel/models/tour_mode.yaml", "c.walk_limits", "c.walk_limit")
+    assert city.study() == 2 and "holds a run, not the study limits" in capsys.readouterr().err
+
+
+def test_the_other_commands_know_a_study(city, capsys):
+    assert main(["study", "--sample", "30"]) == 2  # no project here
+    assert city.study("--runs", "2") == 0
+    root = str(city.root)
+    capsys.readouterr()
+    assert main(["list", root]) == 0
+    assert "limits  study, 6 runs finished" in capsys.readouterr().out
+    assert main(["run", root, "--name", "limits"]) == 2
+    assert "holds the runs of the study limits" in capsys.readouterr().err
+    assert main(["compare", "limits/short_001", root, "--base", "limits/base_001"]) == 0
+    assert "short_001 beside base_001" in capsys.readouterr().out
+    assert main(["status", "limits", root]) == 2 and "name one of them" in capsys.readouterr().err
+    assert main(["status", "limits/short_009", root]) == 2
+    assert "the study limits has no run short_009" in capsys.readouterr().err
+
+
+@pytest.mark.slow
+def test_a_whole_study_of_the_city(ran, tmp_path):
+    """Real runs, each a process of its own, two at a time."""
+    city = tmp_path / "city"
+    shutil.copytree(ran[0], city)
+    assert main(["study", "limits", str(city), "--runs", "2", *SMALL]) == 0
+    ranges = pl.read_csv(city / "runs" / "limits" / "ranges" / "tour_periods.csv")
+    assert ranges.height and set(ranges["scenario"]) == {"base", "short", "short beside base"}
+    metas = [runs.read(p) for p in (city / "runs" / "limits" / "runs").iterdir()]
+    assert len(metas) == 6 and {m["seed"] for m in metas} == {42} and {m["status"] for m in metas} == {"finished"}

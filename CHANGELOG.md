@@ -5,6 +5,10 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- `choicegraph study NAME` runs `studies/NAME.yaml`: which constants, skims, coefficients and options are uncertain, and by how much. It
+  runs the project as it is and once with every draw, for its scenarios too, as many at once as fit in memory, and says how far each result can
+  move and which input moves it most: printed, as a page (`report.html`) and as CSVs. The same command carries on after a stop, and
+  a higher `--runs` adds runs.
 - A scenario can read some of the project's skims times a number, `skims: {times: {"*_FAR": 1.2}}`, without another skim file: the store
   stays shared, and skims kept as codes cost no memory. `choicegraph schema` writes a schema for scenario files too, and `lint` checks them with it.
 - `save: {state: false}` (or `--option save.state=false`) keeps a run's results only: a finished run has nothing in `state/` but the shadow

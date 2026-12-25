@@ -15,6 +15,7 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/packages.md`: every key of `project.yaml`, `extends:`, changing one step or a few coefficients, what a run keeps, `package.yaml` and step files.
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
 - `reference/scenarios.md`: write a scenario, run it with several seeds, compare it with the base, warm starts.
+- `reference/studies.md`: how sure a result is: run the project many times with uncertain numbers drawn.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
 - `reference/commands.md`: every `choicegraph` command with its options.
@@ -139,6 +140,29 @@ also takes the path of a scenario file kept elsewhere, which ends in `.yaml`.
 
 A scenario's loop and shadow prices start from those of `runs/base` when that run matches, and the run says so;
 `--base RUN` names another base run, which `compare` then uses too, and `--cold` starts afresh.
+
+## How sure a result is: a study
+
+When the question is how far a result could be off, or which assumption matters most, don't write many scenarios: write one
+`studies/NAME.yaml` (`reference/studies.md`):
+
+```yaml
+description: how far could transit demand be from our forecast?
+runs: 100
+scenarios: [free_transit]   # optional: run with the same draws, for the range of what it changes
+vary:
+  constants: {costPerMile: {from: -20%, to: +50%}}
+  skims: {"*_FAR": {from: -20%, to: +20%, name: fares}}
+  coefficients: {tour_mode_choice: {coef_ivt: {sd: 10%}}}
+```
+
+1. `choicegraph study NAME --plan` checks it and says how many runs it takes; `choicegraph study NAME --runs 5` tries it.
+2. `choicegraph study NAME` makes the runs. It is a long command: run it in the background. Stopped, it carries on when it is
+   given again; a higher `--runs` adds runs.
+3. Report the range beside the project's own value, and what moves it most. **Never report `moved most by` for a line with a
+   `?`**, and say which numbers were varied: what the study does not vary is not in the range.
+
+Ask the user for the ranges, or say that they are your own guess: they decide the answer.
 
 ## A big run
 

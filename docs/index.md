@@ -21,6 +21,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | see a demand and supply loop on the whole Bay Area | [Run the MTC loop example](mtc-loop.md) |
 | change a model | [Writing a model](models/index.md) |
 | run a big region, or many scenarios | [Workers, memory and chunks](workers-memory-chunks.md), [Scenarios](scenarios.md) |
+| know how sure a forecast is | [Studies](studies.md) |
 | know what works today | [Status](status.md) |
 | see why it is faster | [Why choicegraph is faster](why-faster.md) |
 | change choicegraph's own code | [Developer guide](develop/index.md) |
@@ -164,6 +165,7 @@ models/index
 concepts/packages
 models/inputs
 scenarios
+studies
 models/loops
 workers-memory-chunks
 cli

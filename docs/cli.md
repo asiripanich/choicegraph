@@ -17,6 +17,7 @@ $ choicegraph --help
 | [`config`](#config) | YAML only | prints what project.yaml resolves to and which file each value came from |
 | [`graph`](#graph) | YAML only | draws the model system |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
+| [`study`](#study) | everything | runs the project many times with uncertain numbers drawn, and says how far its results can move and why |
 | [`new`](#new) | a starter | makes a project folder that extends a starter (or copies it) |
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
 | [`list`](#list) | each run's run.json | lists the project's saved runs |
@@ -201,7 +202,8 @@ base            finished  2026-12-16 09:12  612.0    6.4      50000   -         
 dearer_driving  finished  2026-12-16 10:30  598.0    6.4      50000   dearer_driving  0     1.8 GB
 ```
 
-One line per run folder of the project (`runs/*/run.json`; a study is one line with its count of runs).
+One line per run folder of the project (`runs/*/run.json`). The runs of several seeds, or of a [study](studies.md), are one
+line with their count.
 A run whose process is gone without writing its end shows as `stopped`. Deleting a run is `rm -r runs/NAME`.
 
 ### Finding the project and the run
@@ -211,7 +213,8 @@ uses the project this folder is in, the nearest folder at or above it that holds
 finds its root), when none is given. A command that takes a run (`explain`, `status`, `run --from`) takes a
 folder or a name: a path that exists wins, else `runs/NAME` of that project. So
 `choicegraph explain base tour_mode_choice`, `choicegraph status` (the run `base`) and
-`choicegraph run --from base --name base2` work from inside the project.
+`choicegraph run --from base --name base2` work from inside the project. One run of several seeds is `base/seed_3`, and one of
+a study `fares_and_fuel/base_007`.
 
 ## status
 
@@ -482,6 +485,30 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 `run` lints first and runs nothing if lint finds a problem. It writes each step's
 choices to disk as it goes, so memory holds one step's choices at a time (see
 [the choice log](concepts/choice-log.md#on-disk)).
+
+## study
+
+```console
+$ choicegraph study
+$ choicegraph study fares_and_fuel --plan
+$ choicegraph study fares_and_fuel
+```
+
+Runs `studies/NAME.yaml`: the project as it is, then once with every draw of the numbers that the file says are uncertain,
+and the same for its scenarios. It prints the range of the main results and the input that moves each most, and writes every
+result to `runs/NAME/`. [Studies](studies.md) says how to write the file and read the results. Without a name it lists the
+project's studies.
+
+| option | meaning |
+|---|---|
+| `--plan` | check the study and say what it would run; run nothing |
+| `--runs N` | how many draws, instead of the file's `runs:`. A higher number adds runs to those that are there |
+| `--again` | make every run again: needed once the project or a range has changed |
+| `--at-once N` | how many runs go at the same time (default: as many as fit the memory and the cores) |
+| `--memory GB` | the memory all its runs may use together |
+| `--flow NAME`, `--sample 1000`, `--inputs-dir`, `--skims-dir`, `--option name=value`, `--cores N` | as for [`run`](#run), for every run |
+
+It exits with 1 when a run failed. The same command then tries that run again, and makes any run that is missing.
 
 ## local.yaml
 

@@ -1,0 +1,130 @@
+# Studies
+
+A forecast rests on numbers nobody knows exactly: the price of fuel, next year's fares, a coefficient estimated from a
+survey. A study says how uncertain they are, runs the project many times with other values of them, and tells you how
+far each result can move and **which number moves it most**:
+
+```text
+studies/fares_and_fuel.yaml        choicegraph study fares_and_fuel        runs/fares_and_fuel/
+which numbers, how uncertain  ──>  the project as it is, then 100 times ──>  report.html: how far each result
+                                   with other values drawn                   can move, and what moves it
+```
+
+## Write one
+
+A study is one file, `studies/NAME.yaml` in the project:
+
+```yaml
+# studies/fares_and_fuel.yaml
+description: how far could transit demand be from our forecast?
+runs: 100
+scenarios: [free_transit]
+vary:
+  constants:
+    costPerMile: {from: -20%, to: +50%}
+  skims:
+    "*_FAR": {from: -20%, to: +20%, name: fares}
+  coefficients:
+    tour_mode_choice: {coef_ivt: {sd: 10%}}
+```
+
+| Key | What it says |
+| --- | --- |
+| `runs:` | how many times to draw. 100 is a good start; 20 or more give a range of 90 in 100 runs |
+| `vary:` | the numbers that are uncertain, each with its range, under the headings of a [scenario file](scenarios.md) |
+| `scenarios:` | scenarios to run with the same draws too, for the range of what each one changes |
+| `keep:` | `results` (the default) keeps each run's summaries and totals and drops the rest; `runs` keeps each run whole |
+| `description:` | the question the study answers |
+
+### The range of a number
+
+| Write | The number is |
+| --- | --- |
+| `{from: -20%, to: +50%}` | anywhere between, each value as likely |
+| `{from: -20%, likely: 0%, to: +50%}` | between, most often near `likely:` |
+| `{sd: 10%}` | on a bell curve around the project's own value, with this standard deviation; `mean: +5%` moves its middle |
+| `{values: [-10%, 0%, +10%]}` | one of these |
+
+**A percent is a change from the project's own value**, so it has a sign. A plain number is the value itself:
+`costPerMile: {from: 15, to: 27}`.
+
+### What can vary
+
+| Under | Write |
+| --- | --- |
+| `constants:` | a [constant](models/inputs.md#constants), `costPerMile`; all numbers of a table, `fare_factor`, or one, `fare_factor[bus]` |
+| `skims:` | skims by name without the period, `*` for any text and `a\|b` for either. Always a percent; the skim store stays shared, as when a scenario [scales skims](scenarios.md#scale-skims) |
+| `coefficients:` | by model: a coefficient with all its rows, `coef_ivt`, or some, `coef_ivt[work]` and `asc[*/walk]` (the last key is the alternative) |
+| `options:` | an option of the project, with `values:` |
+
+Every entry is one **input** of the study: all numbers it stands for move by the same percent. `name:` is what the results
+call it. To move two entries together, give one the range and let the other follow it with `as:`:
+
+```yaml
+  coefficients:
+    tour_mode_choice: {coef_ivt: {sd: 10%}}
+    trip_mode_choice: {coef_ivt: {as: tour_mode_choice.coef_ivt}}
+```
+
+## Run it
+
+```console
+$ choicegraph study fares_and_fuel --plan
+$ choicegraph study fares_and_fuel
+```
+
+`--plan` checks the study and says what it would run. Without it, the project runs once as it is, and then with every
+draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory-and-time):
+
+```{literalinclude} study_output/run.txt
+:language: text
+```
+
+- **Stopped, or a run failed?** Give the same command again. It keeps the runs that finished and makes the others.
+- **Want a narrower answer?** `--runs 200` adds 100 runs to the 100 that are there.
+- **Changed the project, or a range?** Runs of two different projects can't be put together, so the command names what
+  changed and stops. `--again` makes them all again. (A change to the input data itself is not noticed.)
+- **`choicegraph study`** alone lists the project's studies.
+
+## Read the results
+
+```{literalinclude} study_output/results.txt
+:language: text
+```
+
+- **project** is the result with the project's own numbers.
+- **90 in 100 runs lie between** is the range: the 5th and the 95th percentile of the drawn runs. With fewer than 20 runs it is
+  the lowest and the highest.
+- **moved most by** names the inputs that explain the most of a result's ups and downs, with their share. A `?` marks a
+  result that the inputs one by one explain less than half of.
+- **beside the base** is what a scenario changes, taken draw by draw. That range is often much narrower than the results'
+  own, as most of what is uncertain moves both sides alike.
+
+The study's folder holds the rest:
+
+| In `runs/NAME/` | |
+| --- | --- |
+| `report.html` | the main results as a page with charts |
+| `ranges/<table>.csv` | the range of every total and of every row of every [summary](models/summaries.md), and what moves it most |
+| `effects.csv` | every input's part in every result |
+| `inputs.csv` | what each draw gave every input |
+| `values.parquet` | every number of every run, to look further yourself |
+| `runs/base_007/` | the project with draw 7. `choicegraph compare NAME/free_transit_007 --base NAME/base_007` compares one pair |
+| `changes/base_007.yaml` | the scenario file of that run. `choicegraph run . --scenario` with it makes the run again, whole |
+
+## What the range is, and is not
+
+- **Every run has the same households and the same random draws**, so runs differ only by the inputs. A study doesn't
+  measure the noise of the draws: several [seeds](scenarios.md#is-the-change-real-or-chance) do.
+- **It is the range of your inputs' doubt.** What the study doesn't vary counts as certain, also the model itself.
+- The draws are spread evenly over each range ([randomised Halton
+  points](https://en.wikipedia.org/wiki/Halton_sequence)), so fewer
+  runs are enough: in our tests 100 gave the range about as closely as 300 random ones.
+- A share is found by fitting each result to all inputs at once, with a line and, given enough runs, a curve for each input.
+
+## Memory and disk
+
+The runs share one copy of the skims, and each has its own memory, as [several scenarios](scenarios.md#memory-and-time)
+do. The road times and shadow prices of a run start from those of the project's own run, so a
+[loop](models/loops.md) needs fewer passes. A run that finished keeps about a quarter of a megabyte; the project's own run is
+kept whole.

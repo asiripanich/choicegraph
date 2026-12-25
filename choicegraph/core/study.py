@@ -141,7 +141,7 @@ class Plan:
         with_ = f", for the project and for {', '.join(study.scenarios)}" if study.scenarios else ""
         draws = f"{study.runs} draw{'s' if study.runs > 1 else ''}"
         return [
-            f"study {study.name}{f': {study.description.strip()}' if study.description else ''}",
+            f"study {study.name}{f': {study.description}' if study.description else ''}",
             *(f"  {a.ljust(width[0])}  {b.ljust(width[1])}  {c}" for a, b, c in rows),
             f"{draws}{with_}: {len(self.runs)} runs, saved to {self.folder}",
             *(f"note: {note}" for note in base.notes(self.draws)),
@@ -511,6 +511,6 @@ def format_studies(project: str, flow: str | None) -> list[str]:
             study_runs.summary(folder)["status"].removeprefix("study, ") if study_runs.is_study(folder) else "not run"
         )
         inputs = f"{study.runs} draws of {', '.join(study.inputs)}"
-        rows.append((name, inputs, there, study.description.strip()))
+        rows.append((name, inputs, there, study.description))
     width = [max(len(row[i]) for row in rows) for i in range(3)]
     return ["  ".join(c.ljust(w) for c, w in zip(row, [*width, 0])).rstrip() for row in rows]

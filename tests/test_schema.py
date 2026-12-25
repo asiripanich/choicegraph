@@ -43,7 +43,7 @@ def _repo_files():
             or "/." in rel
         ):
             continue
-        kind = "scenario" if f.parent.name == "scenarios" else NAMED.get(f.name)
+        kind = {"scenarios": "scenario", "studies": "study"}.get(f.parent.name) or NAMED.get(f.name)
         if kind is None and f.name in NOT_MODELS:
             continue
         if kind is None and ("/models/" in rel or rel.startswith(("benchmarks/skims/specs/", "tests/data/"))):

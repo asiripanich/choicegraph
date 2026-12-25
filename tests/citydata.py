@@ -159,6 +159,8 @@ class Ended:
     def poll(self) -> int:
         return self.returncode
 
+    wait = poll
+
 
 # ------------------------------------------------------------------ what a run holds
 def tables(project) -> dict:

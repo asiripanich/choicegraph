@@ -299,6 +299,11 @@ first lines, and `run.json` names the folder under `warm_prices`:
 shadow prices: start from those of runs/base; --cold starts afresh
 ```
 
+## Many runs of uncertain numbers
+
+To see how far results move when costs, fares or coefficients are uncertain, write a [study](studies.md) rather than many
+scenarios: one file with the ranges and one command that makes all the runs.
+
 ## Scenario or `extends:`
 
 | Use | When |
