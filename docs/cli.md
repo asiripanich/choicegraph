@@ -23,7 +23,7 @@ $ choicegraph --help
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
 | [`list`](#list) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
-| [`compare`](#compare) | two saved runs | puts a scenario's results beside its base run's |
+| [`compare`](#compare) | saved runs | puts the results of scenarios beside their base run's |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML only | builds the kernels the project's models need, so that runs start warm |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
@@ -180,11 +180,15 @@ says what becomes what.
 $ choicegraph compare dearer_driving
 $ choicegraph compare dearer_driving --base b2
 $ choicegraph compare seed7 --anyway
+$ choicegraph compare dearer_driving,fast_transit
+$ choicegraph compare dearer_driving,fast_transit --segment low_income
 ```
 
 The first compares `runs/dearer_driving` with `runs/base`, or with the run
 that `run --base` gave it, and the second with `runs/b2`. `--anyway` compares two runs of
-different households or seeds.
+different households or seeds. The last two put [several runs](scenarios.md#several-scenarios-at-once) in one table, for everyone and
+for a [segment](segments.md) of the project's `segments.yaml`; both write the choices of every model too, and exit
+with 1 when one of the runs can't be shown.
 
 Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: every summary, the
 trip matrix totals, vehicle distance and hours on the roads, and each run's time, peak memory and loop passes.
@@ -678,13 +682,13 @@ that reads each first. Without `--out` the text goes to the terminal.
 
 ```console
 $ choicegraph schema examples/mtc_small --vscode
-wrote 8 schemas to examples/mtc_small/.choicegraph/schemas
+wrote 10 schemas to examples/mtc_small/.choicegraph/schemas
 set yaml.schemas in examples/mtc_small/.vscode/settings.json
 ```
 
 Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or
 `--out FOLDER`): `project.yaml`, `package.yaml`, `entities.yaml`,
-`summaries.yaml`, `constants.yaml`, `scenarios/*.yaml`, model specs, and an extension's `models.yaml`. With `--vscode` it also adds the files to VS Code's
+`summaries.yaml`, `constants.yaml`, `segments.yaml`, `scenarios/*.yaml`, `studies/*.yaml`, model specs, and an extension's `models.yaml`. With `--vscode` it also adds the files to VS Code's
 `yaml.schemas` setting (for the YAML extension), keeping the settings already there;
 without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
 shapes as you type, completes key names, and shows each key's description on hover.

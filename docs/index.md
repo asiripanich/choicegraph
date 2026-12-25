@@ -167,6 +167,7 @@ ui
 concepts/packages
 models/inputs
 scenarios
+segments
 studies
 models/loops
 workers-memory-chunks
