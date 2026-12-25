@@ -16,6 +16,7 @@ $ choicegraph --help
 | [`lint`](#lint) | YAML only | checks declarations, models, links and measures; loads no data |
 | [`config`](#config) | YAML only | prints what project.yaml resolves to and which file each value came from |
 | [`graph`](#graph) | YAML only | draws the model system |
+| [`ui`](ui.md) | YAML only | opens the project in a local browser app: the run order, each model's utilities and coefficients |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`study`](#study) | everything | runs the project many times with uncertain numbers drawn, and says how far its results can move and why |
 | [`new`](#new) | a starter | makes a project folder that extends a starter (or copies it) |
@@ -419,7 +420,7 @@ and with `--verbose`, a run in one piece prints that table instead:
 | `-q`, `--quiet` | no row per step, only the start and the result |
 | `--no-compile` | do not compile the kernels the cache lacks before the steps start; they compile when a step first needs them. For tests and quick runs on small data. Not with `--from`, which never compiles ahead |
 
-The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `run.log` (what the run printed, every step of every block, and the traceback when it failed), the world, the choice log and each package's
+The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `run.log` (what the run printed, every step of every block, and the traceback when it failed), `progress.jsonl` (a JSON line as each step starts and ends, written while the run goes, for programs that follow it: `core/reporting/progress.py` lists the fields), the world, the choice log and each package's
 [summaries](models/summaries.md), in two folders by who reads them (a few folders are shown collapsed):
 
 ```{literalinclude} mtc_loop_output/run-folder.txt

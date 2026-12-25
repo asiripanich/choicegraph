@@ -227,6 +227,7 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul class="current">
@@ -354,63 +355,67 @@ data), <code class="docutils literal notranslate"><span class="pre">run</span></
 <td><p>YAML only</p></td>
 <td><p>draws the model system</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#run"><code class="docutils literal notranslate"><span class="pre">run</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ui.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">ui</span></code></span></a></p></td>
+<td><p>YAML only</p></td>
+<td><p>opens the project in a local browser app: the run order, each model's utilities and coefficients</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#run"><code class="docutils literal notranslate"><span class="pre">run</span></code></a></p></td>
 <td><p>everything</p></td>
 <td><p>lints, then runs the project in its run order</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#study"><code class="docutils literal notranslate"><span class="pre">study</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#study"><code class="docutils literal notranslate"><span class="pre">study</span></code></a></p></td>
 <td><p>everything</p></td>
 <td><p>runs the project many times with uncertain numbers drawn, and says how far its results can move and why</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#new"><code class="docutils literal notranslate"><span class="pre">new</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#new"><code class="docutils literal notranslate"><span class="pre">new</span></code></a></p></td>
 <td><p>a starter</p></td>
 <td><p>makes a project folder that extends a starter (or copies it)</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#import"><code class="docutils literal notranslate"><span class="pre">import</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#import"><code class="docutils literal notranslate"><span class="pre">import</span></code></a></p></td>
 <td><p>another tool's configs</p></td>
 <td><p>turns an ActivitySim configs folder into a project</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#list"><code class="docutils literal notranslate"><span class="pre">list</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#list"><code class="docutils literal notranslate"><span class="pre">list</span></code></a></p></td>
 <td><p>each run's run.json</p></td>
 <td><p>lists the project's saved runs</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#status"><code class="docutils literal notranslate"><span class="pre">status</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#status"><code class="docutils literal notranslate"><span class="pre">status</span></code></a></p></td>
 <td><p>a saved run and the YAML</p></td>
 <td><p>says which steps of a saved run an edit made stale</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#compare"><code class="docutils literal notranslate"><span class="pre">compare</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#compare"><code class="docutils literal notranslate"><span class="pre">compare</span></code></a></p></td>
 <td><p>two saved runs</p></td>
 <td><p>puts a scenario's results beside its base run's</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#trace"><code class="docutils literal notranslate"><span class="pre">trace</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#trace"><code class="docutils literal notranslate"><span class="pre">trace</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>says where a column comes from and which steps use it</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>builds the kernels the project's models need, so that runs start warm</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
 <td><p>a saved run</p></td>
 <td><p>says why choosers chose what they chose</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></a></p></td>
 <td><p>one spec and its CSV</p></td>
 <td><p>prints coefficients by key and alternative</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#spec-show"><code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#spec-show"><code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code></a></p></td>
 <td><p>one spec</p></td>
 <td><p>prints the joined terms and attributes</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#tables"><code class="docutils literal notranslate"><span class="pre">tables</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#tables"><code class="docutils literal notranslate"><span class="pre">tables</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>describes every table: its columns, units, ranges, codes and links</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#schema"><code class="docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#schema"><code class="docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
 <td><p>nothing</p></td>
 <td><p>writes JSON Schemas so editors check and complete the YAML</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#skills"><code class="docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#skills"><code class="docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
 <td><p>nothing</p></td>
 <td><p>puts the agent skills choicegraph ships into a folder an AI agent reads</p></td>
 </tr>
@@ -1017,7 +1022,7 @@ and with <code class="docutils literal notranslate"><span class="pre">--verbose<
 </tbody>
 </table>
 </div>
-<p>The run's folder (<code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code>, or <code class="docutils literal notranslate"><span class="pre">--out</span></code>) holds <code class="docutils literal notranslate"><span class="pre">run.json</span></code>, <code class="docutils literal notranslate"><span class="pre">run.log</span></code> (what the run printed, every step of every block, and the traceback when it failed), the world, the choice log and each package's
+<p>The run's folder (<code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code>, or <code class="docutils literal notranslate"><span class="pre">--out</span></code>) holds <code class="docutils literal notranslate"><span class="pre">run.json</span></code>, <code class="docutils literal notranslate"><span class="pre">run.log</span></code> (what the run printed, every step of every block, and the traceback when it failed), <code class="docutils literal notranslate"><span class="pre">progress.jsonl</span></code> (a JSON line as each step starts and ends, written while the run goes, for programs that follow it: <code class="docutils literal notranslate"><span class="pre">core/reporting/progress.py</span></code> lists the fields), the world, the choice log and each package's
 <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summaries</span></a>, in two folders by who reads them (a few folders are shown collapsed):</p>
 <div class="cg-tall highlight-text notranslate"><div class="highlight"><pre><span></span>WORK/run/
   config/
@@ -1037,6 +1042,7 @@ and with <code class="docutils literal notranslate"><span class="pre">--verbose<
     world/  ...
     timetables.npz
   graph.html
+  progress.jsonl
   run.json
   run.log
   steps.csv
