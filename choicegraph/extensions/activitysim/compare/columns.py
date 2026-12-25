@@ -1,0 +1,148 @@
+"""Comparing the columns that both sides work out: an annotated column of a table, an accessibility, a kept logsum.
+
+A derived column of choicegraph's is compared after the ActivitySim step that made its namesake, in the rows that step
+wrote, and worked out from ActivitySim's tables. One that differs is named once, and from then on the project's models
+read ActivitySim's values of it (`Columns.hold`): a wrong column is a difference in that column, not in every model
+after it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import polars as pl
+
+from choicegraph.core.packages.depends import stored
+
+from .tables import FIXED, Tables
+
+CLOSE = 1e-5  # ActivitySim keeps skims, and what it works out from them, in single precision
+
+
+@dataclass
+class ColumnFound:
+    """A column that differs: where, how often and in which rows first."""
+
+    step: str  # ActivitySim's step that made it
+    table: str
+    column: str
+    rows: int  # compared
+    differ: pl.DataFrame  # key, activitysim, choicegraph: every row that differs
+
+
+class Columns:
+    """The columns compared so far, and those that differ."""
+
+    def __init__(self, tables: Tables):
+        self.tables = tables
+        self.compared: set[tuple[str, str]] = set()
+        self.found: list[ColumnFound] = []
+        self.at_fault: set[tuple[str, str]] = set()
+
+    def check_inputs(self) -> None:
+        """The columns the project reads from its input files, before any table is set."""
+        t = self.tables
+        first = next((k for k in range(len(t.run.steps)) if t.theirs("persons", k) is not None), None)
+        if first is None:
+            return
+        for name in FIXED:
+            theirs, ours = t.theirs(name, first), t.project.view(name, set())
+            assert theirs is not None
+            for column in t.decl.entities[name].attrs:
+                if column in theirs.columns and ours[column].null_count() < ours.height:
+                    self._compare(t.run.steps[first], name, column, theirs.select(theirs.columns[0], column), ours)
+
+    def check(self, at: int) -> None:
+        """The derived columns whose namesakes the step at this place made; the tables are set to it."""
+        self.hold()
+        t = self.tables
+        new = {}
+        for name, e in t.decl.entities.items():
+            theirs = t.theirs(name, at)
+            if theirs is None:
+                continue
+            before = t.theirs(name, at - 1)
+            for column in e.derived:
+                if column in theirs.columns and (name, column) not in self.at_fault:
+                    rows = _made(theirs, before, column)
+                    if rows.height:
+                        new[name, column] = rows
+        while new:  # a column that reads one at fault is compared again, given ActivitySim's values of that one
+            differ = {}
+            for (name, column), rows in new.items():
+                ours = t.project.world.snapshot().columns(name, {column})
+                key = t.decl.entities[name].key
+                both = rows.join(ours.select(key, pl.col(column).alias("_ours")), on=key, how="left")
+                differ[name, column] = bool(differing(both["_ours"], both[column]).any())
+            wrong = {column for column, is_so in differ.items() if is_so}
+            first = {column for column in wrong if not (stored(t.decl, {column}) - {column}) & wrong}
+            for name, column in new.keys() - (wrong - first):
+                ours = t.project.world.snapshot().columns(name, {column})
+                self._compare(t.run.steps[at], name, column, new.pop((name, column)), ours)
+            self.at_fault |= first
+            self.hold()
+
+    def hold(self) -> None:
+        """Give the columns found at fault ActivitySim's values, where its tables have them now."""
+        t = self.tables
+        for name in {name for name, _ in self.at_fault}:
+            theirs = t.theirs(name)
+            columns = [c for table, c in self.at_fault if theirs is not None and table == name and c in theirs.columns]
+            if theirs is not None and columns:
+                t.project.world.hold(name, theirs.select(t.decl.entities[name].key, *columns))
+
+    def _compare(self, step: str, name: str, column: str, theirs: pl.DataFrame, ours: pl.DataFrame) -> None:
+        """Compare theirs (key, column) with a column of ours."""
+        key = self.tables.decl.entities[name].key
+        both = theirs.select(key, pl.col(column).alias("activitysim")).join(
+            ours.select(key, pl.col(column).alias("choicegraph")), on=key, how="left", maintain_order="left"
+        )
+        self.add(step, name, column, both)
+
+    def add(self, step: str, name: str, column: str, both: pl.DataFrame) -> None:
+        """A column compared, from (key, activitysim, choicegraph): the rows that differ are kept."""
+        wrong = differing(both["choicegraph"], both["activitysim"])
+        self.compared.add((name, column))
+        if wrong.any():
+            self.found.append(ColumnFound(step, name, column, both.height, both.filter(pl.Series(wrong))))
+
+
+def _made(theirs: pl.DataFrame, before: pl.DataFrame | None, column: str) -> pl.DataFrame:
+    """(key, column) of the rows whose value the step made."""
+    rows = theirs.select(theirs.columns[0], column)
+    if before is None or column not in before.columns:
+        return rows
+    if before.height == theirs.height and before[column].equals(theirs[column]):
+        return rows.clear()
+    return rows.join(before.select(before.columns[0], column), on=rows.columns, how="anti", nulls_equal=True)
+
+
+def differing(ours: pl.Series, theirs: pl.Series) -> np.ndarray:
+    """Where two columns do not hold the same. Numbers are the same to single precision; an empty value is
+    ActivitySim's -1, False or empty text."""
+    if _counts(ours) and _counts(theirs):
+        a, b = _numbers(ours), _numbers(theirs)
+        none = [-1.0, 0.0] if pl.Boolean in (ours.dtype, theirs.dtype) else [-1.0]
+        blank_a, blank_b = np.isnan(a), np.isnan(b)
+        with np.errstate(invalid="ignore"):
+            close = np.abs(a - b) <= CLOSE * np.maximum(1.0, np.maximum(np.abs(a), np.abs(b)))
+        same = close | (a == b) | (blank_a & blank_b) | (blank_a & np.isin(b, none)) | (blank_b & np.isin(a, none))
+        return ~same
+    return (_text(ours) != _text(theirs)).to_numpy()
+
+
+def _counts(values: pl.Series) -> bool:
+    return values.dtype.is_numeric() or values.dtype in (pl.Boolean, pl.Null)
+
+
+def _numbers(values: pl.Series) -> np.ndarray:
+    return values.cast(pl.Float64).fill_null(np.nan).to_numpy()
+
+
+def _text(values: pl.Series) -> pl.Series:
+    if values.dtype.is_float():
+        values = values.fill_nan(None)
+        values = values.cast(pl.Int64) if (values.drop_nulls() % 1 == 0).all() else values
+    text = values.cast(pl.String).fill_null("").replace(["nan", "None", "-1"], "")
+    return text.str.to_lowercase() if values.dtype == pl.Boolean else text
