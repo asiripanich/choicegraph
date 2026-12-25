@@ -20,7 +20,8 @@ choicegraph's version. local.yaml is not copied either; the options it set are i
 
 Paths inside a run folder are relative to it (a skim version, the project), so a run folder can be
 moved or zipped. The project is recorded relative to the run folder when the run is under it
-(`../..`), else as an absolute path.
+(`../..`), else as an absolute path. A scenario is recorded by its name, and a scenario file that is not one of scenarios/
+by its path too (`scenario_file`, from the project's folder when it is inside it).
 """
 
 from __future__ import annotations
@@ -51,7 +52,10 @@ from ..world.inputs import SAMPLE_OPTION
 
 DEFAULT_NAME = "base"
 RUNS = "runs"
-MARKERS = ("run.json", "seeds.json")  # what makes a folder a saved run: one run, or a run per seed (core.saved.seeds)
+CONFIG = "config"  # a run's copy of what it was made from
+STUDY = "study.json"
+# what makes a folder a saved run: one run, a run per seed (core.saved.seeds), or the runs of a study (core.saved.study_runs)
+MARKERS = ("run.json", "seeds.json", STUDY)
 _NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 _HOST = socket.gethostname()  # a container has a name of its own; read once, as a laptop's changes with its network
 
@@ -77,6 +81,18 @@ def default_name(decl) -> str:
     return flow or DEFAULT_NAME
 
 
+def saved_as(decl, name: str | None) -> str:
+    """The name a run is saved under: --name, else its default. A scenario called as the project's own run (base.yaml) would
+    replace that run, so it needs a --name."""
+    default = default_name(decl)
+    if name is None and getattr(decl, "scenario", None) and default == default_name(replace(decl, scenario=None)):
+        raise SpecError(
+            f"{decl.scenario.label} would be saved to runs/{default}, which is the project's own run: give it a --name, or "
+            "the file another name"
+        )
+    return name or default
+
+
 def run_folder(root: str | Path, name: str | None) -> Path:
     """`runs/NAME` of a project folder: under the project, or where its local.yaml says."""
     from ..settings.local import runs_folder
@@ -95,7 +111,7 @@ def find_project(start: str | Path | None = None) -> Path | None:
 def resolve_run(text: str | Path, project: str | Path | None = None) -> Path:
     """The run folder a command was given: a path that exists wins, else `runs/NAME` of `project`, else of the
     project found from the current folder upwards."""
-    from . import seeds
+    from . import seeds, study_runs
 
     if Path(text).exists():
         return Path(text)
@@ -105,8 +121,10 @@ def resolve_run(text: str | Path, project: str | Path | None = None) -> Path:
             f"{text} is no folder, and there is no project.yaml in this folder or above to look for a run "
             "of that name: give the run's folder, or run from inside the project"
         )
-    name, _, seed = str(text).partition("/")  # runs/NAME/seed_K: one run of several seeds
+    name, _, seed = str(text).partition("/")  # runs/NAME/seed_K: one run of several seeds, or STUDY/base_007
     folder = run_folder(root, name)
+    if seed and study_runs.is_study(folder):
+        return study_runs.run_of(folder, seed)
     if seed and seeds.is_seeds(folder):
         if not seed.startswith(seeds.PREFIX) or not is_run(folder / seed):
             have = ", ".join(f"{name}/{p.name}" for p in seeds.finished(folder).values()) or "none yet"
@@ -125,8 +143,10 @@ def _disk(folder: Path) -> int:
 
 
 def list_runs(root: str | Path) -> list[dict]:
-    """One record per run folder of the project (a folder that holds run.json or seeds.json), by name."""
-    from . import seeds
+    """One record per run folder of the project (a folder that holds one of MARKERS), by name."""
+    from . import seeds, study_runs
+
+    several = {seeds.FILE: seeds.summary, STUDY: study_runs.summary}
 
     out = []
     for folder in sorted(p for p in run_folder(root, None).parent.glob("*") if p.is_dir()):
@@ -134,7 +154,7 @@ def list_runs(root: str | Path) -> list[dict]:
         if marker is None:
             continue
         try:
-            meta = seeds.summary(folder) if marker == seeds.FILE else json.loads((folder / marker).read_text())
+            meta = several[marker](folder) if marker in several else json.loads((folder / marker).read_text())
         except (OSError, ValueError, KeyError):
             meta = {"status": "unreadable"}
         meta["status"] = status(meta)
@@ -209,6 +229,32 @@ def absolute(path: str | Path, folder: str | Path) -> Path:
     return p if p.is_absolute() else (Path(folder).resolve() / p).resolve()
 
 
+def in_project(path: str | Path, root: str | Path) -> str:
+    """How run.json names a file or a folder that the project may hold: from the project's folder when it does, so that a
+    project can be moved with its runs, else its whole path. `root / name` is the path again."""
+    path, root = Path(path).resolve(), Path(root).resolve()
+    return path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
+
+
+def scenario_record(decl) -> dict:
+    """What run.json says of the scenario a run runs (`scenario_of` reads it)."""
+    scenario = decl.scenario
+    by_path = scenario is not None and scenarios.is_path(scenario.given)
+    return {
+        "scenario": None if scenario is None else scenario.name,
+        **({"scenario_file": in_project(scenario.file, decl.root)} if by_path else {}),
+    }
+
+
+def scenario_of(folder: str | Path, meta: dict, root: str | Path) -> str | None:
+    """What gives the scenario of a saved run again to the project at `root` as it is now: its name; or, for a file that
+    was given by its path (run.json's scenario_file), that file, and the copy in the run's config/ once the file is gone."""
+    if "scenario_file" not in meta:
+        return meta.get("scenario")
+    path, copy = Path(root).resolve() / meta["scenario_file"], Path(folder) / CONFIG / scenarios.shown(meta["scenario"])
+    return str(copy if copy.is_file() and not path.is_file() else path)
+
+
 # --------------------------------------------------------------------------- run.json
 def is_run(folder: str | Path) -> bool:
     return (Path(folder) / "run.json").is_file()
@@ -244,8 +290,11 @@ def read(folder: str | Path) -> dict:
     try:
         return json.loads((Path(folder) / "run.json").read_text())
     except OSError:
-        from . import seeds
+        from . import seeds, study_runs
 
+        if study_runs.is_study(folder):
+            name = Path(folder).name
+            raise SpecError(f"{folder} holds the runs of a study: name one of them, such as {name}/base_000") from None
         if seeds.is_seeds(folder):
             one = next(iter(seeds.finished(folder).values()), Path(folder) / f"{seeds.PREFIX}0")
             raise SpecError(
@@ -361,7 +410,7 @@ def claim(folder: Path) -> Callable[[], None]:
     def check() -> None:
         if holds(folder):
             return
-        kept, where = _beside(folder), ""
+        kept, where = beside(folder), ""
         if holds(kept):
             back = f"to go on with it, stop the new run, remove {folder} and rename {kept.name} to {folder.name}"
             where = f"; it is in {kept} until the new run is saved ({back})"
@@ -375,7 +424,6 @@ def claim(folder: Path) -> Callable[[], None]:
 
 
 # --------------------------------------------------------------------------- config/
-CONFIG = "config"
 
 
 def write_config(decl, folder: str | Path) -> Path:
@@ -426,7 +474,7 @@ def write_config(decl, folder: str | Path) -> Path:
         folder_of.mkdir(parents=True, exist_ok=True)
         shutil.copy2(scenario.file, folder_of / scenario.file.name)
         for csv in scenario.coefficients.values():
-            rel = csv.relative_to(scenario.file.parent.resolve())  # scenarios.read keeps them under scenarios/
+            rel = csv.relative_to(scenario.file.parent.resolve())  # scenarios.read keeps them there
             (folder_of / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(csv, folder_of / rel)
     return dest
@@ -513,22 +561,23 @@ class Replaced:
 SCENARIO_BEFORE = "scenario_before"  # in calibration/ of a run set aside: its scenario, while it runs again
 
 
-def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> Replaced | None:
+def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), study: bool = False) -> Replaced | None:
     """Make `folder` ready for a run to be written into it. A folder that does not exist, or is empty,
     is left as it is (None). A folder that holds a run.json (or seeds.json) is a run: it is set aside as
     NAME.before, and what comes back says so (with the date it was made) and settles it when the new run ends. A run
     still being written (its process is alive) is refused, and so is any other folder that holds files. `protect` are
-    folders the new run reads from (a checkpoint it carries on from), which must not be inside the one replaced."""
+    folders the new run reads from (a checkpoint it carries on from), which must not be inside the one replaced. study:
+    the folder is a study's, whose many runs only the study itself replaces."""
     folder = Path(folder)
-    meta = _replaceable(folder, protect)
+    meta = replaceable(folder, protect, study)
     if meta is None:
         return None
-    kept = _beside(folder)
-    before = _replaceable(kept, protect)
+    kept = beside(folder)
+    before = replaceable(kept, protect, study)
     finished = _finished(meta)
-    if before is not None and _finished(before) and not finished:
+    if before is not None and _finished(before) > finished:
         # the last run of this name failed or was stopped: the finished one before it stays the one kept
-        finished = True
+        finished = _finished(before)
         clear(folder)
     else:
         if before is not None:
@@ -538,15 +587,17 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> Replaced |
     state = meta.get("status") or "unfinished"
     if "seeds" in meta:
         state = f"{len(meta['seeds'])} seeds, {state}"
-    note = f"replacing the run in {folder}" + (f" from {when}" if when else "") + f" ({state})"
-    return Replaced(folder, kept, note, finished)
+    note = (
+        f"replacing the {'study' if study else 'run'} in {folder}" + (f" from {when}" if when else "") + f" ({state})"
+    )
+    return Replaced(folder, kept, note, bool(finished))
 
 
 def prepare_each(folders: list[Path]) -> list[Replaced | None]:
     """`prepare` for each of several runs that go together: when one is refused, none is set aside."""
     for folder in folders:
-        if _replaceable(folder, ()) is not None:
-            _replaceable(_beside(folder), ())
+        if replaceable(folder) is not None:
+            replaceable(beside(folder))
     return [prepare(folder) for folder in folders]
 
 
@@ -567,16 +618,19 @@ def clear(folder: Path) -> None:
     shutil.rmtree(folder)
 
 
-def _beside(folder: Path) -> Path:
+def beside(folder: Path) -> Path:
     """Where the run in `folder` is set aside."""
     return folder.with_name(folder.name + BEFORE)
 
 
-def _finished(meta: dict) -> bool:
-    return meta.get("status") in ("finished", "checkpoint")
+def _finished(meta: dict) -> int:
+    """How many runs a folder would lose: 0 or 1 of a run; of a study each that finished, however it ended itself."""
+    if "wanted" in meta:
+        return sum(run["status"] == "finished" for run in meta["runs"].values())
+    return int(meta.get("status") in ("finished", "checkpoint"))
 
 
-def _replaceable(folder: Path, protect: tuple[Path, ...]) -> dict | None:
+def replaceable(folder: Path, protect: tuple[Path, ...] = (), study: bool = False) -> dict | None:
     """The run.json (or seeds.json) of a folder that a new run may replace; None when there is nothing in the way."""
     if not folder.exists():
         return None
@@ -590,6 +644,11 @@ def _replaceable(folder: Path, protect: tuple[Path, ...]) -> dict | None:
             f"{folder} already holds files that are not a saved run (no run.json), so it is not cleared: "
             "give another --name or --out, or remove it"
         )
+    if (marker == STUDY) is not study:
+        what = f"a run, not the study {folder.name}: remove it, or give the study's file another name"
+        if marker == STUDY:
+            what = f"the runs of the study {folder.name}: give this run another --name"
+        raise SpecError(f"{folder} holds {what}")
     try:
         meta = json.loads((folder / marker).read_text())
     except (OSError, ValueError):

@@ -25,6 +25,7 @@ The left column is what you write today. The right column is where the same thin
 | `shadow_pricing.yaml` | a `shadow_pricing:` block in the location model's spec | [Shadow pricing](models/shadow-pricing.md) |
 | several `-c` configs folders laid over each other | `extends:` one parent project; your project holds only the files you change | [Extending another project](concepts/packages.md#extending-another-project) |
 | a copy of the configs for each scenario | `scenarios/NAME.yaml` with only the changes, run with `--scenario NAME` | [Scenarios](scenarios.md) |
+| many runs by hand to see how sure a result is | `studies/NAME.yaml` with the ranges of the uncertain numbers, run with `choicegraph study NAME` | [Studies](studies.md) |
 | Python in `extensions/` with `@workflow.step` | a Python step in a package, which says what it reads and writes | [Write your own step](models/write-your-own-step.md) |
 
 ### Running

@@ -8,13 +8,13 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,lint,config,list,compare,calibrate,new,copy,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+                   {graph,lint,config,list,compare,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,lint,config,list,compare,calibrate,new,copy,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+  {graph,lint,config,list,compare,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     lint                check declarations, models, links and measures without loading data
     config              print what project.yaml resolves to, each value with the file it came from
@@ -35,6 +35,8 @@ positional arguments:
     compile             build the kernels the project's models need, so that runs start warm; no
                         data is loaded
     run                 run the project in its run order
+    study               run the project many times with uncertain numbers drawn, and say how far
+                        its results can move and why
     explain             why choosers chose what they chose, from a saved run
     coefficients        print a spec's coefficients: by key and alternative for p.name[..., alt]
     spec                show how a model spec reads: spec show SPEC prints its terms and
@@ -74,7 +76,7 @@ options:
 ### choicegraph lint
 
 ```text
-usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME]
+usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME|FILE]
                         [--calibration NAME] [--option OPTION] [--sample N|PERCENT|IDS]
                         [--inputs-dir FOLDER] [--skims-dir FOLDER] [--blocks] [-v]
                         [project]
@@ -87,8 +89,8 @@ options:
   --packages PACKAGES
   --flow FLOW           the flow of run: to check, by name (default: the first one in
                         project.yaml)
-  --scenario NAME       check the project with scenarios/NAME.yaml applied, and the coefficient
-                        rows it changes
+  --scenario NAME|FILE  check the project with scenarios/NAME.yaml, or the scenario file FILE
+                        (.yaml), applied, and the coefficient rows it changes
   --calibration NAME    also check calibrations/NAME/calibration.yaml and say what it would do:
                         its shifts, where a pass starts and stops, and the models each target is
                         worked out from. Writes calibrations/NAME/parameters.csv, every cell that
@@ -113,7 +115,7 @@ options:
 
 ```text
 usage: choicegraph config [-h] [--option OPTION] [--sample N|PERCENT|IDS] [--inputs-dir FOLDER]
-                          [--skims-dir FOLDER] [--scenario NAME]
+                          [--skims-dir FOLDER] [--scenario NAME|FILE]
                           [project]
 
 positional arguments:
@@ -130,7 +132,8 @@ options:
                         inputs_dir: in local.yaml keeps another)
   --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
                         local.yaml keeps another)
-  --scenario NAME       show the project with scenarios/NAME.yaml applied, as its run would see it
+  --scenario NAME|FILE  show the project with scenarios/NAME.yaml, or the scenario file FILE
+                        (.yaml), applied, as its run would see it
 ```
 
 ### choicegraph list
@@ -156,7 +159,8 @@ positional arguments:
 
 options:
   -h, --help  show this help message and exit
-  --base RUN  the run to compare it with (default: the run of its flow without a scenario, base)
+  --base RUN  the run to compare it with (default: the one that run --base gave, else the run of
+              its flow without a scenario, base)
   --anyway    compare runs of different households or seeds too; much of the change is then the
               sample or the random draws
 ```
@@ -271,19 +275,19 @@ options:
 ### choicegraph status
 
 ```text
-usage: choicegraph status [-h] [--flow FLOW] [--scenario NAME] [--json] [run] [project]
+usage: choicegraph status [-h] [--flow FLOW] [--scenario NAME|FILE] [--json] [run] [project]
 
 positional arguments:
-  run              a saved run: its folder or its name (default base)
-  project          the project folder (default: the one the run was made from)
+  run                   a saved run: its folder or its name (default base)
+  project               the project folder (default: the one the run was made from)
 
 options:
-  -h, --help       show this help message and exit
-  --flow FLOW      the flow of run: to compare the run with, by name (default: the flow the run
-                   ran)
-  --scenario NAME  the scenario to compare the run with (default: the scenario the run ran, if
-                   any)
-  --json           print the stale steps as JSON
+  -h, --help            show this help message and exit
+  --flow FLOW           the flow of run: to compare the run with, by name (default: the flow the
+                        run ran)
+  --scenario NAME|FILE  the scenario to compare the run with (default: the scenario the run ran,
+                        if any)
+  --json                print the stale steps as JSON
 ```
 
 ### choicegraph compile
@@ -325,13 +329,14 @@ options:
 ### choicegraph run
 
 ```text
-usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME] [--seed K]
-                       [--seeds N] [--cold] [--mode {micro,fractional}] [--sample N|PERCENT|IDS]
-                       [--inputs-dir FOLDER] [--skims-dir FOLDER] [--option OPTION] [--name NAME]
-                       [--out OUT] [--no-save] [--until STEP] [--checkpoint STEPS]
-                       [--checkpoint-keep {all,latest}] [--resume-after STEP] [--from FOLDER]
-                       [--workers N] [--blocks B] [--memory GB|PERCENT] [--at-once N] [--cores N]
-                       [--heartbeat SECONDS] [-q] [--verbose] [--no-compile]
+usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME|FILE] [--seed K]
+                       [--seeds N] [--cold] [--base RUN] [--mode {micro,fractional}]
+                       [--sample N|PERCENT|IDS] [--inputs-dir FOLDER] [--skims-dir FOLDER]
+                       [--option OPTION] [--name NAME] [--out OUT] [--no-save] [--until STEP]
+                       [--checkpoint STEPS] [--checkpoint-keep {all,latest}] [--resume-after STEP]
+                       [--from FOLDER] [--workers N] [--blocks B] [--memory GB|PERCENT]
+                       [--at-once N] [--cores N] [--heartbeat SECONDS] [-q] [--verbose]
+                       [--no-compile]
                        [project]
 
 positional arguments:
@@ -344,9 +349,11 @@ options:
   --flow FLOW           the flow of run: to run, by name (default: the first one in project.yaml;
                         the run is then named after the flow unless --name is given, when it is
                         not the default flow)
-  --scenario NAME       run the project with scenarios/NAME.yaml applied: the constants,
-                        coefficient rows, inputs, skims and options it changes. The run is saved
-                        to runs/NAME unless --name is given, and keeps the base's seed
+  --scenario NAME|FILE  run the project with scenarios/NAME.yaml applied, or with the scenario
+                        file FILE, a path that ends in .yaml: the constants, coefficient rows,
+                        inputs, skims and options it changes. The run is saved to runs/NAME (the
+                        file's name without .yaml) unless --name is given, and keeps the base's
+                        seed
   --seed K              the seed of the random draws, instead of project.yaml's seed:
   --seeds N             run the project, or each scenario of --scenario, N times, with the seed
                         and the ones after it, each saved to runs/NAME/seed_K. Run the base and a
@@ -354,6 +361,9 @@ options:
   --cold                start a scenario's loop from the project's skims and its shadow prices
                         afresh, as the base run did, instead of from the base run's final road
                         times and prices
+  --base RUN            the base run whose final road times and shadow prices a scenario starts
+                        from: a run's name or its folder (default: the run of its flow without a
+                        scenario, base). compare then puts the run beside that one
   --mode {micro,fractional}
                         default micro
   --sample N|PERCENT|IDS
@@ -414,6 +424,52 @@ options:
   --no-compile          do not compile the kernels the cache lacks before the run starts (they
                         compile when a step first needs them; for tests and quick small runs).
                         `choicegraph compile` does it without a run
+```
+
+### choicegraph study
+
+```text
+usage: choicegraph study [-h] [--runs N] [--plan] [--again] [--flow FLOW] [--sample N|PERCENT|IDS]
+                         [--inputs-dir FOLDER] [--skims-dir FOLDER] [--option OPTION]
+                         [--at-once N] [--memory GB|PERCENT] [--cores N]
+                         [NAME] [project]
+
+Run studies/NAME.yaml: the project as it is, then again with each draw of the numbers the file
+says are uncertain, and the same for its scenarios. Prints the range of the main results and the
+input that moves each most; every result is in runs/NAME/ (report.html, ranges/, effects.csv).
+Stopped, or given more --runs, the same command carries on from the runs that are there.
+
+positional arguments:
+  NAME                  the study: studies/NAME.yaml (left out: list them)
+  project               the project folder (default: the project this folder is in)
+
+options:
+  -h, --help            show this help message and exit
+  --runs N              how many draws to make, instead of the file's runs:
+  --plan                check the study and say what varies, by how much and how many runs that
+                        takes; run nothing
+  --again               make every run again, also those that are there: needed once the project
+                        or the ranges have changed. Leave it out to carry on a study that stopped
+  --flow FLOW           the flow of run: to run, by name (default: the first one in project.yaml)
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs-dir FOLDER   the folder of the input files (default: inputs/ in the project;
+                        inputs_dir: in local.yaml keeps another)
+  --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
+                        local.yaml keeps another)
+  --option OPTION       one of the project's own options, name=value (repeatable)
+  --at-once N           how many runs go at the same time. Default: as many as the memory
+                        (--memory) and the cores allow
+  --memory GB|PERCENT   the memory all the runs may use together, as for choicegraph run. Default:
+                        local.yaml's memory:, else the memory available
+  --cores N             the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
+                        Polars) and every process (--workers, blocks at once, the shared phase,
+                        kernel compiling) is held to N; --cores 1 is one process on one thread, on
+                        macOS too. --workers above N is cut to N, and each of W workers gets N//W
+                        threads. The command starts itself again once with the pools sized, a
+                        second or two. Default: cores: in local.yaml, else every core
 ```
 
 ### choicegraph explain

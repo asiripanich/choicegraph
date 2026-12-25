@@ -11,7 +11,7 @@ import choicegraph.kernels.gather
 from choicegraph import SkimStore
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.tables.matrices import sum_trips
-from choicegraph.core.world.catalog import build_catalog, parse_catalog
+from choicegraph.core.world.catalog import build_catalog, parse_catalog, take_scaling
 from choicegraph.data import PARALLEL_GATHER_MIN, DataContext, PeriodGroups
 from choicegraph.engine import compile_model
 from choicegraph.errors import DataError
@@ -231,6 +231,18 @@ def test_the_catalog_lays_versions_over_the_large_zones(folders, tmp_path):
     for name, p in (("TIME", "PM"), ("DISTWALK", "AM"), ("BIKE", "AM")):
         assert np.array_equal(get(after, name, p), get(before, name, p))
     after.warm({"TIME", "BIKE"}, ["AM"])  # pair skims have nothing to prefetch
+
+
+def test_times_scales_a_skim_at_both_levels(folders, two, tmp_path):
+    """DISTWALK is between large zones and between pairs of small ones, TIME only the first and BIKE only the second."""
+    skims, scaling = take_scaling({"store": "large", "small_zones": "small", "times": {"DISTWALK|TIME|BIKE": 1.5}}, "p")
+    cat = build_catalog(parse_catalog(skims, "p"), tmp_path, {"skims_dir": str(folders[0].parent)}, scaling)
+    dear = cat.current()
+    for name, number in (("DISTWALK", 1.5), ("TIME", 1.5), ("BIKE", 1.5), ("DIST", 1), ("MINUTES", 1)):
+        pairs = (np.arange(12)[:, None], np.arange(12)[None, :], "AM")
+        assert np.allclose(dear.gather(name, *pairs), number * two.gather(name, *pairs), rtol=1e-6), name
+        assert np.allclose(dear.block(name, "AM", [2, 5]), number * two.block(name, "AM", [2, 5]), rtol=1e-6), name
+    assert cat.record()["digest"].endswith('+%s times {"DISTWALK|TIME|BIKE": 1.5}' % store_digest(folders[1]))
 
 
 def test_trips_between_small_zones_are_summed_between_the_large_ones(two):

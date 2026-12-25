@@ -18,7 +18,7 @@ from ..packages.step_changes import Place
 from ..steps.package_files import load_package
 from ..tables import constants as constants_file
 from ..tables.constants import Constants
-from ..world.catalog import Entry, parse_catalog
+from ..world.catalog import Entry, Scaling, parse_catalog, take_scaling
 from ..world.inputs import SAMPLE_OPTION, InputDecl, parse_inputs
 from . import coefficient_rows, extends, local, options as project_options, scenarios
 from .extends import Layer
@@ -46,6 +46,7 @@ class ProjectDecl:
     )  # options:, and sample, inputs_dir and skims_dir (core.settings.options)
     run: list[RunEntry] | None = None  # the chosen flow: packages, stages and loops, in order
     skims: Entry | None = None  # the run's skim store, as parse_catalog reads skims:
+    scaling: Scaling | None = None  # times: of skims:, the skims read times a number
     method: str = "eet"  # how micro choices are drawn: eet (explicit error terms) or monte_carlo
     save: Save = field(default_factory=Save)  # save: what a run keeps on disk beside its results (core.settings.save)
     skip_failed_households: SkipLimit = NO_SKIP  # households a run may skip when a chooser has no alternative
@@ -68,7 +69,7 @@ class ProjectDecl:
         None  # seconds between the lines a run in blocks says how far it is (core.reporting.progress)
     )
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents: c.name
-    scenario: Scenario | None = None  # --scenario: scenarios/<name>.yaml, already applied to the fields above
+    scenario: Scenario | None = None  # --scenario, already applied to the fields above
     # steps: of project.yaml, {package: {step label: change}} (None takes the step out), applied to the packages
     # (core.packages.step_changes)
     step_changes: dict[str, dict[str, dict | None]] = field(default_factory=dict)
@@ -107,13 +108,14 @@ class ProjectDecl:
         root: str | Path,
         config: str | Path | None = None,
         flow: str | None = None,
-        scenario: str | None = None,
+        scenario: str | Path | None = None,
         seed: int | None = None,
     ) -> "ProjectDecl":
         """The project at `root`. config: read project.yaml, packages/ and the adapter from this folder
         instead (a saved run's config/); relative paths and the inputs still resolve from root.
         flow: which of project.yaml's flows of run: to take (None: the first one written).
-        scenario: the name of a file of scenarios/ to apply over project.yaml and local.yaml (core.settings.scenarios).
+        scenario: the name of a file of scenarios/, or the path of a scenario file (.yaml), to apply over project.yaml
+        and local.yaml (core.settings.scenarios).
         seed: the seed of the random draws, over project.yaml's (run --seed)."""
         root = Path(root)
         config = Path(config) if config is not None else root
@@ -150,7 +152,8 @@ class ProjectDecl:
             here = local.read(config, declared)  # this machine's options win over project.yaml's
             options.update(here.options)
             sources.update(dict.fromkeys(here.options, "local.yaml"))
-            inputs, skims, constants = raw.get("inputs"), raw.get("skims"), constants_file.load(resolved.chain)
+            inputs, constants = raw.get("inputs"), constants_file.load(resolved.chain)
+            skims, scaling = take_scaling(raw.get("skims"), resolved.origins.get("skims", "project.yaml"))
             chosen = scenarios.read(resolved.chain, scenario) if scenario else None
             if chosen is not None:  # over project.yaml and local.yaml; --option still wins
                 parse_inputs(chosen.inputs, chosen.label)  # an error names the scenario's file
@@ -158,7 +161,14 @@ class ProjectDecl:
                 sources.update(dict.fromkeys(chosen.options, chosen.label))
                 inputs = {**(inputs or {}), **chosen.inputs} if chosen.inputs else inputs
                 skims = chosen.skims if chosen.skims is not None else skims
+                if chosen.skims is not None or chosen.scaling is not None:  # its own store is read as it is
+                    scaling = chosen.scaling
                 constants = scenarios.apply_constants(constants, chosen)
+            entry = parse_catalog(skims, chosen.label if chosen and chosen.skims is not None else "project.yaml")
+            if scaling is not None and entry is None:
+                raise SpecError(
+                    f"{scaling.where}: skims: times: goes with a store, and skims: of project.yaml names none"
+                )
             decl = cls(
                 raw.get("name", root.resolve().name),
                 root,
@@ -167,7 +177,8 @@ class ProjectDecl:
                 raw.get("data"),
                 options,
                 run,
-                parse_catalog(skims, chosen.label if chosen and chosen.skims is not None else "project.yaml"),
+                entry,
+                scaling,
                 _parse_method(raw.get("method"), "project.yaml"),
                 parse_save(raw.get(SAVE), "project.yaml"),
                 parse_skip_limit(raw.get(SKIP_OPTION), "project.yaml"),

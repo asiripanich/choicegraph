@@ -248,7 +248,7 @@ run writes only what its `run:` lists. `save:` in `project.yaml` says what a run
 save:
   reasons: 1%            # whose reasons to keep, for `choicegraph explain`; default: none
   checkpoints: all       # save the run after each step, to carry on from; default: none
-  state: false           # leave out the tables and the choices of every step; default: true
+  state: false           # keep the results only, not what `state/` holds to read back; default: true
 ```
 
 | key | takes | more |
@@ -266,11 +266,19 @@ writes none, and one that replaces the file writes its own.
 
 A run's folder has two parts. `outputs/` is what you open in other tools and is always kept, a folder for each package that writes some (`outputs/activitysim/`: the tables above, trip matrices and summaries; `outputs/aequilibrae/`: the road assignment), with the record of each loop and the skipped households at its top. `state/` is what choicegraph reads back: the world and the choice log (`state/world`, `state/log`), the loop's last skim versions, shadow prices and checkpoints. Delete `state/` and every output stays.
 
-By default a run also keeps the world and the choice log, which `choicegraph explain`
-reads and which take most of the disk. `state: false` leaves them out, and that run
-can't be explained or loaded again (a checkpoint that `--until` saves has them all the same). To decide for one run, use
-`--option save.state=false`. A study can then keep its base run whole and only the
-tables of its scenarios. Everything in `outputs/` is always kept.
+`state/` takes most of the disk: with a road assignment loop, each skim version a run keeps can be hundreds of MB. With
+`state: false`, or `--option save.state=false` for one run, a run keeps its results only: once it has finished, everything
+in `state/` goes but the shadow prices, which a later run can start from. `outputs/`, `config/`, `run.json`, `steps.csv`
+and `run.log` are those of any run, so `choicegraph list`, `status` and `compare` read it as before. What it can't do:
+
+- It can't be loaded, explained or carried on from. The message says so.
+- A scenario's loop can't [start from its road times](scenarios.md#memory-and-time). Keep the base run whole, and only
+  the results of its scenarios.
+- `compare` can't leave out the households that either run skipped, as it works the summaries out again for that.
+
+While it goes, the run still needs its skim versions and, in blocks, each block's own files, so they are on disk until it
+ends. `keep_versions: 1` on the [loop](loops.md) keeps one skim version instead of two. A checkpoint that
+`--until` saves is there to go on from, so it always has its state.
 
 ## Packages
 

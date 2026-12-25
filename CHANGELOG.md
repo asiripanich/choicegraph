@@ -5,9 +5,30 @@ can change between releases, and no compatibility shims are kept.
 
 ## 0.2.0 (unreleased)
 
-Calibration, `explain` in plain sentences, and a review of the whole code: bugs put right, faster start and lookups,
-and modules in folders. Models choose as they did in 0.1.0, except where a fix below says otherwise. The first run
-after the update compiles the kernels once more.
+Calibration, uncertainty studies, `explain` in plain sentences, and a review of the whole code: bugs put right, faster
+start and lookups, and modules in folders. Models choose as they did in 0.1.0, except where a fix below says otherwise.
+The first run after the update compiles the kernels once more.
+
+### Studies and scenarios
+
+- `choicegraph study NAME` runs `studies/NAME.yaml`: which constants, skims, coefficients and options are uncertain, and by how much. It
+  runs the project as it is and once with every draw, for its scenarios too, as many at once as fit in memory, and says how far each result can
+  move and which input moves it most: printed, as a page (`report.html`) and as CSVs. The same command carries on after a stop, and
+  a higher `--runs` adds runs.
+- A scenario can read some of the project's skims times a number, `skims: {times: {"*_FAR": 1.2}}`, without another skim file: the store
+  stays shared, and skims kept as codes cost no memory. `choicegraph schema` writes a schema for scenario files too, and `lint` checks them with it.
+- `save: {state: false}` (or `--option save.state=false`) keeps a run's results only: a finished run has nothing in `state/` but the shadow
+  prices. It used to leave the skim versions of its loops, hundreds of MB with a road assignment, and other files that only a loaded run
+  reads. What such a run can't do says so, and why.
+- `--scenario` takes the path of a scenario file too, one that ends in `.yaml` and need not be in the project's `scenarios/`. So do
+  `choicegraph.run`, `open`, `lint`, `config` and `status`. `run.json` keeps the path under `scenario_file`.
+- `choicegraph run --scenario S --base RUN` (and `base=` in `choicegraph.run`) starts the scenario from the final road times and shadow
+  prices of that run, a name or a folder, instead of `runs/base`. `run.json` keeps it under `base_run`, and `compare` uses it.
+- A scenario's loop that starts from the base run's road times links to the base's files instead of copying them.
+- `choicegraph compare` matches a Python summary whose text repeats (a mode for each zone) on its whole numbers too; it paired
+  every row with every other of the same text.
+- `choicegraph compare` no longer lists a coefficients file as edited when the scenario changes that file and a later model reads its
+  logsum. A scenario file called `base.yaml` needs `--name`, as `runs/base` is the project's own run.
 
 ### Explain
 
