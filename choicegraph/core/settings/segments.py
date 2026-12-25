@@ -9,7 +9,7 @@
       tours: tour_type == 'work'
 
 A segment has a filter for each table it narrows, written like the `where:` of a summary, which may follow links
-(home_zone_id.county_id). It narrows that table and what belongs to its rows, never what they belong to (core.dashboard.levels).
+(home_zone_id.county_id). It narrows that table and what belongs to its rows, never what they belong to (core.panels.levels).
 `choicegraph compare NAME --segment low_income_east_bay` and the Compare screen of `choicegraph ui` show runs under it.
 
 A project that `extends:` another has its segments too; of two with one name the nearest project's counts, whole.

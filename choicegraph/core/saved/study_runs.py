@@ -15,7 +15,7 @@
 
 A run is named by its scenario, `base` for the project without one, and its draw, 0 where nothing is drawn. Once its
 numbers are read (`numbers.parquet`), what takes room in its folder goes (`thin`), unless the study says keep: runs.
-Its tables for everyone and for each segment stay (`outputs/panels.parquet`, core.dashboard.kept).
+Its tables for everyone and for each segment stay (`outputs/panels.parquet`, core.panels.kept).
 base_000 stays whole: the others start from its road times and shadow prices, and `choicegraph status` tells from it
 whether the project changed since.
 """

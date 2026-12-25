@@ -9,7 +9,7 @@ import pytest
 from choicegraph.cli import main
 from choicegraph.core import compare_many, compare_table
 from choicegraph.core.dashboard.board import Board
-from choicegraph.core.dashboard.index import Table
+from choicegraph.core.panels.index import Table
 from choicegraph.errors import SpecError
 from dashboard_city import Side, edit_meta, make, seeds_of, set_modes, shares, study_of, tables_of, tours
 

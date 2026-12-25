@@ -11,10 +11,10 @@ import choicegraph
 from blockdata import city_project, plan_of, whole_run
 from choicegraph import DataError, SpecError
 from choicegraph.cli import main as cli
-from choicegraph.core.dashboard import kept
 from choicegraph.core.launch import RunRequest
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages.phases import BLOCKS
+from choicegraph.core.panels import kept
 from choicegraph.core.parallel import blocks
 from choicegraph.core.saved import runs
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -234,7 +234,7 @@ def test_a_run_in_blocks_that_keeps_its_results_only_has_no_state_either(tmp_pat
 
 def results_only(proj, *flags) -> tuple[dict, dict]:
     """What is in outputs/ of a run that keeps its state, and of one that keeps its results only, but for the dashboard's
-    tables that the second leaves (core.dashboard.kept)."""
+    tables that the second leaves (core.panels.kept)."""
     args = ["run", str(proj), "--option", "households=100", "-q", "--no-compile", *flags]
     whole, lean = proj / "runs" / "whole", proj / "runs" / "lean"
     assert cli([*args, "--out", str(whole)]) == cli([*args, "--out", str(lean), "--option", "save.state=false"]) == 0

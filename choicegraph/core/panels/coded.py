@@ -10,7 +10,7 @@ with its bin for a histogram, and 0 for a row that the panel's where: or value: 
 smallest type that holds them, so most panels take a byte a row. A value with few different numbers (the people on a trip) is part
 of the group too; one with many (a distance) is an array of its own.
 
-`share` makes of what was counted (core.dashboard.counting) the table that `core.tables.summaries.partial` makes of the rows
+`share` makes of what was counted (core.panels.counting) the table that `core.tables.summaries.partial` makes of the rows
 themselves, so that `merged` works out shares, means and histograms of both.
 """
 
@@ -35,7 +35,7 @@ DIRECT = 1 << 24  # groups that could be there: up to this many are looked up by
 
 @dataclass(frozen=True)
 class Coded:
-    """The rows of a table as one panel counts them. codes and values are names of arrays (core.dashboard.arrays)."""
+    """The rows of a table as one panel counts them. codes and values are names of arrays (core.panels.arrays)."""
 
     groups: pl.DataFrame  # the group of code k is row k - 1: its key columns, and __bin and __max, or __v
     codes: str | None  # None: every row is in the one group

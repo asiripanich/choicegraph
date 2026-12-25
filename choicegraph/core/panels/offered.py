@@ -37,7 +37,7 @@ def of_table(
         group    inputs: from the input files, or worked out from them; models: what a step of the run made, so that it may
                  differ between runs; areas: a column of the zone that a link leads to (home_zone_id.county_id)
         says, unit           of entities.yaml
-        codes    what its values stand for (core.dashboard.meaning), as [{value, label}]
+        codes    what its values stand for (core.panels.meaning), as [{value, label}]
         formula  how a column of entities.yaml's derived: is worked out; none for the others
         step, steps          the first step that makes it, and all of them
         zone     what the zone is to the row, for a column of an area: home, workplace, origin

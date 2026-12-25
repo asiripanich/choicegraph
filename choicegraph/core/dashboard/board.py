@@ -37,6 +37,10 @@ import polars as pl
 
 from ...errors import DataError, SpecError
 from ..packages.decl import Declarations
+from ..panels import kept
+from ..panels.index import Index, Table
+from ..panels.levels import Level, above, levels
+from ..panels.panels import Panel, Panels, panels
 from ..saved import runs as saved_runs, seeds, study_runs
 from ..saved.beside import other_people, told_differently
 from ..saved.results import Results
@@ -44,9 +48,8 @@ from ..settings import extends, segments
 from ..settings.local import runs_folder
 from ..settings.project_decl import ProjectDecl
 from ..world.layout import Layout
-from .index import Index, Table
-from .levels import Level, above, levels
-from .panels import Panel, Panels, panels
+from . import studies
+from .opened import opened
 from .rows import FEW, Column, Shown, alike, keys_for, made, one_row, usable
 
 OPEN = 24  # runs that stay open for the next question
@@ -355,7 +358,7 @@ class Board:
     # ---------------------------------------------------------------- what the runs say
     def _index(self, run: Results) -> Index:
         """The run, open. A run that was made again since is another run."""
-        return _keep(self._open, _key(run), OPEN, lambda: Index.open(run.folder))
+        return _keep(self._open, _key(run), OPEN, lambda: opened(run.folder))
 
     def _see(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
         """The run's tables under the filters."""
@@ -386,8 +389,6 @@ class Board:
 
     def _look_kept(self, run: Results, asked: Mapping[str, str], without: frozenset[int]) -> _Seen:
         """What a run that keeps no tables worked out as it ended."""
-        from . import kept  # the panels of a run that can't be read again
-
         extra = without - run.skipped()
         if extra:
             raise SpecError(f"{_cannot_leave_out(run, len(extra))} that other runs skipped")
@@ -407,8 +408,6 @@ class Board:
 
     def _sides(self, study: Run, asked: Mapping[str, str]) -> list:
         """The study's columns: the project as it is, then each scenario it ran."""
-        from . import studies  # what the runs of a study say together
-
         with self._lock:
             return studies.sides(study.folder, dict(asked))
 

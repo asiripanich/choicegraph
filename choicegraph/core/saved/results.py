@@ -2,7 +2,7 @@
 in its matrices, and what it cost.
 
 `choicegraph compare` puts two runs' results side by side (core.compare), and a study draws the range of each result
-over many runs (core.study_results). Neither loads a model.
+over many runs (core.saved.study_ranges). Neither loads a model.
 """
 
 from __future__ import annotations

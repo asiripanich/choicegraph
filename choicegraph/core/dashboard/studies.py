@@ -4,12 +4,12 @@ the range of every table over the drawn runs and the input that moves each row m
     sides(folder, {})                                   for everyone
     sides(folder, {"households": "income < 50000"})     for a segment that its runs worked out as they ended
 
-A drawn run keeps no rows (keep: results), so its tables are those it left (core.dashboard.kept). Which segment a run has
+A drawn run keeps no rows (keep: results), so its tables are those it left (core.panels.kept). Which segment a run has
 is asked by its filters and never by its name: a table is of these filters, or it is not there. A study that says keep:
 runs answers any filter, from the rows of its runs. A study made before runs left their tables has the project's
 summaries for everyone, and no tables of models.
 
-The ranges, and what moves a row, are those of `ranges/` in the study's folder (core.study_results). They are worked out
+The ranges, and what moves a row, are those of `ranges/` in the study's folder (core.saved.study_ranges). They are worked out
 the first time they are asked for and kept in `panels/`, until a run of the study is made or made again.
 """
 
@@ -27,16 +27,17 @@ import numpy as np
 import polars as pl
 
 from ...errors import SpecError
+from ..panels import kept
+from ..panels.index import Table
+from ..panels.panels import Panel, panels
 from ..saved import runs as saved_runs, study_runs
 from ..saved.results import key_columns, value_shown
+from ..saved.study_ranges import ROW, SUMS, TOTALS, Found, Grid, changes, ranges
 from ..settings import segments
 from ..settings.project_decl import ProjectDecl
 from ..settings.studies import BASE
-from ..study_results import ROW, SUMS, TOTALS, Found, Grid, changes, ranges
 from ..world.layout import Layout
-from . import kept
-from .index import Index, Table
-from .panels import Panel, panels
+from .opened import opened
 
 FOLDER = "panels"  # in a study's folder: the sides worked out so far, a file for each set of filters
 GROUPS = "groups"  # tour_mode_choice/groups: the shares of a model's nests
@@ -182,7 +183,7 @@ def _tables(
     for i, name in enumerate(names):
         run = study_runs.run_folder(folder, name)
         if Layout(run).world.is_dir():
-            index = Index.open(run)
+            index = opened(run)
             tables = index.tables(index.masks(filters))
             for panel, table in tables.items():
                 piece = _Piece([i], table.frame.with_columns(pl.lit(i, pl.Int64).alias(RUN)))
@@ -244,7 +245,7 @@ def _together(runs: Mapping[int, kept.Found]) -> Pieces:
 
 
 def _from_numbers(files: Mapping[int, Path]) -> Pieces:
-    """The summaries of runs, for everyone, from the numbers that a study read of them (core.study_results.numbers)."""
+    """The summaries of runs, for everyone, from the numbers that a study read of them (core.saved.study_ranges.numbers)."""
     out: Pieces = {}
     if not files:
         return out

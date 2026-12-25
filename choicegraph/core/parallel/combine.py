@@ -21,10 +21,10 @@ from typing import TYPE_CHECKING
 import polars as pl
 
 from ..choices.skip import skipped_share
-from ..dashboard import kept
 from ..packages.decl import Declarations, StepDecl
 from ..packages.depends import read_by, stored
 from ..packages.phases import BLOCKS, COMBINE
+from ..panels import kept
 from ..project import Project
 from ..reporting import runlog
 from ..reporting.progress import Tell
@@ -90,7 +90,7 @@ def needed(
     derived column, the columns that is worked out from; of a link path, those on its way); a python summary that names a
     table alone reads it whole, with the columns every derived column of it is worked out from. done: the summaries the
     blocks added up (`read_sums`), which read nothing here. steps: those put off to this phase, which read each of their
-    tables whole. more: (table, columns) that the dashboard's tables read (core.dashboard.kept.reads)."""
+    tables whole. more: (table, columns) that the dashboard's tables read (core.panels.kept.reads)."""
     want: dict[str, set[str] | None] = {}
 
     def add(entity: str, columns: set[str] | None) -> None:

@@ -21,12 +21,13 @@ from pathlib import Path
 import numpy as np
 
 from ..errors import SpecError
-from .dashboard.kept import checked
 from .launch import NotRun, has_loop
 from .lint.graph import describe
+from .panels.kept import checked
 from .saved import runs, study_runs
 from .saved.results import Results
 from .saved.resume import sha256_of, summaries_digest
+from .saved.study_ranges import runs_needed
 from .saved.study_runs import AGAIN, FIRST
 from .settings import options, segments, studies
 from .settings.drawn import Changes, Draws
@@ -35,7 +36,6 @@ from .settings.ranges import uniforms
 from .settings.segments import Segment
 from .settings.studies import BASE, Study
 from .steps.steps import ModelStep
-from .study_results import runs_needed
 from .tables import constants
 from .world.catalog import SKIMS_OPTION, SkimCatalog, build_catalog, held_skims, store_folders
 
@@ -70,7 +70,7 @@ class Plan:
     changes: dict[str, Changes]  # of each scenario, BASE first
     draws: Sequence[Draws]
     skims: dict[str, str | None]  # scenario -> the digest of its skim store
-    segments: dict[str, Segment]  # whose tables every drawn run works out as it ends (core.dashboard.kept)
+    segments: dict[str, Segment]  # whose tables every drawn run works out as it ends (core.panels.kept)
     tables: dict[Path, str]  # the coefficient files that the draws change rows of, and their digests
 
     @classmethod

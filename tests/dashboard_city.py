@@ -9,7 +9,8 @@ from pathlib import Path
 import polars as pl
 
 from choicegraph.cli import main
-from choicegraph.core.dashboard.index import Index, Table
+from choicegraph.core.dashboard.opened import opened
+from choicegraph.core.panels.index import Table
 from choicegraph.core.saved import seeds
 from citydata import copy_city
 
@@ -112,7 +113,7 @@ def set_modes(run: Path, change: dict[int, str]) -> None:
 
 def tables_of(run: Path, filters: dict) -> dict[str, Table]:
     """The run's tables under these filters."""
-    index = Index.open(run)
+    index = opened(run)
     return index.tables(index.masks(filters))
 
 

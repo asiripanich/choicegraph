@@ -38,12 +38,13 @@ from ..machine import interrupt
 from ..machine.locks import lock_file
 from . import side_by_side, study_results
 from .compare import edited_since
-from .dashboard.index import Index
-from .dashboard.kept import filters_of, same
+from .dashboard.opened import opened
 from .dashboard.studies import FOLDER as PANELS, segments_of
 from .launch import NotRun, option_pairs
+from .panels.kept import filters_of, same
 from .saved import runs, study_runs
 from .saved.results import Results
+from .saved.study_ranges import Found, Grid, beside, changes, numbers, ranges
 from .saved.study_runs import FIRST
 from .settings import scenarios, studies
 from .settings.options import STATE_OPTION
@@ -52,7 +53,6 @@ from .settings.ranges import Value
 from .settings.studies import BASE
 from .status import status
 from .study_plan import Plan, Planned, folder_of
-from .study_results import Found, Grid, beside, changes, numbers, ranges
 from .world.layout import Layout
 
 FAILED_FIRST = 3  # when this many drawn runs end and none ever finished, the others would fail too
@@ -405,7 +405,7 @@ def _try_segments(plan: Plan) -> None:
     numbers: every drawn run would end without its tables."""
     if not plan.segments or plan.study.keep == studies.RUNS:
         return
-    index = Index.open(study_runs.run_folder(plan.folder, FIRST))
+    index = opened(study_runs.run_folder(plan.folder, FIRST))
     for name, segment in plan.segments.items():
         try:
             index.masks(segment.filters)

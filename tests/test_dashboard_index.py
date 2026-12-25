@@ -1,4 +1,4 @@
-"""The index of a run (choicegraph.core.dashboard.index): its panels under any filter are what the plain way gives, which filters
+"""The index of a run (choicegraph.core.panels.index): its panels under any filter are what the plain way gives, which filters
 the run's tables with Polars and works the summaries out of the rows left; it is made once, kept beside the run, and made
 again when the run is another one."""
 
@@ -14,9 +14,10 @@ import pytest
 from polars.testing import assert_frame_equal
 
 import dashboard_project
-from choicegraph.core.dashboard import arrays, coded, columns, counting, offered, source
-from choicegraph.core.dashboard.index import Index
-from choicegraph.core.dashboard.panels import panels
+from choicegraph.core.dashboard.opened import opened
+from choicegraph.core.panels import arrays, coded, columns, counting, offered, source
+from choicegraph.core.panels.index import Index
+from choicegraph.core.panels.panels import panels
 from choicegraph.core.project import Project
 from choicegraph.core.tables import expr as cexpr
 from choicegraph.core.tables.summaries import compute, counted_rows, merged
@@ -153,7 +154,7 @@ def plain(run):
 
 @pytest.mark.parametrize("filters", FILTERS.values(), ids=FILTERS)
 def test_the_index_gives_what_the_filtered_tables_give(run, plain, filters):
-    check(Index.open(run), plain, filters)
+    check(opened(run), plain, filters)
 
 
 @pytest.mark.parametrize("filters", FILTERS.values(), ids=FILTERS)
@@ -163,7 +164,7 @@ def test_so_does_that_of_a_run_in_memory(plain, filters):
 
 def test_households_left_out_take_their_people_and_trips_with_them(run, plain):
     keys = plain.project.view("households")["household_id"].to_list()
-    index = Index.open(run)
+    index = opened(run)
     check(index, plain, {}, keys[:7])
     check(index, plain, {"persons": "age > 30"}, keys[10:30])
     check(index, plain, {}, [10**6])  # a household of another run
@@ -295,10 +296,10 @@ def _never(*_):
 
 def test_a_run_is_worked_out_once(own, plain, monkeypatch):
     run = own / "runs" / "base"
-    first = Index.open(run)
+    first = opened(run)
     before = _files(run)
     monkeypatch.setattr(Index, "_make", _never)
-    again = Index.open(run)
+    again = opened(run)
     assert _files(run) == before
     masks = again.masks(FILTERS["every level"])
     for name, table in first.tables(first.masks(FILTERS["every level"])).items():
@@ -308,7 +309,7 @@ def test_a_run_is_worked_out_once(own, plain, monkeypatch):
 
 
 def test_a_question_asked_again_is_answered_from_memory(own, monkeypatch):
-    index = Index.open(own / "runs" / "base")
+    index = opened(own / "runs" / "base")
     table = index.tables(index.masks({"persons": "age  > 10", "households": "size > 1"}))["how"].frame
     monkeypatch.setattr(Index, "_work_out_filter", _never)
     monkeypatch.setattr(Index, "partial", _never)
@@ -318,10 +319,10 @@ def test_a_question_asked_again_is_answered_from_memory(own, monkeypatch):
 
 def test_a_run_replaced_under_the_same_name_is_worked_out_again(own):
     run = own / "runs" / "base"
-    old = Index.open(run)
+    old = opened(run)
     before = set(_files(run))
     dashboard_project.run(own, homes=30)
-    new = Index.open(run)
+    new = opened(run)
     said = json.loads((arrays.folder_of(run) / arrays.INDEX).read_text())
     assert set(_files(run)) == {*said["files"], arrays.INDEX} and before - set(_files(run))  # the old ones are gone
     check(new, Plain(Project.load(run)), FILTERS["every level"])
@@ -331,18 +332,18 @@ def test_a_run_replaced_under_the_same_name_is_worked_out_again(own):
 
 def test_so_is_one_whose_summaries_changed(own):
     run = own / "runs" / "base"
-    Index.open(run)
+    opened(run)
     path = run / "config" / "packages" / "travel" / "models" / "summaries.yaml"
     path.write_text(
         path.read_text().replace("value: miles, by: how, stat: mean", "value: miles, by: purpose, stat: mean")
     )
-    assert Index.open(run).tables({})["miles_by_how"].frame.columns == ["purpose", "count", "mean"]
+    assert opened(run).tables({})["miles_by_how"].frame.columns == ["purpose", "count", "mean"]
 
 
 @pytest.mark.parametrize("gone", ["an array", "part of an array", arrays.INDEX, arrays.TABLES, "all"])
 def test_a_folder_with_something_missing_is_made_again(own, plain, gone):
     run = own / "runs" / "base"
-    Index.open(run)
+    opened(run)
     folder = arrays.folder_of(run)
     one = max(folder.glob("*.npy"), key=lambda p: p.stat().st_size)
     if gone == "all":
@@ -351,7 +352,7 @@ def test_a_folder_with_something_missing_is_made_again(own, plain, gone):
         one.write_bytes(one.read_bytes()[:-8])
     else:
         (one if gone == "an array" else folder / gone).unlink()
-    check(Index.open(run), plain, FILTERS["people"])
+    check(opened(run), plain, FILTERS["people"])
 
 
 def test_a_build_that_is_killed_leaves_nothing_that_is_trusted(own, plain, monkeypatch):
@@ -362,12 +363,12 @@ def test_a_build_that_is_killed_leaves_nothing_that_is_trusted(own, plain, monke
 
     monkeypatch.setattr(arrays.InFolder, "write", dies)
     with pytest.raises(KeyboardInterrupt):
-        Index.open(run)
+        opened(run)
     monkeypatch.undo()
     folder = arrays.folder_of(run)
     (folder / "half.npy.1234.new").write_text("half")
     assert not (folder / arrays.INDEX).exists()
-    check(Index.open(run), plain, FILTERS["trips"])
+    check(opened(run), plain, FILTERS["trips"])
     assert not list(folder.glob("*.new"))
 
 
@@ -376,7 +377,7 @@ def test_two_that_open_a_run_at_once_work_it_out_once(own, monkeypatch):
     work_out = Index._work_out
     monkeypatch.setattr(Index, "_work_out", lambda self: (made.append(1), work_out(self)))
     with ThreadPoolExecutor(2) as both:
-        first, second = both.map(Index.open, [own / "runs" / "base"] * 2)
+        first, second = both.map(opened, [own / "runs" / "base"] * 2)
     assert made == [1]
     for name, table in first.tables({}).items():
         assert_frame_equal(second.tables({})[name].frame, table.frame)
@@ -386,15 +387,15 @@ def test_runs_share_the_arrays_they_have_in_common(own, monkeypatch):
     """A scenario leaves the people as they were, so what is worked out of them is one file on disk."""
     run, other = own / "runs" / "base", own / "runs" / "other"
     dashboard_project.run(own, name="other")
-    Index.open(run)
-    index = Index.open(other)
+    opened(run)
+    index = opened(other)
     both, base = _files(other), _files(run)
     names = [n for n in both if n.endswith(".npy")]
     assert names and all(both[n] == base[n] for n in names)
     text = (own / "packages/travel/models/cars.csv").read_text()
     (own / "packages/travel/models/cars.csv").write_text(text.replace("0.9", "-5.0"))
     third = dashboard_project.run(own, name="third")
-    check(Index.open(third), Plain(Project.load(third)), FILTERS["a column a model made"])
+    check(opened(third), Plain(Project.load(third)), FILTERS["a column a model made"])
     shared = [n for n, at in _files(third).items() if base.get(n) == at]
     assert 0 < len(shared) < len(names)
     shutil.rmtree(run)  # the files stay, as long as a run has them
@@ -405,7 +406,7 @@ def test_runs_share_the_arrays_they_have_in_common(own, monkeypatch):
 
     shutil.rmtree(arrays.folder_of(third))
     monkeypatch.setattr(os, "link", no_links)
-    Index.open(third)
+    opened(third)
     assert not {at for at, _ in _files(third).values()} & {at for at, _ in both.values()}
 
 
@@ -414,19 +415,19 @@ def test_a_folder_that_cannot_be_written_is_no_obstacle(own, plain, monkeypatch)
         raise OSError(28, "No space left on device")
 
     monkeypatch.setattr(arrays.np, "save", full)
-    check(Index.open(own / "runs" / "base"), plain, FILTERS["people"])
+    check(opened(own / "runs" / "base"), plain, FILTERS["people"])
 
 
 def test_a_run_that_kept_its_results_only_says_so(own):
     path = own / "runs" / "base" / "run.json"
     path.write_text(json.dumps({**json.loads(path.read_text()), "saved_run": False}))
     with pytest.raises(SpecError, match=r"kept its results only .* run it again with --option save\.state=true"):
-        Index.open(path.parent)
+        opened(path.parent)
 
 
 # ---------------------------------------------------------------- filters
 def test_a_filter_reads_only_the_columns_it_names(own, monkeypatch):
-    index = Index.open(own / "runs" / "base")
+    index = opened(own / "runs" / "base")
     asked = []
     load = Project._load.__func__
     monkeypatch.setattr(Project, "_load", classmethod(lambda cls, f, **k: asked.append(k["only"]) or load(cls, f, **k)))
@@ -443,16 +444,16 @@ def test_a_filter_reads_only_the_columns_it_names(own, monkeypatch):
         "households": {"num_workers"},
         "persons": {"household", "person_id", "worker"},
     }
-    again = Index.open(own / "runs" / "base")
+    again = opened(own / "runs" / "base")
     asked.clear()
     again.masks({"households": "num_workers == 0 and home_zone.county == 2", "vehicles": "age > 5"})
     assert not asked  # it was kept beside the run
 
 
 def test_filters_kept_in_memory_are_bounded(own, monkeypatch):
-    monkeypatch.setattr("choicegraph.core.dashboard.index.HELD", 3)
-    monkeypatch.setattr("choicegraph.core.dashboard.index.ASKED", 2)
-    index = Index.open(own / "runs" / "base")
+    monkeypatch.setattr("choicegraph.core.panels.index.HELD", 3)
+    monkeypatch.setattr("choicegraph.core.panels.index.ASKED", 2)
+    index = opened(own / "runs" / "base")
     for size in range(5):
         index.tables(index.masks({"households": f"size > {size}"}))
     assert (len(index._filters), len(index._answers)) == (3, 2)
@@ -471,12 +472,12 @@ def test_filters_kept_in_memory_are_bounded(own, monkeypatch):
 )
 def test_a_filter_that_cannot_be_says_what_is_wrong(run, table, text, error, says):
     with pytest.raises(error, match=says):
-        Index.open(run).masks({table: text})
+        opened(run).masks({table: text})
 
 
 # ---------------------------------------------------------------- what a filter can be on
 def test_the_columns_a_person_looks_for_come_first(run, plain):
-    index = Index.open(run)
+    index = opened(run)
     found = {table: index.columns(table) for table in index.tree}
     assert found == {table: Index(plain.project).columns(table) for table in index.tree}
     names = {t: [c["name"] for c in columns if not c["more"]] for t, columns in found.items()}
@@ -504,7 +505,7 @@ def test_the_columns_a_person_looks_for_come_first(run, plain):
 
 
 def test_the_values_of_a_column(run, plain, monkeypatch):
-    index, masks = Index.open(run), {"households": "income < 60000"}
+    index, masks = opened(run), {"households": "income < 60000"}
     kept = plain.project._following("persons", {"ptype"}).join(plain.kept(masks)["persons"], on="person_id")
     want = kept["ptype"].value_counts().sort("ptype")
     values = index.values("persons", "ptype", index.masks(masks))
@@ -540,7 +541,7 @@ def test_every_panel_of_the_mtc_starter(tmp_path):
     root = copy_starter(tmp_path / "mtc")
     assert cli(["run", str(root), "--inputs-dir", str(copy_slice(tmp_path / "slice")), "--no-compile"]) in (0, None)
     run = root / "runs" / "base"
-    plain, index = Plain(Project.load(run)), Index.open(run)
+    plain, index = Plain(Project.load(run)), opened(run)
     assert set(index.shown.left_out) == {"accessibility_peak", "accessibility_offpeak"}
     for name, table in index.tables({}).items():
         panel = index.shown.shown[name]

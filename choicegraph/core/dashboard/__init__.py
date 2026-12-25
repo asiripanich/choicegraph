@@ -1,8 +1,9 @@
 """The scenario dashboard: many saved runs beside a base, for everyone or for one part of the population.
 
-    panels      what is shown: a table for every model that chooses, and every summary of the project
-    levels      whom a filter reaches: a household's persons, tours and trips, and never the other way
-    tables      a run's tables under filters, worked out from its own rows
+    opened.py    a saved run, open to be counted under any filter (core.panels.index)
+    board.py     the runs that can stand beside a base, and what each says under some filters
+    rows.py      a panel's rows with every run beside the base: the changes, the ranges, and which are clear
+    studies.py   a study as one entry: the project as it is and each scenario, with the ranges over its draws
 
 `choicegraph ui` shows it (its Compare screen), and `choicegraph compare A,B --segment NAME` prints and saves it.
 """

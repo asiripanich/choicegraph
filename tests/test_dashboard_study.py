@@ -1,4 +1,4 @@
-"""The dashboard's tables of runs that keep no rows (core.dashboard.kept), and what a study shows of its runs
+"""The dashboard's tables of runs that keep no rows (core.panels.kept), and what a study shows of its runs
 (core.dashboard.studies). Everything is checked against the same runs with their rows."""
 
 import shutil
@@ -12,8 +12,9 @@ from polars.testing import assert_frame_equal
 from blockdata import city_project
 from choicegraph.cli import main
 from choicegraph.core import side_by_side
-from choicegraph.core.dashboard import kept, studies
-from choicegraph.core.dashboard.index import Index
+from choicegraph.core.dashboard import studies
+from choicegraph.core.dashboard.opened import opened
+from choicegraph.core.panels import kept
 from choicegraph.core.parallel import combine
 from choicegraph.core.project import load
 from choicegraph.core.saved import study_runs
@@ -95,7 +96,7 @@ def run(project: Path, name: str, *more: str) -> Path:
 
 def assert_same_tables(run: Path, whole: Path) -> None:
     """The tables that a run left are those of the rows of the same run."""
-    index, tables = Index.open(whole), kept.read(run)
+    index, tables = opened(whole), kept.read(run)
     for filters, mine in [({}, tables.everyone), *tables.segments.values()]:
         want = index.tables(index.masks(filters))
         assert list(mine) == list(want)
@@ -399,8 +400,8 @@ def test_a_study_made_before_its_runs_left_tables_shows_its_summaries(copy):
 
 def test_a_table_a_run_could_not_work_out_leaves_the_draw_out_of_its_range_only(tmp_path, monkeypatch):
     """The ranges of a panel are over the draws that have it."""
-    from choicegraph.core.dashboard.index import Table
-    from choicegraph.core.dashboard.panels import Panel
+    from choicegraph.core.panels.index import Table
+    from choicegraph.core.panels.panels import Panel
     from choicegraph.core.tables.summaries import Summary
 
     def frame(a: float) -> pl.DataFrame:

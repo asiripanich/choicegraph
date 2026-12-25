@@ -2,7 +2,7 @@
 
     runs/base/state/dashboard/
       <hash>.npy             one array, called by a hash of what it holds: two panels over the same column share it
-      <run>-<hash>.column    a column of the run's tables (core.dashboard.columns): its values, and the array it goes with
+      <run>-<hash>.column    a column of the run's tables (core.panels.columns): its values, and the array it goes with
       tables.parquet         the small tables of the panels: each column of each is one list
       index.json             what the arrays are for, and which run and which panels they were made of
 
@@ -71,7 +71,7 @@ class InMemory:
         return self._held[name]
 
     def column(self, table: str, name: str) -> Column | None:
-        return None  # core.dashboard.columns has it in memory already
+        return None  # core.panels.columns has it in memory already
 
     def keep(self, table: str, name: str, column: Column) -> None:
         pass

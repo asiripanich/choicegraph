@@ -56,11 +56,11 @@ from .choices.entity_choice import EntityChoice
 from .choices.models import Models
 from .choices.reasons import Reasons, Scope, parse_reasons
 from .choices.skip import OPTION as SKIP_OPTION, Skipper, parse_skip_limit
-from .dashboard import kept as dashboard
 from .packages.contract import Contract
 from .packages.decl import HOUSEHOLDS, PackageDecl, StepDecl
 from .packages.depends import StepReads
 from .packages.runplan import PlanLoop, Ref, RunPlan, make_run_plan
+from .panels import kept as panels_kept
 from .reporting.progress import Progress, saved_steps
 from .saved import checkpoints, resume as saved_resume, runs, state as saved_state, warm
 from .saved.why import explain
@@ -185,7 +185,7 @@ class Project:
         )
         self._save_state = decl.save.keeps_state(self._given.get(STATE_OPTION))  # --option save.state=false
         # the segments whose tables the run works out as it ends, as segments.yaml has them now; None: none are needed
-        self._segments = dashboard.to_keep(decl, self.declarations, self._given) if build and team.alone else None
+        self._segments = panels_kept.to_keep(decl, self.declarations, self._given) if build and team.alone else None
         self.options = {**decl.options, **data_options}
         self._data_options = frozenset(data_options)  # the options this run was given, over the files'
         self._option_sources = {
@@ -1015,7 +1015,7 @@ class Project:
             runs.write(folder, {**meta, "status": "running"})
             summaries = self._write_results(folder)
             if not kept:  # the summaries read the last road times
-                dashboard.write(self, self._segments or {}, folder, done=summaries)
+                panels_kept.write(self, self._segments or {}, folder, done=summaries)
                 saved_state.drop(folder)
         runs.write(folder, meta)  # last: until here run.json says the run is being written
         return folder
@@ -1146,7 +1146,7 @@ class Project:
             project._write_to_scratch(into)
         project._carried = Layout.of(folder)
         if carried is None:  # a run of its own from here on: what the steps before the checkpoint left is its own too
-            project._segments = dashboard.to_keep(project.decl, project.declarations, project._given)
+            project._segments = panels_kept.to_keep(project.decl, project.declarations, project._given)
             checkpoints.copy_outputs(folder, into)
             project.warm = warm.find(project, project._mode, cold=cold, into=into, ran=meta)
         return project

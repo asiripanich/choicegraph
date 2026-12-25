@@ -18,9 +18,9 @@ from typing import Any, TextIO
 from ..errors import DataError, SpecError
 from ..machine import cores as _cores, interrupt
 from ..machine.memory import memory, parse_memory
-from .dashboard.kept import left_to_combine, to_keep
 from .lint.graph import SystemGraph, describe
 from .packages.runplan import LoopEntry
+from .panels.kept import left_to_combine, to_keep
 from .parallel import blocks, budget
 from .parallel.block_plan import Plan, make_plan
 from .project import Project
@@ -221,7 +221,7 @@ def _lint(request: RunRequest) -> SystemGraph:
 
 
 def _check_segments(request: RunRequest) -> None:
-    """The segments.yaml of a run that works out its tables as it ends (core.dashboard.kept) is right."""
+    """The segments.yaml of a run that works out its tables as it ends (core.panels.kept) is right."""
     if not request.save:
         return
     try:

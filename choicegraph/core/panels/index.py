@@ -1,11 +1,11 @@
 """A run's rows, ready to be counted under any filter.
 
-index = Index.open(folder)                               # of a saved run
+index = opened(folder)                                   # of a saved run (core.dashboard.opened)
 masks = index.masks({"households": "income < 50000"})    # which rows of each table the filters keep
 index.tables(masks)["tour_mode_choice"].frame            # as models/summaries.yaml's tables are, of those rows
 
-The first time a run is opened, the columns that the panels read are turned into numbers (core.dashboard.columns) and each panel into a code
-for each row (core.dashboard.coded), which are kept in the run's folder (core.dashboard.arrays). From then on a question reads
+The first time a run is opened, the columns that the panels read are turned into numbers (core.panels.columns) and each panel into a code
+for each row (core.panels.coded), which are kept in the run's folder (core.panels.arrays). From then on a question reads
 those files alone, and of the run's tables only a column that no filter has named before.
 """
 
@@ -29,7 +29,6 @@ from ...errors import DataError, SpecError
 from ...narrow import WEIGHT
 from ..packages.decl import HOUSEHOLDS
 from ..packages.depends import to_load
-from ..saved import runs
 from ..tables import expr as cexpr
 from ..tables.summaries import compute, merged
 from ..world.layout import Layout
@@ -94,18 +93,10 @@ class Index:
         self._answers: OrderedDict[tuple, dict[str, Table]] = OrderedDict()
 
     @classmethod
-    def open(cls, folder: str | Path) -> Index:
-        """The index of a saved run: read from its folder, and made there the first time."""
-        from ..project import Project
-
-        folder = Path(folder).absolute()
-        meta = runs.read(folder)
-        if meta.get("saved_run") is False:
-            raise SpecError(
-                f"{meta.get('name', folder.name)} kept its results only (save: {{state: false}}), so no filter can reach its "
-                "households: run it again with --option save.state=true"
-            )
-        index = cls(Project._load(folder, only={}))
+    def of_saved(cls, project: Project, folder: Path, meta: Mapping[str, Any]) -> Index:
+        """Of the saved run in this folder, whose run.json is `meta` and whose project was loaded without its tables
+        (core.dashboard.opened): read from the folder, and made there the first time."""
+        index = cls(project)
         index._take(folder, meta)
         return index
 
@@ -285,7 +276,7 @@ class Index:
 
     # ---------------------------------------------------------------- what a filter can be on
     def columns(self, table: str) -> list[dict]:
-        """The columns a filter on this table can be on (core.dashboard.offered)."""
+        """The columns a filter on this table can be on (core.panels.offered)."""
         if table not in self._made.offered:
             writers, zones = offered.writers_of(self.decl, self.project.graph.touched), str(self.project.world.zones)
             for each in self.tree:
@@ -295,7 +286,7 @@ class Index:
         return [dict(c) for c in self._made.offered[table]]
 
     def values(self, table: str, column: str, masks: Mapping[str, np.ndarray | None]) -> dict:
-        """What the column holds in the rows the masks keep (core.dashboard.offered)."""
+        """What the column holds in the rows the masks keep (core.panels.offered)."""
         found = offered.held(self._meanings, self._columns, self._arrays, table, column, masks.get(table))
         self._columns.rest()
         return found

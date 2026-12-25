@@ -23,8 +23,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..dashboard.kept import to_keep
 from ..packages.phases import BLOCKS, COMBINE, SHARED
+from ..panels.kept import to_keep
 from ..reporting.board import Board
 from ..saved import runs
 from ..saved.warm import COLD, Warm

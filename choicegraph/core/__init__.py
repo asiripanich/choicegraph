@@ -11,6 +11,7 @@ library of choice models that is the package's own folder; tests/test_layout.py 
     settings/    what the project's own files set: project.yaml, local.yaml, scenarios, studies
     lint/        the model system as a graph: its problems, its drawings and its traces
     saved/       runs on disk, and carrying on from one
+    panels/      what a run's models and summaries show as tables, for everyone or under any filter
     project.py   `Project`: one run, step by step, in one process
     parallel/    one run in blocks of households, on several processes
     dashboard/   many saved runs beside a base, for everyone or a part of the population

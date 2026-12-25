@@ -26,10 +26,10 @@ import polars as pl
 
 from ...data import key_text
 from ..packages.decl import Declarations
+from ..panels.index import Table
+from ..panels.panels import Panel
 from ..saved import seeds
 from ..saved.results import ZERO_WHEN_MISSING, key_columns, value_shown
-from .index import Table
-from .panels import Panel
 
 Number = float | None
 BASE_SIDE = ""  # what a row's values call the base

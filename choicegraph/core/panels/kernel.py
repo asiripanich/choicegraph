@@ -1,4 +1,4 @@
-"""The compiled loops behind core.dashboard.counting for large tables. They are a module of their own so that counting a small
+"""The compiled loops behind core.panels.counting for large tables. They are a module of their own so that counting a small
 table does not load Numba.
 
 `places` lists the rows that a filter keeps, and the loops go over that list (`at`). A count can also be had from the flags (1

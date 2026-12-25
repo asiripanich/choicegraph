@@ -5,11 +5,11 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from choicegraph.core.dashboard.meaning import Meanings, _says
-from choicegraph.core.dashboard.offered import writers_of
-from choicegraph.core.dashboard.panels import MILES, Panels, _nests, panels
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages.decl import Declarations
+from choicegraph.core.panels.meaning import Meanings, _says
+from choicegraph.core.panels.offered import writers_of
+from choicegraph.core.panels.panels import MILES, Panels, _nests, panels
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.steps.steps import ModelStep
 from choicegraph.core.tables import expr as cexpr

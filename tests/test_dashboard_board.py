@@ -10,12 +10,11 @@ from types import SimpleNamespace
 import polars as pl
 import pytest
 
-import choicegraph.core.dashboard as dashboard
 from choicegraph.core.dashboard import board as boards
 from choicegraph.core.dashboard.board import Board
-from choicegraph.core.dashboard.index import Table
-from choicegraph.core.dashboard.panels import Panel
 from choicegraph.core.dashboard.rows import MOST, Column, Shown, keys_for, made
+from choicegraph.core.panels.index import Table
+from choicegraph.core.panels.panels import Panel
 from choicegraph.core.tables.summaries import Summary
 from choicegraph.errors import SpecError
 from dashboard_city import Side, edit_meta, make, seeds_of, set_modes, shares, study_of, tables_of, tours
@@ -275,7 +274,7 @@ def test_a_run_whose_state_is_gone_is_shown_for_what_it_kept(city, monkeypatch):
     short = "short_walks"
     run = city / "runs" / short
     kept = SimpleNamespace(everyone=tables_of(run, {}), segments={"low": (LOW, tables_of(run, LOW))})
-    monkeypatch.setattr(dashboard, "kept", SimpleNamespace(read=lambda folder: kept), raising=False)
+    monkeypatch.setattr(boards, "kept", SimpleNamespace(read=lambda folder: kept))
     whole = [Board(city).view("base", ["short_walks"], f) for f in ({}, LOW)]
     edit_meta(run, saved_run=False)
     shutil.rmtree(run / "state")
@@ -326,7 +325,7 @@ def test_a_study_stands_in_a_column_for_its_project_and_for_each_scenario(city, 
             raise SpecError("how_sure has no tables for these filters")
         return sides
 
-    monkeypatch.setattr(dashboard, "studies", SimpleNamespace(sides=of), raising=False)
+    monkeypatch.setattr(boards, "studies", SimpleNamespace(sides=of))
     board = Board(city)
     view = board.view("base", ["how_sure", "short_walks"])
     json.dumps(view, allow_nan=False)

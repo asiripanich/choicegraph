@@ -9,8 +9,8 @@ A column with few different values takes a byte or two for each row. A filter on
 looked up for each row, so another income in `income < 50000` costs next to nothing. What a formula or a link makes of such
 a column has the same numbers and other values: a county of the destination is no new array.
 
-`Columns.of` makes a column out of what the run's tables hold (core.dashboard.source) the first time it is asked for, and
-keeps it beside the arrays of the panels (core.dashboard.arrays). It gives what the project gives a step (Project._following), and
+`Columns.of` makes a column out of what the run's tables hold (core.panels.source) the first time it is asked for, and
+keeps it beside the arrays of the panels (core.panels.arrays). It gives what the project gives a step (Project._following), and
 leaves to the project what counts or adds up rows of other tables.
 """
 

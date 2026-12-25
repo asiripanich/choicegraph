@@ -10,7 +10,8 @@ import pytest
 from rich.cells import cell_len
 
 from choicegraph.cli import main
-from choicegraph.core.study_results import Grid, beside, changes, lines, numbers, ranges, report, runs_needed, write
+from choicegraph.core.saved.study_ranges import Grid, beside, changes, numbers, ranges, runs_needed
+from choicegraph.core.study_results import lines, report, write
 from choicegraph.errors import SpecError
 from citydata import copy_city
 

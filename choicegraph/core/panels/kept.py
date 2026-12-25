@@ -326,7 +326,7 @@ def _plain(text: str) -> str:
 
 
 def _from_summaries(folder: str | Path) -> dict[str, Table]:
-    """panel -> the summary the run wrote, named as core.dashboard.panels names them."""
+    """panel -> the summary the run wrote, named as core.panels.panels names them."""
     out: dict[str, Table] = {}
     for package in runs.read(folder).get("packages") or ():
         for path in sorted(Layout(folder).summaries(package).glob("*.csv")):

@@ -1,7 +1,7 @@
 """Where the columns of a run come from: a run in memory (`OfProject`), or the files of a saved one (`OfFolder`), which are read a
 column at a time, so that a table of twenty million rows is never in memory whole.
 
-`stored` gives a column that is there; `worked_out` one that is not, as the project works it out for a step. core.dashboard.columns
+`stored` gives a column that is there; `worked_out` one that is not, as the project works it out for a step. core.panels.columns
 asks for the second only where it has no quicker way.
 """
 

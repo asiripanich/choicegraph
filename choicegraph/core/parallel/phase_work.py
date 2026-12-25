@@ -20,10 +20,10 @@ import polars as pl
 
 from ...machine.memory import memory
 from ..choices.choice import ChoiceSummary
-from ..dashboard import kept
 from ..packages.decl import HOUSEHOLDS
 from ..packages.depends import node_id
 from ..packages.phases import BLOCKS, ONCE
+from ..panels import kept
 from ..project import Project
 from ..saved.resume import Made
 from ..steps.team import Carried, Team
