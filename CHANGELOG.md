@@ -15,6 +15,8 @@ can change between releases, and no compatibility shims are kept.
 - `choicegraph run --scenario S --base RUN` (and `base=` in `choicegraph.run`) starts the scenario from the final road times and shadow
   prices of that run, a name or a folder, instead of `runs/base`. `run.json` keeps it under `base_run`, and `compare` uses it.
 - A scenario's loop that starts from the base run's road times links to the base's files instead of copying them.
+- `choicegraph compare` matches a Python summary whose text repeats (a mode for each zone) on its whole numbers too; it paired
+  every row with every other of the same text.
 
 ## 0.1.1 (2026-12-25)
 

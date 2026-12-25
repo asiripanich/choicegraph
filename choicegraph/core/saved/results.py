@@ -78,7 +78,9 @@ class Results:
         for path in files:
             with h5py.File(path, "r") as f:
                 for name, data in f["data"].items():
-                    out[(f"{path.parent.name}/{path.name}", name)] = float(np.nansum(data[()]))
+                    cells = data[()]
+                    total = float(cells.sum())  # several times faster than nansum, and a run has 100 of them
+                    out[(f"{path.parent.name}/{path.name}", name)] = np.nansum(cells) if np.isnan(total) else total
         return out
 
     @cached_property
@@ -193,8 +195,9 @@ def key_columns(summary: Summary | None, *tables: pl.DataFrame) -> list[str]:
 
 
 def value_shown(values: list[str], stat: str | None = None) -> str:
-    """The one value of a summary to show where there is room for one: its `stat`, else share, sum, mean or count."""
+    """The one value of a summary to show where there is room for one: its `stat`, else its share, else the statistic
+    that stands beside its count."""
     if stat in values:
         assert stat is not None
         return stat
-    return next((v for v in ("share", "sum", "mean", "count") if v in values), values[0])
+    return next((v for v in ("share", "sum", "mean", "min", "max", "count") if v in values), values[0])
