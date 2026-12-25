@@ -4,7 +4,6 @@ import json
 import math
 import shutil
 import threading
-from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -19,7 +18,7 @@ from choicegraph.core.dashboard.panels import Panel
 from choicegraph.core.dashboard.rows import MOST, Column, Shown, keys_for, made
 from choicegraph.core.tables.summaries import Summary
 from choicegraph.errors import SpecError
-from dashboard_city import edit_meta, make, seeds_of, set_modes, shares, tours
+from dashboard_city import Side, edit_meta, make, seeds_of, set_modes, shares, study_of, tables_of, tours
 
 LOW = {"households": "income < 60000"}
 
@@ -260,25 +259,6 @@ def test_a_base_of_one_run_beside_several_seeds(city):
 
 
 # --------------------------------------------------------------------------- runs that keep no tables, and studies
-@dataclass
-class Side:
-    """A study's side, as core.dashboard.studies gives it."""
-
-    name: str
-    scenario: str | None
-    draws: int
-    tables: dict
-    ranges: dict = field(default_factory=dict)
-    note: str = ""
-
-
-def tables_of(run: Path, filters: dict) -> dict[str, Table]:
-    from choicegraph.core.dashboard.index import Index
-
-    index = Index.open(run)
-    return index.tables(index.masks(filters))
-
-
 def test_a_run_whose_state_is_gone_is_shown_for_what_it_kept(city, monkeypatch):
     run = city / "runs" / "short_walks"
     kept = SimpleNamespace(everyone=tables_of(run, {}), segments={"low": (LOW, tables_of(run, LOW))})
@@ -299,14 +279,6 @@ def test_a_run_whose_state_is_gone_is_shown_for_what_it_kept(city, monkeypatch):
     skipped = pl.DataFrame({"household": [1], "model": ["x"]}, schema_overrides={"household": pl.Int64})
     skipped.write_parquet(city / "runs" / "base" / "outputs" / "skipped_households.parquet")
     assert "can't be shown without the 1 household" in board.view("base", ["short_walks"])["cannot"]["short_walks"]
-
-
-def study_of(city: Path) -> Path:
-    folder = city / "runs" / "how_sure"
-    shutil.copytree(city / "runs" / "base", folder / "runs" / "base_000")
-    each = {name: {"status": "finished"} for name in ("base_000", "base_001", "base_002", "short_000")}
-    (folder / "study.json").write_text(json.dumps({"status": "finished", "runs": each}))
-    return folder
 
 
 def test_a_study_stands_in_a_column_for_its_project_and_for_each_scenario(city, monkeypatch):

@@ -10,8 +10,7 @@ from choicegraph.cli import main
 from choicegraph.core import compare_many, compare_table
 from choicegraph.core.dashboard.board import Board
 from choicegraph.errors import SpecError
-from dashboard_city import edit_meta, make, seeds_of, set_modes, shares, tours
-from test_dashboard_board import Side, study_of, tables_of
+from dashboard_city import Side, edit_meta, make, seeds_of, set_modes, shares, study_of, tables_of, tours
 
 
 @pytest.fixture(scope="module")

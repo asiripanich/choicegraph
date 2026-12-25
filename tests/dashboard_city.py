@@ -3,11 +3,13 @@ are counted here with plain polars, from the tables that a run saved."""
 
 import json
 import shutil
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import polars as pl
 
 from choicegraph.cli import main
+from choicegraph.core.dashboard.index import Index, Table
 from choicegraph.core.saved import seeds
 from citydata import copy_city
 
@@ -105,3 +107,30 @@ def set_modes(run: Path, change: dict[int, str]) -> None:
     df = pl.read_parquet(path)
     to = [change.get(t, m) for t, m in df.iter_rows()]
     df.with_columns(pl.Series("mode", to, dtype=df["mode"].dtype)).write_parquet(path)
+
+
+def tables_of(run: Path, filters: dict) -> dict[str, Table]:
+    """The run's tables under these filters."""
+    index = Index.open(run)
+    return index.tables(index.masks(filters))
+
+
+def study_of(city: Path) -> Path:
+    """A study of the project, how_sure, whose first run is runs/base."""
+    folder = city / "runs" / "how_sure"
+    shutil.copytree(city / "runs" / "base", folder / "runs" / "base_000")
+    each = {name: {"status": "finished"} for name in ("base_000", "base_001", "base_002", "short_000")}
+    (folder / "study.json").write_text(json.dumps({"status": "finished", "runs": each}))
+    return folder
+
+
+@dataclass
+class Side:
+    """A study's side, as core.dashboard.studies gives it."""
+
+    name: str
+    scenario: str | None
+    draws: int
+    tables: dict
+    ranges: dict = field(default_factory=dict)
+    note: str = ""
