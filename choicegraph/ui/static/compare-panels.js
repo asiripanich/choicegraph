@@ -114,7 +114,7 @@ export function Panel({ panel, columns, base, view, open, onOpen }) {
   </article>`;
 }
 
-const head = (panel) => (panel.by || []).map((b) => b.length > 24 ? "" : b.replace(/_/g, " ")).filter(Boolean).join(", ");
+const head = (panel) => soft(panel.by.join(", "));
 // a column for the names as wide as they need, up to a point
 function nameWidth(panel, rows, open) {
   const longest = Math.max(...rows.map(({ row, under }) => rowName(panel, row).length + (under ? 2 : 0)));
@@ -153,7 +153,7 @@ function Changes({ panel, rows, columns, base, open }) {
   };
   const what = isShare(panel) ? "Change in share, percentage points" : "Change, percent";
   return html`<div class=${`cchart${panel.few ? " few" : ""}`} style=${{ gridTemplateColumns: cols }} role="table" aria-label=${`${panel.name}: ${what}`} ref=${body} onKeyDown=${move}>
-    <div class="crow first" role="row"><span class="mut csmall" role="columnheader">${head(panel)}</span><span class="mono mut cnum cellip" role="columnheader" title=${base}>${base}</span><span class="mut" role="columnheader">${what}</span>
+    <div class="crow first" role="row"><span class="mut mono chead-by" role="columnheader">${head(panel)}</span><span class="mono mut cnum cellip" role="columnheader" title=${base}>${base}</span><span class="mut" role="columnheader">${what}</span>
       ${open ? columns.map((c) => html`<span class="cnum ccol" role="columnheader"><${Mark} slot=${c.slot} /> <span class="mono">${soft(c.name)}</span></span>`) : null}</div>
     ${rows.map((item, i) => html`<div class="crow data" role="row" key=${item.row.key.join("|") + (item.nest ? "n" : "")} tabIndex=${open ? null : i === Math.min(stop, rows.length - 1) ? 0 : -1} ...${tip(item.row)}>
       <${Name} panel=${panel} item=${item} open=${open} /><span class="cnum" role="cell">${shown(item.row.values[""], panel.value)}</span>
@@ -195,7 +195,7 @@ function Values({ panel, rows, columns, base }) {
 // ---------------------------------------------------------------------- a table of the base's values and the changes
 function Numbers({ panel, rows, columns, base }) {
   return html`<div class="ctable"><table>
-    <thead><tr><th scope="col">${head(panel)}</th><th scope="col" class="mono">${soft(base)}</th>${columns.map((c) => html`<th scope="col" class="mono"><${Mark} slot=${c.slot} /> ${soft(c.name)}</th>`)}</tr></thead>
+    <thead><tr><th scope="col" class="mono">${head(panel)}</th><th scope="col" class="mono">${soft(base)}</th>${columns.map((c) => html`<th scope="col" class="mono"><${Mark} slot=${c.slot} /> ${soft(c.name)}</th>`)}</tr></thead>
     <tbody>${rows.map((item) => html`<tr key=${item.row.key.join("|") + (item.nest ? "n" : "")}><th scope="row" class=${item.nest ? "nest" : item.under ? "under" : ""}>${rowName(panel, item.row)}</th>
       <td>${shown(item.row.values[""], panel.value)}</td>${columns.map((c) => html`<td><${Change} d=${delta(panel, item.row, c.name)} column=${c} /></td>`)}</tr>`)}</tbody></table></div>`;
 }

@@ -1,7 +1,7 @@
 // What the Compare screen draws and says of its numbers: the mark of each run, a change with its range, an axis, and a
 // filter's expression taken apart and put together again. Nothing here touches the page or the server.
 import { html } from "./vendor/preact-htm.js";
-import { hourName } from "./common.js";
+import { first, hourName } from "./common.js";
 
 // ---------------------------------------------------------------------- runs
 // Four colours that a colour-blind reader can tell apart, in this order. The fifth to eighth run have them again with
@@ -117,14 +117,16 @@ export function axis(lo, hi) {
 }
 
 // ---------------------------------------------------------------------- rows
-const isHour = (by) => by && by.length === 1 && /^(start|end|depart|first_depart)$/.test(by[0]);
+// the hours of a day, for a schedule in hours; one in half hours has numbers beyond 24, which stay numbers
+const HOURS = /^(start|end|depart|first_depart)$/;
+const isHours = (panel) => panel.by.length === 1 && HOURS.test(panel.by[0]) && panel.alternatives.every((r) => r.key[0] === null || r.key[0] >= 0 && r.key[0] <= 24);
 
 export function rowName(panel, row) {
-  if (isHour(panel.by) && Number.isInteger(row.key[0]) && row.key[0] >= 0 && row.key[0] <= 24) {
+  if (isHours(panel) && row.key[0] !== null) {
     const h = row.key[0] % 24;
-    return h === 0 || h === 12 ? hourName(h) : `${h % 12} ${h < 12 ? "am" : "pm"}`;
+    return h % 12 ? `${h % 12} ${h < 12 ? "am" : "pm"}` : hourName(h);
   }
-  return row.said || row.label || "All";
+  return first(row.said) || "All";
 }
 
 // whether the rows have an order of their own, such as bins and hours, that a change of place would break

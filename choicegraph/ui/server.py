@@ -36,7 +36,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from ..errors import SpecError
+from ..errors import ChoicegraphError, SpecError
 from . import dashboard
 from .workspace import Workspace
 
@@ -145,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
                 found = dashboard.ask(self.server.dashboard, route.partition("/")[2], query)
                 if found is not None:
                     return self._json(found)
-        except SpecError as exc:  # a run that cannot be read: the page says why
+        except ChoicegraphError as exc:  # a run that cannot be read: the page says why
             return self._refuse(HTTPStatus.CONFLICT, str(exc))
         except Exception as exc:
             return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
@@ -185,7 +185,7 @@ class Handler(BaseHTTPRequestHandler):
                 done = dashboard.do(self.server.dashboard, route.removeprefix("/api/dashboard/"), body)
                 if done is not None:
                     return self._json(done)
-        except SpecError as exc:  # an edit that cannot be made: nothing was written
+        except ChoicegraphError as exc:  # an edit that cannot be made: nothing was written
             return self._refuse(HTTPStatus.CONFLICT, str(exc))
         except Exception as exc:
             return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")

@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from ..core.dashboard.board import Board
     from ..core.dashboard.index import Index
     from ..core.packages.decl import Declarations
+    from ..core.tables.summaries import Summary
     from .workspace import Workspace
 
 SUPERSEDED = {"superseded": True}
@@ -68,9 +69,10 @@ class Dashboard:
             try:
                 self._read(board, [base, *runs])
                 out = board.view(base, runs, filters, anyway=anyway)
+                shown = board.index(board.folders(base)[0]).shown.shown
             finally:
                 self.reading = None
-        return self._said(out)
+        return self._said(out, {name: _by(panel.summary) for name, panel in shown.items()})
 
     def columns(self, run: str, table: str) -> dict:
         """What a filter on this table can be on."""
@@ -200,17 +202,26 @@ class Dashboard:
             raise EditError(state.error or "the project does not read")
         return state.loaded.declarations
 
-    def _said(self, view: dict) -> dict:
-        """The view with plain words: `said` of a panel (what its model chooses) and of each of its rows."""
+    def _said(self, view: dict, by: Mapping[str, list[str]]) -> dict:
+        """The view with plain words: `said` of a panel (what its model chooses) and of each of its rows, and `by`, the columns that
+        its rows are the values of."""
         words = self._words()
         for panel in [*view["heads"], *view["panels"]]:
-            step = panel["step"] or ""
+            step, columns = panel["step"] or "", by.get(panel["name"], [])
+            panel["by"] = columns
             panel["said"] = words.steps.get(step) or words.tables.get(panel["name"], "")
             for row in [*panel["alternatives"], *panel["groups"]]:
-                row["said"] = _row(words, row, step)
+                row["said"] = _row(words, row, columns, step)
         for head in view["heads"]:
             head["said"] = head["said"] or plain_name(head["name"])
         return view
+
+
+def _by(summary: Summary) -> list[str]:
+    """The columns a summary's rows are the values of; none for a histogram's bins and for Python's own."""
+    if summary.kind == "python":
+        return []
+    return [*summary.by, *([summary.share_of] if summary.share_of else [])]
 
 
 def _stamp(folder: Path) -> int:
@@ -226,16 +237,20 @@ def _known(index: Index, table: str) -> None:
         raise SpecError(f"no filter reaches {table!r}: it belongs to no household; try {', '.join(index.tree)}")
 
 
-def _row(words: Words, row: dict, step: str) -> str:
+def _row(words: Words, row: dict, by: Sequence[str], step: str) -> str:
     """A row's plain name: each of its values in words, joined as the label is; the label where that says more already."""
     key, label = row["key"], row["label"]
-    if not key or label != ", ".join(str(k) for k in key):  # a bin, or codes with a meaning of their own
-        return label if len(key) != 1 else _plain(words, key[0], label, step)
-    return ", ".join(_plain(words, k, str(k), step) for k in key)
+    if len(key) == 1:
+        return _plain(words, key[0], label, *by, step)
+    if label != ", ".join(str(k) for k in key):  # a bin, or codes with a meaning of their own
+        return label
+    under = by if len(by) == len(key) else [""] * len(key)
+    return ", ".join(_plain(words, k, str(k), column) for k, column in zip(key, under, strict=True))
 
 
-def _plain(words: Words, value: object, label: str, under: str) -> str:
-    """A value in words: what the project says of its code, else what words.yaml says, else its name tidied."""
+def _plain(words: Words, value: object, label: str, *under: str) -> str:
+    """A value in words: what the project says of its code, else what words.yaml says, under the column or the step it is of,
+    else its name tidied."""
     if isinstance(value, bool):
         return "Yes" if value else "No"
     if value is None:
@@ -243,9 +258,10 @@ def _plain(words: Words, value: object, label: str, under: str) -> str:
     text = str(value)
     if label != text:
         return label
-    known = words.codes.get(under.rpartition(".")[2], {}).get(text) or words.names.get(text)
-    if known:
-        return str(known)
+    known = (words.codes.get(name.rpartition(".")[2], {}).get(text) for name in under)
+    said = next((k for k in known if k), None) or words.names.get(text)
+    if said:
+        return str(said)
     return plain_name(text) if isinstance(value, str) and _NAME.fullmatch(text) and not _is_number(text) else text
 
 
