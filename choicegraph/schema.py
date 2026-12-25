@@ -807,7 +807,7 @@ def check(path: str | Path, kind: str) -> list[str]:
     """The schema problems of one file, each starting with file:line."""
     path = Path(path)
     try:
-        found = _of_file(path, path.read_text(), kind)
+        found = _of_file(path, path.read_text(encoding="utf-8"), kind)
     except SpecError as exc:  # not valid YAML
         return [str(exc)]
     return [str(located(SpecError(str(s)), [path])) for s in found]
@@ -834,7 +834,7 @@ def write(folder: str | Path) -> dict[str, Path]:
     out = {}
     for kind in KINDS:
         f = folder / f"{kind}.schema.json"
-        f.write_text(json.dumps(schema(kind), indent=2) + "\n")
+        f.write_text(json.dumps(schema(kind), indent=2) + "\n", encoding="utf-8")
         out[kind] = f
     return out
 

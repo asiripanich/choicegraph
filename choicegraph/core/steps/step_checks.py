@@ -182,7 +182,7 @@ def read_at(text: str, files) -> str:
     word = re.compile(rf"(?<![\w.]){re.escape(text)}(__\w+)?(?!\w)")
     for f in files:
         try:
-            lines = Path(f).read_text().splitlines()
+            lines = Path(f).read_text(encoding="utf-8").splitlines()
         except OSError:
             continue
         for k, line in enumerate(lines, 1):

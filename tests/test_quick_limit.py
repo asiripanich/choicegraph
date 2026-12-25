@@ -35,5 +35,5 @@ def test_a_test_module_forgets_the_specs_it_parsed(tmp_path):
     assert not spec_files._KEPT and not expr.reads.cache_info().currsize
     # a cache with no bound that `forget` does not know of would grow with every module again
     package = Path(choicegraph.__file__).parent
-    unbounded = [f.name for f in package.rglob("*.py") if "lru_cache(maxsize=None)" in f.read_text()]
+    unbounded = [f.name for f in package.rglob("*.py") if "lru_cache(maxsize=None)" in f.read_text(encoding="utf-8")]
     assert unbounded == ["spec_files.py"]

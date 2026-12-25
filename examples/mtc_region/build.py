@@ -81,7 +81,7 @@ def make_project(
     if shadow_pricing is not None:
         if shadow_pricing not in SHADOW_PRICING:
             raise SystemExit(f"shadow pricing method {shadow_pricing!r}: choose one of {', '.join(SHADOW_PRICING)}")
-    run = yaml.safe_load((loop / "project.yaml").read_text())["run"]
+    run = yaml.safe_load((loop / "project.yaml").read_text(encoding="utf-8"))["run"]
     loops = [e["loop"] for e in run if isinstance(e, dict) and "loop" in e]
     if len(loops) != 1:
         raise SystemExit(f"{loop}: expected one loop in run:, found {len(loops)}")
@@ -101,9 +101,9 @@ def make_project(
         }
     if shadow_pricing is not None:  # the loop example's own steps: turns the starter's off for these two
         top["steps"].update({step: {"shadow_pricing": dict(SHADOW_PRICING[shadow_pricing])} for step in LOCATIONS})
-    (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
+    (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False), encoding="utf-8")
     here = {"inputs_dir": str(data), "skims_dir": str(skims.parent)}  # skims.omx's store is the folder skims/ there
-    (out / "local.yaml").write_text(yaml.safe_dump(here, sort_keys=False))
+    (out / "local.yaml").write_text(yaml.safe_dump(here, sort_keys=False), encoding="utf-8")
     return out
 
 

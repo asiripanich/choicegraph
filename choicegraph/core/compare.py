@@ -118,7 +118,7 @@ class Comparison:
             "told_differently": self.told,
             **({"seeds": list(self.by_seed)} if self.by_seed else {}),
         }
-        (folder / "compare.json").write_text(json.dumps(about, indent=1))
+        (folder / "compare.json").write_text(json.dumps(about, indent=1), encoding="utf-8")
         return folder
 
     def lines(self, top: int = 6) -> list[str]:

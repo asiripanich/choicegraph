@@ -88,7 +88,7 @@ def _load_package(
     changes: dict[str, dict | None],
     places: dict[str, list[step_changes.Place]],
 ) -> PackageDecl:
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     raw = read_yaml(path, text, "package") or {}
     name = raw.get("package") or path.parent.name
     pkg = PackageDecl(name, roots, *read_entities(raw, entity_files, name), steps=[])
@@ -390,7 +390,7 @@ def _named_step(label: str, package: str, where: str, find) -> tuple[dict, Path 
     named after; the spec the file holds."""
     rel = f"{MODELS}{label}.yaml"
     path = find(rel)
-    text = path.read_text() if path is not None else ""
+    text = path.read_text(encoding="utf-8") if path is not None else ""
     if path is not None:
         expect(path, text, "step")
     settings, spec, _ = model_file(path) if path is not None else ({}, {}, {})

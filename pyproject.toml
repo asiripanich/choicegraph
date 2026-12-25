@@ -90,6 +90,10 @@ choicegraph = ["py.typed"]   # type checkers read the package's own hints
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--durations=5 -n auto --dist worksteal"   # tests run on every core (pytest-xdist); -n 0 runs them in one process, for pdb
+filterwarnings = [   # a text file that choicegraph reads or writes with no encoding= is an error (tests/conftest.py)
+    "ignore::EncodingWarning",
+    'error::EncodingWarning:choicegraph(\.|$)',
+]
 
 [tool.ruff]
 target-version = "py311"

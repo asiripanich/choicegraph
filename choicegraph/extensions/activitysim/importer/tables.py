@@ -329,7 +329,7 @@ def _check_files(cfgs: Configs, settings: dict, tables: Tables, report: Report) 
         path = folder / str(entry.get("filename") or f"{entry['tablename']}.csv")
         if not path.is_file() or path.suffix != ".csv" or not entry.get("keep_columns"):
             continue
-        with path.open() as f:
+        with path.open(encoding="utf-8") as f:
             header = {c.strip() for c in f.readline().split(",")}
         renamed = {str(b): str(a) for a, b in (entry.get("rename_columns") or {}).items()}  # new name -> the file's
         lacks = [str(c) for c in entry["keep_columns"] if renamed.get(str(c), str(c)) not in header]

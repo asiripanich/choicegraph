@@ -143,7 +143,7 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
 
 def _wiring_text(cfgs: Configs) -> str:
     """wiring.yaml, whose {period:column} is the skim period of the hour in that column."""
-    text = (resources.files(__package__) / "wiring.yaml").read_text()
+    text = (resources.files(__package__) / "wiring.yaml").read_text(encoding="utf-8")
     periods = Periods.read(cfgs)
     if not periods.ends:
         periods = MTC
@@ -180,7 +180,7 @@ def _write_project(out: Path, name: str, steps: list[dict], run: Import) -> dict
 
 
 def _write(path: Path, comment: str, body: dict) -> None:
-    path.write_text(f"# {comment}\n" + yaml.dump(body, sort_keys=False, width=110))
+    path.write_text(f"# {comment}\n" + yaml.dump(body, sort_keys=False, width=110), encoding="utf-8")
 
 
 def _skims(out: Path, run: Import) -> str | dict | None:
@@ -199,7 +199,7 @@ def _skims(out: Path, run: Import) -> str | dict | None:
         skims = {"store": "skims", "omx": found} if found else None
     system = int(los.get("zone_system") or 1)
     if system == 2:
-        (out / "adapters.py").write_text(TWO_ZONE_ADAPTER)
+        (out / "adapters.py").write_text(TWO_ZONE_ADAPTER, encoding="utf-8")
         return _two_zones(los.get("maz_to_maz") or {}, [omx] if isinstance(omx, str) else list(omx or []), data, run)
     if system != 1:
         report.notes.append(
@@ -237,7 +237,7 @@ def _two_zones(maz: dict, taz_files: list[str], data: Path, run: Import) -> dict
     report = run.report
     pairs: dict[str, list[str]] = {}
     for name in maz.get("tables") or []:
-        header = (data / name).open().readline().strip().split(",") if (data / name).exists() else []
+        header = (data / name).open(encoding="utf-8").readline().strip().split(",") if (data / name).exists() else []
         pairs[name] = [c for c in header if c not in ("OMAZ", "DMAZ")]
         if not pairs[name]:
             report.notes.append(

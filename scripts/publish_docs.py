@@ -47,12 +47,13 @@ def main() -> None:
     names = [n for n in ("stable", "dev") if (args.pages / n).is_dir()] + releases
     latest = "stable" if "stable" in names else "dev"
     versions = [{"name": n, "label": f"{n} (latest release)" if n == "stable" else n} for n in names]
-    (args.pages / "versions.json").write_text(json.dumps(versions, indent=1) + "\n")
+    (args.pages / "versions.json").write_text(json.dumps(versions, indent=1) + "\n", encoding="utf-8")
     (args.pages / "index.html").write_text(
         f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url={latest}/">'
-        f'<a href="{latest}/">choicegraph documentation</a>\n'
+        f'<a href="{latest}/">choicegraph documentation</a>\n',
+        encoding="utf-8",
     )
-    (args.pages / ".nojekyll").write_text("")
+    (args.pages / ".nojekyll").write_text("", encoding="utf-8")
     cname = Path(__file__).resolve().parents[1] / "docs" / "_extra" / "CNAME"
     if cname.exists():
         shutil.copy(cname, args.pages / "CNAME")

@@ -27,11 +27,11 @@ def build(docs: Path, root: Path) -> None:
     out = docs / "_generated" / "showcase"
     out.mkdir(parents=True, exist_ok=True)
     argv = [sys.executable, "-m", "choicegraph", "coefficients", str(root / SPEC), "coef_asc"]
-    done = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    done = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
     if done.returncode:
         raise RuntimeError(f"choicegraph coefficients failed:\n{done.stdout}")
     shown = "$ choicegraph coefficients " + SPEC + " coef_asc\n" + done.stdout.replace(f"{root}/", "")
-    (out / "coefficients.txt").write_text(shown.rstrip() + "\n")
+    (out / "coefficients.txt").write_text(shown.rstrip() + "\n", encoding="utf-8")
     for diagram in (
         "workflow",
         "loop",
@@ -60,5 +60,5 @@ def build(docs: Path, root: Path) -> None:
         "tour-trips",
         "asim-stages",
     ):
-        svg = (docs / "_static" / f"{diagram}.svg").read_text()
-        (out / f"{diagram}.html").write_text(f'<div class="cg-figure">\n{svg}</div>\n')
+        svg = (docs / "_static" / f"{diagram}.svg").read_text(encoding="utf-8")
+        (out / f"{diagram}.html").write_text(f'<div class="cg-figure">\n{svg}</div>\n', encoding="utf-8")

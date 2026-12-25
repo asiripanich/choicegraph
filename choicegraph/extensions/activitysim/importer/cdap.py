@@ -27,7 +27,7 @@ from .translator import ImportError_, Translator
 def interactions(csv: Path) -> list[dict]:
     """INTERACTION_COEFFICIENTS rows as the kind's `interactions:` entries."""
     out: list[dict] = []
-    for line in csv.read_text().splitlines()[1:]:
+    for line in csv.read_text(encoding="utf-8").splitlines()[1:]:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         alt, kind, coef = (c.strip() for c in line.split(",")[:3])

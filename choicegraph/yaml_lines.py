@@ -98,7 +98,7 @@ def located(error: SpecError, files: list[Path]) -> SpecError:
     found = None
     for f in files:
         try:
-            hit = locate(message, key_lines(f.read_text()))
+            hit = locate(message, key_lines(f.read_text(encoding="utf-8")))
         except OSError:
             continue
         if hit is not None and (found is None or hit[0] > found[1][0]):

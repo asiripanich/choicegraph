@@ -144,16 +144,16 @@ def toll(step):
     with step.write_skims() as w:
         for period in ("AM", "IP"):
             w.add("car_time", period, np.full((n, n), 9.0))
-    (step.outputs / "toll.txt").write_text("9.0")
+    (step.outputs / "toll.txt").write_text("9.0", encoding="utf-8")
 
 
 def count_tours(step):
-    with open(step.outputs / "toll.txt", "a") as f:
+    with open(step.outputs / "toll.txt", "a", encoding="utf-8") as f:
         f.write(f" for {step.table('tours').height} tours")
 
 
 def count_cars(step):
-    (step.outputs / "cars.txt").write_text(str(step.matrices("demand").total()))
+    (step.outputs / "cars.txt").write_text(str(step.matrices("demand").total()), encoding="utf-8")
 """
 BEFORE = """steps:
   - {stage: before, python: steps.toll, reads: [zones], writes: [skims.car_time]}

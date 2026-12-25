@@ -86,7 +86,7 @@ class SkimStore(Skims):
         mf = self.folder / "manifest.json"
         if not mf.exists():
             raise DataError(f"{self.folder} is not a skim store (no manifest.json)")
-        self.manifest = json.loads(mf.read_text())
+        self.manifest = json.loads(mf.read_bytes())
         if "data" not in self.manifest:  # the layout before skims.bin: one .npy per matrix
             raise DataError(
                 f"{mf}: this skim store has one file per matrix; rebuild it from its OMX file with convert_omx"
@@ -536,7 +536,7 @@ class SkimStoreWriter:
         }
         np.save(self.folder / "zones.npy", self.zone_ids)
         tmp = self.folder / "manifest.json.tmp"
-        tmp.write_text(json.dumps(manifest, indent=1))
+        tmp.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
         os.replace(tmp, self.folder / "manifest.json")  # store becomes valid only now
         return self.folder
 

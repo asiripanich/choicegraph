@@ -152,7 +152,8 @@ class Writer:
                     "linked": reuse.linked,
                 },
                 indent=1,
-            )
+            ),
+            encoding="utf-8",
         )
         self.reuse = reuse.next(folder)
         self.made = [*(self.made if self.spec.keep == "all" else ()), folder]
@@ -170,7 +171,7 @@ def _folders(root: Path) -> list[Path]:
 
 def checkpoints_of(folder: Path) -> list[tuple[Path, dict]]:
     """(folder, checkpoint.json) of each checkpoint of a run, in the order they were made."""
-    return [(f, json.loads((f / "checkpoint.json").read_text())) for f in _folders(Layout(folder).checkpoints)]
+    return [(f, json.loads((f / "checkpoint.json").read_bytes())) for f in _folders(Layout(folder).checkpoints)]
 
 
 def find(folder: str | Path, step: str | None = None) -> Path:

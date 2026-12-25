@@ -22,12 +22,14 @@ def write_project(
     `code` is its steps.py, `project` more lines of project.yaml (`seed: 1`)."""
     folder = root / "packages" / package
     (folder / "models").mkdir(parents=True, exist_ok=True)
-    (root / "project.yaml").write_text(f"{project}data: data.py:build\nrun: [{package}]\n")
-    (root / "data.py").write_text(data)
-    (folder / "entities.yaml").write_text(entities)
-    (folder / "package.yaml").write_text(f"package: {package}\nsteps:" + (f"\n{steps}" if steps else " []\n"))
+    (root / "project.yaml").write_text(f"{project}data: data.py:build\nrun: [{package}]\n", encoding="utf-8")
+    (root / "data.py").write_text(data, encoding="utf-8")
+    (folder / "entities.yaml").write_text(entities, encoding="utf-8")
+    (folder / "package.yaml").write_text(
+        f"package: {package}\nsteps:" + (f"\n{steps}" if steps else " []\n"), encoding="utf-8"
+    )
     if code:
-        (folder / "steps.py").write_text(code)
+        (folder / "steps.py").write_text(code, encoding="utf-8")
     for name, text in models.items():
-        (folder / "models" / name).write_text(text)
+        (folder / "models" / name).write_text(text, encoding="utf-8")
     return root

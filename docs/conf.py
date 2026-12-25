@@ -18,7 +18,9 @@ DOCS = Path(__file__).parent
 ROOT = DOCS.parent
 
 project = "choicegraph"
-release = version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]  # the package's own
+release = version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+    "version"
+]  # the package's own
 author = "Amarin"
 copyright = "2026, Amarin"
 
@@ -87,7 +89,7 @@ def _draw_graphs() -> None:
     for project_name, extra, name in jobs:
         folder = str(ROOT / "examples" / project_name)
         cmd = [sys.executable, "-m", "choicegraph", "graph", folder, *extra, "-o", str(out / name)]
-        subprocess.run(cmd, check=True, cwd=ROOT, capture_output=True, text=True)
+        subprocess.run(cmd, check=True, cwd=ROOT, capture_output=True, encoding="utf-8")
 
 
 _draw_graphs()

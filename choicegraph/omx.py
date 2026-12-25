@@ -60,7 +60,7 @@ def omx_changed(folder: str | Path, omx_paths: Sequence[str | Path]) -> bool:
     """Whether the store in `folder` was made from other OMX files than these. False when there is no store, and
     for a store that was not made from OMX files."""
     try:
-        source = json.loads((Path(folder) / "manifest.json").read_text())["source"]
+        source = json.loads((Path(folder) / "manifest.json").read_bytes())["source"]
     except (FileNotFoundError, KeyError):
         return False
     return bool(source.get("omx")) and files_changed(source["omx"], omx_paths)

@@ -633,7 +633,7 @@ class World:
                     df.write_parquet(folder / kind / f"{name}.parquet")
                 else:
                     reuse.table(kind, name, df, folder / kind / f"{name}.parquet", f"{kind}/{name}.parquet")
-        (folder / "keys.json").write_text(json.dumps(self._max_key))
+        (folder / "keys.json").write_text(json.dumps(self._max_key), encoding="utf-8")
 
     @classmethod
     def load(
@@ -674,7 +674,7 @@ class World:
                     wanted |= {link.name for link in decl.one_links(name)}
                     lazy = lazy.select([c for c in have if c in wanted])
                 tables[name] = lazy.collect()
-        world._max_key = {k: int(v) for k, v in json.loads((folder / "keys.json").read_text()).items()}
+        world._max_key = {k: int(v) for k, v in json.loads((folder / "keys.json").read_bytes()).items()}
         return world
 
     def memory(self) -> dict[str, int]:

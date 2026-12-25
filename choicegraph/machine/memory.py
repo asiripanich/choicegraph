@@ -69,7 +69,7 @@ def own_bytes(pid: int) -> int | None:
         usage = _mac_usage(pid)
         return None if usage is None else int(usage.footprint)
     try:
-        with open(f"/proc/{pid}/status") as f:
+        with open(f"/proc/{pid}/status", encoding="utf-8") as f:
             for line in f:
                 if line.startswith("RssAnon:"):
                     return int(line.split()[1]) * 1024
@@ -140,7 +140,7 @@ def memory() -> Memory:
             own, total, peak = int(usage.footprint), int(usage.resident), int(usage.lifetime_max_footprint)
     else:
         try:
-            with open("/proc/self/statm") as f:
+            with open("/proc/self/statm", encoding="utf-8") as f:
                 _, resident, shared = (int(x) * os.sysconf("SC_PAGE_SIZE") for x in f.read().split()[:3])
             own, total = resident - shared, resident
             _mine["peak"] = max(_mine["peak"], own)
@@ -159,7 +159,7 @@ def machine_gb() -> float | None:
         return None
     for limit in ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"):
         try:
-            text = Path(limit).read_text().strip()
+            text = Path(limit).read_text(encoding="utf-8").strip()
         except OSError:
             continue
         if text.isdigit():
@@ -171,7 +171,7 @@ def available_gb() -> float | None:
     """The memory free for new work right now, GB, as the OS reports it as available (page cache that can be
     dropped counts), and within the container's limit when there is one. None when it cannot be read."""
     try:  # Linux
-        for line in Path("/proc/meminfo").read_text().splitlines():
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
             if line.startswith("MemAvailable:"):
                 free = int(line.split()[1]) * 1024 / 1e9
                 break
@@ -185,14 +185,14 @@ def available_gb() -> float | None:
             ("/sys/fs/cgroup/memory/memory.limit_in_bytes", "/sys/fs/cgroup/memory/memory.usage_in_bytes"),
         ):
             try:
-                cap = Path(limit).read_text().strip()
+                cap = Path(limit).read_text(encoding="utf-8").strip()
                 if cap.isdigit() and int(cap) < 1 << 60:
-                    free = min(free, (int(cap) - int(Path(used).read_text().strip())) / 1e9)
+                    free = min(free, (int(cap) - int(Path(used).read_text(encoding="utf-8").strip())) / 1e9)
             except (OSError, ValueError):
                 continue
         return max(free, 0.0)
     try:  # macOS: free, file-backed (the cache that can be dropped) and purgeable pages; "inactive" holds app memory
-        out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5, check=True).stdout
+        out = subprocess.run(["vm_stat"], capture_output=True, encoding="utf-8", timeout=5, check=True).stdout
         found = re.search(r"page size of (\d+) bytes", out)
         if found is None:
             return None

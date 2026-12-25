@@ -84,7 +84,7 @@ class Scenario:
     @property
     def rows(self) -> dict[str, tuple[Path, str]]:
         """model -> the CSV of its changed rows, and the line that names it (core.settings.coefficient_rows)."""
-        lines = key_lines(self.file.read_text())
+        lines = key_lines(self.file.read_text(encoding="utf-8"))
         return {m: (f, f"{self.label}:{lines.get(('coefficients', m), 1)}") for m, f in self.coefficients.items()}
 
     def coefficient_changes(self, model: str) -> pl.DataFrame:

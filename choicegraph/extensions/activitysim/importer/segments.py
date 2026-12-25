@@ -157,13 +157,13 @@ def main(argv=None):
     specs, tables = {}, {}
     for seg, d in segs:
         (y,) = Path(d).glob("*.yaml")
-        specs[seg] = load_yaml(y.read_text())
+        specs[seg] = load_yaml(y.read_text(encoding="utf-8"))
         tables[seg] = pl.read_csv(next(Path(d).glob("*.csv")), schema_overrides={"index": pl.String})
     spec, table = combine(specs, tables, o.by)
     out = Path(o.out)
     out.mkdir(parents=True, exist_ok=True)
     name = spec["model"]
-    (out / f"{name}.yaml").write_text(yaml.safe_dump(spec, sort_keys=False, width=10_000))
+    (out / f"{name}.yaml").write_text(yaml.safe_dump(spec, sort_keys=False, width=10_000), encoding="utf-8")
     table.write_csv(out / f"{name}.csv")
     print(f"{out / name}.yaml: {table['name'].n_unique()} coefficients over {len(segs)} segments")
 

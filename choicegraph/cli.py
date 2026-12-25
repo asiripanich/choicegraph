@@ -945,14 +945,14 @@ def cmd_schema(args) -> int:
     current = {}
     if path.exists():
         try:
-            current = json.loads(path.read_text() or "{}")
+            current = json.loads(path.read_text(encoding="utf-8") or "{}")
         except json.JSONDecodeError:
             print(f"{path} is not plain JSON (comments?), so it is left as it is; add this to it:")
             print(json.dumps(setting, indent=2))
             return 0
     current["yaml.schemas"] = {**(current.get("yaml.schemas") or {}), **setting["yaml.schemas"]}
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(current, indent=2) + "\n")
+    path.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
     print(f"set yaml.schemas in {path}")
     return 0
 

@@ -107,7 +107,7 @@ class Report:
 
     def write(self, folder: Path) -> Path:
         path = folder / "import_report.md"
-        path.write_text(self.markdown())
+        path.write_text(self.markdown(), encoding="utf-8")
         return path
 
 

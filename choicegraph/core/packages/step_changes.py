@@ -119,7 +119,7 @@ class Place:
 def places(file: Path, raw: dict, full: dict, below: dict[str, list[Place]]) -> dict[str, list[Place]]:
     """The places of `below`, a parent's, with those of the project that extends it: by the full name of a step, the
     nearest project first. raw: its `steps:`; full: the same with full names."""
-    lines = key_lines(file.read_text())
+    lines = key_lines(file.read_text(encoding="utf-8"))
     out = dict(below)
     for written, (name, change) in zip(raw, full.items()):
         keys = frozenset(change) if isinstance(change, dict) else frozenset()

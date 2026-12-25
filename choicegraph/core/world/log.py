@@ -283,7 +283,7 @@ class ChoiceLog:
         self.folder.mkdir(parents=True, exist_ok=True)
         if models:
             (self.folder / "models.json").write_text(
-                json.dumps({k: asdict(v) for k, v in self.models.items()}, indent=1)
+                json.dumps({k: asdict(v) for k, v in self.models.items()}, indent=1), encoding="utf-8"
             )
         self._write_small(self.folder)
 
@@ -470,7 +470,9 @@ class ChoiceLog:
                         shutil.copytree(self.folder / kind, folder / kind)
         else:
             self._write_all(folder)
-        (folder / "models.json").write_text(json.dumps({k: asdict(v) for k, v in self.models.items()}, indent=1))
+        (folder / "models.json").write_text(
+            json.dumps({k: asdict(v) for k, v in self.models.items()}, indent=1), encoding="utf-8"
+        )
         self._write_small(folder, record)
 
     def _save_record(self, folder: str | Path, record: str | Path | None = None) -> None:
@@ -515,9 +517,9 @@ class ChoiceLog:
                     target = folder / path.relative_to(save).with_name(f"block-{rank}.parquet")
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(path, target)
-            for model, info in json.loads((save / "models.json").read_text()).items():
+            for model, info in json.loads((save / "models.json").read_bytes()).items():
                 models.setdefault(model, info)
-        (folder / "models.json").write_text(json.dumps(models, indent=1))
+        (folder / "models.json").write_text(json.dumps(models, indent=1), encoding="utf-8")
         for name, where in (("loop", record), ("demand", folder), ("shadow_rounds", folder)):
             if (saves[0] / f"{name}.parquet").exists():
                 where.mkdir(parents=True, exist_ok=True)
@@ -531,7 +533,7 @@ class ChoiceLog:
         query needs are read. record: where loop.parquet is (default: folder); demand.parquet is beside the choices."""
         folder = Path(folder)
         record = Path(record) if record is not None else folder
-        log = cls(models={k: ModelInfo(**v) for k, v in json.loads((folder / "models.json").read_text()).items()})
+        log = cls(models={k: ModelInfo(**v) for k, v in json.loads((folder / "models.json").read_bytes()).items()})
         log.folder = folder
         log._record_to = None if record == folder else record
         for row in pl.read_parquet(folder / "skims.parquet").iter_rows(named=True):

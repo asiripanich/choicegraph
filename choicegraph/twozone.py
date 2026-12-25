@@ -93,7 +93,7 @@ class SmallZones:
         mf = folder / "manifest.json"
         if not mf.exists():
             raise DataError(f"{folder} is not a small zones folder (no manifest.json)")
-        manifest = json.loads(mf.read_text())
+        manifest = json.loads(mf.read_bytes())
         if manifest.get("format") != FORMAT:
             raise DataError(f"{mf}: expected format {FORMAT!r}, found {manifest.get('format')!r}")
         lists: dict[int, tuple[np.ndarray, np.ndarray]] = {}
@@ -164,7 +164,7 @@ class SmallZonesWriter:
         self._save("large_zones.npy", self.large_ids)
         manifest = {"format": FORMAT, "files": self._files, "matrices": self._entries, "source": self.source}
         tmp = self.folder / "manifest.json.tmp"
-        tmp.write_text(json.dumps(manifest, indent=1))
+        tmp.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
         os.replace(tmp, self.folder / "manifest.json")
         return self.folder
 
@@ -212,7 +212,7 @@ def write_two_zone_store(
             return False
         made = SmallZones.open(folder / "small")
         same = np.array_equal(made.zone_ids, zones) and np.array_equal(made.large_ids, large_zones)
-        source = json.loads((folder / "small" / "manifest.json").read_text()).get("source", [])
+        source = json.loads((folder / "small" / "manifest.json").read_bytes()).get("source", [])
         return same and not files_changed(source, files)
 
     if not overwrite and current():

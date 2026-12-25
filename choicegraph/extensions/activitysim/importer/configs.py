@@ -81,7 +81,7 @@ class Configs:
 
 def load_yaml_file(path: Path) -> dict:
     """A yaml file as a dict; ActivitySim's jinja-style `%` lines and tabs are not read."""
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     try:
         return load_foreign_yaml(text) or {}
     except yaml.YAMLError:
@@ -92,7 +92,7 @@ def load_yaml_file(path: Path) -> dict:
 @cache
 def extension_yaml(name: str) -> dict:
     """A YAML file of the activitysim extension. It is read once and shared, so do not change what this returns."""
-    return load_yaml((resources.files("choicegraph.extensions.activitysim") / name).read_text())
+    return load_yaml((resources.files("choicegraph.extensions.activitysim") / name).read_text(encoding="utf-8"))
 
 
 def expression_rows(csv: str | Path) -> list[tuple[str, str]]:

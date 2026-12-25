@@ -37,7 +37,7 @@ def size_terms(cfgs: Configs, selector: str) -> dict[str, dict[str, float]]:
     path = cfgs.path("destination_choice_size_terms.csv")
     if path is None:
         return {}
-    lines = [ln for ln in path.read_text().splitlines() if not ln.lstrip().startswith("#")]
+    lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if not ln.lstrip().startswith("#")]
     df = pl.read_csv("\n".join(lines).encode())
     out: dict[str, dict[str, float]] = {}
     for row in df.filter(pl.col("model_selector") == selector).iter_rows(named=True):

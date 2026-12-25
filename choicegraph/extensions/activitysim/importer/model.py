@@ -244,7 +244,8 @@ class Model:
             self.report.add_rows(self.asim, str(alts_pre["SPEC"]), made.skipped)
         alt_file = cfgs.path(over.get("alternative_columns"))
         if alt_file is not None:  # an alternatives table: its columns are the alternative's
-            names |= {c.strip(): f"alt.{c.strip()}" for c in alt_file.read_text().splitlines()[0].split(",")}
+            header = alt_file.read_text(encoding="utf-8").splitlines()[0]
+            names |= {c.strip(): f"alt.{c.strip()}" for c in header.split(",")}
         self.names = names
 
     def _read_preprocessor(self) -> None:

@@ -73,7 +73,7 @@ class ModelsFolder:
     def write(self, folder: Path) -> None:
         folder.mkdir(parents=True, exist_ok=True)
         for name, spec in self._specs.items():
-            (folder / f"{name}.yaml").write_text(spec.text())
+            (folder / f"{name}.yaml").write_text(spec.text(), encoding="utf-8")
         for name, content in self._others.items():
             if isinstance(content, bytes):
                 (folder / name).write_bytes(content)

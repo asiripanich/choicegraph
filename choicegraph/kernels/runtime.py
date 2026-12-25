@@ -54,13 +54,13 @@ def _write(path: Path, text: str) -> None:
     """Keep `text` at `path`, whole or not at all. The folder is the user's alone, so
     nobody can change the file between the check and the load."""
     try:
-        if path.read_text() == text:  # only ever run what was written here
+        if path.read_text(encoding="utf-8") == text:  # only ever run what was written here
             return
     except OSError:
         pass
     handle, scratch = tempfile.mkstemp(dir=path.parent, suffix=".tmp")  # new, mode 0600
     try:
-        with os.fdopen(handle, "w") as out:
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
             out.write(text)
         os.replace(scratch, path)
     except BaseException:

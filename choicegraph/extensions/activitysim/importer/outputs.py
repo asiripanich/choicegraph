@@ -95,7 +95,8 @@ def add_outputs(
                 ModelLine(asim, f"activitysim.{asim}" if steps else "models/summaries.yaml", 0, 0, said)
             )
     if made:
-        with (package / "package.yaml").open("a") as f:  # steps: is the file's last key, and models its last stage
+        # steps: is the file's last key, and models its last stage
+        with (package / "package.yaml").open("a", encoding="utf-8") as f:
             f.write(
                 yaml.dump({"outputs": made}, sort_keys=False, width=110, default_flow_style=None).replace(
                     "outputs:", "  outputs:", 1
@@ -104,7 +105,7 @@ def add_outputs(
 
 
 def _dump(path: Path, comment: str, body: Any) -> None:
-    path.write_text(comment + yaml.dump(body, sort_keys=False, width=110, default_flow_style=None))
+    path.write_text(comment + yaml.dump(body, sort_keys=False, width=110, default_flow_style=None), encoding="utf-8")
 
 
 def _known(decl, table: str) -> set[str]:
@@ -357,7 +358,8 @@ def _summaries(out: Path, decl: Declarations, asked: bool) -> tuple[str, list[st
     )
     (out / "packages/activitysim/models" / SUMMARIES_FILE).write_text(
         "# Written to the run's summaries folder, one CSV each; `choicegraph compare` sets two runs' side by side.\n"
-        f"summaries:\n{lines}"
+        f"summaries:\n{lines}",
+        encoding="utf-8",
     )
     left = "; summarize.csv is not converted" if asked else ""
     return f"summaries: {', '.join(kept)} (those of the MTC starter whose columns the project has{left})", []

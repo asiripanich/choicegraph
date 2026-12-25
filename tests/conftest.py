@@ -44,6 +44,9 @@ os.environ.setdefault("CHOICEGRAPH_CACHE", str(Path(tempfile.gettempdir()) / "ch
 # next, which then fails the quick-suite limit on a machine with many cores. Set before numpy is imported, and
 # inherited by the workers.
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+# A text file that choicegraph reads or writes with no encoding= is read in the machine's own on Windows, so it is an
+# error here (filterwarnings in pyproject.toml). Python looks for this as it starts: the workers have it, -n 0 has not.
+os.environ.setdefault("PYTHONWARNDEFAULTENCODING", "1")
 
 # the asserts of the helper modules say what differed too
 pytest.register_assert_rewrite("citydata", "kerneldata", "pnr_capacity_project")

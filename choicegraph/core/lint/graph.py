@@ -465,7 +465,7 @@ def _skim_problems(g: SystemGraph, options: dict, pdecl, checks: Collection[Step
     manifests = [store / "manifest.json" for store in store_folders(pdecl.skims, pdecl.root, options)]
     if not manifests or not all(m.exists() for m in manifests):
         return []
-    have = {e["name"] for m in manifests for e in json.loads(m.read_text())["matrices"]}
+    have = {e["name"] for m in manifests for e in json.loads(m.read_bytes())["matrices"]}
     have |= {name for c in checks for where, name in c.touched.writes if where == "skims"}
     readers: dict[str, list[StepChecks]] = {}  # skim -> the steps that read it
     for c in checks:

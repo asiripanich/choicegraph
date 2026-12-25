@@ -62,7 +62,7 @@ def set_of(run: str | Path) -> Path | None:
 
 
 def read(folder: str | Path) -> dict:
-    return json.loads((Path(folder) / FILE).read_text())
+    return json.loads((Path(folder) / FILE).read_bytes())
 
 
 def run_metas(folder: str | Path) -> dict[int, dict]:
@@ -70,7 +70,7 @@ def run_metas(folder: str | Path) -> dict[int, dict]:
     out = {}
     for path in Path(folder).glob(f"{PREFIX}*/run.json"):
         try:
-            out[int(path.parent.name[len(PREFIX) :])] = json.loads(path.read_text())
+            out[int(path.parent.name[len(PREFIX) :])] = json.loads(path.read_bytes())
         except ValueError:
             continue
     return dict(sorted(out.items()))

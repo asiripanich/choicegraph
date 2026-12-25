@@ -134,7 +134,7 @@ def list_runs(root: str | Path) -> list[dict]:
         if marker is None:
             continue
         try:
-            meta = seeds.summary(folder) if marker == seeds.FILE else json.loads((folder / marker).read_text())
+            meta = seeds.summary(folder) if marker == seeds.FILE else json.loads((folder / marker).read_bytes())
         except (OSError, ValueError, KeyError):
             meta = {"status": "unreadable"}
         meta["status"] = status(meta)
@@ -231,7 +231,7 @@ def put(marker: Path, said: dict) -> None:
     """Write a run.json or seeds.json in one step: when that fails the old one is still whole, and a copy of the run
     made with hard links keeps its own."""
     new = marker.with_name(marker.name + ".new") if marker.exists() else marker
-    new.write_text(json.dumps(said, indent=1, default=str))
+    new.write_text(json.dumps(said, indent=1, default=str), encoding="utf-8")
     new.replace(marker)
 
 
@@ -242,7 +242,7 @@ def process() -> dict:
 
 def read(folder: str | Path) -> dict:
     try:
-        return json.loads((Path(folder) / "run.json").read_text())
+        return json.loads((Path(folder) / "run.json").read_bytes())
     except OSError:
         from . import seeds
 
@@ -286,7 +286,7 @@ def git_state(root: str | Path) -> dict | None:
     """The project's git commit and whether it has uncommitted changes; None outside a git checkout."""
     try:
         run = lambda *a: subprocess.run(  # one short call used twice
-            ["git", "-C", str(root), *a], capture_output=True, text=True, timeout=10, check=True
+            ["git", "-C", str(root), *a], capture_output=True, encoding="utf-8", timeout=10, check=True
         ).stdout.strip()
         return {"commit": run("rev-parse", "HEAD"), "dirty": bool(run("status", "--porcelain", "--", "."))}
     except (OSError, subprocess.SubprocessError):
@@ -395,9 +395,9 @@ def write_config(decl, folder: str | Path) -> Path:
         over = f"resolved over its parents ({chain}); extends: is gone" if chain else "without its coefficients:"
         rows = "; the rows of coefficients: are in the packages' CSVs" if decl.changed_rows else ""
         text = yaml.safe_dump(extends.resolve(decl.config).raw, sort_keys=False, width=120)
-        (dest / "project.yaml").write_text(f"# the project's project.yaml {over}{rows}\n{text}")
+        (dest / "project.yaml").write_text(f"# the project's project.yaml {over}{rows}\n{text}", encoding="utf-8")
     if decl.constants:  # one file: the constants of the project and its parents, resolved
-        (dest / constants_file.FILE).write_text(constants_file.dump(decl.constants))
+        (dest / constants_file.FILE).write_text(constants_file.dump(decl.constants), encoding="utf-8")
     for ref in dict.fromkeys(a for a in adapters if a):
         file = ref.partition(":")[0]
         adapter = decl.find_config(file)
@@ -444,7 +444,7 @@ def _unite_entities(decl, name: str, folder: Path) -> None:
     united = entity_files.merge_files([(read_yaml(f) or {}).get("entities") or {} for f in files], name)
     text = yaml.safe_dump({"entities": united}, sort_keys=False, width=120)
     (folder / "entities.yaml").write_text(
-        f"# the entities.yaml files of the project and the projects it extends, united\n{text}"
+        f"# the entities.yaml files of the project and the projects it extends, united\n{text}", encoding="utf-8"
     )
 
 
@@ -553,7 +553,7 @@ def _replaceable(folder: Path, protect: tuple[Path, ...]) -> dict | None:
             "give another --name or --out, or remove it"
         )
     try:
-        meta = json.loads((folder / marker).read_text())
+        meta = json.loads((folder / marker).read_bytes())
     except (OSError, ValueError):
         meta = {}
     pid = meta.get("pid") if meta.get("status") == "running" else None
