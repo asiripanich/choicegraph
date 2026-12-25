@@ -648,6 +648,12 @@ output folder of one finished ActivitySim run. For each ActivitySim step it take
 before that step, runs your project's step on them with the random numbers ActivitySim drew, and compares the choices and
 the columns that the step changed. So no difference is chance, and one in an early model does not spread to the models
 after it. It needs neither ActivitySim nor pandas.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/switching.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/f278b2a2280dfb3e01a2ea0f809a487f13ae2c31/videos/switching.mp4" aria-label="Video: Does it choose the same?, 2:12"></video>
+<figcaption><strong>Video, 2:12.</strong> Compare every choice with your own ActivitySim run, find a wrong sign, and see how six example regions do. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
 <div class="cg-figure">
 <svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 424" role="img" aria-label="How choicegraph compare activitysim works. An ActivitySim run leaves its tables after each step. Each step of your project starts from ActivitySim's tables of just before it, with the same random numbers, and its choices are held against ActivitySim's tables of just after it. The next step starts from ActivitySim's tables again, not from your project's, so a difference stays in the model that made it.">
   <defs><marker id="cg-achead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
