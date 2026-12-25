@@ -112,6 +112,7 @@ function Editor({ run, table, at, filters, set, close }) {
   const rest = list.filter((_, i) => i !== at);
   const [columns, setColumns] = useState(null);
   const [find, setFind] = useState("");
+  const [opened, setOpened] = useState([]);  // the groups that list all their columns
   const [column, setColumn] = useState(was && was.column || null);
   const [writing, setWriting] = useState(!!was && !was.column);
   const [text, setText] = useState(was ? was.text : "");  // the expression, as the choices below write it or as it is typed
@@ -143,7 +144,7 @@ function Editor({ run, table, at, filters, set, close }) {
   }, [text]);
 
   const wanted = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const fits = (c) => wanted.every((w) => `${c.name} ${c.says} ${c.step || ""}`.toLowerCase().includes(w));
+  const fits = (c) => wanted.every((w) => [c.name, c.says, c.formula, ...c.steps, ...c.codes.map((x) => x.label)].join(" ").toLowerCase().includes(w));
   const found = (columns || []).filter(fits);
   const pick = (c) => {
     if (writing) { setText((t) => `${t}${t && !/[\s([]$/.test(t) ? " " : ""}${c.name}`); return; }
@@ -158,27 +159,28 @@ function Editor({ run, table, at, filters, set, close }) {
       <div class="ccols-list" ref=${cols}>
         ${error ? html`<p class="error sm">${error}</p>` : !columns ? html`<p class="mut sm">Reading the columns…</p>` : null}
         ${Object.entries(GROUPS).map(([g, title]) => {
-          const of = found.filter((c) => c.group === g);
+          const all = found.filter((c) => c.group === g);
+          const of = wanted.length || opened.includes(g) ? all : all.filter((c) => !c.more || c.name === column);  // the others mean little to most
           let link = null;
-          return of.length ? html`<div role="group" aria-label=${title}><h4>${title}</h4>${of.map((c) => {
+          return all.length ? html`<div role="group" aria-label=${title}><h4>${title}</h4>${of.map((c) => {
             const under = g === "areas" ? c.name.slice(0, c.name.lastIndexOf(".")) : null;
             const top = under !== link ? html`<p class="clink">of the <span class="mono">${soft(under)}</span></p>` : null;
             link = under;
-            return html`${top}<button class="ccol-pick" aria-pressed=${!writing && c.name === column} title=${c.step ? `${c.name}, from ${c.step}` : c.name} onClick=${() => pick(c)}>
-              <span class="mono">${soft(under ? c.name.slice(under.length + 1) : c.name)}</span>${c.says ? html`<span class="csays">${c.says}</span>` : null}</button>`;
-          })}</div>` : null;
+            return html`${top}<button class="ccol-pick" aria-pressed=${!writing && c.name === column} title=${c.steps.length ? `${c.name}, from ${among(c.steps)}` : c.name} onClick=${() => pick(c)}>
+              <span class="mono">${soft(under ? c.name.slice(under.length + 1) : c.name)}</span>${c.says ? html`<span class="csays">${c.says}</span>` : c.formula ? html`<span class="csays mono">${c.formula}</span>` : null}</button>`;
+          })}${of.length < all.length ? html`<button class="link sm" onClick=${() => setOpened([...opened, g])}>Show ${all.length - of.length} more</button>` : null}</div>` : null;
         })}
         ${columns && !found.length ? html`<p class="mut sm">No column has these words.</p>` : null}
       </div>
     </div>
     <div class="cchoose">
       <div class="cchoose-head"><div><h3>${writing ? "Your own expression" : column ? html`<span class="mono">${soft(column)}</span>` : `Which ${name}?`}</h3>
-        <p class="mut sm">${!writing && about && about.says ? `${about.says[0].toUpperCase()}${about.says.slice(1)}. ` : ""}${REACH[table] || `Keeps these ${name} only.`}</p></div>
+        <p class="mut sm">${!writing && about && about.says ? `${about.says[0].toUpperCase()}${about.says.slice(1)}. ` : ""}${!writing && about && about.formula ? html`Worked out as <span class="mono">${about.formula}</span>. ` : null}${REACH[table] || `Keeps these ${name} only.`}</p></div>
         <button class="link sm" onClick=${() => setWriting(!writing)}>${writing ? "Pick a column" : "Write it yourself"}</button></div>
-      ${!writing && about && (about.group === "models" || about.step) ? html`<p class="cown sm">A model makes this${about.step ? html` (<span class="mono">${about.step}</span>)` : null}, so each run uses its own. The rows kept can differ between runs.</p>` : null}
+      ${!writing && about && (about.group === "models" || about.steps.length) ? html`<p class="cown sm">A model makes this${about.steps.length ? html` (<span class="mono">${among(about.steps)}</span>)` : null}, so each run uses its own. The rows kept can differ between runs.</p>` : null}
       ${writing ? html`<label class="cwrite"><span class="mut sm">Written like the <span class="mono">where:</span> of a summary. A column on the left adds its name.</span>
           <textarea class="txt" rows="3" spellcheck="false" value=${text} placeholder="income < 50000 or hhsize > 4" onInput=${(e) => setText(e.target.value)}></textarea></label>`
-        : column ? html`<${Choices} key=${column} run=${run} table=${table} column=${column} others=${others} was=${was && was.column === column ? was : null} write=${setText} />`
+        : column ? html`<${Choices} key=${column} run=${run} table=${table} column=${column} unit=${about ? about.unit : ""} others=${others} was=${was && was.column === column ? was : null} write=${setText} />`
         : html`<p class="mut">Pick a column on the left to see what it holds.</p>`}
       ${text.trim() && count && count.text === text && count.error ? html`<p class="error sm" role="alert">${count.error}</p>` : null}
       <div class="cfoot"><span class="mono cexpr">${text}</span>
@@ -189,7 +191,7 @@ function Editor({ run, table, at, filters, set, close }) {
 }
 
 // the values of a column with their rows, or from and to for a number with many
-function Choices({ run, table, column, others, was, write }) {
+function Choices({ run, table, column, unit, others, was, write }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [on, setOn] = useState(was && was.values || []);
@@ -214,7 +216,7 @@ function Choices({ run, table, column, others, was, write }) {
     const wrong = Number.isNaN(from) || Number.isNaN(to) || ends.from.trim() && ends.to.trim() && from > to;
     return html`<div><div class="crange-in"><label>From <input class="txt" inputmode="decimal" value=${ends.from} placeholder=${data.low} onInput=${set("from")} /></label>
       <label>to <input class="txt" inputmode="decimal" value=${ends.to} placeholder=${data.high} onInput=${set("to")} /></label>
-      <span class="mut sm">It runs from ${number(data.low)} to ${number(data.high)}. Leave one empty for no limit.</span></div>
+      <span class="mut sm">It runs from ${number(data.low)} to ${number(data.high)}${unit ? ` ${unit}` : ""}. Leave one empty for no limit.</span></div>
       ${wrong ? html`<p class="sm cwarn" role="alert">Type numbers, the smaller one first.</p>` : null}</div>`;
   }
   const flip = (v) => {
@@ -234,6 +236,7 @@ function Choices({ run, table, column, others, was, write }) {
     ${data.more ? html`<p class="mut sm">${whole(data.more)} rarer values are not listed. Write the expression yourself to use one.</p>` : null}
   </div>`;
 }
+const among = (steps) => steps.length > 3 ? `${steps.slice(0, 2).join(", ")} and ${steps.length - 2} more` : steps.join(", ");
 const number = (v) => typeof v === "number" ? v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 3 }).replace("-", "\u2212") : String(v);
 
 // ---------------------------------------------------------------------- a name for the filters, in segments.yaml
