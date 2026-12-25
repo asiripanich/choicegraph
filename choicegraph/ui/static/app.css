@@ -430,6 +430,7 @@ details.summary summary { cursor: pointer; }
 .ctitle h1 span { font-weight: 400; }
 .ccommand { display: flex; align-items: baseline; gap: 12px; overflow-wrap: anywhere; }
 .ccommand .link { flex: none; }
+.cflag { white-space: nowrap; }
 .cwarned { display: grid; gap: 5px; padding: 9px 14px; border-radius: 9px; background: var(--bad-bg); color: var(--bad); font-size: 13px; }
 .compare .cwarned p { margin: 0; }
 .cwarned .link { color: inherit; white-space: nowrap; }

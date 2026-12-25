@@ -151,7 +151,7 @@ function Title({ state, view, columns, here, some, question, base, wrong, askSav
   return html`<header class="ctitle">
     <div><h1>${!names.length ? html`${called(base) || state.base} <span>on its own</span>` : html`${names.length < 3 ? names.join(" and ") : `${names.length} runs`} <span>beside</span> ${called(base) || state.base}`}${view && view.segment ? html` <span>for</span> ${view.segment}` : null}</h1>
       ${unnamed ? html`<p class="sm cwarn">These filters have no name yet. <button class="link" onClick=${askSave}>Save these filters as a segment</button> to use them on the command line.</p>`
-        : view && view.command ? html`<p class="mut sm ccommand"><span>The same numbers on the command line: <span class="mono">${view.command}</span></span>
+        : view && view.command ? html`<p class="mut sm ccommand"><span>The same numbers on the command line: <span class="mono">${view.command.split(" ").map((w) => w.startsWith("--") ? html`<span class="cflag">${w}</span> ` : `${w} `)}</span></span>
           <button class="link sm" onClick=${copy}>${copied ? "Copied" : "Copy"}</button></p>` : null}
       ${saved ? html`<p class=${`sm ${saved.bad ? "error" : "csaved"}`} role="status">${saved.text}</p>` : null}</div>
     <button class="btn" disabled=${!view || !columns.length || unnamed || wrong} title=${unnamed ? "Save the filters as a segment first" : null} onClick=${save}>Save these tables</button>

@@ -218,8 +218,14 @@ def city(tmp_path_factory):
 
 
 def here(monkeypatch) -> None:
-    """The runs of a study in this process, one after another."""
-    monkeypatch.setattr(side_by_side, "start", lambda argv, console: Ended(main(argv)))
+    """The runs of a study in this process, one after another. The process keeps its cores, so that no test after this one is
+    cut to a run's share of them."""
+
+    def start(argv, console):
+        cut = argv.index("--cores") if "--cores" in argv else len(argv)
+        return Ended(main(argv[:cut]))
+
+    monkeypatch.setattr(side_by_side, "start", start)
     monkeypatch.setattr(side_by_side.time, "sleep", lambda s: None)
 
 
