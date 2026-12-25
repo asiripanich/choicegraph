@@ -7,6 +7,10 @@ model: outputs are views of the log.
 run, every choice goes to the log, and `choicegraph explain` gives the reasons behind any choice afterwards.
 
 ```{raw} html
+:file: ../_generated/showcase/video-choice-log.html
+```
+
+```{raw} html
 :file: ../_generated/showcase/choice-log.html
 ```
 
