@@ -11,6 +11,7 @@ from choicegraph.errors import DataError
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_sample_spec, load_spec
+from choicegraph.spec_tree import Ref
 from projects import write_project
 from toy_data import build_context
 from toy_models import PLACE, PLACE_OD, mode_model, place_sampler, place_spec
@@ -56,6 +57,28 @@ def test_logsums_are_worked_out_for_drawn_zones_only(ctx):
     U_s, U_f = sampled.utilities(), np.take_along_axis(full.utilities(), sampled.drawn, axis=1)
     assert np.allclose(U_s[drawn], U_f[drawn] + correction[drawn])
     assert (sampled.probabilities()[~drawn] == 0).all()
+
+
+def test_a_chooser_with_nothing_to_draw_is_told_so_when_the_model_reads_a_logsum(ctx):
+    closed = parse_spec(
+        {
+            "model": "place_sample",
+            "unit": "tours",
+            "od": PLACE_OD,
+            "alternatives_from": "zones",
+            "alternatives": ["zone"],
+            "utilities": PLACE,
+            "availability": {"zone": "chooser.tour_id % 7 != 1"},
+        }
+    )
+    spec = place_spec([*PLACE, "logsum.mode"], sample=3, logsums={"mode": "mode.yaml"})
+    subs = {"mode": mode_model(), SAMPLE_KEY: compile_model(closed, {"b_dist": -0.3})}
+    model, draws = compile_model(spec, {"b_dist": -0.3}, subs), RandomStreams(5).step("s")
+    bound = model.bind(ctx, draws=draws, terms=False, skip_stranded=True)  # as with skip_failed_households
+    none = bound.ids % 7 == 1
+    assert bound.stranded_error is not None and np.array_equal(bound.stranded_error.ids, bound.ids[none])
+    assert "the sample drawn leaves 0 of 3" in str(bound.stranded_error)
+    assert np.allclose(bound.probabilities().sum(axis=1), ~none)
 
 
 def test_draws_depend_only_on_the_chooser(ctx):
@@ -400,3 +423,45 @@ def test_a_large_poisson_sample_draws_the_same_zones_compiled(ctx, monkeypatch):
     assert np.allclose(q, expected, rtol=1e-12, atol=0) and (q[:, 0] == 0).all() and (q[:5, 1] == 1).all()
     assert np.array_equal(take, (draws.uniform(ids, keys) < q).astype(np.int64))
     assert np.array_equal(empty, ~take.any(axis=1) & (Q > 0).any(axis=1))
+
+
+@pytest.mark.parametrize("method", ["replacement", "poisson"])
+def test_a_sample_to_fit_coefficients_to(ctx, method):
+    """At the coefficients people chose by among every zone, the choice among the samples has no slope: summed over the
+    zones each could have chosen, by their chance, so that only the draws are random."""
+    truth, streams = {"b_dist": -0.9}, RandomStreams(1)
+    every = compile_model(place_spec(PLACE), truth).bind(ctx)
+    P, U, Q = every.probabilities(), every.utilities(), place_sampler().bind(ctx).probabilities()
+    x = np.stack([np.broadcast_to(every.resolve(Ref("dest", "jobs"), True), P.shape), every.X[:, :, 0]])
+    model = compile_model(place_spec(PLACE, sample=4, method=method), truth, {SAMPLE_KEY: place_sampler()})
+    draws = streams.step("place.sample")
+    drawn = _by_zone(model.bind(ctx, draws=draws, sample_method="replacement")) if method == "replacement" else None
+    slope, when_missing = np.zeros((2, every.n)), np.zeros((2, every.n))
+    for zone in range(P.shape[1]):
+        bound = model.bind(ctx, draws=draws, observed=np.full(every.n, zone))
+        times, q = _by_zone(bound), _by_zone(bound, bound.pick_prob)
+        assert (times.sum(axis=1) == 5).all() and (times[:, zone] >= 1).all()
+        assert drawn is None or np.array_equal(np.delete(times, zone, 1), np.delete(drawn, zone, 1))
+        # each has its probability in the sample model, also a zone that was put in without a draw
+        assert np.allclose(q[times > 0], Q[times > 0], rtol=1e-12, atol=0)
+        slope += P[:, zone] * (x[:, :, zone] - (_by_zone(bound, bound.probabilities()) * x).sum(axis=2))
+        # and with the chosen zone put in only when it was not drawn
+        times[:, zone] = np.maximum(times[:, zone] - 1, 1)
+        w = np.exp(U) * times / Q
+        when_missing += P[:, zone] * (x[:, :, zone] - (w * x).sum(axis=2) / w.sum(axis=1))
+    z, z_missing = (s.mean(axis=1) / s.std(axis=1) * every.n**0.5 for s in (slope, when_missing))
+    assert np.abs(z).max() < 3 and abs(z_missing[1]) > 8, (z, z_missing)  # the distance coefficient would be off
+
+
+def test_the_observed_zone_has_its_probability_when_the_sample_model_reads_a_logsum(ctx):
+    """It is worked out for that zone and a drawn one alone, each with its own logsum."""
+    logsums, coefs, utility = {"mode": "mode.yaml"}, {"b_dist": -0.3}, [*PLACE, "logsum.mode"]
+    sampler = compile_model(place_spec(utility, logsums=logsums), coefs, {"mode": mode_model()})
+    spec = place_spec(utility, sample=4, logsums=logsums)
+    model = compile_model(spec, coefs, {"mode": mode_model(), SAMPLE_KEY: sampler})
+    Q = sampler.bind(ctx).probabilities()
+    observed = np.arange(len(Q)) % Q.shape[1]
+    bound = model.bind(ctx, draws=RandomStreams(3).step("place.sample"), observed=observed)
+    drawn = bound.picks > 0
+    assert (bound.picks.sum(axis=1) == 5).all()
+    assert np.allclose(bound.pick_prob[drawn], np.take_along_axis(Q, bound.drawn, axis=1)[drawn], rtol=1e-12, atol=0)

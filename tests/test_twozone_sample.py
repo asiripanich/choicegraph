@@ -134,6 +134,58 @@ def test_a_zone_worth_minus_infinity_counts_as_available(skims):
     assert (two.picks.sum(axis=1) == 23).all()
 
 
+def test_choosers_without_a_zone_are_passed_over_when_the_bind_goes_on(skims):
+    """As with skip_failed_households: the others draw what they would have drawn."""
+    some = spec("place_sample", [*SIZE, *DIST], availability={"zone": "chooser.low > 0.1"})
+    bound = both(place(sampler=some), skims, skip_stranded=True)
+    none = make(skims[0]).table("tours")["low"].to_numpy() <= 0.1
+    for b in bound:
+        assert b.stranded_error is not None and b.stranded_error.ids.tolist() == b.ids[none].tolist() != []
+        assert np.allclose(b.probabilities().sum(axis=1), ~none)
+    assert np.array_equal(spread(bound[0], bound[0].picks), spread(bound[1], bound[1].picks))
+
+
+@pytest.mark.parametrize("column, closed", [("low", 0), ("want_jobs", 0), ("low", 3)])
+def test_a_blank_value_in_the_sample_model_stops_and_names_the_term(skims, column, closed):
+    """By large zone (low) and by small zone (want_jobs); not for a chooser with no zone to go to."""
+    sampler = spec("place_sample", [*SIZE, *DIST], availability={"zone": f"chooser.tour_id != {closed}"})
+    model, draws = place(sampler=sampler), RandomStreams(4).step("place.sample")
+    for level in skims:
+        ctx = make(level)
+        tours = ctx.table("tours").with_columns(pl.when(pl.col("tour_id") > 3).then(pl.col(column)).alias(column))
+        ctx = ctx.with_table("tours", tours)
+        with pytest.raises(BlankUtilities, match=f"{3 - (closed > 0)} choosers have blank util") as e:
+            model.bind(ctx, draws=draws)
+        assert f"reads tours.{column}, empty for" in str(e.value)
+
+
+@pytest.mark.parametrize("term", [*DIST[1:2], SIZE[0], "chooser.low > 0", "dest.jobs >= 0 and chooser.low > 0"])
+def test_a_sample_to_fit_to_leaves_out_who_has_a_blank_value(skims, term):
+    """In a term or in the availability, by large zone or by small zone: the others draw what they would have drawn."""
+    rule = {} if term in (*DIST, *SIZE) else {"availability": {"zone": term}}
+    model = place(sampler=spec("place_sample", [*SIZE, *DIST], **rule))
+    draws, observed = RandomStreams(4).step("place.sample"), np.full(80, 3)
+    column = "want_jobs" if term in SIZE else "low"
+    for level in skims:
+        whole = make(level)
+        blank = pl.col("tour_id").is_in([2, 5, 70])
+        tours = whole.table("tours").with_columns(pl.when(~blank).then(pl.col(column)).alias(column))
+        bind = {"draws": draws, "observed": observed}
+        full = model.bind(whole, **bind)
+        some = model.bind(whole.with_table("tours", tours), skip_stranded=True, **bind)
+        assert isinstance(some.stranded_error, BlankUtilities) and some.stranded_error.ids.tolist() == [2, 5, 70]
+        assert some.ids[some.blank].tolist() == [2, 5, 70] and not some.picks[some.blank].any()
+        assert np.array_equal(spread(some, some.picks)[~some.blank], spread(full, full.picks)[~some.blank])
+
+
+def test_a_sample_to_fit_coefficients_to(skims):
+    """Draws with replacement whatever the spec says, and the zone each chooser chose once more."""
+    chosen = np.random.default_rng(1).integers(0, 24, 80)
+    two, full = both(place(cap=True), skims, observed=chosen)
+    same(two, full)
+    assert (two.picks.sum(axis=1) == 6).all() and (spread(two, two.picks)[np.arange(80), chosen] >= 1).all()
+
+
 @pytest.mark.filterwarnings("ignore:divide by zero")
 @pytest.mark.parametrize(
     ("utilities", "more", "why"),

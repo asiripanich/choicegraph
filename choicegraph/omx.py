@@ -122,6 +122,8 @@ def convert_omx(
         raise DataError(f"codes is 'exact' or 'off', not {codes!r}")
     if isinstance(omx_paths, (str, Path)):
         omx_paths = [omx_paths]
+    if gone := [str(p) for p in omx_paths if not Path(p).exists()]:
+        raise DataError(f"{', '.join(gone)}: the skim file is not there")
     include = [include] if isinstance(include, str) else include
     exclude = [exclude] if isinstance(exclude, str) else exclude
     plan = _read_omx([Path(p) for p in omx_paths], mapping, rename or {}, include, exclude, zones)

@@ -22,13 +22,15 @@ import polars as pl
 
 from ..choices.skip import skipped_share
 from ..packages.decl import Declarations, StepDecl
-from ..packages.depends import stored
+from ..packages.depends import read_by, stored
 from ..packages.phases import BLOCKS, COMBINE
+from ..panels import kept
 from ..project import Project
 from ..reporting import runlog
 from ..reporting.progress import Tell
 from ..saved import resume, runs, state
 from ..settings.options import STATE_OPTION
+from ..tables import expr as cexpr
 from ..tables.summaries import Summary, merged, partial, whole_region
 from ..world.layout import Layout
 from ..world.links import partitioned_entities
@@ -82,11 +84,13 @@ def needed(
     packages: list[str],
     done: dict[str, dict[str, pl.DataFrame]] | None = None,
     steps: Sequence[StepDecl] = (),
+    more: Sequence[tuple[str, set[str]]] = (),
 ) -> dict[str, set[str] | None]:
-    """The tables and columns the combine phase reads. A summary names the columns it reads (and, of a derived column, the
-    columns that is worked out from); a python summary that names a table alone reads it whole, with the columns every
-    derived column of it is worked out from. done: the summaries the blocks added up
-    (`read_sums`), which read nothing here. steps: those put off to this phase, which read each of their tables whole."""
+    """The tables and columns the combine phase reads (`only` of World.load). A summary names the columns it reads (and, of a
+    derived column, the columns that is worked out from; of a link path, those on its way); a python summary that names a
+    table alone reads it whole, with the columns every derived column of it is worked out from. done: the summaries the
+    blocks added up (`read_sums`), which read nothing here. steps: those put off to this phase, which read each of their
+    tables whole. more: (table, columns) that the dashboard's tables read (core.panels.kept.reads)."""
     want: dict[str, set[str] | None] = {}
 
     def add(entity: str, columns: set[str] | None) -> None:
@@ -95,9 +99,8 @@ def needed(
             want[entity] = None
             columns = set(decl.entities[entity].derived)
         want.setdefault(entity, set())
-        for table, name in stored(
-            decl, {(entity, c) for c in columns}
-        ):  # and what the derived ones are worked out from
+        read = [read_by(decl, entity, cexpr.parse(c)) if "." in c else {(entity, c)} for c in columns]
+        for table, name in stored(decl, set().union(*read)):  # and what the derived ones are worked out from
             if table in decl.entities:  # not a skim
                 have = want.setdefault(table, set())
                 if have is not None and name not in decl.entities[table].derived:
@@ -116,6 +119,8 @@ def needed(
                     add(t, s.wanted(t))
             elif s.table in decl.entities:
                 add(s.table, set(s.columns()))
+    for table, columns in more:
+        add(table, columns)
     return want
 
 
@@ -151,15 +156,19 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
             runs.write_config(decl, folder)
         meta["name"] = job.name
         meta.update(job.warm.record())
+        if runs.is_run(folder):  # merge reads a block's times: the run began before its blocks, and has no end yet
+            meta.update(started=runs.read(folder).get("started"), ended=None, seconds=None)
         # read by the project loaded below, which works out the summaries: the run has no end yet
         runs.write(folder, {**meta, "status": "running", "saved_run": True})
         base = folder
         packages = job.request.packages or decl.packages
         sums = read_sums(declarations, packages, saves)
         later = [declarations.packages[p.package].steps[p.index] for p in plan.in_phase(COMBINE)]
-        only = needed(declarations, packages, sums, later)
+        parts = {} if job.segments is None else kept.read_parts(saves)
+        more = [] if job.segments is None else kept.reads(declarations, list(packages), job.segments, parts)
+        only = needed(declarations, packages, sums, later, more)
     else:
-        base, only, sums = before[0], {}, {}
+        base, only, sums, parts = before[0], {}, {}, {}
     project = Project._load(base, only=only, run_dir=folder if saving else None)
     loaded = project.declarations  # the steps of the project that runs them (a step is found by identity)
     if looped is not None:
@@ -180,7 +189,9 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
             meta["state"].update(ran=project._ran, **{k: told[k] for k in ("reads", "settings", "constants")})
         # everything but the summaries is there: when one of them stops the run, it can be read back
         runs.write(folder, {**meta, "status": "running", "saved_run": save_state})
-        project._write_results(folder, sums)
+        summaries = project._write_results(folder, sums)
+        if job.segments is not None:
+            kept.write(project, job.segments, folder, parts, summaries)
     del project
     if saving:
         for name in ("blocks", "shared", "passes", "tail"):

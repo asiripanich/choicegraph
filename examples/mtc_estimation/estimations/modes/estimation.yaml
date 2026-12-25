@@ -1,0 +1,6 @@
+# How people travel. Tour mode and at-work subtour mode share their coefficients, so they are fitted together.
+survey: ../../../survey
+models:
+  tour_mode_choice:
+  atwork_subtour_mode_choice:
+  trip_mode_choice:

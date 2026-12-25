@@ -1,0 +1,8 @@
+# Where people go. Each model reads the logsum of tour mode choice, with the project's own coefficients here.
+survey: ../../../survey
+models:
+  school_location: {observed: persons.school_zone_id}
+  workplace_location: {observed: persons.workplace_zone_id}
+  non_mandatory_tour_destination: {observed: tours.destination}
+  joint_tour_destination: {observed: tours.destination}
+  atwork_subtour_destination: {observed: tours.destination}

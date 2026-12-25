@@ -16,6 +16,7 @@ WORK/run/
     world/  ...
     timetables.npz
   graph.html
+  progress.jsonl
   run.json
   run.log
   steps.csv

@@ -226,8 +226,11 @@ coef_age010_trn_multiplier,eatout,0.1
 - **Every step that reads the CSV gets the rows**, so tour mode choice and the logsum that work location takes from it
   stay the same model. The model that draws a location model's sample is reached as `sample.<name>`, when it has a CSV
   of its own.
-- **Along `extends:`** the parent's rows apply first and the child's over them, cell by cell;
-  `tour_mode_choice: null` drops the parent's.
+- **Along `extends:`** the parent's rows apply first, the child's over them and a scenario's last, cell by cell,
+  also when they name different models that read the same CSV. `tour_mode_choice: null` drops the parent's rows for that
+  name. A parent's rows count too when the child does not list their model. Rows for a package that the child does not run
+  are an error; drop them with `null`.
+- **A row for several keys** (`work|school`) is one row, and takes those keys out of the rows that had them.
 - A name the CSV does not have is an error, at the line of `project.yaml`, with the nearest name.
 - A saved run's `config/` holds the whole CSV with the changes in.
 
@@ -267,7 +270,7 @@ its `outputs` stage. It reads the package's `models/write_tables.yaml`, in Activ
 (see [Final tables](../extensions/activitysim/final-tables.md)); a project that drops the step
 writes none, and one that replaces the file writes its own.
 
-A run's folder has two parts. `outputs/` is what you open in other tools and is always kept, a folder for each package that writes some (`outputs/activitysim/`: the tables above, trip matrices and summaries; `outputs/aequilibrae/`: the road assignment), with the record of each loop and the skipped households at its top. `state/` is what choicegraph reads back: the world and the choice log (`state/world`, `state/log`), the loop's last skim versions, shadow prices and checkpoints. Delete `state/` and every output stays.
+A run's folder has two parts. `outputs/` is what you open in other tools and is always kept, a folder for each package that writes some (`outputs/activitysim/`: the tables above, trip matrices and summaries; `outputs/aequilibrae/`: the road assignment), with the record of each loop and the skipped households at its top. `state/` is what choicegraph reads back: the world and the choice log (`state/world`, `state/log`), the loop's last skim versions, shadow prices and checkpoints, and `state/dashboard/`, made when the [Compare screen](../ui.md#compare) or `compare --segment` first reads the run and made again when it is gone. Delete `state/` and every output stays.
 
 `state/` takes most of the disk: with a road assignment loop, each skim version a run keeps can be hundreds of MB. With
 `state: false`, or `--option save.state=false` for one run, a run keeps its results only: once it has finished, everything
@@ -275,6 +278,8 @@ in `state/` goes but the shadow prices, which a later run can start from. `outpu
 and `run.log` are those of any run, so `choicegraph list`, `status` and `compare` read it as before. What it can't do:
 
 - It can't be loaded, explained or carried on from. The message says so.
+- The Compare screen of `choicegraph ui` shows it for everyone and for the segments that `segments.yaml` had when it ran, as
+  it leaves those tables in `outputs/panels.parquet`. No other filter reaches it.
 - A scenario's loop can't [start from its road times](../scenarios.md#memory-and-time). Keep the base run whole, and only
   the results of its scenarios.
 - `compare` can't leave out the households that either run skipped, as it works the summaries out again for that.

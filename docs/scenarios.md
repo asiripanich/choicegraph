@@ -179,6 +179,29 @@ Households that either run [skipped](models/spec.md#utilities) (`skip_failed_hou
 its summaries are worked out afresh, so a skipped household is not counted as a change. The trip matrices, the
 road volumes and the transit riders stay as the runs wrote them.
 
+### Several scenarios at once
+
+Give the runs with commas between them, and each has a column for its change. Dearer driving, faster trains and free transit, side by
+side:
+
+```{raw} html
+:file: _generated/showcase/compare-runs.html
+```
+
+```{literalinclude} compare_output/runs.txt
+:language: console
+:class: cg-wide
+:end-before: tour_mode_choice (share)
+```
+
+The other models and summaries follow. A `(share)` changes in points: from 12% to 13% is `+1.0 pts`. The models are here too, with every alternative in
+`runs/<scenario>/compare/models/<model>.csv` beside the files above. Households that any of the runs skipped are left out of all of
+them. A run that can't stand beside the base is named with the reason, and the command then ends with 1. `--models` prints one run this way,
+with what every model chose.
+
+`--segment low_income` compares the runs for a part of the population: see [Segments](segments.md). The
+[Compare screen](ui.md#compare) of the browser app draws the same numbers.
+
 ## Is the change real, or chance?
 
 One run is one set of random draws. A small change, such as walking up 0.1%, may be only those draws. Run the base

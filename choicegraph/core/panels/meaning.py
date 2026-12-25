@@ -1,0 +1,114 @@
+"""What a value stands for, where a column holds a number or a short name: its text in entities.yaml (`codes:`) or, for a column that
+holds which row of a file a model chose (`alternatives_from:` with `files:`), what that row says.
+
+    ptype = 1                           "full-time worker"                its codes: text
+    school_escorting_outbound = 1       "no one is escorted"              the row's own text
+    non_mandatory_tour_frequency = 16   "escort 1, shopping 2"            the row's numbers, without those that are zero
+"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+import polars as pl
+
+from ...errors import ChoicegraphError
+from ..packages.decl import Declarations
+from ..steps.steps import ModelStep
+from ..tables import expr as cexpr
+from ..world.inputs import read_input
+
+MANY = 2000  # rows of a file of alternatives that are given a text each
+
+Name = tuple[str, str]  # a table and a column of it
+
+
+class Meanings:
+    def __init__(self, decl: Declarations, packages: list[str]) -> None:
+        self.decl = decl
+        self._files: dict[
+            str, Path | pl.DataFrame
+        ] = {}  # a table of alternatives -> its file, or the rows a spec lists
+        self._chosen: dict[Name, str] = {}  # a column -> the table of alternatives that it holds a row's key of
+        self._read: dict[str, dict[object, str]] = {}
+        for step in (s for name in packages for s in decl.packages[name].steps if isinstance(s, ModelStep)):
+            model = step.load()
+            table = getattr(model, "alternatives_from", None)
+            for named, path in (getattr(model, "files", None) or {}).items():
+                self._files.setdefault(named, Path(path))
+            if table is None:
+                continue
+            if model.alternatives_table is not None:
+                self._files.setdefault(table, model.alternatives_table)
+            if step.as_column is not None and step.as_column[1] is None:
+                self._chosen.setdefault((model.choosers, step.as_column[0]), table)
+        for link in decl.links.values():
+            if not link.many:
+                self._chosen.setdefault((link.source, link.name), link.target)
+
+    def lists(self, table: str) -> bool:
+        """Whether the table is a list of alternatives that a model's spec has in a file."""
+        return table in self._files
+
+    def of(self, table: str, name: str) -> dict[object, str]:
+        """A value of the column (or of the one that a link path leads to) -> what it stands for; empty where nothing says it."""
+        if self.decl.resolve_path(table, name) is None:
+            at = (table, name)  # a column that a step makes and entities.yaml does not have
+        else:
+            at = way(self.decl, table, name)[-1]
+        about = self.decl.entities[at[0]].attrs.get(at[1])
+        said = {} if about is None else {value: str(text) for value, text in about.codes.items() if text}
+        return said or self._rows(self._chosen.get(at))
+
+    def _rows(self, table: str | None) -> dict[object, str]:
+        """The key of each row of a table of alternatives -> what the row says."""
+        if table is None or table not in self._files:
+            return {}
+        if table not in self._read:
+            its, entity = self._files[table], self.decl.entities.get(table)
+            key = table if entity is None else entity.key
+            try:
+                rows = its if isinstance(its, pl.DataFrame) else read_input(its, comment="#")
+            except (ChoicegraphError, OSError, pl.exceptions.PolarsError):  # the run says what is wrong with the file
+                return {}
+            self._read[table] = _says(rows if key in rows.columns else rows.with_row_index(key), key)
+        return self._read[table]
+
+
+def _says(rows: pl.DataFrame, key: str) -> dict[object, str]:
+    others = [c for c in rows.columns if c != key]
+    words = [c for c in others if rows[c].dtype == pl.String]
+    if rows.height > MANY:
+        return {}
+    if words:
+        said = [", ".join(str(w) for w in its if w) for its in rows.select(words).iter_rows()]
+    elif others and all(rows[c].dtype.is_integer() for c in others):
+        numbers = [c for c in others if not _is_total(rows, c, others)]
+        each = rows.select(numbers).iter_rows()
+        said = [", ".join(f"{c} {n}" for c, n in zip(numbers, its) if n) or "none" for its in each]
+    else:  # measurements: they tell the rows apart, and do not say what a row is
+        return {}
+    return {value: text for value, text in zip(rows[key], said) if text}
+
+
+def _is_total(rows: pl.DataFrame, name: str, among: list[str]) -> bool:
+    """Whether the column adds up all the others."""
+    others = [c for c in among if c != name]
+    return len(others) > 1 and bool((rows.select(pl.sum_horizontal(others)).to_series() == rows[name]).all())
+
+
+def way(decl: Declarations, table: str, name: str) -> list[Name]:
+    """The links that lead to the values of a column, and the column that holds them, last. A column whose formula is another
+    column or a link path leads on to that one."""
+    *links, name = name.split(".")
+    out = []
+    for each in links:
+        link = decl.link(table, each)
+        assert link is not None  # the column was found, or is one of entities.yaml
+        out.append((table, each))
+        table = link.target
+    formula = decl.entities[table].derived.get(name)
+    if formula is not None and isinstance(tree := cexpr.parse(formula), ast.Name | ast.Attribute):
+        return [*out, *way(decl, table, ast.unparse(tree))]
+    return [*out, (table, name)]

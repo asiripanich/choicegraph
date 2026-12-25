@@ -12,6 +12,7 @@ import functools
 import hashlib
 import pickle
 import re
+import weakref
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -146,7 +147,7 @@ def _kept_spec(path: Path, filter: str | None, name: str | None, folders: tuple[
         return [path, *dict.fromkeys(_candidates(path, lookup.named, folders))]
 
     key = ("spec", str(path.resolve()), filter, name, tuple(str(f) for f in folders))
-    model = kept(key, lambda: _load_spec(path, filter, name, folders), files)
+    model = kept(key, lambda: _of_content(path, filter, name, folders), files)
     model = copy.copy(model)  # callers may point their copy at other coefficients
     object.__setattr__(model, "_parsed", (key, tuple(files(model))))
     object.__setattr__(model, "folders", folders)
@@ -164,6 +165,22 @@ def _kept_spec(path: Path, filter: str | None, name: str | None, folders: tuple[
     return model
 
 
+def _of_content(path: Path, filter: str | None, name: str | None, folders: tuple[Path, ...]) -> ChoiceModel:
+    """The spec parsed, or what a file with the same content gave: every saved run has its own copy of the project's
+    specs, and a process that compares runs reads them all."""
+    digest = file_digest(path)
+    same = (digest, filter, name)
+    model = _BY_CONTENT.get(same)
+    if model is None:
+        model = _load_spec(path, filter, name, folders)
+        lookup = model.prepare.lookup if model.prepare is not None else None
+        if lookup is None and digest is not None and file_digest(path) == digest:  # a table beside it can be another
+            _BY_CONTENT[same] = model
+    return model
+
+
+# (a spec's digest, filter, name) -> the model, for as long as _KEPT has it for some file
+_BY_CONTENT: weakref.WeakValueDictionary[tuple, ChoiceModel] = weakref.WeakValueDictionary()
 _KEPT: dict[tuple, tuple] = {}  # key -> (the files it was built from with their digests, the value)
 _ANSWERS: list = []  # the caches `until_forgotten` made
 F = TypeVar("F", bound=Callable)
@@ -182,6 +199,7 @@ def forget() -> None:
     project and has no need of it; a process that opens hundreds, such as a test run, would hold them all to its end,
     millions of objects for every full garbage collection to walk."""
     _KEPT.clear()
+    _BY_CONTENT.clear()
     _ALTERNATIVES.clear()
     for cached in _ANSWERS:
         cached.cache_clear()

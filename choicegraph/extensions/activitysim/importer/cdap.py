@@ -17,7 +17,7 @@ from pathlib import Path
 
 import polars as pl
 
-from . import spec as imp
+from . import spec as imp, ties
 from .coefficients import Coefficients
 from .configs import Configs, extension_yaml
 from .folder import ModelsFolder
@@ -115,10 +115,12 @@ def import_cdap(
     if "orig." in str(indiv.yaml):  # zone columns of the person's home zone
         indiv.insert({"od": {"orig": "chooser.home_zone_id"}})
     rows = interactions(inter_csv)
+    numbered: set[str] = set()  # the coefficients named for a number: fixed
     for r in rows:  # a coefficient cell that is a number (MWCOG) is its own named coefficient
         if re.fullmatch(r"[-+]?\d*\.?\d+(e[-+]?\d+)?", r["coef"], re.IGNORECASE):
             name = "coef_" + r["coef"].replace("-", "neg").replace("+", "").replace(".", "_")
             coefs.values[name] = float(r["coef"])
+            numbered.add(name)
             r["coef"] = name
     shared = pl.DataFrame(
         [{"name": r["coef"], "index": "", "value": coefs.value(r["coef"])} for r in rows if r["coef"] in coefs]
@@ -129,6 +131,10 @@ def import_cdap(
         [indiv.coefficients, shared.filter(~pl.col("name").is_in(indiv.coefficients["name"].implode()))], how="diagonal"
     )
     folder.add_file("cdap.csv", table)
+    indiv.coefficients = table  # the one file the spec and the interactions share
+    more = [n for n in shared["name"] if n not in set(indiv.sources["name"])]
+    more_sources = ties.records((n, "", "", n, n in coefs.held or n in numbered) for n in more)
+    indiv.sources = pl.concat([indiv.sources, more_sources])
     folder.add("cdap_indiv", _flag_reads(indiv.yaml), indiv.header)
     persons = yml.get("PERSON_TYPE_MAP") or {}
     members = {

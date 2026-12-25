@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..packages.phases import BLOCKS, COMBINE, SHARED
+from ..panels.kept import to_keep
 from ..reporting.board import Board
 from ..saved import runs
 from ..saved.warm import COLD, Warm
@@ -53,7 +54,8 @@ def run(
     default of its flow and scenario). warm: where a scenario's loop and its shadow prices start."""
     assert plan.split is not None, "a plan with no split runs in one piece"
     assert request.project is not None
-    run_id = request.name or runs.default_name(request.decl())
+    decl = request.decl()
+    run_id = request.name or runs.default_name(decl)
     job = Job(
         request=replace(request, project=Path(request.project).resolve()),
         plan=plan,
@@ -64,6 +66,7 @@ def run(
         at_once=at_once,
         out=out,
         warm=warm,
+        segments=None if out is None else to_keep(decl, decl.declarations(request.packages), request.options),
         specs=hand_over_specs(),  # every block starts with what this process parsed and compiled
     )
     board = board or Board(show=not request.quiet)

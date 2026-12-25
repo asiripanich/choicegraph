@@ -1,0 +1,109 @@
+# Segments
+
+Whom does a scenario help, and whom does it hurt? A segment is a part of the population with a name: poorer households, two
+counties, work trips by transit. `choicegraph compare` puts runs beside each other for a segment, and so does the
+[Compare screen](ui.md#compare). It counts the rows that the saved runs have, so no run is made again.
+
+```{raw} html
+:file: _generated/showcase/compare-segment.html
+```
+
+Free transit brings everyone's transit share up by 4.1 points, and that of poorer households in two counties by 7.2: the
+average hides who gains.
+
+## Write one
+
+Segments stand in one file, `segments.yaml` in the project, a name and its filters each:
+
+```yaml
+# segments.yaml
+low_income:
+  description: households under $50,000
+  households: income < 50000
+
+low_income_east_bay:
+  households: income < 50000 and home_zone_id.county_id in [4, 5]
+
+commuters:
+  description: full-time workers' work tours
+  persons: ptype == 1
+  tours: tour_type == 'work'
+```
+
+A filter is written like the `where:` of a [summary](models/summaries.md), over the columns of its table, those that a model
+made too (`trips: trip_mode == 'WALK'`). It may follow links to one row: `home_zone_id.county_id` is the county a household
+lives in. Several filters of a segment hold together. A row without a value is kept by no comparison, not by `!=` either:
+`isnull(workplace_zone_id)` keeps the persons who have no workplace, and `not isnull(workplace_zone_id)` the others.
+
+**A filter reaches down, never up.** It keeps the rows of its own table and what belongs to them:
+
+```{raw} html
+:file: _generated/showcase/segment-reach.html
+```
+
+`commuters` keeps all households, so how many cars they own is then a table of everyone, and `compare` says so. A joint tour is
+kept when one of its participants is.
+
+A project that [extends](concepts/packages.md#extending-another-project) another has its segments too. Of two with the same name the project's own
+counts, whole. The Compare screen writes a segment into this file for you.
+
+`choicegraph lint` checks the filters:
+
+```console
+$ choicegraph lint .
+region: 2 problems
+  - segments.yaml:2: low_income: households: households has no column 'incme'; did you mean 'income'?
+  - segments.yaml:4: east_bay: households: compares home_zone_id.county_id with 55, which is not one of the codes of zones.county_id (1, 2, 3, 4, 5, 6, 7, 8, 9)
+```
+
+## Compare runs for a segment
+
+Three scenarios beside their base, on 5,000 households of the Bay Area:
+
+```{literalinclude} compare_output/segment.txt
+:language: console
+:class: cg-wide
+:end-before: tour_mode_choice (share)
+```
+
+Free transit brings these households' transit share from 9.3% to 16.4%. Of these 7.2 points 5.4 come from cars, and 1.8 from
+walking and cycling.
+
+More tables follow. After the totals come the models and [summaries](models/summaries.md) of which most rows changed. Of a model with nests,
+the nests come first, each with the alternatives in it that changed most. A model that picks a zone is shown by how far away the
+zone is.
+
+With one run beside the base, the table has that run's own numbers too. Over [several seeds](scenarios.md#is-the-change-real-or-chance)
+it has the range of each change, and a `?` marks a change that may be chance. Of what
+`choicegraph compare dearer_seeds --base base_seeds --segment low_income_east_bay` prints:
+
+```{literalinclude} compare_output/seeds.txt
+:language: text
+:class: cg-wide
+:start-at: tour_mode_choice (share)
+:end-before: trip_destination (share)
+```
+
+```{raw} html
+:file: _generated/showcase/compare-seeds.html
+```
+
+## The files
+
+Each run gets a folder of its own for the segment, `runs/<run>/compare/<segment>/`:
+
+| file | what it holds |
+| --- | --- |
+| `models/<model>.csv` | the alternatives of each model, or the bins of a distance: each value as `<value>_base`, `<value>_scenario` and `<value>_change` |
+| `summaries/<name>.csv` | the project's summaries, in the same columns |
+| `seeds.csv` | with several seeds: each seed's totals |
+| `compare.json` | the two runs, the segment's filters, how many rows of each table they keep, and `not_narrowed`: what no filter reaches, which has no file here |
+
+## What a segment does not reach
+
+- The trips in the matrices, the volumes on the roads, the transit riders, and a run's time and memory: these are not kept
+  by household.
+- A Python summary that [reads tables](models/summaries.md) itself. One that is worked out from other summaries is narrowed with
+  them.
+- A run that keeps its results only (`save: {state: false}`), and the runs of a [study](studies.md): their rows are gone. They work out
+  their tables for the segments that are in `segments.yaml` when they run, so write the segment first.

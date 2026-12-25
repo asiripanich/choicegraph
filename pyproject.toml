@@ -73,6 +73,7 @@ include = ["choicegraph*"]
 choicegraph = ["py.typed"]   # type checkers read the package's own hints
 "choicegraph.core.lint" = ["graph_page/*"]   # what `choicegraph graph -o page.html` is made of
 "choicegraph.skills" = ["*/SKILL.md", "*/reference/*.md"]   # the agent skills (scripts/update_skills.py writes reference/)
+"choicegraph.ui" = ["static/*", "static/vendor/*"]   # the page of `choicegraph ui`
 # Starter projects ship (about 1.9 MB of YAML and CSV), but only their tracked parts: the project file, its
 # packages and the Python files of its inputs. Data a user downloads next to them (prototype_mtc/, skims/) stays out of the wheel.
 "choicegraph.extensions" = [

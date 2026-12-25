@@ -152,6 +152,7 @@ def test_a_study_makes_its_runs_and_says_what_moves_them(city, capsys):
     assert every.select("scenario", "draw").unique().height == 20
 
 
+@pytest.mark.slow
 def test_the_same_command_carries_on(city, capsys):
     city.fails |= {"short_002"}
     assert city.study("--runs", "2") == 1
@@ -177,6 +178,7 @@ def test_more_or_fewer_draws(city, capsys):
     assert "nothing was run (--plan); 6 of 6 runs are there" in capsys.readouterr().out
 
 
+@pytest.mark.slow
 def test_an_edit_while_the_study_runs_stops_it(city, capsys):
     """A run of another project is never put beside the others, whether the draws change the edited file or not."""
     limits = city.root / "studies" / "limits.yaml"
@@ -309,6 +311,7 @@ def test_a_study_json_that_cannot_be_read_is_not_replaced(city, capsys, monkeypa
     assert city.study("--runs", "1") == 0 and len(city.names()) == 4
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     ("file", "old", "new", "args", "said"),
     [
@@ -359,6 +362,7 @@ def test_a_study_that_cannot_go_on(city, capsys):
     assert (city.root / "runs" / "limits.before").is_dir()  # the finished one is kept until this one has its runs
 
 
+@pytest.mark.slow
 def test_a_study_replaced_by_one_that_stops_is_kept_until_the_new_one_is_whole(city, capsys):
     kept = city.root / "runs" / "limits.before"
     assert city.study("--runs", "1") == 0

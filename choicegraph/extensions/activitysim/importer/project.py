@@ -157,6 +157,7 @@ def _write_project(out: Path, name: str, steps: list[dict], run: Import) -> dict
     add_trip_columns(entities, run.cfgs)
     package = out / "packages" / "activitysim"
     run.folder.write(package / "models")
+    _name_time_terms(package)
     _write(
         package / "entities.yaml",  # its columns add to the extension's entities.yaml
         "columns of the input tables (settings.yaml input_table_list) and what models write on them",
@@ -177,6 +178,26 @@ def _write_project(out: Path, name: str, steps: list[dict], run: Import) -> dict
         project,
     )
     return entities
+
+
+def _name_time_terms(package: Path) -> None:
+    """Write the browser app's words for `coef_ivt` in models whose cost has a coefficient of its own.
+
+    The extension's words call it travel time and cost, as in ActivitySim's MTC models. Beside a `coef_cost` it is the
+    time alone. An alternative's own coefficient keeps its number: `coef_ivt_2` is Travel time 2, beside Cost 2."""
+    terms: dict[str, str] = {}
+    for path in sorted((package / "models").glob("*.yaml")):
+        text = path.read_text()
+        model = re.search(r"^model: (\w+)$", text, re.MULTILINE)
+        if model and re.search(r"\bp\.coef_cost\b", text):
+            for coef, n in re.findall(r"\bp\.(coef_ivt(?:_(\d+))?)\b", text):
+                terms[f"{model[1]}.{coef}"] = f"Travel time {n}".strip()
+    if terms:
+        _write(
+            package / "words.yaml",
+            "plain words for the browser app (`choicegraph ui`): the cost has a coefficient of its own in these models",
+            {"terms": terms},
+        )
 
 
 def _write(path: Path, comment: str, body: dict) -> None:
