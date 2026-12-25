@@ -174,7 +174,7 @@ def meets(model, options: dict) -> str | None:
     return "shadow pricing" if options["shadow_pricing"] else None
 
 
-KIND = Kind(run=location, options=options, writes=writes, plain=True, call_inputs=call_inputs, meets=meets)
+KIND = Kind(run=location, options=options, writes=writes, plain=True, call_inputs=call_inputs, meets=meets, summed=True)
 
 
 def _logsum_at(step, compiled, prepared, final: ChoiceResult, name: str) -> np.ndarray:

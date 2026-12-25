@@ -52,7 +52,7 @@ from ..packages.contract import Contract, parse
 from ..packages.decl import Declarations, StepDecl
 from ..packages.depends import lacking, measure_id, table_id
 from ..packages.extensions import ExtensionStep, find_kind, find_step
-from ..packages.phases import COMBINE, ONCE, InBlocks
+from ..packages.phases import COMBINE, ONCE, InBlocks, Meets
 from ..tables.matrices import OD_MATRICES, OdMatrices, sum_trips
 from ..world.log import choice_column
 from .step_checks import BAD_SPEC, MODELS
@@ -144,18 +144,19 @@ class ModelStep(StepDecl):
         reads, writes = (kind.touches(side, model, settings) for side in ("reads", "writes"))
         return parse(decl, self.package, label, reads, writes)
 
-    def meets(self, decl: Declarations, partitioned: frozenset[str]) -> str:
+    def meets(self, decl: Declarations, partitioned: frozenset[str]) -> Meets:
         model, name = self.load(), self.options.get("kind")
         if name:
-            said = find_kind(name).why_meet(model, self.own_options(decl))
+            kind = find_kind(name)
+            said = kind.why_meet(model, self.own_options(decl))
             if said:
-                return said
+                return Meets(said, kind.summed)
         if isinstance(model, EntityChoice) and model.chooser in partitioned:
             if model.shadow_pricing is not None:
-                return "capacity"
+                return Meets("capacity")
         elif not name and "shadow_pricing" in self.options:
-            return "shadow pricing"  # the expected method adds up every chooser's demand (summed across a team)
-        return ""
+            return Meets("shadow pricing", summed=True)  # the expected method adds up every chooser's demand
+        return Meets()
 
     def before(self, checks: StepChecks) -> None:
         checks.g.spec_files[checks.sid] = [Path(self.target)]  # describe adds the files the spec names
@@ -735,9 +736,10 @@ class ShippedStep(PythonStep):
     def function(self, ctx: StepContext) -> Callable:
         return self.shipped.run
 
-    def meets(self, decl: Declarations, partitioned: frozenset[str]) -> str:
-        meets = self.shipped.meets
-        return "" if meets is None else meets(self.options["with"]) or ""
+    def meets(self, decl: Declarations, partitioned: frozenset[str]) -> Meets:
+        shipped = self.shipped
+        why = None if shipped.meets is None else shipped.meets(self.options["with"])
+        return Meets(why, shipped.summed) if why else Meets()
 
     def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
         if self.joins():

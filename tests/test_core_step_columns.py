@@ -240,6 +240,34 @@ def test_a_column_kept_for_some_rows_leaves_the_others_what_they_had(tmp_path):
     assert cg.view("persons")["start"].to_list() == [None, 10, 7, 6]
 
 
+@pytest.mark.parametrize(
+    ("held", "new", "message"),
+    [
+        ([3, 4], ["b", "c"], "persons.start holds numbers and these rows are text; give one of them another name"),
+        ([[1], [2]], [3, 4], "persons.start holds lists and these rows are numbers; give one of them another name"),
+    ],
+)
+def test_a_column_kept_for_some_rows_takes_values_of_one_sort(tmp_path, held, new, message):
+    cg = project(tmp_path, ["senior"])
+    cg.attach("persons", pl.DataFrame({"person_id": [1, 2], "start": held}))
+    with pytest.raises(DataError, match=message):
+        cg.attach("persons", pl.DataFrame({"person_id": [2, 3], "start": new}))
+    # rows with no value have no sort, and a table with every row that holds one replaces the column
+    cg.attach("persons", pl.DataFrame({"person_id": [1, 2], "start": pl.Series([None, None], dtype=pl.String)}))
+    cg.attach("persons", pl.DataFrame({"person_id": [2, 3], "start": new}))
+    assert cg.view("persons")["start"].to_list() == [None, *new, None]
+    cg.attach("persons", pl.DataFrame({"person_id": [1, 2, 3], "start": [True, False, True]}))
+    assert cg.view("persons")["start"].to_list() == [True, False, True, None]
+
+
+def test_text_can_take_the_place_of_a_flag_that_a_model_made(tmp_path):
+    cg = project(tmp_path, ["senior"])
+    cg._held.attach_choice("persons", "goes", pl.DataFrame({"person_id": [1, 2], "goes": [True, False]}), "go", "go")
+    assert cg.view("persons")["goes"].to_list() == [True, False, False, False]
+    cg.attach("persons", pl.DataFrame({"person_id": [1, 2], "goes": ["far", None]}))
+    assert cg.view("persons")["goes"].to_list() == ["far", None, None, None]
+
+
 def test_a_step_runs_another_with_draws_of_its_own_and_logs_it_itself(tmp_path):
     cg = project(tmp_path, ["python:some:persons", "senior"])
     pkg = cg.declarations.packages["p"]

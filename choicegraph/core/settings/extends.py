@@ -64,6 +64,8 @@ class Resolved:
         default_factory=dict
     )  # "seed", "options.links", "inputs.zones" -> label of the layer
     rows: coefficient_rows.Rows = field(default_factory=dict)  # coefficients: of the whole chain (not in raw)
+    # "<package>.<step>" -> where steps: of each project changes it, nearest first
+    step_places: dict[str, list[step_changes.Place]] = field(default_factory=dict)
 
 
 def parent_folder(ref: object, folder: Path) -> Path:
@@ -142,11 +144,13 @@ def resolve(folder: str | Path) -> Resolved:
                 else:
                     origins[key] = layer.label
     names = functools.cache(lambda: _step_names(layers, merged.get("run")))  # read only when a name needs it
-    for layer, value in changes:  # after run:, which says whose steps they are
-        value = step_changes.full_names(value, names)
+    places: dict[str, list[step_changes.Place]] = {}
+    for layer, raw in changes:  # after run:, which says whose steps they are
+        value = step_changes.full_names(raw, names)
         merged[step_changes.KEY] = step_changes.combine(merged.get(step_changes.KEY) or {}, value)
+        places = step_changes.places(layer.folder / OWN, raw, value, places)
         origins.update({f"{step_changes.KEY}.{k}": layer.label for k in value})
-    return Resolved(layers, merged, origins, rows)
+    return Resolved(layers, merged, origins, rows, places)
 
 
 def _step_names(layers: list[Layer], run: object) -> dict[str, step_changes.Names]:

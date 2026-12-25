@@ -121,6 +121,34 @@ def test_add_gives_each_type_more_rows_than_its_count(tmp_path):
         assert (g["tour_type_count"] == g.height).all()
 
 
+def test_a_count_can_be_a_derived_column_or_one_that_an_earlier_step_made(tmp_path):
+    root = make(tmp_path, WITH.replace("[work, school]", "[both, twice]"))
+    package = root / "packages" / "travel"
+    entities = package / "entities.yaml"
+    entities.write_text(entities.read_text().replace(ALTS, ALTS.replace("]}", "], derived: {both: work + school}}")))
+    steps = package / "package.yaml"
+    twice = "  - python: steps.twice\n    reads: [mtf_alts]\n    writes: [mtf_alts.twice]\n"
+    steps.write_text(steps.read_text().replace("steps:\n", f"steps:\n{twice}"))
+    (package / "steps.py").write_text(
+        "def twice(mtf_alts):\n    return mtf_alts.with_columns(twice=mtf_alts['school'] * 2)\n"
+    )
+    assert describe(root).problems == []
+    cg = choicegraph.open(root)
+    cg.simulate()
+    chosen = cg.log.view("mandatory_tour_frequency")["mandatory_tour_frequency"].to_list()
+    made = cg.view("tours")["tour_type"].to_list()
+    work, school = chosen.count("work1") + chosen.count("work_and_school"), chosen.count("work_and_school")
+    assert school and made.count("both") == work + school and made.count("twice") == 2 * school
+
+
+def test_set_can_give_the_new_rows_a_weight(tmp_path):
+    root = make(tmp_path, WITH.replace("set: {", "set: {weight: 2.0, "))
+    assert describe(root).problems == []
+    cg = choicegraph.open(root)
+    cg.simulate()
+    assert set(cg.view("tours")["weight"]) == {2.0}
+
+
 def test_type_values_store_another_value_than_the_types_name(tmp_path):
     # stop frequency's out and in are stored as trips.outbound, a boolean
     named = choicegraph.open(make(tmp_path / "named"))

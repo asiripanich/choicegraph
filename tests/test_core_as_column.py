@@ -7,10 +7,11 @@ import pytest
 import choicegraph
 from choicegraph.core.choices.choice import ChoiceResult
 from choicegraph.core.world.log import ChoiceLog, choice_column
+from choicegraph.errors import DataError
 from prepare_project import MODEL, make
 
 
-def _run(tmp_path, as_="going", second=None, first=MODEL):
+def _run(tmp_path, as_="going", second=None, first=MODEL, as_second=None):
     root = make(tmp_path, first)
     if second is not None:  # a second model writes the same column with other labels
         pkg = root / "packages" / "travel"
@@ -18,7 +19,7 @@ def _run(tmp_path, as_="going", second=None, first=MODEL):
             second.replace("model: go\n", "model: go2\n").replace("[stay, go]", "[stay, go, maybe]")
         )
         (pkg / "package.yaml").write_text(
-            f"package: travel\nsteps:\n  - model: models/go.yaml\n    as: {as_}\n  - model: models/go2.yaml\n    as: {as_}\n"
+            f"package: travel\nsteps:\n  - model: models/go.yaml\n    as: {as_}\n  - model: models/go2.yaml\n    as: {as_second or as_}\n"
         )
     elif as_ != "going":
         pkg = root / "packages" / "travel"
@@ -76,6 +77,19 @@ def test_two_models_that_choose_for_different_rows_fill_one_column(tmp_path, as_
     cg = _run(tmp_path, as_, first=older, second=younger)
     assert cg.log.view("go").height == 2 and cg.log.view("go2").height == 2
     assert cg.view("persons").sort("person_id")["going"].to_list() == want
+
+
+@pytest.mark.parametrize(
+    ("as_", "as_second", "message"),
+    [
+        ("going", "{going: go}", "persons.going holds text and these rows are true/false; give one of them another"),
+        ("{going: go}", "going", "persons.going holds true/false and these rows are text; give one of them another"),
+    ],
+)
+def test_a_column_is_not_labels_for_some_rows_and_a_flag_for_others(tmp_path, as_, as_second, message):
+    older, younger = (MODEL.replace("prepare:", f"filter: chooser.age {side} 35\nprepare:") for side in (">=", "<"))
+    with pytest.raises(DataError, match=message):
+        _run(tmp_path, as_, first=older, second=younger, as_second=as_second)
 
 
 @pytest.mark.parametrize("labels", [["car", "bus", "walk"], ["0", "1", "2"], None])

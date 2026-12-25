@@ -34,7 +34,8 @@ from ..tables.summaries import Summary
 from .columns import CheckDecl, ColumnDecl, merge
 from .contract import Contract, parse
 from .own_code import load_file
-from .phases import InBlocks
+from .phases import InBlocks, Meets
+from .step_changes import Place, also
 
 if TYPE_CHECKING:
     from ..choices.choice import ChoiceResult
@@ -91,7 +92,8 @@ class StepDecl:
     options: dict = field(default_factory=dict)
     file: str | None = None  # the file that holds its settings: models/<step>.yaml, or package.yaml
     line: int | None = None  # its line there
-    changed: str = ""  # file:line in project.yaml of the entry of steps: that changes its with: or shadow_pricing:
+    # where its with: and shadow_pricing: are written, nearest first, when steps: of a project.yaml changes them
+    changed: tuple[Place, ...] = ()
     stage: str = ""  # the stage it belongs to
     folder: str = ""  # the package's folder its settings' file names start from: "models/" for models/<step>.yaml
     folders: tuple[Path, ...] = ()  # where the package's files are looked up, nearest first: its spec's files too
@@ -103,7 +105,7 @@ class StepDecl:
 
     def mistake(self, text: str) -> str:
         """What is wrong with its settings, with the place in front that a message then shows in place of `at`."""
-        return f"{self.changed}: {text}" if self.changed else text
+        return f"{self.changed[0]}: {text}{also(self.changed)}" if self.changed else text
 
     @property
     def label(self) -> str:
@@ -145,9 +147,9 @@ class StepDecl:
         return frozenset()
 
     # a run in blocks (core.parallel.blocks)
-    def meets(self, decl: Declarations, partitioned: frozenset[str]) -> str:
-        """Why households meet inside the step, so that every one of them has to be there; "" when they do not."""
-        return ""
+    def meets(self, decl: Declarations, partitioned: frozenset[str]) -> Meets:
+        """Whether households meet inside the step."""
+        return Meets()
 
     def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
         """What the step does when it comes after the last where households meet. partitioned: the tables that blocks

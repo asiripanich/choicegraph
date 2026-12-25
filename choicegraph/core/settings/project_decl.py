@@ -7,13 +7,14 @@ from pathlib import Path
 
 from ..._near import closest
 from ...errors import SpecError
-from ...yaml_lines import at_file, key_lines
+from ...yaml_lines import at_file
 from ..choices.choice import METHODS
 from ..choices.skip import NONE as NO_SKIP, OPTION as SKIP_OPTION, SkipLimit, parse_skip_limit
 from ..packages import step_changes
 from ..packages.decl import DEFAULT_CHUNK_MB, Declarations, PackageDecl
 from ..packages.extensions import package_roots
 from ..packages.runplan import DEFAULT_FLOW, RunEntry, packages_of, parse_flows
+from ..packages.step_changes import Place
 from ..steps.package_files import load_package
 from ..tables import constants as constants_file
 from ..tables.constants import Constants
@@ -71,6 +72,8 @@ class ProjectDecl:
     # steps: of project.yaml, {package: {step label: change}} (None takes the step out), applied to the packages
     # (core.packages.step_changes)
     step_changes: dict[str, dict[str, dict | None]] = field(default_factory=dict)
+    # "<package>.<step label>" -> where steps: of the project and of those it extends changes it, nearest first
+    step_places: dict[str, list[Place]] = field(default_factory=dict)
     # coefficients: of project.yaml and the projects it extends, model -> its CSVs of changed rows
     # (core.settings.coefficient_rows)
     changed_rows: coefficient_rows.Rows = field(default_factory=dict)
@@ -180,6 +183,7 @@ class ProjectDecl:
                 constants=constants,
                 scenario=chosen,
                 step_changes=step_changes.parse(raw.get(step_changes.KEY), packages),
+                step_places=resolved.step_places,
                 changed_rows=resolved.rows,
             )
         if chosen is not None and chosen.options:
@@ -190,9 +194,10 @@ class ProjectDecl:
     def load_package(self, name: str) -> PackageDecl:
         """One of the project's packages, its files looked up along the chain and its steps changed as
         project.yaml's steps: says."""
-        changes = self.step_changes.get(name)
+        changes = self.step_changes.get(name, {})
+        places = {label: self.step_places.get(f"{name}.{label}", []) for label in changes}
         rows = self.coefficient_rows
-        pkg = load_package(package_roots(self.folders, name), changes, self._change_lines(name, changes or {}))
+        pkg = load_package(package_roots(self.folders, name), changes, places)
         if rows:
             pkg.changed = coefficient_rows.apply(rows, pkg)
         return pkg
@@ -203,19 +208,6 @@ class ProjectDecl:
         out = dict(self.changed_rows)
         for model, file in (self.scenario.rows if self.scenario is not None else {}).items():
             out[model] = [*out.get(model, []), file]
-        return out
-
-    def _change_lines(self, package: str, changes: dict) -> dict[str, tuple[str, int | None]]:
-        """{label: (file, line)} of each step of `package` that project.yaml's steps: names, for the graph and lint."""
-        files = {layer.label: layer.folder / "project.yaml" for layer in self.chain}
-        out: dict[str, tuple[str, int | None]] = {}
-        for label in changes:
-            file = files.get(
-                self.origins.get(f"{step_changes.KEY}.{package}.{label}", ""), self.chain[0].folder / "project.yaml"
-            )
-            lines = key_lines(file.read_text()) if file.exists() else {}
-            full = (step_changes.KEY, f"{package}.{label}")  # as <package>.<step>, or by its name alone
-            out[label] = (str(file), lines.get(full) or lines.get((step_changes.KEY, label)))
         return out
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:

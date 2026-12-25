@@ -106,9 +106,11 @@ VEHICLE_DATA = """
 import polars as pl
 
 def build(world, households=None, **_):
-    ids = list(range(1, 41))
-    world.add("households", pl.DataFrame({"household_id": ids, "cars": [1] * 40}))
-    vehicles = pl.DataFrame({"vehicle_id": [10 * h + 1 for h in ids], "vehicle_num": [1] * 40,
+    hh = pl.DataFrame({"household_id": list(range(1, 41)), "cars": [1] * 40})
+    hh = world.sample("households", hh, households)
+    world.add("households", hh)
+    ids = hh["household_id"].to_list()
+    vehicles = pl.DataFrame({"vehicle_id": [10 * h + 1 for h in ids], "vehicle_num": [1] * len(ids),
         "auto_operating_cost": [float(h) for h in ids]})
     world.add("vehicles", vehicles)
     world.link("vehicles.household", vehicles["vehicle_id"], ids)
@@ -127,12 +129,14 @@ def test_the_operating_costs_are_scaled_on_every_household_together(tmp_path):
     plan = plan_of(write_project(tmp_path, VEHICLE_DATA, VEHICLES, SCALE, code=FLAG))
     assert not plan.problems and [s.phase for s in plan.steps] == [SHARED, BLOCKS]
     assert plan.steps[0].why == "a mean of all vehicles"
+    assert plan.shared_alone == "" and plan.shared_processes(4) == 4  # which add the costs up
 
 
 @pytest.mark.slow
-def test_the_operating_costs_of_a_run_in_blocks_are_those_of_one_piece(tmp_path):
+@pytest.mark.parametrize("at_once", [1, 2])
+def test_the_operating_costs_of_a_run_in_blocks_are_those_of_one_piece(tmp_path, at_once):
     project = write_project(tmp_path / "p", VEHICLE_DATA, VEHICLES, SCALE, code=FLAG)
     one = whole_run(project, tmp_path / "one").view("vehicles")
     assert one["auto_operating_cost"].mean() == pytest.approx(32.5)
-    blocks.run(RunRequest(project, quiet=True), plan_of(project), 2, 1, out=tmp_path / "two")
+    blocks.run(RunRequest(project, quiet=True), plan_of(project), 2, at_once, out=tmp_path / "two")
     assert load(tmp_path / "two").view("vehicles").sort("vehicle_id").equals(one.sort("vehicle_id"))

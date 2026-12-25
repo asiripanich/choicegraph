@@ -53,6 +53,8 @@ def scale_operating_cost(ctx) -> None:
     mean = ctx.options["mean"]  # checked by the step's options (steps.py)
     key = ctx.key("vehicles")
     cost = ctx.table("vehicles").select(key, "auto_operating_cost")
-    if cost.height:
-        scaled = pl.col("auto_operating_cost") * (mean / pl.col("auto_operating_cost").mean())
-        ctx.world.update("vehicles", cost.with_columns(scaled))
+    known = cost["auto_operating_cost"].cast(pl.Float64)
+    # each process of a run in blocks holds the vehicles of its households, perhaps none
+    total, n = ctx.team.sum("operating costs of all vehicles", np.array([known.sum(), known.count()], dtype=float))
+    if n:
+        ctx.world.update("vehicles", cost.with_columns(pl.col("auto_operating_cost") * (mean / (total / n))))

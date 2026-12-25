@@ -62,10 +62,9 @@ def _gen(old: str, new: str) -> str:
         (generation, _gen("num: tour_num", "num: 3"), "columns: num: 3 is not a column of tours"),
         (generation, _gen("tour_category: ", "tour_categry: "), "set: 'tour_categry' is not a column of tours"),
         (generation, _gen("{tour_category: mandatory}", "3"), "set: maps columns of the new rows to their values"),
-        (generation, _gen("types: [work, school]", "types: [work, scool]"), "mtf_alts table lacks columns .'scool'"),
         (generation, _gen("types: [work, school]", "types: [work, work]"), "types: lists each count column once"),
         (generation, _gen("types: [work, school]", SLOTS % "work"), "slots: tour_type: needs columns: .one per slot"),
-        (generation, _gen("types: [work, school]", SLOTS % "[wrk]"), "slots: the mtf_alts table lacks columns .'wrk'"),
+        (generation, GEN + ", last: {weight: {work: worker}}}", "last: 'weight' is not a column of tours"),
         (generation, _gen("makes: tours", "makes: tour"), "makes 'tour', which is not a declared"),
         (generation, _gen("link: person", "link: nobody"), "link must name a link from tours"),
         (generation, _gen("counts: mtf_alts", "counts: alts"), "counts table alts is not declared"),
@@ -110,6 +109,17 @@ def test_lint_reports_settings_of_a_kind_that_takes_none(tmp_path):
     _reports(root, "takes no with:; unknown: hours")
 
 
+@pytest.mark.parametrize(
+    "types, wrong", [("types: [work, scool]", "scool"), (SLOTS % "[wrk]", "wrk")], ids=["types", "slots"]
+)
+def test_a_counts_column_that_nothing_makes_is_named_by_lint_and_by_the_run(tmp_path, types, wrong):
+    root = generation.make(tmp_path, _gen("types: [work, school]", types))
+    (problem,) = describe(root).problems
+    assert f"with: names mtf_alts.{wrong}, which mtf_alts does not declare and no step makes" in problem
+    with pytest.raises(SpecError, match=f"mandatory_tour_frequency: the mtf_alts table lacks columns .'{wrong}'"):
+        choicegraph.open(root).simulate()
+
+
 def test_a_wrong_setting_under_steps_is_placed_there(tmp_path):
     root = generation.make(tmp_path)
     with (root / "project.yaml").open("a") as f:
@@ -120,6 +130,29 @@ def test_a_wrong_setting_under_steps_is_placed_there(tmp_path):
     assert (problem.file, problem.line) == (str(root / "project.yaml"), line)
     with pytest.raises(SpecError, match=f"project.yaml:{line}: mandatory_tour_frequency .*: add: is a whole number"):
         choicegraph.open(root).simulate()
+
+
+@pytest.mark.parametrize(
+    "above, both",
+    [("{description: mine}", False), ("{chunk_mb: 64}", False), ("{with: {set: {tour_category: x}}}", True)],
+)
+def test_a_wrong_setting_of_a_parent_is_not_placed_in_a_child_that_is_right(tmp_path, above, both):
+    base = generation.make(tmp_path / "base")
+    with (base / "project.yaml").open("a") as f:
+        f.write("steps:\n  mtf: {with: {add: -1}}\n")
+    child = tmp_path / "child"
+    child.mkdir()
+    (child / "project.yaml").write_text(f"extends: ../base\nsteps:\n  mtf: {above}\n")
+    at, package = f"{base / 'project.yaml'}:5", f"{base / 'packages' / 'travel' / 'package.yaml'}:3"
+    end = f"({package} gives it settings too)"  # the step has a with: there as well
+    if both:
+        at, end = f"{child / 'project.yaml'}:3", f"({at} and {package} give it settings too)"
+    (problem,) = describe(child).problems
+    with pytest.raises(SpecError) as error:
+        choicegraph.open(child).simulate()
+    for said in (problem, str(error.value)):
+        assert said.startswith(f"{at}: ") and said.endswith(f"more than its count {end}")
+    assert f"{problem.file}:{problem.line}" == at
 
 
 def _reports(root, says: str) -> None:

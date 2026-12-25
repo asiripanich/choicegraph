@@ -14,6 +14,14 @@ PHASES = {
 
 
 @dataclass(frozen=True)
+class Meets:
+    """Why households meet inside a step, so that every one of them has to be there."""
+
+    why: str = ""  # "" when they do not
+    summed: bool = False  # processes that each hold a share of the households add up what they meet over (step.team)
+
+
+@dataclass(frozen=True)
 class InBlocks:
     """What a step that comes after the shared phase does in a run in blocks."""
 
