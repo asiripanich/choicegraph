@@ -246,21 +246,23 @@ class Checker:
                 chains = project._held.chains
         project._held.chains = chains  # the next step's rounds go on from ActivitySim's last choices
         fault = CHOICES.get(name)
-        if fault is not None and fault.moved_by and found.faults:
-            found.differ = self._with_both_hours(fault, found, steps)
+        if fault is not None and fault.again is not None and found.faults:
+            found.differ = self._once_more(fault, found, steps)
         return found
 
-    def _with_both_hours(self, fault: Fault, found: ModelFound, steps: Steps) -> pl.DataFrame:
-        """The differences, those marked that go when a tour that a step moved takes up its old hours too."""
-        moved = self.tables.hours_of_both(fault.moved_by)
-        if not moved.height:
-            return found.differ
+    def _once_more(self, fault: Fault, found: ModelFound, steps: Steps) -> pl.DataFrame:
+        """The differences, those marked that go when the steps run again with ActivitySim's fault in them. When they all
+        do, what else the steps wrote is compared too, which followed from those choices."""
+        assert fault.again is not None
         project, streams, explain, again = self.project, self.project.streams, self.explain, ModelFound(found.step, [])
         self.explain = 0
         with project._scratch():
             try:
-                self.tables.write("tours", moved)
-                self._run(again, steps)
+                with fault.again(self.tables):
+                    chosen = self._run(again, steps)
+                if found.apart and not chosen.follows:
+                    found.apart, found.rows_alone = False, {}
+                    self.written.hold(found, steps, chosen)
             finally:
                 project.streams, self.explain = streams, explain
         gone = ~pl.col("rounding") & ~pl.col("id").is_in(again.differ["id"].implode())
@@ -327,7 +329,8 @@ class Checker:
                 who.ids.append(seen.ids)
                 found.gain += watch.gain
                 over = self._taken_over(step, model, steps[n + 1 :])
-                part, compared = self._differences(found.step, step, model, seen, over, after)
+                by_value = result is not None and result.labels is None and watch.choices() is None
+                part, compared = self._differences(found.step, step, model, seen, over, after, by_value)
                 found.choices += compared
                 found.replaced += len(seen.ids) - compared
                 who.differ.append(part)
@@ -412,15 +415,25 @@ class Checker:
             self.written.columns.add(found.step, "persons", "hours taken", pl.DataFrame({"person_id": ids, **text}))
 
     def _differences(
-        self, name: str, step: ModelStep, model: Any, seen: Choices, over: pl.DataFrame, after: int
+        self,
+        name: str,
+        step: ModelStep,
+        model: Any,
+        seen: Choices,
+        over: pl.DataFrame,
+        after: int,
+        by_value: bool,
     ) -> tuple[pl.DataFrame, int]:
         """The rows of the choices that are not ActivitySim's, and how many were compared: all but those that a later step
-        replaces, unless ActivitySim's table keeps what was drawn."""
+        replaces, unless ActivitySim's table keeps what was drawn. by_value: an option is the value of the column, such as
+        an hour, not the place of an alternative."""
         fault, special = CHOICES.get(name), SPECIAL.get(name, Special())
         replaced = np.zeros(len(seen.ids), dtype=bool) if special.keeps_drawn else np.isin(seen.ids, over["key"])
         at = np.flatnonzero((seen.ours != seen.theirs) & ~replaced)
-        ids, words = seen.ids[at], self.theirs.labels(model)
-        known = np.zeros(len(at), dtype=bool) if fault is None else (seen.known | fault.taken(seen, over))[at]
+        ids, words = seen.ids[at], self.theirs.labels(model, by_value)
+        known = np.zeros(len(at), dtype=bool)
+        if fault is not None and len(at):
+            known = (seen.known | fault.taken(seen, over, self.tables))[at]
         differ = pl.DataFrame(
             {
                 "table": [model.choosers] * len(at),

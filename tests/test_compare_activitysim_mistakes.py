@@ -133,7 +133,7 @@ coefficients: b.csv
 )
 def test_the_wrong_household_of_stop_frequency_explains_no_wrong_count_of_the_projects(tmp_path, mistake):
     """ActivitySim counts the tours of the household whose number is the person's. A project that counts other tours
-    differs in the same model by a mistake of its own."""
+    has a mistake of its own in the same model, and some of its choices may be ActivitySim's by both mistakes."""
     types = np.array(["shopping", "othmaint", "work"])[PEOPLE % 3]
     tours = pl.DataFrame({"tour_id": PEOPLE, "person_id": PEOPLE, "household_id": (PEOPLE + 1) // 2})
     tours = tours.with_columns(tour_type=types)
@@ -154,10 +154,9 @@ def test_the_wrong_household_of_stop_frequency_explains_no_wrong_count_of_the_pr
     project = write_project(tmp_path / "p", TOURS_DATA, TOURS_ENTITIES, steps, models, project="seed: 1\n")
     if mistake:
         _change(project, (TRAVEL + "entities.yaml", *mistake))
-    found = compare(save(tmp_path / "run", made, ""), project)
+    found = compare(save(tmp_path / "run", made), project)
     [model] = found.models
-    unknown = model.differ["known_fault"].null_count()
-    assert model.faults > 5 and (unknown > 5 if mistake else unknown == 0)
+    assert model.faults > 5 and model.differ["known_fault"].null_count() == (model.faults if mistake else 0)
     assert found.unexplained == (mistake is not None)
 
 
@@ -170,6 +169,7 @@ entities:
     key: trip_id
     attrs: [slow, trip_mode]
     links: {person: {to: persons}, driver: {to: trips}}
+  escort_bundles: {key: bundle_id}
 """
 RIDES = """
 model: trip_mode_choice
@@ -188,41 +188,154 @@ def school_escort_trip_modes(trips):
 """
 
 
-@pytest.mark.parametrize("mistake", [None, "no step", "coefficient"])
-def test_a_driver_with_the_childs_mode_is_a_known_fault_only_where_the_child_gets_the_drivers(tmp_path, mistake):
-    """Each odd trip is a child's, whose driver makes the one after it. ActivitySim gives the driver the child's mode; the
-    project's step gives the child the driver's. A project without that step does neither. The children's own draws are
-    compared too: a wrong coefficient of theirs shows, though the step puts another mode in its place."""
-    child = PEOPLE % 2 == 1
+MATCHED = "Changed 97 trip modes of school escortees to match their chauffeur"
+BUNDLES = {"bundle_id": [1], "direction": "outbound", "escort_type": "ride_share", "num_escortees": 1}
+BUNDLES = pl.DataFrame({**BUNDLES, "chauf_tour_id": 1, "school_destinations": "1"})
+
+
+@pytest.mark.parametrize("wrong", [None, "no step", "coefficient", "not matched", "not in the log"])
+def test_the_mode_that_an_escorted_child_keeps_is_a_known_fault_only_where_the_modes_were_matched(tmp_path, wrong):
+    """A child and its driver in each household, the driver's trip after the child's in every other one. The project's step
+    gives the child the driver's mode. ActivitySim gives a driver the child's, unless the driver's trip is the later one:
+    then both keep their own. That excuses neither a project without the step, nor a wrong coefficient of the children's,
+    nor a project with the step where ActivitySim's run matched nothing."""
+    child, other = np.isin(PEOPLE % 4, (0, 1)), PEOPLE + np.where(PEOPLE % 2, 1, -1)
     slow = np.where(child, 1.0, 0.2)
     modes = drawn(np.stack([0 * slow, slow], axis=1), uniforms(0, "trips", "trip_mode_choice", PEOPLE, 4)[:, 3])
-    given = np.where(child, modes, np.roll(modes, 1))
-    trips = pl.DataFrame({"trip_id": PEOPLE, "person_id": PEOPLE, "slow": slow})
-    trips = trips.with_columns(driver=pl.when(pl.Series(child)).then(pl.col("trip_id") + 1))
-    persons = pl.DataFrame({"person_id": PEOPLE, "household_id": (PEOPLE + 1) // 2})
-    homes = persons.select(household_id=pl.col("household_id").unique().sort())
+    first = ~child & (other > PEOPLE)
+    given = np.where(first & (wrong != "not matched"), modes[other - 1], modes)
+    trips = pl.DataFrame({"trip_id": PEOPLE, "person_id": PEOPLE, "household_id": (PEOPLE + 1) // 2, "slow": slow})
+    trips = trips.with_columns(
+        *(pl.lit(1).alias(c) for c in ("origin", "destination", "depart", "trip_num")),
+        tour_id="person_id",
+        outbound=True,
+        driver=pl.when(pl.Series(child)).then(pl.Series(other)),
+        escort_participants=pl.Series(np.where(child, PEOPLE, other)).cast(pl.String),
+    )
+    persons = trips.select("person_id", "household_id")
     made = {
         "initialize_landuse": {"land_use": pl.DataFrame({"zone_id": [1]})},
-        "initialize_households": {"households": homes, "persons": persons, "trips": trips},
+        "initialize_households": {
+            "households": persons.select(pl.col("household_id").unique().sort()),
+            "persons": persons,
+            "trips": trips,
+            "escort_bundles": BUNDLES.rename({"direction": "school_escort_direction"}),
+        },
         "trip_mode_choice": {"trips": trips.with_columns(trip_mode=np.array(["CAR", "WALK"])[given])},
     }
     steps = "  - {model: models/trip_mode_choice.yaml, as: trip_mode}\n"
-    if mistake != "no step":
+    if wrong != "no step":
         steps += "  - {python: steps.school_escort_trip_modes, reads: [trips], writes: [trips.trip_mode]}\n"
-    wrong = 1.4 if mistake == "coefficient" else 1.0
-    models = {"trip_mode_choice.yaml": RIDES, "b.csv": f"name,CAR,WALK\nb,0,{wrong}\n"}
+    models = {
+        "trip_mode_choice.yaml": RIDES,
+        "b.csv": f"name,CAR,WALK\nb,0,{1.4 if wrong == 'coefficient' else 1.0}\n",
+    }
     project = write_project(
         tmp_path / "p", TOURS_DATA, RIDES_ENTITIES, steps, models, code=RIDES_CODE, project="seed: 1\n"
     )
-    [model] = compare(save(tmp_path / "run", made, ""), project).models
-    drivers = int((given != modes).sum())
-    assert model.choices == 2 * N and drivers > 20
-    if mistake == "coefficient":
-        children = model.differ.filter(pl.col("id") % 2 == 1)
-        assert children.height > 3 and children["known_fault"].null_count() == children.height
-    else:
-        assert model.faults == drivers
-        assert model.differ["known_fault"].null_count() == (drivers if mistake else 0)
+    run = save(tmp_path / "run", made)
+    if wrong != "not in the log":
+        with (run / "activitysim.log").open("a", encoding="utf-8") as log:
+            log.write(f"\n{MATCHED}\n")
+    found = compare(run, project)
+    [model] = found.models
+    drivers, children = int((given != modes).sum()), int((child & (given[other - 1] != given)).sum())
+    assert model.choices == 2 * N and found.unexplained == (wrong is not None)
+    if wrong == "coefficient":
+        theirs = model.differ.filter(pl.col("id").is_in(PEOPLE[child]))
+        assert theirs.height > 3 and theirs["known_fault"].null_count() == theirs.height
+        return
+    assert model.faults == drivers and (drivers > 20) == (wrong != "not matched")
+    assert model.differ["known_fault"].null_count() == (drivers if wrong else 0)
+    if wrong != "no step":
+        [column] = found.columns
+        assert column.differ.height == children > 20
+        assert column.differ["known_fault"].null_count() == (children if wrong else 0)
+
+
+def test_only_a_university_students_school_trips_are_the_known_fault():
+    """ActivitySim gives the trips of an escorted university student the purpose school. A project that gives the purpose
+    univ to the trips of a younger child too is wrong in those."""
+    trips = {"trip_id": [1, 2, 3], "tour_id": [1, 2, 3], "person_id": [1, 2, 1], "outbound": True, "origin": 1}
+    trips |= {"destination": 2, "escort_participants": ["1", "2", None], "activitysim": "school", "choicegraph": "univ"}
+    theirs = {
+        "trips": pl.DataFrame(trips),
+        "persons": pl.DataFrame({"person_id": [1, 2], "is_university": [True, False]}),
+        "escort_bundles": BUNDLES,
+    }
+    tables = SimpleNamespace(theirs=lambda name, at: theirs[name], run=SimpleNamespace(matched_modes=False))
+    [shows] = known.COLUMNS["trips", "primary_purpose"].values()
+    assert known.rows_of(tables, "trips", 1).filter(shows)["trip_id"].to_list() == [1]
+
+
+HOURS_DATA = (
+    TOURS_DATA
+    + """
+    hours = {"tour_num": 1, "tour_count": 1, "start": 2, "end": 7}
+    world.add("tours", pl.DataFrame({"tour_id": people, "tour_category": "mandatory", **hours}))
+    world.link("tours.person", people, people)
+    trips = [4 * i + k for i in people for k in range(4)]
+    world.add("trips", pl.DataFrame({"trip_id": trips, "outbound": [i % 4 == 0 for i in trips],
+        "trip_num": [max(i % 4, 1) for i in trips], "trip_count": [3 if i % 4 else 1 for i in trips]}))
+    world.link("trips.tour", trips, [i // 4 for i in trips])
+"""
+)
+HOURS_ENTITIES = """
+entities:
+  zones: {key: zone_id}
+  households: {key: household_id}
+  persons: {key: person_id, links: {household: {to: households}}}
+  tours:
+    key: tour_id
+    attrs: [tour_category, tour_num, tour_count, start, end]
+    links: {person: {to: persons}, parent_tour: {to: tours}}
+  trips: {key: trip_id, attrs: [outbound, trip_num, trip_count], links: {tour: {to: tours}}}
+"""
+HOURS = """
+model: trip_scheduling
+unit: trips
+filter: not chooser.outbound and chooser.trip_num < chooser.trip_count
+prepare: {derived: {kind: "'any'"}}
+probabilities: {table: shares.csv, match: [kind]}
+"""
+
+
+@pytest.mark.parametrize("wrong", [False, True])
+def test_a_trip_back_that_draws_its_hour_again_is_a_known_fault_and_its_hour_is_said_as_the_table_has_it(
+    tmp_path, wrong
+):
+    """Three trips back of each tour, whose one trip out leaves at 2 and is done at once: from then on nothing holds the
+    trips back in ActivitySim, and here they wait for the last try. The columns of the shares have other names."""
+    ids = np.arange(4, 8 * N + 4)
+    tours = {"tour_category": "mandatory", "tour_num": 1, "tour_count": 1, "start": 2, "end": 7, "parent_tour_id": -1}
+    tours = pl.DataFrame({"tour_id": PEOPLE, "person_id": PEOPLE, "household_id": (PEOPLE + 1) // 2, **tours})
+    out, num, count = ids % 4 == 0, np.maximum(ids % 4, 1), np.where(ids % 4, 3, 1)
+    trips = pl.DataFrame({"trip_id": ids, "tour_id": ids // 4, "outbound": out, "trip_num": num, "trip_count": count})
+    trips = trips.join(tours.select("tour_id", "person_id", "household_id"), on="tour_id", maintain_order="left")
+    legs = trips.select("trip_id", pl.col("tour_id").alias("tour"), "outbound", "trip_num", "trip_count").with_columns(
+        tour_hour=np.where(out, 2, 7), earliest=2, latest=7, fixed=out | (num == 3)
+    )
+    draws, rows = Draws(0, "trip_scheduling", lambda stream: "trips"), np.where(legs["fixed"], -1, 0)
+    with known.CHOICES["trip_scheduling"].again(None):
+        hours, _ = schedule(legs, np.full((1, 6), 1 / 6), rows, np.arange(2, 8), 9, draws, "trip_scheduling")
+    persons = tours.select("person_id", "household_id")
+    made = {
+        "initialize_landuse": {"land_use": pl.DataFrame({"zone_id": [1]})},
+        "initialize_households": {"households": persons.select(pl.col("household_id").unique().sort())}
+        | {"persons": persons, "tours": tours, "trips": trips},
+        "trip_scheduling": {"trips": trips.with_columns(depart=hours)},
+    }
+    steps = "  - {model: models/trip_scheduling.yaml, kind: activitysim.departures, as: depart, with: {first_hour: 2, "
+    steps += "max_iterations: 9}}\n"
+    models = {
+        "trip_scheduling.yaml": HOURS,
+        "shares.csv": f"kind,HR1,HR2,HR3,HR4,HR5,HR6\nany,{2 if wrong else 1},1,1,1,1,1\n",
+    }
+    project = write_project(tmp_path / "p", HOURS_DATA, HOURS_ENTITIES, steps, models, project="seed: 1\n")
+    found = compare(save(tmp_path / "run", made), project)
+    [model] = found.models
+    assert model.faults > 20 and set(model.differ["activitysim"]) <= set("234567")
+    assert (model.differ["known_fault"].null_count() > 20) == found.unexplained == model.apart == wrong
 
 
 def test_a_column_that_reads_what_a_later_model_writes_is_no_known_difference(tmp_path):
