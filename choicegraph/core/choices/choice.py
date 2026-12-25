@@ -242,9 +242,9 @@ class Tap:
     """A call (core.steps.replay) looking over a model step's shoulder as it runs.
 
     see(bound) is given the BoundModel of every chooser group a model computes utilities for (a round, a chunk of
-    one), before anything is drawn; a kind that binds a model of its own hands over that one. logged, a table of key and option, makes micro choices come
-    out as those the log holds in place of a draw (a finished run's choices, so the rounds after
-    them see what the run saw); a chooser it has no row for is drawn as usual."""
+    one), before anything is drawn; a kind that binds a model of its own hands over that one. logged, a table of key
+    and option, makes micro choices come out as those the log holds in place of a draw (a finished run's choices, so the
+    rounds after them see what the run saw); a chooser it has no row for is drawn as usual."""
 
     see: Callable[[Any], None] | None = None
     logged: pl.DataFrame | None = None
@@ -271,9 +271,8 @@ def _logged_positions(tap: Tap, ids: np.ndarray, option_values: np.ndarray) -> n
     logged = tap.logged["option"].to_numpy()
     row = RowIndex(tap.logged["key"].to_numpy()).find(ids)
     if option_values.ndim == 1:
-        return np.append(RowIndex(option_values).find(logged), -1)[
-            row
-        ]  # row -1, no logged choice, is the one at the end
+        column = RowIndex(option_values).find(logged)
+        return np.append(column, -1)[row]  # row -1, a chooser with no logged choice, is the one at the end
     if not len(logged):
         return np.full(len(ids), -1)
     found = (option_values == logged[row][:, None]) & (row >= 0)[:, None]  # alternatives of the chooser's own

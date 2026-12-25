@@ -16,6 +16,7 @@ DATA = Path(__file__).parent / "data"
 SLICE = DATA / "mtc"
 SLICE_FILES = ("land_use.csv", "households.csv", "persons.csv", "skims.omx")
 ZONES = 25
+ASIM_RUN = SLICE / "activitysim_run"  # the tables of ActivitySim 1.6.0's run of prototype_mtc on the slice
 
 
 def asim_configs(example: str) -> Path:

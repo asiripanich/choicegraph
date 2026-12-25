@@ -404,6 +404,18 @@ def test_a_write_keeps_the_derived_columns_that_do_not_read_it(world):
     assert world._derived["buildings", "big"] is not big
 
 
+def test_derived_columns_hold_values_from_outside_until_what_they_read_is_written(world):
+    """The buildings' rent of their zone is given in another order; what reads it is worked out from what was given."""
+    given = pl.DataFrame({"bldg_id": [3, 1, 2], "zone_rent": [7.0, 5.0, 6.0]})
+    world.snapshot().table("buildings")
+    world.hold("buildings", given)
+    assert world.snapshot().table("buildings").sort("bldg_id")["zone_rent"].to_list() == [5.0, 6.0, 7.0]
+    world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [500.0]}))  # the rent does not read it
+    assert world.snapshot().table("buildings").sort("bldg_id")["zone_rent"].to_list() == [5.0, 6.0, 7.0]
+    world.update("zones", pl.DataFrame({"zone_id": [1], "rent": [11.0]}))
+    assert world.snapshot().table("buildings").sort("bldg_id")["zone_rent"].to_list() == [11.0, 11.0, 20.0]
+
+
 def test_a_snapshot_from_before_a_write_keeps_nothing_for_those_after_it(world):
     old = world.snapshot()
     old.columns("buildings", set())

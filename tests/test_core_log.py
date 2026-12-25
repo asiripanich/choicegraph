@@ -4,7 +4,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.core.choices.choice import ChoiceResult
+from choicegraph.core.choices.choice import ChoiceResult, Tap, _logged_positions
 from choicegraph.core.packages.decl import Declarations
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.world.log import ChoiceLog
@@ -323,3 +323,12 @@ def test_explain_lists_each_choice_only_for_a_few(family):
         assert len(q.explain().text.splitlines()) == 1
     finally:
         log_module.EACH = old
+
+
+def test_a_logged_choice_is_found_among_a_choosers_own_alternatives():
+    """Two choosers sampled other zones: 7 is the second alternative of one and the first of the other. The third has no
+    choice in the log, and the fourth did not sample the zone it chose."""
+    tap = Tap(logged=pl.DataFrame({"key": [1, 2, 4], "option": [7, 7, 9]}))
+    ids, sampled = np.array([1, 2, 3, 4]), np.array([[5, 7], [7, 8], [7, 9], [5, 7]])
+    assert _logged_positions(tap, ids, sampled).tolist() == [1, 0, -1, -1]
+    assert _logged_positions(tap, ids, np.array([5, 7, 9])).tolist() == [1, 1, -1, 2]

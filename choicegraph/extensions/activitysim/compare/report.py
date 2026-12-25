@@ -146,7 +146,7 @@ def _who(row: dict) -> str:
 
 def _columns(found: list[ColumnFound]) -> list[str]:
     """The first of them with their first rows; those of one known cause together."""
-    causes: dict[tuple[str, str | None], list[ColumnFound]] = {}
+    causes: dict[tuple[str, str], list[ColumnFound]] = {}
     for c in found:
         causes.setdefault((c.step, c.known_fault or f"{c.table}.{c.column}"), []).append(c)
     out = []
@@ -169,15 +169,16 @@ def _value(value: object) -> str:
 def _utilities(m: ModelFound, who: int, why: pl.DataFrame) -> list[str]:
     """The terms of our utilities of both sides' choices, for one chooser."""
     r = m.differ.filter(pl.col("id") == who).row(0, named=True)
+    home = "" if r["table"] == "households" else f" of household {r['household']}"
     out = [
-        f"{m.step}, {_who(r)} of household {r['household']}: {r['activitysim']} in ActivitySim, {r['choicegraph']} here."
-        f" The project gives them the probabilities {r['p_activitysim']:.4g} and {r['p_choicegraph']:.4g}; the draw, "
-        f"{r['draw']:.6f}, is {r['distance']:.2g} from the edge of {r['activitysim']}."
+        f"{m.step}, {_who(r)}{home}: {r['activitysim']} in ActivitySim, {r['choicegraph']} here. The project gives them "
+        f"the probabilities {r['p_activitysim']:.4g} and {r['p_choicegraph']:.4g}; the draw, {r['draw']:.6f}, is "
+        f"{r['distance']:.2g} from the edge of ActivitySim's choice."
     ]
     for (name,), terms in why.group_by("alternative", maintain_order=True):
         rows = [(f"{name}", "coefficient", "value", "utility")]
         for t in terms.iter_rows(named=True):
-            term = t["term"].removesuffix(f"@{name}")
+            term = t["term"].removesuffix(f" @ {name}")
             if t["contribution"] or term.startswith("="):
                 term = term if len(term) <= TERM else term[: TERM - 3] + "..."
                 beta = "" if t["beta"] is None else f"{t['beta']:.6g}"
