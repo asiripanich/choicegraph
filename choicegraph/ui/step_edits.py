@@ -312,8 +312,8 @@ def _as_meant(out: str, text: str, want: dict[str, Any]) -> str:
 
 
 def joined(order: list, others: list, loose: Collection = ()) -> list:
-    """The order with what only `others` has put in, each after what it follows there, and a stage's line above the step
-    it stands on there. loose: those of the others that say nothing of a place, as they have moved."""
+    """The order with what only `others` has put in, each after what it follows there. loose: those of the others that
+    say nothing of a place, as they have moved."""
     out = list(order)
     for k, x in enumerate(others):
         if x not in order:
@@ -321,8 +321,6 @@ def joined(order: list, others: list, loose: Collection = ()) -> list:
             at = 0 if above is None else out.index(above) + 1
             while at < len(out) and out[at] in others[:k]:  # as what moved up from right here
                 at += 1
-            if x.endswith(":") and others[k + 1 : k + 2] and others[k + 1] in out:
-                at = min(at, out.index(others[k + 1]))
             out.insert(at, x)
     return out
 
@@ -736,11 +734,33 @@ def add_from(text: str, source: str, index: int) -> str:
     put back in its stage, after the steps that stood before it."""
     text, source = apart(text), apart(source)
     name, theirs = _steps_of(source)[index], read_steps(source).things
-    before = list(theirs)[: list(theirs).index(name)]
-    stage = next((x for x in reversed(before) if x.endswith(":")), None)
-    if stage and stage not in read_steps(text).things:
-        raise EditError("its stage is gone from package.yaml; put the step back by hand")
+    before = _above(name, list(theirs), list(read_steps(text).things))
     return together(put_in(text, name, theirs[name], before, source))
+
+
+def _above(name: str, theirs: list[str], there: list[str]) -> list[str]:
+    """What stood above a step in the order `theirs`, its stage as `there` names it now: one that is gone was renamed when
+    the steps it had are in one other."""
+    before = theirs[: theirs.index(name)]
+    stage = next((x for x in reversed(before) if x.endswith(":")), None)
+    if stage is None or stage in there:
+        return before
+    was, now = stages_of(theirs), stages_of(there)
+    other = {now[x] for x in now if was.get(x) == stage}
+    if len(other) != 1 or not (renamed := other.pop()):
+        raise EditError("its stage is gone from package.yaml; put the step back by hand")
+    return [renamed if x == stage else x for x in before]
+
+
+def stages_of(order: list[str]) -> dict[str, str]:
+    """The stage that each step of an order is in, by the step's label."""
+    stage, out = "", {}
+    for x in order:
+        if x.endswith(":"):
+            stage = x
+        else:
+            out[re.split(r": |\.", x)[-1]] = stage
+    return out
 
 
 def steps_without(base: str, now: str, back: Collection[str], order: list[str]) -> str:
@@ -759,7 +779,8 @@ def steps_without(base: str, now: str, back: Collection[str], order: list[str]) 
             lines[slice(*here.at[x])] = indented(block, lines[here.at[x][0]])
             text = "".join(lines)
         elif x in back:
-            text = put_in(text, x, had.things[x], list(had.things)[:k], theirs)
+            above = list(had.things)[:k] if x.endswith(":") else _above(x, list(had.things), list(here.things))
+            text = put_in(text, x, had.things[x], above, theirs)
     return together(text)
 
 

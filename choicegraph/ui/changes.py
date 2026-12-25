@@ -45,6 +45,7 @@ from .step_edits import (
     read_steps,
     set_step_change,
     shifted,
+    stages_of,
     steps_without,
     together,
     under,
@@ -397,21 +398,25 @@ def _yaml_changes(base: str, now: str, through: str | None) -> list[Difference]:
 
 def _step_changes(path: Path_, base: list, now: list) -> list[Difference]:
     """What differs between two lists of steps of a package.yaml, of all or of one stage: what a step says, whether it is
-    there, and the order of those that are in both. The id of each names the step (`listed`), the order's none."""
+    there, and the order of those that are in both. The id of each names the step (`listed`), the order's none. Where a step
+    is in another stage, the stages are of the order: neither goes back without the other."""
     stage = path[1] if len(path) > 1 else None
     a, b = (listed(side if stage is None else {stage: side}) for side in (base, now))
     runs, out = f"runs in {stage}" if stage else "runs", []
+    restaged = not in_same_stages(list(a), list(b))
     for x in [*a, *(x for x in b if x not in a)]:
+        if restaged and x.endswith(":"):
+            continue
         name = f"stage {x[:-1]}" if x.endswith(":") else x.removeprefix(f"{stage}: ")
         if x not in b or x not in a:
             was, is_ = (runs, "taken out") if x in a else ("not there", runs)
             out.append(Difference("place", name, was, is_, where=(*path, x)))
         elif a[x] != b[x]:
             out.append(Difference("setting", name, flow(a[x]), flow(b[x]), where=(*path, x)))
-    was_, now_ = ([x for x in side if x in a and x in b] for side in (a, b))
+    was_, now_ = ([x for x in side if x in a and x in b or restaged and x.endswith(":")] for side in (a, b))
     if was_ != now_:
         said = [[x.removeprefix(f"{stage}: ") for x in side if not x.endswith(":")] for side in (was_, now_)]
-        was, is_ = map(", ".join, said if said[0] != said[1] else (was_, now_))  # which stage each is in
+        was, is_ = map(", ".join, said if said[0] != said[1] and not restaged else (was_, now_))
         out.append(Difference("place", f"order of {stage or 'the steps'}", was, is_, where=(*path, ORDER)))
     return out
 
@@ -549,7 +554,10 @@ def _yaml_without(base: str, now: str, back: list[Difference], through: str | No
             for path in orders
             for x in listed(theirs.raw["steps"] if len(path) == 1 else {path[1]: theirs.raw["steps"][path[1]]})
         ]
-        text = steps_without(base, text, {c.where[-1] for c in of_steps} - {ORDER}, things)
+        one_by_one = {c.where[-1] for c in of_steps} - {ORDER}
+        if orders and not in_same_stages(things, there := list(listed(mine.raw["steps"]))):
+            one_by_one |= {x for x in (*things, *there) if x.endswith(":")}
+        text = steps_without(base, text, one_by_one, things)
         if _of_steps(base, text) != [s for s in _of_steps(base, now) if s[0] not in {c.where for c in of_steps}]:
             raise _Unlike
         want = {**want, "steps": _by_name(load_yaml(text)["steps"])}
@@ -717,8 +725,9 @@ def steps_carried(
     """`files.carried` for a project.yaml or package.yaml: what each thing in steps: says is carried on its own, wherever
     it stands, and so is the order of them, so that one that moved is never half gone. The order that a person gave them
     is carried when the two texts have them in one order; else it stays in `now` alone, as does (aside) an entry of
-    project.yaml that is new below one that moved, or while `other` has none, a step that `other` has by another name, and a
-    new stage's line on such a step or on one that a person moved.
+    project.yaml that is new below one that moved, or while `other` has none, and a step that `other` has by another name.
+    Once a person has put a step in another stage of a package.yaml, where the others then belong is a guess: its lines
+    are carried as those of any file, so that what cannot be told apart is theirs, and a revert asks first.
     moves: the order of `other` when the app wrote `now`, from the orders of the three. Nothing is carried when what comes
     out does not read, or has not each thing in its place."""
     if other == after:
@@ -730,6 +739,8 @@ def steps_carried(
     except (EditError, yaml.YAMLError):
         return carried(other, after, now, apart=True)
     had, was, new = (list(side.things) for side in lists)
+    if moves is None and not in_same_stages(was, new):
+        return carried(other, after, now, apart=True)
     if moves is not None:  # what the app takes out goes, whatever a person wrote in it
         late, aside = set(), {x for x in (*had, *was) if x not in new}
     else:
@@ -738,14 +749,13 @@ def steps_carried(
         aside = set(new[first:]).difference(was) if not had or not lists[2].in_place else set()
         gone = {_label(x) for x in had if x not in was}  # what the app took out, a person may put in by another name
         aside |= {x for x in new if x not in was and x not in had and _label(x) in gone}
-    by_hand = shifted(was, new, late) if late else set()
-    aside |= {x for x, step in zip(new, new[1:]) if x.endswith(":") and x not in was and step in by_hand | aside}
     try:
         order = [x for x in joined(joined(new, had), was) if x not in aside]
         out, clear = _things_carried([in_order(t, order, aside) for t in ended], order)
         if moves is not None:
             out = in_order(out, moves(had, was, new))
         elif late:
+            by_hand = shifted(was, new, late)
             out, clear = in_order(out, joined(had, new, late | by_hand)), in_order(clear, joined(was, new, by_hand))
         out, clear = together(out), together(clear)
     except (EditError, yaml.YAMLError):
@@ -758,6 +768,12 @@ def steps_carried(
 def _label(thing: str) -> str:
     """A step's label in the name that `listed` gives it."""
     return re.split(r": |\.", thing)[-1]
+
+
+def in_same_stages(was: list[str], new: list[str]) -> bool:
+    """Whether each step that both orders have is in one stage in both."""
+    then, now = stages_of(was), stages_of(new)
+    return all(now.get(x, stage) == stage for x, stage in then.items())
 
 
 def _things_carried(texts: list[str], order: list[str]) -> tuple[str, str]:
