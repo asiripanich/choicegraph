@@ -8,7 +8,9 @@ columns name, value and (optionally) index, the dict being turned into that tabl
 
 An override replaces the row that gives that key, however the CSV lays it out: a row that
 lists several keys (`work|school`) is split, so only the key that changed takes the new
-value. A key the CSV does not have is added, and the most specific row still wins.
+value. A change that lists several keys is one row, and takes them out of the rows that had them.
+A change written as a row of the CSV is (`work|school`, or a lone `*` for any index) gives that
+row its value. A key the CSV does not have is added, and the most specific row still wins.
 
 A model that reads the logsum of another (`logsums:`) or draws a sample of destinations
 (`sample:`) has those models' coefficients too. A change reaches one by a prefix:
@@ -47,6 +49,11 @@ def reads_of(spec) -> Reads:
     return out
 
 
+def _keys(index: str, alt: str) -> list[tuple[str, ...]]:
+    """Every key a row gives, the alternative last."""
+    return [(*keys, alt) if alt else keys for keys in index_patterns(index)]
+
+
 def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str], changes) -> pl.DataFrame:
     """The changes as rows of the coefficient table: name, index, value, alt."""
     have = sorted(set(table["name"].to_list()))
@@ -68,6 +75,7 @@ def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str
         pairs = list(zip(changes["name"], index, changes["value"]))
     else:
         raise SpecError(f"{model}: changes are a dict or a Polars table, not {type(changes).__name__}")
+    as_written = {(n, frozenset(_keys(i, a))) for n, i, a in table.select("name", "index", ALT_COLUMN).iter_rows()}
     rows = []
     for name, keys, value in pairs:
         if name not in have:
@@ -75,8 +83,12 @@ def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str
             raise SpecError(
                 f"{model}: no coefficient {name!r}" + (f"; did you mean {close[0]!r}?" if close else f"; have {have}")
             )
+        keys = keys.strip()
+        if (name, frozenset(index_patterns(keys, f"{model}: {name}"))) in as_written:
+            rows.append((name, keys, float(value), ""))
+            continue
         by_alt, lengths = reads.get(name, (False, set()))
-        parts = [k.strip() for k in keys.split(KEY_SEP)] if keys.strip() else []
+        parts = [k.strip() for k in keys.split(KEY_SEP)] if keys else []
         if lengths and len(parts) not in lengths:
             raise SpecError(
                 f"{model}: {name} is read with {' or '.join(map(str, sorted(lengths)))} keys"
@@ -92,8 +104,10 @@ def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str
                     + (f"; did you mean {close[0]!r}?" if close else f": {list(alternatives)}")
                 )
         rows.append((name, KEY_SEP.join(parts), float(value), alt))
-    if len({(n, i, a) for n, i, _, a in rows}) != len(rows):
-        raise SpecError(f"{model}: a coefficient is changed twice")
+    given = [(n, keys) for n, i, _, a in rows for keys in _keys(i, a)]
+    if len(set(given)) != len(given):
+        n, keys = next(g for g in given if given.count(g) > 1)
+        raise SpecError(f"{model}: {n}{f'[{KEY_SEP.join(keys)}]' if keys else ''} is changed twice; give it one row")
     return pl.DataFrame(rows, schema=_COLUMNS, orient="row")
 
 
@@ -107,26 +121,29 @@ def override(compiled: CompiledModel, changes) -> pl.DataFrame:
 def override_table(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str], changes) -> pl.DataFrame:
     """A coefficient table with the changes applied: `model` is its name for messages, `reads` how the spec reads
     each coefficient."""
-    rows = list(table.iter_rows(named=True))
+    rows = [(row, _keys(row["index"], row["alt"])) for row in table.iter_rows(named=True)]
     for new in _parse(model, table, reads, alternatives, changes).iter_rows(named=True):
-        key = tuple(new["index"].split(KEY_SEP)) if new["index"] else ()
+        change = _keys(new["index"], new["alt"])
         out, done = [], False
-        for row in rows:
-            if row["name"] != new["name"] or row["alt"] != new["alt"] or key not in index_patterns(row["index"]):
-                out.append(row)
+        for row, keys in rows:
+            if row["name"] != new["name"] or not set(keys) & set(change):
+                out.append((row, keys))
                 continue
             if not done:
-                out.append({**row, "index": new["index"], "value": new["value"]})
+                as_written = set(keys) == set(change)  # the row keeps its place and its layout
+                out.append(({**(row if as_written else new), "value": new["value"]}, change))
                 done = True
             # a row for several keys keeps the others, each as a row of its own
-            out += [{**row, "index": KEY_SEP.join(p)} for p in index_patterns(row["index"]) if p != key]
+            for k in keys:
+                if k not in change:
+                    out.append(({**row, "index": KEY_SEP.join(k[:-1] if row["alt"] else k)}, [k]))
         if not done:
-            same = [i for i, r in enumerate(out) if r["name"] == new["name"]]
-            wild = [i for i in same if "*" in out[i]["index"].split(KEY_SEP)]
+            same = [i for i, (r, _) in enumerate(out) if r["name"] == new["name"]]
+            wild = [i for i in same if "*" in out[i][0]["index"].split(KEY_SEP)]
             at = wild[0] if wild else (same[-1] + 1 if same else len(out))  # above the wildcard rows
-            out.insert(at, {"name": new["name"], "index": new["index"], "value": new["value"], "alt": new["alt"]})
+            out.insert(at, (new, change))
         rows = out
-    return pl.DataFrame(rows, schema=_COLUMNS, orient="row")
+    return pl.DataFrame([row for row, _ in rows], schema=_COLUMNS, orient="row")
 
 
 def _route(compiled: CompiledModel, changes) -> tuple[object, dict[str, object]]:
