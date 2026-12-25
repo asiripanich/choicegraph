@@ -8,13 +8,13 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,lint,config,list,compare,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
+                   {graph,lint,config,list,compare,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,lint,config,list,compare,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
+  {graph,lint,config,list,compare,calibrate,new,copy,import,trace,status,compile,run,study,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     lint                check declarations, models, links and measures without loading data
     config              print what project.yaml resolves to, each value with the file it came from
@@ -23,6 +23,8 @@ positional arguments:
                         disk
     compare             a scenario's run beside its base run: summaries, trips, roads, time and
                         memory
+    calibrate           move coefficients until summaries meet their targets: calibrate NAME reads
+                        calibrations/NAME/calibration.yaml
     new                 make a project folder that extends a starter and holds only your changes
                         (--copy: all its files)
     copy                copy one step's files (its spec, coefficients) from the project's parent
@@ -75,8 +77,8 @@ options:
 
 ```text
 usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME|FILE]
-                        [--option OPTION] [--sample N|PERCENT|IDS] [--inputs-dir FOLDER]
-                        [--skims-dir FOLDER] [--blocks] [-v]
+                        [--calibration NAME] [--option OPTION] [--sample N|PERCENT|IDS]
+                        [--inputs-dir FOLDER] [--skims-dir FOLDER] [--blocks] [-v]
                         [project]
 
 positional arguments:
@@ -89,6 +91,11 @@ options:
                         project.yaml)
   --scenario NAME|FILE  check the project with scenarios/NAME.yaml, or the scenario file FILE
                         (.yaml), applied, and the coefficient rows it changes
+  --calibration NAME    also check calibrations/NAME/calibration.yaml and say what it would do:
+                        its shifts, where a pass starts and stops, and the models each target is
+                        worked out from. Writes calibrations/NAME/parameters.csv, every cell that
+                        may move with its file, value, bounds, group and the targets it is linked
+                        to
   --option OPTION       one of the project's own options, name=value (repeatable)
   --sample N|PERCENT|IDS
                         the households to use: a number or a share of them at random (1000, 10%),
@@ -156,6 +163,41 @@ options:
               its flow without a scenario, base)
   --anyway    compare runs of different households or seeds too; much of the change is then the
               sample or the random draws
+```
+
+### choicegraph calibrate
+
+```text
+usage: choicegraph calibrate [-h] [--option OPTION] [--sample N|PERCENT|IDS] [--inputs-dir FOLDER]
+                             [--skims-dir FOLDER] [--passes N] [--name NAME] [--accept]
+                             [--cores N]
+                             NAME [project]
+
+positional arguments:
+  NAME                  a folder of calibrations/, which holds calibration.yaml
+  project               project folder (default: the project this folder is in)
+
+options:
+  -h, --help            show this help message and exit
+  --option OPTION       one of the project's own options, name=value (repeatable)
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs-dir FOLDER   the folder of the input files (default: inputs/ in the project;
+                        inputs_dir: in local.yaml keeps another)
+  --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
+                        local.yaml keeps another)
+  --passes N            runs from the checkpoint at most (default: the file's)
+  --name NAME           the run's name: saved to runs/NAME (default: the calibration's name)
+  --accept              run nothing: make the coefficients the calibration found the project's
+                        own, cell by cell, and take its scenario away
+  --cores N             the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
+                        Polars) and every process (--workers, blocks at once, the shared phase,
+                        kernel compiling) is held to N; --cores 1 is one process on one thread, on
+                        macOS too. --workers above N is cut to N, and each of W workers gets N//W
+                        threads. The command starts itself again once with the pools sized, a
+                        second or two. Default: cores: in local.yaml, else every core
 ```
 
 ### choicegraph new
