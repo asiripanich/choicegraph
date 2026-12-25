@@ -175,6 +175,16 @@ def test_compare_names_what_was_edited_between_the_two_runs(city, capsys):
     assert main(["run", str(city), "--scenario", "short_walks", *OPT]) == 0
     base, scen = city / "runs" / "base", city / "runs" / "short_walks"
     assert compare(scen, base).told == []
+    # nor of another step that reads the logsum of tour_mode, and its coefficients with it
+    kept = {run: (run / "run.json").read_text() for run in (base, scen)}
+    for run, text in kept.items():
+        meta = json.loads(text)
+        reads = meta["state"]["reads"]
+        reads["travel.make_tours"].update({f: d for f, d in reads["travel.tour_mode"].items() if f.endswith(".csv")})
+        (run / "run.json").write_text(json.dumps(meta))
+    assert compare(scen, base).told == []
+    for run, text in kept.items():
+        (run / "run.json").write_text(text)
     project, steps = city / "project.yaml", city / "packages" / "travel" / "steps.py"
     project.write_text(project.read_text() + "method: monte_carlo\n")
     steps.write_text(steps.read_text() + "\n# edited\n")
