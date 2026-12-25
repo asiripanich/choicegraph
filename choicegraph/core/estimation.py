@@ -527,6 +527,9 @@ def run(found: Survey, root: str | Path, say: Callable[[str], None] = print, fit
     try:
         project = Project(decl, run_id=est.name, run_dir=partial / "state", graph=found.graph)
         _alternatives_files(found.project, project)
+        began = estimate.fingerprints(
+            Project(found.project, build=False), [m.model for m in found.models] if fit else []
+        )
         read = {(m.package, m.index) for m in found.models}
         for k, at in enumerate(project.plan.steps):
             if at not in read:
@@ -537,7 +540,7 @@ def run(found: Survey, root: str | Path, say: Callable[[str], None] = print, fit
             done.written = [_write(found, project, m, partial, [], say) for m in found.models]
         (partial / "report.md").write_text(_report(found, done.written), encoding="utf-8")
         if fit:
-            done.scenario = estimate.finish(found, root, partial, done.lots)
+            done.scenario = estimate.finish(found, root, partial, done.lots, began)
         shutil.rmtree(partial / "state", ignore_errors=True)
         shutil.rmtree(out, ignore_errors=True)
         partial.rename(out)

@@ -35,6 +35,7 @@ so the project is run with the new values as any scenario is, and `accept` makes
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -48,7 +49,7 @@ import numpy as np
 import polars as pl
 import yaml
 
-from .._yaml import load_yaml, read_yaml
+from .._yaml import load_yaml, read_spec_yaml, read_yaml
 from ..engine import ALT_COLUMN, SAMPLE_KEY, CompiledModel
 from ..spec import SpecError
 from ..yaml_lines import key_lines
@@ -622,16 +623,18 @@ def _warnings(rows: list[Row], done: Fitted) -> list[str]:
 
 
 # ---------------------------------------------------------------- the whole estimation
-def finish(found: Survey, root: str | Path, folder: Path, lots: list[Lot]) -> Path | None:
+def finish(
+    found: Survey, root: str | Path, folder: Path, lots: list[Lot], began: dict[str, dict[str, str]]
+) -> Path | None:
     """Write what came of the fits to `folder`, and the new values as a scenario of the project: its file, None when a fit
-    did not settle or nothing was fitted."""
+    did not settle or nothing was fitted. began: `fingerprints` of when the estimation started."""
     at, est = found.plan, found.estimation
     assert at is not None
     clear_scenario(root, est.name)
     scenario = None
     if all(lot.converged for lot in lots):
         scenario = _write_scenario(root, est.name, est.description, [r for lot in lots for r in lot.told])
-    _write_tables(folder, est.name, lots, scenario)
+    _write_tables(folder, est.name, lots, scenario, began)
     first = _report(found, lots, at, scenario, folder)
     report = folder / "report.md"
     report.write_text(first + "\n" + report.read_text(encoding="utf-8"), encoding="utf-8")
@@ -648,7 +651,9 @@ def new_rows(lot: Lot, folder: Path) -> dict[str, Path]:
     return out
 
 
-def _write_tables(folder: Path, name: str, lots: list[Lot], scenario: Path | None) -> None:
+def _write_tables(
+    folder: Path, name: str, lots: list[Lot], scenario: Path | None, began: dict[str, dict[str, str]]
+) -> None:
     rows = [(lot, r) for lot in lots for r in lot.rows]
     pl.DataFrame(
         [
@@ -694,6 +699,7 @@ def _write_tables(folder: Path, name: str, lots: list[Lot], scenario: Path | Non
             }
             for lot in lots
         ],
+        "began_with": began,
     }
     (folder / FIT).write_text(json.dumps(says, indent=2) + "\n")
 
@@ -878,14 +884,15 @@ def _write_scenario(root: str | Path, name: str, description: str | None, told: 
 
 def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
     """Make the values of the last fit the project's own: its rows go to the CSVs that project.yaml's `coefficients:`
-    names, and its scenario goes away. Refused, with nothing written, when the fit did not settle or a value is no longer
-    the one it started from. Returns what was done, a line each."""
+    names, and its scenario goes away. Refused, with nothing written, when the fit did not settle or when what it started
+    from has changed: a coefficient, the spec or a logsum of a fitted model. Returns what was done, a line each."""
     from .project import Project
 
     said = f"estimate {name} --accept"
     if not (folder / FIT).is_file():
         raise SpecError(f"{said}: {folder} holds no fit; run `choicegraph estimate {name}` first")
-    if not json.loads((folder / FIT).read_text())["settled"]:
+    about = json.loads((folder / FIT).read_text())
+    if not about["settled"]:
         raise SpecError(f"{said}: the last fit did not settle, so there are no values to accept")
     path = scenario_file(decl.root, name)
     check_scenario(decl.root, name)
@@ -895,6 +902,7 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
     cells = pl.read_csv(folder / "cells.csv", schema_overrides=text).with_columns(pl.col("index", "alt").fill_null(""))
     project = Project(decl, build=False)
     _check_unmoved(project, cells, said)
+    _check_the_rest(project, about, said)
 
     top = decl.config.resolve() / "project.yaml"
     own = [n for n in decl.changed_rows if Path(n.by).resolve() == top]
@@ -975,6 +983,39 @@ def _check_unmoved(project: Project, cells: pl.DataFrame, said: str) -> None:
             raise SpecError(
                 f"{said}: {_shown(r)} is {'gone' if value is None else format(value, 'g')} now, not the "
                 f"{r['before']:g} the fit started from; fit again"
+            )
+
+
+def fingerprints(project: Project, models: list[str]) -> dict[str, dict[str, str]]:
+    """What the fitted values of each model hang on in a project: (its spec, a coefficient, a logsum it reads) -> a hash."""
+    steps = [s for package in project.declarations.packages.values() for s in package.models if s.label in models]
+    return {s.label: {"its spec": _hash(read_spec_yaml(s.target)), **_hashes(project._compiled(s)[1])} for s in steps}
+
+
+def _hashes(compiled: CompiledModel) -> dict[str, str]:
+    rows: dict[str, list] = {}
+    for name, *row in compiled.coefficients.select("name", "index", ALT_COLUMN, "value").sort(pl.all()).iter_rows():
+        rows.setdefault(name, []).append(row)
+    out = {f"its coefficient {name}": _hash(those) for name, those in rows.items()}
+    for name, sub in compiled.submodels.items():
+        if name != SAMPLE_KEY:
+            out[f"the logsum of {name}"] = _hash([read_spec_yaml(compiled.spec.logsums[name]), _hashes(sub)])
+    return out
+
+
+def _hash(what: Any) -> str:
+    return hashlib.sha256(json.dumps(what, sort_keys=True, default=str).encode()).hexdigest()[:12]
+
+
+def _check_the_rest(project: Project, about: dict, said: str) -> None:
+    """The coefficients that were not fitted, the specs and the logsums are those the fit started from."""
+    fitted = [m for lot in about["fits"] if lot["fitted"] for m in lot["models"]]
+    for model, now in fingerprints(project, fitted).items():
+        began = about["began_with"].get(model, {})
+        if moved := [what for what in {**began, **now} if began.get(what) != now.get(what)]:
+            raise SpecError(
+                f"{said}: {model} has changed since the fit: {', '.join(moved[:4])}"
+                f"{f' and {len(moved) - 4} more' if len(moved) > 4 else ''}; fit again"
             )
 
 

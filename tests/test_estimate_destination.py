@@ -394,6 +394,66 @@ def test_the_projects_rows_reach_a_logsum_whose_model_is_not_listed(city, capsys
     assert "the project has no model tour_mod; closest: tour_mode" in "".join(capsys.readouterr())
 
 
+def test_values_are_not_accepted_into_another_model_than_was_fitted(city, capsys):
+    """Whatever they hang on: a coefficient that was not fitted, the spec, a coefficient inside the logsum."""
+    ask(city, body("tour_destination").replace("  - {rows: {tour_mode: b_cost}}\n", ""))
+    assert main(["estimate", "modes", str(city)]) == 0
+    models = city / "packages/travel/models"
+    for file, old, new, says in [
+        ("tour_destination.csv", "size_jobs,mid,0.2", "size_jobs,mid,0.4", "its coefficient size_jobs"),
+        ("tour_destination.yaml", "p.b_cbd * dest.is_cbd", "p.b_cbd * 10 * dest.is_cbd", "its spec"),
+        ("tour_mode.csv", "b_pass,,0.8", "b_pass,,0.1", "the logsum of tour_mode"),
+        ("tour_mode.yaml", "p.b_pass * ", "p.b_pass * 2 * ", "the logsum of tour_mode"),
+    ]:
+        text = (models / file).read_text()
+        assert old in text
+        (models / file).write_text(text.replace(old, new))
+        capsys.readouterr()
+        assert main(["estimate", "modes", str(city), "--accept"]) == 2
+        assert f"tour_destination has changed since the fit: {says}; fit again" in capsys.readouterr().err
+        (models / file).write_text(text + "# a comment changes nothing\n")
+    assert not (city / "coefficients").exists() and (city / "scenarios/modes_estimated.yaml").exists()
+    assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
+
+
+@pytest.mark.parametrize(
+    "fitted, rows",
+    [(["b_cost", "b_pass"], None), (["b_cost"], "name,value\n# ours\nlogsum.tour_mode.b_cost,-0.2\n")],
+)
+def test_a_destination_fitted_by_itself_after_its_modes_were_accepted(city, capsys, fitted, rows):
+    """The same as with the modes listed and held, after a second accept too, and wherever the project's rows are."""
+    if rows is not None:  # the coefficient of the modes stands under the destination
+        (city / "mine.csv").write_text(rows)
+        with (city / "project.yaml").open("a") as f:
+            f.write("coefficients: {tour_destination: mine.csv}\n")
+
+    def fit(text: str) -> pl.DataFrame:
+        ask(city, text)
+        assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
+        return pl.read_csv(city / "runs/modes/estimation/estimates.csv")
+
+    def accept() -> None:
+        assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
+
+    modes = body("tour_mode").replace("  - {rows: {tour_destination: [b_ls, b_cbd]}, group: name}\n", "")
+    alone = body("tour_destination").replace("  - {rows: {tour_mode: b_cost}}\n", "")
+    logsums = []
+    for name in fitted:
+        fit(modes.replace("b_cost", name))
+        accept()
+        got = fit(alone)
+        logsums.append(logsum(city)[0])
+        accept()  # and its own values, which the next fit of the destination starts from
+    held = fit(body("tour_mode", "tour_destination") + "fixed: {tour_mode: b_cost}\n")
+    np.testing.assert_array_equal(logsum(city)[0], logsums[-1])
+    assert len(logsums) == 1 or not np.allclose(*logsums)
+    np.testing.assert_allclose(held["value"], got["value"], rtol=1e-6)
+    for r in got.iter_rows(named=True):
+        assert abs(r["value"] - {"b_ls": 1.0, "b_cbd": 0.3}[r["coefficient"]]) < 3 * r["standard_error"]
+    if rows is not None:
+        assert "# ours\nlogsum.tour_mode.b_cost,-0.3" in (city / "mine.csv").read_text()
+
+
 def test_the_weights_of_a_size_from_the_file_to_the_project(people, city, capsys):
     """Those the people chose by, asked back from a project where the weight of homes is another."""
     path = city / "packages/travel/models/tour_destination.csv"
