@@ -115,6 +115,18 @@ def test_a_run_read_back_and_saved_elsewhere_takes_its_prices_along(tmp_path):
     assert_frame_equal(saved(proj, "copy"), saved(proj, "base"))
 
 
+def test_a_run_without_prices_leaves_none_of_the_run_it_is_saved_over(tmp_path):
+    """A later scenario would start from them."""
+    proj, prices = core(tmp_path / "p"), tmp_path / "run" / "state" / "shadow_prices"
+    for more, there in (("", True), ("steps: {work.workplace_location: {shadow_pricing: null}}\n", False)):
+        with (proj / "project.yaml").open("a") as f:
+            f.write(more)
+        cg = choicegraph.open(proj, run_dir=tmp_path / "run")
+        cg.simulate()
+        cg.save()
+        assert prices.exists() == there
+
+
 def test_a_scenario_that_moves_jobs_starts_those_zones_afresh(tmp_path, monkeypatch):
     proj = with_jobs_option(core(tmp_path / "p"))
     scenario(proj, "more", "options:\n  z3_jobs: 400\n")

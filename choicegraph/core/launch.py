@@ -306,7 +306,6 @@ def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready
 def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], object]) -> _Done:
     """Run a project that is ready, in this process, say how it went and save it."""
     project.name = saved.name
-    project.config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
     every = _checkpoints(request, project.decl)
     if every.on and not request.until:
         if saved.folder is not None:

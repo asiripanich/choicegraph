@@ -1,7 +1,7 @@
 """Where the parts of a saved run are, inside its folder.
 
-A run's folder holds `run.json`, `steps.csv`, `run.log` (core.reporting.runlog) and `graph.html` at the top, and two
-folders by who reads them:
+A run's folder holds `run.json`, `steps.csv`, `run.log` (core.reporting.runlog), `graph.html` and `config/` (what it was
+made from, core.saved.runs) at the top, and two folders by who reads them:
 
     outputs/    files you open in other tools, always kept, one folder for each package that writes some:
                 outputs/<package>/final_*.parquet, *.omx, summaries/*.csv (flat: no tables/ or matrices/),
@@ -37,8 +37,17 @@ class Layout:
 
     @classmethod
     def of(cls, root: str | Path) -> "Layout":
-        """The layout a folder on disk has: a checkpoint keeps its log at its top, a run in state/."""
-        return cls(root, flat=(Path(root) / "log").is_dir())
+        """The layout a folder on disk has: a checkpoint keeps its choice log at its top, a run in state/. (A `log/` with no
+        choice log in it is no part of either: a run may be saved to a folder with files of the user's own.)"""
+        return cls(root, flat=(Path(root) / "log" / "models.json").is_file())
+
+    def parts(self) -> list[Path]:
+        """Every file and folder that a run leaves at the top, and those of outputs/ that are no package's."""
+        own = ["loop.parquet", "skipped_households.parquet"]
+        names = ["run.json", "steps.csv", "run.log", "graph.html", "config", STATE, OUTPUTS]
+        names += [f"{OUTPUTS}/{name}" for name in own]
+        names += ["world", "log", "shadow_prices", "checkpoint.json", *own] if self.flat else []
+        return [self.root / name for name in names]
 
     @property
     def state(self) -> Path:

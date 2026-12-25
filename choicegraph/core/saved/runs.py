@@ -27,6 +27,7 @@ import re
 import shutil
 import subprocess
 import time
+from collections.abc import Collection
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -40,6 +41,7 @@ from ..packages.runplan import DEFAULT_FLOW
 from ..settings import extends, scenarios
 from ..tables import constants as constants_file
 from ..world.inputs import SAMPLE_OPTION
+from ..world.layout import OUTPUTS, Layout
 
 DEFAULT_NAME = "base"
 RUNS = "runs"
@@ -331,14 +333,10 @@ def write_config(decl, folder: str | Path) -> Path:
     (`data: inputs.py:build`, and `python:` of an inputs: entry) and the package files the project and the
     projects it extends hold (`packages/<name>`). They are read from decl.config and its chain. A project that
     extends another gets its project.yaml resolved (the parents' keys merged in, no extends:) and each file
-    from the nearest project that has it, so the run never needs the parent again. An earlier copy is replaced.
+    from the nearest project that has it, so the run never needs the parent again.
     Installed extensions are not copied; run.json names choicegraph's version."""
     adapters = [decl.data, *(d.python for d in decl.inputs.values())]
     dest = Path(folder) / CONFIG
-    if dest.resolve() == decl.config.resolve():  # a run read back and saved where it is: its copy is what it reads
-        return dest
-    if dest.exists():
-        shutil.rmtree(dest)
     dest.mkdir(parents=True)
     if len(decl.chain) == 1 and not decl.changed_rows:
         shutil.copy2(decl.config / "project.yaml", dest / "project.yaml")
@@ -426,13 +424,19 @@ class Replaced:
         return f"the run it was to replace is kept in {self.kept} until a run of {self.folder.name} finishes"
 
 
-def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> Replaced | None:
+def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), own: Collection[Path] = ()) -> Replaced | None:
     """Make `folder` ready for a run to be written into it. A folder that does not exist, or is empty,
     is left as it is (None). A folder that holds a run.json (or seeds.json) is a run: it is set aside as
     NAME.before, and what comes back says so (with the date it was made) and settles it when the new run ends. A run
     still being written (its process is alive) is refused, and so is any other folder that holds files. `protect` are
-    folders the new run reads from (a checkpoint it carries on from), which must not be inside the one replaced."""
+    folders the new run reads from (a checkpoint it carries on from), which must not be inside the one replaced.
+    `own` is where the new run has files already. A folder with some of these cannot be set aside: they stay in it, and
+    what an earlier run left there is deleted (None)."""
     folder = Path(folder)
+    own = [q for p in own for q in (p.parent.resolve() / p.name, p.resolve())]  # and where a link leads (outputs/)
+    if _holds(folder, own):
+        _clear(folder, own, protect)
+        return None
     meta = _replaceable(folder, protect)
     if meta is None:
         return None
@@ -455,13 +459,39 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> Replaced |
     return Replaced(folder, kept, note, finished)
 
 
-def write_over(folder: Path, own: list[Path], *, protect: tuple[Path, ...] = ()) -> None:
-    """Check that a run may be written into `folder`, which its own files (at the resolved paths `own`) are in already,
-    so that it cannot be set aside. Besides them it may hold an earlier run, refused as by `prepare`, but no others."""
-    here = folder.resolve()
-    besides = [f for f in here.iterdir() if not any(f in (p, *p.parents) for p in own)] if here.is_dir() else []
-    if here not in own and besides:
-        _replaceable(folder, protect)
+def _clear(folder: Path, own: list[Path], protect: tuple[Path, ...]) -> None:
+    """Delete what an earlier run left in `folder`, and nothing else: what is at `own` is the new run's, and a name that
+    core.world.layout does not know is the user's. Refused as by `prepare`, but that the folder the new run's steps write to
+    may hold the user's files (all but a config/) and the checkpoint the run carries on from."""
+    here, meta = folder.resolve(), _marker(folder)
+    begun = meta is not None and meta.get("status") == "running" and meta.get("pid") == os.getpid()
+    if here in own or begun:  # the run was read from here, or the command cleared the folder when it began the run
+        return
+    given = here / OUTPUTS in own
+    others = [f for f in here.glob("*") if not _holds(f, own) and (f.name == CONFIG or not given)]
+    if meta is not None or others:
+        _replaceable(folder, () if given else protect)
+        for path in (*(here / name for name in MARKERS), *Layout.of(here).parts()):
+            _delete(path, [*own, *(p.resolve() for p in protect)])
+
+
+def _holds(path: Path, files: Collection[Path]) -> bool:
+    """Whether one of `files` is at `path`, or inside it."""
+    at = path.resolve()
+    return any(at in (p, *p.parents) for p in files)
+
+
+def _delete(path: Path, keep: list[Path]) -> None:
+    """Delete the file or folder at `path`, if there is one, but for what is at `keep`."""
+    if path.resolve() in keep or not path.exists():
+        return
+    if _holds(path, keep):
+        for f in path.iterdir():
+            _delete(f, keep)
+    elif path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    else:
+        path.unlink()
 
 
 def prepare_each(folders: list[Path]) -> list[Replaced | None]:
@@ -477,6 +507,17 @@ def _beside(folder: Path) -> Path:
     return folder.with_name(folder.name + BEFORE)
 
 
+def _marker(folder: Path) -> dict | None:
+    """The run.json (or seeds.json) of a folder: empty when it cannot be read, None when there is none."""
+    marker = next((m for m in MARKERS if (folder / m).exists()), None)
+    if marker is None:
+        return None
+    try:
+        return json.loads((folder / marker).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
 def _finished(meta: dict) -> bool:
     return meta.get("status") in ("finished", "checkpoint")
 
@@ -489,16 +530,12 @@ def _replaceable(folder: Path, protect: tuple[Path, ...]) -> dict | None:
         raise SpecError(f"{folder} is a file, not a folder: a run is saved to a folder")
     if not any(folder.iterdir()):
         return None
-    marker = next((m for m in MARKERS if (folder / m).exists()), None)
-    if marker is None:
+    meta = _marker(folder)
+    if meta is None:
         raise SpecError(
             f"{folder} already holds files that are not a saved run (no run.json), so it is not cleared: "
             "give another --name or --out, or remove it"
         )
-    try:
-        meta = json.loads((folder / marker).read_text())
-    except (OSError, ValueError):
-        meta = {}
     if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and alive(meta["pid"]):
         raise SpecError(
             f"{folder} is being written by a run that is still going (process {meta['pid']}); "

@@ -7,7 +7,7 @@ import pytest
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.project import Project
-from choicegraph.core.saved.checkpoints import find
+from choicegraph.core.saved.checkpoints import checkpoints_of, find
 from choicegraph.core.settings.save import Checkpoint, parse_checkpoints
 from choicegraph.errors import SpecError
 from citydata import add_step, assert_same, copy_city
@@ -15,6 +15,10 @@ from citydata import add_step, assert_same, copy_city
 
 def folders(root):
     return sorted(p for p in (root / "state" / "checkpoints").iterdir() if p.is_dir())
+
+
+def find_all(run):
+    return [folder for folder, _ in checkpoints_of(run)]
 
 
 def meta(folder):
@@ -123,6 +127,34 @@ def test_the_checkpoints_of_a_run_replace_those_of_the_run_before_it(city, tmp_p
     assert only.name == "001_travel_tour_mode" and resumed.options["households"] == 20
     with pytest.raises(SpecError, match="ck holds the checkpoint that this run carries on from"):
         resumed.checkpoint_to(root)
+
+
+def test_checkpoints_asked_for_twice_in_a_run_are_all_of_that_run(city, tmp_path):
+    root = tmp_path / "ck"
+    choicegraph.open(city, options={"households": 30}).checkpoint_to(root).simulate()
+    cg = choicegraph.open(city, options={"households": 20}).checkpoint_to(root, "make_tours")
+    cg.run_until("tour_mode").checkpoint_to(root, "tour_mode").finish()
+    first, second = sorted(root.iterdir())
+    assert (first.name, second.name) == ("001_travel_make_tours", "002_travel_tour_mode")
+    assert choicegraph.resume(first).options["households"] == choicegraph.resume(second).options["households"] == 20
+    assert "entity/persons" in meta(second)["linked"]
+
+
+@pytest.mark.parametrize("work", ["", "work"])
+def test_a_run_saved_over_another_leaves_the_checkpoints_of_its_own(city, tmp_path, work):
+    """`run --from` would carry on the run that is gone."""
+    run = tmp_path / "run"
+    args = ["--option", "households=30", "--checkpoint", "all", "--out", str(run), "-q", "--no-compile"]
+    assert main(["run", str(city), *args]) == 0 and len(folders(run)) == 2
+    cg = choicegraph.open(city, options={"households": 20}, run_dir=run / work)
+    cg.checkpoint_to(run / "state" / "checkpoints", "accessibility")  # the last step: none is made
+    cg.simulate()
+    cg.save(run)
+    assert not find_all(run)
+    again = choicegraph.open(city, options={"households": 20}, run_dir=run / work)
+    again.checkpoint_to(run / "state" / "checkpoints").run_until("accessibility").checkpoint_to(run, "none").finish()
+    again.save(run)
+    assert [resumed.options["households"] for resumed in map(choicegraph.resume, find_all(run))] == [20, 20]
 
 
 def test_only_the_steps_named_are_checkpointed(city, tmp_path):

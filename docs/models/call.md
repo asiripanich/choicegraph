@@ -324,8 +324,9 @@ save: {checkpoints: all}                     # or none, or [tour_mode, accessibi
   in memory until the next one, which costs only the columns the step replaced.
 - `--checkpoint-keep latest` deletes each checkpoint when the next is written, for tight
   disks. What the newest links stays, as those files are its own.
-- From Python, `cg.checkpoint_to(folder, steps, keep)` does the same before the project runs. The checkpoints that an
-  earlier run left in `folder` go when the first new one is written, so a folder never mixes two runs.
+- From Python, `cg.checkpoint_to(folder, steps, keep)` does the same before the project runs, or for the steps still to
+  run. The checkpoints that an earlier run left in `folder` go when the first new one is written, so a folder never mixes
+  two runs.
 - `--resume-after STEP` picks the checkpoint made after that step; without it, `run --from RUN` starts at the latest checkpoint before the first step `choicegraph status` calls stale (and does nothing if none is). A resume is checked as any other (see above).
 - No checkpoint is made inside a loop, or after the run's last step, which is the finished run.
 - Checkpoints as the run goes do not go with `save: {state: false}`, and need

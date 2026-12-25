@@ -527,9 +527,7 @@ def test_the_state_that_only_some_blocks_have_is_put_together_from_those(tmp_pat
         a_block_left(saves[2], {"tours": stops}, {households: [4]}, {chain: ([9], [3])}),
     ]
     out = tmp_path / "out"
-    a_block_left(out, {"persons": pl.DataFrame({"person_id": [1], "x": [1]})}, None, {persons: ([1], [1])})  # replaced
     saved = state.merge(saves, states, out, frozenset({"tours", "persons", "households"}))
-    assert not (out / "state" / "extra" / "persons.parquet").exists()
     whole = Held(DECL)
     whole.read(out / "state", saved, {})
     # a column that a block did not make is null in its rows, as in one process for a row that no step gave a value

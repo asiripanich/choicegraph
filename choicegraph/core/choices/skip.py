@@ -182,10 +182,9 @@ class Skipper:
 
     def flush(self, saved: Layout | None = None) -> Path | None:
         """Write skipped_households.parquet of the run, or of what is saved there (None when nothing was skipped)."""
-        path = (saved or Layout(self.project.run_dir)).skipped
         if not self.records:
-            path.unlink(missing_ok=True)  # an earlier run's, which this one replaces
             return None
+        path = (saved or Layout(self.project.run_dir)).skipped
         path.parent.mkdir(parents=True, exist_ok=True)
         pl.DataFrame(self.records, schema=COLUMNS).write_parquet(path)
         return path

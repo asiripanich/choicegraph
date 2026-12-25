@@ -631,9 +631,6 @@ class World:
                     df.write_parquet(folder / kind / f"{name}.parquet")
                 else:
                     reuse.table(kind, name, df, folder / kind / f"{name}.parquet", f"{kind}/{name}.parquet")
-            for old in (folder / kind).glob("*.parquet"):  # of an earlier save here
-                if old.stem not in tables:
-                    old.unlink()
         (folder / "keys.json").write_text(json.dumps(self._max_key))
 
     @classmethod

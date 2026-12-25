@@ -140,7 +140,6 @@ class Project:
         self.name = (
             run_id  # what run.json calls the run (a run carried on from a checkpoint is named by its own folder)
         )
-        self.config_kept: Path | None = None  # the run folder whose config/ is already this project's (launch wrote it)
         self.started = runs.now()
         self._t0 = time.perf_counter()
         self._models = Models(decl, self.declarations)
@@ -148,6 +147,7 @@ class Project:
         self._held = saved_state.Held(self.declarations)  # the columns, windows and chains the steps so far made
         self._saved_from: Path | None = None  # the shadow_prices folder of the run a loaded project was read from
         self._saved_run: Path | None = None  # the folder of the saved run a project was loaded from
+        self._read_back: dict | None = None  # its run.json, when it was loaded to be read, not carried on from
         self._ran: list[str] = []  # the packages run so far, for the summaries
         self._made: dict[str, saved_resume.Made] = {}  # step -> what it was made of when it ran (core.saved.resume)
         self._declared = saved_resume.declared_files(self._models)
@@ -157,7 +157,7 @@ class Project:
         self._graph: SystemGraph | None = graph  # describe() of this project, made when first needed
         self._step_reads_made: StepReads | None = None  # _step_reads, made from the graph when first needed
         self._mode = "micro"  # micro or fractional, as the steps run so far ran
-        self._checkpoints: checkpoints.Writer | None = None  # saves a checkpoint after the steps wanted (checkpoint_to)
+        self._checkpoints = checkpoints.Writer(self)  # saves a checkpoint after the steps wanted (checkpoint_to)
         self._carried: Layout | None = None  # the checkpoint this run carries on from
         self._upto: tuple[int, bool] | None = (
             None  # where run_until stopped: (position in the run plan of the next step, in a loop)
@@ -446,8 +446,7 @@ class Project:
             if keep and result is not None:
                 out.append(result)
             k += 1
-            if self._checkpoints is not None:
-                self._checkpoints.after(plan, k)
+            self._checkpoints.after(plan, k)
         if loop is not None:
             out += self._run_loop(plan, loop, mode, hold=stop, collect=keep)
         return out
@@ -458,12 +457,12 @@ class Project:
         """Save a checkpoint into folder after each step wanted as the run goes: "all", or the
         names of some steps. Each is a folder choicegraph.resume reads, and a table the step did
         not replace is linked to the checkpoint before's file, not written again (core.saved.checkpoints).
-        keep="latest" leaves only the newest folder. "none" stops checkpointing. The checkpoints that are in folder
-        already, an earlier run's, go when the first of these is written."""
+        keep="latest" leaves only the newest folder. "none" stops checkpointing. An earlier run's checkpoints that are in
+        folder already go when the first of these is written; those this run made stay."""
         spec = parse_checkpoints(
             {"steps": list(steps) if isinstance(steps, tuple) else steps, "keep": keep}, "checkpoint"
         )
-        self._checkpoints = checkpoints.Writer(self, Path(folder), spec) if spec.on else None
+        self._checkpoints.to(Path(folder), spec)
         return self
 
     def run_until(self, name: str, mode: str = "micro", save: str | Path | None = None) -> "Project":
@@ -859,7 +858,7 @@ class Project:
         final: False leaves out the summaries, which a run split across
         the blocks' saves put together (core.parallel.merge).
         folder: left out, runs/<name> of the project, or where a run read back is. A run that is there is replaced, once
-        this one is written; in a folder that this run's own files are in (run_dir), it is written over.
+        this one is written. In a folder that has files of this run in it (run_dir), what an earlier run left goes first.
         A finished run has the layout of core.world.layout (outputs/ and state/); a checkpoint, and a part of a
         run in blocks, keep world/, log/ and state/ at the top of their folder."""
         if folder is None:
@@ -867,15 +866,8 @@ class Project:
         folder = Path(folder)
         if not final:
             return self._save(folder, reuse, final)
-        own = [p.resolve() for p in (self.run_dir, self.log.folder) if p is not None]
         protect = () if self._saved_run is None else (self._saved_run,)
-        replaced = None
-        if any(folder.resolve() in (p, *p.parents) for p in own):
-            runs.write_over(folder, own, protect=protect)
-        else:
-            replaced = runs.prepare(folder, protect=protect)
-            if self.config_kept is not None and self.config_kept.resolve() == folder.resolve():
-                self.config_kept = None  # what an earlier save wrote there is set aside
+        replaced = runs.prepare(folder, protect=protect, own=self._own_files())
         try:
             checkpoints.copy_outputs(self.run_dir, folder, reuse)
             self._save(folder, reuse, final)
@@ -886,6 +878,15 @@ class Project:
         if replaced is not None:
             replaced.delete()
         return folder
+
+    def _own_files(self) -> list[Path]:
+        """Where this run has files on disk before it is saved: what its steps wrote, the choices it streams and its
+        checkpoints. Of a run read back, its folder."""
+        if self._read_back is not None:
+            return [self.run_dir]
+        skims = [v.folder for v in self.world.skim_catalog.versions() if not v.borrowed]
+        log = [] if self.log.folder is None else [self.log.folder]
+        return [Layout(self.run_dir).outputs, *skims, *log, *self._checkpoints.made]
 
     def _save_stopped(self, folder: Path, at: int, reuse: Any) -> None:
         """Save the project as stopped before position `at` of the plan, while the run goes on
@@ -904,13 +905,7 @@ class Project:
             self.world.save(where.world, reuse)
             self.log._save(where.log, link=reuse is not None, record=where.record)
         else:
-            if where.world.exists():  # an earlier run's, which this one replaces
-                shutil.rmtree(where.world)
             self.log._save_record(where.log, record=where.record)
-        if not where.flat:  # a checkpoint saved here before, which the folder would be read as (Layout.of)
-            flat = Layout(folder, flat=True)
-            for old in (flat.world, flat.log, flat.shadow):
-                shutil.rmtree(old, ignore_errors=True)
         self._skip.flush(where)  # skipped_households.parquet
         runs.write(
             folder,
@@ -945,26 +940,19 @@ class Project:
         )
         if (steps := self.progress.frame()).height:  # none when no step ran
             steps.write_csv(where.steps)
-        self._save_shadow_prices(where.shadow)
-        if self._upto is not None or not final:  # a checkpoint: summaries need a finished run
-            return folder
-        if self.config_kept is None or self.config_kept.resolve() != folder.resolve():
-            runs.write_config(self.decl, folder)
-            self.config_kept = folder
-        self._write_results(folder)
-        return folder
-
-    def _save_shadow_prices(self, folder: Path) -> None:
-        """What each model's prices ended on: in the run this project was read from, then in the steps run since."""
-        before = self._saved_from
-        if before is None or before.resolve() != folder.resolve():
-            shutil.rmtree(folder, ignore_errors=True)  # an earlier save's
-            if before is not None and before.exists():
-                shutil.copytree(before, folder)
+        before = self._saved_from  # the prices of the steps before those run since
+        if before is not None and before.exists() and before.resolve() != where.shadow.resolve():
+            shutil.copytree(before, where.shadow, dirs_exist_ok=True)
         for model, result in self.results.items():
             if result.shadow is not None:
-                folder.mkdir(parents=True, exist_ok=True)
-                result.shadow.write_parquet(folder / f"{model}.parquet")
+                where.shadow.mkdir(parents=True, exist_ok=True)
+                result.shadow.write_parquet(where.shadow / f"{model}.parquet")
+        if self._upto is not None or not final:  # a checkpoint: summaries need a finished run
+            return folder
+        if not (folder / runs.CONFIG).exists():  # the command writes it as the run starts
+            runs.write_config(self.decl, folder)
+        self._write_results(folder)
+        return folder
 
     def _write_results(self, folder: Path, merged: dict[str, dict[str, pl.DataFrame]] | None = None) -> None:
         """The summaries (in outputs/<package>/summaries/) and graph.html (the run's step graph, at the top, to open beside what
@@ -1144,6 +1132,7 @@ class Project:
         project.log.world = project.world
         project._saved_from = here.shadow  # the folder a call reads the run's shadow prices from
         project._saved_run = folder
+        project._read_back = meta if log_to is None else None
         project._held = saved_state.Held(project.declarations, meta["views"])
         if saved is not None:
             versions = None if carried is None else carried.versions

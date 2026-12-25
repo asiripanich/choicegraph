@@ -89,25 +89,37 @@ def copy_outputs(run: Path, folder: Path, reuse: Reuse | None = None) -> None:
 
 
 class Writer:
-    """Saves checkpoints for one project, in `root`."""
+    """Saves the checkpoints of one project, where and after the steps that `to` says."""
 
-    def __init__(self, project: Project, root: Path, spec: Checkpoint) -> None:
+    def __init__(self, project: Project) -> None:
+        self.project, self.root, self.spec = project, Path(), Checkpoint()
+        self.steps: set[tuple[str, int]] = set()  # (package, index); none: every step
+        self.reuse = Reuse()
+        self.made: list[Path] = []  # the checkpoints this run made and keeps
+        self.seq = 0
+
+    def to(self, root: Path, spec: Checkpoint) -> None:
+        """Save into `root` from here on, after the steps of `spec`. What an earlier run left there goes when the first of
+        this one's is written."""
+        project = self.project
+        if not spec.on:
+            self.spec, self.reuse = spec, Reuse()  # which holds the tables of the last one
+            return
         if not project._save_state:
             raise SpecError("checkpoints need the tables and the choices, so not save: {state: false}")
-        self.project, self.root, self.spec = project, Path(root), spec
-        self.steps = {project._in_run(name, "checkpoint") for name in spec.names}  # (package, index); none: every step
-        self.reuse = Reuse()
-        self.old = [m.parent for m in self.root.glob("*/checkpoint.json")]  # go once the next one is written
-        if project._saved_run is not None and project._saved_run.resolve() in [f.resolve() for f in self.old]:
+        if project._saved_run is not None and project._saved_run.resolve() in _folders(root.resolve()):
             raise SpecError(
-                f"{self.root} holds the checkpoint that this run carries on from, which its own would replace: save them "
+                f"{root} holds the checkpoint that this run carries on from, which its own would replace: save them "
                 "to another folder"
             )
-        self.seq = 0
+        self.steps = {project._in_run(name, "checkpoint") for name in spec.names}
+        self.root, self.spec = root.resolve(), spec
 
     def after(self, plan, done: int) -> Path | None:
         """Called when the first `done` steps of `plan` have run: the run's, or a package's own, the steps of
         which stand where the run puts them."""
+        if not self.spec.on:
+            return None
         project = self.project
         pkg, index = plan.steps[done - 1]
         at = project.plan.position(pkg, index)
@@ -137,16 +149,21 @@ class Writer:
             )
         )
         self.reuse = reuse.next(folder)
-        for old in self.old:
-            if old != folder:
+        self.made = [*(self.made if self.spec.keep == "all" else ()), folder]
+        for old in _folders(self.root):
+            if old not in self.made:
                 shutil.rmtree(old, ignore_errors=True)  # what newer folders share is theirs too (hard links)
-        self.old = [folder] if self.spec.keep == "latest" else []
         return folder
+
+
+def _folders(root: Path) -> list[Path]:
+    """The checkpoints that are in `root`, in the order they were made."""
+    return [m.parent for m in sorted(root.glob("*/checkpoint.json"))]
 
 
 def checkpoints_of(folder: Path) -> list[tuple[Path, dict]]:
     """(folder, checkpoint.json) of each checkpoint of a run, in the order they were made."""
-    return [(m.parent, json.loads(m.read_text())) for m in sorted(Layout(folder).checkpoints.glob("*/checkpoint.json"))]
+    return [(f, json.loads((f / "checkpoint.json").read_text())) for f in _folders(Layout(folder).checkpoints)]
 
 
 def find(folder: str | Path, step: str | None = None) -> Path:
