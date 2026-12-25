@@ -254,6 +254,10 @@ def test_mwcog_imports_whole_and_lints_clean(tmp_path, capsys):
     assert not [m for m in report.models if m.note.startswith("not imported")]
     cli(["lint", str(tmp_path / "mwcog")])
     assert "no problems" in capsys.readouterr().out
+    # its tour mode choice has a cost coefficient beside the time's; its trip mode choice multiplies cost by the time's
+    said = yaml.safe_load((tmp_path / "mwcog/packages/activitysim/words.yaml").read_text())["terms"]
+    assert said["tour_mode_choice.coef_ivt"] == "Travel time" and said["tour_mode_choice.coef_ivt_2"] == "Travel time 2"
+    assert not [name for name in said if not name.startswith("tour_mode_choice.")]
 
 
 def test_the_imported_mtc_project_runs_every_step_on_the_slice(tmp_path):

@@ -913,6 +913,7 @@ def _write_project(
             {"steps": {"models": [_by_name(data / "models", step) for step in steps]}}, sort_keys=False, width=110
         )
     )
+    _name_time_terms(data)
     project: dict = {
         "name": name,
         "run": ["activitysim"],
@@ -950,6 +951,25 @@ def _write_project(
         f"# imported from ActivitySim configs {', '.join(str(d) for d in cfgs.dirs)}; import_report.md says what is left\n"
         + yaml.dump(project, sort_keys=False, width=110)
     )
+
+
+def _name_time_terms(package: Path) -> None:
+    """Write the browser app's words for `coef_ivt` in models whose cost has a coefficient of its own.
+
+    The extension's words call it travel time and cost, as in ActivitySim's MTC models. Beside a `coef_cost` it is the
+    time alone. An alternative's own coefficient keeps its number: `coef_ivt_2` is Travel time 2, beside Cost 2."""
+    terms: dict[str, str] = {}
+    for path in sorted((package / "models").glob("*.yaml")):
+        text = path.read_text()
+        model = re.search(r"^model: (\w+)$", text, re.MULTILINE)
+        if model and re.search(r"\bp\.coef_cost\b", text):
+            for coef, n in re.findall(r"\bp\.(coef_ivt(?:_(\d+))?)\b", text):
+                terms[f"{model[1]}.{coef}"] = f"Travel time {n}".strip()
+    if terms:
+        (package / "words.yaml").write_text(
+            "# plain words for the browser app (`choicegraph ui`): the cost has a coefficient of its own in these models\n"
+            + yaml.dump({"terms": terms}, sort_keys=False, width=110)
+        )
 
 
 TWO_ZONE_ADAPTER = '''"""The two zone system of network_los.yaml (zone_system: 2): the first run writes the skim stores, one between large
