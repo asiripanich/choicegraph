@@ -17,7 +17,7 @@ classes:
   SHARED2PAY: {modes: [SHARED2PAY], occupancy: {SHARED2PAY: 2}, cost: "cost_S2_{period}", closed: "closed_S2_PAY_{period}", skims: {time: HOV2TOLL_TIME, distance: HOV2TOLL_DIST}}
   SHARED3FREE: {modes: [SHARED3FREE], occupancy: {SHARED3FREE: 3.33}, trips: OUTSIDE_SR3, cost: "cost_S3_{period}", closed: "closed_S3_FREE_{period}", skims: {time: HOV3_TIME, distance: HOV3_DIST}}
   SHARED3PAY: {modes: [SHARED3PAY], occupancy: {SHARED3PAY: 3.33}, cost: "cost_S3_{period}", closed: "closed_S3_PAY_{period}", skims: {time: HOV3TOLL_TIME, distance: HOV3TOLL_DIST}}
-  # As MTC loads them (HwyAssign.job): trucks of 2 and 3 axles together, and larger ones apart, each the room of two cars
+  # As MTC loads them (HwyAssign.job): trucks of 2 and 3 axles together; larger ones apart, each taking the room of two cars
   # and barred from the roads that ban them. MTC's toll choice is left out: no truck takes an express lane.
   TRUCK: {trips: [TRUCK_VERY_SMALL, TRUCK_SMALL, TRUCK_MEDIUM], cost: "cost_SML_{period}", closed: "closed_SML_{period}"}
   TRUCK_LARGE: {trips: TRUCK_LARGE, cost: "cost_LRG_{period}", closed: "closed_LRG_{period}", pce: 2}

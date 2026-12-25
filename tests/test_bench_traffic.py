@@ -52,6 +52,12 @@ def test_other_traffic_keeps_every_gateway_and_zone_total(traffic):
     crossing = (170_000 - traffic.I80_WEST_OF_113) / 2
     assert whole[INSIDE + 6, INSIDE + 7] + whole[INSIDE + 7, INSIDE + 6] == pytest.approx(crossing)
     assert sum(cars.values()).sum() == pytest.approx(0.8 * (totals.sum() - crossing))
+    # so do the counties: each has its share of the census commuters, whichever way they go
+    county = np.eye(9)[land_use["COUNTY"].to_numpy() - 1]
+    commuters = np.concatenate([traffic.LIVE_OUTSIDE, traffic.WORK_OUTSIDE])
+    trips = traffic.outside_trips(land_use, minutes, totals)
+    found = np.concatenate([trips[INSIDE:, :INSIDE].sum(0) @ county, trips[:INSIDE, INSIDE:].sum(1) @ county])
+    assert np.allclose(found / found.sum(), commuters / commuters.sum(), rtol=1e-4)
     # inside the region each zone's trucks are what MTC's rates say, and go out as often as they come back
     for name, (starts, ends) in traffic.truck_ends(land_use).items():
         inside = day[name][:INSIDE, :INSIDE]
@@ -69,7 +75,7 @@ def test_a_run_beside_the_counts_adds_the_lanes_side_by_side(tmp_path, capsys):
         ([3], 100.0, 1.0, "80", "A - B"),
     ]
     rows = [
-        {"link_ids": ids, "period": p, "count": n, "miles": miles, "route": route, "road": "freeway", "county": "Alameda", "screenline": line}
+        {"link_ids": ids, "period": p, "count": n, "miles": miles, "route": route, "road": "freeway", "county": "Alameda", "screenline": line, "direction": "E"}
         for ids, n, miles, route, line in points
         for p in compare.PERIODS
     ]  # fmt: skip
@@ -83,7 +89,56 @@ def test_a_run_beside_the_counts_adds_the_lanes_side_by_side(tmp_path, capsys):
     said = capsys.readouterr().out
     # vehicle miles over 5 periods: 80 x 2 + 330 + 0 over 100 x 2 + 300 + 100
     assert "| **All** | 3 | 4 | 0.0 | 0.82 | 37% |" in said
-    assert "| Bay Bridge | 1 | 2 | 1.10 | 1.10 | 1.10 |" in said and "| A - B | 1 | 0 | 0.00 |" in said
+    assert "| Bay Bridge, E only | 1 | 2 | 1.10 | 1.10 | 1.10 |" in said and "| A - B, E only | 1 | 0 | 0.00 |" in said
     with pytest.raises(SystemExit, match="5 counted links and periods are not there"):
         pl.DataFrame(links).filter(pl.col("link_id") != 9).write_parquet(out / "links.parquet")
         compare.main(tmp_path / "counts.parquet", [tmp_path / "run"])
+
+
+def test_counts_leave_out_a_station_with_the_peaks_of_the_other_direction():
+    pytest.importorskip("shapely"), pytest.importorskip("pyproj")
+    counts = _load("counts")
+    # an eastbound road with an evening peak and a westbound one with a morning peak; station 3 is labelled east, wrongly
+    at = [(1, "E", 0.3), (2, "E", 0.32), (3, "E", 0.6), (4, "W", 0.61), (5, "W", 0.62), (6, "W", 0.6)]
+    stations = pl.DataFrame(
+        [{"station": n, "route": 80, "direction": d, "abs_pm": n / 5, "AM": 1e4 * s, "PM": 1e4 * (1 - s), "periods": 5} for n, d, s in at]
+    )  # fmt: skip
+    assert stations.filter(counts.other_way(stations))["station"].to_list() == [3]
+
+
+def test_counts_go_to_the_link_with_the_stations_lanes():
+    pytest.importorskip("shapely"), pytest.importorskip("pyproj")
+    counts = _load("counts")
+    x, y = counts.Transformer.from_crs(4326, 26910, always_xy=True).transform(-122.2, 37.8)
+    # three links in a row, 300 m each, of 4, 3 and 3 lanes; the last has an HOV lane beside it
+    links = {
+        "link_id": [1, 2, 3],
+        "lanes": [4, 3, 3],
+        "hov_lanes": [0, 0, 1],
+        "ft": 2,
+        "route": 80,
+        "direction": "E",
+        "piece": 1,
+    }
+    ends = [[x + 300 * i, y, x + 300 * (i + 1), y] for i in range(3)]
+    roads = pl.DataFrame(links).with_columns(
+        start=pl.col("link_id") * 0.2, miles=0.2, ends=pl.Series(ends).list.to_array(4)
+    )
+
+    def link_of(lanes, metres, screenline=None):
+        lon, lat = counts.Transformer.from_crs(26910, 4326, always_xy=True).transform(x + metres, y + 30)
+        station = {
+            "station": 9,
+            "route": 80,
+            "direction": "E",
+            "lanes": lanes,
+            "longitude": lon,
+            "latitude": lat,
+            "screenline": screenline,
+        }
+        return counts.match(pl.DataFrame([station]), roads).select("link_id", "dropped").row(0)
+
+    assert link_of(3, 290) == (2, None)  # 10 m from the end of link 1, whose lanes differ: the next one
+    assert link_of(4, 750) == (3, None)  # the station counts the HOV lane too
+    assert link_of(5, 450) == (2, "lanes differ from the network's")
+    assert link_of(2, 450)[1] and link_of(2, 450, "a bridge")[1] is None  # one that MTC picked may be a lane off

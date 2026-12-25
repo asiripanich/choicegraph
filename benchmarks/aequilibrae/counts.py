@@ -10,8 +10,8 @@ state no licence, so nothing of them is copied into this one.
 The matching follows MTC's own (travel-model-one, utilities/prepare-validation-data: crosswalk_pems_to_TM.R and
 RoadwayValidation.py). A mainline station goes to the nearest link with its route and direction, at most 1,400 m away. An HOV
 lane, a link of its own in the network, is added to the general lanes beside it. A station whose lanes differ from the
-network's is dropped. A link without a 2015 station takes one of 2014 or 2016, scaled to 2015. What differs from MTC's way,
-and why, is said where it happens.
+network's is dropped, and so is one whose peaks are those of the other direction. A link without a 2015 station takes one of
+2014 or 2016, scaled to 2015. What differs from MTC's way, and why, is said where it happens.
 """
 
 import sys
@@ -21,7 +21,6 @@ from pathlib import Path
 import network
 import numpy as np
 import polars as pl
-import pyreadr
 import shapely
 from pyproj import Transformer
 
@@ -66,15 +65,19 @@ TRUCKS = {5: "small", 6: "medium"} | dict.fromkeys(
 )  # Vehicle.Class; 4 is buses, 1 to 3 are cars and pickups
 BAD_CROSSWALK = [401819, 401820]  # RoadwayValidation.py, PEMS_BAD_STATION_CROSSWALK
 BAD_TRUCKS = [4906003]  # route 12 east: 83 large trucks a day where 1,812 go west, and the same in 2016
-GOLDEN_GATE_NORTH = {
-    403358: 402555
-}  # MTC's station has no 2015 count; the other is across the road from MTC's southbound one
+# Stations to take for those MTC picked at a bridge. Golden Gate north: MTC's has no 2015 count, this one is across the road from
+# MTC's southbound one. San Mateo: MTC's are past the first ramps on land, these on the bridge's own link (both ways within 3%).
+BETTER_AT_BRIDGE = {403358: 402555, 406688: 400683, 406713: 400071}
+# Carquinez Bridge: PeMS has lane 1 of these two, across the road from each other, swapped. Lane 1 of the eastbound one carries 3,500
+# vehicles from 3 to 6 beside 900 on lane 2; swapped back, each side has the morning and evening shares of the stations around it.
+SWAPPED_LANE_1 = (400337, 400829)
+# Richmond Bridge west: 8,000 vehicles a day join in the half mile before this station; in the network they join after its nearest link.
+ON_LINK = {400738: 4699}
 
 MAX_METRES = (
     1400  # MTC's limit: the network's links are straight lines between nodes, so a curve can be far from its link
 )
 NEXT_LINK_METRES = 200  # how much farther than the nearest link one with the station's lanes may be
-HOV_DIP = 0.75  # lane 1 beside lane 2 in the peaks, over the same at midday: below this, lane 1 is an HOV lane
 MAX_POSTMILE_ERROR = 0.5  # miles
 NEIGHBOUR_MILES = 2
 SAME_ROAD = {
@@ -83,6 +86,14 @@ SAME_ROAD = {
     "PM": 1.45,
 }  # a count this many times above or below all its neighbours is a faulty detector
 SAME_YEARS = 1.2  # the same for a station's other years
+PEAK_SHARE = 0.06  # how far apart the morning's share of both peaks must be, in the two directions, to tell them apart
+
+
+def read_rds(path: Path) -> pl.DataFrame:
+    """An R data file's table."""
+    import pyreadr  # only here, so that the matching can be tested without it
+
+    return pl.from_pandas(pyreadr.read_r(path)[None])
 
 
 def read_roads(files: dict[str, Path]) -> pl.DataFrame:
@@ -175,7 +186,7 @@ def read_screenlines(files: dict[str, Path]) -> pl.DataFrame:
         pl.col("Bridge").str.strip_chars().str.replace("Carquines Bridge (north)", "Carquinez Bridge", literal=True)
     )
     return line.select(
-        pl.col("Station_2015").replace(GOLDEN_GATE_NORTH).cast(pl.Int32).alias("station"),
+        pl.col("Station_2015").replace(BETTER_AT_BRIDGE).cast(pl.Int32).alias("station"),
         pl.col("Route Dir").str.head(1).alias("listed_direction"),
         pl.when(bridge.str.contains("Bridge"))
         .then(bridge)
@@ -186,11 +197,14 @@ def read_screenlines(files: dict[str, Path]) -> pl.DataFrame:
 
 def read_pems(files: dict[str, Path], year: int, screenlines: pl.DataFrame) -> pl.DataFrame:
     """Mainline stations of a year. A count is the mean of the days with every lane observed, at least 16 of them (PeMS's README)."""
-    rows = pl.from_pandas(pyreadr.read_r(files[f"pems_period_d04_{year}.RDS"])[None])
-    peak = pl.col("lane_1_over_2").filter(pl.col("time_period").is_in(["AM", "PM"])).min()
+    rows = read_rds(files[f"pems_period_d04_{year}.RDS"])
+    swapped = rows.filter(pl.col("station").is_in(SWAPPED_LANE_1)).select(
+        pl.col("station").replace(dict([SWAPPED_LANE_1, SWAPPED_LANE_1[::-1]])), "time_period", other_1="avg_flow_1"
+    )
     return (
         rows.filter(pl.col("type") == "ML")
-        .with_columns(lane_1_over_2=pl.col("median_flow_1") / pl.col("median_flow_2"))
+        .join(swapped, on=["station", "time_period"], how="left", validate="m:1")
+        .with_columns(pl.col("avg_flow") + (pl.col("other_1") - pl.col("avg_flow_1")).fill_null(0))
         .group_by(
             "station",
             "route",
@@ -203,11 +217,10 @@ def read_pems(files: dict[str, Path], year: int, screenlines: pl.DataFrame) -> p
         .agg(
             *(pl.col("avg_flow").filter(pl.col("time_period") == p).sum().alias(p) for p in PERIODS),
             *(pl.col("days_observed").filter(pl.col("time_period") == p).sum().alias(f"days_{p}") for p in PERIODS),
-            hov_dip=peak / pl.col("lane_1_over_2").filter(pl.col("time_period") == "MD").first(),
             periods=pl.len(),
         )
         .join(screenlines, on="station", how="left", validate="m:1")
-        # PeMS has 400337, on the Carquinez Bridge, as west; its evening peak and MTC's list say east
+        # PeMS has 400337, on the Carquinez Bridge, as west and 400829 as east; lanes 2 and 3 and MTC's list say the reverse
         .with_columns(
             pl.coalesce("listed_direction", "direction").alias("direction"),
             day=pl.sum_horizontal(PERIODS),
@@ -218,7 +231,7 @@ def read_pems(files: dict[str, Path], year: int, screenlines: pl.DataFrame) -> p
 
 
 def match(stations: pl.DataFrame, roads: pl.DataFrame, by_lanes: bool = True) -> pl.DataFrame:
-    """Each station's link, the kind of count it is and, for one that can't be compared, why in `dropped`."""
+    """Each station's link and, for one that can't be compared, why in `dropped`."""
     general = roads.filter(pl.col("ft").is_in(list(ROAD_TYPES)))
     by_road = dict(general.partition_by("route", "direction", as_dict=True))
     x, y = Transformer.from_crs(4326, 26910, always_xy=True).transform(
@@ -234,45 +247,33 @@ def match(stations: pl.DataFrame, roads: pl.DataFrame, by_lanes: bool = True) ->
         metres = shapely.distance(lines, point)
         order, lanes, hov = np.argsort(metres), road["lanes"].to_numpy(), road["hov_lanes"].to_numpy()
         near = [k for k in order if metres[k] <= metres[order[0]] + NEXT_LINK_METRES]
-        every = [k for k in near if station["lanes"] == lanes[k] + hov[k]]
-        # A station can leave the HOV lane out: it then has the general lanes' number, and no lane that empties in the peaks
-        no_hov = [
-            k
-            for k in near
-            if hov[k]
-            and station["lanes"] == lanes[k]
-            and not road["aux"][int(k)]
-            and (station.get("hov_dip") or 1) >= HOV_DIP
-        ]
-        # A station that MTC picked by hand for a screenline may be one lane off: there it is the network that is wrong (Richmond Bridge)
-        if (
-            by_lanes
-            and not every
-            and not no_hov
-            and station["screenline"]
-            and abs(station["lanes"] - lanes[order[0]] - hov[order[0]]) == 1
-        ):
-            every = [order[0]]
+        fits = [k for k in near if station["lanes"] == lanes[k] + hov[k]]
+        # A station that MTC picked by hand for a screenline may be one lane off, where there is no HOV lane it might leave out: there it
+        # is the network that is wrong (Richmond Bridge)
+        one_off = abs(station["lanes"] - lanes[order[0]]) == 1 and not hov[order[0]]
+        if not by_lanes or not fits and station["screenline"] and one_off:
+            fits = [order[0]]
         # MTC takes the nearest link and drops the station if the lanes differ, rightly: such a station counts 0.8 or 1.13 times what the
         # others on its link do. But nodes can be 200 m out of place, so try the next link too: those moved to it count the same (1.02)
-        pick = order[0] if not by_lanes else (every or no_hov or order)[0]
+        pick = [*fits, order[0]][0]
+        if station["station"] in ON_LINK:
+            pick = road["link_id"].to_list().index(ON_LINK[station["station"]])
         reason = None
         if metres[order[0]] > MAX_METRES:
             reason = "over 1,400 m from its road"
-        elif by_lanes and not every and not no_hov:
+        elif not fits:
             reason = "lanes differ from the network's"
         link = road.row(int(pick), named=True)
         along = shapely.line_locate_point(lines[pick], point, normalized=True)
         found.append(
             {"link_id": link["link_id"], "metres": metres[pick], "piece": link["piece"], "mile": link["start"] + along * link["miles"],
-             "kind": "all lanes" if every or not by_lanes else "general lanes" if no_hov else None, "dropped": reason}
+             "dropped": reason}
         )  # fmt: skip
     schema = {
         "link_id": pl.Int64,
         "metres": pl.Float64,
         "piece": pl.Int64,
         "mile": pl.Float64,
-        "kind": pl.String,
         "dropped": pl.String,
     }
     return stations.hstack(pl.DataFrame(found, schema=schema))
@@ -291,8 +292,32 @@ def check(stations: pl.DataFrame) -> pl.DataFrame:
     stations = drop(stations, "a period without a count", pl.col("periods") < len(PERIODS))
     stations = drop(stations, "lanes changed during the year", pl.col("station").is_duplicated())
     stations = drop(stations, "bad crosswalk, says MTC", pl.col("station").is_in(BAD_CROSSWALK))
-    stations = drop(stations, "off its postmile", off_postmile(stations))
+    stations = drop(stations, "peaks of the other direction", other_way(stations))
+    stations = drop(
+        stations, "off its postmile", off_postmile(stations) & ~stations["station"].is_in(ON_LINK).to_numpy()
+    )
     return drop(stations, "unlike its neighbours", unlike_neighbours(stations))
+
+
+def other_way(stations: pl.DataFrame) -> pl.Expr:
+    """Whether a station's morning and evening peaks are like those of the other direction and not of its own, within 2.5 miles."""
+    share = pl.col("AM") / (pl.col("AM") + pl.col("PM"))
+    all_of = stations.filter(pl.col("periods") == len(PERIODS)).select(
+        "station", "route", "direction", "abs_pm", share=share
+    )
+    near = all_of.join(all_of, on="route", suffix="_near").filter(
+        pl.col("station") != pl.col("station_near"), (pl.col("abs_pm") - pl.col("abs_pm_near")).abs() < 2.5
+    )
+    own = pl.col("direction") == pl.col("direction_near")
+    near = near.group_by("station").agg(
+        pl.col("share").first(),
+        own=pl.col("share_near").filter(own).median(),
+        other=pl.col("share_near").filter(~own).median(),
+    )
+    from_own, from_other = (pl.col("share") - pl.col("own")).abs(), (pl.col("share") - pl.col("other")).abs()
+    told_apart = (pl.col("own") - pl.col("other")).abs() > PEAK_SHARE
+    bad = near.filter(told_apart, from_own > PEAK_SHARE, from_other < from_own / 2)["station"]
+    return pl.col("station").is_in(bad.implode())
 
 
 def off_postmile(stations: pl.DataFrame) -> np.ndarray:
@@ -315,9 +340,7 @@ def off_postmile(stations: pl.DataFrame) -> np.ndarray:
 def unlike_neighbours(stations: pl.DataFrame) -> np.ndarray:
     """Whether a station counts far more, or far fewer, than each of the two before it and the two after it on its road."""
     bad = np.zeros(len(stations), bool)
-    rows = (
-        stations.with_row_index().filter(pl.col("dropped").is_null() & (pl.col("kind") == "all lanes")).sort("abs_pm")
-    )
+    rows = stations.with_row_index().filter(pl.col("dropped").is_null()).sort("abs_pm")
     for _, road in rows.group_by("route", "direction", maintain_order=True):
         at = road["abs_pm"].to_numpy()
         for i in np.flatnonzero(road["screenline"].is_null()).tolist():  # not those MTC picked by hand
@@ -346,7 +369,10 @@ def growth(stations: pl.DataFrame, year: int) -> float:
 def by_link(stations: pl.DataFrame, roads: pl.DataFrame) -> pl.DataFrame:
     """One count a link and period: the median of its stations (MTC takes the nearest one, but a single detector can be 10% off)."""
     good = stations.filter(pl.col("dropped").is_null()).with_columns(away=(pl.col("year") - 2015).abs())
-    good = good.filter((pl.col("kind") == pl.col("kind").min().over("link_id")))  # all lanes, before general lanes
+    # PeMS moved some postmiles between years: a station that has a link in 2015 doesn't count on another one in another year
+    good = good.filter(
+        (pl.col("year") == 2015) | ~pl.col("station").is_in(good.filter(pl.col("year") == 2015)["station"].implode())
+    )
     good = good.filter(pl.col("away") == pl.col("away").min().over("link_id"))
     good = good.filter(
         pl.col("year") == pl.col("year").min().over("link_id")
@@ -354,7 +380,7 @@ def by_link(stations: pl.DataFrame, roads: pl.DataFrame) -> pl.DataFrame:
     scale = pl.col("year").replace_strict({2015: 1.0, 2014: growth(stations, 2014), 2016: growth(stations, 2016)})
     links = good.group_by("link_id").agg(
         pl.col("station").alias("stations"),
-        pl.col("route", "direction", "kind", "year").first(),
+        pl.col("route", "direction", "year").first(),
         pl.col("abs_pm", "latitude", "longitude").mean(),
         pl.col("lanes").first().alias("lanes_counted"),
         *((pl.col(p) * scale).median() for p in PERIODS),
@@ -364,15 +390,14 @@ def by_link(stations: pl.DataFrame, roads: pl.DataFrame) -> pl.DataFrame:
     links = links.join(
         roads.select("link_id", "miles", "lanes", "hov_lanes", "beside", "ft", "gl"), on="link_id", validate="1:1"
     )
-    every = pl.col("kind") == "all lanes"
     links = links.with_columns(
         county=pl.col("gl").replace_strict(dict(enumerate(COUNTIES, 1))),
         road=pl.col("ft").replace_strict(ROAD_TYPES),
-        lanes_network=pl.col("lanes") + pl.when(every).then("hov_lanes").otherwise(0),
-        link_ids=pl.when(every).then(pl.concat_list("link_id", "beside")).otherwise(pl.concat_list("link_id")),
+        lanes_network=pl.col("lanes") + pl.col("hov_lanes"),
+        link_ids=pl.concat_list("link_id", "beside"),
     )
     tall = [links.with_columns(period=pl.lit(p), count=pl.col(p), days=pl.col(f"days_{p}")) for p in PERIODS]
-    columns = ["link_ids", "period", "count", "days", "stations", "year", "route", "direction", "county", "road", "kind", "lanes_counted",
+    columns = ["link_ids", "period", "count", "days", "stations", "year", "route", "direction", "county", "road", "lanes_counted",
                "lanes_network", "miles", "abs_pm", "latitude", "longitude", "screenline"]  # fmt: skip
     return (
         pl.concat(tall)
@@ -384,9 +409,7 @@ def by_link(stations: pl.DataFrame, roads: pl.DataFrame) -> pl.DataFrame:
 
 def truck_counts(files: dict[str, Path], roads: pl.DataFrame) -> pl.DataFrame:
     """The truck census of 2015 in the Bay Area (Caltrans district 4), by truck size, on the same links."""
-    rows = pl.from_pandas(pyreadr.read_r(files["pems_truck_period_2015.RDS"])[None]).filter(
-        pl.col("District.Identifier") == 4
-    )
+    rows = read_rds(files["pems_truck_period_2015.RDS"]).filter(pl.col("District.Identifier") == 4)
     where = {"Census.Substation.Identifier": "station", "Freeway.Identifier": "route", "Freeway.Direction": "direction",
              "Absolute.Postmile": "abs_pm", "Latitude": "latitude", "Longitude": "longitude", "lanes": "lanes"}  # fmt: skip
     rows = rows.rename(where).with_columns(trucks=pl.col("Vehicle.Class").replace_strict(TRUCKS, default=None))

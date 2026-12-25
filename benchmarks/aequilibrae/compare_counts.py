@@ -3,10 +3,14 @@
     python benchmarks/aequilibrae/compare_counts.py counts.parquet RUN [RUN ...]
 
 RUN is a run's folder (its outputs/aequilibrae/links.parquet is read). Each table gives a run's vehicles over the counted ones
-on the same links, 1.00 being equal, so several runs stand side by side. A counted link enters once, however many
-detectors it has, weighed by its length: the ratios are of vehicle miles (at a bridge or a county line, of vehicles). The root mean square error (RMSE) is of single
-links over the day, as a share of the mean count. The large trucks of the truck census are set beside the class
-TRUCK_LARGE of a run that has one (`examples/mtc_region/build.py --other-traffic`).
+on the same links, 1.00 being equal, so several runs stand side by side; the ratios depend on which links are counted, so compare
+only runs beside the same counts. A counted link enters once, however many detectors it has, weighed by its length: the ratios are of
+vehicle miles (at a bridge or a county line, and for trucks, of vehicles). The root mean square error (RMSE) is of single links over
+the day (by time of day, over the period), as a share of the mean count.
+
+What goes over the region's edge is no result of a model: other_traffic.py puts the gateways' counted traffic there, so those
+places have a table of their own. The trucks of four or more axles in the truck census are set beside the class TRUCK_LARGE of a run
+that has one (`examples/mtc_region/build.py --other-traffic`).
 """
 
 import sys
@@ -15,6 +19,7 @@ from pathlib import Path
 import polars as pl
 
 PERIODS = {"EA": "3 to 6", "AM": "6 to 10", "MD": "10 to 15", "PM": "15 to 19", "EV": "19 to 3"}
+OUTSIDE = "Yolo|Tracy|San Benito|Santa Cruz|Mendocino"  # county lines at the region's edge
 BUSY = 40  # a route with this many counted links has a row of its own
 
 
@@ -49,7 +54,7 @@ def table(title: str, points: pl.DataFrame, by: str, runs: list[str], order: lis
 
 
 def lines(title: str, points: pl.DataFrame, runs: list[str]) -> None:
-    """One row a bridge or county line: the vehicles counted a day, both ways, and each run's over them, by period too."""
+    """One row a bridge or county line: the vehicles counted a day, both ways where both are, and each run's over them, by period too."""
     print(f"\n### {title}\n")
     print("| | Links | Thousand vehicles counted | " + " | ".join(runs) + f" | {runs[-1]}, 6 to 10 | 15 to 19 |")
     print("| --- |" + " ---: |" * (len(runs) + 4))
@@ -59,6 +64,8 @@ def lines(title: str, points: pl.DataFrame, runs: list[str]) -> None:
             peak = g.filter(pl.col("period") == period)
             ratios.append(f"{peak[runs[-1]].sum() / peak['count'].sum():.2f}")
         cells = [f"{g['link'].n_unique()}", f"{g['count'].sum() / 1e3:,.0f}", *ratios]
+        if g["direction"].n_unique() == 1:
+            name = f"{name}, {g['direction'][0]} only"
         print(f"| {name} | " + " | ".join(cells) + " |")
 
 
@@ -82,13 +89,15 @@ def main(counts: Path, folders: list[Path]) -> None:
     table("By road", points, "road", names, [f"Route {r}" for r in busy] + ["Other freeways", "Other roads"])
     line = pl.col("screenline")
     lines("Bridges", points.filter(line.str.contains("Bridge")), names)
-    lines("County lines", points.filter(~line.str.contains("Bridge")), names)
+    lines("County lines", points.filter(~line.str.contains(f"Bridge|{OUTSIDE}")), names)
+    lines("The region's edge", points.filter(line.str.contains(OUTSIDE)), names)
     large = {n: f for n, f in runs.items() if "volume_TRUCK_LARGE" in pl.read_parquet_schema(f)}
     if large:
         trucks = pl.read_parquet(counts.with_name("trucks.parquet")).filter(pl.col("trucks").cast(pl.String) == "large")
         trucks = with_volumes(trucks, large, "volume_TRUCK_LARGE")
-        trucks = trucks.with_columns(road=pl.format("Route {}", "route"))
-        table("Trucks of four or more axles", trucks, "road", list(large))
+        whole = trucks.with_columns(screenline=pl.lit("**All**"))
+        trucks = pl.concat([trucks.with_columns(screenline=pl.format("Route {}", "route")), whole])
+        lines("Trucks of four or more axles", trucks, list(large))
 
 
 if __name__ == "__main__":

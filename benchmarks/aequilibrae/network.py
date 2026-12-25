@@ -141,7 +141,10 @@ def links_table(raw: pl.DataFrame) -> pl.DataFrame:
             columns[f"cost_{cls}_{period}"] = cents / 100 / TRUCK_DOLLARS_PER_HOUR * 60
             closed = [use for use in barred if period in HOV_PERIODS or use == 4]  # 4: no large trucks, at any time
             express = (pl.col("TOLLCLASS") >= EXPRESS_LANE) & (toll > 0)  # which trucks are taken not to pay for
-            columns[f"closed_{cls}_{period}"] = express | pl.col("USE").cast(pl.Int64).is_in(closed)
+            # the carpool lane of a toll plaza has no toll for large trucks because they may not use it: outside the hours of
+            # carpool lanes too, or they would all cross the bridges there, for nothing
+            no_toll = pl.col("TOLLCLASS").is_between(1, EXPRESS_LANE - 1) & (toll == 0)
+            columns[f"closed_{cls}_{period}"] = express | no_toll | pl.col("USE").cast(pl.Int64).is_in(closed)
     return raw.select(pl.int_range(1, pl.len() + 1).alias("link_id"), **columns)
 
 

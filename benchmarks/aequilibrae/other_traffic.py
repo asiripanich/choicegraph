@@ -10,7 +10,12 @@ The method and most numbers are those of MTC's Travel Model One, read in its scr
 github.com/BayAreaMetro/travel-model-one: model-files/scripts/nonres ("nonres/" below) and utilities/ix-ex ("ix-ex/").
 That repository states no licence: the one file read here is downloaded and checked, never copied into this one.
 A number marked NOT MTC'S is a published or assumed stand-in for one that MTC keeps on a file share that is not public.
-No number is fitted to a traffic count, so counts can judge the result.
+
+Traffic counts are part of what goes in: the gateways' totals are counts, one crossing between two of them is worked out from a count
+(CROSSING), and MTC adjusted its truck rates to counts. So counts at the region's edge can't judge the result, and those on roads
+inside it judge the trucks less than the households' cars, in which there is no count.
+
+Left out: the trips of air passengers to the airports, whose size we found no public figure for.
 """
 
 import sys
@@ -78,7 +83,7 @@ CROSSING = (1461, 1462)
 I80_WEST_OF_113 = 63_244.5 + 61_681.5
 
 # NOT MTC'S: outside cars by people in them, drive alone, 2, 3 or more. MTC's split is in a table that is not public.
-# Tours a day by car in the 2012 California Household Travel Survey, expanded to 2015 (travel-model-one,
+# Tours a day by car in the 2012 California Household Travel Survey (travel-model-one,
 # 11_TourModeChoice_blank.xlsx, calibration_simplemodes rows 6-8 for work and 111-113 for all), in people:
 WORK_TOURS = np.array([1_396_632, 353_650, 179_604])
 ALL_TOURS = np.array([2_764_245, 1_974_361, 1_653_288])
@@ -119,7 +124,8 @@ def outside_trips(land_use: pl.DataFrame, minutes: np.ndarray, totals: np.ndarra
     """Vehicles a day through the gateways, from the end where the traveller lives to the other (zones x zones).
 
     People who live outside go where the jobs are and people who live inside leave from where the households are, fewer
-    the more minutes from the gateway. Each gateway keeps its total and each county its share of the census commuters.
+    the more minutes from the gateway. Each gateway keeps its total. Each county keeps its share of the census commuters,
+    those who come into it and those who leave it, whichever gateway they take.
     """
     trips = np.zeros((ZONES, ZONES))
     between = [z - INSIDE - 1 for z in CROSSING]
@@ -130,26 +136,23 @@ def outside_trips(land_use: pl.DataFrame, minutes: np.ndarray, totals: np.ndarra
     totals[between] -= crossing
 
     county = np.eye(9)[land_use["COUNTY"].to_numpy() - 1]  # zones x counties
-    live_outside = LIVE_OUTSIDE.sum() / (LIVE_OUTSIDE.sum() + WORK_OUTSIDE.sum())
     ways = [
-        (LIVE_OUTSIDE, live_outside, land_use["TOTEMP"].to_numpy(), minutes[INSIDE:, :INSIDE]),
-        (WORK_OUTSIDE, 1 - live_outside, land_use["TOTHH"].to_numpy(), minutes[:INSIDE, INSIDE:].T),
+        (LIVE_OUTSIDE, land_use["TOTEMP"].to_numpy(), minutes[INSIDE:, :INSIDE]),
+        (WORK_OUTSIDE, land_use["TOTHH"].to_numpy(), minutes[:INSIDE, INSIDE:].T),
     ]
     # NOT MTC'S: the fall with time that makes the census commuters by county most likely (no traffic count is used).
     decays = np.arange(0.001, 0.151, 0.001)
-    fit = [
-        sum(people @ np.log(county_shares(d, totals, size, t, county)) for people, _, size, t in ways) for d in decays
-    ]
+    fit = [sum(people @ np.log(county_shares(d, totals, size, t, county)) for people, size, t in ways) for d in decays]
     decay = decays[np.argmax(fit)]
 
-    for people, share, size, t in ways:
-        pull = size * np.exp(-decay * t)
-        by_county = balance(pull @ county, totals * share, totals.sum() * share * people / people.sum())
-        found = by_county @ county.T * pull / (pull @ county @ county.T)
-        if people is LIVE_OUTSIDE:
-            trips[INSIDE:, :INSIDE] = found
-        else:
-            trips[:INSIDE, INSIDE:] = found.T
+    pulls = [size * np.exp(-decay * t) for _, size, t in ways]
+    people = np.concatenate([LIVE_OUTSIDE, WORK_OUTSIDE])
+    both = balance(np.hstack([pull @ county for pull in pulls]), totals, totals.sum() * people / people.sum())
+    trips[INSIDE:, :INSIDE], from_inside = (
+        by_county @ county.T * pull / (pull @ county @ county.T)
+        for by_county, pull in zip(np.hsplit(both, 2), pulls, strict=True)
+    )
+    trips[:INSIDE, INSIDE:] = from_inside.T
     return trips
 
 
