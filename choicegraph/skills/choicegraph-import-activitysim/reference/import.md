@@ -11,21 +11,23 @@ $ choicegraph import activitysim configs myproject
 made myproject: 31 steps; 0 rows not converted, 0 models not imported; see myproject/import_report.md
 ```
 
-That line is from prototype_mtc's configs, where every one of its 4,037 spec and preprocessor rows converts.
+That line is from prototype_mtc's configs, where every one of its 4,047 spec and preprocessor rows converts.
 
 ## Which ActivitySim examples import
 
-Each ActivitySim 1.6.0 example below was imported, and the first four were run on the data that ActivitySim ships
-with them.
+Each ActivitySim 1.6.0 example below was imported and run on the data that ActivitySim ships with it.
 
 | Example | Rows converted | Runs every step |
 | --- | --- | --- |
-| prototype_mtc | 4,037 of 4,037 | yes, as imported |
-| placeholder_psrc (two zones) | 4,022 of 4,022 | yes, as imported |
-| prototype_arc | 5,257 of 5,257 | after two edits that the report names: the skims file under `skims:` in `project.yaml`, and a column `auto_ownership` of 0 in `households.csv` |
-| prototype_mwcog | 4,890 of 4,890 | after two edits that the report names: the skims file, and a `rename` line for a column the persons file lacks |
-| prototype_mtc_extended | 4,416 of 4,475 | not yet: school escorting and disaggregate accessibility run here (the MTC starter has them), but the import does not add them; 59 rows of vehicle type, vehicle allocation, mode choice and scheduling are left to write |
-| production_semcog | 4,773 of 4,779 | not as imported: 6 rows are left to write (text methods on NAICS codes, two `other_than` rows), and its data needs edits; its four university models and `input_checker` are not imported |
+| prototype_mtc | 4,047 of 4,047 | yes, as imported |
+| placeholder_psrc (two zones) | 4,032 of 4,032 | yes, as imported |
+| prototype_arc | 5,308 of 5,308 | after one edit that the report names: a column `auto_ownership` of 0 in `households.csv` |
+| prototype_mwcog | 4,943 of 4,943 | after one edit that the report names: delete the line `hh_id: household_id` under `inputs.persons.rename` in `project.yaml`, as the persons file has the new name already |
+| prototype_mtc_extended | 5,339 of 5,339 | yes, as imported |
+| production_semcog (two zones) | 5,090 of 5,090 | yes, as imported, without its four university models: the report names them |
+
+Where `network_los.yaml` names the skims by a pattern (`skims*.omx`), the import looks for the files in the `data`
+folder next to the configs. If yours are elsewhere, name them under `skims:` in `project.yaml`.
 
 A model written in a region's own Python in `extensions/` is not imported, and three-zone transit (TVPB) is not
 supported.
@@ -39,6 +41,8 @@ supported.
 | a model's YAML, spec CSV and coefficients CSV | `packages/activitysim/models/<model>.yaml` and its CSV ([below](#how-a-spec-is-converted)) |
 | `annotate_persons.csv` and the other annotate files | derived columns in the package's `entities.yaml` |
 | a model's preprocessor | that spec's `prepare:` block |
+| `school_escorting.yaml` and its specs | a model for each of its three choices, and the MTC starter's steps that give the tours their escorts |
+| `disaggregate_accessibility.yaml` and the made-up households | the step `activitysim.disaggregate_accessibility` and its template files |
 | `CONSTANTS:` in a model's YAML | `constants.yaml`, read as `c.name` ([below](#constants)) |
 | `output_tables:` in `settings.yaml` | `models/write_tables.yaml`: the [final tables](final-tables.md) |
 | `write_trip_matrices.yaml` and its preprocessor | `models/trip_matrices.yaml`: the same OMX files with the same matrix names |

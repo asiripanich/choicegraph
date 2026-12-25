@@ -54,8 +54,10 @@ results are in `benchmarks/activitysim/results/mtc_full_parity.json`).
   assumes the size term is log(1 + target) with a
   coefficient of 1.
 - Value of time is drawn by a template, not ActivitySim's random draw.
-- Disaggregate accessibility has no uniform-zone or k-means sampling of origins.
-- ActivitySim's CREATE_TABLES settings are replaced by templates.
+- Disaggregate accessibility has no uniform-zone or k-means sampling of origins, and finds the
+  nearest zone by a skim only.
+- ActivitySim's CREATE_TABLES settings are replaced by templates, which the import takes from
+  ActivitySim's own proto tables.
 - SANDAG's joint tour frequency with composition spec and the CDAP joint term read a
   shopping accessibility that is 0 here.
 - ARC's trip timing ignores escort trips.
@@ -79,5 +81,11 @@ results are in `benchmarks/activitysim/results/mtc_full_parity.json`).
   no more often than the zones with size. With few such zones, such as two high
   schools, the few draws move the result: MTC's mean distance to high school is 0.94
   miles sampled and 0.965 choosing among every zone, in both.
+  In a two-zone model the cap here counts the small zones with size, and ActivitySim's counts the
+  large ones, so the two draw a different number of times where fewer than 30 zones have size.
+- ActivitySim keeps a tour's hours and a person's count of tours in one byte each. Where a spec
+  multiplies the two (MWCOG's escort tour scheduling), more than 127 wraps round to a negative
+  number: 34 half hours times 4 tours reads as -120. An imported project has the true product,
+  which moved 2 of 1,409 non-mandatory tours.
 - Trip scheduling ports the departure mode with `choose_most_initial` (logic version 1, as MTC runs it) and the relative
   mode (logic version 2, as SANDAG's ABM3 runs it), not `drop_and_cleanup` or the stop duration mode.

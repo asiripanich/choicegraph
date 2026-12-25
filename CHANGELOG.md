@@ -3,6 +3,30 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+### Added
+
+- `choicegraph import activitysim` converts every row of ActivitySim 1.6's prototype_mtc_extended and production_semcog, and both
+  projects run every step on the data that ActivitySim ships. The import now writes the vehicle type and allocation models, school
+  escorting with its steps, and the disaggregate accessibilities with their templates. SEMCOG's four university models are left out on
+  purpose, and the report says what each of them does and which column stays blank without it.
+- `left(x, 2)` and `to_number(x)` in expressions: the first letters of a text code, and the number that it is.
+
+### Changed
+
+Import a folder again to get these: a project that an earlier version imported keeps its old specs.
+
+- The import reads the tour scheduling spec that ActivitySim reads for each kind of tour (ARC's and MWCOG's university tours have one of
+  their own), and a mandatory tour's logsum reads the coefficients of its own purpose.
+- Terms on hours that overlap a chooser's other tours are counted as ActivitySim counts them, also where a preprocessor divides them
+  (MWCOG) or takes `&` of a flag and a count of free hours (PSRC).
+- A count of a household's other persons covers only those that the preprocessor's table holds (ARC, MWCOG).
+- The logsum of a destination reads what ActivitySim's choosers hold at that point: a person's columns and not the tour's, and at a stop
+  the trip's own origin and the half tour's end for both legs.
+- The composition of a joint tour reads its household's columns, not those of the same name of its person (ARC).
+- A person who works from home has no workplace for the models after the one that decides it (MWCOG, SEMCOG).
+
 ## 0.1.1 (2026-12-25)
 
 A review of the whole code: bugs put right, faster start and lookups, and modules in folders. Models choose as they did in 0.1.0,
