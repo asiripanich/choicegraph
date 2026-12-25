@@ -302,6 +302,23 @@ def test_a_run_whose_folder_another_took_is_over(loop, tmp_path):
     two.save()  # which holds the folder still
 
 
+def test_a_run_that_was_set_aside_goes_on_when_it_is_renamed_back(loop, tmp_path):
+    """As the message says: a project that ran for hours is not lost when another opens in its folder."""
+    run = tmp_path / "run"
+    one = choicegraph.open(loop_between_steps(loop), options={"households": 30}, run_dir=run)
+    one.simulate()
+    want = files_of(one.save(tmp_path / "copy"))
+    two = choicegraph.open(loop, options={"households": 20}, run_dir=run)
+    two.simulate()
+    with pytest.raises(SpecError, match=f"to go on with it, remove {run} and rename run.before to run"):
+        one.save(tmp_path / "again")
+    shutil.rmtree(run)
+    (tmp_path / "run.before").rename(run)
+    assert files_of(one.save(tmp_path / "again")) == files_of(one.save()) == want
+    with pytest.raises(SpecError, match="no longer holds this run"):
+        two.save()
+
+
 def test_a_loaded_run_does_not_read_the_choices_of_another(city, tmp_path):
     run = tmp_path / "run"
     choicegraph.open(city, options={"households": 30}, run_dir=run).run_until("accessibility").save()

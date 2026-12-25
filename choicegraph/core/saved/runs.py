@@ -352,8 +352,10 @@ def claim(folder: Path) -> Callable[[], None]:
     def check() -> None:
         if holds(folder):
             return
-        kept = _beside(folder)
-        where = f"; it is in {kept} until the new run is saved" if holds(kept) else ""
+        kept, where = _beside(folder), ""
+        if holds(kept):
+            back = f"to go on with it, remove {folder} and rename {kept.name} to {folder.name}"
+            where = f"; it is in {kept} until the new run is saved ({back})"
         raise SpecError(
             f"{folder} no longer holds this run: the folder was written again, or removed, since this project was "
             f"opened or loaded there{where}. Load the folder again to read what it holds now, and give runs that you "
