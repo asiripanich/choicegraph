@@ -120,6 +120,18 @@ def test_a_run_that_is_not_there_says_why_and_the_others_are_shown(city):
         Board(city).view("nope", ["base"])
 
 
+def test_a_mistake_in_the_segments_does_not_stop_a_question(city):
+    board = Board(city)
+    view = board.view("base", ["short_walks"], {"households": "income<60000"})
+    assert view["segment"] == "low_income" and view["command"].endswith("--segment low_income")  # however it is spaced
+    assert [s["name"] for s in view["segments"]] == ["low_income", "morning"]
+    (city / "segments.yaml").write_text("low:\n  households: income < 1 & cars > 0\n")
+    view = board.view("base", ["short_walks"])
+    assert view["segments"] == [] and len(view["columns"]) == 1
+    assert "segments.yaml:2: low: households: write and, not &" in view["warned"]["base"]
+    assert board.view("base", ["short_walks"], LOW)["command"] is None  # filters without a name
+
+
 def test_other_people_are_refused_or_shown_with_a_warning_that_stays(city):
     edit_meta(city / "runs" / "short_walks", sample_rates={"households": 0.2})
     board = Board(city)
