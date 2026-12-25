@@ -25,10 +25,10 @@ def _project(tmp_path: Path, scale: float = 57.5) -> Path:
 
 def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     project = _project(tmp_path)
-    top = yaml.safe_load((project / "project.yaml").read_text())
+    top = yaml.safe_load((project / "project.yaml").read_text(encoding="utf-8"))
     assert top["name"] == "mtc_region" and top["save"] == {"reasons": "none"}
     assert top["extends"] == str(ROOT / "examples" / "mtc_small")
-    here = yaml.safe_load((project / "local.yaml").read_text())
+    here = yaml.safe_load((project / "local.yaml").read_text(encoding="utf-8"))
     assert here == {
         "inputs_dir": str(tmp_path / "data"),
         "skims_dir": str(tmp_path),
@@ -49,7 +49,9 @@ def test_transit_is_left_out_unless_asked_for(tmp_path):
             transit=transit,
         )
         steps = ProjectDecl.load(project).declarations(["aequilibrae"]).packages["aequilibrae"].steps
-        return yaml.safe_load((project / "project.yaml").read_text())["run"], {s.label: s for s in steps}
+        return yaml.safe_load((project / "project.yaml").read_text(encoding="utf-8"))["run"], {
+            s.label: s for s in steps
+        }
 
     run, steps = made(False)
     assert "aequilibrae.transit" not in run and "activitysim.outputs" in run
@@ -69,7 +71,7 @@ def _priced(tmp_path: Path, method: str | None) -> Path:
 
 def test_shadow_pricing_is_left_out_unless_a_method_is_asked_for(tmp_path):
     def steps(method):
-        made = yaml.safe_load((_priced(tmp_path, method) / "project.yaml").read_text())["steps"]
+        made = yaml.safe_load((_priced(tmp_path, method) / "project.yaml").read_text(encoding="utf-8"))["steps"]
         return {k: v for k, v in made.items() if k.startswith("activitysim.")}
 
     assert steps(None) == {}
@@ -99,7 +101,9 @@ def test_the_run_keeps_the_reasons_of_the_household_to_explain(tmp_path):
     project = build.make_project(
         tmp_path / "project", tmp_path / "data", tmp_path / "links.parquet", tmp_path / "skims", 57.5, explain=41
     )
-    assert yaml.safe_load((project / "project.yaml").read_text())["save"] == {"reasons": {"households": [41]}}
+    assert yaml.safe_load((project / "project.yaml").read_text(encoding="utf-8"))["save"] == {
+        "reasons": {"households": [41]}
+    }
     data = tmp_path / "data"
     data.mkdir()
     pl.DataFrame({"HHID": [3, 7, 9, 12], "PERSONS": [2, 3, 4, 3], "workers": [1, 0, 2, 1]}).write_parquet(
@@ -114,13 +118,13 @@ def test_the_loop_stops_at_the_passes_asked_for(tmp_path):
     project = build.make_project(
         tmp_path / "project", tmp_path / "data", tmp_path / "links.parquet", tmp_path / "skims", 57.5, passes=6
     )
-    run = yaml.safe_load((project / "project.yaml").read_text())["run"]
+    run = yaml.safe_load((project / "project.yaml").read_text(encoding="utf-8"))["run"]
     (loop,) = [e["loop"] for e in run if isinstance(e, dict)]
     assert loop["max_iterations"] == 6 and loop["name"] == "demand_supply"
     assert (
-        yaml.safe_load((ROOT / "examples" / "mtc_small" / "project.yaml").read_text())["run"][1]["loop"][
-            "max_iterations"
-        ]
+        yaml.safe_load((ROOT / "examples" / "mtc_small" / "project.yaml").read_text(encoding="utf-8"))["run"][1][
+            "loop"
+        ]["max_iterations"]
         == 10
     )  # the example's own is unchanged
 
@@ -199,7 +203,10 @@ def test_a_downloaded_file_that_fails_its_check_is_downloaded_again(tmp_path):
 def test_other_traffic_joins_the_loops_own_classes(tmp_path):
     where = tmp_path / "data", tmp_path / "links.parquet", tmp_path / "skims"
     project = build.make_project(tmp_path / "project", *where, 57.5, other_traffic=True)
-    assert yaml.safe_load((project / "project.yaml").read_text())["skims"] == ["skims.omx", "other_traffic.omx"]
+    assert yaml.safe_load((project / "project.yaml").read_text(encoding="utf-8"))["skims"] == [
+        "skims.omx",
+        "other_traffic.omx",
+    ]
     package = ProjectDecl.load(project).declarations(["aequilibrae"]).packages["aequilibrae"]
     steps = {s.label: s.options for s in package.steps}
     classes, summed = steps["assign"]["with"]["classes"], steps["od_matrices.road_trips"]["classes"]
@@ -207,7 +214,9 @@ def test_other_traffic_joins_the_loops_own_classes(tmp_path):
     assert steps["assign"]["skims"][:3] == ["OUTSIDE_DA", "OUTSIDE_SR2", "OUTSIDE_SR3"]
     assert {"TAXI", "TNC_SINGLE", "TNC_SHARED"} < set(summed["SHARED2FREE"]["modes"])
     # but for the traffic they carry as well, the loop's classes are mtc_small's, whose file this one stands in for
-    loop = yaml.safe_load((build.LOOP / "packages/aequilibrae/models/classes.yaml").read_text())["classes"]
+    loop = yaml.safe_load((build.LOOP / "packages/aequilibrae/models/classes.yaml").read_text(encoding="utf-8"))[
+        "classes"
+    ]
     for name, own in loop.items():
         assert {k: classes[name][k] for k in ("cost", "closed", "skims")} == {
             k: own[k] for k in ("cost", "closed", "skims")

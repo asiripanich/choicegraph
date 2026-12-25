@@ -28,8 +28,7 @@ The MTC starter reads ActivitySim's prototype_mtc example: 25 zones of San Franc
 
 ```console
 $ cd inputs
-$ B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
-$ curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx
+$ curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
 $ cd ..
 ```
 

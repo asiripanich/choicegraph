@@ -16,7 +16,6 @@ import ast
 import re
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 import polars as pl
@@ -24,8 +23,10 @@ import yaml
 
 from . import ties
 from .coefficients import Coefficients
-from .configs import expression_rows
-from .translator import ImportError_, Translator, inlined
+from .translator import ImportError_, Translator, guarded, inlined, note_kind, says
+
+# The columns that say what a chooser of a tour mode choice is. A logsum has choosers that are no tours or have no hours
+OF_A_TOUR = ("is_tour", "has_hours")
 
 
 @dataclass
@@ -48,6 +49,9 @@ class Imported:
     rows: int = 0
     header: str = ""  # a comment above the spec: the file it comes from
     labels: list = field(default_factory=list)  # the label of the row each utility term comes from
+    remarks: list[tuple[str, str]] = field(default_factory=list)  # (label, what the report says of the row)
+    absent: dict[str, Any] = field(default_factory=dict)  # as Preprocessed has it
+    files: dict[str, Imported] = field(default_factory=dict)  # merged from several files: what the report says of each
     sources: pl.DataFrame = field(default_factory=ties.empty)  # where each cell of `coefficients` came from (ties.py)
 
     def insert(self, keys: dict, after: str = "") -> None:
@@ -101,26 +105,40 @@ class Preprocessed:
     skipped: list[tuple[str, str, str]] = field(default_factory=list)  # (target, expression, reason)
     reach: dict[str, str] = field(default_factory=dict)  # chooser columns they read that a link gives: 'link.column'
     not_tour: dict[str, float] = field(default_factory=dict)  # the number a target is for a chooser that is no tour
+    absent: dict[str, Any] = field(default_factory=dict)  # what a column reads as for a chooser that lacks it
+    remarks: list[tuple[str, str]] = field(default_factory=list)  # (target, what the report says of the row)
 
 
-def import_preprocessor(csv, translator: Translator, skip: Collection[str] = ()) -> Preprocessed:
-    """The rows of an ActivitySim preprocessor CSV (Description, Target, Expression), but for the targets to skip.
+def import_preprocessor(
+    rows: list[tuple[str, str]], translator: Translator, skip: Mapping[str, list[str]] | None = None
+) -> Preprocessed:
+    """The (target, expression) rows of an ActivitySim preprocessor CSV, but for those to skip: a target and the
+    expressions of it that the project has already.
 
     Each target becomes a local name; later rows may use earlier ones. Targets that are
     assigned more than once get the last definition with earlier ones inlined.
     """
-    out = Preprocessed(reach=translator.reach)
+    out = Preprocessed(reach=translator.reach, absent=translator.absent)
     trees: dict[str, ast.expr] = {}
-    for target, expr in expression_rows(csv):
-        if not expr or target in skip or target in translator.flags:  # a flag is known (e.g. _DF_IS_TOUR)
+    for target, expr in rows:
+        if not expr or says(expr, (skip or {}).get(target, ())):
             continue
         if m := re.fullmatch(rf"df\.{re.escape(target)} if _DF_IS_TOUR else (-?[\d.]+)", expr):
-            out.not_tour[target] = float(m[1]) if "." in m[1] else int(m[1])  # a person's logsum: this
+            out.not_tour[target] = float(m[1]) if "." in m[1] else int(m[1])  # a person's logsum gives the column so
+            expr = f"df.{target}"
         try:
             tree = translator.translate(expr)
         except ImportError_ as exc:
             out.skipped.append((target, expr, str(exc)))
             continue
+        if "in df.columns" in expr and (
+            isinstance(tree, ast.Constant) or ast.unparse(tree) in translator.flags.values()
+        ):
+            translator.made[target] = tree  # _DF_IS_TOUR: known, or a condition that the rows after it hold
+            continue
+        note_kind(translator.kinds, target, tree)
+        (translator.zeros.add if translator._only_zero(tree) else translator.zeros.discard)(target)
+        out.remarks += [(target, remark) for remark in translator.remarks]
         if target in trees:  # x is given again: the rows so far, and f(x) in x = f(x), read the earlier definition
             old = trees[target]
             tree = inlined(tree, target, old)
@@ -132,14 +150,6 @@ def import_preprocessor(csv, translator: Translator, skip: Collection[str] = ())
         translator.made[target] = ast.Name(target, ast.Load())
     out.attributes = {target: ast.unparse(tree) for target, tree in trees.items()}
     return out
-
-
-def read_spec(path: str | Path) -> pl.DataFrame:
-    """A spec sheet as it is written, all text, without the rows that are commented out (#)."""
-    df = pl.read_csv(path, infer_schema=False, truncate_ragged_lines=True)
-    df = df.rename({c: c.strip() for c in df.columns})
-    lab = df.columns[0]
-    return df.filter(pl.col(lab).is_null() | ~pl.col(lab).str.strip_chars().str.starts_with("#"))
 
 
 def name_cells(sheet: pl.DataFrame, columns: list[str]) -> tuple[pl.DataFrame, dict[str, dict[str, float]]]:
@@ -179,36 +189,56 @@ def import_spec(
     header: str = "",
     derived: dict | None = None,
     flags: dict | None = None,
+    kinds: Mapping[str, str] | None = None,
+    members: Callable[[ast.expr], str] | None = None,
+    missing: Mapping[str, ast.expr] | None = None,
+    blanks: Collection[str] = (),
 ) -> Imported:
     """Import a simple_simulate (alternatives as columns) or interaction spec (one Coefficient column).
 
-    sheet:     the spec's rows (read_spec)
+    sheet:     the spec's rows (configs.read_table)
     names:     column name -> 'ns.column' (e.g. {'start': 'alt.start', 'size_term': 'dest.size_work'})
     nests:     ActivitySim NESTS block (nested logit)
+    kinds, members, missing: what the translator asks of the tables (Translator)
+    blanks:    chooser columns that are a blank for some: a rule that compares one does not hold for them, as in pandas
 
     Each row is one term of `utilities:`. Its cells are one row of the coefficients CSV:
     `value` when every alternative reads the same coefficient, else a column per
     alternative and `p.name[alt]`.
     """
-    label_col, *others = sheet.columns
-    if "Coefficient" in others:
-        column_of = {"alt": "Coefficient"}
-    else:
-        column_of = {a: a for a in alternatives or [c for c in others if c not in ("Description", "Expression")]}
+    label_col = "Label" if "Label" in sheet.columns else sheet.columns[0]
+    columns = [c for c in sheet.columns if c not in (label_col, "Description", "Expression")]
+    one = next((c for c in columns if c.lower() == "coefficient"), None)  # the column of an interaction spec
+    column_of = {"alt": one} if one else {a: a for a in alternatives or columns}
     alts = list(column_of)
     derived = derived or {}
-    translator = Translator(constants or {}, names, flags=flags, coefficients=coefs.expressions())
+    translator = Translator(
+        constants or {},
+        names,
+        flags=flags,
+        coefficients=coefs.expressions(),
+        kinds=kinds,
+        members=members,
+        missing=missing,
+        of_alternatives=one is not None,
+    )
     translator.made = {name: ast.Name(name, ast.Load()) for name in derived}
     data: list[tuple[str, ast.expr, dict]] = []  # (row label, data, {alternative: (coefficient, factor)})
     unavailable: list[Unavailable] = []
     skipped = []
+    remarks: list[tuple[str, str]] = []
+    if any(a.startswith("Unnamed: ") for a in alts):
+        remarks.append(("the header", "a column without a name is one more alternative, as it is in ActivitySim"))
     rows = 0
     for r in sheet.iter_rows(named=True):
         label, expr = ((r.get(c) or "").strip() for c in (label_col, "Expression"))
+        cells = {a: cell for a, c in column_of.items() if (cell := (r.get(c) or "").strip())}
         if not expr:
+            if cells:
+                said = "it has a coefficient and an empty Expression, so ActivitySim leaves the row out, and so does the import"
+                remarks.append((label, said))
             continue
         rows += 1
-        cells = {a: cell for a, c in column_of.items() if (cell := (r.get(c) or "").strip())}
         temporary = re.match(r"^(_\w+)\s*@(.*)$", expr, re.S)
         if not (cells or temporary):
             continue  # a row with no coefficient in any column is no term, whatever its expression reads
@@ -217,6 +247,11 @@ def import_spec(
         except ImportError_ as exc:
             skipped.append((label, expr, str(exc)))
             continue
+        if isinstance(tree, ast.Constant) and tree.value is False:
+            why = ". ".join(translator.remarks) or "it is never true"
+            remarks.append((label, f"{why}: the term is 0 for everyone, so it is left out"))
+            continue
+        remarks += [(label, remark) for remark in translator.remarks]
         if temporary:
             translator.made[temporary[1]] = tree
             continue
@@ -229,13 +264,13 @@ def import_spec(
             if where != ():
                 condition = tree if where is None else ast.BoolOp(ast.And(), [tree, coefs.in_segments(where)])
                 name = coef if isinstance(coef, str) else cell
-                unavailable.append(Unavailable(label, a, name, where, ast.unparse(condition)))
+                unavailable.append(Unavailable(label, a, name, where, ast.unparse(guarded(condition, blanks))))
             if where is not None and coef != 0:  # the row is a term for the other segments
                 row[a] = coef, factor
         if row:
             data.append((label, tree, row))
 
-    listed = alts if not ("Coefficient" in others or alternatives_from) else []
+    listed = alts if not (one or alternatives_from) else []
     key = coefs.segment.split(".")[1] if coefs.segment else None  # the name the coefficients index by
     if key in derived:
         key = coefs.segment
@@ -251,7 +286,7 @@ def import_spec(
     if coefs.segments and key != coefs.segment:
         out["keys"] = {key: {"from": coefs.segment, "values": coefs.segments}}
     if derived:
-        out["attributes"] = _reached(derived, [*utilities, *(u.condition for u in unavailable)])
+        out["attributes"] = reached(derived, [*utilities, *(u.condition for u in unavailable)])
     out["alternatives"] = alts
     out["utilities"] = utilities or [0]
     if unavailable:
@@ -266,10 +301,21 @@ def import_spec(
     used = [c for c in listed if any(c in r for r in table)]
     schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **dict.fromkeys(used, pl.Float64)}
     frame = pl.DataFrame(table, schema=schema).unique(subset=["name", "index"], keep="first", maintain_order=True)
-    return Imported(out, frame, skipped, unavailable, rows, header, labels, ties.records(sources))
+    return Imported(
+        out,
+        frame,
+        skipped,
+        unavailable,
+        rows=rows,
+        header=header,
+        labels=labels,
+        remarks=remarks,
+        absent=translator.absent,
+        sources=ties.records(sources),
+    )
 
 
-def _reached(attributes: dict[str, str], texts: list[str]) -> dict[str, str]:
+def reached(attributes: dict[str, str], texts: list[str]) -> dict[str, str]:
     """The attributes that the texts read, by themselves or through another attribute."""
     keep: set[str] = set()
     while texts:
@@ -318,9 +364,10 @@ def _nests(
 
 
 def _cell(text: str) -> tuple[str | float, float]:
-    """The coefficient, a name or a number, that a spec's cell gives, and the factor in front of it: "2 * coef_x"."""
-    if m := re.match(r"^([-+]?\d*\.?\d+)\s*\*\s*([A-Za-z_]\w*)$", text):
-        factor = float(m[1])
+    """The coefficient, a name or a number, that a spec's cell gives, and the factor in front of it: "2 * coef_x", or
+    "-coef_x"."""
+    if m := re.match(r"^(?:([-+]?\d*\.?\d+)\s*\*|-)\s*([A-Za-z_]\w*)$", text):
+        factor = float(m[1] or -1)
         return m[2], int(factor) if factor.is_integer() else factor
     try:
         return float(text), 1

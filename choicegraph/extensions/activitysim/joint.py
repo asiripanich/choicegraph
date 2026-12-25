@@ -44,6 +44,7 @@ import polars as pl
 
 from choicegraph.extend import (
     METHOD,
+    TAP,
     WORKING_COPIES,
     ChoiceModel,
     ChoiceResult,
@@ -188,6 +189,8 @@ def _member_bytes(compiled: CompiledJoint) -> int:
 def _joint_part(model: JointModel, bound, members: pl.DataFrame, stream) -> ChoiceResult:
     """One chunk of whole groups chosen."""
     sp, eet = model.spec, METHOD.get() == "eet"
+    if (tap := TAP.get()) is not None and tap.see is not None:
+        tap.see(bound)
     chosen, groups = bound.choose(stream, METHOD.get())
     P = bound.member_probabilities()
     t = (
@@ -556,7 +559,7 @@ class BoundJoint:
             )
         ]
         if self.overflow_members.height:
-            ostream = StepStream(stream.key ^ np.uint64(0x5BD1E995))
+            ostream = stream.apart()
             if method == "eet":
                 picked, ahead = self._overflow_bound().pick_with_errors(ostream)
                 eet = [pl.Series("margin", ahead)]

@@ -64,9 +64,16 @@ The expected method computes the utilities once and then works on numbers alone:
    `damping × ln(target / demand)`. With `balance: match` the target is the zone's
    share of the segment's choosers (the supply scaled to the number choosing); with
    `balance: ceiling` the target is the supply as written, and only a zone over it
-   gets a price. Segments that share a supply share the target and the price.
+   gets a price. Segments that share a supply share the target and the price. Only the
+   choosers who can take a zone count for it: no price brings a chooser to a zone that is
+   unavailable to them, or that a utility such as -999 rules out (50 or more below their
+   best zone). The supply of a zone that no chooser can take is left out of the scaling, as
+   nobody can fill it.
 4. It repeats 2 and 3 on the held utilities until every zone is within `tolerance` of
-   its target, then runs the model once with the prices and makes the choices.
+   its target, then runs the model once with the prices and makes the choices. No prices
+   fit a zone whose target is more than all who can take it, nor `balance: ceiling` with less
+   supply than choosers. It then stops at the nearest that prices come to, and warns: that zone
+   gets all who can take it, or every zone is over its supply by the same share.
 
 Because the rounds use probabilities, not draws, the prices don't move with the random
 seed (without a sample), and a round costs some arithmetic, not a model run. On the MTC
@@ -88,7 +95,7 @@ Its options go beside `method:` in the block:
 | Option | Default | Meaning |
 |---|---|---|
 | `method` | | `expected`, the only core method |
-| `max_iterations` | 200 | the most rounds; the step warns if it stops short of the tolerance |
+| `max_iterations` | 200 | the most rounds; the step warns if it ends short of the tolerance |
 | `damping` | 1.0 | how far each round moves the prices (above 0, at most 1) |
 | `tolerance` | 0.005 | the largest gap allowed between a zone's demand and its target, as a share of the target |
 
@@ -114,10 +121,11 @@ They take `balance: match` only.
 
 Every method gives the step's result a `shadow` table with one row per segment and zone:
 `segment`, `zone`, `method`, `target`, `modelled`, `value` (the price), `iterations` and
-`converged`. A saved run keeps it in `state/shadow_prices/<model>.parquet`, and a later
-call of the model adds the saved prices as its `shadow_price` term. Each round's fit goes
-to the run log as `log.shadow_rounds` (`zones_off`, `worst_gap`, `converged` by round), so
-you can see whether the prices settled or ran out of rounds. To check the fit of segments
+`converged` (for `expected`, whether every zone that some chooser can take came within the
+tolerance of its target). A saved run keeps it in `state/shadow_prices/<model>.parquet`, and
+a later call of the model adds the saved prices as its `shadow_price` term. Each round's fit
+goes to the run log as `log.shadow_rounds` (`zones_off`, `worst_gap`, `converged` by round),
+so you can see whether the prices settled or ran out of rounds. To check the fit of segments
 that share a supply, add up their `modelled` first: one segment alone is not held to a target.
 
 The expected, ctramp and daysim methods start from prices already found: inside a
@@ -133,4 +141,5 @@ before.
 A model that chooses among the rows of another entity (`alternatives: zones[...]`,
 households choosing dwellings, firms choosing sites) takes the same `shadow_pricing:`
 block and the expected method, with `balance: match` or `balance: ceiling`. It has one method, so the
-block needs no `method:`.
+block needs no `method:`. With `ceiling` the step stops when the choosers need more than the supply
+of the alternatives they can take, as no prices can fit that.

@@ -74,9 +74,9 @@ def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozen
                 shutil.copy2(path, out / kind / path.name)
     keys: dict[str, int] = {}
     for p in saves:
-        for name, k in json.loads((p / "keys.json").read_text()).items():
+        for name, k in json.loads((p / "keys.json").read_bytes()).items():
             keys[name] = max(keys.get(name, 0), int(k))
-    (out / "keys.json").write_text(json.dumps(keys))
+    (out / "keys.json").write_text(json.dumps(keys), encoding="utf-8")
 
 
 # --------------------------------------------------------------------------- small files

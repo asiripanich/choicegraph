@@ -12,6 +12,7 @@ This module imports nothing heavy: it runs before the libraries it caps.
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
 import sys
 
@@ -109,8 +110,17 @@ def apply(wanted: int | None, restart: list[str] | None) -> tuple[int | None, st
             numba.set_num_threads(max(1, min(numba.get_num_threads(), wanted)))
         return None, note
     sys.stdout.flush()
-    argv = python("-m", "choicegraph", *restart)
-    if os.name == "nt":  # no exec: start the command again and carry its exit code back
-        return subprocess.call(argv), None
-    os.execv(sys.executable, argv)  # the pools of the libraries imported so far are fixed: start over with the cap
-    return 1, None  # not reached: execv replaced this process
+    # the pools of the libraries imported so far are fixed: start over with the cap
+    return _start_over(python("-m", "choicegraph", *restart)), None
+
+
+def _start_over(argv: list[str]) -> int:
+    """Run the command `argv` in the place of this process. Returns only on Windows, with the command's exit code."""
+    if sys.platform != "win32":
+        os.execv(argv[0], argv)
+    from . import win32
+
+    signal.signal(signal.SIGINT, signal.SIG_IGN)  # both hear Ctrl-C; the command answers it and says how it ended
+    command = subprocess.Popen(argv)
+    with win32.heeding(lambda: win32.ask_to_stop(command.pid) or win32.end(command.pid)):  # which it alone hears
+        return command.wait()

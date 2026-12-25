@@ -10,7 +10,8 @@ A term p.NAME * EXPR becomes p.NAME[BY] * EXPR, and p.NAME[alt] * EXPR becomes
 p.NAME[BY, alt] * EXPR, with NAME's values for each segment and 0 for segments that
 leave the term out. A NAME that two segments use with different expressions gets a
 numbered name per use, so no segment picks up another's term.
-An alternative's availability holds for the segments that set it, and only for them.
+An alternative's availability holds for the segments that set it, and only for them. One that only some segments have
+is available to those alone.
 """
 
 from __future__ import annotations
@@ -154,16 +155,18 @@ def combine(
     utilities, table, from_ = merge(specs, tables, by, sources)
     first = specs[segs[0]]
     availability = {}
-    for alt in first["alternatives"]:
+    alternatives = list(dict.fromkeys(alt for seg in segs for alt in specs[seg]["alternatives"]))
+    for alt in alternatives:
+        have = [seg for seg in segs if alt in specs[seg]["alternatives"]]
         by_expr: dict[str | None, list[str]] = {}
-        for seg in segs:
+        for seg in have:
             by_expr.setdefault((specs[seg].get("availability") or {}).get(alt), []).append(seg)
-        if list(by_expr) == [None]:
+        if have == segs and list(by_expr) == [None]:
             continue
-        if None not in by_expr and len(by_expr) == 1:
+        if have == segs and None not in by_expr and len(by_expr) == 1:
             availability[alt] = next(iter(by_expr))
             continue
-        if len(by_expr) == 2 and None in by_expr:  # the segments name every value of BY
+        if have == segs and len(by_expr) == 2 and None in by_expr:  # the segments name every value of BY
             expr = next(e for e in by_expr if e is not None)
             availability[alt] = " or ".join(f"{by} == {segment_value(x)!r}" for x in by_expr[None]) + f" or ({expr})"
             continue
@@ -173,6 +176,7 @@ def combine(
             parts.append(f"({who})" if cond is None else f"(({who}) and ({cond}))")
         availability[alt] = " or ".join(parts)
     spec = {k: v for k, v in first.items() if k not in ("utilities", "availability")}
+    spec["alternatives"] = alternatives
     spec["keys"] = segment_key(by, segs)
     spec["utilities"] = utilities
     if availability:
@@ -190,13 +194,13 @@ def main(argv=None):
     specs, tables = {}, {}
     for seg, d in segs:
         (y,) = Path(d).glob("*.yaml")
-        specs[seg] = load_yaml(y.read_text())
+        specs[seg] = load_yaml(y.read_text(encoding="utf-8"))
         tables[seg] = pl.read_csv(next(Path(d).glob("*.csv")), schema_overrides={"index": pl.String})
     spec, table, _ = combine(specs, tables, o.by)
     out = Path(o.out)
     out.mkdir(parents=True, exist_ok=True)
     name = spec["model"]
-    (out / f"{name}.yaml").write_text(yaml.safe_dump(spec, sort_keys=False, width=10_000))
+    (out / f"{name}.yaml").write_text(yaml.safe_dump(spec, sort_keys=False, width=10_000), encoding="utf-8")
     table.write_csv(out / f"{name}.csv")
     print(f"{out / name}.yaml: {table['name'].n_unique()} coefficients over {len(segs)} segments")
 

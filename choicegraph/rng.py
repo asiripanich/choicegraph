@@ -52,6 +52,10 @@ class RandomStreams:
     def step(self, name: str) -> "StepStream":
         return StepStream(_key(self.seed, name + self.suffix))
 
+    def apart(self, suffix: str) -> "RandomStreams":
+        """The same streams with other draws: `suffix` ends their names."""
+        return RandomStreams(self.seed, suffix)
+
 
 class StepStream:
     def __init__(self, key: np.uint64):
@@ -71,6 +75,10 @@ class StepStream:
         bits = _mix(x) >> np.uint64(11)  # top 53 bits
         # the highest bits round to 1.0, whose error term would be infinite: keep below 1
         return np.minimum((bits.astype(np.float64) + 0.5) / float(1 << 53), _BELOW_ONE)
+
+    def apart(self) -> "StepStream":
+        """A second stream of the step, for the rows that draw once more."""
+        return StepStream(self.key ^ np.uint64(0x5BD1E995))
 
     def gumbel(self, ids, k: int | np.ndarray) -> np.ndarray:
         """Standard Gumbel draws for explicit error terms; k as in uniform."""

@@ -12,6 +12,7 @@ choicegraph new     my_project --from mtc              # a project that extends 
 choicegraph copy    tour_mode_choice                   # one step's files, into the project this folder is in
 choicegraph list                                       # the saved runs of the project this folder is in
 choicegraph estimate mode_2023                         # fit coefficients to what a survey's people chose
+choicegraph compare activitysim asim/output my_project   # every choice beside those of an ActivitySim run
 choicegraph trace   tours.tour_mode                    # the steps that write and read a column
 choicegraph explain base tour_mode_choice --where household=72220
 choicegraph explain runs/base tour_mode_choice --what-if parking=2   # who switches, with the same random draws
@@ -31,6 +32,7 @@ import json
 import os
 import shlex
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -68,7 +70,7 @@ from .core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
 from .engine import compile_model
 from .errors import ChoicegraphError, DataError, SpecError
 from .kernels import cache
-from .machine import cores, interrupt, limits
+from .machine import cores, files, interrupt, limits
 from .machine.memory import memory
 from .spec_files import load_spec
 
@@ -80,11 +82,11 @@ CORES_HELP = (
 )
 
 
+COMPARE_ACTIVITYSIM = "compare activitysim"  # a command of two words (main)
+
+
 def _data_flags(parser: argparse.ArgumentParser) -> None:
     """--sample, --inputs-dir and --skims-dir: local.yaml's keys, for one command (options, core.settings.options)."""
-
-    def folder(name: str):
-        return lambda text: f"{name}={Path(text).expanduser().absolute()}"
 
     def sample(text: str) -> str:
         ids = text.endswith((".csv", ".parquet"))
@@ -99,6 +101,13 @@ def _data_flags(parser: argparse.ArgumentParser) -> None:
         help="the households to use: a number or a share of them at random (1000, 10%%), ids ('[12, 15]'), a CSV or "
         "parquet file of ids, or all (over sample: in project.yaml and local.yaml)",
     )
+    _folder_flags(parser)
+
+
+def _folder_flags(parser: argparse.ArgumentParser) -> None:
+    def folder(name: str):
+        return lambda text: f"{name}={Path(text).expanduser().absolute()}"
+
     parser.add_argument(
         "--inputs-dir",
         metavar="FOLDER",
@@ -226,6 +235,57 @@ def cmd_compare(args) -> int:
         print(line)
     print("\nwhat every model chose too: add --models")
     return 0
+
+
+def add_compare_activitysim(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        COMPARE_ACTIVITYSIM,
+        help="whether each model of a project chooses what ActivitySim chose, from its output folder",
+        description="Run each model of the project from the tables of a finished ActivitySim 1.6 run, as they stood just "
+        "before ActivitySim ran that model, with the random numbers ActivitySim drew, and list every choice and column "
+        "that differs. The exit code: 0 nothing is left to look into, as all that was compared is the same but for "
+        "rounding and known faults of ActivitySim's own (the report says what was not compared), 1 something is: a "
+        "difference, a choice that others had to make, a model that the project lacks or that could not run, a step of "
+        "its own that changes ActivitySim's columns or what a compared model reads, or steps in another order, 2 the two "
+        "cannot be compared (the message says why).",
+    )
+    p.add_argument("output", help="the output folder of the ActivitySim run, which holds pipeline.parquetpipeline/")
+    p.add_argument(
+        "project", nargs="?", help="a project with the run's input files (default: the one this folder is in)"
+    )
+    p.add_argument(
+        "--model",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="only this model, by either side's name (repeatable), with the utilities of its first differing choices",
+    )
+    p.add_argument(
+        "--base-seed",
+        type=int,
+        default=0,
+        metavar="N",
+        help="rng_base_seed of the ActivitySim run, when its settings.yaml has one (default: 0, as ActivitySim's)",
+    )
+    p.add_argument(
+        "-o", "--out", metavar="FOLDER", help="where the files of differences go (default: compare-activitysim/ here)"
+    )
+    _folder_flags(p)
+    p.set_defaults(fn=cmd_compare_activitysim)
+
+
+def cmd_compare_activitysim(args) -> int:
+    # here and not at the top, as in cmd_import
+    from .extensions.activitysim.compare import comparison, report
+
+    found = comparison.compare(
+        args.output, args.project, args.model, base_seed=args.base_seed, options=option_pairs(args.option, "--option")
+    )
+    folder = Path(args.out or report.FOLDER)
+    report.write(found, folder)
+    for line in report.lines(found, folder):
+        print(line)
+    return int(found.unexplained)
 
 
 def _own_base(scenario: Path) -> Path:
@@ -375,7 +435,7 @@ def cmd_calibrate(args) -> int:
         for text in drawn:
             print(f"  targets: {text}")
         if result.scenario is not None:
-            where = result.scenario.relative_to(decl.root)
+            where = result.scenario.relative_to(decl.root).as_posix()
             print(
                 f"the shifts are the scenario {cal.name} ({where}): `choicegraph run --scenario {cal.name}` runs "
                 f"them, `choicegraph calibrate {cal.name} --accept` makes them the project's own"
@@ -516,14 +576,13 @@ def cmd_import(args) -> int:
 
     out = Path(args.out)
     report = import_project([args.configs, *args.configs_dir], out, name=args.name)
-    bad = len(report.rows) + len(report.not_imported)
     steps = sum(1 for m in report.models if m.step)
     print(
         f"made {out}: {steps} steps; {len(report.rows)} rows not converted, {len(report.not_imported)} models not imported; "
         f"see {out / 'import_report.md'}"
     )
-    if bad:
-        print("steps with rows left fail choicegraph lint until you write them (their spec has not_imported:)")
+    if report.unfinished:
+        print("choicegraph lint fails until you write what is left: the project names it under not_imported:")
     return 0
 
 
@@ -754,7 +813,7 @@ def _lint_calibration(args, g) -> list[str]:
     out = decl.root / calibration.FOLDER / cal.name / "parameters.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     table.write_csv(out)
-    print(f"{cal.label}: the {table.height} cells that may move are listed in {out.relative_to(decl.root)}")
+    print(f"{cal.label}: the {table.height} cells that may move are listed in {out.relative_to(decl.root).as_posix()}")
     return []
 
 
@@ -824,7 +883,8 @@ def cmd_estimate(args) -> int:
     if done.scenario is not None:
         here = runs.find_project()  # the command finds the project by itself only from inside it
         inside = here is not None and here.resolve() == Path(args.project).resolve()
-        given = "" if inside else f" {shlex.quote(args.project)}"
+        quoted = subprocess.list2cmdline([args.project]) if sys.platform == "win32" else shlex.quote(args.project)
+        given = "" if inside else f" {quoted}"
         print(
             f"wrote {done.scenario}: run the project with the new values by --scenario {done.scenario.stem}, or make "
             f"them its own with `choicegraph estimate {args.name}{given} --accept`"
@@ -1096,7 +1156,7 @@ def add_run(commands: argparse._SubParsersAction) -> None:
 
 
 def cmd_run(args) -> int:
-    if args.resume_from and os.sep not in args.resume_from:  # a run's name; a path says itself
+    if args.resume_from and Path(args.resume_from).name == args.resume_from:  # a run's name; a path says itself
         args.resume_from = runs.resolve_run(args.resume_from)
     request = RunRequest.from_args(args)
     request.check()
@@ -1349,14 +1409,14 @@ def cmd_schema(args) -> int:
     current = {}
     if path.exists():
         try:
-            current = json.loads(path.read_text() or "{}")
+            current = json.loads(path.read_text(encoding="utf-8") or "{}")
         except json.JSONDecodeError:
             print(f"{path} is not plain JSON (comments?), so it is left as it is; add this to it:")
             print(json.dumps(setting, indent=2))
             return 0
     current["yaml.schemas"] = {**(current.get("yaml.schemas") or {}), **setting["yaml.schemas"]}
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(current, indent=2) + "\n")
+    path.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
     print(f"set yaml.schemas in {path}")
     return 0
 
@@ -1396,6 +1456,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_config,
         add_list,
         add_compare,
+        add_compare_activitysim,
         add_calibrate,
         add_new,
         add_copy,
@@ -1435,13 +1496,16 @@ def main(argv: list[str] | None = None) -> int:
     something; 2 the command was refused and nothing was done; 130 Ctrl-C. Errors go to stderr."""
     limits.raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
     atexit.register(gc.freeze)  # Python looks for garbage as it ends, in all it holds: 0.6 s after a lint, for nothing
-    args = build_parser().parse_args(argv)
-    args.argv = list(sys.argv[1:] if argv is None else argv)  # a run of several scenarios runs each with it
     for stream in (sys.stdout, sys.stderr):  # graph labels use arrows; Windows pipes default to cp1252
         if (getattr(stream, "encoding", None) or "utf-8").lower().replace("-", "") != "utf8" and hasattr(
             stream, "reconfigure"
         ):
             stream.reconfigure(encoding="utf-8")
+            os.environ["PYTHONIOENCODING"] = "utf-8"  # the processes a run starts print there too
+    given = list(sys.argv[1:] if argv is None else argv)
+    two = " ".join(given[:2])
+    args = build_parser().parse_args([two, *given[2:]] if two == COMPARE_ACTIVITYSIM else given)
+    args.argv = given  # a run of several scenarios runs each with it
     try:
         _find_project(args)
         if hasattr(args, "cores"):
@@ -1453,7 +1517,7 @@ def main(argv: list[str] | None = None) -> int:
         with interrupt.noted():
             return args.fn(args)
     except (ChoicegraphError, FileNotFoundError) as exc:
-        print(f"choicegraph {args.command}: {exc}", file=sys.stderr, flush=True)
+        print(f"choicegraph {args.command}: {exc}{files.too_long(exc)}", file=sys.stderr, flush=True)
         return 2  # refused: nothing was done
     except KeyboardInterrupt:
         print(f"choicegraph {args.command}: interrupted", file=sys.stderr)

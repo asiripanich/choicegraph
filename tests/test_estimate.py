@@ -17,6 +17,7 @@ from choicegraph.core.settings import coefficient_rows, parameters
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.engine import _normalise_coefs
 from choicegraph.errors import SpecError
+from projects import rewrite
 from surveydata import ask, make_city, make_survey
 
 SPEC = "packages/travel/models/tour_mode.yaml"
@@ -215,9 +216,8 @@ def test_coefficients_that_run_away_together_are_not_both_fitted(city):
     text = spec.read_text()
     assert "  - p.b_bike_dist[alt] * od.dist\n" in text
     spec.write_text(text.replace("p.b_bike_dist[alt] * od.dist", "p.b_bike_dist[alt] * chooser.size"))
-    df = pl.read_parquet(tours)
     few = (pl.col("said") != "bike") & ((pl.col("said") != "bike").cum_sum() <= 40)
-    df.with_columns(size=pl.when(few).then(1.0).otherwise(10.0)).write_parquet(tours)
+    rewrite(tours, lambda df: df.with_columns(size=pl.when(few).then(1.0).otherwise(10.0)))
     lot = fitted(
         city, "  - {rows: {tour_mode: 'asc[*/bike]'}, name: asc}\n  - {rows: {tour_mode: b_bike_dist}, name: size}\n"
     )

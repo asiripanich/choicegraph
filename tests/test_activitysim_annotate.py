@@ -21,11 +21,20 @@ CONSTANTS = {
 }
 
 
-def run(tmp_path, table, rows, renames=None, columns=None):
+PERSON_COUNT = (  # as the examples have it: a household that no person counts for has 0
+    ",_PERSON_COUNT,\"lambda query, persons, households: persons.query(query).groupby('household_id').size()"
+    '.reindex(households.index).fillna(0).astype(np.int8)"'
+)
+
+
+def run(tmp_path, table, rows, renames=None, columns=None, choosers=""):
     csv = tmp_path / "a.csv"
     csv.write_text("Description,Target,Expression\n" + "\n".join(rows) + "\n")
     state = annotate.State(
-        constants=CONSTANTS, columns={t: set(c) for t, c in (columns or COLUMNS).items()}, renames=renames or {}
+        constants=CONSTANTS,
+        columns={t: set(c) for t, c in (columns or COLUMNS).items()},
+        renames=renames or {},
+        choosers=choosers,
     )
     return annotate.translate_file(str(csv), table, state)
 
@@ -35,7 +44,7 @@ def test_households_count_their_persons(tmp_path):
         tmp_path,
         "households",
         [
-            ",_PERSON_COUNT,\"lambda query, persons, households: persons.query(query).groupby('household_id').size()\"",
+            PERSON_COUNT,
             ",num_drivers,\"_PERSON_COUNT('16 <= age', persons, households)\"",
             ",num_kids,\"_PERSON_COUNT('~adult', persons, households)\"",
             ",n_workers,persons.is_worker.astype(int).groupby(persons.household_id).sum().reindex(households.index).fillna(0)",
@@ -82,6 +91,24 @@ def test_persons_read_their_household_and_zone(tmp_path):
     assert got.implied == {"home_zone_id": "household.home_zone_id"}  # persons have no home zone of their own
 
 
+def test_a_person_with_no_workplace_has_none(tmp_path):
+    """ActivitySim's -1 for no zone is a null here, which is not below 0."""
+    got = run(tmp_path, "persons", [',no_work,"np.where(persons.workplace_zone_id < 0, 1, 0)"'])
+    assert got.derived == {"no_work": "where(isnull(workplace_zone_id), 1, 0)"}
+
+
+def test_a_models_preprocessor_counts_the_models_choosers_alone(tmp_path):
+    got = run(
+        tmp_path,
+        "persons",
+        [',with_worker,"other_than(persons.household_id, persons.ptype == 1)"'],
+        choosers="is_worker or adult",
+    )
+    ((name, count),) = got.aggregates["households"].items()
+    assert count == "count(members, ptype == 1 and (is_worker or adult))"
+    assert got.derived == {"with_worker": f"household.{name} - (ptype == 1) > 0"}
+
+
 def test_a_reassigned_column_reads_the_one_before_it(tmp_path):
     got = run(
         tmp_path,
@@ -111,6 +138,29 @@ def test_tours_are_counted_for_their_person(tmp_path):
         "num_mand": "count(tours, tour_category == 'mandatory')",
         "num_work": "count(tours, tour_type == 'work')",
     }
+
+
+@pytest.mark.parametrize(
+    "asim, ours",
+    [  # what a person whose household has no such tour gets: a blank, or what the row fills it with
+        ("{size}.reindex(persons.household_id)", "where({n} > 0, {n}, None)"),
+        ("{size}.reindex(persons.household_id).fillna(9)", "where({n} > 0, {n}, 9)"),
+        ("{size}.reindex(persons.household_id).fillna(0)", "{n}"),
+        ("reindex({size}, persons.household_id).fillna(-1)", "where({n} > 0, {n}, -1)"),
+        ("reindex_i({size}, persons.household_id)", "{n}"),
+        ("reindex_i({size}, persons.index)", None),  # by a person's id among households: another household's tours
+        ("{size}.reindex(persons.household_id, fill_value=0)", None),
+    ],
+)
+def test_a_group_with_no_rows_is_what_the_row_fills_it_with(tmp_path, asim, ours):
+    size = "tours[tours.tour_type == 'shop'].groupby('household_id').size()"
+    got = run(tmp_path, "persons", [f',n,"{asim.format(size=size)}"'])
+    if ours is None:
+        assert [target for target, *_ in got.skipped] == ["n"]
+        return
+    assert got.skipped == []
+    [(name, count)] = got.aggregates["households"].items()
+    assert count == "sum(members, n_tour_type_shop)" and got.derived["n"] == ours.format(n=f"household.{name}")
 
 
 def test_what_cannot_be_converted_is_returned_with_a_reason(tmp_path):
@@ -298,6 +348,7 @@ def test_the_next_mandatory_tour_by_type_and_count(tmp_path):
         "tour_type == 'work' and tour_type_num < tour_type_count or "
         "(tour_type == 'school' and tour_num < tour_count and (tour_type_num == tour_type_count))"
     )
+    assert "after a person's last tour is another person's" in got.remarks[0][1]
 
 
 def test_a_table_without_listed_columns_takes_the_columns_that_are_read(tmp_path):
@@ -357,7 +408,7 @@ def test_a_query_reads_and_as_pandas_does(tmp_path):
         tmp_path,
         "households",
         [
-            ",_PERSON_COUNT,\"lambda query, persons, households: persons.query(query).groupby('household_id').size()\"",
+            PERSON_COUNT,
             ",kids,\"_PERSON_COUNT('agep>=6 & agep<=15', persons, households)\"",
         ],
         columns=columns,
@@ -378,6 +429,36 @@ def test_a_row_reads_a_column_as_it_was_when_the_row_ran(tmp_path):
     assert got.derived["one_more"] == "age * 2 + 1" and got.derived["old"] == "7"
     assert list(got.aggregates["households"].values()) == ["count(members, age * 2 > 9)"]
     assert got.derived["others"].endswith("- (age * 2 > 9) > 0")
+
+
+def test_the_table_is_what_it_was_before_the_file_and_a_plain_name_what_the_file_gave(tmp_path):
+    """ActivitySim gives the table its new columns after the last row."""
+    rows = [
+        ",age,persons.age + 100",
+        ",of_the_table,persons.age * 2",
+        ",of_the_file,age * 2",
+        ",new,1",
+        ",none_yet,persons.new",
+        ",has_new,\"'new' in persons.columns\"",
+    ]
+    got = run(tmp_path, "persons", rows, renames={"persons": {"age": "age_input"}})
+    assert got.derived == {
+        "age": "age_input + 100",
+        "of_the_table": "age_input * 2",
+        "of_the_file": "age * 2",
+        "new": "1",
+        "has_new": "False",
+    }
+    [(target, _, why)] = got.skipped
+    assert target == "none_yet" and "a plain new reads what the file made" in why
+
+
+def test_a_table_whose_columns_are_not_listed_may_have_any(tmp_path):
+    csv = tmp_path / "a.csv"
+    csv.write_text("Description,Target,Expression\n,x,\"'x' in persons.columns\"\n")
+    state = annotate.State(constants={}, columns={"persons": set()}, open={"persons"})
+    [(_, _, why)] = annotate.translate_file(str(csv), "persons", state).skipped
+    assert "whether persons has a column x" in why
 
 
 def test_blanks_and_types_are_kept(tmp_path):

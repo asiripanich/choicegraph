@@ -120,3 +120,14 @@ the ActivitySim configs `scripts/mtc_reference_configs.py` writes. The results a
 `results/mtc_full_parity.json`, and the starter project's README
 (`choicegraph/extensions/activitysim/projects/mtc/README.md`) explains them and how to
 rerun them.
+
+## Choice by choice
+
+`choicegraph compare activitysim ASIM_OUTPUT PROJECT` holds any project against a finished ActivitySim run, with
+ActivitySim's own tables and random numbers
+([how](../../docs/import-activitysim.md#6-check-that-it-chooses-the-same)). It needs no script from this folder.
+
+`scripts/sandag_replay.py` does the same for the SANDAG starter alone, from the tables that SANDAG's example repository
+holds. It stays because the command cannot do two things that starter needs: draw the destination samples in
+ActivitySim's two steps (large zones, then small zones within them), and follow the passes of ActivitySim's shadow
+pricing.

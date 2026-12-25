@@ -238,8 +238,9 @@ entities:
       work_and_school_and_student: mandatory_tour_frequency == 'work_and_school' and is_student
       num_mand: count(tours, tour_category == 'mandatory')
       num_work_tours: count(tours, tour_type == 'work')
-      # time_home_to_school orders the children in a car (activitysim.school_escort_tours)
+      # the order of the children in a car (activitysim.school_escort_tours)
       time_home_to_school: where(school_zone_id >= 0, skim('HOV2_M_TIME', 'AM', home_zone_id, school_zone_id), 0)
+      time_home_to_school_pm: where(school_zone_id >= 0, skim('HOV2_M_TIME', 'PM', home_zone_id, school_zone_id), 0)
       school_tour_start: where(count(tours, tour_type == 'school' and tour_num == 1) > 0, sum(tours, where(tour_type == 'school' and tour_num == 1, start, 0)), None)
       school_tour_end: where(count(tours, tour_type == 'school' and tour_num == 1) > 0, sum(tours, where(tour_type == 'school' and tour_num == 1, end, 0)), None)
       mandatory_tour1_start: where(count(tours, tour_category == 'mandatory' and tour_num == 1) > 0, sum(tours, where(tour_category == 'mandatory' and tour_num == 1, start, 0)), None)

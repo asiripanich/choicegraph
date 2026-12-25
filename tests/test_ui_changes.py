@@ -228,7 +228,9 @@ def test_an_undo_that_names_nothing_is_refused(ws):
 
 
 def files_in(root: Path) -> dict[str, bytes]:
-    return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.suffix in (".yaml", ".csv", ".tmp")}
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.suffix in (".yaml", ".csv", ".tmp")
+    }
 
 
 def random_edit(ws: Workspace, r: random.Random) -> None:

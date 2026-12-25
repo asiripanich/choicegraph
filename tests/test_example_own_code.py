@@ -33,7 +33,7 @@ steps = _load_steps()
 
 def test_holds_only_the_steps_the_summaries_the_av_spec_and_the_run_order():
     files = sorted(
-        str(p.relative_to(EXAMPLE))
+        p.relative_to(EXAMPLE).as_posix()
         for p in (EXAMPLE / "packages").rglob("*")
         if p.is_file() and "__pycache__" not in p.parts
     )

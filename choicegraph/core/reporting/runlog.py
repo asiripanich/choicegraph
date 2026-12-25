@@ -20,6 +20,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
 
+from ...machine.shared_log import open_shared
 from .progress import FILE as EVENTS, Tell, rows_to, working
 
 if TYPE_CHECKING:
@@ -113,7 +114,7 @@ def forget() -> None:
 def open_log(path: str | Path) -> TextIO:
     """The log, to add to, a line at a time: other processes write to it too."""
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    return open(path, "a", encoding="utf-8", buffering=1)
+    return open_shared(path)
 
 
 @contextmanager

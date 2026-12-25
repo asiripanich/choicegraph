@@ -192,7 +192,7 @@ class Dashboard:
         folders = save(self.board, base, runs, segment, anyway).values()
         root = self.workspace.root.resolve()
         found = [folder.resolve() for folder in folders]  # runs_dir: of local.yaml may be anywhere
-        return {"saved": [str(f.relative_to(root) if f.is_relative_to(root) else f) for f in found]}
+        return {"saved": [(f.relative_to(root) if f.is_relative_to(root) else f).as_posix() for f in found]}
 
     # ------------------------------------------------------------------ words
     def _words(self) -> Words:

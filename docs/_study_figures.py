@@ -28,7 +28,7 @@ SHOWN = {
 
 def draw(printed: Path, out: Path) -> None:
     """Every picture, from the folder of the printed results into the folder a page takes them from."""
-    own, change = (printed / "results.txt").read_text().split("free_transit beside the base")
+    own, change = (printed / "results.txt").read_text(encoding="utf-8").split("free_transit beside the base")
     figure(out, "study-ranges", _ranges(_rows(own)))
     figure(out, "study-pairs", _pairs(_rows(own)["total_vmt"], _rows(change)["total_vmt"]))
 

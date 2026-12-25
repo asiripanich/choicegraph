@@ -12,6 +12,10 @@ run side by side on one machine when they fit in memory. The whole region with t
 - **ActivitySim models.** Every ActivitySim 1.6 step of prototype_mtc. On its 5,000 households, 336 of 377
   summaries are within two standard errors of ActivitySim's over 40 seeds
   ([parity](performance.md#parity-with-activitysim)).
+- **A check against your own ActivitySim run.** `choicegraph compare activitysim` lists every choice and column of a
+  project that differs from a finished ActivitySim run's, model by model
+  ([how](import-activitysim.md#6-check-that-it-chooses-the-same)). It does not compare location models with shadow
+  prices, or destinations sampled among two-zone small zones.
 - **SANDAG ABM3.** Every resident model through parking location, ActivitySim's final tables and ABM3's trip
   matrices (it has no summarize step).
 - **Compiled kernels.** The MTC starter's larger models compute their utilities in 29 Numba kernels, and NumPy
@@ -56,8 +60,9 @@ run side by side on one machine when they fit in memory. The whole region with t
 - **Choosers with no alternative, or blank utilities.** The run stops and names the clause or the term.
   `skip_failed_households` is opt-in.
 - **Import ActivitySim configs.** [`choicegraph import activitysim`](import-activitysim.md) converts every spec and
-  preprocessor row of ActivitySim 1.6's prototype_mtc, prototype_arc, prototype_mwcog and placeholder_psrc (two
-  zones). MTC and PSRC run every step as imported, ARC and MWCOG after two edits each that the report names
+  preprocessor row of six ActivitySim 1.6 examples: prototype_mtc, prototype_mtc_extended, prototype_arc,
+  prototype_mwcog, and placeholder_psrc and production_semcog (two zones). Each project runs every step as
+  imported, SEMCOG's without its four university models
   ([which examples import](import-activitysim.md#which-activitysim-examples-import)).
 - **Targets.** The values a [summary](models/summaries.md#targets) should have. Every run says how many are
   inside their tolerance.
@@ -66,6 +71,9 @@ run side by side on one machine when they fit in memory. The whole region with t
   yet.
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
+- **Linux, macOS and Windows.** Every change is tested on all three, with every model of the MTC starter, runs in blocks
+  and the road assignment. On ActivitySim's 5,000 example households a run on Windows chooses the same as on Linux.
+  [What differs on Windows](install.md#on-windows).
 
 ## Experimental
 
@@ -79,11 +87,9 @@ run side by side on one machine when they fit in memory. The whole region with t
 
 ## Not yet
 
+- **A whole region on Windows.** The largest run there had 5,000 households.
 - **The rest of the ActivitySim import.**
-  - prototype_mtc_extended: school escorting and disaggregate accessibility run here, but the import does not add
-    them, and 59 rows of vehicle type, vehicle allocation, mode choice and scheduling are not converted.
-  - production_semcog: 6 rows are not converted, and its data needs edits before a run. Its four university models
-    are left out on purpose.
+  - production_semcog's four university models are left out on purpose.
   - `recode_columns` is not applied: zone ids are read as they are in the file.
   - Three-zone transit (TVPB) and models in a region's own Python are not imported.
 

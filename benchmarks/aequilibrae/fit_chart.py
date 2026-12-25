@@ -119,6 +119,6 @@ if __name__ == "__main__":
     parser.add_argument("charts", type=Path)
     args = parser.parse_args()
     args.charts.mkdir(parents=True, exist_ok=True)
-    (args.charts / "targets.svg").write_text(squares(met(args.before, args.after)))
+    (args.charts / "targets.svg").write_text(squares(met(args.before, args.after)), encoding="utf-8")
     dots = drawn({"As shipped": points(args.before), "Fitted": points(args.after)})
-    (args.charts / "fit-targets.svg").write_text(dots)
+    (args.charts / "fit-targets.svg").write_text(dots, encoding="utf-8")

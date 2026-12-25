@@ -3,7 +3,12 @@
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="data_pack.sh is a script for bash on Linux or macOS")
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "data_pack.sh"

@@ -16,10 +16,11 @@ DATA = Path(__file__).parent / "data"
 SLICE = DATA / "mtc"
 SLICE_FILES = ("land_use.csv", "households.csv", "persons.csv", "skims.omx")
 ZONES = 25
+ASIM_RUN = SLICE / "activitysim_run"  # the tables of ActivitySim 1.6.0's run of prototype_mtc on the slice
 
 
 def asim_configs(example: str) -> Path:
-    """ActivitySim's configs folder of `example` (prototype_mtc, prototype_mwcog or prototype_arc), as checked in.
+    """ActivitySim's configs folder of `example`, as checked in (tests/data/asim_configs has five).
 
     $ACTIVITYSIM_PROTOTYPE_MTC_CONFIGS (or _ARC_) points at another copy, to try the importer on a newer one."""
     other = os.environ.get(f"ACTIVITYSIM_{example.upper()}_CONFIGS")

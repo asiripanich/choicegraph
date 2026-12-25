@@ -1,7 +1,10 @@
 """--cores / cores: how many cores a run may use (choicegraph/machine/cores.py): threads, processes, --workers and
 blocks."""
 
+import json
 import os
+import subprocess
+import time
 
 import pytest
 
@@ -10,8 +13,9 @@ from choicegraph.core.parallel import budget
 from choicegraph.core.parallel.processes import threads_for
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
-from choicegraph.machine import cores
+from choicegraph.machine import cores, interrupt
 from choicegraph.machine.spawn import python
+from citydata import copy_city
 
 
 @pytest.fixture
@@ -59,9 +63,9 @@ def test_the_command_starts_itself_again_with_the_pools_sized_to_the_cap(monkeyp
         pytest.skip("one core: there is nothing to cap")
     calls = []
     monkeypatch.setattr(os, "environ", os.environ.copy())  # apply sets the variables; leave the test run's alone
-    monkeypatch.setattr(os, "execv", lambda exe, argv: calls.append(argv))
+    monkeypatch.setattr(cores, "_start_over", lambda argv: calls.append(argv) or 3)
     code, note = cores.apply(1, ["run", "p", "--cores", "1"])
-    assert code == 1 and note is None and len(calls) == 1  # (the mock returns; the real execv does not)
+    assert code == 3 and note is None and len(calls) == 1
     assert calls[0] == python("-m", "choicegraph", "run", "p", "--cores", "1")
     assert os.environ["NUMBA_NUM_THREADS"] == os.environ["POLARS_MAX_THREADS"] == os.environ[cores.ENV] == "1"
     calls.clear()
@@ -70,7 +74,7 @@ def test_the_command_starts_itself_again_with_the_pools_sized_to_the_cap(monkeyp
 
 def test_nothing_starts_again_for_every_core_or_for_no_cap(monkeypatch, uncapped):
     monkeypatch.setattr(os, "environ", os.environ.copy())
-    monkeypatch.setattr(os, "execv", lambda exe, argv: pytest.fail("restarted"))
+    monkeypatch.setattr(cores, "_start_over", lambda argv: pytest.fail("restarted"))
     assert cores.apply(None, ["run", "p"]) == (None, None)
     assert cores.apply(cores.machine(), ["run", "p"]) == (None, None)
     assert cores.ENV not in os.environ
@@ -78,14 +82,14 @@ def test_nothing_starts_again_for_every_core_or_for_no_cap(monkeypatch, uncapped
 
 def test_more_cores_than_the_machine_has_use_the_machines_and_say_so(monkeypatch, uncapped):
     monkeypatch.setattr(os, "environ", os.environ.copy())
-    monkeypatch.setattr(os, "execv", lambda exe, argv: pytest.fail("restarted"))
+    monkeypatch.setattr(cores, "_start_over", lambda argv: pytest.fail("restarted"))
     code, note = cores.apply(cores.machine() + 7, ["run", "p"])
     assert code is None and f"this machine has {cores.machine()}" in note
 
 
 def test_the_blocks_share_the_cap_not_the_machine(capped, uncapped, monkeypatch):
     capped(4)
-    assert budget.cores_at_once() == min(4, budget.MAX_AT_ONCE)
+    assert budget.cores_at_once() == min(4, cores.machine(), budget.MAX_AT_ONCE)
     assert threads_for(2) == dict.fromkeys(("POLARS_MAX_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"), "2")
     assert threads_for(8)["POLARS_MAX_THREADS"] == "1"  # never below one
     assert cores.share_numba_threads()  # the cap sets NUMBA_NUM_THREADS; blocks cut it further
@@ -190,3 +194,28 @@ def test_one_core_is_one_process_whatever_workers_asks(tmp_path, monkeypatch, ca
     assert main(["run", str(project), "--cores", "1", "--workers", "4", "--no-compile", "-q", "--no-save"]) == 0
     said = capsys.readouterr().out
     assert asked == [] and "--workers 4: the run has 1 core (--cores), so 1 at once" in said
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("asked", [[], ["--cores", "1"]], ids=["itself", "that started itself again"])
+def test_another_process_stops_a_command(tmp_path, asked):
+    root = copy_city(tmp_path / "city")
+    steps, run = root / "packages" / "travel" / "steps.py", root / "runs" / "base"
+    steps.write_text(
+        steps.read_text().replace('    """Labour market', '    import time\n    time.sleep(60)\n    """L', 1)
+    )
+    argv = python("-m", "choicegraph", "run", str(root), "--no-compile", *asked)
+    with (tmp_path / "console").open("wb") as out:
+        command = subprocess.Popen(argv, stdout=out, stderr=out, **interrupt.apart())
+    try:
+        until = time.monotonic() + 60
+        while not (run / "progress.jsonl").exists() or '"accessibility"' not in (run / "progress.jsonl").read_text():
+            assert command.poll() is None and time.monotonic() < until, (tmp_path / "console").read_text()
+            time.sleep(0.05)
+        interrupt.stop(command.pid)
+        assert command.wait(timeout=20) == 130
+    finally:
+        command.kill()
+    assert json.loads((run / "run.json").read_text())["status"] == "stopped"
+    with pytest.raises(OSError):
+        interrupt.stop(command.pid)

@@ -21,14 +21,14 @@ import json
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cached_property, partial
 from pathlib import Path
 
 import numpy as np
 
 from .data import PARALLEL_GATHER_MIN, Skims
 from .errors import DataError
-from .skimstore import ALL, SkimStack, SkimStore, check_name, scaled
+from .skimstore import ALL, SkimStack, SkimStore, check_name, let_go, scaled, unlocked
 
 FORMAT = "choicegraph-small-zones/1"
 
@@ -102,7 +102,7 @@ class SmallZones:
         mf = folder / "manifest.json"
         if not mf.exists():
             raise DataError(f"{folder} is not a small zones folder (no manifest.json)")
-        manifest = json.loads(mf.read_text())
+        manifest = json.loads(mf.read_bytes())
         if manifest.get("format") != FORMAT:
             raise DataError(f"{mf}: expected format {FORMAT!r}, found {manifest.get('format')!r}")
         lists: dict[int, tuple[np.ndarray, np.ndarray]] = {}
@@ -135,6 +135,7 @@ class SmallZonesWriter:
         if len(np.unique(self.zone_ids)) != len(self.zone_ids):
             raise DataError("small zone ids are not unique")
         self.folder.mkdir(parents=True, exist_ok=True)
+        let_go(self.folder, sorted(p.name for p in self.folder.glob("*.npy")))
         (self.folder / "manifest.json").unlink(missing_ok=True)
         self._zones = Skims(self.zone_ids, {})
         self._entries: list[dict] = []
@@ -143,7 +144,10 @@ class SmallZonesWriter:
         self.source: list[dict] = []  # the files the skims are from (omx.file_records)
 
     def _save(self, name: str, array: np.ndarray) -> None:
-        np.save(self.folder / name, array)
+        tmp = self.folder / f"{name}.partial"
+        with open(tmp, "wb") as out:
+            np.save(out, array)
+        unlocked(self.folder, partial(os.replace, tmp, self.folder / name))  # who has the old one mapped keeps it
         self._files.append(name)
 
     def add_pairs(self, orig, dest, skims: dict) -> None:
@@ -173,7 +177,7 @@ class SmallZonesWriter:
         self._save("large_zones.npy", self.large_ids)
         manifest = {"format": FORMAT, "files": self._files, "matrices": self._entries, "source": self.source}
         tmp = self.folder / "manifest.json.tmp"
-        tmp.write_text(json.dumps(manifest, indent=1))
+        tmp.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
         os.replace(tmp, self.folder / "manifest.json")
         return self.folder
 
@@ -221,7 +225,7 @@ def write_two_zone_store(
             return False
         made = SmallZones.open(folder / "small")
         same = np.array_equal(made.zone_ids, zones) and np.array_equal(made.large_ids, large_zones)
-        source = json.loads((folder / "small" / "manifest.json").read_text()).get("source", [])
+        source = json.loads((folder / "small" / "manifest.json").read_bytes()).get("source", [])
         return same and not files_changed(source, files)
 
     if not overwrite and current():

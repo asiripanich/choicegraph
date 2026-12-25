@@ -100,7 +100,7 @@ def _arguments(path: Path, function: str) -> set[str] | None:
     """The options a data: function reads: its arguments after the world. None when that cannot be told, because it
     uses its **options. A **_ it never uses reads nothing. The file is parsed, not run."""
     try:
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
     except (OSError, SyntaxError):
         return None  # loading the function says what is wrong
     for node in tree.body:

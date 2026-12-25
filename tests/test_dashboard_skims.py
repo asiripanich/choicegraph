@@ -18,6 +18,7 @@ from choicegraph.core.panels.index import Index
 from choicegraph.core.saved.beside import told_differently
 from choicegraph.core.saved.results import Results
 from choicegraph.errors import DataError
+from choicegraph.machine.files import discard
 from choicegraph.skimstore import SkimStore, SkimStoreWriter
 from citydata import copy_city, copy_loop
 
@@ -155,7 +156,7 @@ def test_a_store_is_not_opened_for_a_question_without_skims(city, monkeypatch):
 def test_a_run_that_is_copied_elsewhere_keeps_what_was_worked_out(city, tmp_path, monkeypatch):
     opened(city / "runs" / "base")
     there = shutil.copytree(city / "runs" / "base", tmp_path / "elsewhere" / "base")
-    shutil.rmtree(city / "inputs")
+    discard(city / "inputs")
     monkeypatch.setattr(Index, "_work_out", never)
     assert opened(there).tables({})["drive_time"].rows
 

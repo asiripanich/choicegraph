@@ -55,6 +55,7 @@ import polars as pl
 from ...errors import SpecError
 from ...machine import interrupt
 from ...machine.memory import memory
+from ...machine.shared_log import open_shared
 from . import failure
 
 if TYPE_CHECKING:
@@ -261,7 +262,7 @@ def _note(event: str, **fields) -> None:
     head = {"event": event, "at": datetime.now().isoformat(timespec="milliseconds"), "where": _working["place"]}
     line = json.dumps({**head, "pid": os.getpid(), **fields}, default=str) + "\n"
     try:
-        with open(_working["events"], "a", encoding="utf-8") as f:
+        with open_shared(_working["events"]) as f:
             f.write(line)
     except OSError:  # the folder was cleared or moved under the run: progress is not worth stopping it
         pass

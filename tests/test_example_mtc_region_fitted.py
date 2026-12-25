@@ -34,7 +34,8 @@ def test_a_fitted_project_adds_the_commute_terms_to_the_starters_model(project):
     assert chain[0] != chain[1]
     for name in ("workplace_location.yaml", "workplace_location_sample.yaml"):
         mine, shipped = (
-            yaml.safe_load((at / name).read_text()) for at in (project / "packages/activitysim/models", build.MODELS)
+            yaml.safe_load((at / name).read_text(encoding="utf-8"))
+            for at in (project / "packages/activitysim/models", build.MODELS)
         )
         new = [u for u in mine["utilities"] if u not in shipped["utilities"]]
         assert [u.split("[")[0] for u in new] == [f"p.commute_to_{area}" for area in build.WORK_AREAS]
@@ -118,7 +119,7 @@ def test_the_tables_of_kinds_trips_and_samples_are_read_by_their_names():
 
 
 def test_the_calibrations_read_the_times_that_the_last_loop_settled_on(project):
-    skims = lambda: yaml.safe_load((project / "project.yaml").read_text()).get("skims")
+    skims = lambda: yaml.safe_load((project / "project.yaml").read_text(encoding="utf-8")).get("skims")
     for run, versions in (("one", ("iter_02", "iter_03")), ("two", ("iter_11", "iter_09"))):
         for version in versions:
             (project / "runs" / run / "state/skims" / version).mkdir(parents=True)

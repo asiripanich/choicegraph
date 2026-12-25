@@ -17,13 +17,13 @@ def _listed() -> list[str]:
 
 
 def _doc(folder: Path) -> str:
-    return ast.get_docstring(ast.parse((folder / "__init__.py").read_text()), clean=False) or ""
+    return ast.get_docstring(ast.parse((folder / "__init__.py").read_text(encoding="utf-8")), clean=False) or ""
 
 
 def _imports(path: Path) -> list[tuple[str, bool]]:
     """(a module of choicegraph that the file at `path` imports, whether at its top), but not for type checkers only."""
     package = path.relative_to(ROOT).parts[:-1]
-    tree = ast.parse(path.read_text())
+    tree = ast.parse(path.read_text(encoding="utf-8"))
     typing = {
         id(node)
         for block in ast.walk(tree)
@@ -77,7 +77,7 @@ def test_a_folder_of_core_imports_only_from_those_before_it():
 
 def test_no_test_module_imports_another():
     """What two of them share is in a helper module (citydata.py, projects.py) or a fixture of conftest.py."""
-    tests = {p.name: p.read_text() for p in Path(__file__).parent.glob("*.py")}
+    tests = {p.name: p.read_text(encoding="utf-8") for p in Path(__file__).parent.glob("*.py")}
     found = {name: re.findall(r"^ *(?:from|import) (test_\w+)", text, re.M) for name, text in tests.items()}
     assert not {name: modules for name, modules in found.items() if modules}
 

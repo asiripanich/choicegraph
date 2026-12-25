@@ -11,7 +11,7 @@ WIDE = 760
 
 def figure(out: Path, name: str, drawn: str) -> None:
     """A picture as the page takes it in: with a border, and the colours of the theme."""
-    (out / f"{name}.html").write_text(f'<div class="cg-figure">\n{drawn}</div>\n')
+    (out / f"{name}.html").write_text(f'<div class="cg-figure">\n{drawn}</div>\n', encoding="utf-8")
 
 
 def svg(height: float, label: str, body: list[str]) -> str:

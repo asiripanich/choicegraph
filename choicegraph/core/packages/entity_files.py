@@ -99,10 +99,9 @@ def _unite_entity(have: dict, new: dict, where: str) -> dict:
     for what in ("derived", "links"):
         if what in have or what in new:
             out[what] = _unite_map(have.get(what) or {}, new.get(what) or {}, what, where)
-    if "checks" in have or "checks" in new:
-        out["checks"] = list(have.get("checks") or []) + [
-            c for c in (new.get("checks") or []) if c not in (have.get("checks") or [])
-        ]
+    for what in ("checks", "not_imported"):
+        if what in have or what in new:
+            out[what] = [*(have.get(what) or []), *(c for c in new.get(what) or [] if c not in (have.get(what) or []))]
     for flag in ("weight", "as"):
         if new.get(flag) and have.get(flag) and new[flag] != have[flag]:
             raise SpecError(f"{where}: {flag}: is {new[flag]!r} in one entities.yaml but {have[flag]!r} in another")
@@ -160,7 +159,7 @@ def _entity(name: str, body: dict, pkg: str) -> EntityDecl:
     where = f"{pkg}.entities.{name}"
     if not isinstance(body, dict) or "key" not in body:
         raise SpecError(f"{where}: needs a mapping with at least 'key'")
-    unknown = set(body) - {"key", "attrs", "derived", "weight", "as", "links", "checks"}
+    unknown = set(body) - {"key", "attrs", "derived", "weight", "as", "links", "checks", "not_imported"}
     if unknown:
         raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
     derived = {str(k): str(v) for k, v in (body.get("derived") or {}).items()}
@@ -175,6 +174,7 @@ def _entity(name: str, body: dict, pkg: str) -> EntityDecl:
         body.get("as"),
         [pkg],
         parse_checks(body.get("checks"), f"{where}.checks"),
+        list(body.get("not_imported") or []),
     )
 
 

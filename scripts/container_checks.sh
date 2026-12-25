@@ -22,7 +22,7 @@ jobs=("$@")
 # Keep these in step with tests.yml.
 steps_for() {
   case "$1" in
-    3.11) printf '%s\n' "ruff check ." "ruff format --check ." "mypy" "pytest -q -rs --runslow ${PYTEST_ARGS:-}" ;;
+    3.11) printf '%s\n' "ruff check ." "ruff format --check ." "mypy" "mypy --platform win32" "pytest -q -rs --runslow ${PYTEST_ARGS:-}" ;;
     3.12 | 3.13 | 3.14) printf '%s\n' "pytest -q -rs --runslow ${PYTEST_ARGS:-}" ;;
     *) echo "choose Python 3.11, 3.12, 3.13 or 3.14, not $1" >&2; return 1 ;;
   esac

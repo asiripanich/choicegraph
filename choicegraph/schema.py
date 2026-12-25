@@ -299,12 +299,19 @@ CHECK = obj(
     ("that",),
 )
 
+NOT_IMPORTED = {
+    "type": "array",
+    "items": STR,
+    "description": "rows the ActivitySim importer could not convert (import_report.md); lint fails until you write them and delete this key",
+}
+
 ENTITY = obj(
     {
         "key": described(STR, "the key column"),
         "attrs": ATTRS,
         "checks": described({"type": "array", "items": CHECK}, "formulas that every loaded row should meet"),
         "derived": EXPRS,
+        "not_imported": NOT_IMPORTED,
         "weight": described(BOOL, "rows carry a weight column (fractional mode)"),
         "as": STR,
         "links": {
@@ -493,11 +500,7 @@ CHOICE_SPEC = obj(
         },
         "coefficients": described(STR, "the coefficients CSV"),
         "filter": EXPR,
-        "not_imported": {
-            "type": "array",
-            "items": STR,
-            "description": "rows the ActivitySim importer could not convert (import_report.md); lint fails until you write them and delete this key",
-        },
+        "not_imported": NOT_IMPORTED,
         "nests": {
             "type": "object",
             "additionalProperties": {"anyOf": [STR, NAMES]},
@@ -1034,7 +1037,7 @@ def check(path: str | Path, kind: str) -> list[str]:
     """The schema problems of one file, each starting with file:line."""
     path = Path(path)
     try:
-        found = _of_file(path, path.read_text(), kind)
+        found = _of_file(path, path.read_text(encoding="utf-8"), kind)
     except SpecError as exc:  # not valid YAML
         return [str(exc)]
     return [str(located(SpecError(str(s)), [path])) for s in found]
@@ -1066,7 +1069,7 @@ def write(folder: str | Path) -> dict[str, Path]:
     out = {}
     for kind in KINDS:
         f = folder / f"{kind}.schema.json"
-        f.write_text(json.dumps(schema(kind), indent=2) + "\n")
+        f.write_text(json.dumps(schema(kind), indent=2) + "\n", encoding="utf-8")
         out[kind] = f
     return out
 

@@ -26,7 +26,7 @@ def draw(answers: Path, out: Path) -> None:
 
 
 def _plain(answer: Path) -> str:
-    return unescape(re.sub(r"<[^>]+>", "", answer.read_text()))
+    return unescape(re.sub(r"<[^>]+>", "", answer.read_text(encoding="utf-8")))
 
 
 class _Detail:

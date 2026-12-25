@@ -145,7 +145,7 @@ def transit_trips(trips: pl.DataFrame, scale: float) -> dict[str, float]:
 
 def scale_of(run: Path) -> float:
     """How many of the region's trips one of the run's stands for, as the run put them on the transit lines."""
-    steps = yaml.safe_load((run / "config" / "project.yaml").read_text())["steps"]
+    steps = yaml.safe_load((run / "config" / "project.yaml").read_text(encoding="utf-8"))["steps"]
     return steps["aequilibrae.transit_assign"]["with"]["scale"]
 
 
@@ -253,19 +253,21 @@ def main(cache: Path, folders: list[Path], charts: Path | None = None) -> None:
     if charts:
         charts.mkdir(parents=True, exist_ok=True)
         share = lambda v: f"{v:.1%}"
-        (charts / "trips-by-mode.svg").write_text(bars("Share of a weekday's trips", names, modes, share))
+        (charts / "trips-by-mode.svg").write_text(
+            bars("Share of a weekday's trips", names, modes, share), encoding="utf-8"
+        )
         between = {
             n: r for n, r in commuters.items() if n in COMMUTES
         }  # most work in their own county, which would hide the rest
         title = "Share of the region's workers who live in one place and work in the other"
-        (charts / "commuters.svg").write_text(bars(title, names, between, share))
+        (charts / "commuters.svg").write_text(bars(title, names, between, share), encoding="utf-8")
         if lines:
             by_operator = {n: r for n, r in boarded.items() if not n.startswith("**")}
             said = lambda v: f"{v / 1e3:,.0f}"
             title = "Thousand boardings a weekday; the model's are of riders who walk to transit"
-            (charts / "boardings.svg").write_text(bars(title, list(lines), by_operator, said))
+            (charts / "boardings.svg").write_text(bars(title, list(lines), by_operator, said), encoding="utf-8")
             title = "Thousand transit trips a weekday, by what a rider walks to"
-            (charts / "transit-trips.svg").write_text(bars(title, list(lines), by_kind, said))
+            (charts / "transit-trips.svg").write_text(bars(title, list(lines), by_kind, said), encoding="utf-8")
 
 
 if __name__ == "__main__":

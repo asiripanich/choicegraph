@@ -100,7 +100,7 @@ def make_project(
     if shadow_pricing is not None:
         if shadow_pricing not in SHADOW_PRICING:
             raise SystemExit(f"shadow pricing method {shadow_pricing!r}: choose one of {', '.join(SHADOW_PRICING)}")
-    run = yaml.safe_load((loop / "project.yaml").read_text())["run"]
+    run = yaml.safe_load((loop / "project.yaml").read_text(encoding="utf-8"))["run"]
     loops = [e["loop"] for e in run if isinstance(e, dict) and "loop" in e]
     if len(loops) != 1:
         raise SystemExit(f"{loop}: expected one loop in run:, found {len(loops)}")
@@ -126,8 +126,10 @@ def make_project(
         models.mkdir(parents=True)
         shutil.copyfile(HERE / "all_traffic.yaml", models / "all_traffic.yaml")
         # the step that sums the trips, with the classes of that file too
-        road_trips = (shipped / "road_trips.yaml").read_text()
-        (models / "road_trips.yaml").write_text(road_trips.replace("classes.yaml#classes", "all_traffic.yaml#classes"))
+        road_trips = (shipped / "road_trips.yaml").read_text(encoding="utf-8")
+        (models / "road_trips.yaml").write_text(
+            road_trips.replace("classes.yaml#classes", "all_traffic.yaml#classes"), encoding="utf-8"
+        )
         top["steps"]["aequilibrae.assign"]["with"]["classes"] = "all_traffic.yaml#classes"
     if fitted:
         add_commute_terms(out / "packages" / "activitysim" / "models")
@@ -137,9 +139,9 @@ def make_project(
         shutil.copytree(FITTED / "coefficients", out / "coefficients")
         top["coefficients"] = {f.stem: f"coefficients/{f.name}" for f in sorted((out / "coefficients").glob("*.csv"))}
         top["run"] = {"full": run, "demand": ["activitysim"]}  # a calibration's models are not in a loop
-    (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
+    (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False), encoding="utf-8")
     here = {"inputs_dir": str(data), "skims_dir": str(skims.parent)}  # skims.omx's store is the folder skims/ there
-    (out / "local.yaml").write_text(yaml.safe_dump(here, sort_keys=False))
+    (out / "local.yaml").write_text(yaml.safe_dump(here, sort_keys=False), encoding="utf-8")
     return out
 
 
@@ -151,13 +153,13 @@ def add_commute_terms(models: Path) -> None:
     terms = "".join(f"  - p.commute_to_{to}[home_area] * ({where})\n" for to, where in WORK_AREAS.items())
     label = f"  home and work area: [{', '.join(f'commute_to_{to}' for to in WORK_AREAS)}]\n"
     for name in ("workplace_location.yaml", "workplace_location_sample.yaml"):
-        spec = (MODELS / name).read_text()
+        spec = (MODELS / name).read_text(encoding="utf-8")
         for heading, lines in (("keys:\n", key), ("utilities:\n", terms), ("labels:\n", label)):
             spec = spec.replace(f"\n{heading}", f"\n{heading}{lines}")
-        (models / name).write_text(spec)
+        (models / name).write_text(spec, encoding="utf-8")
     rows = "".join(f"commute_to_{to},{home},0\n" for to in WORK_AREAS for home in WORK_AREAS)
-    shipped = (MODELS / "workplace_location.csv").read_text()
-    (models / "workplace_location.csv").write_text(f"{shipped.rstrip()}\n{rows}")
+    shipped = (MODELS / "workplace_location.csv").read_text(encoding="utf-8")
+    (models / "workplace_location.csv").write_text(f"{shipped.rstrip()}\n{rows}", encoding="utf-8")
 
 
 def example_household(data: Path) -> int | None:

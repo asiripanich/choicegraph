@@ -15,3 +15,9 @@ class DataError(ChoicegraphError):
 
 class TeamError(ChoicegraphError):
     """A phase or block of a run in blocks stopped for a reason other than an error the run would give in one piece."""
+
+
+def not_imported(rows: list[str] | str) -> str:
+    """What a file with not_imported: says: the rows that `choicegraph import activitysim` left to write by hand."""
+    shown = "; ".join(rows[:3]) + ("; ..." if len(rows) > 3 else "") if isinstance(rows, list) else rows
+    return f"the ActivitySim import could not convert {shown} (import_report.md lists every row)"

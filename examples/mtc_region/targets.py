@@ -219,10 +219,10 @@ def read_settled_times(project: Path, run: Path) -> None:
     versions = sorted((run / "state" / "skims").glob("iter_*"))
     if versions:
         file = project / "project.yaml"
-        top = yaml.safe_load(file.read_text())
+        top = yaml.safe_load(file.read_text(encoding="utf-8"))
         own = [s for s in top.get("skims", ["skims.omx"]) if not Path(s).name.startswith("iter_")]
-        top["skims"] = [*own, str(versions[-1].resolve())]
-        file.write_text(yaml.safe_dump(top, sort_keys=False))
+        top["skims"] = [*own, versions[-1].resolve().as_posix()]
+        file.write_text(yaml.safe_dump(top, sort_keys=False), encoding="utf-8")
         print(f"the calibrations read the road and transit times that {run.name} settled on")
 
 
@@ -230,7 +230,9 @@ def main(project: Path, run: Path, cache: Path) -> None:
     books = fetch(cache, MTC, SHA256)
     places, tours, trips = books.values()
     scale = float(
-        yaml.safe_load((project / "project.yaml").read_text())["steps"]["aequilibrae.assign"]["with"]["scale"]
+        yaml.safe_load((project / "project.yaml").read_text(encoding="utf-8"))["steps"]["aequilibrae.assign"]["with"][
+            "scale"
+        ]
     )
 
     census: Table = {}
@@ -265,8 +267,10 @@ def main(project: Path, run: Path, cache: Path) -> None:
             models / "targets" / f"{name}.csv"
         )
         named[name] = {"file": f"targets/{name}.csv", "tolerance": tolerance, "source": source}
-    declared = yaml.safe_load((models / "summaries.yaml").read_text())
-    (models / "summaries.yaml").write_text(yaml.safe_dump(declared | {"targets": named}, sort_keys=False, width=120))
+    declared = yaml.safe_load((models / "summaries.yaml").read_text(encoding="utf-8"))
+    (models / "summaries.yaml").write_text(
+        yaml.safe_dump(declared | {"targets": named}, sort_keys=False, width=120), encoding="utf-8"
+    )
     print(f"{sum(len(rows) for _, rows, *_ in written.values())} targets in {models / 'targets'}, scaled to {run.name}")
     read_settled_times(project, run)
 

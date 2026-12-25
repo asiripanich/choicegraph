@@ -344,7 +344,7 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
         "written": result.written,
         "left_out": result.left_out,
     }
-    (folder / FILE).write_text(json.dumps(says, indent=2) + "\n")
+    (folder / FILE).write_text(json.dumps(says, indent=2) + "\n", encoding="utf-8")
     return result
 
 
@@ -408,7 +408,7 @@ class Bundle:
 
     def __init__(self, folder: str | Path):
         self.folder = Path(folder)
-        self.about: dict[str, Any] = json.loads((self.folder / FILE).read_text())
+        self.about: dict[str, Any] = json.loads((self.folder / FILE).read_text(encoding="utf-8"))
         self.key: str = self.about["key"]
         self.choosers = pl.read_parquet(self.folder / "choosers.parquet")
         self.coefficients = pl.read_csv(

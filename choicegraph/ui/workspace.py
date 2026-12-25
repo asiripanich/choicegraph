@@ -263,12 +263,12 @@ class Workspace:
         it, named as `extends:` names it ("activitysim/mtc: packages/..."), else whole."""
         p = Path(path).resolve()
         if p.is_relative_to(self.root):
-            return str(p.relative_to(self.root))
+            return p.relative_to(self.root).as_posix()
         loaded = self._state.loaded if self._state is not None else None
         for layer in loaded.decl.chain[1:] if loaded else []:
             if p.is_relative_to(layer.folder.resolve()):
-                return f"{layer.label}: {p.relative_to(layer.folder.resolve())}"
-        return str(p)
+                return f"{layer.label}: {p.relative_to(layer.folder.resolve()).as_posix()}"
+        return p.as_posix()
 
     def _faults(self, loaded: _Loaded) -> list[_Fault]:
         """Lint's problems, each once: two steps that use one spec have the same one."""
@@ -308,8 +308,8 @@ class Workspace:
         for sid in at:
             said = said.removeprefix(f"{sid.partition('.')[2]}: ")
         for layer in loaded.decl.chain[1:]:
-            for folder in (layer.folder.resolve(), shown(layer.folder)):
-                said = said.replace(f"{folder}/", f"{layer.label}: ")
+            for folder in (str(layer.folder.resolve()), shown(layer.folder)):
+                said = _within(said, folder, f"{layer.label}: ")
         return shorter(said, self.root) + where
 
     def owned(self, path: str | Path) -> bool:
@@ -1281,7 +1281,13 @@ def _run_row(name: str, meta: dict, size: int | None) -> dict:
 
 def shorter(message: str, root: Path) -> str:
     """A lint message with the project's own paths relative to it."""
-    return message.replace(f"{root}/", "")
+    return _within(message, str(root), "")
+
+
+def _within(message: str, folder: str, said: str) -> str:
+    """The message with `said` for the folder in front of each path in it, and "/" in the path as the project's files
+    write it."""
+    return re.sub(re.escape(folder) + r"""[\\/]([^\s:,'"()]*)""", lambda m: said + m[1].replace("\\", "/"), message)
 
 
 def _changed_rows(pkg, spec: Path, name: str) -> Path | None:

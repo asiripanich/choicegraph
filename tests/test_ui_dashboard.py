@@ -330,4 +330,4 @@ def test_the_tables_of_runs_kept_outside_the_project_go_there(city, tmp_path):
     (root / "runs").rename(tmp_path / "kept")
     (root / "local.yaml").write_text(f"runs_dir: {tmp_path / 'kept'}\n")
     got = Dashboard(Workspace(root)).save("base", ["dearer"], None)
-    assert got == {"saved": [str(tmp_path / "kept" / "dearer" / "compare")]}
+    assert got == {"saved": [(tmp_path / "kept" / "dearer" / "compare").as_posix()]}

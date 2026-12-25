@@ -115,7 +115,7 @@ def read(chain: list[Layer], name: str) -> Study:
         raise SpecError(f"the project has no {FOLDER}/{name}{SUFFIX}{closest(name, have, others)}")
     where = f"{FOLDER}/{name}{SUFFIX}"
     raw = read_yaml(path, kind="study")  # which checks that runs: and vary: are there, and what type each value has
-    lines = key_lines(path.read_text())
+    lines = key_lines(path.read_text(encoding="utf-8"))
     for key in raw:
         if key not in KEYS:
             hint = "; it goes under vary:" if key in HEADINGS else near(str(key), KEYS, f"; a study holds {_KEYS_SAID}")

@@ -24,6 +24,7 @@ $ choicegraph --help
 | [`list`](#list) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
 | [`compare`](#compare) | saved runs | puts the results of scenarios beside their base run's |
+| [`compare activitysim`](#compare-activitysim) | a finished ActivitySim run | lists the choices that differ from ActivitySim's, model by model |
 | [`estimate`](#estimate) | a survey project | experimental: fits the models' coefficients to what its people chose |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML only | builds the kernels the project's models need, so that runs start warm |
@@ -43,7 +44,7 @@ A script can tell how a command ended from its exit code. Errors go to stderr, a
 | exit code | the command |
 |---|---|
 | 0 | did what it was asked |
-| 1 | started a run that failed, or checked something and found a problem (`lint`), a stale step (`status`) or a kernel that does not compile (`compile`) |
+| 1 | started a run that failed, or checked something and found a problem (`lint`), a stale step (`status`), a kernel that does not compile (`compile`) or something to look into in an import (`compare activitysim`) |
 | 2 | was refused, and nothing was done: a misspelt name or flag, options that do not go together, a project with lint problems |
 | 130 | was stopped with Ctrl-C |
 
@@ -207,6 +208,28 @@ missing or did not finish, and when the runs are of different household samples 
 those too). A `note:` line names each other thing the runs were told differently, such as an option, a file edited
 between the two runs that the scenario does not change itself, or another version of choicegraph.
 
+## compare activitysim
+
+```console
+$ choicegraph compare activitysim ASIM_OUTPUT OUT_DIR
+$ choicegraph compare activitysim ASIM_OUTPUT OUT_DIR --model stop_frequency
+```
+
+Holds a project against a finished ActivitySim 1.6 run. It runs each model of the project from ActivitySim's own tables,
+as they stood just before ActivitySim ran that model, with the random numbers ActivitySim drew, and lists every choice
+and every column that differs. `ASIM_OUTPUT` is the run's output folder and `OUT_DIR` the project (left out, the one of
+this folder). `--model` compares that model alone and prints the utilities of the first choices that differ;
+`--base-seed` is the run's `rng_base_seed`, if it had one.
+
+The differences go to `differences.csv` and `columns.csv` in `compare-activitysim/`, or in the folder of `--out`. The
+command ends with 0 only when nothing is left for you to look into: all that was compared is the same, but for rounding and
+faults of ActivitySim's own, which the report counts and names. It ends with 1 for any other difference, for a choice that
+others had to make, for a model that the project lacks or that could not run, for a step of your own that changes what
+ActivitySim's models left or what a compared model reads, and for steps in another order. It ends with 2 when the two cannot
+be compared. The first lines say how many models were not compared, and the end of the report says why, and what is not
+known of a run without its `activitysim.log`: a 0 says nothing of those.
+[Check that it chooses the same](import-activitysim.md#6-check-that-it-chooses-the-same) says how to run ActivitySim for
+it, how to find a difference's cause, and what it does not compare.
 ## estimate
 
 ```console
@@ -486,10 +509,10 @@ with how far demand moved.
 - `memory` is the run's own. It leaves out the parts of files that are in memory, which are
   mostly [skims](skims.md) that runs on one machine share, so it is close to what each
   further run adds.
-- `peak` is the most the run has held so far. It counts those files.
-- Both are shown on macOS and Linux. On macOS, `memory` and `peak` can be several times too
-  high, because the system keeps memory that the run has freed and still counts it. Start
-  the run with `MallocLargeCache=0` in front to see what it really uses.
+- `peak` is the most that `memory` has been so far, also between two rows.
+- On Windows both are the memory the run has asked for ("Commit size" in Task Manager), which is more than it
+  uses. On macOS both can be several times too high, because the system keeps memory that the run has freed and
+  still counts it. Start the run with `MallocLargeCache=0` in front to see what it really uses.
 - `steps.csv` also has `kernel_pairs` and `numpy_pairs`, the rows each engine computed (NumPy
   computes utilities for steps under 4,096 pairs on purpose), and `kernel_note`, why a kernel was refused,
   as `model: reason`. `numpy` with a note means a model fell back; without a note, it was

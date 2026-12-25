@@ -56,7 +56,7 @@ from .rng import (
     pick,
     pick_with_errors,
 )
-from .shadow import ShadowPrices
+from .shadow import ShadowPrices, for_takers
 from .spec import ChoiceModel, prune
 from .spec_files import kept, reused
 from .spec_tree import (
@@ -560,7 +560,7 @@ class CompiledModel:
             sampler = self.submodels.get(SAMPLE_KEY)
             if sampler is None:
                 raise SpecError(f"{self.spec.name}: names a sample model, but none was compiled with it")
-            prices = shadow if shadow is not None and shadow.in_sample else None
+            prices = None if shadow is None or shadow.expected else shadow
             main = Evaluator(self, ctx, df, unit)
             sample = draw(main, sampler, draws, sample_method, prices, skip_stranded, observed)
         bound = BoundModel(self, ctx, df, unit, sample, terms, skip_stranded, past_blanks)
@@ -1398,7 +1398,7 @@ class BoundModel(Evaluator):
             out = self.priced(None)
         else:
             term = self._shadow_term(prices)
-            out = self.priced(term)
+            out = self.priced(for_takers(self._U0, term) if prices.expected else term)
             if self.stranded_error is None and np.isneginf(prices.values).any():  # a price can close every zone left
                 out._stop_stranded(
                     out.utilities().max(axis=1, initial=-np.inf),

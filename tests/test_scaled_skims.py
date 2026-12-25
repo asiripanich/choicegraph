@@ -19,6 +19,7 @@ from choicegraph.core.status import status
 from choicegraph.core.world.catalog import Scaling
 from choicegraph.data import CodedMatrix
 from choicegraph.errors import SpecError
+from choicegraph.machine.files import insist
 from choicegraph.omx import write_omx
 from choicegraph.skimstore import SkimStack, SkimStoreWriter, store_digest
 from citydata import copy_city, copy_loop
@@ -253,10 +254,11 @@ def test_lint_finds_a_pattern_that_fits_no_skim_or_one_that_a_step_writes(loop, 
 
     scenario(loop, "roads", {"times": {"car_*": 2}})
     written = "'car_*' fits car_time, which the step assign writes"
-    (loop / "inputs" / "skims").rename(tmp_path / "away")  # a store not built yet: found all the same
+    skims = loop / "inputs" / "skims"
+    insist(lambda: skims.rename(tmp_path / "away"), skims)  # a store not built yet: found all the same
     [problem] = describe(loop, scenario="roads").problems
     assert problem.startswith("scenarios/roads.yaml:2: ") and written in problem
-    (tmp_path / "away").rename(loop / "inputs" / "skims")
+    (tmp_path / "away").rename(skims)
     with pytest.raises(SpecError, match="fits car_time, which the step assign writes"):
         choicegraph.open(loop, scenario="roads", options={"households": 20}, run_dir=tmp_path / "run").simulate()
 

@@ -207,9 +207,9 @@ def main(counts: Path, run: Path, out: Path) -> None:
         points = with_volumes(points.drop("row", "link"), {name: links}, f"volume_{name}")
     points = points.with_columns(trucks=pl.col("TRUCK") + pl.col("TRUCK_LARGE"))
     out.mkdir(parents=True, exist_ok=True)
-    (out / "counts-by-time.svg").write_text(by_time(points))
-    (out / "counts-by-road.svg").write_text(by_road(points))
-    (out / "counts-map.svg").write_text(by_place(points))
+    (out / "counts-by-time.svg").write_text(by_time(points), encoding="utf-8")
+    (out / "counts-by-road.svg").write_text(by_road(points), encoding="utf-8")
+    (out / "counts-map.svg").write_text(by_place(points), encoding="utf-8")
 
 
 if __name__ == "__main__":

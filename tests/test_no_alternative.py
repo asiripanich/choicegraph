@@ -159,7 +159,7 @@ def test_more_than_the_count_stops_with_the_diagnosis(tmp_path):
         run_skipping(tmp_path, 1)
     text = str(e.value)
     assert "choose: 2 choosers have no available alternative" in text and "households 3, 7" in text
-    assert "over skip_failed_households: 1 (1)" in text and "no_alternative/choose.parquet" in text
+    assert "over skip_failed_households: 1 (1)" in text and str(Path("no_alternative/choose.parquet")) in text
 
 
 def test_the_default_is_to_stop(tmp_path):
