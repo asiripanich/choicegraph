@@ -30,8 +30,8 @@ folders are not in the pip package. To run the MTC models alone, from `pip insta
 Measured on 2026-12-25 on a cloud machine with 4 cores and 16 GB (Linux, Python 3.13), with warm kernels and a warm skim
 store. The first run on a machine also compiles the kernels and turns the 734 MB skims file into the 3.0 GB store, which
 adds a bit over two minutes. This run keeps the reasons of one household for `explain`; without them
-(`save: reasons: none`) it took 199 and 209 s in two tries. Other work on the same cloud host slows a run down: an earlier try
-of the run on this page took 296 s.
+(`save: reasons: none`) it took 199 and 209 s in two tries. Times on a cloud machine vary: an earlier try of the run on this page
+took 296 s.
 
 </details>
 
