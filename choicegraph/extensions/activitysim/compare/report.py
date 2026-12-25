@@ -34,9 +34,8 @@ def lines(found: Comparison, folder: Path) -> list[str]:
             f"{found.base_seed}: look for rng_base_seed in the settings.yaml of its run and give it with --base-seed.",
         ]
     out += ["", *_table(found.models)]
-    differ = [m for m in found.models if m.differs]
-    if differ:
-        out += ["", "Differ: " + ", ".join(f"{m.step} ({_how_many(m)})" for m in differ)]
+    if differ := _differ([m for m in found.models if m.differs]):
+        out += ["", *differ]
     for name, why in found.failed.items():
         out += ["", f"{name} could not run from ActivitySim's tables: {why}"]
     if found.columns:
@@ -121,6 +120,20 @@ def _notes(m: ModelFound) -> list[str]:
 
 def _known(m: ModelFound) -> pl.DataFrame:
     return m.differ.filter(~pl.col("rounding"))["known_fault"].drop_nulls().value_counts(sort=True)
+
+
+def _differ(models: list[ModelFound]) -> list[str]:
+    """The models that differ, those apart that read the logsums of one that does: its fault is in them too."""
+    logsums_of: dict[str, list[ModelFound]] = {"": []}
+    for m in models:
+        source = next((o.step for o in models if o is not m and m.reads & set(o.models)), "")
+        logsums_of.setdefault(source, []).append(m)
+    return [
+        f"Differ{f' and read the logsums of {source}' if source else ''}: "
+        + ", ".join(f"{m.step} ({_how_many(m)})" for m in those)
+        for source, those in logsums_of.items()
+        if those
+    ]
 
 
 def _how_many(m: ModelFound) -> str:

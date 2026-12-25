@@ -91,6 +91,7 @@ class ModelFound:
 
     step: str
     models: list[str]  # the project's steps that do its work
+    reads: set[str] = field(default_factory=set)  # the project's models whose logsums they read
     choices: int = 0
     differ: pl.DataFrame = field(default_factory=lambda: pl.DataFrame(schema=CHOICE_SCHEMA))
     logsum: float | None = None  # the largest difference from the logsums ActivitySim wrote
@@ -172,6 +173,7 @@ class Checker:
                         continue
                     model, _ = project._compiled(step)
                     chooser[""] = model.choosers
+                    found.reads |= {Path(file).stem for file in getattr(model, "logsums", {}).values()}
                     theirs = None if special.stay else self._their_choices(pkg, step, model, after)
                     forced = theirs is not None
                     in_windows = getattr(model, "sequence", None) is not None and model.sequence.timetable
