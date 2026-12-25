@@ -4,6 +4,7 @@
 import importlib.util
 import sys
 from pathlib import Path
+from xml.etree import ElementTree
 
 import numpy as np
 import polars as pl
@@ -158,10 +159,11 @@ def test_a_runs_trips_and_riders_beside_the_observed_ones():
     assert compare.trip_targets([*sheet, *targets.items(), ("All Trip Modes", 100)]) == targets
     trips = pl.DataFrame({"trip_mode": ["DRIVEALONEFREE", "WALK", "BIKE"], "number_of_participants": [1, 2, 1]})
     said = compare.shares(targets, {"run": trips})
-    assert {"| Drive alone | 60.0% | 25.0% |", "| Walk | 40.0% | 50.0% |", "| Bike | 0.0% | 25.0% |"} <= set(said)
+    assert (said["Drive alone"], said["Walk"], said["Bike"]) == ([0.6, 0.25], [0.4, 0.5], [0, 0.25])
 
     counted = compare.boardings_by_operator(
-        [(None,), ("Operator", "Target"), ("BART", 100), ("SF Muni [LRT]", 50), ("Total", 150)]
+        [(None, "Total", 9), (None, "Operator", "Target"), (None, "BART", 100), (None, "SF Muni [LRT]", 50)]
+        + [(None, "Total", 150), (None, "UnSurveyed", 5), (None, None), (None, "Type", "CR")]
     )
     operators = pl.DataFrame(
         {"mode_code": [120, 110, 12], "operator_in_consolidated_database": ["BART", "SF Muni [LRT]", None],
@@ -169,7 +171,7 @@ def test_a_runs_trips_and_riders_beside_the_observed_ones():
     )  # fmt: skip
     lines = pl.DataFrame({"line": ["120_RED", "120_BLUE", "110_J"], "boardings": [60.0, 20.0, 75.0]})
     said = compare.riders(counted, operators, {"run": lines})
-    assert said[2:] == ["| BART | 0 | 0.80 |", "| SF Muni | 0 | 1.50 |", "| **All** | 0 | 1.03 |"]
+    assert said == {"BART": [100, 80], "SF Muni": [50, 75], compare.SMALL: [5, 0], "**All**": [155, 155]}
 
     sheet = [("ACS 2009-2013",), (None, "Residence"), ("ACS 2011-2015 B08301",)]
     sheet += [(None, "Residence", *(f"{c:02d} A county" for c in range(1, 10)))]
@@ -180,6 +182,8 @@ def test_a_runs_trips_and_riders_beside_the_observed_ones():
     observed = compare.workers_by_county(sheet)
     assert sum(observed.values()) == 40 and observed[4, 1] == 10
     said = compare.commutes(observed, {"run": {(1, 5): 3, (5, 5): 1}})
-    assert "| Home and work in one county | 25.0% | 25.0% |" in said
-    assert "| East Bay and San Francisco | 25.0% | 75.0% |" in said
-    assert "| Between North Bay counties | 25.0% | 0.0% |" in said
+    assert said["Home and work in one county"] == [0.25, 0.25]
+    assert said["East Bay and San Francisco"] == [0.25, 0.75]
+    assert said["Between North Bay counties"] == [0.25, 0]
+    drawn = compare.pairs("Share", said, "{:.0%}".format)
+    assert ElementTree.fromstring(drawn) is not None and ">75%</text>" in drawn

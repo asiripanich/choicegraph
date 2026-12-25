@@ -9,6 +9,7 @@ road where it is.
 
 import math
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import polars as pl
@@ -168,6 +169,28 @@ def by_place(points: pl.DataFrame) -> str:
             f'<circle cx="{wide + 12:.1f}" cy="{top + 40 + 24 * i}" r="5" fill="{colour}"/><text x="{wide + 24:.1f}" y="{top + 44 + 24 * i}">{name}: {share:.0%}</text>'
         )
         below = limit
+    return "\n".join([*out, "</svg>\n"])
+
+
+def pairs(title: str, rows: dict[str, list[float]], said: Callable[[float], str]) -> str:
+    """Two bars a row, across: what was observed (a row's first number), and the model (its last)."""
+    left, right, top, step, thick = 300, 60, 66, 40, 13
+    w, most = 720, max(max(r[0], r[-1]) for r in rows.values())
+    out = [HEAD.format(w=w, h=top + step * len(rows) + 6, title=title, label=f"{title}, observed and modelled")]
+    for x, colour, name in ((16, COUNTED, "Observed, 2012 to 2015"), (190, CARS, "Model")):
+        out.append(
+            f'<rect x="{x}" y="38" width="11" height="11" rx="2" fill="{colour}"/><text x="{x + 17}" y="48">{name}</text>'
+        )
+    for i, (name, (seen, *made)) in enumerate(rows.items()):
+        y = top + step * i
+        out.append(f'<text x="{left - 12}" y="{y + thick + 5}" text-anchor="end" fill="{INK}">{name}</text>')
+        for value, colour, at in ((seen, COUNTED, y), (made[-1], CARS, y + thick + 2)):
+            long = max(value / most * (w - left - right), 1)
+            r = min(4, long)
+            out.append(
+                f'<path d="M{left},{at}h{long - r:.1f}q{r:.1f},0,{r:.1f},{r:.1f}v{thick - 2 * r:.1f}q0,{r:.1f},-{r:.1f},{r:.1f}H{left}Z" fill="{colour}"/>'
+                f'<text x="{left + long + 6:.1f}" y="{at + 11}" font-size="12">{said(value)}</text>'
+            )
     return "\n".join([*out, "</svg>\n"])
 
 

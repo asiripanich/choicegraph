@@ -1,18 +1,22 @@
 """Saved runs beside what was observed on the Bay Area's transit and in its travel surveys, for 2015, as Markdown tables.
 
-    uv run --with openpyxl python benchmarks/aequilibrae/compare_shares.py CACHE_DIR RUN [RUN ...]
+    uv run --with openpyxl python benchmarks/aequilibrae/compare_shares.py CACHE_DIR RUN [RUN ...] [--charts OUT_DIR]
 
-RUN is a run's folder. The first table has its trips by mode (outputs/activitysim/final_trips.parquet) beside the targets that MTC
+RUN is a run's folder. `--charts` also draws each table for the last run, as OUT_DIR/trips-by-mode.svg, boardings.svg and
+commuters.svg. The first table has its trips by mode (outputs/activitysim/final_trips.parquet) beside the targets that MTC
 calibrated Travel Model One to, made from the 2012 California Household Travel Survey and the operators' on-board surveys. The second,
 for a run that put riders on the lines (`examples/mtc_region/build.py --transit`), has the boardings of a weekday by operator beside
 the operators' own counts of 2015, as MTC gathered them to weigh its on-board surveys. The last has where people work beside the
-American Community Survey of 2011 to 2015, from MTC's workbook. The files are downloaded from fixed commits and checked. Those repositories state no licence, so nothing of them is copied into this one.
+American Community Survey of 2011 to 2015, from MTC's workbook. The files are downloaded from fixed commits and checked. Those
+repositories state no licence, so nothing of them is copied into this one.
 """
 
-import sys
+import argparse
+import itertools
 from pathlib import Path
 
 import polars as pl
+from count_charts import pairs
 from network import fetch
 
 MTC = (
@@ -78,18 +82,18 @@ def trip_targets(rows: list[tuple]) -> dict[str, float]:
 
 
 def boardings_by_operator(rows: list[tuple]) -> dict[str, float]:
-    """Boardings a weekday by operator, as the operators count them: the first table headed Operator."""
-    head = next(i for i, row in enumerate(rows) if row and row[0] == "Operator")
-    found = {}
-    for row in rows[head + 1 :]:
-        if row[0] == "Total":
-            return found
-        found[row[0]] = float(row[1])
-    raise SystemExit("MTC's boardings by operator have another layout than this script expects")
+    """Boardings a weekday by operator, as the operators count them: the first table headed Operator, and under its total
+    those of the operators that had no survey."""
+    filled = [[cell for cell in row if cell is not None] for row in rows]  # the sheet's first column is empty
+    head = next((i for i, row in enumerate(filled) if row[:1] == ["Operator"]), len(filled))
+    found = {name: float(boardings) for name, boardings, *_ in itertools.takewhile(len, filled[head + 1 :])}
+    if found.pop("Total", None) is None:
+        raise SystemExit("MTC's boardings by operator have another layout than this script expects")
+    return found
 
 
-def shares(targets: dict[str, float], runs: dict[str, pl.DataFrame]) -> list[str]:
-    """One row a kind of trip: its share of the day's trips in MTC's targets and in each run."""
+def shares(targets: dict[str, float], runs: dict[str, pl.DataFrame]) -> dict[str, list[float]]:
+    """For each kind of trip, its share of the day's trips in MTC's targets and in each run."""
     observed = {name: sum(targets[m] for m in theirs) for name, (theirs, _) in MODES.items()}
     if left := set(targets) - {m for theirs, _ in MODES.values() for m in theirs}:
         raise SystemExit(f"MTC's trip mode targets have modes this script doesn't know: {sorted(left)}")
@@ -98,16 +102,15 @@ def shares(targets: dict[str, float], runs: dict[str, pl.DataFrame]) -> list[str
         run: dict(trips.group_by("trip_mode").agg(pl.col("number_of_participants").sum()).iter_rows())
         for run, trips in runs.items()
     }
-    out = ["| | " + " | ".join(["Observed", *runs]) + " |", "| --- |" + " ---: |" * (1 + len(runs))]
-    for name, (_, ours) in MODES.items():
-        cells = [observed[name] / sum(observed.values())]
-        cells += [sum(m.get(mode, 0) for mode in ours) / sum(m.values()) for m in made.values()]
-        out.append(f"| {name} | " + " | ".join(f"{c:.1%}" for c in cells) + " |")
-    return out
+    return {
+        name: [observed[name] / sum(observed.values())]
+        + [sum(m.get(mode, 0) for mode in ours) / sum(m.values()) for m in made.values()]
+        for name, (_, ours) in MODES.items()
+    }
 
 
-def riders(counted: dict[str, float], operators: pl.DataFrame, runs: dict[str, pl.DataFrame]) -> list[str]:
-    """One row an operator (the smaller ones together): the thousand boardings counted and each run's over them."""
+def riders(counted: dict[str, float], operators: pl.DataFrame, runs: dict[str, pl.DataFrame]) -> dict[str, list[float]]:
+    """For each operator (the smaller ones together), the boardings counted and those of each run."""
     group = dict(operators.select("operator_in_consolidated_database", "operator_group").iter_rows())
     of_mode = dict(operators.select("mode_code", "operator_group").iter_rows())
     observed: dict[str, float] = {}
@@ -121,21 +124,9 @@ def riders(counted: dict[str, float], operators: pl.DataFrame, runs: dict[str, p
             lines.with_columns(group=code.replace_strict(of_mode)).group_by("group").agg(pl.col("boardings").sum())
         )
         made[run] = dict(by_group.iter_rows())
-    out = ["| | Thousand boardings counted | " + " | ".join(runs) + " |", "| --- |" + " ---: |" * (1 + len(runs))]
     order = sorted(observed, key=lambda g: (g == SMALL, -observed[g]))
-    for name in order:
-        out.append(
-            f"| {name} | {observed[name] / 1e3:,.0f} | "
-            + " | ".join(f"{m.get(name, 0) / observed[name]:.2f}" for m in made.values())
-            + " |"
-        )
-    whole = sum(observed.values())
-    out.append(
-        f"| **All** | {whole / 1e3:,.0f} | "
-        + " | ".join(f"{sum(m.values()) / whole:.2f}" for m in made.values())
-        + " |"
-    )
-    return out
+    out = {name: [observed[name], *(m.get(name, 0) for m in made.values())] for name in order}
+    return out | {"**All**": [sum(observed.values()), *(sum(m.values()) for m in made.values())]}
 
 
 def workers_by_county(rows: list[tuple]) -> dict[tuple[int, int], float]:
@@ -147,8 +138,10 @@ def workers_by_county(rows: list[tuple]) -> dict[tuple[int, int], float]:
     return {(h, w): float(rows[head + h][1 + w]) for h in range(1, 10) for w in range(1, 10)}
 
 
-def commutes(observed: dict[tuple[int, int], float], runs: dict[str, dict[tuple[int, int], float]]) -> list[str]:
-    """One row a pair of places: the share of the region's workers who live in one and work in the other, observed and in each run."""
+def commutes(
+    observed: dict[tuple[int, int], float], runs: dict[str, dict[tuple[int, int], float]]
+) -> dict[str, list[float]]:
+    """For each pair of places, the share of the region's workers who live in one and work in the other, observed and in each run."""
 
     def kind(pair: tuple[int, int]) -> str:
         home, work = pair
@@ -156,13 +149,12 @@ def commutes(observed: dict[tuple[int, int], float], runs: dict[str, dict[tuple[
             return "Home and work in one county"
         return next(n for n, (a, b) in COMMUTES.items() if home in a and work in b or home in b and work in a)
 
-    out = ["| | Observed | " + " | ".join(runs) + " |", "| --- |" + " ---: |" * (1 + len(runs))]
-    for name in ("Home and work in one county", *COMMUTES):
-        found = [
+    return {
+        name: [
             sum(n for pair, n in w.items() if kind(pair) == name) / sum(w.values()) for w in (observed, *runs.values())
         ]
-        out.append(f"| {name} | " + " | ".join(f"{share:.1%}" for share in found) + " |")
-    return out
+        for name in ("Home and work in one county", *COMMUTES)
+    }
 
 
 def workers(run: Path) -> dict[tuple[int, int], float]:
@@ -176,7 +168,12 @@ def workers(run: Path) -> dict[tuple[int, int], float]:
     return {(h, w): n for h, w, n in people.group_by("home", "workplace").len().collect().iter_rows()}
 
 
-def main(cache: Path, folders: list[Path]) -> None:
+def table(title: str, columns: list[str], rows: dict[str, list[str]]) -> None:
+    print(f"\n### {title}\n\n| | " + " | ".join(columns) + " |\n| --- |" + " ---: |" * len(columns))
+    print("\n".join(f"| {name} | " + " | ".join(cells) + " |" for name, cells in rows.items()))
+
+
+def main(cache: Path, folders: list[Path], charts: Path | None = None) -> None:
     files = fetch(cache, MTC, MTC_SHA256) | fetch(cache, SURVEYS, SURVEYS_SHA256)
     places, workbook, operators, surveys = files.values()
     trips = {
@@ -185,20 +182,38 @@ def main(cache: Path, folders: list[Path]) -> None:
         )
         for f in folders
     }
-    print("### Trips by mode\n")
-    print("\n".join(shares(trip_targets(read_sheet(workbook, "calibration")), trips)))
+    names, percent = [f.name for f in folders], lambda rows: {n: [f"{v:.1%}" for v in r] for n, r in rows.items()}
+    modes = shares(trip_targets(read_sheet(workbook, "calibration")), trips)
+    table("Trips by mode", ["Observed", *names], percent(modes))
     lines = {
         f.name: pl.read_parquet(p) for f in folders if (p := f / "outputs" / "aequilibrae" / "transit.parquet").exists()
     }
     if lines:
-        print("\n### Boardings by operator\n")
         counted = boardings_by_operator(read_sheet(surveys, "Summary"))
-        print("\n".join(riders(counted, pl.read_csv(operators, null_values="NA"), lines)))
-    print("\n### Where people live and work\n")
-    print(
-        "\n".join(commutes(workers_by_county(read_sheet(places, "CountyFlows")), {f.name: workers(f) for f in folders}))
-    )
+        boarded = riders(counted, pl.read_csv(operators, null_values="NA"), lines)
+        cells = {n: [f"{seen / 1e3:,.0f}", *(f"{m / seen:.2f}" for m in made)] for n, (seen, *made) in boarded.items()}
+        table("Boardings by operator", ["Thousand boardings counted", *lines], cells)
+    commuters = commutes(workers_by_county(read_sheet(places, "CountyFlows")), {f.name: workers(f) for f in folders})
+    table("Where people live and work", ["Observed", *names], percent(commuters))
+    if charts:
+        charts.mkdir(parents=True, exist_ok=True)
+        share = lambda v: f"{v:.1%}"
+        (charts / "trips-by-mode.svg").write_text(pairs("Share of a weekday's trips", modes, share))
+        between = {
+            n: r for n, r in commuters.items() if n in COMMUTES
+        }  # most work in their own county, which would hide the rest
+        title = "Share of the region's workers who live in one place and work in the other"
+        (charts / "commuters.svg").write_text(pairs(title, between, share))
+        if lines:
+            by_operator = {n: r for n, r in boarded.items() if not n.startswith("**")}
+            said = lambda v: f"{v / 1e3:,.0f}"
+            (charts / "boardings.svg").write_text(pairs("Thousand boardings a weekday", by_operator, said))
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), [Path(a) for a in sys.argv[2:]])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("cache", type=Path)
+    parser.add_argument("runs", type=Path, nargs="+")
+    parser.add_argument("--charts", type=Path, metavar="OUT_DIR", help="also draw the last run's tables, as SVG files")
+    args = parser.parse_args()
+    main(args.cache, args.runs, args.charts)

@@ -3,8 +3,8 @@
 In v0.1.0 every ActivitySim 1.6 model of prototype_mtc runs, matches ActivitySim
 statistically, and runs about 7 times faster than ActivitySim with sharrow (6.7 times on 1 core and 6.9 on 4 cores, on 100,000 households). The models alone have run on the whole MTC
 region (2.9 million households) in 6 minutes on 8 cores, and inside 12 GB when run in blocks. Several scenarios
-run side by side on one machine when they fit in memory. What is left before the platform meets its goal is the whole
-region with the road assignment loop.
+run side by side on one machine when they fit in memory. The whole region with the road assignment loop takes 76 minutes and 6.5 GB on
+4 cores, and [a page](bay-area-counts.md) sets its roads beside the traffic counts of 2015.
 
 ## Works
 
@@ -22,6 +22,10 @@ region with the road assignment loop.
   the lines each pass (buses on the congested roads), and transit riders are assigned to the lines after the
   loop. Fares and drive to transit skims stay the input ones.
 - **Full region, models only.** 2.9 million households, measured on a Mac (below).
+- **Full region with the loop.** 2.9 million households until the car trips settle, in three passes, on a cloud machine with 4 cores
+  and 16 GB ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region)).
+- **Beside real traffic.** Trucks, traffic from outside the region and ride hail join the roads, and
+  [the Bay Area page](bay-area-counts.md) puts the run beside 953 counted road links. The models are not fitted to the region yet.
 - **A run in a fixed amount of memory.** `--memory 16` runs households in blocks, and `--workers N` runs N at
   once ([workers, memory and chunks](workers-memory-chunks.md)).
 - **Skims shared across runs.** The [skim store](skims.md) keeps one copy in RAM for every run on a machine.
@@ -64,8 +68,6 @@ region with the road assignment loop.
 
 ## Not yet
 
-- **Full region with the loop.** The road assignment loop has run on 50,000 households, not on the whole
-  region.
 - **The rest of the ActivitySim import.**
   - prototype_mtc_extended: school escorting and disaggregate accessibility run here, but the import does not add
     them, and 59 rows of vehicle type, vehicle allocation, mode choice and scheduling are not converted.
