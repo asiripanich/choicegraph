@@ -21,6 +21,7 @@ store before the expression runs, so they never reach this module.
 from __future__ import annotations
 
 import ast
+import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, NamedTuple, cast
 
@@ -42,14 +43,24 @@ _FUNCS = function_names() | {"skim"}  # skim reads a table, so it is not in the 
 AGGREGATES = {"count", "sum", "any", "mean"}
 
 
+_SPACES = re.compile(r"""('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\s+""", re.DOTALL)
+
+
+def one_line(text: object) -> str:
+    """A formula with one space where it has several, or starts a new line; what stands in quotes keeps its own."""
+    return _SPACES.sub(lambda m: re.sub(r"\s*\n\s*", " ", m[1]) if m[1] else " ", str(text)).strip()
+
+
 @until_forgotten
 def parse(source: str, where: str = "") -> ast.AST:
     """The checked tree of an expression. Trees are shared between callers: read them, never change them."""
-    text = " ".join(str(source).split())
+    text = one_line(source)
     try:
         tree = ast.parse(text, mode="eval").body
     except SyntaxError as exc:
         raise SpecError(f"{where}: cannot parse {text!r}: {exc.msg}") from None
+    except (RecursionError, MemoryError):  # how Python says that it is nested too deep
+        raise SpecError(f"{where}: cannot parse {text[:60]!r}...: it is nested too deep") from None
     for node in _walk(tree):
         if isinstance(node, ast.Call):
             if not isinstance(node.func, ast.Name) or node.func.id not in _FUNCS | AGGREGATES or node.keywords:

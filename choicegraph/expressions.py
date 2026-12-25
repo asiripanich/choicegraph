@@ -130,6 +130,15 @@ def _pl_in(left: pl.Expr, values: Sequence[Any]) -> pl.Expr:
     return left.is_in(list(values))
 
 
+def _pl_isnull(x: pl.Expr) -> pl.Expr:
+    """An empty cell of any column, or a NaN of a column of numbers."""
+
+    def flags(s: pl.Series) -> pl.Series:
+        return s.is_null() | s.is_nan() if s.dtype.is_float() else s.is_null()  # Polars has no is_nan of text
+
+    return x.map_batches(flags, return_dtype=pl.Boolean, is_elementwise=True)
+
+
 # ---------------------------------------------------------------- scalar forms
 def _t(template: str) -> Callable[[Sequence[str]], str]:
     """Source for one number from a template over the sources of its arguments."""
@@ -190,7 +199,7 @@ FUNCTIONS: dict[str, Op] = {
             "isnull",
             (1, 1),
             lambda x: np.isnan(np.asarray(x, dtype=float)),
-            lambda x: x.cast(pl.Float64).is_null() | x.cast(pl.Float64).is_nan(),
+            _pl_isnull,
             _t("np.float64({0} != {0})"),
         ),
         # of text codes ('5617'): the first letters, and the number a text is (missing when it is none)

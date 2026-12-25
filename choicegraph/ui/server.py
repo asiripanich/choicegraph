@@ -10,7 +10,10 @@
     GET /api/changes         what the project changes in its models and steps, one change at a time (history.py)
     GET /api/runs            the saved runs, the scenarios, and the run the app started (runner.py)
     GET /api/run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py)
-    GET /api/compare?base=&scenario=   (&anyway=1 for runs of different households or seeds) two saved runs side by side, as `choicegraph compare` (POST: also save them)
+    GET /api/dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Compare screen
+    GET /api/dashboard/...   runs, reading, columns, values, rows, beside: what else that screen asks (dashboard.py)
+    POST /api/dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
+    POST /api/dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
     POST /api/edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
     POST /api/undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
                              open: {step, file}: answers that step again too
@@ -35,7 +38,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from ..errors import SpecError
+from ..errors import ChoicegraphError, SpecError
+from . import dashboard
 from .workspace import Workspace
 
 STATIC = Path(__file__).parent / "static"
@@ -52,6 +56,7 @@ class App(ThreadingHTTPServer):
     def __init__(self, workspace: Workspace, port: int = 0, token: str | None = None) -> None:
         super().__init__((HOST, port), Handler)
         self.workspace = workspace
+        self.dashboard = dashboard.Dashboard(workspace)
         self.token = token or secrets.token_urlsafe(24)
 
     @property
@@ -143,10 +148,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(ws.runs())
             if route == "run":
                 return self._json(ws.run(query.get("name", "")))
-            if route == "compare":
-                anyway = query.get("anyway") == "1"
-                return self._json(ws.compare(query.get("base", ""), query.get("scenario", ""), anyway=anyway))
-        except SpecError as exc:  # a run that cannot be read: the page says why
+            if route.partition("/")[0] == "dashboard":
+                found = dashboard.ask(self.server.dashboard, route.partition("/")[2], query)
+                if found is not None:
+                    return self._json(found)
+        except ChoicegraphError as exc:  # a run that cannot be read: the page says why
             return self._refuse(HTTPStatus.CONFLICT, str(exc))
         except Exception as exc:
             return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
@@ -182,10 +188,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(ws.runner.start(body))
             if route == "/api/stop":
                 return self._json(ws.runner.stop())
-            if route == "/api/compare":  # the same tables, written to runs/<scenario>/compare/ as the command does
-                base, scenario = str(body.get("base", "")), str(body.get("scenario", ""))
-                return self._json(ws.compare(base, scenario, save=True, anyway=bool(body.get("anyway"))))
-        except SpecError as exc:  # an edit that cannot be made: nothing was written
+            if route.startswith("/api/dashboard/"):
+                done = dashboard.do(self.server.dashboard, route.removeprefix("/api/dashboard/"), body)
+                if done is not None:
+                    return self._json(done)
+        except ChoicegraphError as exc:  # an edit that cannot be made: nothing was written
             return self._refuse(HTTPStatus.CONFLICT, str(exc))
         except Exception as exc:
             return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")

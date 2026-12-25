@@ -1,12 +1,8 @@
-"""What the Results screen shows: one saved run, or two side by side, read from the runs' folders.
+"""What the Results screen shows of a saved run, read from its folder.
 
-One run is its run.json, its steps.csv (one row per step; a step that ran in several blocks is one row, with its
+It is its run.json, its steps.csv (one row per step; a step that ran in several blocks is one row, with its
 rows summed and its longest time), the summaries it wrote (outputs/<package>/summaries/*.csv), and which of its
 steps an edit since made stale (`choicegraph status`, core/status.py).
-
-Two runs are `choicegraph compare` (core/compare.py) worked out in memory: the summaries side by side, ranked by how
-much they moved, the trips, roads and transit totals, and each run's time and memory. Nothing is written unless the
-page asks to save the tables, which writes runs/<scenario>/compare/ as the command does.
 """
 
 from __future__ import annotations
@@ -119,57 +115,4 @@ def run_view(root: Path, name: str) -> dict:
         "steps": _steps(folder),
         "summaries": summaries,
         **stale,
-    }
-
-
-def compare_view(root: Path, base: str, scenario: str, save: bool = False, anyway: bool = False) -> dict:
-    """Two saved runs side by side, as `choicegraph compare SCENARIO --base BASE` works them out. Runs of different
-    households or seeds come back as {"refused": why} until the page asks for them `anyway`. edited: what was edited
-    between the two, apart from what else they were told differently (told): a change that is most often the one
-    to see."""
-    from ..core.compare import EDITED, FOLDER, OtherPeople, _biggest, compare
-
-    a, b = _folder(root, base), _folder(root, scenario)
-    try:
-        result = compare(b, a, anyway=anyway)
-    except OtherPeople as exc:
-        return {"base": base, "scenario": scenario, "refused": exc.why}
-    saved = result.write(b / FOLDER).resolve() if save else None
-    if saved is not None and saved.is_relative_to(root):  # runs_dir: of local.yaml may be anywhere
-        saved = saved.relative_to(root)
-    ranked = []
-    for name, df in result.summaries.items():
-        big = _biggest(name, df, result.values.get(name))
-        ranked.append(
-            {
-                "name": name,
-                "value": result.values.get(name),
-                "moved": None
-                if big is None
-                else {"label": big[1], **{k: big[2][f"{big[3]}{k}"] for k in ("base", "scenario", "change")}},
-                "size": 0.0 if big is None else (big[0] if math.isfinite(big[0]) else 1e9),
-                **frame(df),
-            }
-        )
-    ranked.sort(key=lambda r: -r["size"])
-    tables = {}
-    for key, table in (
-        ("runs", result.costs),
-        ("roads", result.roads),
-        ("transit", result.transit),
-        ("trips", result.trips),
-    ):
-        if table is not None and table.height:
-            tables[key] = frame(table)
-    return {
-        "base": base,
-        "anyway": anyway,
-        "told": [line for line in result.told if not line.startswith(EDITED)],
-        "edited": next((line.removeprefix(EDITED) for line in result.told if line.startswith(EDITED)), None),
-        "scenario": scenario,
-        "tables": tables,
-        "summaries": ranked,
-        "only_one": result.only_one,
-        "left_out": result.left_out,
-        "saved": None if saved is None else saved.as_posix(),
     }

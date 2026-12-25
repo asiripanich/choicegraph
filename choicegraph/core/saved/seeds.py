@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 
 from ...errors import SpecError
@@ -44,6 +45,18 @@ def interval(change: str) -> list[pl.Expr]:
     half = t * pl.col(change).std() / n.cast(pl.Float64).sqrt()
     mean = pl.col(change).mean()
     return [pl.when(n >= FEWEST).then(mean - half), pl.when(n >= FEWEST).then(mean + half)]
+
+
+def spread(changes: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """`interval` of every column of `changes`, which has a row for each seed; a NaN is a seed that has no value."""
+    n = (~np.isnan(changes)).sum(axis=0)
+    enough = n >= FEWEST
+    some = np.where(enough, changes, 0.0)
+    mean, sd = np.full(len(n), np.nan), np.full(len(n), np.nan)
+    if enough.any():
+        mean[enough], sd[enough] = np.nanmean(some[:, enough], axis=0), np.nanstd(some[:, enough], axis=0, ddof=1)
+    half = np.array([t_value(int(k)) if k >= FEWEST else np.nan for k in n]) * sd / np.sqrt(np.maximum(n, 1))
+    return mean - half, mean + half
 
 
 def is_seeds(folder: str | Path) -> bool:

@@ -77,7 +77,8 @@ run side by side on one machine when they fit in memory. The whole region with t
 ## Experimental
 
 - **Browser app.** [`choicegraph ui`](ui.md) reads and edits models, settings and the run order, starts and follows
-  runs, and compares two of them. Tried in Chromium only.
+  runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). Tried in
+  Chromium only.
 
 ## Not yet
 

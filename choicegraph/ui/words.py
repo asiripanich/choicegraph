@@ -34,6 +34,7 @@ class Words:
     who: dict[str, str] = field(default_factory=dict)  # a condition that rows of a schedule share
     data: dict[str, str] = field(default_factory=dict)  # a name in an expression
     columns: dict[str, str] = field(default_factory=dict)  # table.column
+    tables: dict[str, str] = field(default_factory=dict)  # a summary -> what it holds
     settings: dict[str, dict] = field(default_factory=dict)  # a step -> setting -> what it does
     match: dict[str, dict] = field(default_factory=dict)  # a step -> a key of its table -> {says, options, warn}
 

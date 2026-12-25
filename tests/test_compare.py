@@ -187,14 +187,15 @@ def test_compare_stops_when_the_runs_are_of_different_people(city, capsys):
     meta.write_text(json.dumps({**was, "sample_rates": {"households": 0.2}}))
     with pytest.raises(SpecError, match="base ran all households and short_walks 20% of households, .*--anyway"):
         compare(scen, base)
-    meta.write_text(json.dumps({**was, "seed": 7, "options": {**was["options"], "households": 60}}))
+    meta.write_text(json.dumps({**was, "seed": 7, "options": {**was["options"], "households": 60, "sample": 9}}))
     assert main(["compare", "short_walks", str(city)]) == 2
     capsys.readouterr()
     assert main(["compare", "short_walks", str(city), "--anyway"]) == 0
     out = capsys.readouterr().out
     assert "note: base ran with seed 42 and short_walks with seed 7" in out
     assert "note: option households: base 30, short_walks 60" in out
-    assert len(json.loads((scen / "compare" / "compare.json").read_text())["told_differently"]) == 2
+    assert "note: option sample: base has none, short_walks 9" in out
+    assert len(json.loads((scen / "compare" / "compare.json").read_text())["told_differently"]) == 3
 
 
 def test_compare_names_what_was_edited_between_the_two_runs(city, capsys):

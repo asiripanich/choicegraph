@@ -171,6 +171,7 @@ concepts/packages
 models/inputs
 explain
 scenarios
+segments
 calibration
 studies
 models/loops

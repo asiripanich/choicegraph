@@ -168,6 +168,24 @@ def test_a_full_disk_does_not_stop_the_finished_run_from_coming_back(tmp_path, m
     assert meta(run) == was
 
 
+def test_runs_are_listed_while_files_of_one_go_away(tmp_path, monkeypatch):
+    run = tmp_path / "runs" / "base"
+    runs.Record.start(run, tmp_path, "run", 0).end("finished")
+    for name in ("a.new", "b"):
+        (run / name).write_bytes(b"12345")
+    (run / "link").symlink_to(run / "b")
+    whole = runs.list_runs(tmp_path)[0]["bytes"]
+    look = os.lstat
+
+    def gone(path, *a, **k):
+        if str(path).endswith("a.new"):
+            os.unlink(path)  # after its name was read
+        return look(path, *a, **k)
+
+    monkeypatch.setattr(os, "lstat", gone)
+    assert runs.list_runs(tmp_path)[0]["bytes"] == whole - 5
+
+
 def test_a_bad_name_is_refused(city, capsys):
     assert main(["run", str(city), "--name", ".hidden", *OPT]) == 2
     assert "--name" in capsys.readouterr().err

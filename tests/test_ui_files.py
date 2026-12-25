@@ -214,9 +214,10 @@ def test_a_written_file_keeps_its_mode_and_a_link_leads_to_the_same_file(tmp_pat
     real, link = tmp_path / "real.csv", tmp_path / "link.csv"
     real.write_text("a\n")
     real.chmod(0o640)
+    mode = real.stat().st_mode  # Windows has no 640
     link.symlink_to(real)
     files.write(link, "b\n")
-    assert link.is_symlink() and real.read_text() == "b\n" and real.stat().st_mode & 0o777 == 0o640
+    assert link.is_symlink() and real.read_text() == "b\n" and real.stat().st_mode == mode
     assert sorted(p.name for p in tmp_path.iterdir()) == ["link.csv", "real.csv"]
 
 
