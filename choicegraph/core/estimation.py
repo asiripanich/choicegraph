@@ -12,8 +12,9 @@
         sample: 200                         # fit to a sample of the zones, not to them all: 200 draws a chooser
 
 The survey is a project that `extends:` this one, with its own tables under `inputs:` (households, persons, tours and
-trips as the models read them) and a package.yaml of its own, which lists only the steps that make a column the
-survey lacks (accessibility, say). Its inputs/ may hold another file for every table; its skims are this project's when
+trips as the models read them). Where its files hold every column the models read, that is all. Else it has a
+package.yaml of its own, which lists only the steps that make a column the survey lacks (accessibility, say). Of
+the `run:` it inherits it runs only the packages whose package.yaml is its own, and it does not inherit `sample:`. Its inputs/ may hold another file for every table; its skims are this project's when
 its local.yaml, or `skims:`, says where they are.
 
 `choicegraph estimate mode_2023 --bundle-only` runs those steps, then computes the utilities of each listed model on the
@@ -34,6 +35,7 @@ import shutil
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from itertools import takewhile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -42,19 +44,21 @@ import polars as pl
 from .._near import near
 from .._yaml import read_yaml
 from ..data import DataError
-from ..spec import SpecError
-from ..yaml_lines import key_lines
-from . import budget, bundle, estimate, extends, runs
+from ..spec import CONSTANT_PREFIX, SpecError
+from ..yaml_lines import key_lines, shown
+from . import budget, bundle, estimate, extends, local, runs
 from .decl import step_names
 from .depends import ALL, Need, stored
 from .extensions import find_kind, package_roots
 from .graph import SystemGraph, describe
-from .inputs import file_columns, need_problems, table_file
+from .inputs import InputDecl, file_columns, need_problems, table_file
 from .model_files import model_files, read_model_files
+from .options import SAMPLE_OPTION
 from .parameters import Parameter, Pattern, parse
 from .problems import Problem
 from .project_decl import ProjectDecl
-from .step_checks import step_id
+from .runplan import Ref
+from .step_checks import step_id, table_id
 from .step_changes import Names
 from .steps import ModelStep
 from .unread import missing_files
@@ -152,6 +156,12 @@ def read(chain: list[Layer], name: str) -> Estimation:
     entries = parse(given, f"{where}: parameters", move=estimate.NO_LIMIT) if given is not None else ()
     fixed = estimate.fixed_patterns(raw.get("fixed"), where)
     labels = [w.model.rpartition(".")[2] for w in wanted]
+    for k, label in enumerate(labels):
+        if label in labels[:k]:
+            raise SpecError(
+                f"{where}: models: {wanted[labels.index(label)].model} and {wanted[k].model} have one step name; keep one "
+                f"of them, and estimate steps of two packages in two estimations"
+            )
     for at, model in [(e.where, m) for e in entries for m in e.rows] + [(f"{where}: fixed", m) for m in fixed]:
         if model not in labels:
             raise SpecError(
@@ -221,11 +231,19 @@ class Survey:
     missing: list[str] = field(default_factory=list)  # files of inputs: and skims: that are not there
     plan: estimate.Plan | None = None  # what is fitted, once there are no problems
 
+    @property
+    def own(self) -> list[Layer]:
+        """The survey's own projects: those of its chain above our project (none when it is our project)."""
+        return _own(self.decl, self.project)
+
     def lines(self) -> list[str]:
         """What it would do, for people."""
         n = len(self.models)
         out = [f"{self.estimation.name}: {n} model{'s' if n > 1 else ''} on the tables of {self.decl.root}"]
         out.append(f"  runs first: {', '.join(self.runs) or 'nothing'}")
+        if (sample := self.decl.options.get(SAMPLE_OPTION)) is not None:
+            source = self.decl.option_sources.get(SAMPLE_OPTION)
+            out.append(f"  sample: {sample} in its {source}: only these households are used")
         if self.draws:
             out.append(f"  drawn, not observed: what {', '.join(self.draws)} choose")
         width = max((len(m.model) for m in self.models), default=0)
@@ -240,7 +258,7 @@ class Survey:
                 for models, groups in self.plan.together()
             ]
             if self.plan.missing:
-                out.append(f"  fits nothing of {', '.join(self.plan.missing)}: no parameters: for them")
+                out.append(f"  fits nothing of {', '.join(self.plan.missing)}: add parameters:, or use --bundle-only")
             out += [f"  note: {n}" for n in self.plan.notes]
         out += [f"  note: {n}" for n in self.notes]
         return out
@@ -260,6 +278,7 @@ def survey(root: str | Path, name: str) -> Survey:
                 f"project's; give its project.yaml extends: with the way to {base}"
             )
         )
+    decl = _as_survey(decl, _own(decl, here))
     packages: dict[str, tuple[str, ...]] = {}
     where: dict[str, tuple[str, str]] = {}  # model as written -> (package, step)
     names = {p: step_names(p, package_roots(decl.folders, p)) for p in decl.packages}
@@ -280,8 +299,6 @@ def survey(root: str | Path, name: str) -> Survey:
                     )
                 )
             )
-        elif label in packages.get(owners[0], ()):
-            wrong.append(Problem(f"{est.at('models', w.model)}: {label} is there twice"))
         else:
             packages[owners[0]] = (*packages.get(owners[0], ()), label)
             where[w.model] = owners[0], label
@@ -292,11 +309,85 @@ def survey(root: str | Path, name: str) -> Survey:
         if not _is_model(decl, package, label)
     ]
     graph = describe(decl.root, decl=decl)
-    found = Survey(est, here, decl, graph, problems=wrong or list(graph.problems))
+    decl = replace(decl, inputs=_inputs_used(decl, _own(decl, here), graph))
+    found = Survey(est, here, decl, graph, problems=wrong)
+    if not wrong:
+        found.problems = [*_lacking(found), *graph.problems]
     found.missing = missing_files(decl.inputs, decl.skims, decl.root, decl.options)
     if not found.problems:
         _check(found, where)
     return found
+
+
+def _own(decl: ProjectDecl, project: ProjectDecl) -> list[Layer]:
+    ours = project.root.resolve()
+    return list(takewhile(lambda layer: layer.folder.resolve() != ours, decl.chain))
+
+
+def _as_survey(decl: ProjectDecl, own: list[Layer]) -> ProjectDecl:
+    """The survey project without what only our runs need of the project it extends: `sample:`, and the stages and loops
+    of `run:`, of which it keeps the packages. Of those it runs the ones whose package.yaml is the survey's own."""
+    labels = {layer.label for layer in own}
+    if own and decl.option_sources.get(SAMPLE_OPTION) not in {None, local.FILE, *labels}:
+        decl = replace(decl, options={k: v for k, v in decl.options.items() if k != SAMPLE_OPTION})
+    if own and decl.origins.get("run") not in labels:
+        decl = replace(decl, run=[Ref(p) for p in decl.packages if _package_file(own, p).is_file()])
+    return decl
+
+
+def _package_file(own: list[Layer], package: str) -> Path:
+    """The survey's own package.yaml of a package; where it would be, when there is none."""
+    files = [layer.folder / "packages" / package / "package.yaml" for layer in own]
+    return next((f for f in files if f.is_file()), files[0])
+
+
+def _inputs_used(decl: ProjectDecl, own: list[Layer], graph: SystemGraph) -> dict[str, InputDecl]:
+    """inputs: without the entries that only our runs need (a road network): inherited, with no file of the survey, of
+    tables that nothing in the estimation reads and no other table links to."""
+    labels = {layer.label for layer in own}
+    gone = {t for t, d in decl.inputs.items() if missing_files({t: d}, None, decl.root, decl.options)}
+    spare = {t for t in gone if own and decl.origins.get(f"inputs.{t}") not in labels}
+    spare -= {table for t in graph.touched for table, _ in t.reads | t.writes} | {n.entity for n in graph.needs}
+    links = [(e.src, e.dst) for e in graph.edges if e.kind == "link"]
+    while linked := {t for t in spare for a, b in links if b == table_id(t) and a not in map(table_id, spare)}:
+        spare -= linked
+    return {t: d for t, d in decl.inputs.items() if t not in spare}
+
+
+def _lacking(found: Survey) -> list[Problem]:
+    """The columns that the models read and the survey's files lack, with the steps of our project that make them."""
+    lacking = found.graph.lacking
+    if not lacking:
+        return []
+    ours = describe(found.project.root, decl=found.project)
+    makers = {pair: t for t in reversed(ours.touched) for pair in t.writes}
+    listed = {(p, label) for p, labels in (found.decl.estimated or {}).items() for label in labels}
+    out: list[Problem] = []
+    steps: dict[str, dict[str, list[str]]] = {}  # package -> its steps, each with the columns that are missing
+    for need, text in lacking:
+        maker = makers.get((need.entity, need.column))
+        label = ours.nodes[maker.step].label if maker is not None and maker.step in ours.nodes else None
+        if maker is None or label is None or not found.own or (maker.package, label) in listed:
+            must = f"; {label} makes it in a run, and the survey must hold it" if label else ""
+            out += [Problem(text + must).located()] if text else []
+        elif need.name not in steps.setdefault(maker.package, {}).setdefault(label, []):
+            steps[maker.package][label].append(need.name)
+    for package, makes in steps.items():
+        file = _package_file(found.own, package)
+        what = "; ".join(f"{label} makes {_some(columns)}" for label, columns in makes.items())
+        out.append(
+            Problem(
+                f"{shown(file)}: the models read what the survey lacks: {what}; "
+                + ("list" if file.is_file() else "write this file, with")
+                + f" {'that step' if len(makes) == 1 else 'those steps'} under steps:, or have the survey's inputs hold "
+                f"the columns, declared in the entities.yaml beside it"
+            )
+        )
+    return out
+
+
+def _some(names: list[str], most: int = 5) -> str:
+    return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
 
 
 def _is_model(decl: ProjectDecl, package: str, label: str) -> bool:
@@ -321,7 +412,8 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
         package, label = where[w.model]
         try:
             m = _listed(project, w, package, label)
-            spec = project.model(f"{package}.{label}", sample=w.sample, shadow=None).spec
+            call = project.model(f"{package}.{label}", sample=w.sample, shadow=None)
+            spec = call.spec
             if spec.sequence is not None:
                 raise SpecError(
                     f"{label} chooses in rounds, each seeing what the rounds before chose, and the bundle of such a "
@@ -338,10 +430,15 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
                         f"coefficient {name} another name in the spec and its coefficients file"
                     )
                 )
-            if spec.shadow_pricing is not None:
+            if spec.shadow_pricing is not None or getattr(call.entity, "shadow_pricing", None) is not None:
                 found.notes.append(
-                    f"{label}: its shadow prices are left out, so the fit takes each zone to have room for all who "
-                    f"want it"
+                    f"{label}: its shadow prices are left out, so the fit takes each alternative to have room for all "
+                    f"who want it"
+                )
+            if spec.alternatives_table is not None:
+                found.notes.append(
+                    f"{label}: its alternatives are the rows of its grid, so {m.choosers}.{m.observed} is a row's "
+                    f"number, 0 to {spec.alternatives_table.height - 1}, and not its {spec.alternatives_table.columns[1]}"
                 )
             own = getattr(project._compiled(m.step)[0], "sample", None)
             if own is not None and not own.correction:
@@ -366,18 +463,17 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
     files = {table: _columns(decl, table) for table in decl.inputs}
     for m in found.models:
         found.problems += _columns_there(found, m, made, project)
+    notes, wrong = _own_values(found, project)
+    found.notes += notes
+    found.problems += wrong
     if found.problems:
         return
+    spoil: dict[str, list[tuple[str, str]]] = {}  # package -> its steps that write what the survey holds, and what
     for t in running:
-        for table, column in sorted(t.writes):
-            if why := _overwrites(table, column, files):
-                found.problems.append(
-                    Problem(
-                        f"{decl.root / 'project.yaml'}: the survey project runs {steps[t.step].label}, which {why}; "
-                        f"take it out of the survey project's package.yaml"
-                    )
-                )
-                break
+        why = next((why for w in sorted(t.writes) if (why := _overwrites(*w, files))), None)
+        if why is not None:
+            spoil.setdefault(t.package, []).append((steps[t.step].label, why))
+    found.problems += [_spoils(found, package, those) for package, those in spoil.items()]
     # what a listed model writes in a run and another one reads: undeclared, no survey file can fill it
     writes = {w: m.model for m in found.models for w in graph.nodes[m.node].writes}
     for m in found.models:
@@ -399,6 +495,78 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
             found.problems.append(Problem(str(exc)))
         else:
             found.notes += estimate.read_early(found.plan, found, project, [steps[t.step] for t in running])
+
+
+def _own_values(found: Survey, project: Project) -> tuple[list[str], list[Problem]]:
+    """(notes, problems) of the model values that the survey project has of its own: the fit is made with them, and
+    what it gives goes to our project, which does not have them."""
+    notes: list[str] = []
+    wrong: list[Problem] = []
+    folders = [layer.folder.resolve() for layer in found.own]
+    reads: dict[str, list[str]] = {}  # a constant that differs -> the models that read it
+    files: dict[tuple[str, Path | None], str] = {}  # (package, coefficients file) -> the first model that reads it
+    for m in found.models:
+        package = project.declarations.packages[m.package]
+        csv = estimate._file_of(package, m.step)
+        if csv is not None:
+            files.setdefault((m.package, csv), m.model)
+        mine = [p for f in (package.relative(m.step.target), csv) if f is not None and (p := package.find(f))]
+        mine = [p for p in mine if any(p.resolve().is_relative_to(f) for f in folders)]
+        if mine:
+            notes.append(
+                f"{m.model} is fitted with the survey project's own {' and '.join(p.name for p in mine)}, not your "
+                f"project's"
+            )
+        for name in _constants(project._compiled(m.step)[1]):
+            if found.decl.constants.values.get(name) != found.project.constants.values.get(name):
+                reads.setdefault(name, []).append(m.model)
+    for name, models in reads.items():
+        theirs, ours = (d.constants.values.get(name) for d in (found.decl, found.project))
+        said = f" ({theirs}, not {ours})" if not isinstance(theirs, dict) and not isinstance(ours, dict) else ""
+        notes.append(
+            f"the survey project has its own c.{name}{said}, which {', '.join(models)} read: the values fitted go with it, "
+            f"and not with your project's"
+        )
+    for model, rows in found.decl.changed_rows.items():
+        at = next((at for _, at in rows if Path(at.rpartition(":")[0]).parent.resolve() in folders), None)
+        if at is None:
+            continue
+        packages = {p: found.project.load_package(p) for p in found.project.packages}
+        of = [
+            files.get((p, estimate._file_of(pkg, s)))
+            for p, pkg in packages.items()
+            for s in pkg.models
+            if s.label == model
+        ]
+        if fitted := next((m for m in of if m), None):
+            wrong.append(
+                Problem(
+                    f"{at}: coefficients.{model}: the fit of {fitted} would start from the survey project's own values, "
+                    f"which --accept cannot give your project; move them to your project.yaml, or take them out"
+                )
+            )
+    return notes, wrong
+
+
+def _constants(compiled: Any) -> list[str]:
+    """The constants a model reads, itself and in its logsums."""
+    mine = [name.removeprefix(CONSTANT_PREFIX) for name in compiled.constants["name"].unique(maintain_order=True)]
+    return list(dict.fromkeys([*mine, *(n for sub in compiled.submodels.values() for n in _constants(sub))]))
+
+
+def _spoils(found: Survey, package: str, steps: list[tuple[str, str]]) -> Problem:
+    """The problem of a package's steps that write what the survey holds."""
+    file = _package_file(found.own, package) if found.own else found.decl.root / "packages" / package / "package.yaml"
+    if not file.is_file():
+        return Problem(
+            f"{shown(file)}: the survey project has no such file and names {package} under run:, so it runs every step of "
+            f"the project it extends. That would overwrite what the survey holds, by {_some([s for s, _ in steps])}. Write "
+            f"the file, with only the steps that make what the survey lacks"
+        )
+    said = ", and ".join(f"{label}, which {why}" for label, why in steps)
+    return Problem(
+        f"{shown(file)}: the survey project runs {said}; take {'it' if len(steps) == 1 else 'them'} out of this file"
+    )
 
 
 def _listed(project: Project, w: Wanted, package: str, label: str) -> Listed:
@@ -427,10 +595,7 @@ def _listed(project: Project, w: Wanted, package: str, label: str) -> Listed:
         columns[key] = column
     observed = columns["observed"]
     assert observed is not None
-    return Listed(
-        label, package, step, pkg.steps.index(step), choosers, observed, flag if observed == writes else None,
-        columns["weight"], w.sample,
-    )  # fmt: skip
+    return Listed(label, package, step, pkg.steps.index(step), choosers, observed, flag, columns["weight"], w.sample)
 
 
 def _declared(project: Project, table: str, column: str) -> bool:

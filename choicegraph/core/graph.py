@@ -94,6 +94,9 @@ class SystemGraph:
     depends: list[Dependency] = field(default_factory=list)  # step to step, worked out in depends.py
     touched: list[Touched] = field(default_factory=list)  # what each step reads and writes, in run order
     needs: list[Need] = field(default_factory=list)  # what the inputs must fill, in the order steps first read it
+    # of an estimation's survey: the columns read that the file of their table lacks, each with its problem, which
+    # core.estimation reports with the step that makes the column; "" for one no entity declares, reported here already
+    lacking: list[tuple[Need, str]] = field(default_factory=list)
     problems: list[Problem] = field(default_factory=list)  # each is its text, and says its step, file and line
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
     details: list[str] = field(default_factory=list)  # how the engine will compute it: `lint --verbose` prints these
@@ -329,15 +332,21 @@ def _describe(
             readers = [
                 e for e in g.edges if e.kind == "reads" and e.src == f"m:{r}" and e.dst.startswith(f"s:{pkg.name}:")
             ]
-            if not readers:
+            if not readers and estimated is None:
                 g.report(f"package {pkg.name} lists {r} under reads but no model in it reads it")
     for pkg in decl.packages.values() if estimated is None else ():  # an estimation makes no summaries
         _check_summaries(g, decl, pkg, made)
     if set(names) == set(pdecl.packages):  # some of the packages may not have every table
         _check_settings(checks)
     for m in decl.measures.values():
+        if estimated is not None and not any(e.kind == "reads" and e.src == f"m:{m.qualified}" for e in g.edges):
+            continue  # a survey runs few steps, and no model it is asked about reads this one
         if not any(e.kind == "publishes" and e.dst == f"m:{m.qualified}" for e in g.edges):
-            g.report(f"measure {m.qualified}: no step of {m.package} publishes it")
+            remedy = f"; list the one that does in the survey project's packages/{m.package}/package.yaml"
+            g.report(
+                f"measure {m.qualified}: no step of {m.package} publishes it"
+                + (remedy if estimated is not None else "")
+            )
     g.report(*_skim_problems(g, {**pdecl.options, **(options or {})}, pdecl, touched.values()))
     if set(names) == set(pdecl.packages):  # some of the packages may not have every table
         g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, {**pdecl.options, **(options or {})}))
@@ -367,7 +376,11 @@ def _describe(
         g.nodes[t.step].writes = sorted(label(*w) for w in t.writes if w[0] != "log")
     if estimated is not None:  # read after every step that runs, on the survey's own choices
         read = {
-            step_id(p, i) for p in estimated for i, s in enumerate(decl.packages[p].steps) if s.label in estimated[p]
+            step_id(p, i)
+            for p in estimated
+            if p not in failed
+            for i, s in enumerate(decl.packages[p].steps)
+            if s.label in estimated[p]
         }
         ran = [t for t in ran if t.step not in read] + [
             replace(t, writes=set(), in_plan=False) for t in ran if t.step in read
@@ -377,6 +390,13 @@ def _describe(
         g.notes = [f"nothing else was checked, since {these('package', failed)} did not load"]
         g.touched, g.depends = ran, dependencies(decl, ran)
         return g
+    if estimated is not None:
+        g.lacking = [
+            (Need(table, column, first=t.step), "")
+            for t in ran
+            for table, column in sorted(t.reads)
+            if table in decl.entities and column != ALL and column not in known(decl, made, table)
+        ]
     g.touched = ran
     g.depends = dependencies(decl, ran)
     for lp in plan.loops:  # what a loop needs to be worth repeating
@@ -399,9 +419,12 @@ def _describe(
         entries = dict(pdecl.inputs)
         if entries:  # the files the specs name (files:) fill their tables too
             entries.update(_spec_files(g, decl, names))
-        missing = need_problems(
-            g.needs, g.nodes, entries, decl, pdecl.root, {**pdecl.options, **(options or {})}, bool(pdecl.data)
-        )
+        at = (g.nodes, entries, decl, pdecl.root, {**pdecl.options, **(options or {})}, bool(pdecl.data))
+        needs = g.needs
+        if estimated is not None and not g.not_loaded:
+            g.lacking += [(n, p) for n in needs if n.entity in entries for p in need_problems([n], *at)]
+            needs = [n for n in needs if n.entity not in entries]
+        missing = need_problems(needs, *at)
         if g.not_loaded and missing:  # a column such a step writes would look like one the inputs lack
             g.notes.append(
                 f"inputs: their columns were not checked, since the spec of {these('step', g.not_loaded)} did not load"

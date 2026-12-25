@@ -207,7 +207,10 @@ class ProjectDecl:
         project.yaml's steps: says."""
         changes = self.step_changes.get(name)
         estimated = None if self.estimated is None else self.estimated.get(name, ())
-        pkg = load_package(package_roots(self.folders, name), changes, self._added(name, changes or {}), estimated)
+        runs = estimated is None or self.run is None or name in packages_of({self.flow: self.run})
+        pkg = load_package(
+            package_roots(self.folders, name), changes, self._added(name, changes or {}), estimated, runs
+        )
         pkg.changed = self.changed_files(pkg)
         return pkg
 

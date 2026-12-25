@@ -13,7 +13,7 @@ from choicegraph.core import bundle, estimation
 from choicegraph.core.bundle import Bundle, positions
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.spec import SpecError
-from citydata import copy_city
+from citydata import copy_city, copy_loop
 from mtcdata import copy_slice, copy_starter
 
 HOUSEHOLDS = 300
@@ -323,6 +323,194 @@ def test_a_step_that_makes_the_surveys_rows_is_refused(lint):
 
     said, code = lint(BODY + "  tour_mode: {observed: tours.purpose}\n", change=steps)
     assert code == 1 and "runs make_tours, which makes rows of tours" in said, said
+
+
+def test_steps_that_overwrite_the_survey_are_one_problem_for_each_package(lint):
+    def steps(survey: Path) -> None:
+        (survey / "packages/travel/package.yaml").write_text(
+            "package: travel\ndescription: x\nsteps:\n  - python: steps.make_tours\n    reads: [persons]\n"
+            "    writes: [tours]\n  - python: steps.purposes\n    reads: [zones]\n    writes: [tours.purpose]\n"
+        )
+        code = (survey.parent / "city/packages/travel/steps.py").read_text()
+        (survey / "packages/travel/steps.py").write_text(f"{code}\n\ndef purposes(step):\n    step.table('zones')\n")
+
+    said, code = lint(BODY + "  tour_mode: {observed: tours.purpose}\n", change=steps)
+    assert code == 1 and "modes: 1 problem\n" in said, said
+    assert "make_tours, which makes rows of tours" in said and "and purposes, which writes tours.purpose" in said
+    assert "take them out of this file" in said and "survey/packages/travel/package.yaml: " in said
+
+
+def test_a_survey_that_runs_a_package_it_has_no_package_yaml_of(lint):
+    def own_run(survey: Path) -> None:
+        (survey / "packages/travel/package.yaml").unlink()
+        (survey / "project.yaml").write_text((survey / "project.yaml").read_text() + "run: [travel]\n")
+
+    said, code = lint(BODY + "  tour_mode: {observed: tours.purpose}\n", change=own_run)
+    assert code == 1 and "modes: 1 problem\n" in said, said
+    assert "has no such file and names travel under run:" in said and "by make_tours. Write the file" in said
+
+
+def test_a_survey_needs_no_package_yaml_whatever_our_run_says(ran, tours, tmp_path, capsys):
+    """The stages and loops of our run: are not the survey's."""
+    city = copy_loop(tmp_path / "city")
+    project = city / "project.yaml"
+    project.write_text(project.read_text().replace("households: 3000", f"households: {HOUSEHOLDS}"))
+    survey = make_survey(tmp_path / "survey", ran[1], tours, ", tour_mode")
+    (survey / "packages/travel/package.yaml").unlink()
+    ask(city, BODY + "  tour_mode:\n")
+    assert main(["lint", str(city), "--estimation", "modes"]) == 0, capsys.readouterr().out
+    assert "runs first: nothing" in capsys.readouterr().out
+    assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0
+    assert f"tour_mode: {tours.height} of {tours.height} choosers written" in capsys.readouterr().out
+
+
+def test_what_the_survey_lacks_is_told_with_the_step_that_makes_it(ran, tours, tmp_path, capsys):
+    city = make_city(tmp_path / "city")
+    package = city / "packages/travel/package.yaml"
+    more = "  - python: steps.accessibility\n"
+    assert package.read_text().count(more) == 1
+    rich = "  - python: steps.incomes\n    reads: [persons]\n    writes: [households.income, households.wealth]\n"
+    package.write_text(package.read_text().replace(more, rich + more))
+    with (city / "packages/travel/steps.py").open("a") as f:
+        f.write("\n\ndef incomes(step):\n    step.table('persons')\n")
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    spec.write_text(spec.read_text().replace("(hh.cars == 1)", "(hh.cars == 1) * (hh.wealth > 0)"))
+    survey = make_survey(tmp_path / "survey", ran[1], tours, ", tour_mode")
+    (survey / "packages/travel/package.yaml").unlink()
+    inputs = "data: null\ninputs:\n"
+    for table, links in {"zones": "", "households": "home_zone: home_zone", "persons": "household: household"}.items():
+        df = ran[1].view(table, derived=set())
+        df.drop("income", strict=False).write_parquet(survey / f"inputs/{table}.parquet")
+        inputs += f"  {table}: {{file: {table}.parquet, links: {{{links}}}}}\n"
+    project = survey / "project.yaml"
+    project.write_text(project.read_text().replace("inputs:\n", inputs))
+    ask(city, BODY + "  tour_mode:\n")
+    assert main(["lint", str(city), "--estimation", "modes"]) == 1
+    said = capsys.readouterr().out
+    assert "survey/packages/travel/package.yaml: the models read what the survey lacks: incomes makes " in said, said
+    assert "households.income" in said and "households.wealth" in said and "write this file, with that step" in said
+    assert "households.parquet has no 'income'" not in said  # said once
+
+
+def test_an_input_that_only_our_runs_need_may_be_missing(lint):
+    def roads(survey: Path) -> None:
+        project = survey.parent / "city/project.yaml"
+        project.write_text(project.read_text() + "inputs:\n  roads: {file: roads.parquet}\n")
+        entities = survey.parent / "city/packages/travel/entities.yaml"
+        entities.write_text(entities.read_text() + "  roads: {key: road_id, attrs: [minutes]}\n")
+
+    said, code = lint(BODY + "  tour_mode: {observed: tours.purpose}\n", change=roads)
+    assert code == 0 and "roads" not in said, said
+
+
+def test_the_sample_of_our_runs_is_not_the_surveys(lint, tmp_path):
+    def sample(survey: Path) -> None:
+        project = survey.parent / "city/project.yaml"
+        project.write_text(project.read_text() + "sample: 50\n")
+
+    body = BODY + "  tour_mode: {observed: tours.purpose}\n"
+    said, code = lint(body, change=sample)
+    assert code == 0 and "sample:" not in said, said
+    assert "sample" not in estimation.survey(tmp_path / "city", "modes").decl.options
+    project = tmp_path / "survey/project.yaml"
+    project.write_text(project.read_text() + "sample: 20\n")
+    said, code = lint(body)
+    assert code == 0 and "sample: 20 in its project.yaml" in said
+
+
+def test_a_package_that_does_not_load_is_a_problem(lint):
+    def clash(survey: Path) -> None:
+        file = survey / "packages/travel/entities.yaml"
+        assert "key: tour_id" in file.read_text()
+        file.write_text(file.read_text().replace("key: tour_id", "key: id_of_tour"))
+
+    said, code = lint(BODY + "  tour_mode: {observed: tours.purpose}\n", change=clash)
+    assert code == 1 and "id_of_tour" in said, said
+
+
+def test_values_of_the_surveys_own_are_told(lint, tmp_path):
+    def own(survey: Path) -> None:
+        city = survey.parent / "city"
+        spec = city / "packages/travel/models/tour_mode.yaml"
+        spec.write_text(spec.read_text().replace("p.b_pass * transit_pass", "p.b_pass * transit_pass * c.k"))
+        (city / "constants.yaml").write_text("k: 2\nunread: 1\n")
+        (survey / "constants.yaml").write_text("k: 1\nunread: 3\n")
+        (survey / "packages/travel/models").mkdir()
+        csv = "packages/travel/models/tour_mode.csv"
+        (survey / csv).write_bytes((city / csv).read_bytes())
+
+    body = BODY + "  tour_mode: {observed: tours.purpose}\n"
+    said, code = lint(body, change=own)
+    assert code == 0 and "has its own c.k (1, not 2), which tour_mode read" in said and "c.unread" not in said, said
+    assert "tour_mode is fitted with the survey project's own tour_mode.csv, not your project's" in said
+    (tmp_path / "survey/rows.csv").write_text("name,index,value\nb_cost,,-0.9\n")
+    project = tmp_path / "survey/project.yaml"
+    project.write_text(project.read_text() + "coefficients: {tour_mode: rows.csv}\n")
+    said, code = lint(body)
+    assert (
+        code == 1 and "coefficients.tour_mode: the fit of tour_mode would start from the survey project's own" in said
+    )
+    project.write_text(project.read_text().replace("coefficients:", "seed: 1\n#"))
+    ours = tmp_path / "city/project.yaml"  # those of our own project are what the fit starts from
+    (tmp_path / "city/rows.csv").write_text("name,index,value\nb_cost,,-0.9\n")
+    ours.write_text(ours.read_text() + "coefficients: {tour_mode: rows.csv}\n")
+    assert lint(body)[1] == 0
+
+
+def test_a_yes_or_no_in_another_column(lint, tmp_path, capsys):
+    def free(survey: Path) -> None:
+        travel = survey.parent / "city/packages/travel"
+        (travel / "models/tour_mode.yaml").write_text(
+            "model: tour_mode\nunit: tours\ncoefficients: tour_mode.csv\nalternatives: [pays, free]\n"
+            "utilities:\n  - p.asc[alt]\n"
+        )
+        (travel / "models/tour_mode.csv").write_text("name,index,value,pays,free\nasc,,,,0.5\n")
+        package = travel / "package.yaml"
+        package.write_text(package.read_text().replace("as: tour_mode", "as: {is_free: free}"))
+        tours = pl.read_parquet(survey / "inputs/tours.parquet")
+        tours.with_columns(said=pl.col("tour_mode") == "bus").write_parquet(survey / "inputs/tours.parquet")
+
+    said, code = lint(BODY + "  tour_mode: {observed: tours.said}\n", ", said", change=free)
+    assert code == 0 and "observed: tours.said (true: free)" in said, said
+    assert main(["estimate", "modes", str(tmp_path / "city"), "--bundle-only"]) == 0
+    b = Bundle(tmp_path / "city/runs/modes/estimation/tour_mode")
+    raw = pl.read_parquet(tmp_path / "survey/inputs/tours.parquet")
+    both = b.utilities().filter("chosen").join(raw, on="tour_id")
+    assert both.height == raw.height and (both["said"] == (both["alternative"] == "free")).all()
+
+
+def test_the_rows_of_a_grid_are_numbers(lint, tours):
+    def grid(survey: Path) -> None:
+        travel = survey.parent / "city/packages/travel"
+        (travel / "models/tour_mode.yaml").write_text(
+            "model: tour_mode\nunit: tours\ncoefficients: tour_mode.csv\n"
+            "alternatives: [hours]\nalternatives_from: {grid: {start: 5..8, end: start..8}, columns: {long: end - start}}\n"
+            "utilities:\n  - p.b_long * alt.long\n"
+        )
+        (travel / "models/tour_mode.csv").write_text("name,index,value\nb_long,,-0.1\n")
+
+    said, code = lint(
+        BODY + "  tour_mode: {observed: tours.hours}\n", ", hours", tours.with_columns(hours=3), change=grid
+    )
+    assert "rows of its grid, so tours.hours is a row's number, 0 to 9, and not its start" in said, said
+
+
+def test_shadow_prices_left_out_of_a_choice_among_entities(tmp_path, capsys):
+    city, survey = copy_city(tmp_path / "city", "travel", "housing"), tmp_path / "survey/packages/housing"
+    survey.mkdir(parents=True)
+    (tmp_path / "survey/project.yaml").write_text("name: survey\nextends: ../city\n")
+    ask(city, BODY + "  residential_location: {observed: households.went}\n")
+    assert main(["lint", str(city), "--estimation", "modes"]) == 1
+    said = capsys.readouterr().out
+    assert "household_move makes households.moving; vacant_dwellings makes zones.vacant_dwellings; write this" in said
+    assert "no step of travel publishes it; list the one that does in the survey project's packages/travel" in said
+    (survey / "entities.yaml").write_text(
+        "entities:\n  households: {key: hh_id, attrs: [moving, went]}\n  zones: {key: zone_id, attrs: [vacant_dwellings]}\n"
+    )
+    spec = city / "packages/housing/models/residential_location.yaml"
+    spec.write_text(spec.read_text().replace("  - p.access * travel.logsum(zone, purpose=work)\n", ""))
+    assert main(["lint", str(city), "--estimation", "modes"]) == 0, capsys.readouterr().out
+    assert "residential_location: its shadow prices are left out" in capsys.readouterr().out
 
 
 def test_the_survey_must_extend_the_project(lint):

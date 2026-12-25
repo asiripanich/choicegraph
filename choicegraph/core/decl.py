@@ -390,6 +390,7 @@ def load_package(
     changes: dict[str, dict | None] | None = None,
     added: dict[str, tuple[str, int | None]] | None = None,
     estimated: tuple[str, ...] | None = None,
+    runs: bool = True,
 ) -> PackageDecl:
     """A package from one folder, or from several where the first folder that
     has a file wins (a project's files over an installed extension). A spec error
@@ -397,7 +398,8 @@ def load_package(
     steps: (core.step_changes), which take steps out, move and add them and change their settings
     before they are read. added: {label: (file, line)} of the project.yaml that adds a step.
     estimated: the steps an estimation reads (core.estimation), added after the last step where package.yaml does
-    not list them, as the project it extends has them; changes of steps that are then not there are left out."""
+    not list them, as the project it extends has them; changes of steps that are then not there are left out.
+    runs: False for a package whose other steps the estimation does not run: it has those of `estimated` alone."""
     roots = [Path(r) for r in (roots if isinstance(roots, (list, tuple)) else [roots])]
 
     def find(rel):
@@ -410,7 +412,7 @@ def load_package(
     # (core/entity_files.py), so a project adds its region's columns without repeating the extension's file
     entity_files = [r / "entities.yaml" for r in roots if (r / "entities.yaml").exists()]
     with at_file(path, *entity_files):
-        return _load_package(roots, path, find, entity_files, dict(changes or {}), added or {}, estimated)
+        return _load_package(roots, path, find, entity_files, dict(changes or {}), added or {}, estimated, runs)
 
 
 def _load_package(
@@ -421,6 +423,7 @@ def _load_package(
     changes: dict[str, dict | None],
     added: dict[str, tuple[str, int | None]],
     estimated: tuple[str, ...] | None = None,
+    runs: bool = True,
 ) -> PackageDecl:
     from .steps import ModelStep, PythonStep, ShippedStep  # here to avoid an import cycle
 
@@ -613,6 +616,8 @@ def _load_package(
         items += [inherited(label) for label in more]
     # project.yaml's steps: takes steps out, moves and adds them, then changes their settings
     items, settings = step_changes.arrange(name, items, changes, adds) if changes else (items, {})
+    if not runs:
+        items = [item for item in items if item.label in (estimated or ())]
     steps: list[StepDecl] = []
     for item in items:
         st = parse(item.raw, item.where, item.folder)
