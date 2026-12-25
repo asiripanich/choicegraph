@@ -130,7 +130,7 @@ def test_accept_changes_only_the_rows_it_has_new_values_for(city, capsys):
     ask(city, HEAD + "parameters: [{rows: {tour_mode: [b_cost, 'asc[*/walk]', 'mu[pt]']}, group: each}]\n")
     assert main(["estimate", "modes", str(city)]) == 0
     assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
-    assert "mine.csv: 2 rows changed, 1 added" in capsys.readouterr().out
+    assert "mine.csv: 2 rows changed, 1 rows added" in capsys.readouterr().out
     assert (city / "project.yaml").read_text() == was and not (city / "coefficients").exists()
     cost, walk, scale = (f"{v:.10g}" for v in table(city).sort("coefficient")["value"].gather([1, 0, 2]))
     new = mine.replace("-0.2\n", f"{cost}\n").replace('"asc",* / walk ,0.90', f"asc,* / walk ,{walk}")
@@ -145,7 +145,7 @@ def test_accept_tells_of_a_model_whose_changed_rows_are_in_the_same_csv(city, ca
     ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
     assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
     assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
-    assert "1 rows changed, 0 added; they are rows of tour_mode_again too, which gets" in capsys.readouterr().out
+    assert "1 rows changed; they are rows of tour_mode_again too, which gets" in capsys.readouterr().out
 
 
 def test_an_accept_that_fails_leaves_no_folder(city, monkeypatch):
@@ -153,11 +153,12 @@ def test_an_accept_that_fails_leaves_no_folder(city, monkeypatch):
     assert main(["estimate", "modes", str(city)]) == 0
     was = (city / "project.yaml").read_text()
 
-    def not_there(*a) -> None:
-        assert (city / "coefficients/tour_mode.csv").exists()
-        raise SpecError("no")
+    def check(*asked) -> None:
+        if asked[3] == "after":
+            assert (city / "coefficients/tour_mode.csv").exists()
+            raise SpecError("no")
 
-    monkeypatch.setattr(estimate, "_check_there", not_there)
+    monkeypatch.setattr(estimate, "check", check)
     assert main(["estimate", "modes", str(city), "--accept"]) == 2
     assert (city / "project.yaml").read_text() == was and not (city / "coefficients").exists()
 
