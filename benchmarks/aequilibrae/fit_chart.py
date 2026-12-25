@@ -1,12 +1,15 @@
-"""Draw every target of a fitted project beside two of its runs, for docs/bay-area-fit.md.
+"""Draw every target of a fitted project beside two of its runs, for docs/bay-area-targets.md and docs/bay-area-fit.md.
 
-    python benchmarks/aequilibrae/fit_chart.py BEFORE AFTER OUT.svg
+    python benchmarks/aequilibrae/fit_chart.py BEFORE AFTER CHARTS
 
-BEFORE and AFTER are the folders of runs of a project with targets (examples/mtc_region/targets.py). Each target that is a share
-is a dot, across by the target and up by the run, in one square for each run.
+BEFORE and AFTER are the folders of runs of a project with targets (examples/mtc_region/targets.py). CHARTS gets two pictures:
+
+- targets.svg: a square for each target, by what it is about, coloured by the run that first met it.
+- fit-targets.svg: a dot for each target that is a share, across by the target and up by the run, in one plot for each run.
 """
 
 import argparse
+import math
 from pathlib import Path
 
 import polars as pl
@@ -14,12 +17,66 @@ from count_charts import CARS, GRID, HEAD, INK, SOFT, TRUCKS
 
 SHARES = ("commutes", "tour_modes", "kinds_of_transit", "trip_modes")
 SIDE, LEFT, TOP, NEXT = 290, 46, 74, 64
+KINDS = {
+    "commutes": "Where people work",
+    "distance_to_school": "How far they go to school",
+    "tour_modes": "How they travel",
+    "kinds_of_transit": "Which transit they take",
+    "trip_modes": "The trips on the way",
+}
+CELL, GAP, ROW = 14, 4, 25  # a square, the space after it, and the squares in a row
+
+
+def table(run: Path, name: str) -> pl.DataFrame:
+    return pl.read_csv(run / "outputs" / "activitysim" / "targets" / f"{name}.csv")
+
+
+def met(before: Path, after: Path) -> dict[str, list[int]]:
+    """For each kind of target, how many the first run meets, how many more the second one does, and how many neither or
+    only the first one."""
+    out = {}
+    for name in KINDS:
+        then, now = (table(run, name)["inside"] for run in (before, after))
+        out[name] = [int((then & now).sum()), int((~then & now).sum()), int((~now).sum())]
+    return out
+
+
+def squares(counts: dict[str, list[int]]) -> str:
+    """A square a target, a block of rows a kind."""
+    left, step, rows = 246, CELL + GAP, [math.ceil(sum(n) / ROW) for n in counts.values()]
+    height = 92 + sum(max(r * step, 34) + 14 for r in rows)
+    out = [
+        HEAD.format(
+            w=left + ROW * step + 24,
+            h=height,
+            title="One square a target",
+            label="The targets by what they are about, and which of them the models met before and after the fit",
+        )
+    ]
+    looks = [
+        ("met as shipped", f'fill="{TRUCKS}" stroke="{CARS}"'),
+        ("met after the fit", f'fill="{CARS}" stroke="{CARS}"'),
+        ("not met", f'fill="none" stroke="{SOFT}"'),
+    ]
+    if not any(n[2] for n in counts.values()):
+        looks = looks[:2]
+    for i, (what, look) in enumerate(looks):
+        out.append(f'<rect x="{left + i * 150}" y="45" width="{CELL}" height="{CELL}" rx="3" {look}/>')
+        out.append(f'<text x="{left + i * 150 + 21}" y="57">{what}</text>')
+    y = 80
+    for (name, n), high in zip(counts.items(), rows, strict=True):
+        out.append(f'<text x="16" y="{y + 12}" fill="{INK}" font-weight="600">{KINDS[name]}</text>')
+        out.append(f'<text x="16" y="{y + 30}">{sum(n)} targets, {n[0] or 'none'} met as shipped</text>')
+        for i, look in enumerate(look for (_, look), k in zip(looks, n, strict=False) for _ in range(k)):
+            x, down = left + i % ROW * step, y + i // ROW * step
+            out.append(f'<rect x="{x}" y="{down}" width="{CELL}" height="{CELL}" rx="3" {look}/>')
+        y += max(high * step, 34) + 14
+    return "\n".join([*out, "</svg>\n"])
 
 
 def points(run: Path) -> pl.DataFrame:
     """The targets that are shares, and what the run has for each: columns target, model and inside."""
-    tables = [pl.read_csv(run / "outputs" / "activitysim" / "targets" / f"{name}.csv") for name in SHARES]
-    return pl.concat([t.select("target", "model", "inside") for t in tables])
+    return pl.concat([table(run, name).select("target", "model", "inside") for name in SHARES])
 
 
 def drawn(runs: dict[str, pl.DataFrame]) -> str:
@@ -59,6 +116,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path)
-    parser.add_argument("out", type=Path)
+    parser.add_argument("charts", type=Path)
     args = parser.parse_args()
-    args.out.write_text(drawn({"As shipped": points(args.before), "Fitted": points(args.after)}))
+    args.charts.mkdir(parents=True, exist_ok=True)
+    (args.charts / "targets.svg").write_text(squares(met(args.before, args.after)))
+    dots = drawn({"As shipped": points(args.before), "Fitted": points(args.after)})
+    (args.charts / "fit-targets.svg").write_text(dots)

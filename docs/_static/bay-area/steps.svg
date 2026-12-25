@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 208" width="720" height="208" role="img" aria-label="Five steps: build the region, run it, compare it with counts and surveys, fit it to the surveys, and test it on the counts." font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" fill="#666666">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666666"/></marker></defs>
+  <rect width="720" height="208" rx="6" fill="#ffffff"/>
+  <g fill="#f3f3f3" stroke="#9a9a9a">
+    <rect x="12" y="16" width="126" height="86" rx="6"/>
+    <rect x="154.5" y="16" width="126" height="86" rx="6"/>
+    <rect x="297" y="16" width="126" height="86" rx="6"/>
+  </g>
+  <g fill="#efebfd" stroke="#6a4ce2">
+    <rect x="439.5" y="16" width="126" height="86" rx="6"/>
+    <rect x="582" y="16" width="126" height="86" rx="6"/>
+  </g>
+  <g stroke="#666666">
+    <path d="M138 59h15" marker-end="url(#a)"/>
+    <path d="M280.5 59h15" marker-end="url(#a)"/>
+    <path d="M423 59h15" marker-end="url(#a)"/>
+    <path d="M565.5 59h15" marker-end="url(#a)"/>
+  </g>
+  <g text-anchor="middle">
+    <g fill="#191919" font-weight="600" font-size="14">
+      <text x="75" y="42">1  Build</text><text x="217.5" y="42">2  Run</text><text x="360" y="42">3  Compare</text><text x="502.5" y="42">4  Fit</text><text x="645" y="42">5  Test</text>
+    </g>
+    <text x="75" y="66">people, roads</text><text x="75" y="84">and transit lines</text>
+    <text x="217.5" y="66">models, roads and</text><text x="217.5" y="84">transit in turn</text>
+    <text x="360" y="66">with counts and</text><text x="360" y="84">surveys of 2015</text>
+    <text x="502.5" y="66">142 numbers, to</text><text x="502.5" y="84">182 survey targets</text>
+    <text x="645" y="66">on traffic counts,</text><text x="645" y="84">not fitted to</text>
+    <g fill="#191919" font-weight="700" font-size="21">
+      <text x="75" y="146">2.9 million</text><text x="217.5" y="146">6 passes</text><text x="360" y="146">98%</text>
+      <g fill="#5b3fd0"><text x="502.5" y="146">59 → 182</text><text x="645" y="146">21% → 19%</text></g>
+    </g>
+    <text x="75" y="168">households</text>
+    <text x="217.5" y="168">until the trips settle</text>
+    <text x="360" y="168">of the vehicle miles</text><text x="360" y="184">that were counted</text>
+    <text x="502.5" y="168">targets met</text>
+    <text x="645" y="168">how far a road link</text><text x="645" y="184">is typically off</text>
+  </g>
+</svg>

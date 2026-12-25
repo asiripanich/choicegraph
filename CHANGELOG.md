@@ -74,6 +74,7 @@ The first run after the update compiles the kernels once more.
 - `examples/mtc_region/build.py --fitted` makes the region's project with models fitted to the targets of its surveys, and
   [a page](docs/bay-area-fit.md) shows the roads, the transit riders and the commuters before and after. The two calibrations are in the
   example, and `examples/mtc_region/targets.py` fetches the targets of the Metropolitan Transportation Commission for them.
+- The docs have [a section on the Bay Area](docs/bay-area.md), from the raw data to the fitted models, with a video.
 - `choicegraph study` says again that a project without `skims:` has none to vary; it complained about the skim's name instead.
 
 ### Added

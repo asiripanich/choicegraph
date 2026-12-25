@@ -20,6 +20,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | watch how it works | [Videos](videos.md), two to three minutes each |
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
 | see a demand and supply loop on the whole Bay Area | [Run the MTC loop example](mtc-loop.md) |
+| see how close a real region comes to its counts and surveys | [The Bay Area, step by step](bay-area.md) |
 | change a model | [Writing a model](models/index.md) |
 | read and edit a project in the browser (experimental) | [The browser app](ui.md) |
 | fit coefficients to observed targets | [Calibration](calibration.md) |
@@ -152,9 +153,17 @@ status
 :caption: Examples
 
 mtc-loop
-bay-area-counts
-bay-area-fit
 examples
+```
+
+```{toctree}
+:hidden:
+:caption: The Bay Area
+
+bay-area
+bay-area-counts
+bay-area-targets
+bay-area-fit
 ```
 
 ```{toctree}

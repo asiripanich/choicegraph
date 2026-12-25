@@ -2,7 +2,8 @@
 
 **Can the models be brought in line with the region they run on?** The example's constants come with ActivitySim. In the Bay Area
 they make twice as many transit trips as the surveys found, and six times as many by taxi and ride hail. `choicegraph calibrate` moved
-142 numbers until the models met the 182 targets that the Metropolitan Transportation Commission (MTC) fitted its own model to for 2015.
+142 numbers until the models met [the 182 targets](bay-area-targets.md) that the Metropolitan Transportation Commission (MTC) fitted its
+own model to for 2015.
 
 **The fitted models meet all 182 targets, and as shipped they met 59.** The traffic counts, which nothing was fitted to, are closer too:
 a road link is typically off by 19% of its count, from 21%.
@@ -79,18 +80,14 @@ They came much closer, but two things are not right yet:
 
 - **The times.** The models choose by road and transit times, so the fit has to read the ones that the loop settles on. With the times
   that came with the data, a third fewer tours walk to BART than in the loop, and a fit to them would have been undone by it.
-- **The jobs.** Each part of the region has a fixed number of jobs, whatever the commute constants say. So the census gives the pattern of
-  the commutes, and the run the workers and the jobs. With the raw census shares, some targets could not be met together.
 - **Three constants of ride hail.** Most of its extra trips were made by people who had driven somewhere and then took a taxi on the way.
   ActivitySim's example has two constants at 0 there that MTC later set to -7. A third one, for families, is at -7, but one line
   of the example applies it to the wrong trips. The fit starts from all three put right.
 - **Pupils with a parent.** A parent takes 70% of the pupils to school in the model, and an escorted child gets the parent's way to travel, BART
   or a taxi too. No constant of the pupils can change that, so the fit pushed them to their limits. Such a pupil now counts as in the car,
   as the survey has it, unless the two walk or cycle.
-- **What the survey can know.** It tells that people travel together by the car they share, so no family in it ever walks together.
-  The fit leaves out such a target, or walking would vanish.
-- **Groups that are large enough.** Thirteen students without a car answered the survey. A constant fitted to thirteen answers runs away,
-  so small groups are fitted together, and the tolerance of every target follows from the number of answers behind it.
+
+How the targets themselves were made is on [their page](bay-area-targets.md#when-is-a-target-met).
 
 ## Do it yourself
 
