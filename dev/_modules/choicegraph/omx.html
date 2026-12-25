@@ -13,7 +13,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=6d9c7c0a" />
+    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=c548f3f4" />
     
     
 
@@ -226,6 +226,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../../models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../../estimation.html">Estimation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
@@ -442,6 +443,8 @@
         <span class="k">raise</span> <span class="n">DataError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"codes is 'exact' or 'off', not </span><span class="si">{</span><span class="n">codes</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">omx_paths</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">)):</span>
         <span class="n">omx_paths</span> <span class="o">=</span> <span class="p">[</span><span class="n">omx_paths</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">gone</span> <span class="o">:=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">omx_paths</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">Path</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()]:</span>
+        <span class="k">raise</span> <span class="n">DataError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">gone</span><span class="p">)</span><span class="si">}</span><span class="s2">: the skim file is not there"</span><span class="p">)</span>
     <span class="n">include</span> <span class="o">=</span> <span class="p">[</span><span class="n">include</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">include</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">include</span>
     <span class="n">exclude</span> <span class="o">=</span> <span class="p">[</span><span class="n">exclude</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exclude</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">exclude</span>
     <span class="n">plan</span> <span class="o">=</span> <span class="n">_read_omx</span><span class="p">([</span><span class="n">Path</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">omx_paths</span><span class="p">],</span> <span class="n">mapping</span><span class="p">,</span> <span class="n">rename</span> <span class="ow">or</span> <span class="p">{},</span> <span class="n">include</span><span class="p">,</span> <span class="n">exclude</span><span class="p">,</span> <span class="n">zones</span><span class="p">)</span>

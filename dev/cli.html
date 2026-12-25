@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=6d9c7c0a" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=c548f3f4" />
     
     
 
@@ -227,6 +227,7 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
@@ -388,35 +389,39 @@ data), <code class="docutils literal notranslate"><span class="pre">run</span></
 <td><p>saved runs</p></td>
 <td><p>puts the results of scenarios beside their base run's</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#trace"><code class="docutils literal notranslate"><span class="pre">trace</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#estimate"><code class="docutils literal notranslate"><span class="pre">estimate</span></code></a></p></td>
+<td><p>a survey project</p></td>
+<td><p>experimental: fits the models' coefficients to what its people chose</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#trace"><code class="docutils literal notranslate"><span class="pre">trace</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>says where a column comes from and which steps use it</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>builds the kernels the project's models need, so that runs start warm</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
 <td><p>a saved run</p></td>
 <td><p>says why choosers chose what they chose</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></a></p></td>
 <td><p>one spec and its CSV</p></td>
 <td><p>prints coefficients by key and alternative</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#spec-show"><code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#spec-show"><code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code></a></p></td>
 <td><p>one spec</p></td>
 <td><p>prints the joined terms and attributes</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#tables"><code class="docutils literal notranslate"><span class="pre">tables</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#tables"><code class="docutils literal notranslate"><span class="pre">tables</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>describes every table: its columns, units, ranges, codes and links</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#schema"><code class="docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#schema"><code class="docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
 <td><p>nothing</p></td>
 <td><p>writes JSON Schemas so editors check and complete the YAML</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#skills"><code class="docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#skills"><code class="docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
 <td><p>nothing</p></td>
 <td><p>puts the agent skills choicegraph ships into a folder an AI agent reads</p></td>
 </tr>
@@ -515,7 +520,7 @@ from one (<code class="docutils literal notranslate"><span class="pre">docs/capt
 such as a misspelt <code class="docutils literal notranslate"><span class="pre">nestz:</span></code>, is a problem, and so is a key written twice), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by <code class="docutils literal notranslate"><span class="pre">link:</span></code>, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
-finds any. <code class="docutils literal notranslate"><span class="pre">--packages</span> <span class="pre">activitysim</span></code> checks a subset, and <code class="docutils literal notranslate"><span class="pre">--flow</span> <span class="pre">NAME</span></code> one flow of <code class="docutils literal notranslate"><span class="pre">run:</span></code>. <code class="docutils literal notranslate"><span class="pre">--calibration</span> <span class="pre">NAME</span></code>
+finds any. <code class="docutils literal notranslate"><span class="pre">--packages</span> <span class="pre">activitysim</span></code> checks a subset, <code class="docutils literal notranslate"><span class="pre">--estimation</span> <span class="pre">NAME</span></code> an <a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a> and its survey project, and <code class="docutils literal notranslate"><span class="pre">--flow</span> <span class="pre">NAME</span></code> one flow of <code class="docutils literal notranslate"><span class="pre">run:</span></code>. <code class="docutils literal notranslate"><span class="pre">--calibration</span> <span class="pre">NAME</span></code>
 also checks <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/calibration.yaml</span></code> against the project, prints what it will do and writes
 <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/parameters.csv</span></code>, a row for every cell that may move (<a class="reference internal" href="calibration.html#check-it"><span class="std std-ref">calibration</span></a>). A note names the coefficients the specs use that are
 -999 or lower, which <code class="docutils literal notranslate"><span class="pre">availability:</span></code> says better (see <a class="reference internal" href="models/spec.html"><span class="std std-doc">the spec</span></a>).</p>
@@ -663,6 +668,19 @@ Households that either run skipped are left out of both. It loads no model; it e
 missing or did not finish, and when the runs are of different household samples or seeds (<code class="docutils literal notranslate"><span class="pre">--anyway</span></code> compares
 those too). A <code class="docutils literal notranslate"><span class="pre">note:</span></code> line names each other thing the runs were told differently, such as an option, a file edited
 between the two runs that the scenario does not change itself, or another version of choicegraph.</p>
+</section>
+<section id="estimate">
+<h2>estimate<a class="headerlink" href="#estimate" title="Link to this heading">¶</a></h2>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>modes<span class="w"> </span>my_project
+<span class="gp">$ </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>modes<span class="w"> </span>my_project<span class="w"> </span>--accept
+</pre></div>
+</div>
+<p>Experimental. Fits the coefficients that <code class="docutils literal notranslate"><span class="pre">estimations/modes/estimation.yaml</span></code> names to what a survey's people chose
+(<a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a>). It writes what each model computes on the survey's tables and a <code class="docutils literal notranslate"><span class="pre">report.md</span></code> to
+<code class="docutils literal notranslate"><span class="pre">runs/modes/estimation/</span></code>, and the new values as the scenario <code class="docutils literal notranslate"><span class="pre">modes_estimated</span></code>. <code class="docutils literal notranslate"><span class="pre">--accept</span></code> makes the values of the last fit the
+project's own, without fitting again. <code class="docutils literal notranslate"><span class="pre">--bundle-only</span></code> writes the data and fits nothing.</p>
+<p>It exits with 1 when the check finds a problem, a model has no chooser it can use or a fit does not settle.
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">my_project</span> <span class="pre">--estimation</span> <span class="pre">modes</span></code> checks the estimation without data.</p>
 </section>
 <section id="list">
 <h2>list<a class="headerlink" href="#list" title="Link to this heading">¶</a></h2>
@@ -1401,17 +1419,19 @@ that reads each first. Without <code class="docutils literal notranslate"><span 
 <section id="schema">
 <h2>schema<a class="headerlink" href="#schema" title="Link to this heading">¶</a></h2>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>schema<span class="w"> </span>examples/mtc_small<span class="w"> </span>--vscode
-<span class="go">wrote 10 schemas to examples/mtc_small/.choicegraph/schemas</span>
+<span class="go">wrote 12 schemas to examples/mtc_small/.choicegraph/schemas</span>
 <span class="go">set yaml.schemas in examples/mtc_small/.vscode/settings.json</span>
 </pre></div>
 </div>
 <p>Writes a JSON Schema for each kind of YAML file into <code class="docutils literal notranslate"><span class="pre">.choicegraph/schemas/</span></code> (or
 <code class="docutils literal notranslate"><span class="pre">--out</span> <span class="pre">FOLDER</span></code>): <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>,
-<code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">scenarios/*.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">studies/*.yaml</span></code>, model specs, and an extension's <code class="docutils literal notranslate"><span class="pre">models.yaml</span></code>. With <code class="docutils literal notranslate"><span class="pre">--vscode</span></code> it also adds the files to VS Code's
+<code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">scenarios/*.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">studies/*.yaml</span></code>, model specs, an extension's <code class="docutils literal notranslate"><span class="pre">models.yaml</span></code>, and for
+<a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a> <code class="docutils literal notranslate"><span class="pre">estimation.yaml</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;spec&gt;.parameters.yaml</span></code>. With <code class="docutils literal notranslate"><span class="pre">--vscode</span></code> it also adds the files to VS Code's
 <code class="docutils literal notranslate"><span class="pre">yaml.schemas</span></code> setting (for the YAML extension), keeping the settings already there;
 without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
 shapes as you type, completes key names, and shows each key's description on hover.
-Model specs are matched as any YAML under a <code class="docutils literal notranslate"><span class="pre">models/</span></code> folder.</p>
+Model specs are matched as any YAML under a <code class="docutils literal notranslate"><span class="pre">models/</span></code> folder, but for the few files there that are no spec, such as
+<code class="docutils literal notranslate"><span class="pre">&lt;spec&gt;.parameters.yaml</span></code>.</p>
 <p>The schemas come from <code class="docutils literal notranslate"><span class="pre">choicegraph/schema.py</span></code>, which <code class="docutils literal notranslate"><span class="pre">lint</span></code> and the loaders check with too, so run
 the command again after upgrading choicegraph. A schema checks the shape of a file:
 which keys a block takes and whether a value is a name, a list or a mapping. The
@@ -1509,6 +1529,7 @@ again after an upgrade. <code class="docutils literal notranslate"><span class="
 <li><a class="reference internal" href="#copy">copy</a></li>
 <li><a class="reference internal" href="#import">import</a></li>
 <li><a class="reference internal" href="#compare">compare</a></li>
+<li><a class="reference internal" href="#estimate">estimate</a></li>
 <li><a class="reference internal" href="#list">list</a><ul>
 <li><a class="reference internal" href="#finding-the-project-and-the-run">Finding the project and the run</a></li>
 </ul>

@@ -160,6 +160,7 @@ examples
 
 import-activitysim
 models/index
+estimation
 ui
 ```
 

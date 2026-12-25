@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=6d9c7c0a" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=c548f3f4" />
     
     
 
@@ -227,6 +227,7 @@
 <li class="toctree-l2"><a class="reference internal" href="call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../estimation.html">Estimation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
@@ -561,6 +562,7 @@ that give the same index.</p></li>
 parameter is read at. Keys that come from data (an income group) are checked when
 the model runs, as only then are their values known. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">coefficients</span> <span class="pre">SPEC</span> <span class="pre">NAME</span></code> prints a parameter as a table of keys by alternatives, the values the
 model uses (see <a class="reference internal" href="../cli.html#coefficients"><span class="std std-ref">the command line</span></a>).</p>
+<p><a class="reference internal" href="../estimation.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code></span></a> fits these values to a survey.</p>
 <p>The CSV holds estimated values only. Fixed numbers, such as a cost per kilometre, are
 <a class="reference internal" href="inputs.html#constants"><span class="std std-ref">constants</span></a>, read in the spec as <code class="docutils literal notranslate"><span class="pre">c.name</span></code>. Calibration writes to the
 coefficients file and never to a constant.</p>

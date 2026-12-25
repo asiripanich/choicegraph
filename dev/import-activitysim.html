@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=6d9c7c0a" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=c548f3f4" />
     
     
 
@@ -227,6 +227,7 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
@@ -463,11 +464,15 @@ files, so it never writes over an edit. Put the folder under Git before you edit
 <td><p>the names made into <code class="docutils literal notranslate"><span class="pre">c.name</span></code>, renamed, or left as plain values</p></td>
 <td><p>no</p></td>
 </tr>
-<tr class="row-even"><td><p>Notes</p></td>
+<tr class="row-even"><td><p>Shared and fixed coefficients</p></td>
+<td><p>how many coefficients each model has, over how many cells, what ActivitySim holds, and which models read the same files there (<a class="reference internal" href="#how-a-spec-is-converted">below</a>)</p></td>
+<td><p>no</p></td>
+</tr>
+<tr class="row-odd"><td><p>Notes</p></td>
 <td><p>settings the import changed or does not read, such as <code class="docutils literal notranslate"><span class="pre">households_sample_size</span></code> (use <code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">N</span></code>), <code class="docutils literal notranslate"><span class="pre">FAILFIX:</span> <span class="pre">drop_and_cleanup</span></code> and <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">True</span></code></p></td>
 <td><p>read it before the first run</p></td>
 </tr>
-<tr class="row-odd"><td><p>Unavailable (-999) made availability</p></td>
+<tr class="row-even"><td><p>Unavailable (-999) made availability</p></td>
 <td><p>-999 terms that became <code class="docutils literal notranslate"><span class="pre">availability:</span></code> rules</p></td>
 <td><p>only if a -999 was a calibrated value</p></td>
 </tr>
@@ -526,7 +531,24 @@ of the coefficients CSV:</p>
 </div>
 <p>A row whose cells all name one coefficient, in every alternative, reads it without <code class="docutils literal notranslate"><span class="pre">[alt]</span></code> and fills <code class="docutils literal notranslate"><span class="pre">value</span></code>.
 Otherwise the cells fill the alternatives' columns. A coefficient that the sheet repeats across alternatives or
-rows is then copied into each cell, so changing it, or estimating it, treats the copies as separate.</p>
+rows is then copied into each cell, so the CSV alone cannot say which cells are one number, and changing one
+leaves the copies as they were.</p>
+<p>The import therefore writes <code class="docutils literal notranslate"><span class="pre">&lt;model&gt;.parameters.yaml</span></code> beside each spec, which
+<a class="reference internal" href="estimation.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code></span></a> reads to fit the coefficients to a survey:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">parameters:</span></code> has an entry for each ActivitySim coefficient, under its ActivitySim name. Its <code class="docutils literal notranslate"><span class="pre">rows:</span></code> are the
+cells it fills, and <code class="docutils literal notranslate"><span class="pre">group:</span> <span class="pre">one</span></code> makes them one number.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fixed:</span></code> lists the cells ActivitySim holds (<code class="docutils literal notranslate"><span class="pre">constrain</span></code> is <code class="docutils literal notranslate"><span class="pre">T</span></code>) and the numbers its spec writes.
+A model whose spec has only numbers has no free coefficient. To fit some, name them under <code class="docutils literal notranslate"><span class="pre">parameters:</span></code> in
+estimation.yaml, which takes the place of the file.</p></li>
+<li><p>The weights of <code class="docutils literal notranslate"><span class="pre">destination_choice_size_terms.csv</span></code> are entries too, one for each segment and column. Its zeros
+are under <code class="docutils literal notranslate"><span class="pre">fixed:</span></code>.</p></li>
+</ul>
+<p>Two models that read the same spec and coefficients in ActivitySim (joint and non-mandatory tour destination) each get a
+copy, and the report names them. To keep a coefficient one number, list both models in estimation.yaml and name both in one
+entry of <code class="docutils literal notranslate"><span class="pre">parameters:</span></code>. That takes the place of both models' files, so name every other coefficient to fit there too.</p>
+<p>A coefficient in a segment's own coefficients file is a coefficient of that file. The import checks that each
+pattern picks exactly its cells, and the report lists how many coefficients and cells each model has.</p>
 <p>For one spec on its own, <code class="docutils literal notranslate"><span class="pre">benchmarks/activitysim/scripts/asim_spec.py</span></code> does the same conversion.</p>
 <details>
 <summary>How annotate files and preprocessors are converted</summary>

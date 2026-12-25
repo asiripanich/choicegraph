@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=6d9c7c0a" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=c548f3f4" />
     
     
 
@@ -227,6 +227,7 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
@@ -348,7 +349,11 @@ then <code class="docutils literal notranslate"><span class="pre">uv</span> <spa
 <td><p>the same loop, small: 25 zones of San Francisco, 5,000 households</p></td>
 <td><p><a class="reference internal" href="mtc-loop.html#the-small-version"><span class="std std-ref">The small version</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#own-code"><code class="docutils literal notranslate"><span class="pre">own_code</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mtc-estimation"><code class="docutils literal notranslate"><span class="pre">mtc_estimation</span></code></a></p></td>
+<td><p>the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example</p></td>
+<td><p><a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#own-code"><code class="docutils literal notranslate"><span class="pre">own_code</span></code></a></p></td>
 <td><p>the MTC models plus a Python step, a summary and an extension kind of the project's own</p></td>
 <td><p><a class="reference internal" href="models/write-your-own-step.html"><span class="std std-doc">Write your own step</span></a>, <a class="reference internal" href="develop/extensions.html"><span class="std std-doc">Writing an extension</span></a></p></td>
 </tr>
@@ -410,6 +415,30 @@ the methods.</p>
 four passes (4.48%, 1.11% and 0.67% of car trips moved after passes 2, 3 and 4) in 254 seconds, with a 3.5 GB
 peak by the run's own count. The first run also compiles the kernels and converts the skims into a 3.0 GB store, which
 later runs share: 316 seconds. Nothing larger than 50,000 households has been run with the loop.</p>
+</section>
+<section id="mtc-estimation">
+<span id="mtc_estimation"></span><h2>mtc_estimation<a class="headerlink" href="#mtc-estimation" title="Link to this heading">¶</a></h2>
+<p><strong>What it shows.</strong> <a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a> from a survey's own files: 2,000 households of San Francisco (190 zones) with
+5,778 tours and 14,352 trips. It is the survey of ActivitySim's estimation example, so the answers can be set beside
+the ones ActivitySim publishes. ActivitySim made it with a model run.</p>
+<p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">survey/</span></code> is what a survey of your own would need: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> (its files and links), <code class="docutils literal notranslate"><span class="pre">adapters.py</span></code>
+(the columns that a run works out as it goes) and <code class="docutils literal notranslate"><span class="pre">packages/activitysim/package.yaml</span></code> (the one step the models need first).
+<code class="docutils literal notranslate"><span class="pre">estimations/</span></code> has three: <code class="docutils literal notranslate"><span class="pre">modes</span></code>, <code class="docutils literal notranslate"><span class="pre">destinations</span></code> and <code class="docutils literal notranslate"><span class="pre">frequencies</span></code>. The folder's <code class="docutils literal notranslate"><span class="pre">README.md</span></code> compares the results with ActivitySim's.</p>
+<p><strong>How to run it.</strong></p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>examples/mtc_estimation/build.py<span class="w"> </span>WORK
+<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>modes<span class="w"> </span>WORK/project
+<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>destinations<span class="w"> </span>WORK/project
+<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>frequencies<span class="w"> </span>WORK/project
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">WORK</span></code> is a folder of your choosing. <code class="docutils literal notranslate"><span class="pre">build.py</span></code> downloads 97 MB into it, imports ActivitySim's configs as <code class="docutils literal notranslate"><span class="pre">WORK/project</span></code>
+and puts the survey beside it.</p>
+<p><strong>Expected output.</strong> The three take 18, 10 and 4 seconds on 4 cores, and the first run about 40 seconds more to compile. The first one's last model:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers
+  log-likelihood -10,420.8 now, -8,144.9 fitted; 8 steps, 3.3 s
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">WORK/project/runs/modes/estimation/report.md</span></code> has each coefficient and the share of each mode before and after.</p>
 </section>
 <section id="own-code">
 <span id="own_code"></span><h2>own_code<a class="headerlink" href="#own-code" title="Link to this heading">¶</a></h2>
@@ -511,6 +540,7 @@ The starter's final persons (806), tours (971) and trips (2,301) are the same as
 <li><a class="reference internal" href="#">Examples</a><ul>
 <li><a class="reference internal" href="#mtc-small">mtc_small</a></li>
 <li><a class="reference internal" href="#mtc-region">mtc_region</a></li>
+<li><a class="reference internal" href="#mtc-estimation">mtc_estimation</a></li>
 <li><a class="reference internal" href="#own-code">own_code</a></li>
 </ul>
 </li>

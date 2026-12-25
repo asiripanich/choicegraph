@@ -13,7 +13,7 @@
     <link rel="stylesheet" type="text/css" href="../../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../../../../_static/showcase.css?v=6d9c7c0a" />
+    <link rel="stylesheet" type="text/css" href="../../../../_static/showcase.css?v=c548f3f4" />
     
     
 
@@ -226,6 +226,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../../../../models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../estimation.html">Estimation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../../ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
@@ -349,6 +350,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">...</span><span class="w"> </span><span class="kn">import</span> <span class="n">coef_edit</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...blank_keys</span><span class="w"> </span><span class="kn">import</span> <span class="n">blank_keys</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">SAMPLE_KEY</span><span class="p">,</span> <span class="n">BoundModel</span><span class="p">,</span> <span class="n">CompiledModel</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataError</span><span class="p">,</span> <span class="n">SpecError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...spec</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoiceModel</span>
@@ -364,6 +366,8 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.steps</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelStep</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span>
+
     <span class="kn">from</span><span class="w"> </span><span class="nn">..project</span><span class="w"> </span><span class="kn">import</span> <span class="n">Project</span>
 
 <span class="n">MAX_CELLS</span> <span class="o">=</span> <span class="mi">20_000_000</span>  <span class="c1"># chooser x zone cells utilities() or probabilities() will return in one table</span>
@@ -564,11 +568,6 @@
             <span class="n">bound</span><span class="o">.</span><span class="n">_U0</span> <span class="o">=</span> <span class="n">bound</span><span class="o">.</span><span class="n">utilities</span><span class="p">()</span> <span class="o">+</span> <span class="n">found</span><span class="o">.</span><span class="n">constants</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
         <span class="k">return</span> <span class="n">bound</span>
 
-    <span class="nd">@functools</span><span class="o">.</span><span class="n">cached_property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_probe</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BoundModel</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""One chooser bound, for the alternatives a streamed model has."""</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bind</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_prepared</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
-
     <span class="k">def</span><span class="w"> </span><span class="nf">_pieces</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""The rows in chunks that fit the step's chunk_mb (a chooser's own cells and a few more)."""</span>
         <span class="n">mb</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">_step_chunk_mb</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">step</span><span class="p">)</span> <span class="ow">or</span> <span class="n">STREAM_CHUNK_MB</span>
@@ -577,6 +576,47 @@
             <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_skims_as_read</span><span class="p">(),</span> <span class="n">opened</span><span class="p">():</span>
                 <span class="n">n</span> <span class="o">=</span> <span class="n">chunk_rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">compiled</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepared</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">rows</span><span class="p">,</span> <span class="n">mb</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">_bind_kw</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">cut</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[</span><span class="n">rows</span><span class="p">]</span>
+
+<div class="viewcode-block" id="ModelCall.blank_keys">
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.blank_keys">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">blank_keys</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""`table.column` -&gt; which of these of its chooser rows have it empty, for the links, zones, periods and keys of</span>
+<span class="sd">        coefficients without which `design` stops."""</span>
+        <span class="k">return</span> <span class="n">blank_keys</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">compiled</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepared</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">rows</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">choosers</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ModelCall.design">
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.design">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">design</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">observed</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">BoundModel</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The model on these of its chooser rows, bound with every term, a chunk at a time, for core.estimation: a</span>
+<span class="sd">        chunk fits the step's chunk_mb with its design array (`BoundModel.X`) and the table made of it. A chooser with</span>
+<span class="sd">        no available alternative or a blank utility does not stop it (`BoundModel.blank`, `stranded_error`).</span>
+
+<span class="sd">        observed: the place in `alternatives` of what each of them chose. A call with a sample of zones has it in each</span>
+<span class="sd">        chooser's sample (`zonesample._with_observed`). The sample is not the one a run draws: choices made</span>
+<span class="sd">        in a run would be told by the same draws as the sample they are fitted to.</span>
+
+<span class="sd">        A chooser without a key the model needs does stop it: ask `blank_keys` first."""</span>
+        <span class="n">data</span><span class="p">,</span> <span class="n">kw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepared</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="p">{</span><span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">_bind_kw</span><span class="p">,</span> <span class="s2">"skip_stranded"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"past_blanks"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+        <span class="n">sampled</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">sample</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">sampled</span><span class="p">:</span>
+            <span class="n">kw</span><span class="p">[</span><span class="s2">"draws"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">streams</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.estimation_sample"</span><span class="p">)</span>
+        <span class="n">mb</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">_step_chunk_mb</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">step</span><span class="p">)</span> <span class="ow">or</span> <span class="n">STREAM_CHUNK_MB</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">height</span>
+        <span class="k">if</span> <span class="n">n</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_skims_as_read</span><span class="p">(),</span> <span class="n">opened</span><span class="p">():</span>
+                <span class="n">two</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"observed"</span><span class="p">:</span> <span class="n">observed</span><span class="p">[:</span><span class="mi">2</span><span class="p">]}</span> <span class="k">if</span> <span class="n">sampled</span> <span class="k">else</span> <span class="p">{}</span>  <span class="c1"># chunk_rows binds the first two</span>
+                <span class="n">n</span> <span class="o">=</span> <span class="n">chunk_rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">compiled</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">rows</span><span class="p">,</span> <span class="n">mb</span><span class="p">,</span> <span class="n">copies</span><span class="o">=</span><span class="mi">3</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">compiled</span><span class="o">.</span><span class="n">coef_names</span><span class="p">),</span> <span class="o">**</span><span class="n">kw</span><span class="p">,</span> <span class="o">**</span><span class="n">two</span><span class="p">)</span>
+        <span class="n">done</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">cut</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">sampled</span><span class="p">:</span>
+                <span class="n">kw</span><span class="p">[</span><span class="s2">"observed"</span><span class="p">]</span> <span class="o">=</span> <span class="n">observed</span><span class="p">[</span><span class="n">done</span> <span class="p">:</span> <span class="n">done</span> <span class="o">+</span> <span class="n">part</span><span class="o">.</span><span class="n">height</span><span class="p">]</span>
+            <span class="n">done</span> <span class="o">+=</span> <span class="n">part</span><span class="o">.</span><span class="n">height</span>
+            <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_skims_as_read</span><span class="p">(),</span> <span class="n">opened</span><span class="p">():</span>
+                <span class="n">bound</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compiled</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">part</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">)</span>
+                <span class="n">bound</span><span class="o">.</span><span class="n">utilities</span><span class="p">()</span>
+            <span class="k">yield</span> <span class="n">bound</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_parts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">keys</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""The BoundModels that hold the choosers whose utilities are computed (those with these keys): one for a model</span>
@@ -615,10 +655,10 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_guard</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">keys</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""utilities() and probabilities() of a streamed model for every chooser may not fit in memory."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_streamed</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replayed</span> <span class="ow">and</span> <span class="n">keys</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">cells</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepared</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">height</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_probe</span><span class="o">.</span><span class="n">alt_names</span><span class="p">)</span>
+            <span class="n">cells</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepared</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">height</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">alternatives</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">cells</span> <span class="o">&gt;</span> <span class="n">MAX_CELLS</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">DataError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_prepared</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">height</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> choosers over </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_probe</span><span class="o">.</span><span class="n">alt_names</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_prepared</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">height</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> choosers over </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">alternatives</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> "</span>
                     <span class="sa">f</span><span class="s2">"zones are </span><span class="si">{</span><span class="n">cells</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> rows, more than the </span><span class="si">{</span><span class="n">MAX_CELLS</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> one table holds here; "</span>
                     <span class="sa">f</span><span class="s2">"ask for some choosers with keys=[...], or use logsums() or shares(), which stream"</span>
                 <span class="p">)</span>
@@ -626,19 +666,20 @@
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">choosers</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The chooser rows the model computes utilities for: the table with its prepare: columns, after its filter."""</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepared</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_streamed</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replayed</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bound</span><span class="o">.</span><span class="n">choosers</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepared</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">alternatives</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The alternatives' names (a destination model's zone ids)."""</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replayed</span><span class="p">:</span>
+        <span class="n">table</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">alternatives_table</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">alternatives_from</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">alternative_names</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">entity</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">data</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepared</span>
-            <span class="n">table</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">alternatives_table</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">alternatives_from</span>
-            <span class="k">assert</span> <span class="n">name</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="n">table</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="n">name</span><span class="p">])</span>
             <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">table</span><span class="p">(</span><span class="n">name</span><span class="p">)[</span><span class="n">data</span><span class="o">.</span><span class="n">id_column</span><span class="p">(</span><span class="n">name</span><span class="p">)])</span>
-        <span class="k">return</span> <span class="nb">list</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">_probe</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_streamed</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bound</span><span class="p">)</span><span class="o">.</span><span class="n">alt_names</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_bound</span><span class="o">.</span><span class="n">alt_names</span><span class="p">)</span>
 
     <span class="c1"># ---------------------------------------------------------------- results</span>
     <span class="nd">@staticmethod</span>

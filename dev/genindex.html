@@ -12,7 +12,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=6d9c7c0a" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=c548f3f4" />
     
     
 
@@ -225,6 +225,7 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
@@ -357,6 +358,8 @@
 </li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.blank_keys">blank_keys() (choicegraph.core.steps.call.ModelCall method)</a>
+</li>
         <li><a href="api/skims.html#choicegraph.twozone.TwoZoneSkims.block">block() (choicegraph.twozone.TwoZoneSkims method)</a>
 </li>
         <li><a href="api/engine.html#choicegraph.engine.BoundModel">BoundModel (class in choicegraph.engine)</a>
@@ -444,9 +447,11 @@
 </li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.declarations">declarations (choicegraph.core.steps.step_context.StepContext property)</a>
 </li>
+        <li><a href="api/run.html#choicegraph.core.world.log.ChoiceLog.demand">demand (choicegraph.core.world.log.ChoiceLog property)</a>
+</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="api/run.html#choicegraph.core.world.log.ChoiceLog.demand">demand (choicegraph.core.world.log.ChoiceLog property)</a>
+        <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.design">design() (choicegraph.core.steps.call.ModelCall method)</a>
 </li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.draw">draw() (choicegraph.core.steps.step_context.StepContext method)</a>
 
@@ -642,6 +647,8 @@
   <h2>M</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/engine.html#choicegraph.engine.CompiledModel.match">match() (choicegraph.engine.CompiledModel method)</a>
+</li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.matrices">matrices() (choicegraph.core.steps.step_context.StepContext method)</a>
 </li>
         <li><a href="api/skims.html#choicegraph.skimstore.SkimStore.matrix">matrix() (choicegraph.skimstore.SkimStore method)</a>
@@ -650,10 +657,10 @@
 </li>
         <li><a href="api/step.html#choicegraph.core.world.store.World.memory">memory() (choicegraph.core.world.store.World method)</a>
 </li>
-        <li><a href="api/run.html#choicegraph.core.project.Project.model">model() (choicegraph.core.project.Project method)</a>
-</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/run.html#choicegraph.core.project.Project.model">model() (choicegraph.core.project.Project method)</a>
+</li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.model_chunks">model_chunks() (choicegraph.core.steps.step_context.StepContext method)</a>
 </li>
         <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall">ModelCall (class in choicegraph.core.steps.call)</a>
@@ -690,6 +697,8 @@
         <li><a href="api/model.html#choicegraph.core.steps.call.ModelCall.note">note() (choicegraph.core.steps.call.ModelCall method)</a>
 </li>
         <li><a href="api/run.html#choicegraph.NotRun">NotRun (class in choicegraph)</a>
+</li>
+        <li><a href="api/engine.html#choicegraph.engine.CompiledModel.numpy_logsums">numpy_logsums() (choicegraph.engine.CompiledModel method)</a>
 </li>
     </ul></td>
   </tr></table>
@@ -897,6 +906,8 @@
 </li>
         <li><a href="api/skims.html#choicegraph.skimstore.store_digest">store_digest() (in module choicegraph.skimstore)</a>
 </li>
+        <li><a href="api/engine.html#choicegraph.engine.BoundModel.stranded_error">stranded_error (choicegraph.engine.BoundModel property)</a>
+</li>
         <li><a href="api/step.html#choicegraph.core.steps.step_context.StepContext.streams">streams (choicegraph.core.steps.step_context.StepContext property)</a>
 </li>
         <li><a href="api/engine.html#choicegraph.evaluator.Evaluator.submodel_logsum">submodel_logsum() (choicegraph.evaluator.Evaluator method)</a>
@@ -979,6 +990,14 @@
   <h2>V</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/engine.html#choicegraph.engine.CompiledModel.value_row">value_row() (choicegraph.engine.CompiledModel method)</a>
+</li>
+        <li><a href="api/engine.html#choicegraph.evaluator.Evaluator.value_rows">value_rows() (choicegraph.evaluator.Evaluator method)</a>
+</li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api/engine.html#choicegraph.engine.CompiledModel.values">values (choicegraph.engine.CompiledModel property)</a>
+</li>
         <li><a href="api/run.html#choicegraph.core.project.Project.view">view() (choicegraph.core.project.Project method)</a>
 
         <ul>

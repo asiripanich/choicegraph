@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=6d9c7c0a" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=c548f3f4" />
     
     
 
@@ -227,6 +227,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../estimation.html">Estimation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
@@ -607,8 +608,11 @@ rows, in the format of a <a class="reference internal" href="../scenarios.html#w
 <li><p><strong>Every step that reads the CSV gets the rows</strong>, so tour mode choice and the logsum that work location takes from it
 stay the same model. The model that draws a location model's sample is reached as <code class="docutils literal notranslate"><span class="pre">sample.&lt;name&gt;</span></code>, when it has a CSV
 of its own.</p></li>
-<li><p><strong>Along <code class="docutils literal notranslate"><span class="pre">extends:</span></code></strong> the parent's rows apply first and the child's over them, cell by cell;
-<code class="docutils literal notranslate"><span class="pre">tour_mode_choice:</span> <span class="pre">null</span></code> drops the parent's.</p></li>
+<li><p><strong>Along <code class="docutils literal notranslate"><span class="pre">extends:</span></code></strong> the parent's rows apply first, the child's over them and a scenario's last, cell by cell,
+also when they name different models that read the same CSV. <code class="docutils literal notranslate"><span class="pre">tour_mode_choice:</span> <span class="pre">null</span></code> drops the parent's rows for that
+name. A parent's rows count too when the child does not list their model. Rows for a package that the child does not run
+are an error; drop them with <code class="docutils literal notranslate"><span class="pre">null</span></code>.</p></li>
+<li><p><strong>A row for several keys</strong> (<code class="docutils literal notranslate"><span class="pre">work|school</span></code>) is one row, and takes those keys out of the rows that had them.</p></li>
 <li><p>A name the CSV does not have is an error, at the line of <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, with the nearest name.</p></li>
 <li><p>A saved run's <code class="docutils literal notranslate"><span class="pre">config/</span></code> holds the whole CSV with the changes in.</p></li>
 </ul>

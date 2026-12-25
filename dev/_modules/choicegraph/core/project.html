@@ -13,7 +13,7 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/showcase.css?v=6d9c7c0a" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/showcase.css?v=c548f3f4" />
     
     
 
@@ -226,6 +226,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../../../models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../../../estimation.html">Estimation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
@@ -384,6 +385,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.reporting.progress</span><span class="w"> </span><span class="kn">import</span> <span class="n">Progress</span><span class="p">,</span> <span class="n">saved_steps</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.saved</span><span class="w"> </span><span class="kn">import</span> <span class="n">checkpoints</span><span class="p">,</span> <span class="n">resume</span> <span class="k">as</span> <span class="n">saved_resume</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">state</span> <span class="k">as</span> <span class="n">saved_state</span><span class="p">,</span> <span class="n">warm</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.saved.why</span><span class="w"> </span><span class="kn">import</span> <span class="n">explain</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">coefficient_rows</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.settings.options</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">FLAGS</span><span class="p">,</span>
     <span class="n">KERNELS_OPTION</span><span class="p">,</span>
@@ -682,10 +684,22 @@
         <span class="n">saved_resume</span><span class="o">.</span><span class="n">note</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">step</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">found</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_change_coefficients</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">],</span> <span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""From here on the project's models read these rows too (model -&gt; a CSV of changed rows), over those it has, as</span>
+<span class="sd">        with `coefficients:` in project.yaml. Nothing a step has made is made again."""</span>
+        <span class="n">more</span> <span class="o">=</span> <span class="p">[</span><span class="n">coefficient_rows</span><span class="o">.</span><span class="n">Named</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">why</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">items</span><span class="p">()]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">decl</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">decl</span><span class="p">,</span> <span class="n">changed_rows</span><span class="o">=</span><span class="p">[</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">decl</span><span class="o">.</span><span class="n">changed_rows</span><span class="p">,</span> <span class="o">*</span><span class="n">more</span><span class="p">])</span>
+        <span class="k">for</span> <span class="n">package</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">declarations</span><span class="o">.</span><span class="n">packages</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="n">package</span><span class="o">.</span><span class="n">changed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">decl</span><span class="o">.</span><span class="n">changed_files</span><span class="p">(</span><span class="n">package</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_models</span> <span class="o">=</span> <span class="n">Models</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">decl</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">declarations</span><span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_specs</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""(spec file, spec) of every model step, loaded but not compiled."""</span>
-        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">i</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">:</span>
-            <span class="n">step</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">declarations</span><span class="o">.</span><span class="n">packages</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+        <span class="n">packages</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">declarations</span><span class="o">.</span><span class="n">packages</span>
+        <span class="n">steps</span> <span class="o">=</span> <span class="p">[</span><span class="n">packages</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">steps</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">i</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">steps</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">labels</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">decl</span><span class="o">.</span><span class="n">estimated</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>  <span class="c1"># read by an estimation, in the run or not</span>
+            <span class="n">steps</span> <span class="o">+=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">packages</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">steps</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">label</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">steps</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="n">ModelStep</span><span class="p">):</span>
                 <span class="k">with</span> <span class="n">at_file</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">target</span><span class="p">):</span>
                     <span class="k">yield</span> <span class="n">Path</span><span class="p">(</span><span class="n">step</span><span class="o">.</span><span class="n">target</span><span class="p">)</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">step</span><span class="o">.</span><span class="n">load</span><span class="p">()</span>

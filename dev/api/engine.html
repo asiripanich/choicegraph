@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=6d9c7c0a" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=c548f3f4" />
     
     
 
@@ -227,6 +227,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../estimation.html">Estimation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
@@ -556,6 +557,52 @@ sub-models. An error names that file, also when another spec reads this one.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.match">
+<span class="sig-name descname"><span class="pre">match</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.match"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.match" title="Link to this definition">¶</a></dt>
+<dd><p>The keys, as the coefficients file writes them, that give parameter <cite>name</cite> its value at <cite>key</cite> (written by
+<cite>key_text</cite>): the most specific match. None when no row covers it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<em>str</em>)</p></li>
+<li><p><strong>key</strong> (<em>tuple</em><em>[</em><em>str</em><em>, </em><em>...</em><em>]</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>tuple[str, ...] | None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.values">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">values</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></span><a class="headerlink" href="#choicegraph.engine.CompiledModel.values" title="Link to this definition">¶</a></dt>
+<dd><p>the rows of <cite>coefficients</cite>, then those of the project's <cite>constants</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Every value a parameter can take</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.value_row">
+<span class="sig-name descname"><span class="pre">value_row</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.value_row"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.value_row" title="Link to this definition">¶</a></dt>
+<dd><p>Which row of <cite>values</cite> gives parameter <cite>name</cite> its value at index <cite>key</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<em>str</em>)</p></li>
+<li><p><strong>key</strong> (<em>tuple</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>int</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.cell">
 <span class="sig-name descname"><span class="pre">cell</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">item</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.cell"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.cell" title="Link to this definition">¶</a></dt>
 <dd><p>The values of the coefficients one alternative's term reads, for spec show:
@@ -619,7 +666,7 @@ again: a constant is read from the parameter path, with the coefficients.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.bind">
-<span class="sig-name descname"><span class="pre">bind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply_filter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draws</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">picks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample_method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_stranded</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.bind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.bind" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">bind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply_filter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draws</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">picks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample_method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_stranded</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">observed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">past_blanks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.bind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.bind" title="Link to this definition">¶</a></dt>
 <dd><p>The model on these choosers. unit names the table the choosers are rows of
 when it is not the spec's own: a tour mode model evaluated for each person and
 zone, as the logsum of a location model, binds to persons. draws is the random
@@ -632,7 +679,11 @@ when left out). terms=False is the caller's promise never to ask this bind for t
 value of a term (reasons, the design array, a recompute): the utilities of a model over
 an alternatives table then come from a compiled kernel, which makes none of them.
 skip_stranded: choosers with no available alternative do not stop the bind; the error
-that would have stopped it is kept as <cite>stranded_error</cite>, for the caller to drop them.</p>
+that would have stopped it is kept as <cite>stranded_error</cite>, for the caller to drop them.
+observed: the row of the alternatives table each chooser is known to have chosen, which makes the sample one
+to fit coefficients to (<cite>zonesample.draw</cite>).
+past_blanks: with skip_stranded and terms, a missing value in a model whose logsum this one reads does not stop
+the bind either. A fit asks for it; a run never does: skip_failed_households does not reach into a logsum.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -646,6 +697,8 @@ that would have stopped it is kept as <cite>stranded_error</cite>, for the calle
 <li><p><strong>sample_method</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>terms</strong> (<em>bool</em>)</p></li>
 <li><p><strong>skip_stranded</strong> (<em>bool</em>)</p></li>
+<li><p><strong>observed</strong> (<em>ndarray</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>past_blanks</strong> (<em>bool</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -784,10 +837,11 @@ none (logsum_plan says why), or None when it is not worth one (<cite>worth_a_row
 
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.pair_logsums">
-<span class="sig-name descname"><span class="pre">pair_logsums</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">row</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zone_ids</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zone</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">varies</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'dest'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.pair_logsums"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.pair_logsums" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">pair_logsums</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">row</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zone_ids</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zone</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">varies</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'dest'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stop</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.pair_logsums"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.pair_logsums" title="Link to this definition">¶</a></dt>
 <dd><p>This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]): the zone takes the place of the
 chooser's od.dest (with varies=&quot;orig&quot;: od.orig, for a logsum from the zone). A compiled kernel works them out,
-or NumPy a block at a time when there are few of them or the model or its data has no kernel.</p>
+or NumPy a block at a time when there are few of them or the model or its data has no kernel. stop: called with
+the error of choosers who have no logsum, in place of raising it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -798,6 +852,7 @@ or NumPy a block at a time when there are few of them or the model or its data h
 <li><p><strong>zone</strong> (<em>ndarray</em>)</p></li>
 <li><p><strong>unit</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>varies</strong> (<em>str</em>)</p></li>
+<li><p><strong>stop</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference internal" href="run.html#choicegraph.DataError" title="choicegraph.errors.DataError"><em>DataError</em></a><em>]</em><em>, </em><em>None</em><em>] </em><em>| </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -808,10 +863,10 @@ or NumPy a block at a time when there are few of them or the model or its data h
 
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.row_logsums">
-<span class="sig-name descname"><span class="pre">row_logsums</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rows_of</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.row_logsums"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.row_logsums" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">row_logsums</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rows_of</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stop</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.row_logsums"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.row_logsums" title="Link to this definition">¶</a></dt>
 <dd><p>This model's logsum for each of n choosers, made a block at a time by rows_of(slice). Each is a pair of
 itself and its own od.dest, so the compiled kernel computes utilities for a block of KERNEL_ROWS when the
-model has one; NumPy computes utilities for the rest.</p>
+model has one; NumPy computes utilities for the rest. stop: see pair_logsums.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -819,6 +874,26 @@ model has one; NumPy computes utilities for the rest.</p>
 <li><p><strong>n</strong> (<em>int</em>)</p></li>
 <li><p><strong>rows_of</strong> (<em>Callable</em><em>[</em><em>[</em><em>slice</em><em>]</em><em>, </em><em>DataFrame</em><em>]</em>)</p></li>
 <li><p><strong>unit</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>stop</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference internal" href="run.html#choicegraph.DataError" title="choicegraph.errors.DataError"><em>DataError</em></a><em>]</em><em>, </em><em>None</em><em>] </em><em>| </em><em>None</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>ndarray</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.numpy_logsums">
+<span class="sig-name descname"><span class="pre">numpy_logsums</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stop</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.numpy_logsums"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.numpy_logsums" title="Link to this definition">¶</a></dt>
+<dd><p>This model's logsum for each of these choosers, computed with NumPy in one go. stop: see pair_logsums.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ctx</strong> (<em>DataContext</em>)</p></li>
+<li><p><strong>choosers</strong> (<em>DataFrame</em>)</p></li>
+<li><p><strong>unit</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>stop</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference internal" href="run.html#choicegraph.DataError" title="choicegraph.errors.DataError"><em>DataError</em></a><em>]</em><em>, </em><em>None</em><em>] </em><em>| </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -829,12 +904,12 @@ model has one; NumPy computes utilities for the rest.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.kernel_logsums">
-<span class="sig-name descname"><span class="pre">kernel_logsums</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">row</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zone_ids</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zone</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">varies</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'dest'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.kernel_logsums"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.kernel_logsums" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">kernel_logsums</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">row</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zone_ids</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zone</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">varies</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'dest'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stop</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.kernel_logsums"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.kernel_logsums" title="Link to this definition">¶</a></dt>
 <dd><p>This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]) from its
 compiled kernel: what bind(...).logsums() gives for those choosers with od.dest set
 to the zone (with varies=&quot;orig&quot;: od.orig, for a logsum from the zone), to rounding.
 None when the model or the data has no kernel (logsum_plan says which), and the
-caller computes its utilities with NumPy.</p>
+caller computes its utilities with NumPy. stop: see pair_logsums.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -845,6 +920,7 @@ caller computes its utilities with NumPy.</p>
 <li><p><strong>zone</strong> (<em>ndarray</em>)</p></li>
 <li><p><strong>unit</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>varies</strong> (<em>str</em>)</p></li>
+<li><p><strong>stop</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference internal" href="run.html#choicegraph.DataError" title="choicegraph.errors.DataError"><em>DataError</em></a><em>]</em><em>, </em><em>None</em><em>] </em><em>| </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -878,7 +954,7 @@ closed (<cite>kind</cite>). NumPy computes <cite>some</cite> of them again, whic
 
 <dl class="py class">
 <dt class="sig sig-object py" id="choicegraph.engine.BoundModel">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.engine.</span></span><span class="sig-name descname"><span class="pre">BoundModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_stranded</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.engine.</span></span><span class="sig-name descname"><span class="pre">BoundModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_stranded</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">past_blanks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel" title="Link to this definition">¶</a></dt>
 <dd><p>A model on a set of choosers: their utilities, and what follows from them.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -890,9 +966,16 @@ closed (<cite>kind</cite>). NumPy computes <cite>some</cite> of them again, whic
 <li><p><strong>sample</strong> (<em>Drawn</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>terms</strong> (<em>bool</em>)</p></li>
 <li><p><strong>skip_stranded</strong> (<em>bool</em>)</p></li>
+<li><p><strong>past_blanks</strong> (<em>bool</em>)</p></li>
 </ul>
 </dd>
 </dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.stranded_error">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">stranded_error</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NoAlternative</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#choicegraph.engine.BoundModel.stranded_error" title="Link to this definition">¶</a></dt>
+<dd><p>The first stop a skip_stranded bind went on past.</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.engine.BoundModel.recomputed">
 <span class="sig-name descname"><span class="pre">recomputed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">changed</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.recomputed"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.recomputed" title="Link to this definition">¶</a></dt>
@@ -1226,6 +1309,21 @@ destination is then the alternative, or what logsum_inputs: sets is read from it
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.evaluator.Evaluator.value_rows">
+<span class="sig-name descname"><span class="pre">value_rows</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">more</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/evaluator.html#Evaluator.value_rows"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.evaluator.Evaluator.value_rows" title="Link to this definition">¶</a></dt>
+<dd><p>For estimation: each parameter the effective coefficients read, as the spec writes it, and the row of
+<cite>CompiledModel.values</cite> that gives each chooser its value. more: other parameters of the spec to say it of.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>more</strong> (<em>Iterable</em><em>[</em><em>ParamRead</em><em>]</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>dict[str, <em>ndarray</em>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.evaluator.Evaluator.factor">
 <span class="sig-name descname"><span class="pre">factor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/evaluator.html#Evaluator.factor"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.evaluator.Evaluator.factor" title="Link to this definition">¶</a></dt>
 <dd><p>(labels, codes) for a data reference, computed once per bind (tuned).</p>
@@ -1437,6 +1535,9 @@ reached, and no constant will change that).</p>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel"><code class="docutils literal notranslate"><span class="pre">CompiledModel</span></code></a><ul>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.coef_names"><code class="docutils literal notranslate"><span class="pre">CompiledModel.coef_names</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.parameter"><code class="docutils literal notranslate"><span class="pre">CompiledModel.parameter()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.match"><code class="docutils literal notranslate"><span class="pre">CompiledModel.match()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.values"><code class="docutils literal notranslate"><span class="pre">CompiledModel.values</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.value_row"><code class="docutils literal notranslate"><span class="pre">CompiledModel.value_row()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.cell"><code class="docutils literal notranslate"><span class="pre">CompiledModel.cell()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.coefficient_table"><code class="docutils literal notranslate"><span class="pre">CompiledModel.coefficient_table()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.with_constants"><code class="docutils literal notranslate"><span class="pre">CompiledModel.with_constants()</span></code></a></li>
@@ -1452,11 +1553,13 @@ reached, and no constant will change that).</p>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.row_kernel"><code class="docutils literal notranslate"><span class="pre">CompiledModel.row_kernel()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.pair_logsums"><code class="docutils literal notranslate"><span class="pre">CompiledModel.pair_logsums()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.row_logsums"><code class="docutils literal notranslate"><span class="pre">CompiledModel.row_logsums()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.numpy_logsums"><code class="docutils literal notranslate"><span class="pre">CompiledModel.numpy_logsums()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.kernel_logsums"><code class="docutils literal notranslate"><span class="pre">CompiledModel.kernel_logsums()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.CompiledModel.stop_for"><code class="docutils literal notranslate"><span class="pre">CompiledModel.stop_for()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#choicegraph.engine.BoundModel"><code class="docutils literal notranslate"><span class="pre">BoundModel</span></code></a><ul>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.stranded_error"><code class="docutils literal notranslate"><span class="pre">BoundModel.stranded_error</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.BoundModel.recomputed"><code class="docutils literal notranslate"><span class="pre">BoundModel.recomputed()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.BoundModel.kept_mb"><code class="docutils literal notranslate"><span class="pre">BoundModel.kept_mb</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.engine.BoundModel.X"><code class="docutils literal notranslate"><span class="pre">BoundModel.X</span></code></a></li>
@@ -1481,6 +1584,7 @@ reached, and no constant will change that).</p>
 <li><a class="reference internal" href="#choicegraph.evaluator.Evaluator.resolve"><code class="docutils literal notranslate"><span class="pre">Evaluator.resolve()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.evaluator.Evaluator.submodel_logsum"><code class="docutils literal notranslate"><span class="pre">Evaluator.submodel_logsum()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.evaluator.Evaluator.eval"><code class="docutils literal notranslate"><span class="pre">Evaluator.eval()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.evaluator.Evaluator.value_rows"><code class="docutils literal notranslate"><span class="pre">Evaluator.value_rows()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.evaluator.Evaluator.factor"><code class="docutils literal notranslate"><span class="pre">Evaluator.factor()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.evaluator.Evaluator.coef"><code class="docutils literal notranslate"><span class="pre">Evaluator.coef()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.evaluator.Evaluator.shadow_segments"><code class="docutils literal notranslate"><span class="pre">Evaluator.shadow_segments()</span></code></a></li>
