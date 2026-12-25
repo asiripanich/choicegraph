@@ -32,7 +32,7 @@ households) in 31 min on one core and 6.3 min on eight. On the whole region with
 
 <p align="center">
   <a href="https://cg.amarin.dev/dev/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 3 minutes" width="560"></a><br>
-  <a href="https://cg.amarin.dev/dev/quickstart.html">Watch it first (3 minutes)</a> or see <a href="https://cg.amarin.dev/dev/videos.html">all nine videos</a>
+  <a href="https://cg.amarin.dev/dev/quickstart.html">Watch it first (3 minutes)</a> or see <a href="https://cg.amarin.dev/dev/videos.html">all ten videos</a>
 </p>
 
 You need Python 3.11 or newer, on Linux, macOS or Windows. This runs ActivitySim's prototype_mtc example (25 zones of
@@ -74,7 +74,7 @@ choicegraph graph . -o model.html
 | read and edit a project in the browser (experimental) | [The browser app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui` |
 | change choicegraph's own code | [Developer guide](https://cg.amarin.dev/stable/develop/) |
 
-Starters for ActivitySim's MTC, SANDAG and MWCOG examples ship with the package
+Starters for ActivitySim's MTC and SANDAG examples ship with the package
 (`choicegraph new myregion --from sandag`). The documentation is at <https://cg.amarin.dev>, built from `docs/` with Sphinx.
 
 ## Licence

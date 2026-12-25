@@ -1,4 +1,5 @@
 $ choicegraph lint WORK/project
+local.yaml sets inputs_dir=WORK/data, skims_dir=WORK
 extends examples/mtc_small -> activitysim/mtc
 mtc_region: runs aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs
 mtc_region: no problems in 2 packages and 33 models (names and links checked; data is not loaded)

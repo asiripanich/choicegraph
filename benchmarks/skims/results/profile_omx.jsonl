@@ -1,6 +1,0 @@
-{"file": "omx_default.omx", "matrix": "CAR_TIME__AM", "dtype": "float64", "chunks": [79, 157], "n_chunks": 2048, "stored_mb": 85.7, "raw_mb": 200.0, "full_read_s": 0.564, "io_only_s": 0.172, "decompress_s": 0.491, "cast_s": 0.034, "hdf5_overhead_s": -0.099, "transient_peak_mb": 300}
-{"file": "omx_default.omx", "matrix": "PT_WAIT__AM", "dtype": "float64", "chunks": [79, 157], "n_chunks": 2048, "stored_mb": 154.2, "raw_mb": 200.0, "full_read_s": 1.351, "io_only_s": 0.24, "decompress_s": 1.197, "cast_s": 0.036, "hdf5_overhead_s": -0.086, "transient_peak_mb": 300}
-{"file": "omx_f32_gzip.omx", "matrix": "CAR_TIME__AM", "dtype": "float32", "chunks": [64, 5000], "n_chunks": 79, "stored_mb": 81.2, "raw_mb": 100.0, "full_read_s": 0.217, "io_only_s": 0.026, "decompress_s": 0.295, "cast_s": 0.054, "hdf5_overhead_s": -0.104, "transient_peak_mb": 200}
-{"file": "npy", "matrix": "CAR_TIME__AM", "full_read_s": 0.04, "raw_mb": 100.0}
-{"sequential_read": "omx_default.omx", "gb": 4.92, "seconds": 2.09, "gb_per_s": 2.35}
-{"sequential_read": "npy", "gb": 6.0, "seconds": 2.93, "gb_per_s": 2.05}

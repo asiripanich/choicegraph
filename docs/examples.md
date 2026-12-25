@@ -12,7 +12,7 @@ then `uv sync`), because the example folders are not in the pip package.
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
 
 To start a project of your own, not run an example, use a starter:
-`choicegraph new NAME --from mtc` (or `sandag`, `mwcog`) makes one that extends the starter and holds only
+`choicegraph new NAME --from mtc` (or `sandag`) makes one that extends the starter and holds only
 what you change ([`new`](cli.md#new)). A starter is a starting point; an example is a finished project that shows one idea.
 
 ## mtc_small
@@ -46,8 +46,8 @@ $ uv run choicegraph run examples/mtc_small --name mtc_small
 On a Mac, run `brew install libomp` first. The `curl` line downloads the example's data (4.7 MB), and the two scripts
 make its roads and its transit lines.
 
-**Expected output.** Three passes, about 3 minutes on a 4-core cloud machine, `done in 169.0 s: 162,011 choice
-rows, 1.01 GB peak`. `demand_change` (the share of car trips that moved) is 2.23% after pass 2, then 0.29% after
+**Expected output.** Three passes, a little over a minute on a 4-core cloud machine, `done in 71.4 s: 161,990 choice
+rows, 0.81 GB peak`. `demand_change` (the share of car trips that moved) is 2.34% after pass 2, then 0.29% after
 pass 3, which stops the loop. [The walkthrough](mtc-loop.md) shows every command's real output, from a run of the region version.
 
 ## mtc_region
@@ -59,7 +59,7 @@ region. It is the example [the walkthrough](mtc-loop.md) runs and captures.
 **What to look at.** `build.py`, which downloads and checks the data, draws the households and writes
 `WORK/project`, a project that extends `examples/mtc_small`. The folder's `README.md` lists what differs
 (the data paths, the assignment's `scale:`, the household to explain and the loop's passes). Transit is opt-in
-here: `--transit` skims the lines each pass and assigns the riders after the loop, which adds close to 4 minutes a
+here: `--transit` skims the lines each pass and assigns the riders after the loop, which adds 2 to 5 minutes a
 pass on 4 cores; without it the models read the input transit skims. Shadow pricing is opt-in too:
 `--shadow-pricing [METHOD]` holds each zone's workers and pupils to its jobs and school places, and the README compares
 the methods.
@@ -74,10 +74,11 @@ $ uv run choicegraph run WORK/project --out WORK/run
 
 `WORK` is a folder of your choosing. The first `build.py` downloads 1.0 GB into it.
 
-**Expected output.** On a Mac laptop in Docker (8 cores, 30 GB) with warm kernels and skim store, the loop settles in
-four passes (4.48%, 1.11% and 0.67% of car trips moved after passes 2, 3 and 4) in 254 seconds, with a 3.5 GB
+**Expected output.** On a cloud machine with 4 cores and 16 GB, with warm kernels and skim store, the loop settles in
+four passes (4.49%, 1.13% and 0.66% of car trips moved after passes 2, 3 and 4) in 405 seconds, with a 1.5 GB
 peak by the run's own count. The first run also compiles the kernels and converts the skims into a 3.0 GB store, which
-later runs share: 316 seconds. Nothing larger than 50,000 households has been run with the loop.
+later runs share. The [whole region](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region) has been
+run too, in blocks.
 
 ## mtc_estimation
 

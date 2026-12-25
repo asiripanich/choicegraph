@@ -152,6 +152,21 @@ def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, cit
     assert spec.read_bytes() == was
 
 
+def test_what_is_typed_as_the_box_of_a_term_opens_takes_the_place_of_what_was_selected(app, page):
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="p.b_pass * transit_pass").click()
+    page.evaluate("""() => new MutationObserver((_, watch) => {  // the moment that the box is there
+        const box = document.querySelector(".sheet textarea");
+        if (box) { watch.disconnect(); box.focus(); box.select(); }
+    }).observe(document.body, { childList: true, subtree: true })""")
+    page.get_by_role("button", name="Edit term 4").click()
+    box = page.locator(".sheet textarea")
+    box.wait_for()
+    page.wait_for_timeout(200)  # what the page does after it has drawn the box is done
+    page.keyboard.type("p.b_pass")
+    assert box.input_value() == "p.b_pass"
+
+
 def test_a_run_is_started_followed_and_opened(app, page, city):
     go(page, app, "run")
     page.get_by_label("Name").fill("from_the_app")

@@ -1,6 +1,0 @@
-# ActivitySim's models in prototype_mwcog's order, then SANDAG ABM3's telecommute_status.
-steps:
-  accessibility: [accessibility_peak, accessibility_offpeak]
-  long_term: [work_from_home, transit_pass_subsidy, transit_pass_ownership, auto_ownership, free_parking]
-  telecommuting: [telecommute_frequency, telecommute_status]
-  outputs: [write_tables]

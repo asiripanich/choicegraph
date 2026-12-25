@@ -15,6 +15,8 @@ import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.steps.steps import ShippedStep
 from choicegraph.errors import DataError, SpecError
+from choicegraph.extend import StepContext
+from choicegraph.extensions.aequilibrae import roads as roads_module
 from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, _refuse_stranded, check, equilibrium, skim
 from choicegraph.skimstore import SkimStoreWriter
 from citydata import copy_city
@@ -244,14 +246,17 @@ def build(world, **options):
 
 @needs_aequilibrae
 @pytest.mark.slow
-def test_a_loop_with_road_assignment_settles(tmp_path):
+def test_a_loop_with_road_assignment_settles(tmp_path, monkeypatch):
+    started, spied = [], roads_module.start_from
+    monkeypatch.setattr(roads_module, "start_from", lambda *a: started.append(spied(*a)) or started[-1])
     proj = project(tmp_path, capacity=10.0)
     assert not describe(proj).problems
     cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 300})
     cg.simulate()
     loops = cg.log.loops
     assert loops["converged"][-1] and loops.height > 2
-    assert loops["gap"].max() <= 1e-5 and loops["vehicle_hours"].min() > 0
+    assert loops["gap"][0] <= 1e-4 and loops["gap"][1:].max() <= 1e-5  # the first pass may stop at 10 times gap:
+    assert loops["vehicle_hours"].min() > 0
     links = pl.read_parquet(tmp_path / "run" / "outputs" / "aequilibrae" / "links.parquet")
     assert 999_999 not in links["from_node"].to_list() + links["to_node"].to_list()
     assert (links["distance"] == 0.5).all()  # links: distance:, for choicegraph compare's vehicle distance
@@ -262,6 +267,14 @@ def test_a_loop_with_road_assignment_settles(tmp_path):
     zones = cg.world.skim_catalog.base().zone_ids.tolist()
     demand = cg.log.demand.filter(pl.col("origin") != pl.col("destination"))["trips"].sum()
     assert links.filter(pl.col("from_node").is_in(zones))["volume"].sum() == pytest.approx(demand, rel=1e-6)
+    # some passes started from the one before, and the loop ends where one does whose passes all start from empty roads
+    assert any(started)
+    monkeypatch.setattr(StepContext, "kept", lambda step: None)
+    cg = choicegraph.open(proj, run_dir=tmp_path / "fresh", options={"households": 300})
+    cg.simulate()
+    fresh = pl.read_parquet(tmp_path / "fresh" / "outputs" / "aequilibrae" / "links.parquet")
+    assert cg.log.loops["demand_change"].to_list() == pytest.approx(loops["demand_change"].to_list(), abs=1e-3)
+    assert links["time"].to_numpy() == pytest.approx(fresh["time"].to_numpy(), rel=1e-3)
 
 
 @needs_aequilibrae
@@ -300,6 +313,115 @@ def test_trips_from_a_file_join_the_traffic(tmp_path):
     assert np.allclose(links["volume"], links["volume_car"] + links["volume_truck"])
     room = links.select((pl.col("volume_car") + 2 * pl.col("volume_truck")) / (10.0 * hours)).to_series()
     assert np.allclose(links["volume_to_capacity"], room)
+
+
+LINES = """            transit:
+              classes: {bus: {skims: {in_vehicle: bus_ride, boardings: bus_boards}}}
+              walk: {speed: 3, access: 0.2, transfer: 0.1}
+              skim_again: 0
+"""
+
+
+def bus_ring(tmp_path: Path) -> tuple[Path, int]:
+    """The project of a loop in which a bus goes round the ring, on roads that the morning fills up, and its zones."""
+    proj = project(tmp_path, capacity=10.0, loop=LOOP.rstrip() + "\n" + LINES)
+    with (proj / "packages" / "roads" / "entities.yaml").open("a") as f:
+        f.write("  transit_segments: {key: segment_id, attrs: [road_link, delay, headway_AM, headway_IP]}\n")
+    links = pl.read_csv(proj / "links.csv")
+    zones = links.filter(pl.col("from_node") < 1000)["from_node"].to_list()
+    n = len(zones)
+    pl.DataFrame(
+        {
+            "segment_id": range(1, n + 1),
+            "line": ["round"] * n,
+            "type": ["local"] * n,
+            "seq": range(n),
+            "from_node": [1000 + i for i in range(n)],
+            "to_node": [1000 + (i + 1) % n for i in range(n)],
+            "board": [True] * n,
+            "alight": [True] * n,
+            "minutes": [3.0] * n,
+            "delay": [0.5] * n,
+            "road_link": range(1, n + 1),
+            "headway_AM": [10.0] * n,
+            "headway_IP": [20.0] * n,
+        }
+    ).write_csv(proj / "segments.csv")
+    ways = [(z, 1000 + i) for i, z in enumerate(zones)]
+    ways += [(b, a) for a, b in ways]
+    pl.DataFrame(
+        {
+            "walk_id": range(1, len(ways) + 1),
+            "from_node": [a for a, _ in ways],
+            "to_node": [b for _, b in ways],
+            "distance": [0.1] * len(ways),
+        }
+    ).write_csv(proj / "walks.csv")
+    data = proj / "data.py"
+    data.write_text(
+        data.read_text()
+        + """
+    import polars as pl
+
+    for table, file in (("transit_segments", "segments"), ("walk_links", "walks")):
+        world.add(table, pl.read_csv(Path(__file__).parent / f"{file}.csv"))
+"""
+    )
+    return proj, n
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_a_loop_skims_its_buses_again_only_when_the_roads_have_slowed_them(tmp_path, monkeypatch):
+    proj, zones = bus_ring(tmp_path)
+    skimmed, skim_lines = [], roads_module.skim_transit
+    monkeypatch.setattr(roads_module, "skim_transit", lambda *a: skimmed.append(a[1]) or skim_lines(*a))
+
+    def run(name: str, again: str):
+        text = (proj / "packages" / "aequilibrae" / "package.yaml").read_text()
+        (proj / "packages" / "aequilibrae" / "package.yaml").write_text(re.sub("skim_again: .*", again, text))
+        skimmed.clear()
+        cg = choicegraph.open(proj, run_dir=tmp_path / name, options={"households": 300})
+        cg.simulate()
+        return cg.world.current_skims(), skimmed.copy()
+
+    exact, every = run("exact", "skim_again: 0")
+    assert every[:4] == ["AM", "IP", "AM", "IP"]
+    kept, periods = run("kept", "skim_again: 0.1")
+    assert periods == ["AM", "IP", "AM"]  # the second pass's trips slowed the bus by 0.4 minutes in AM and 0.01 in IP
+    for period in ("AM", "IP"):
+        ride, true = kept.matrix("bus_ride", period), exact.matrix("bus_ride", period)
+        assert np.asarray(true).max() > zones * 3.5 - 3.5 and np.allclose(ride, true, atol=0.1)
+        assert np.array_equal(kept.matrix("bus_boards", period), exact.matrix("bus_boards", period))
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_a_run_carried_on_from_a_checkpoint_keeps_the_transit_skims_that_one_that_never_stopped_keeps(
+    tmp_path, monkeypatch
+):
+    proj, _ = bus_ring(tmp_path)
+    file = proj / "packages" / "aequilibrae" / "package.yaml"
+    head, assign = re.sub("skim_again: .*", "skim_again: 0.6", file.read_text()).split("steps:\n")
+    empty = assign[assign.index("  - use: aequilibrae.assign") :].replace(
+        "use: aequilibrae.assign", "stage: empty\n    use: aequilibrae.free_flow", 1
+    )
+    file.write_text(f"{head}steps:\n" + re.sub(r"(?m)^ *(matrices|scale):.*\n", "", empty).rstrip() + "\n" + assign)
+    text = (proj / "project.yaml").read_text()
+    (proj / "project.yaml").write_text(text.replace("  - loop:", "  - aequilibrae.empty\n  - loop:", 1))
+    skimmed, skim_lines = [], roads_module.skim_transit
+    monkeypatch.setattr(roads_module, "skim_transit", lambda *a: skimmed.append(a[1]) or skim_lines(*a))
+    whole = choicegraph.open(proj, run_dir=tmp_path / "whole", options={"households": 300})
+    whole.checkpoint_to(tmp_path / "checkpoints").simulate()
+    assert skimmed == ["AM", "IP", "AM"]  # the empty roads, and then only the period that the loop fills up
+    skimmed.clear()
+    first = min(f for f in (tmp_path / "checkpoints").iterdir() if "free_flow" in f.name)
+    rest = choicegraph.resume(first, into=tmp_path / "rest").finish()
+    assert skimmed == ["AM"]
+    skims, again = whole.world.current_skims(), rest.world.current_skims()
+    for name in ("bus_ride", "bus_boards", "car_time"):
+        for period in ("AM", "IP"):
+            assert np.array_equal(skims.matrix(name, period), again.matrix(name, period)), (name, period)
 
 
 @needs_aequilibrae

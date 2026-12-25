@@ -62,8 +62,11 @@ def test_the_heartbeat_comes_every_so_many_seconds_and_never_with_zero_or_quiet(
         with board:
             board.phase("blocks")
             capsys.readouterr()
-            time.sleep(0.15)
-        assert bool(capsys.readouterr().out) == said
+            out, until = "", time.monotonic() + (30 if said else 0.15)  # a busy machine is late
+            while not out and time.monotonic() < until:
+                time.sleep(0.01)
+                out = capsys.readouterr().out
+        assert bool(out + capsys.readouterr().out) == said
 
 
 def test_a_detail_goes_to_the_log_alone_also_before_the_log_is_open(tmp_path, capsys):

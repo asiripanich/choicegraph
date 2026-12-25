@@ -77,6 +77,22 @@ did in 0.1.0, except where a fix below says otherwise. The first run after the u
 - The docs have [a section on the Bay Area](docs/bay-area.md), from the raw data to the fitted models, with a video.
 - `choicegraph study` says again that a project without `skims:` has none to vary; it complained about the skim's name instead.
 
+### Roads and transit in a loop
+
+- Each road assignment starts from the volumes that the last pass ended with, and AequilibraE goes on from there. The first pass, whose
+  trips the second replaces, stops at 10 times `gap:` (0.01 at most). The Bay Area's roads with 50,000 households need 17 and 8
+  iterations in the third and fourth pass, where they needed 54 and 48.
+- `skim_again:` under `transit:` keeps a period's transit skims until some line on the roads takes this many minutes more or less than
+  when they were made. The MTC examples set it to 1. With the roads' start it takes a whole run with transit from 41 minutes to 32.
+- `aequilibrae.transit_assign` finds only what it needs when a class has `key:` lines: 284 s for those riders, where it took 415 s.
+- A transit search no longer waits for the thread of AequilibraE's progress bar, which sleeps half a second at a time.
+  `examples/mtc_small` takes 71 s, where it took 91 s.
+- A road assignment frees its matrices before the next one starts. A run of 50,000 households peaks at
+  2.6 GB with transit and 1.5 GB without, where it was 3.8 and 2.0 GB.
+- The `aequilibrae` extra takes AequilibraE 2.0 only, not a later 2.x, until the start has been tried with it.
+- For steps: `step.keep(value)` keeps something for the step's next pass of a loop, `step.kept()` gives it back, and `step.goes_on` says
+  whether this is the first pass of a loop that may run more.
+
 ### Checked against ActivitySim, choice by choice
 
 - `choicegraph compare activitysim ASIM_OUTPUT PROJECT` lists every choice a project makes that ActivitySim did not, model by
@@ -248,6 +264,9 @@ Import a folder again to get the changes below: a project that an earlier versio
   `summaries: {}` takes none of the parent's. A parent's summary that the project's run cannot work out (it reads
   a column no step of the run makes) is left out, with a note in lint and in the run's output, instead of stopping
   lint. Lint warns when a project writes again a summary that a parent's Python summary takes.
+- The MWCOG starter is gone. It held seven of prototype_mwcog's models and needed a file of workplaces from an ActivitySim run. `choicegraph
+  import activitysim` now makes a project of the whole example, which chooses what ActivitySim chooses. A project that says
+  `extends: activitysim/mwcog` needs its files: make it from the import, or copy the starter from 0.1.0.
 
 ### Results that change
 

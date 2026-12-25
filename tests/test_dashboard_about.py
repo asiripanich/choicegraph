@@ -14,7 +14,7 @@ from choicegraph.extensions.activitysim import projects as starters
 STARTERS = Path(starters.__path__[0])
 
 
-@pytest.mark.parametrize("name, clock", [("mtc", True), ("mwcog", False), ("sandag", False)])
+@pytest.mark.parametrize("name, clock", [("mtc", True), ("sandag", False)])
 def test_what_the_shipped_projects_say_of_their_rows(name, clock):
     decl = ProjectDecl.load(STARTERS / name).declarations()
     about = About.of(decl)

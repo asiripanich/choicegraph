@@ -63,7 +63,7 @@ def _repo_files():
         kind = "parameters" if f.name.endswith(".parameters.yaml") else folder or NAMED.get(f.name)
         if kind is None and f.name in NOT_MODELS:
             continue
-        if kind is None and ("/models/" in rel or rel.startswith(("benchmarks/skims/specs/", "tests/data/"))):
+        if kind is None and ("/models/" in rel or rel.startswith("tests/data/")):
             kind = "model"
         if kind is not None:
             yield f, kind

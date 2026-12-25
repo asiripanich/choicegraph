@@ -387,7 +387,7 @@ docs = [
 
 [package.metadata]
 requires-dist = [
-    { name = "aequilibrae", marker = "extra == 'aequilibrae'", specifier = ">=2.0,<3" },
+    { name = "aequilibrae", marker = "extra == 'aequilibrae'", specifier = ">=2.0,<2.1" },
     { name = "h5py", specifier = ">=3.8" },
     { name = "numba", specifier = ">=0.60" },
     { name = "numpy", specifier = ">=1.26" },
@@ -400,7 +400,7 @@ provides-extras = ["aequilibrae"]
 [package.metadata.requires-dev]
 browser = [{ name = "playwright", specifier = ">=1.63" }]
 dev = [
-    { name = "aequilibrae", marker = "sys_platform != 'darwin'", specifier = ">=2.0,<3" },
+    { name = "aequilibrae", marker = "sys_platform != 'darwin'", specifier = ">=2.0,<2.1" },
     { name = "cg-av", editable = "examples/own_code/cg_av" },
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pre-commit", specifier = ">=4.7.0" },

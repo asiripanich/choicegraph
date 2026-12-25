@@ -19,7 +19,7 @@ from choicegraph.spec import ChoiceModel, parse_spec
 from citydata import CITY, copy_with_destination
 
 STARTERS = Path(starters.__path__[0])
-EVERY = [STARTERS / name for name in ("mtc", "sandag", "mwcog")] + [CITY]
+EVERY = [STARTERS / name for name in ("mtc", "sandag")] + [CITY]
 each_project = pytest.mark.parametrize("root", EVERY, ids=[p.name for p in EVERY])
 
 
