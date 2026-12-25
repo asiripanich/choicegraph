@@ -44,7 +44,6 @@ import warnings
 import zlib
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -546,8 +545,9 @@ class Skimmed:
     Skimming the lines takes most of a pass. Their skims change with the minutes of the buses on the roads alone, and those
     hardly change in the quiet periods and in a loop's later passes: `skim_again` is how many minutes a line may gain or lose
     first. The minutes are kept beside the skims, in their version's folder, and stay those that the skims were made with
-    for as long as the skims are kept, so small changes can't add up. A scenario that starts from the skims of its base run
-    makes its own first, so that `compare` finds a change that is smaller than `skim_again`."""
+    for as long as the skims are kept, so small changes can't add up. A checkpoint takes them along, so a run that carries on
+    keeps what it would have kept. A scenario that starts from the skims of its base run makes its own first, as only the
+    skims are linked into its folder, so that `compare` finds a change that is smaller than `skim_again`."""
 
     FILE = "lines.npz"
 
@@ -566,14 +566,13 @@ class Skimmed:
         versions = step.world.skim_catalog.versions()
         if versions and (versions[-1].folder / self.FILE).exists():
             with np.load(versions[-1].folder / self.FILE) as f:
-                if f["of"].tolist() == self._of(versions[-1].folder):
+                if f["of"].tolist() == self._of(versions[-1].digest):
                     self._last = {k: f[k] for k in f.files if k != "of"}
                     self._skims = versions[-1].store
 
-    def _of(self, folder: Path) -> list[str]:
-        """What the minutes in the folder belong to: the lines and settings, and the folder itself, which is another one
-        when a scenario takes over the skims of its base run."""
-        return [str(self._made_with), str(folder.resolve())]
+    def _of(self, skims: str) -> list[str]:
+        """What the minutes belong to: the lines and settings, and the skims (their digest) that they lie beside."""
+        return [str(self._made_with), skims]
 
     def keeps(self, timed: pl.DataFrame, period: str) -> bool:
         """Whether the last version's skims of the period are near enough for the lines with these minutes."""
@@ -590,8 +589,8 @@ class Skimmed:
 
     def save(self) -> None:
         """Keep the minutes beside the version that the step has just written."""
-        folder = self._step.world.skim_catalog.versions()[-1].folder
-        np.savez(folder / self.FILE, of=self._of(folder), **self._minutes)  # type: ignore[arg-type]  # numpy's flags
+        written = self._step.world.skim_catalog.versions()[-1]
+        np.savez(written.folder / self.FILE, of=self._of(written.digest), **self._minutes)  # type: ignore[arg-type]  # numpy's flags
 
 
 def assign_transit(step: StepContext) -> None:

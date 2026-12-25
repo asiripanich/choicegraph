@@ -127,7 +127,7 @@ A pass does not start afresh:
 
 | pass | starts from | stops at |
 | --- | --- | --- |
-| first | empty roads | 10 times `gap:`, since the second pass's trips [replace these](../models/loops.md#averaging) |
+| first | empty roads | 10 times `gap:` (0.01 at most), since the second pass's trips [replace these](../models/loops.md#averaging) |
 | second | empty roads as a rule, since its trips are all new: the first pass's are not kept | `gap:` |
 | later ones | the last pass's volumes: the part of its trips that is still made stays where it is, and the new trips are spread over the paths that carried most of them | `gap:` |
 
@@ -244,12 +244,12 @@ their `minutes`. Each class in each period is a run of optimal strategies to eve
 1 s a class and period on 25 zones and about 9 s on 4 cores on MTC's 1,454 zones (MTC's 1,369 lines): five classes
 in five periods take 4 to 6 minutes on the region, before the loop. A pass then works out only the periods whose buses changed
 (`skim_again`, below). Each class and period is written as soon as it is
-found, so the skims never sit in memory together (the region run peaks at 2.1 GB with 50,000 households).
+found, so the skims never sit in memory together (the region run peaks at 2.6 GB with 50,000 households).
 
 Only the buses that share roads with cars change from pass to pass, and in quiet periods and later passes they hardly do.
-With `skim_again: 1`, a period keeps the skims it has until some line, from end to end, takes over a minute more or less than
-when they were made. Left out it is 0, and every change counts. A period that is never skimmed again keeps the times of the
-empty roads, so its buses are up to that much too fast, never too slow: keep it small. A scenario that
+With `skim_again: 1`, a period keeps the skims it has until some line takes over a minute more or less than when they were
+made, all its pieces' changes added up. Left out it is 0, and every change counts. A period that is never skimmed again
+keeps the times of the empty roads, so its buses are up to that much too fast, never too slow: keep it small. A scenario that
 [starts from its base run](../scenarios.md) always skims the lines on its own roads first. To compare scenarios that change a
 line by less than this, set it to 0 in both.
 

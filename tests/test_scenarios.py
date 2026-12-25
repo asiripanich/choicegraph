@@ -4,6 +4,7 @@ import json
 import shutil
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 import pytest
 import yaml
@@ -12,11 +13,13 @@ import choicegraph
 from choicegraph.cli import main
 from choicegraph.core import side_by_side
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.saved.warm import WarmStart
 from choicegraph.core.settings.extends import config_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
 from choicegraph.machine.files import discard
+from choicegraph.skimstore import SkimStore, SkimStoreWriter, store_digest
 from citydata import Ended, copy_city, copy_loop
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
@@ -303,6 +306,23 @@ def test_a_scenario_loop_starts_from_the_base_run_final_road_times(loop, capsys)
     discard(runs / "base" / "state" / "skims")  # the base's road times went: the run says so and stops
     assert main(["run", str(loop), "--scenario", "dear", *OPT]) == 1
     assert "run the base again, or this run with --cold" in capsys.readouterr().err
+
+
+def test_a_scenario_takes_the_road_times_of_its_base_and_not_what_a_step_kept_beside_them(tmp_path):
+    base, zones = tmp_path / "base", np.array([1, 2, 3])
+    with SkimStoreWriter(base, zones) as w:
+        w.add("time", "AM", np.arange(9.0).reshape(3, 3))
+    SkimStore(base).transposed("time", "AM")
+    (base / "lines.npz").write_bytes(b"of a step")
+    copy = WarmStart("runs/base", 1, store_digest(base), folder=base).copy_to(tmp_path / "scenario" / "iter_01")
+    assert sorted(f.name for f in copy.rglob("*")) == [
+        "manifest.json",
+        "skims.bin",
+        "time__AM.npy",
+        "transposed",
+        "zones.npy",
+    ]
+    assert np.array_equal(SkimStore(copy).matrix("time", "AM"), SkimStore(base).matrix("time", "AM"))
 
 
 def test_a_scenario_carried_on_from_a_checkpoint_starts_its_loop_where_its_run_did(loop, capsys):

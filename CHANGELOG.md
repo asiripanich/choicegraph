@@ -75,8 +75,8 @@ did in 0.1.0, except where a fix below says otherwise. The first run after the u
 ### Roads and transit in a loop
 
 - Each road assignment starts from the volumes that the last pass ended with, and AequilibraE goes on from there. The first pass, whose
-  trips the second replaces, stops at 10 times `gap:`. The Bay Area's roads with 50,000 households need 17 and 8 iterations in the third
-  and fourth pass, where they needed 54 and 48.
+  trips the second replaces, stops at 10 times `gap:` (0.01 at most). The Bay Area's roads with 50,000 households need 17 and 8
+  iterations in the third and fourth pass, where they needed 54 and 48.
 - `skim_again:` under `transit:` keeps a period's transit skims until some line on the roads takes this many minutes more or less than
   when they were made. The MTC examples set it to 1. With the roads' start it takes a whole run with transit from 41 minutes to 32.
 - `aequilibrae.transit_assign` finds only what it needs when a class has `key:` lines: 284 s for those riders, where it took 415 s.

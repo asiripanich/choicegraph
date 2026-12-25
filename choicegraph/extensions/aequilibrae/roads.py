@@ -37,8 +37,8 @@ run's skims, usually a file of their own in the list of skims:, and are the same
 
 In a loop, a pass goes on from the volumes the last one ended with (see start.py): AequilibraE starts with the part of
 the last trips that are still made on their roads, and the new trips on the paths that carried most. The first pass stops
-at 10 times the gap:, since the loop's averages leave its trips out, and the second starts from empty roads as a rule, since
-its trips are all new.
+at 10 times the gap: (at 0.01 at most, where gap: is narrower), since the loop's averages leave its trips out, and the second
+starts from empty roads as a rule, since its trips are all new.
 
 The run folder's outputs/<package>/links.parquet holds each link's final time and volumes in vehicles (the volume over
 capacity counts each by its pce), and its distance when links: names one (`choicegraph compare` sums volume times
@@ -88,7 +88,8 @@ from .transit import (
 MODES = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"  # AequilibraE's mode letters, one per class
 _SETTINGS = {"periods", "links", "bpr", "classes", "algorithm", "gap", "max_iterations", "cores"}
 _OPTIONAL = {"matrices", "scale", "transit"}
-FIRST_PASS = 10  # times gap: is near enough in the first pass of a loop
+FIRST_PASS = 10  # times gap: is near enough in the first pass of a loop,
+FIRST_GAP = 0.01  # up to here: a wider gap leaves times that the second pass's trips should not be made on
 
 
 @dataclass
@@ -369,7 +370,9 @@ def assign_roads(step: StepContext) -> None:
     if not links.table.height:
         raise DataError(f"{where}: the links table is empty")
     demand = _demand(step, opts, where) if "matrices" in opts else None
-    gap = float(opts["gap"]) * (FIRST_PASS if step.goes_on else 1)
+    gap = float(opts["gap"])
+    if step.goes_on:
+        gap = max(gap, min(FIRST_PASS * gap, FIRST_GAP))
     run = {k: opts[k] for k in ("algorithm", "max_iterations", "cores")} | {"gap": gap}
     keeps = bool(demand is not None and step.loop and step.team.alone)
     last: _Last | None = step.kept() if keeps else None

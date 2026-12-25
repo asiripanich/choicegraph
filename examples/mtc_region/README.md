@@ -14,7 +14,7 @@ uv run choicegraph run WORK/project --out WORK/run
 `WORK` is a folder of your choosing. The first `build.py` downloads 1.0 GB. On a Mac, run `brew install libomp` first.
 
 Transit is opt-in: add `--transit` to `build.py` to skim the transit lines each pass, on the roads as assigned,
-and put the riders on the lines after the loop, as `mtc_small` does. It adds 1 to 4 minutes a pass on 4 cores,
+and put the riders on the lines after the loop, as `mtc_small` does. It adds 2 to 5 minutes a pass on 4 cores,
 so without it the models read the input transit skims and no riders are assigned.
 
 Shadow pricing is opt-in too: add `--shadow-pricing` to hold each zone's workers and pupils to its jobs and school

@@ -322,10 +322,8 @@ LINES = """            transit:
 """
 
 
-@needs_aequilibrae
-@pytest.mark.slow
-def test_a_loop_skims_its_buses_again_only_when_the_roads_have_slowed_them(tmp_path, monkeypatch):
-    """A bus goes round the ring, on roads that the morning fills up."""
+def bus_ring(tmp_path: Path) -> tuple[Path, int]:
+    """The project of a loop in which a bus goes round the ring, on roads that the morning fills up, and its zones."""
     proj = project(tmp_path, capacity=10.0, loop=LOOP.rstrip() + "\n" + LINES)
     with (proj / "packages" / "roads" / "entities.yaml").open("a") as f:
         f.write("  transit_segments: {key: segment_id, attrs: [road_link, delay, headway_AM, headway_IP]}\n")
@@ -369,6 +367,13 @@ def test_a_loop_skims_its_buses_again_only_when_the_roads_have_slowed_them(tmp_p
         world.add(table, pl.read_csv(Path(__file__).parent / f"{file}.csv"))
 """
     )
+    return proj, n
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_a_loop_skims_its_buses_again_only_when_the_roads_have_slowed_them(tmp_path, monkeypatch):
+    proj, zones = bus_ring(tmp_path)
     skimmed, skim_lines = [], roads_module.skim_transit
     monkeypatch.setattr(roads_module, "skim_transit", lambda *a: skimmed.append(a[1]) or skim_lines(*a))
 
@@ -386,8 +391,37 @@ def test_a_loop_skims_its_buses_again_only_when_the_roads_have_slowed_them(tmp_p
     assert periods == ["AM", "IP", "AM"]  # the second pass's trips slowed the bus by 0.4 minutes in AM and 0.01 in IP
     for period in ("AM", "IP"):
         ride, true = kept.matrix("bus_ride", period), exact.matrix("bus_ride", period)
-        assert np.asarray(true).max() > len(zones) * 3.5 - 3.5 and np.allclose(ride, true, atol=0.1)
+        assert np.asarray(true).max() > zones * 3.5 - 3.5 and np.allclose(ride, true, atol=0.1)
         assert np.array_equal(kept.matrix("bus_boards", period), exact.matrix("bus_boards", period))
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_a_run_carried_on_from_a_checkpoint_keeps_the_transit_skims_that_one_that_never_stopped_keeps(
+    tmp_path, monkeypatch
+):
+    proj, _ = bus_ring(tmp_path)
+    file = proj / "packages" / "aequilibrae" / "package.yaml"
+    head, assign = re.sub("skim_again: .*", "skim_again: 0.6", file.read_text()).split("steps:\n")
+    empty = assign[assign.index("  - use: aequilibrae.assign") :].replace(
+        "use: aequilibrae.assign", "stage: empty\n    use: aequilibrae.free_flow", 1
+    )
+    file.write_text(f"{head}steps:\n" + re.sub(r"(?m)^ *(matrices|scale):.*\n", "", empty).rstrip() + "\n" + assign)
+    text = (proj / "project.yaml").read_text()
+    (proj / "project.yaml").write_text(text.replace("  - loop:", "  - aequilibrae.empty\n  - loop:", 1))
+    skimmed, skim_lines = [], roads_module.skim_transit
+    monkeypatch.setattr(roads_module, "skim_transit", lambda *a: skimmed.append(a[1]) or skim_lines(*a))
+    whole = choicegraph.open(proj, run_dir=tmp_path / "whole", options={"households": 300})
+    whole.checkpoint_to(tmp_path / "checkpoints").simulate()
+    assert skimmed == ["AM", "IP", "AM"]  # the empty roads, and then only the period that the loop fills up
+    skimmed.clear()
+    first = min(f for f in (tmp_path / "checkpoints").iterdir() if "free_flow" in f.name)
+    rest = choicegraph.resume(first, into=tmp_path / "rest").finish()
+    assert skimmed == ["AM"]
+    skims, again = whole.world.current_skims(), rest.world.current_skims()
+    for name in ("bus_ride", "bus_boards", "car_time"):
+        for period in ("AM", "IP"):
+            assert np.array_equal(skims.matrix(name, period), again.matrix(name, period)), (name, period)
 
 
 @needs_aequilibrae

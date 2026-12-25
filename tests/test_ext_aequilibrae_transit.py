@@ -361,7 +361,7 @@ def test_a_period_keeps_its_skims_until_a_line_takes_other_minutes(tmp_path):
         kept = [done.keeps(lines.with_columns(minutes=pl.Series([a, b, a_too])), period) for period in ("AM", "PM")]
         folder = tmp_path / str(len(versions))
         folder.mkdir()
-        versions.append(SimpleNamespace(folder=folder, store=None))
+        versions.append(SimpleNamespace(folder=folder, store=None, digest=folder.name))
         done.save()
         return kept
 
@@ -377,7 +377,10 @@ def test_a_period_keeps_its_skims_until_a_line_takes_other_minutes(tmp_path):
     ]  # AM's skims are those of the last pass now, and PM's still of the first
     assert a_pass(17.5, 13, 4, wait=0.4) == [False, False]
     assert a_pass(17.5, 13, 4, wait=0.4, lines=pieces.with_columns(headway_AM=pl.lit(9.0))) == [False, False]
-    versions.append(SimpleNamespace(folder=shutil.copytree(tmp_path / "5", tmp_path / "scenario"), store=None))
-    assert a_pass(17.5, 13, 4, wait=0.4, lines=pieces.with_columns(headway_AM=pl.lit(9.0))) == [False, False]
-    versions.append(SimpleNamespace(folder=tmp_path, store=None))  # skims of another step
+    # a checkpoint takes the minutes along with the skims, and they are not those of other skims
+    copy = shutil.copytree(tmp_path / "5", tmp_path / "checkpoint")
+    for digest, kept in (("5", True), ("other", False)):
+        versions.append(SimpleNamespace(folder=copy, store=None, digest=digest))
+        assert a_pass(17.5, 13, 4, wait=0.4, lines=pieces.with_columns(headway_AM=pl.lit(9.0))) == [kept, kept]
+    versions.append(SimpleNamespace(folder=tmp_path, store=None, digest="5"))  # skims of another step
     assert a_pass(17.5, 13, 4) == [False, False]
