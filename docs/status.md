@@ -12,6 +12,10 @@ region with the road assignment loop.
 - **ActivitySim models.** Every ActivitySim 1.6 step of prototype_mtc. On its 5,000 households, 336 of 377
   summaries are within two standard errors of ActivitySim's over 40 seeds
   ([parity](performance.md#parity-with-activitysim)).
+- **A check against your own ActivitySim run.** `choicegraph compare activitysim` lists every choice and column of a
+  project that differs from a finished ActivitySim run's, model by model
+  ([how](import-activitysim.md#6-check-that-it-chooses-the-same)). It does not compare location models with shadow
+  prices, or destinations sampled among two-zone small zones.
 - **SANDAG ABM3.** Every resident model through parking location, ActivitySim's final tables and ABM3's trip
   matrices (it has no summarize step).
 - **Compiled kernels.** The MTC starter's larger models compute their utilities in 29 Numba kernels, and NumPy

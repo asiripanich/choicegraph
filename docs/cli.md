@@ -22,6 +22,7 @@ $ choicegraph --help
 | [`list`](#list) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
 | [`compare`](#compare) | two saved runs | puts a scenario's results beside its base run's |
+| [`compare activitysim`](#compare-activitysim) | a finished ActivitySim run | lists the choices that differ from ActivitySim's, model by model |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML only | builds the kernels the project's models need, so that runs start warm |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
@@ -40,7 +41,7 @@ A script can tell how a command ended from its exit code. Errors go to stderr, a
 | exit code | the command |
 |---|---|
 | 0 | did what it was asked |
-| 1 | started a run that failed, or checked something and found a problem (`lint`), a stale step (`status`) or a kernel that does not compile (`compile`) |
+| 1 | started a run that failed, or checked something and found a problem (`lint`), a stale step (`status`), a kernel that does not compile (`compile`) or a choice that ActivitySim did not make (`compare activitysim`) |
 | 2 | was refused, and nothing was done: a misspelt name or flag, options that do not go together, a project with lint problems |
 | 130 | was stopped with Ctrl-C |
 
@@ -190,6 +191,25 @@ Households that either run skipped are left out of both. It loads no model; it e
 missing or did not finish, and when the runs are of different household samples or seeds (`--anyway` compares
 those too). A `note:` line names each other thing the runs were told differently, such as an option, a file edited
 between the two runs that the scenario does not change itself, or another version of choicegraph.
+
+## compare activitysim
+
+```console
+$ choicegraph compare activitysim ASIM_OUTPUT OUT_DIR
+$ choicegraph compare activitysim ASIM_OUTPUT OUT_DIR --model stop_frequency
+```
+
+Holds a project against a finished ActivitySim 1.6 run. It runs each model of the project from ActivitySim's own tables,
+as they stood just before ActivitySim ran that model, with the random numbers ActivitySim drew, and lists every choice
+and every column that differs. `ASIM_OUTPUT` is the run's output folder and `OUT_DIR` the project (left out, the one of
+this folder). `--model` compares that model alone and prints the utilities of the first choices that differ;
+`--base-seed` is the run's `rng_base_seed`, if it had one.
+
+The differences go to `differences.csv` and `columns.csv` in `compare-activitysim/`, or in the folder of `--out`. The
+command ends with 0 when nothing differs apart from rounding, 1 when something does, and 2 when the two cannot be
+compared. A difference that is a fault of ActivitySim's own is named as one and still counts.
+[Check that it chooses the same](import-activitysim.md#6-check-that-it-chooses-the-same) says how to run ActivitySim for
+it, how to find a difference's cause, and what it does not compare.
 
 ## list
 

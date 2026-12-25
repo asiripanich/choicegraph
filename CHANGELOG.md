@@ -3,6 +3,28 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+### New
+
+- `choicegraph compare activitysim ASIM_OUTPUT PROJECT` lists every choice a project makes that ActivitySim did not, model by
+  model. It runs each model from a finished ActivitySim 1.6 run's own tables with ActivitySim's random numbers, so no
+  difference is chance, and it names ActivitySim's own faults where they are the cause
+  ([how](docs/import-activitysim.md#6-check-that-it-chooses-the-same)).
+
+### Results that change
+
+Found by comparing the imports of ActivitySim's examples with ActivitySim. Import your configs again to have them.
+
+- University students' tours are scheduled with the spec that `TOUR_SPEC_SEGMENTS` gives them (ARC, MWCOG, SEMCOG). They took the
+  school tours' spec, and every mandatory tour's logsum had the mode choice coefficients of an at-work subtour.
+- The mode choice logsum of a destination is that of a person and a zone, not of a tour with a type and hours (ARC, SEMCOG).
+- `other_than(...)` in a model's preprocessor counts the members of the household among the model's choosers alone, and
+  `school_zone_id < 0` asks whether there is no school zone.
+- Free hours and window overlaps are scaled as the preprocessor scales them (MWCOG and SEMCOG divide them by 2.25).
+- `(...) & tt.adjacent_window_before(...)` is true for an odd number of free hours, as numpy works it out (PSRC, SEMCOG).
+- The composition of a joint tour reads the household's columns where a person has one of the same name (ARC's `is_suburban`).
+
 ## 0.1.1 (2026-12-25)
 
 A review of the whole code: bugs put right, faster start and lookups, and modules in folders. Models choose as they did in 0.1.0,

@@ -8,13 +8,14 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,lint,config,list,compare,new,copy,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+                   {graph,lint,config,list,compare,compare
+                   activitysim,new,copy,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,lint,config,list,compare,new,copy,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+  {graph,lint,config,list,compare,compare activitysim,new,copy,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     lint                check declarations, models, links and measures without loading data
     config              print what project.yaml resolves to, each value with the file it came from
@@ -23,6 +24,9 @@ positional arguments:
                         disk
     compare             a scenario's run beside its base run: summaries, trips, roads, time and
                         memory
+    compare activitysim
+                        whether each model of a project chooses what ActivitySim chose, from its
+                        output folder
     new                 make a project folder that extends a starter and holds only your changes
                         (--copy: all its files)
     copy                copy one step's files (its spec, coefficients) from the project's parent
@@ -152,6 +156,37 @@ options:
   --base RUN  the run to compare it with (default: the run of its flow without a scenario, base)
   --anyway    compare runs of different households or seeds too; much of the change is then the
               sample or the random draws
+```
+
+### choicegraph compare activitysim
+
+```text
+usage: choicegraph compare activitysim [-h] [--model NAME] [--base-seed N] [-o FOLDER]
+                                       [--inputs-dir FOLDER] [--skims-dir FOLDER]
+                                       output [project]
+
+Run each model of the project from the tables of a finished ActivitySim 1.6 run, as they stood
+just before ActivitySim ran that model, with the random numbers ActivitySim drew, and list every
+choice and column that differs. The exit code: 0 nothing differs apart from rounding, 1 something
+does, 2 the two cannot be compared (the message says why).
+
+positional arguments:
+  output                the output folder of the ActivitySim run, which holds
+                        pipeline.parquetpipeline/
+  project               a project with the run's input files (default: the one this folder is in)
+
+options:
+  -h, --help            show this help message and exit
+  --model NAME          only this model, by either side's name (repeatable), with the utilities of
+                        its first differing choices
+  --base-seed N         rng_base_seed of the ActivitySim run, when its settings.yaml has one
+                        (default: 0, as ActivitySim's)
+  -o FOLDER, --out FOLDER
+                        where the files of differences go (default: compare-activitysim/ here)
+  --inputs-dir FOLDER   the folder of the input files (default: inputs/ in the project;
+                        inputs_dir: in local.yaml keeps another)
+  --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
+                        local.yaml keeps another)
 ```
 
 ### choicegraph new
