@@ -4,6 +4,7 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.graph import describe
 from choicegraph.spec import SpecError
 
 ENTITIES = """
@@ -109,6 +110,14 @@ def test_the_alternatives_must_be_the_vehicles_by_number_then_non_hh_veh(tmp_pat
 def test_with_takes_levels(tmp_path):
     with pytest.raises(SpecError, match="with: takes levels"):
         choicegraph.open(make(tmp_path, with_="{occupancy: [1]}")).simulate()
+
+
+@pytest.mark.parametrize(
+    "with_, msg", [("{levels: 2}", "levels: is a list"), ("{levels: [1], keep: age}", "keep: is a list")]
+)
+def test_lint_says_what_a_setting_of_the_wrong_type_takes(tmp_path, with_, msg):
+    (problem,) = [p for p in describe(make(tmp_path, with_=with_)).problems if msg in p]
+    assert "Error" not in problem
 
 
 @pytest.mark.parametrize("method", ["monte_carlo", "eet"])

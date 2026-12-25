@@ -103,6 +103,14 @@ _SP = {
     "daysim_absolute_tolerance": 50,
     "daysim_percent_tolerance": 10,
 }
+_AMOUNTS = (
+    "size_threshold",
+    "target_threshold",
+    "percent_tolerance",
+    "fail_threshold",
+    "daysim_absolute_tolerance",
+    "daysim_percent_tolerance",
+)
 
 
 def location(step, model, compiled):
@@ -150,7 +158,13 @@ def check(model, options) -> None:
     settings.takes(
         {k: v for k, v in options.items() if k != "shadow_pricing"}, ("keep", "logsum_as"), "keep: and logsum_as: only"
     )
-    for name in (options.get("keep") or {}).values():
+    keep = options.get("keep") or {}
+    if not isinstance(keep, dict):
+        raise SpecError(
+            f"with: keep: says which of the spec's logsums goes in which column, e.g. "
+            f"{{workplace_modechoice_logsum: tour_mode_choice}}, not {keep!r}"
+        )
+    for name in keep.values():
         if name not in model.logsums:
             raise SpecError(f"with: keep: {name!r} is not one of the spec's logsums: {sorted(model.logsums)}")
     if "shadow_pricing" not in options:
@@ -179,6 +193,14 @@ def check(model, options) -> None:
         raise SpecError(f"shadow_pricing: damping is above 0 and at most 1, not {damping!r}")
     if not isinstance(sp["scale_targets"], bool):
         raise SpecError(f"shadow_pricing: scale_targets is true or false, not {sp['scale_targets']!r}")
+    for key in ("max_iterations", "max_iterations_saved"):
+        n = sp[key]
+        if (isinstance(n, bool) or not isinstance(n, int) or n < 0) and not (n is None and _SP[key] is None):
+            raise SpecError(f"shadow_pricing: {key} is a whole number, 0 or more, not {n!r}")
+    for key in _AMOUNTS:
+        x = sp[key]
+        if isinstance(x, bool) or not isinstance(x, int | float) or not x >= 0:
+            raise SpecError(f"shadow_pricing: {key} is a number, 0 or more, not {x!r}")
 
 
 KIND = Kind(run=location, writes=writes, plain=True, call_inputs=call_inputs, meets=meets, check=check)

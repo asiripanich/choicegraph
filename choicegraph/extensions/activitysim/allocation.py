@@ -111,6 +111,13 @@ def check(model, options) -> None:
     """The step's with:, for lint and before the step runs."""
     says = "levels (the occupancy levels to run, e.g. [1, 2, 3.5]), prefix, column and keep"
     settings.takes(options, _OPTS, says, needs=("levels",))
+    levels, keep = options["levels"], options.get("keep", ())
+    if not isinstance(levels, list | tuple) or any(
+        isinstance(x, bool) or not isinstance(x, int | float) for x in levels
+    ):
+        raise SpecError(f"with: levels: is a list of the occupancy levels to run, e.g. [1, 2, 3.5], not {levels!r}")
+    if not isinstance(keep, list | tuple):
+        raise SpecError(f"with: keep: is a list of vehicles columns, e.g. [auto_operating_cost], not {keep!r}")
 
 
 KIND = Kind(run=allocation, writes=writes, reads=reads, meets=never, check=check)
