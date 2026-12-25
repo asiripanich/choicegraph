@@ -67,6 +67,7 @@ def _sample_case():
     return Q, row, RandomStreams(1).step("s").uniform(np.arange(len(row)), 12), k
 
 
+@pytest.mark.slow  # 3.0 to 3.4 s of CPU on CI's runners and in the cloud: over the quick-suite limit
 def test_sample_rows_draws_what_pick_counts_draws_and_holds_only_that():
     Q, row, U, k = _sample_case()
     with np.errstate(invalid="ignore"):

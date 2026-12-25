@@ -1,11 +1,14 @@
 """Several runs at once under one memory budget (core.side_by_side)."""
 
 import json
+import signal
 
 import pytest
 
-from choicegraph.core import budget, side_by_side
+from choicegraph.core import side_by_side
+from choicegraph.core.parallel import budget
 from choicegraph.core.side_by_side import Machine, Run, fit, run_all
+from choicegraph.machine import interrupt
 
 
 def test_how_many_runs_fit():
@@ -46,15 +49,19 @@ class Process:
     def wait(self):
         return self.returncode
 
+    def terminate(self):
+        self.machine.told.append(self.argv[1])
+
 
 @pytest.fixture()
 def fake(monkeypatch):
     class Fake:
         going = most = 0
         started: list = []
+        told: list = []  # the runs told to end
 
     state = Fake()
-    state.started = []
+    state.started, state.told = [], []
 
     def start(argv, console):
         state.going += 1
@@ -103,3 +110,14 @@ def test_what_a_run_really_took_replaces_the_estimate(tmp_path, fake):
 def test_at_once_is_what_the_user_says(tmp_path, fake):
     run_all(runs_of(tmp_path, 4, 9.0), Machine(8.0, 4, 9.0, at_once=2), say=lambda s: None)
     assert fake.most == 2
+
+
+@pytest.mark.parametrize(("number", "told"), [(signal.SIGTERM, ["r0", "r1"]), (signal.SIGINT, [])])
+def test_a_command_that_is_killed_ends_its_runs(tmp_path, fake, number, told):
+    """`kill` reaches the command alone; Ctrl-C reaches its runs too."""
+    before = signal.getsignal(signal.SIGTERM)
+    todo = runs_of(tmp_path, 4, 1.0)
+    began = lambda run: signal.raise_signal(number) if run is todo[2] else None
+    with pytest.raises(KeyboardInterrupt), interrupt.when_ended():
+        run_all(todo, Machine(8.0, 4, 1.0), began=began, say=lambda s: None)
+    assert fake.told == told and signal.getsignal(signal.SIGTERM) is before

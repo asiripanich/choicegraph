@@ -27,6 +27,8 @@ import polars as pl
 
 from choicegraph.extend import SpecError
 
+from .generation import numbers
+
 CARS = "auto_ownership"  # the households column auto_ownership's as: makes
 
 
@@ -38,25 +40,21 @@ def initialize_vehicles(ctx) -> None:
     if (n > 9).any():
         raise SpecError("initialize_vehicles keys vehicles household_id * 10 + vehicle_num, so at most 9 cars")
     parent = np.repeat(hh["household_id"].to_numpy(), n)
-    num = np.concatenate([np.arange(1, k + 1) for k in n]) if n.sum() else np.array([], dtype=np.int64)
-    entity = ctx.project.declarations.entities["vehicles"]
-    df = pl.DataFrame({"vehicle_id": parent * 10 + num, "vehicle_num": num})
-    weight = np.repeat(hh["weight"].to_numpy(), n) if "weight" in hh.columns else None
-    for a in entity.attrs:  # filled later, by vehicle_type_choice
-        if a not in df.columns:
-            df = df.with_columns(pl.lit(None).alias(a))
-    if weight is not None:
-        df = df.with_columns(pl.Series("weight", weight))
-    if not df.height:
+    if not parent.size:
         return
-    ctx.world.add("vehicles", df)
-    ctx.world.link("vehicles.household", df["vehicle_id"].to_numpy(), parent)
+    num = numbers(n)
+    df = pl.DataFrame({"vehicle_id": parent * 10 + num, "vehicle_num": num})
+    if "weight" in hh.columns:
+        df = df.with_columns(pl.Series("weight", np.repeat(hh["weight"].to_numpy(), n)))
+    ctx.world.add_rows("vehicles", df, {"household": parent})
 
 
 def scale_operating_cost(ctx) -> None:
     mean = ctx.options["mean"]  # checked by the step's options (steps.py)
-    key = ctx.project.declarations.entities["vehicles"].key
+    key = ctx.key("vehicles")
     cost = ctx.table("vehicles").select(key, "auto_operating_cost")
-    if cost.height:
-        scaled = pl.col("auto_operating_cost") * (mean / pl.col("auto_operating_cost").mean())
-        ctx.world.update("vehicles", cost.with_columns(scaled))
+    known = cost["auto_operating_cost"].cast(pl.Float64)
+    # each process of a run in blocks holds the vehicles of its households, perhaps none
+    total, n = ctx.team.sum("operating costs of all vehicles", np.array([known.sum(), known.count()], dtype=float))
+    if n:
+        ctx.world.update("vehicles", cost.with_columns(pl.col("auto_operating_cost") * float(mean / (total / n))))

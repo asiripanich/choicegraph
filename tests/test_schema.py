@@ -1,19 +1,28 @@
 """JSON Schemas for the YAML files: editors read them, lint checks them."""
 
+import functools
 import json
+import re
 import shutil
+from dataclasses import fields
 from importlib.resources import files
 from pathlib import Path
 
 import pytest
-from citydata import CITY, copy_city
 import yaml
 
-from choicegraph._yaml import read_yaml
+from choicegraph._yaml import SOLVE_KEYS, read_yaml
 from choicegraph.cli import main as cli
-from choicegraph.core.graph import describe
-from choicegraph.schema import GLOBS, KINDS, NOT_MODELS, check, problems, schema
-from choicegraph.spec import SpecError, with_named_specs
+from choicegraph.core.choices.capacity import EntityShadowPrice, Solve
+from choicegraph.core.choices.models import load_model
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.steps.package_files import load_package
+from choicegraph.errors import SpecError
+from choicegraph.schema import CHOICE_SPEC, ENTITY_SPEC, GLOBS, KINDS, NOT_MODELS, check, problems, schema
+from choicegraph.spec import GRID_KEYS, PREPARE_KEYS, PROBABILITY_KEYS, SAMPLE_KEYS, SHADOW_KEYS
+from choicegraph.spec_files import with_named_specs
+from citydata import CITY, PACKAGES, copy_city
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMED = {
@@ -34,7 +43,7 @@ def _repo_files():
             or "/." in rel
         ):
             continue
-        kind = NAMED.get(f.name)
+        kind = {"scenarios": "scenario", "studies": "study"}.get(f.parent.name) or NAMED.get(f.name)
         if kind is None and f.name in NOT_MODELS:
             continue
         if kind is None and ("/models/" in rel or rel.startswith(("benchmarks/skims/specs/", "tests/data/"))):
@@ -79,6 +88,7 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
             "steps[0].skims: unknown key 'skims'; steps[0] takes",
         ),
         ({"steps": [{"python": "s.f", "reads": 3}]}, "package", "steps[0].reads: a name, or a list of names"),
+        ({"steps": [{"python": "s.f", "link": "home"}]}, "package", "steps[0].link: unknown key 'link'"),
         ({"model": "m", "type": "activitysim.joint", "group": "g"}, "model", "needs member:"),
         ({"model": "m", "chooser": "firms", "alternatives": "zones"}, "model", "needs utility:"),
         ({"run": 3}, "project", "run: "),
@@ -91,11 +101,32 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
             "type: 'probit' is not one of ['mnl', 'nested_logit']",
         ),
         ({"entities": {"persons": {"key": "person_id", "links": {"home": {}}}}}, "entities", "links.home: needs to:"),
+        ({"skims": {"times": {"FAR": -1}}}, "scenario", "skims.times.FAR: must be 0 or more"),
+        (
+            {"skims": {"times": {"FAR": 2}}},
+            "project",
+            "an OMX file, a store folder, or store: and omx: (and small_zones:, times:), got a mapping",
+        ),
     ],
 )
 def test_problems_name_the_key_and_what_is_wrong(data, kind, expected):
     found = problems(data, kind)
     assert any(expected in p for p in found), found
+
+
+def test_the_schema_names_the_keys_the_loaders_take():
+    choice, entity = CHOICE_SPEC["properties"], ENTITY_SPEC["properties"]
+    grid = choice["alternatives_from"]["anyOf"][1]
+    for block, keys in (
+        (grid, GRID_KEYS),
+        (choice["prepare"], PREPARE_KEYS),
+        (choice["probabilities"], PROBABILITY_KEYS),
+        (choice["sample"], SAMPLE_KEYS),
+        (choice["shadow_pricing"], SHADOW_KEYS),
+        (entity["shadow_pricing"], [f.name for f in fields(EntityShadowPrice)]),
+    ):
+        assert list(block["properties"]) == list(keys)
+    assert {f.name for f in fields(Solve)} <= set(SOLVE_KEYS)
 
 
 def test_every_form_of_step_takes_a_stage():
@@ -146,11 +177,110 @@ def test_a_key_written_twice_is_an_error(tmp_path, text, where):
     assert read_yaml(f)["c"] == {"j": 1, "k": 3}
 
 
+def test_each_reader_of_a_yaml_file_gets_its_own_copy(tmp_path):
+    path = tmp_path / "project.yaml"
+    path.write_text("name: p\nseed: 3\nrun: [travel]\n")
+    first = read_yaml(path, kind="project")
+    first["run"].append("mine")
+    assert read_yaml(path, kind="project")["run"] == ["travel"]
+
+
 def test_a_broken_yaml_file_says_where(tmp_path):
     f = tmp_path / "m.yaml"
     f.write_text("model: m\nunit: [\n")
     (p,) = check(f, "model")
     assert "m.yaml:" in p and "not valid YAML" in p
+
+
+def _places(value, path=()):
+    yield path
+    for key, inner in value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ():
+        yield from _places(inner, (*path, key))
+
+
+def _with(value, path, put):
+    """value with `put` at path."""
+    if not path:
+        return put
+    out = value.copy()
+    out[path[0]] = _with(value[path[0]], path[1:], put)
+    return out
+
+
+def test_a_wrong_type_at_any_place_is_refused_by_its_file(tmp_path):
+    root = copy_city(tmp_path / "city", *PACKAGES)
+    project = ProjectDecl.load(root)
+    accepted, elsewhere = [], []
+    for file in sorted(root.rglob("*.yaml")):
+        text = file.read_text()
+        data = yaml.safe_load(text)
+        for path in _places(data):
+            if path[:1] == ("options",) and len(path) > 1:
+                continue  # an option holds what the project's own code takes
+            here = functools.reduce(lambda v, key: v[key], path, data)
+            wrong = _with(data, path, 3 if isinstance(here, (dict, list)) else [["a"]])
+            file.write_text(yaml.dump(wrong, Dumper=getattr(yaml, "CSafeDumper", yaml.SafeDumper), sort_keys=False))
+            try:
+                if file.name == "project.yaml":
+                    ProjectDecl.load(root)
+                else:
+                    for step in project.load_package(file.relative_to(root / "packages").parts[0]).models:
+                        step.load()
+                accepted.append((file.name, path))
+            except SpecError as exc:
+                if file.name not in str(exc):
+                    elsewhere.append(str(exc))
+        file.write_text(text)
+    assert accepted == [] and elsewhere == []
+
+
+@pytest.mark.parametrize(
+    "file, old, new, said",
+    [
+        ("project.yaml", "seed: 42", "seed: a", "project.yaml:3: seed: expected an integer, got a string"),
+        (
+            "packages/travel/package.yaml",
+            "[purpose]",
+            "3",
+            "package.yaml:4: publishes.logsum.by: a name, or a list of names, got an integer",
+        ),
+        ("packages/travel/package.yaml", "reads: [persons]", "reads: 3", "steps[0].reads: a name, or a list of names"),
+        (
+            "packages/travel/entities.yaml",
+            "key: hh_id",
+            "key: [hh_id]",
+            "households.key: expected a string, got a list",
+        ),
+        ("packages/travel/models/tour_mode.yaml", "unit: tours", "unit: 3", "unit: expected a string, got an integer"),
+    ],
+)
+def test_lint_says_where_a_type_is_wrong(tmp_path, capsys, file, old, new, said):
+    root = copy_city(tmp_path / "city")
+    text = (root / file).read_text()
+    assert old in text
+    (root / file).write_text(text.replace(old, new, 1))
+    assert cli(["lint", str(root)]) != 0
+    out = capsys.readouterr()
+    assert said in out.out + out.err
+
+
+def test_a_reader_that_minds_a_wrong_type_says_so_itself(tmp_path):
+    f = tmp_path / "package.yaml"
+    f.write_text("package: p\nsteps: {a: 3}\n")
+    with pytest.raises(SpecError, match=r"package.yaml:2: p.steps.a: a stage is a list of its steps, in the order"):
+        load_package(tmp_path)
+
+
+def test_a_block_left_empty_is_an_error_only_where_it_cannot_be_read(tmp_path):
+    root = copy_city(tmp_path / "city")
+    file = root / "project.yaml"
+    file.write_text(re.sub(r"(?m)^  (households|firms): .*\n", "", file.read_text()))
+    assert any("options: expected a mapping, got empty" in p for p in describe(root).problems)
+    assert ProjectDecl.load(root).options == {}
+    file = root / "packages/travel/models/tour_mode.yaml"
+    file.write_text(re.sub(r"(?m)^  pt: .*$", "  pt:", file.read_text()))
+    with pytest.raises(SpecError, match=r"tour_mode.yaml:13: sets.pt: expected a list, got empty"):
+        load_model(file)
 
 
 def test_the_schema_command_writes_schemas_and_vscode_settings(tmp_path, capsys):

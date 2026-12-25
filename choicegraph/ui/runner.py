@@ -15,10 +15,10 @@ run.json as it does when stopped in a shell; a run that goes on is asked again, 
 
 A run is never replaced by accident: with no name given it takes a free one (`free_name`), and a name that a saved
 run has is refused unless the request says it replaces that run by name. The run sets the old one aside (runs/NAME.before)
-and deletes it when it finishes (core.runs.prepare).
+and deletes it when it finishes (core.saved.runs.prepare).
 
 When the app has no run of its own going, it follows one that is: a run an earlier app started, or a shell. The run's
-run.json holds its process, so the page can show it and stop it (core.runs.going says whether it still goes). Of a run of
+run.json holds its process, so the page can show it and stop it (core.saved.runs.going says whether it still goes). Of a run of
 several seeds it shows the seed that started last, and Stop stops them all.
 """
 
@@ -38,10 +38,11 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
-from ..spec import SpecError
+from ..errors import SpecError
 
 STOP_WAIT = 20.0
 ASK_AGAIN = 3.0  # seconds before a run that goes on is interrupted again: Polars can lose an interrupt inside a query
+CALIBRATION = "calibration "  # `where` of the steps of `choicegraph calibrate`: "calibration pass 2"
 TAIL = 120  # console lines shown
 TAIL_BYTES = 64_000
 NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
@@ -49,7 +50,7 @@ NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123
 
 def free_name(root: Path) -> str:
     """A name no run folder has: base for the first run, then run-2, run-3 ..."""
-    from ..core import runs
+    from ..core.saved import runs
 
     names = itertools.chain(["base"], (f"run-{n}" for n in itertools.count(2)))
     return next(n for n in names if not runs.run_folder(root, n).exists())
@@ -73,11 +74,11 @@ def command(root: Path, args: dict) -> list[str]:
 
 
 def summarise(path: Path, going: bool = True) -> dict:
-    """progress.jsonl as one row per step (package, step number), in the order the run started them, with how
+    """progress.jsonl as one row per step (package, step number) and pass, in the order the run started them, with how
     many of its processes have started and ended it, its seconds, and the peaks of its processes added up, as steps.csv
-    has them (core.merge); and the memory held now by the processes that are in a step (each one's latest line).
-    going: whether the run still goes; in one that ended, a step with no end line stopped (a killed process writes
-    none)."""
+    has them (core.parallel.merge); and the memory held now by the processes that are in a step (each one's latest
+    line). going: whether the run still goes; in one that ended, a step with no end line stopped (a killed process
+    writes none)."""
     steps: dict[tuple, dict] = {}
     memory: dict[str, float] = {}  # where -> the memory its latest line gave
     try:
@@ -89,14 +90,15 @@ def summarise(path: Path, going: bool = True) -> dict:
             e = json.loads(line)
         except ValueError:
             continue  # a line being written
-        key = (e.get("package"), e.get("step"), e.get("loop"), e.get("iteration"))
+        where = str(e.get("where") or "")
+        part = where.removeprefix(CALIBRATION) if where.startswith(CALIBRATION) else None
+        key = (part, e.get("package"), e.get("step"), e.get("loop"), e.get("iteration"))
         s = steps.setdefault(
             key,
             {"package": e.get("package"), "step": e.get("step"), "name": e.get("name"), "loop": e.get("loop"),
-             "iteration": e.get("iteration"), "running": {}, "ended": 0, "stopped": 0, "seconds": 0.0,
+             "iteration": e.get("iteration"), "part": part, "running": {}, "ended": 0, "stopped": 0, "seconds": 0.0,
              "rows": 0, "peak_gb": None},
         )  # fmt: skip
-        where = str(e.get("where") or "")
         event = e.get("event")
         if event == "start":
             s["running"][where] = e.get("at")
@@ -108,7 +110,7 @@ def summarise(path: Path, going: bool = True) -> dict:
             if e.get("peak_gb") is not None:
                 so_far, peak = s["peak_gb"] or 0, e["peak_gb"]
                 # the run's own process, which has no name, goes on after its blocks and not beside them
-                s["peak_gb"] = round(so_far + peak, 3) if where else max(so_far, peak)
+                s["peak_gb"] = round(so_far + peak, 3) if where and part is None else max(so_far, peak)
         if e.get("memory_gb") is not None:
             memory[where] = float(e["memory_gb"])
     rows = []
@@ -126,19 +128,11 @@ def summarise(path: Path, going: bool = True) -> dict:
     return {"steps": rows, "memory_gb": round(sum(held), 2) if held else None, "processes": len(busy)}
 
 
-def _written(folder: Path) -> int | None:
-    """When the folder's run.json was written: it tells two runs of one name apart, and moving a run leaves it."""
-    try:
-        return (folder / "run.json").stat().st_mtime_ns
-    except OSError:
-        return None
-
-
 def _meta(folder: Path) -> dict:
     """The run.json of a run's folder, or the seeds.json of a run of several seeds."""
-    from ..core import runs
+    from ..core.saved import seeds
 
-    for marker in runs.MARKERS:
+    for marker in ("run.json", seeds.FILE):
         try:
             meta = json.loads((folder / marker).read_text())
         except (OSError, ValueError):
@@ -198,7 +192,7 @@ class Runner:
         self.ended: float | None = None
         self.output: Path | None = None  # what the run prints, until its folder has a run.log
         self.told_to_stop = False
-        self.replaces: int | None = None  # when the run.json of the run that this one replaces was written
+        self.replaces: str | None = None  # the key (run.json) of the run that this one replaces
         self.followed: tuple[str, int] | None = None  # (name, process) of a run the app did not start
         self._lock = threading.Lock()
 
@@ -206,7 +200,7 @@ class Runner:
         return self.proc is not None and self.proc.poll() is None
 
     def start(self, args: dict) -> dict:
-        from ..core import runs
+        from ..core.saved import runs
 
         with self._lock:
             if self.running():
@@ -217,12 +211,12 @@ class Runner:
                 raise SpecError(
                     f"runs/{folder.name} holds a saved run; give this one another name, or say it replaces it"
                 )
-            self.name, self.replaces = folder.name, _written(folder)
-            out = tempfile.NamedTemporaryFile(prefix="choicegraph-ui-run-", suffix=".txt", delete=False)  # noqa: SIM115
+            self.name, self.replaces = folder.name, _meta(folder).get("key")
+            out = tempfile.NamedTemporaryFile(prefix="choicegraph-ui-run-", suffix=".txt", delete=False)
             self.output = Path(out.name)
             env = {**os.environ, "PYTHONUNBUFFERED": "1"}
             with out:  # a file, not a pipe: the run goes on writing when the app stops
-                self.proc = subprocess.Popen(  # noqa: S603 - our own command, built from checked values
+                self.proc = subprocess.Popen(
                     cmd,
                     cwd=self.root,
                     stdout=out,
@@ -270,7 +264,7 @@ class Runner:
     def _insist(self, name: str, going: Callable[[], bool], send: Callable[[int], None]) -> None:
         """See, in the background, that the interrupted run ends: ask again while its run.json does not say that it
         is stopping, and terminate it after STOP_WAIT seconds."""
-        from ..core import runs
+        from ..core.saved import runs
 
         folder = runs.run_folder(self.root, name)
 
@@ -293,17 +287,19 @@ class Runner:
 
     def _going(self) -> tuple[str, int] | None:
         """(name, process) of the newest run of the project that is going, whoever started it."""
-        from ..core import runs
+        from ..core.saved import runs
 
         found = []
         for folder in runs.run_folder(self.root, "base").parent.glob("*"):
             meta = _meta(folder)
+            if meta.get("host") != runs.process()["host"]:
+                continue  # over, or of another machine or container, whose process ids are not ours
             if runs.going(meta):
                 found.append((str(meta.get("started")), folder.name, meta["pid"]))
         return max(found)[1:] if found else None
 
     def _stop_followed(self) -> dict:
-        from ..core import runs, seeds
+        from ..core.saved import runs, seeds
 
         now = self._going()
         if self.followed is None or now != self.followed:
@@ -329,7 +325,7 @@ class Runner:
 
     def _follow(self) -> dict | None:
         """The run the app follows without having started it, or None."""
-        from ..core import runs, seeds
+        from ..core.saved import runs, seeds
 
         now = self._going()
         self.followed = now or self.followed  # one that ended stays shown, as the app's own does
@@ -366,7 +362,7 @@ class Runner:
     def status(self) -> dict:
         """The run the app started (or follows): its command, whether it goes, its output, and its steps so far.
         shown: the run whose steps they are, name/seed_K in a run of several seeds. seconds: None until it has begun."""
-        from ..core import runs
+        from ..core.saved import runs
 
         if not self.running():
             followed = self._follow()
@@ -378,12 +374,12 @@ class Runner:
         going = self.running()  # asked before the files are read: what an ended run left there is final
         meta = _meta(folder)
         if meta.get("status") == "running" and not going:
-            meta["status"] = "stopped"  # the process is gone and wrote no end, as core.runs.list_runs says it
+            meta["status"] = "stopped"  # the process is gone and wrote no end, as core.saved.runs.list_runs says it
         if self.ended is None and not going:
             self.ended = time.time()
         code = None if going else self.proc.poll()
         # the folder holds the run this one replaces until this one starts, and again when it stopped before a step
-        ours = _written(folder) not in (None, self.replaces)
+        ours = meta.get("key") not in (None, self.replaces)
         status, message = (meta.get("status"), meta.get("message")) if ours else (None, None)
         console = self.console()
         if status is None and code is not None:  # it ended before it had a folder: refused, or failed as it started

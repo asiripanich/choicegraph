@@ -16,7 +16,7 @@ import sys
 
 from choicegraph import cli
 from choicegraph.core import project
-from choicegraph.core.steps import ModelStep, PythonStep
+from choicegraph.core.steps.steps import ModelStep, PythonStep
 
 STEPS = set(os.environ.get("PROFILE_STEPS", "").split(","))
 WIDTH = 170
@@ -52,7 +52,7 @@ def _profiled(self, pkg, step, mode):
     finally:
         profile.disable()
         print(f"\n== {_name(step)}: choicegraph functions by cumulative time")
-        print(_table(profile, "cumulative", r"choicegraph/(?!core/project|core/progress)", 30))
+        print(_table(profile, "cumulative", r"choicegraph/(?!core/project|core/reporting/progress)", 30))
         print(f"== {_name(step)}: most time of their own")
         print(_table(profile, "tottime", 10), flush=True)
 

@@ -1,0 +1,226 @@
+"""Why choosers chose what they chose, for `choicegraph explain` and Project.explain.
+
+A saved run has its tables, its coefficients and every choice, so the model can compute the utilities of the choosers
+asked about again (core.steps.call). What each label of the utility (`labels:` of the spec) adds to the option taken, set
+beside its likeliest rival, is why it was taken (core.choices.weigh); why_words puts it into words. Three questions:
+
+    one choice, or a few    why it took this option and not its best rival
+    many, of one option     how those that took it differ from those that could have and did not
+    many, of every option   which options were taken, and how many the model expected
+
+The answer says where it is not exact. The tables are as the run ended, so a column that a later step wrote is not what
+the model saw: the probabilities then differ from those the run logged. Shadow prices of the simulation method close
+zones as they fill up, and are kept as they ended, so such a model is explained without them. A kind of step that cannot be called on its own
+(`activitysim.cdap`, stops, departures, participation) has only the reasons a run keeps when it is asked to
+(`save: reasons:`, core.choices.reasons).
+"""
+
+from __future__ import annotations
+
+import functools
+import warnings
+from dataclasses import replace
+from typing import TYPE_CHECKING
+
+import numpy as np
+import polars as pl
+
+from ...errors import DataError, SpecError
+from ...spec import ChoiceModel
+from ..reporting.colour import mark
+from ..world.log import EACH, Explanation, LogQuery, Names
+from . import what_if as changes, why_words
+from .asked import MOST, Asked, even, explanation, labels, sampled, weight
+
+if TYPE_CHECKING:
+    from ..project import Project
+
+CANNOT = (SpecError, DataError, KeyError, pl.exceptions.PolarsError)  # what a model that cannot be called again raises
+
+
+def explain(
+    project: Project,
+    model: str,
+    top: int = 3,
+    detail: bool = False,
+    what_if: bool | dict[str, float] = False,
+    **where,
+) -> Explanation:
+    """Why the choosers of a model chose what they chose, or what would have changed it (what_if.py); where filters as
+    ChoiceLog.where does."""
+    log = project.log
+    query = log.where(model=model, **where)
+    of_option = {k: v for k, v in where.items() if k == "option" or k.startswith("chosen_")}
+    around = (
+        query if not of_option else log.where(model=model, **{k: v for k, v in where.items() if k not in of_option})
+    )
+    choices = _of_run(around, project.run_id)
+    if not choices.height:
+        raise DataError(f"{model}: the run has no choice of {_said(where)}" if where else f"{model} made no choice")
+    if log.models[model].kind == "fractional":
+        if what_if:
+            raise SpecError(f"{model}: a fractional run draws no choices, so --what-if has none to make again")
+        return _parts_of_each(project, query, top)
+    asked = Asked(project, model, _names(project, model), choices, _options(query, of_option), detail)
+    if asked.inside is not None and choices.height == 1 and choices["option"][0] not in asked.inside:
+        who, took = asked.names.chooser(choices["key"][0]), asked.names.option(choices["option"][0])
+        raise DataError(f"{model}: {who} took {took}; leave out {_said(of_option)} to see why")
+    option = " and ".join(asked.names.filter(k, v) for k, v in of_option.items())
+    if what_if:
+        return changes.what_if(asked, what_if if isinstance(what_if, dict) else None, option)
+    try:
+        if asked.inside is not None and choices.height > 1:
+            return _group(asked, option, top)
+        if choices.height > EACH:
+            return _overall(asked)
+        return _each(asked, top)
+    except CANNOT as exc:
+        return _kept(query, top, _first_line(exc))
+
+
+def _parts_of_each(project: Project, query: LogQuery, top: int) -> Explanation:
+    """A fractional run, where each chooser takes a part of every option: the terms' mean pull toward the options
+    asked about, from the reasons the run kept or else worked out now."""
+    told = query.told(top)
+    if told.terms.height:
+        return told
+    rows = even(query.frame.filter(pl.col("run") == project.run_id), MOST)
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            call = project.model(query.filters["model"], sample="run")
+            call.only = rows["key"].unique()
+            found = call.reasons(rows)
+    except CANNOT as exc:
+        return _kept(query, top, _first_line(exc))
+    return query.told(
+        top,
+        found.select(
+            run=pl.lit(project.run_id),
+            model=pl.lit(query.filters["model"]),
+            key="key",
+            option="option",
+            term="term",
+            value="value",
+        ),
+    )
+
+
+def _first_line(exc: Exception) -> str:
+    return str(exc.args[0] if exc.args else exc).splitlines()[0].split("; have ")[0]
+
+
+def _of_run(query: LogQuery, run: str) -> pl.DataFrame:
+    """The run's choices in query, the last one of a chooser that chose in several iterations."""
+    frame = query.frame.filter(pl.col("run") == run).select("key", "option", "prob", "weight", "margin")
+    if query.log.models[query.filters["model"]].kind == "fractional":
+        return frame
+    return frame.unique("key", keep="last", maintain_order=True)
+
+
+def _options(query: LogQuery, of_option: dict) -> np.ndarray | None:
+    """The options that the filters on what was chosen leave, as the log stores them."""
+    if not of_option:
+        return None
+    model = query.filters["model"]
+    found = [query.log._options_of(model, k, v) for k, v in of_option.items()]
+    for (k, v), options in zip(of_option.items(), found):
+        if not options:
+            raise DataError(f"{model}: no option has {k} {v}")
+    return functools.reduce(np.intersect1d, found, np.asarray(found[0]))
+
+
+def _names(project: Project, model: str) -> Names:
+    """What to call the model's choosers and options: a time window of a schedule also by its start and end."""
+    names = project.log._names(model)
+    try:
+        spec = project.model(model).spec
+    except SpecError:  # a choice made inside a step that goes by another name
+        return names
+    if names.labels is None or not isinstance(spec, ChoiceModel) or not spec.sequence or not spec.alternatives_from:
+        return names
+    table = spec.alternatives_table
+    if table is None:
+        table = project.world.snapshot().table(spec.alternatives_from)
+    says = [
+        ", ".join(f"{k} {v}" for k, v in row.items()) for row in table.select(spec.sequence.carry).iter_rows(named=True)
+    ]
+    about = dict(zip(table[table.columns[0]].cast(pl.String), says))
+    return replace(names, about={label: about.get(label, "") for label in names.labels})
+
+
+def _said(where: dict) -> str:
+    return " and ".join(f"{k} {v}" for k, v in where.items())
+
+
+def _each(asked: Asked, top: int) -> Explanation:
+    """One choice, or each of a few."""
+    choices = asked.choices.sort("key")
+    one = choices.height == 1
+    found, notes = asked.weigh(choices, rivals=2, draws=asked.detail)
+    text = why_words.one if one or asked.detail else why_words.line
+    cases = [why_words.Case.of(asked.names, found, row) for row in choices.iter_rows(named=True)]
+    said = [text(case, top, asked.detail) for case in cases]
+    terms = found.parts.join(found.places.select("key", "place", "option"), on=["key", "place"])
+    terms = terms.select(
+        "key",
+        "place",
+        pl.col("option").replace_strict(labels(asked.names, terms["option"]), return_dtype=pl.String),
+        "label",
+        "value",
+    )
+    head = [] if one or asked.detail else [asked.names.many(weight(choices))]
+    return explanation([*head, *said], "\n\n" if asked.detail else "\n", notes, terms, choices)
+
+
+def _overall(asked: Asked) -> Explanation:
+    """Which options many choosers took, and how many the model expected."""
+    some = even(asked.choices, MOST)
+    found, notes = asked.weigh(some)
+    scale = weight(asked.choices) / weight(some.join(found.choosers, on="key", how="semi"))
+    took = asked.choices.group_by("option").agg(taken=pl.col("weight").sum())
+    table = (
+        took.join(found.shares.with_columns(pl.col("expected") * scale), on="option", how="full", coalesce=True)
+        .with_columns(pl.col("taken", "expected").fill_null(0.0))
+        .filter((pl.col("taken") > 0) | (pl.col("expected") >= 0.5))
+        .sort("taken", "expected", "option", descending=[True, True, False])
+    )
+    best_other = found.places.filter(pl.col("place") == 1).select("key", "prob")
+    known = found.choosers.filter(pl.col("taken").is_not_null()).join(best_other, on="key", how="left")
+    lucky = known.filter(pl.col("taken") >= pl.col("prob").fill_null(0.0)).height / max(known.height, 1)
+    text = why_words.overall(asked.names, weight(asked.choices), table, lucky)
+    if some.height < asked.choices.height:
+        notes = [sampled(some, asked.choices), *notes]
+    terms = table.with_columns(
+        pl.col("option").replace_strict(labels(asked.names, table["option"]), return_dtype=pl.String)
+    )
+    return explanation([text], "\n", notes, terms, asked.choices)
+
+
+def _group(asked: Asked, option: str, top: int) -> Explanation:
+    """How the choosers that took an option differ from those that could have and did not."""
+    assert asked.inside is not None
+    is_in = pl.col("option").is_in(asked.inside)
+    sides = [asked.choices.filter(is_in), asked.choices.filter(~is_in)]
+    some = [even(side, MOST) for side in sides]
+    found, notes = asked.weigh(pl.concat(some))
+    weights = pl.concat(
+        part.select("key", "weight", side=pl.lit(i), scale=pl.lit(weight(side) / (weight(part) or 1.0)))
+        for i, (side, part) in enumerate(zip(sides, some))
+    ).with_columns(pl.col("weight") * pl.col("scale"))
+    group = why_words.Group.of(asked.names, option, found, weights)
+    if any(part.height < side.height for side, part in zip(sides, some)):
+        notes = [sampled(pl.concat(some), asked.choices), *notes]
+    text = why_words.group_table(group) if asked.detail else why_words.group(group, top)
+    return explanation([text], "\n", notes, group.terms, sides[0])
+
+
+def _kept(query: LogQuery, top: int, why: str) -> Explanation:
+    """What the log alone says, for a model whose utilities cannot be computed again."""
+    told, model = query.told(top), query.filters["model"]
+    if told.terms.height:
+        return told
+    keeps = query.log.models[model].reasons
+    how = f"so run it with {query.how_to_keep()}" if keeps else "and this kind of model keeps no reasons"
+    note = f"why is not known. The saved run cannot work out {model} again ({why}), {how}"
+    return Explanation(f"{told.marked}\n\n{mark('strong', 'Note:')} {note}.", told.terms, told.count)

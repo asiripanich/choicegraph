@@ -1,29 +1,42 @@
 """Model kinds: an extension's code runs a model step whose spec the project owns."""
 
+import re
 import sys
 
 import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages import extensions
+from choicegraph.errors import SpecError
 from citydata import copy_city
-from choicegraph.core import extensions
-from choicegraph.core.graph import describe
-from choicegraph.spec import SpecError
-
 
 KIND = """
-from choicegraph.core.choice import run_named
-from choicegraph.core.extensions import Kind, never
-from choicegraph.spec import SpecError
+from choicegraph.extend import Kind, SpecError, never
 
 CALLS = []
 
+def options(model, given, decl):
+    if given.get("sample", 1) <= 0:
+        raise SpecError("with: sample: is above 0")
+    if "tours" not in decl.entities:
+        raise SpecError("with: the project has no tours")
+    return {"sample": 10, "share": 0.5, **given}
+
+
 def plain(step, model, compiled):
-    choosers = step.table(model.choosers)
-    data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
-    CALLS.append(dict(step.step.options["with"]))
-    return run_named(compiled, data, choosers, streams=step.project.streams, kind=step.mode)
+    CALLS.append(step.options)
+    return step.run(model, compiled)
+
+
+def seen(model, options):
+    CALLS.append(options)
+    return []
+
+
+def meets(model, options):
+    CALLS.append(options)
 
 
 def flag(step, model, compiled):
@@ -48,19 +61,14 @@ def odd_shape(model, options):
     return {model.choosers: ["even"]}
 
 
-def takes_sample(model, options):
-    if set(options) - {"sample"}:
-        raise SpecError(f"with: takes sample; unknown: {', '.join(sorted(set(options) - {'sample'}))}")
-
-
 KINDS = {
-    "plain": Kind(run=plain, meets=never),
-    "checked": Kind(run=plain, check=takes_sample, meets=never),
-    "faulty": Kind(run=plain, check=lambda model, options: options["nope"], meets=never),
+    "plain": Kind(run=plain, options=options, meets=never),
     "flag": Kind(run=flag, writes=flag_writes, chooses=False, meets=never),
-    "broken": Kind(run=plain, writes=broken_writes, meets=never),
-    "strange": Kind(run=plain, writes=strange_writes, meets=never),
-    "odd": Kind(run=plain, reads=odd_shape, meets=never),
+    "broken": Kind(run=plain, options=options, writes=broken_writes, meets=never),
+    "strange": Kind(run=plain, options=options, writes=strange_writes, meets=never),
+    "odd": Kind(run=plain, options=options, reads=odd_shape, meets=never),
+    "seen": Kind(run=plain, options=options, reads=seen, writes=seen, meets=meets),
+    "forgets": Kind(run=plain, options=lambda model, given, decl: None, meets=never),
     "bare": plain,
 }
 """
@@ -91,7 +99,7 @@ def test_kind_runs_the_projects_spec(project):
     cg.run_package("travel")
     import fakeext_kinds
 
-    assert fakeext_kinds.CALLS == [{"sample": 30}]
+    assert fakeext_kinds.CALLS == [{"sample": 30, "share": 0.5}]
     assert cg.log.frame.filter(pl.col("model") == "tour_mode").height > 0
 
 
@@ -146,6 +154,38 @@ def test_a_kind_that_fails_is_a_lint_problem_not_silence(project):
     assert any("kind fakeext.odd" in p and "returns" in p and "a list of names" in p for p in problems), problems
 
 
+def test_every_function_of_a_kind_gets_the_settings_its_options_returns(project):
+    proj, pkg = project
+    pkg.write_text(pkg.read_text().replace("fakeext.plain", "fakeext.seen"))
+    cg = choicegraph.open(proj, options={"households": 50})
+    step = next(st for st in cg.declarations.packages["travel"].steps if st.options.get("kind") == "fakeext.seen")
+    import fakeext_kinds
+
+    fakeext_kinds.CALLS.clear()
+    step.of_kind(cg.declarations)
+    step.meets(cg.declarations, frozenset())
+    assert fakeext_kinds.CALLS == [{"sample": 30, "share": 0.5}] * 3  # reads, writes and meets
+
+
+@pytest.mark.parametrize(
+    "kind, given, says",
+    [
+        ("plain", "{sample: 0}", "with: sample: is above 0"),
+        ("plain", "{sample: many}", "options() of kind 'plain' failed: TypeError"),
+        ("flag", "{sample: 30}", "takes no with:; unknown: sample"),
+        ("forgets", "{sample: 30}", "options() of kind 'plain' returned None; it returns the settings, a dict"),
+    ],
+)
+def test_a_bad_setting_is_a_lint_problem_and_stops_the_run(project, kind, given, says):
+    proj, pkg = project
+    pkg.write_text(pkg.read_text().replace("fakeext.plain", f"fakeext.{kind}").replace("{sample: 30}", given))
+    says = f"tour_mode (kind fakeext.{kind}): {says}"
+    problems = [p for p in describe(proj).problems if says in p]
+    assert len(problems) == 1 and problems[0].count(f"kind fakeext.{kind}") == 1, describe(proj).problems
+    with pytest.raises(SpecError, match=re.escape(says)):
+        choicegraph.open(proj, options={"households": 50}).run_package("travel")
+
+
 def test_the_names_a_kind_gives_are_checked_as_a_steps_are(project):
     proj, pkg = project
     pkg.write_text(pkg.read_text().replace("fakeext.plain", "fakeext.strange"))
@@ -153,20 +193,6 @@ def test_the_names_a_kind_gives_are_checked_as_a_steps_are(project):
     assert any("writes 'cars.colour', which is not a table" in p for p in problems), problems
     assert any("writes skims.time, but only a python step writes skims" in p for p in problems), problems
     assert all(p.step and p.file for p in problems)
-
-
-def test_settings_a_kind_does_not_take_are_a_lint_problem_and_stop_the_step(project):
-    proj, pkg = project
-    pkg.write_text(pkg.read_text().replace("fakeext.plain", "fakeext.checked"))
-    assert not describe(proj).problems
-    pkg.write_text(pkg.read_text().replace("{sample: 30}", "{sampel: 30}"))
-    says = "tour_mode: kind fakeext.checked: with: takes sample; unknown: sampel"
-    problems = describe(proj).problems
-    assert [says in p for p in problems] == [True], problems  # said once, at the step
-    with pytest.raises(SpecError, match=says):
-        choicegraph.open(proj, options={"households": 50}).run_package("travel")
-    pkg.write_text(pkg.read_text().replace("fakeext.checked", "fakeext.faulty"))
-    assert any("check() of kind fakeext.faulty failed: KeyError" in p for p in describe(proj).problems)
 
 
 def test_a_kind_that_fails_is_an_error_when_keys_are_numbered(project):

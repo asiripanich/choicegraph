@@ -1,7 +1,10 @@
 """Replicate the prototype_mtc synthetic population k times (new household/person ids,
 same zones and attributes) so the 25-zone example can be run at larger scales."""
 
-import sys, os, pandas as pd
+import os
+import sys
+
+import pandas as pd
 
 src, dst, k = sys.argv[1], sys.argv[2], int(sys.argv[3])
 os.makedirs(dst, exist_ok=True)

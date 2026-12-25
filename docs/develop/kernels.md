@@ -38,7 +38,7 @@ again only when that source changes:
 
 Outside the spec, a new Numba or NumPy version, another CPU type or an emptied cache
 also compile again. Kernels not loaded for 30 days are removed (`STALE_DAYS` in
-`_cache.py`).
+`kernels/cache.py`).
 
 Changing a coefficient's value, the data, the skims or the number of households never
 compiles again. Compile time depends on the size of the spec, not on the input.
@@ -90,21 +90,22 @@ the spec knows each alternative's terms and the code can split by alternative.
 
 `choicegraph compile PROJECT` builds every kernel the project's models need without
 loading data (it builds the skim store first, for the types of its skims), so the first run starts warm.
-The MTC project has 29, and `compile_kernels.helpers` adds the small ones every run shares (`_gather`, `_pick`). The cache is
+The MTC project has 29, and `compile_kernels.helpers` adds the small ones every run shares (`gather.py`, `pick.py`). The cache is
 `CHOICEGRAPH_CACHE`, or `choicegraph` in the user's cache folder, readable by the user
 alone. A lock stops two processes compiling the same kernel at once. `choicegraph run` does
 this too, unless `--no-compile`: `compile_kernels.start` plans the kernels, builds the skim stores
 (the kernels compile for their types), asks Numba's cache index which kernels are missing
-(`logsum_numba._in_cache`, nothing loaded) and compiles those in the background while the data loads.
+(`compile_kernels.missing`, nothing loaded) and compiles those in the background while the data loads.
 
 </details>
 
 <details>
 <summary>Adding a value or a model to a kernel</summary>
 
-1. Teach the plan the new value, in `utility_plan.py` or `logsum_plan.py`.
-2. Write its source in `kernel_source.py`, so both kernels share it.
-3. Report which engine ran through `kernel_report.computed` or `refused`.
+1. Teach the plan the new value: in `plan.py` for both kernels, in `utility_plan.py` or `logsum_plan.py` for one.
+2. Write its source in `source.py`, so both kernels share it. A source compiles and runs on every core
+   through `runtime.CompiledKernel`.
+3. Report which engine ran through `report.computed` or `refused`.
 4. Show that no choice changed: run the MTC project with the kernel off and on, and
    compare with `benchmarks/kernels/compare_runs.py`.
 

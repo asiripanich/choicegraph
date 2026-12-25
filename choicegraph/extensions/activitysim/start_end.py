@@ -17,8 +17,6 @@ import polars as pl
 
 from choicegraph.extend import Kind, SpecError, never
 
-from . import settings
-
 _NAME = re.compile(r"^(\d+)_(\d+)$")
 
 
@@ -37,14 +35,12 @@ def start_end(step, model, compiled):
     if not len(result.keys):
         return result
     labels = [str(a) for a in result.labels or names]
-    ends = np.array([[int(x) for x in _NAME.match(a).groups()] for a in labels])
+    ends = np.array([a.split("_") for a in labels], dtype=int)
     start, end = ends[result.options, 0], ends[result.options, 1]
     if (end < start).any():
         raise SpecError(f"{where}: a tour drew an end before its start, e.g. {labels[result.options[end < start][0]]}")
-    key = step.project.declarations.entities["tours"].key
-    step.project.world.update(
-        "tours", pl.DataFrame({key: result.keys, "start": start, "end": end, "duration": end - start})
-    )
+    key = step.key("tours")
+    step.world.update("tours", pl.DataFrame({key: result.keys, "start": start, "end": end, "duration": end - start}))
     return result
 
 
@@ -53,9 +49,4 @@ def writes(model, options) -> list[str]:
     return ["tours.start", "tours.end", "tours.duration"]
 
 
-def check(model, options) -> None:
-    """The kind has no settings."""
-    settings.takes(options, (), "")
-
-
-KIND = Kind(run=start_end, writes=writes, plain=True, meets=never, check=check)
+KIND = Kind(run=start_end, writes=writes, plain=True, meets=never)

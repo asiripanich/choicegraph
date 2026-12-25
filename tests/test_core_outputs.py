@@ -8,16 +8,18 @@ import pytest
 from polars.testing import assert_frame_equal
 
 import choicegraph
-from blockdata import city_project, whole_run
-from citydata import copy_loop
+from blockdata import city_project, plan_of, whole_run
 from choicegraph import DataError, SpecError
 from choicegraph.cli import main as cli
-from choicegraph.core import blocks
-from choicegraph.core.graph import describe
-from choicegraph.core.outputs import parse_tables
-from choicegraph.core.project_decl import ProjectDecl
-
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+from choicegraph.core.launch import RunRequest
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages.phases import BLOCKS
+from choicegraph.core.parallel import blocks
+from choicegraph.core.saved import runs
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.status import status
+from choicegraph.core.steps.outputs import parse_tables
+from citydata import copy_loop
 
 STEP = """  - stage: outputs
     use: activitysim.write_tables
@@ -116,7 +118,7 @@ def test_only_is_false_unless_the_file_says_true():
 def test_fill_writes_a_number_for_an_empty_link_and_a_name_ending_in_id_is_kept(tmp_path):
     from types import SimpleNamespace
 
-    from choicegraph.core.outputs import column_of, fill_of, written_name
+    from choicegraph.core.steps.outputs import column_of, fill_of, written_name
 
     assert fill_of("fill(work_zone, -1)") == ("work_zone", -1) and fill_of("work_zone") is None
     assert column_of("fill(work_zone, -1)") == "work_zone" and column_of("age") == "age"
@@ -145,7 +147,7 @@ def test_a_table_writes_every_column_stored_then_derived_and_columns_only_come_f
     people = read(out, "persons")
     assert people.columns[:2] == ["person_id", "licensed_adult"]
     assert set(e.derived) <= set(people.columns) and {*e.attrs, "household_id", "weight"} <= set(people.columns)
-    rest = [c for c in people.columns[2:]]
+    rest = list(people.columns[2:])
     assert rest == [
         *(c for c in rest if c not in e.derived),
         *(c for c in rest if c in e.derived),
@@ -174,14 +176,12 @@ def test_the_tables_are_the_same_in_any_number_of_chunks(tmp_path, chunk_mb):
 
 @pytest.mark.slow
 def test_a_run_in_blocks_writes_the_tables_a_run_of_one_process_writes(tmp_path):
-    from test_blocks import plan_of
-
     proj = with_tables(city_project(tmp_path), TABLES)
     one = whole_run(proj, tmp_path / "one")
     plan = plan_of(proj)
     assert not plan.problems, plan.problems
-    assert plan.steps[-1].phase == blocks.BLOCKS and "the combine phase puts them together" in plan.steps[-1].why
-    blocks.run(proj, None, plan, 3, 2, out=tmp_path / "many", quiet=True)
+    assert plan.steps[-1].phase == BLOCKS and "the combine phase puts them together" in plan.steps[-1].why
+    blocks.run(RunRequest(proj, quiet=True), plan, 3, 2, out=tmp_path / "many")
     assert not (tmp_path / "many" / "blocks").exists()
     for name in ("final_households", "tours", "persons", "zones"):
         a, b = read(tmp_path / "one", name), read(tmp_path / "many", name)
@@ -210,23 +210,52 @@ def test_csv_tables(tmp_path):
     assert not (out / "outputs" / "travel" / "tours.parquet").exists()
 
 
-def test_a_run_without_the_world_and_the_choices(tmp_path, capsys):
-    out = tmp_path / "out"
-    proj = loop_project(tmp_path, TABLES.replace("    - mode_logsum: logsum(tour_mode)\n", ""))
-    run(proj, out)  # a whole run, which the next one replaces
-    assert (out / "state" / "world").exists() and (out / "state" / "log" / "choices").exists()
-    run(proj, out, **{"save.state": False})
-    assert not (out / "state" / "world").exists()
-    assert {p.name for p in (out / "state" / "log").iterdir()} == {"skims.parquet", "demand.parquet"}
-    assert (
-        pl.read_parquet(out / "outputs" / "loop.parquet").height > 1
-        and (out / "state" / "log" / "demand.parquet").exists()
-    )
-    assert read(out, "tours").height > 0 and (out / "outputs" / "travel" / "summaries").exists()
-    with pytest.raises(DataError, match="state: false"):
+def test_a_run_that_keeps_its_results_only_has_the_outputs_of_a_whole_one_and_no_state(tmp_path, capsys):
+    proj = loop_project(tmp_path)
+    whole, lean = results_only(proj)
+    assert {"loop.parquet", "travel/tours.parquet", "travel/summaries/mode_share.csv"} <= whole.keys() and whole == lean
+    out = proj / "runs" / "lean"
+    assert not status(out).stale and [r["name"] for r in runs.list_runs(proj)] == ["lean", "whole"]
+    with pytest.raises(DataError, match="so it kept its results only.*Run it again with --option save.state=true"):
         choicegraph.load(out)
+    capsys.readouterr()
     assert cli(["explain", str(out), "tour_mode"]) == 2
-    assert "state: false" in capsys.readouterr().err
+    assert "save: {state: false}, so it kept its results only" in capsys.readouterr().err
+    assert cli(["run", "--from", str(out), "--no-save"]) == 1
+    assert "save: {state: false}, so it kept its results only" in capsys.readouterr().err
+
+
+@pytest.mark.slow
+def test_a_run_in_blocks_that_keeps_its_results_only_has_no_state_either(tmp_path):
+    whole, lean = results_only(loop_project(tmp_path), "--blocks", "3")
+    assert "travel/tours.parquet" in whole and whole == lean
+
+
+def results_only(proj, *flags) -> tuple[dict, dict]:
+    """What is in outputs/ of a run that keeps its state, and of one that keeps its results only."""
+    args = ["run", str(proj), "--option", "households=100", "-q", "--no-compile", *flags]
+    whole, lean = proj / "runs" / "whole", proj / "runs" / "lean"
+    assert cli([*args, "--out", str(whole)]) == cli([*args, "--out", str(lean), "--option", "save.state=false"]) == 0
+    assert {p.name for p in (whole / "state").iterdir()} >= {"world", "log", "skims"}
+    assert not (lean / "state").exists()  # the city has no shadow prices
+    said = runs.read(lean)
+    assert said["status"] == "finished" and said["state"]["skim_versions"] == said["state"]["extra"] == []
+    return files_in(whole / "outputs"), files_in(lean / "outputs")
+
+
+def files_in(folder) -> dict[str, bytes]:
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+
+def test_a_project_that_keeps_its_results_only_runs_and_saves_again(tmp_path):
+    """Its own save took the road times away that the loop would delete as it goes on."""
+    cg = run(loop_project(tmp_path), tmp_path / "out", **{"save.state": False})
+    assert cg.model("tour_mode").probabilities().height > 0  # the open files stay readable
+    cg.simulate()
+    cg.save()
+    cg.save(tmp_path / "copy")
+    for name in ("out", "copy"):
+        assert read(tmp_path / name, "tours").height > 0 and not (tmp_path / name / "state").exists()
 
 
 def test_the_command_line_says_how_many_tables_it_saved(tmp_path, capsys):
@@ -283,11 +312,6 @@ def test_bad_settings_are_refused(raw, says):
 
 
 # ------------------------------------------------------------------ the MTC starter's final tables
-LEFT_OUT = {  # what ActivitySim's final tables hold that choicegraph's do not (docs/extensions/activitysim/final-tables.md)
-    "final_households": {"sample_rate"},
-    "final_tours": {"tdd", "destination_logsum", "origin"},
-    "final_trips": {"destination_logsum"},
-}
 ENTITY = {
     "final_joint_tour_participants": "joint_tour_participants",
     "final_land_use": "zones",

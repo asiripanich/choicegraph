@@ -6,10 +6,14 @@ faster, which matters because a project's lint reads every spec and package file
 
 from __future__ import annotations
 
+import copy
+import functools
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from .errors import SpecError
 
 NOT_YAML = "not valid YAML:"
 
@@ -83,7 +87,18 @@ SOLVE_KEYS = (
 
 def load_yaml(text: str) -> Any:
     """yaml.safe_load(text), with the C parser when it is there. A key written twice is an error."""
-    return yaml.load(text, Loader=_Loader)  # noqa: S506 - a safe loader, C or Python
+    return yaml.load(text, Loader=_Loader)  # a safe loader, C or Python
+
+
+def load_foreign_yaml(text: str) -> Any:
+    """yaml.safe_load, by the C parser where PyYAML has it, for another tool's file: a key written twice keeps its last
+    value, which that tool reads."""
+    return yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))  # a safe loader
+
+
+def compose(text: str) -> yaml.Node | None:
+    """The document as YAML nodes, which know the lines they are on. A key written twice is no error here."""
+    return yaml.compose(text, Loader=_Loader)
 
 
 def split_step(raw: dict) -> tuple[dict, dict, dict]:
@@ -100,20 +115,48 @@ def split_step(raw: dict) -> tuple[dict, dict, dict]:
 
 
 def read_spec_yaml(path: str | Path) -> Any:
-    """The spec of a model's file, without the step's settings (which core.decl reads)."""
-    raw = read_yaml(path)
+    """The spec of a model's file, without the step's settings (which core.steps.package_files reads)."""
+    raw = read_yaml(path, kind="model")
     return split_step(raw)[1] if isinstance(raw, dict) else raw
 
 
-def read_yaml(path: str | Path, text: str | None = None) -> Any:
+def model_file(path: Path) -> tuple[dict, dict, dict]:
+    """A model's file in its three parts (`split_step`), parsed once for as long as its text stays the same. Everyone
+    who asks gets the same mappings: read them, never change them (`read_spec_yaml` gives a copy to change)."""
+    return _parts(path, path.read_text())
+
+
+@functools.lru_cache(maxsize=512)
+def _parts(path: Path, text: str) -> tuple[dict, dict, dict]:
+    raw = parsed(path, text) or {}
+    if not isinstance(raw, dict):
+        from .yaml_lines import shown  # here, as it reads YAML too
+
+        raise SpecError(f"{shown(path)}: is not a mapping")
+    return split_step(raw)
+
+
+@functools.lru_cache(maxsize=512)
+def parsed(path: Path, text: str) -> Any:
+    """`read_yaml` of a file with this text, parsed once and shared as `model_file` is."""
+    return read_yaml(path, text)
+
+
+def read_yaml(path: str | Path, text: str | None = None, kind: str = "") -> Any:
     """What a YAML file holds. A file that is not valid YAML is a SpecError of one line, `file:line: not valid YAML:
-    what is wrong there`. text: the file's content, when it is read already."""
+    what is wrong there`. text: the file's content, when it is read already. kind: the kind of file it is
+    (`schema.KINDS`); one that is not made as its kind is a SpecError too (`schema.expect`)."""
     path = Path(path)
+    text = path.read_text() if text is None else text
+    if kind:
+        from .schema import expect  # here, as it reads YAML too
+
+        expect(path, text, kind)
+        return copy.deepcopy(parsed(path, text))  # the check has it parsed; what is returned may be changed
     try:
-        return load_yaml(path.read_text() if text is None else text)
+        raw = load_yaml(text)
     except yaml.YAMLError as exc:
-        from .spec import SpecError  # here, as spec reads YAML too
-        from .yaml_lines import shown
+        from .yaml_lines import shown  # here, as it reads YAML too
 
         mark = getattr(exc, "problem_mark", None)
         line = mark.line + 1 if mark is not None else None
@@ -121,3 +164,4 @@ def read_yaml(path: str | Path, text: str | None = None) -> Any:
         error = SpecError(f"{shown(path)}{f':{line}' if line else ''}: {NOT_YAML} {what}")
         error.file, error.line = str(path), line  # type: ignore[attr-defined]
         raise error from None
+    return raw

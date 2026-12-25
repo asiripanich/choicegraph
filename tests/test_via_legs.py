@@ -5,10 +5,9 @@ import polars as pl
 import pytest
 
 from choicegraph import SpecError
-from choicegraph.data import DataContext
+from choicegraph.data import DataContext, Skims
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
-from choicegraph.data import Skims
 
 # ActivitySim's park and ride test (test_park_and_ride_models.py): zones 1-5, lots 1
 # and 2, homes 3 and 4, destinations 4 and 5, one AM period, 50 everywhere else

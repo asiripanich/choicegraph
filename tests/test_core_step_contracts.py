@@ -4,12 +4,12 @@ names and the code, and the step can touch nothing else while it runs."""
 import pytest
 
 import choicegraph
-from citydata import CITY, copy_city
-from choicegraph.core.decl import load_package
-from choicegraph.core.graph import describe
-from choicegraph.core.steps import PythonStep
-from choicegraph.spec import SpecError
-
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages.contract import Contract
+from choicegraph.core.steps.package_files import load_package
+from choicegraph.core.steps.steps import PythonStep
+from choicegraph.errors import SpecError
+from citydata import CITY, add_step, copy_city
 
 STEPS = '''
 
@@ -26,11 +26,14 @@ def more_tours(step):
     step.world.add("tours", step.table("tours").head(0))
 
 
+def more_rows(step):
+    step.world.add_rows("tours", step.table("tours").head(0))
+
+
 def second_tours(step):
     t = step.table("tours").unique("person", keep="first", maintain_order=True)
     keys = step.new_keys("tours", t["person"])
-    step.world.add("tours", t.select(pl.Series("tour_id", keys), "purpose", "period", "weight"))
-    step.world.link("tours.person", keys, t["person"].to_numpy())
+    step.world.add_rows("tours", t.select(pl.Series("tour_id", keys), "purpose", "period", "weight"), {"person": t["person"]})
 
 
 def relink(step):
@@ -40,6 +43,46 @@ def relink(step):
 
 def peek(step):
     step.log.frame
+
+
+def record(step):
+    from choicegraph.extend import ChoiceResult
+
+    step.record(ChoiceResult("extra", "tours", [1], [0], [1.0], [0.0], [1.0], "micro", labels=["a"]))
+
+
+def record_on_the_log(step):
+    step.log.record(None, "again")
+
+
+def try_out(step):
+    sandbox = step.sandbox()
+    made = sandbox.world
+    made.add("persons", step.table("persons").select("person_id", "age", "has_licence", "worker").head(2))
+    sandbox.world.remove("persons", step.table("persons")["person_id"].head(1))
+    assert sandbox.view("persons").height == 1 and sandbox.view("tours").height == 0 and not sandbox.log.models
+
+
+def try_out_typed(step):
+    sandbox: object = step.sandbox()
+    sandbox.world.remove("persons", [])
+
+
+def try_out_in_a_test(step):
+    if (sandbox := step.sandbox()) is not None:
+        sandbox.world.remove("persons", [])
+
+
+def try_out_under_an_if(step):
+    if step.mode:
+        sandbox = step.sandbox()
+    world = sandbox.world
+    world.remove("persons", [])
+
+
+def try_out_and_write(step):
+    step.sandbox().world.remove("persons", [])
+    step.world.add("tours", step.table("tours").head(0))
 
 
 def flag_tours(tours, households):
@@ -54,18 +97,8 @@ def bare_tours(tours):
 
 def project(tmp_path, target: str, reads: str, writes: str):
     """The city's travel package with one more python step before tour mode."""
-    proj = tmp_path / "proj"
-    copy_city(proj)
-    pkg = proj / "packages" / "travel"
-    (pkg / "steps.py").write_text((pkg / "steps.py").read_text() + STEPS)
-    extra = f"  - python: steps.{target}\n    reads: {reads}\n    writes: {writes}\n"
-    text = (pkg / "package.yaml").read_text()
-    (pkg / "package.yaml").write_text(
-        text.replace("  - model: models/tour_mode.yaml", extra + "  - model: models/tour_mode.yaml")
-    )
-    y = (proj / "project.yaml").read_text()
-    (proj / "project.yaml").write_text(y)
-    return proj
+    step = f"  - python: steps.{target}\n    reads: {reads}\n    writes: {writes}\n"
+    return add_step(copy_city(tmp_path / "proj"), step, STEPS)
 
 
 def run(proj):
@@ -109,6 +142,12 @@ def test_a_measure_of_another_package_is_not_written(tmp_path):
     assert any("publishes only its own" in p for p in problems)
 
 
+def test_the_tables_a_step_writes_are_named_in_the_same_order_in_every_run():
+    links = frozenset({"gold.mine", "lead.pipe"})
+    says = Contract("s", rows=frozenset({"zinc", "tin"}), columns={"iron": frozenset({"ore"})}, links=links)
+    assert says.written() == ["gold", "iron", "lead", "tin", "zinc"]
+
+
 # ---------------------------------------------------------------- while it runs
 @pytest.mark.parametrize(
     "target, reads, writes, match",
@@ -116,9 +155,18 @@ def test_a_measure_of_another_package_is_not_written(tmp_path):
         ("sneaky_read", "[tours]", "[]", "reads 'households', which is not under reads:"),
         ("renumber", "[tours]", "[tours.purpose]", r"updates tours.period, not under writes:"),
         ("more_tours", "[tours]", "[tours.period]", "adds rows of 'tours'"),
+        ("more_rows", "[tours]", "[tours.period]", "adds rows of 'tours'"),
         ("second_tours", "[tours]", "[tours.period]", "makes keys for rows of 'tours'"),
         ("relink", "[tours]", "[tours.period]", "sets link tours.person"),
         ("peek", "[]", "[]", "reads the choice log"),
+        ("record", "[]", "[]", "records choices"),
+        ("record_on_the_log", "[]", "[log]", r"step.log only reads the choice log; step.record\(result, name\) logs"),
+        (
+            "record_on_the_log",
+            "[log]",
+            "[log]",
+            r"step.log only reads the choice log; step.record\(result, name\) logs",
+        ),
     ],
 )
 def test_a_step_touches_only_what_it_names(tmp_path, target, reads, writes, match):
@@ -131,12 +179,34 @@ def test_lint_compares_the_code_with_the_names(tmp_path):
     problems = describe(project(tmp_path, "renumber", "[persons]", "[persons.worker]")).problems
     assert any("its code reads tours, which is not under reads:" in p for p in problems)
     assert any("its code writes columns of tours, which is not under writes:" in p for p in problems)
-    problems = describe(project(tmp_path / "b", "more_tours", "[tours]", "[tours.period]")).problems
-    assert any("its code adds rows of tours" in p for p in problems)
+    for step in ("more_tours", "more_rows"):
+        problems = describe(project(tmp_path / step, step, "[tours]", "[tours.period]")).problems
+        assert any("its code adds rows of tours" in p for p in problems)
     problems = describe(project(tmp_path / "c", "relink", "[tours]", "[]")).problems
     assert any("its code sets link tours.person" in p for p in problems)
     problems = describe(project(tmp_path / "d", "peek", "[]", "[]")).problems
     assert any("reads the choice log (log)" in p for p in problems)
+    problems = describe(project(tmp_path / "f", "record", "[]", "[]")).problems
+    assert any("its code records choices (log), which is not under writes:" in p for p in problems)
+    problems = describe(project(tmp_path / "g", "record", "[]", "[log]")).problems
+    assert not any("choices" in p or "log" in p for p in problems)
+    for k, reads in enumerate(("[]", "[log]")):
+        problems = describe(project(tmp_path / f"h{k}", "record_on_the_log", reads, "[log]")).problems
+        assert len(problems) == 1 and problems[0].endswith("; step.record(result, name) logs choices")
+
+
+@pytest.mark.parametrize("bound", ["typed", "in_a_test", "under_an_if"])
+def test_a_sandbox_is_known_however_its_name_is_given(tmp_path, bound):
+    assert not describe(project(tmp_path, f"try_out_{bound}", "[persons]", "[]")).problems
+
+
+def test_what_a_step_does_in_its_sandbox_needs_no_name(tmp_path):
+    proj = project(tmp_path, "try_out", "[persons]", "[]")
+    assert not describe(proj).problems
+    assert run(proj).view("persons").height > 2
+    # what the function does to the run is still held to the names
+    problems = describe(project(tmp_path / "b", "try_out_and_write", "[persons, tours]", "[]")).problems
+    assert len(problems) == 1 and "its code adds rows of tours, which is not under writes:" in problems[0]
 
 
 def test_a_step_that_names_what_it_touches_runs_and_draws(tmp_path):

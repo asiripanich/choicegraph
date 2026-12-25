@@ -167,7 +167,7 @@ def _inline(node: ast.expr, attributes: dict[str, str], depth: int = 0) -> ast.e
     """The expression with the attributes it names written out."""
 
     class Names(ast.NodeTransformer):
-        def visit_Name(self, n: ast.Name) -> ast.AST:  # noqa: N802 - the base class names it so
+        def visit_Name(self, n: ast.Name) -> ast.AST:
             if n.id not in attributes or depth > 5:
                 return n
             try:

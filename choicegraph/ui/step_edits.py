@@ -44,7 +44,7 @@ from typing import Any, cast
 import yaml
 
 from .._yaml import STEP_KEYS, load_yaml
-from ..core import step_changes
+from ..core.packages import step_changes
 from ..yaml_lines import key_lines
 from .edits import EditError
 from .model import _term_spans
@@ -71,7 +71,7 @@ def parse_value(text: str) -> object:
 
 
 def merge_patch(old: object, new: object) -> object:
-    """The change that, merged into `old` (core.step_changes.merge), gives `new`: keys that went become null."""
+    """The change that, merged into `old` (core.packages.step_changes.merge), gives `new`: keys that went become null."""
     if isinstance(old, dict) and isinstance(new, dict):
         out: dict = {k: None for k in old if k not in new}
         for k, v in new.items():

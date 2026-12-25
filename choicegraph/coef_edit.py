@@ -18,15 +18,16 @@ the sample model; the rest is a key as above (`logsum.mode.asc[walk]`).
 
 from __future__ import annotations
 
-import ast
-import difflib
 import re
+from collections import Counter
 from pathlib import Path
 
 import polars as pl
 
-from .engine import ALT_COLUMN, SAMPLE_KEY, KEY_SEP, CompiledModel, _param_name, _param_nodes, index_patterns
-from .spec import SpecError
+from ._near import near
+from .data import key_text
+from .engine import ALT_COLUMN, KEY_SEP, SAMPLE_KEY, CompiledModel, index_patterns
+from .errors import SpecError
 
 _KEY = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
 _COLUMNS = {"name": pl.String, "index": pl.String, "value": pl.Float64, ALT_COLUMN: pl.String}
@@ -38,12 +39,9 @@ Reads = dict[str, tuple[bool, set[int]]]  # name -> (read with [alt], how many k
 def reads_of(spec) -> Reads:
     """How a spec reads each of its coefficients."""
     out: Reads = {}
-    for node in _param_nodes(spec):
-        elts = []
-        if isinstance(node, ast.Subscript):
-            elts = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
-        by_alt, lengths = out.get(_param_name(node), (False, set()))
-        out[_param_name(node)] = (by_alt or any(hasattr(e, "_alt") for e in elts), lengths | {len(elts)})
+    for read in spec.param_reads:
+        by_alt, lengths = out.get(read.name, (False, set()))
+        out[read.name] = (by_alt or read.by_alt, lengths | {len(read.index)})
     return out
 
 
@@ -71,10 +69,7 @@ def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str
     rows = []
     for name, keys, value in pairs:
         if name not in have:
-            close = difflib.get_close_matches(name, have, n=1)
-            raise SpecError(
-                f"{model}: no coefficient {name!r}" + (f"; did you mean {close[0]!r}?" if close else f"; have {have}")
-            )
+            raise SpecError(f"{model}: no coefficient {name!r}{near(name, have, f'; have {have}')}")
         by_alt, lengths = reads.get(name, (False, set()))
         parts = [k.strip() for k in keys.split(KEY_SEP)] if keys.strip() else []
         if lengths and len(parts) not in lengths:
@@ -86,14 +81,17 @@ def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str
         if by_alt:
             alt = parts.pop()
             if alt not in alternatives:
-                close = difflib.get_close_matches(alt, alternatives, n=1)
                 raise SpecError(
                     f"{model}: {name}[{keys}] ends in {alt!r}, which is not an alternative"
-                    + (f"; did you mean {close[0]!r}?" if close else f": {list(alternatives)}")
+                    + near(alt, alternatives, f": {list(alternatives)}")
                 )
-        rows.append((name, KEY_SEP.join(parts), float(value), alt))
-    if len({(n, i, a) for n, i, _, a in rows}) != len(rows):
-        raise SpecError(f"{model}: a coefficient is changed twice")
+        rows.append((name, KEY_SEP.join(map(key_text, parts)), float(value), alt))
+    times = Counter((name, index, alt) for name, index, _, alt in rows)
+    twice = [
+        n + (f"[{i}/{a}]" if i and a else f"[{i or a}]" if i or a else "") for (n, i, a), k in times.items() if k > 1
+    ]
+    if twice:
+        raise SpecError(f"{model}: changed twice: {', '.join(twice)} (1 and 1.0 are one code)")
     return pl.DataFrame(rows, schema=_COLUMNS, orient="row")
 
 
@@ -145,11 +143,8 @@ def _route(compiled: CompiledModel, changes) -> tuple[object, dict[str, object]]
         if name.startswith("logsum.") or name.startswith("sample."):
             head = name.removeprefix("logsum.").partition(".")[0] if name.startswith("logsum.") else "sample"
             have = [v for k, v in shown.items()]
-            close = difflib.get_close_matches(f"logsum.{head}", have, n=1)
-            raise SpecError(
-                f"{spec.name}: no sub-model for {name!r}"
-                + (f"; did you mean {close[0]!r}?" if close else f"; have {have}")
-            )
+            hint = near(f"logsum.{head}", have, f"; have {have}")
+            raise SpecError(f"{spec.name}: no sub-model for {name!r}{hint}")
         return None, name
 
     own: dict = {}

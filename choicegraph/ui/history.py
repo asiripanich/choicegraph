@@ -20,8 +20,9 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import load_yaml
-from ..core.step_changes import KINDS, PLACES, merge
-from ..spec import SpecError, named_file
+from ..core.packages.step_changes import KINDS, PLACES, merge
+from ..errors import SpecError
+from ..spec_files import named_file
 from .changes import (
     Difference,
     as_it_stood,

@@ -5,9 +5,9 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
 from choicegraph.core.project import load
+from choicegraph.errors import DataError, SpecError
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -47,14 +47,9 @@ OD = "{name: %s, from: %s, origin: origin, destination: destination, classes: {a
 
 
 def project(tmp_path, seed=1, expand=""):
-    pkg = tmp_path / "packages" / "base"
-    pkg.mkdir(parents=True, exist_ok=True)
-    (tmp_path / "project.yaml").write_text(f"run: [base]\nseed: {seed}\ndata: data.py:build\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    steps = [OD % ("people", "trips", expand), OD % ("freight", "trucks", "")]
-    (pkg / "package.yaml").write_text("package: base\nsteps:\n" + "".join(f"  - od_matrices: {s}\n" for s in steps))
-    return tmp_path
+    matrices = [OD % ("people", "trips", expand), OD % ("freight", "trucks", "")]
+    steps = "".join(f"  - od_matrices: {s}\n" for s in matrices)
+    return write_project(tmp_path, DATA, ENTITIES, steps, project=f"seed: {seed}\n", package="base")
 
 
 def ids(cg):
@@ -121,8 +116,8 @@ def test_expand_is_true_or_false(tmp_path):
 
 
 def test_keys_need_not_be_sorted_or_start_at_one():
-    from choicegraph.core.decl import Declarations, EntityDecl
-    from choicegraph.core.store import World
+    from choicegraph.core.packages.decl import Declarations, EntityDecl
+    from choicegraph.core.world.store import World
 
     world = World(Declarations(entities={"households": EntityDecl("households", "hh")}))
     df = pl.DataFrame({"hh": [900, 5, 70, 41]})

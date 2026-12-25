@@ -30,13 +30,14 @@ import numpy as np
 import polars as pl
 
 import choicegraph
-from choicegraph.core.step_context import StepContext
-from choicegraph.core.steps import PythonStep
+from choicegraph.core.choices import rounds
+from choicegraph.core.steps.step_context import StepContext
+from choicegraph.core.steps.steps import PythonStep
 from choicegraph.engine import SAMPLE_KEY
 from choicegraph.extensions.activitysim.cdap import cdap_rank
 from choicegraph.extensions.activitysim.generation import make_rows
 from choicegraph.extensions.activitysim.participation import candidates, fits
-from choicegraph.spec import Ref
+from choicegraph.spec_tree import Ref
 
 PROJECT = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"
 REFERENCE = "test/regress/reference-pipeline-hh100.parquetpipeline"
@@ -233,8 +234,8 @@ class Replay:
         """Set the persons' time windows to what they were just before a step, and forget the tours
         that earlier checks scheduled."""
         cg, df = self.cg, self.ref.table("person_windows", step, before=True)
-        cg._timetables.clear()
-        cg._chains.clear()
+        cg._held.timetables.clear()
+        cg._held.chains.clear()
         ctx = StepContext(cg, self.packages["activitysim"], self.packages["activitysim"].steps[0], "micro")
         ctx.timetable("persons", "tdd_alts").set_windows(df["person_id"], df.drop("person_id").to_numpy())
 
@@ -326,15 +327,12 @@ class Replay:
         pkg = self.packages["activitysim"]
         step = next(s for s in pkg.steps if s.label == label)
         model, compiled = self.cg._compiled(step)
-        ctx, snap = StepContext(self.cg, pkg, step, "micro"), self.cg.world.snapshot()
-        choosers = self.cg._prepare(model, ctx, snap)
+        ctx = StepContext(self.cg, pkg, step, "micro")
+        choosers, data = ctx.prepare(model, table=ctx.table).ready()
         if draws is not None:
             ids = choosers[self.cg.declarations.entities[model.choosers].key].to_numpy()
             choosers = choosers.with_columns(pl.Series(name, v) for name, v in draws(ids).items())
-        data = snap.context(model.choosers, choosers=choosers, table=ctx.table)
-        if model.alternatives_from and model.alternatives_from not in data.tables:
-            e = self.cg.declarations.entities[model.alternatives_from]
-            data = data.with_table(e.name, ctx.table(e.name), e.key)
+            data = data.with_table(model.choosers, choosers)
         if picks is not None or only is not None:
             choosers = choosers.filter(pl.Series(compiled.keeps(data, choosers)))
         if only is not None:
@@ -482,7 +480,7 @@ def location(step_name: str, column: str, logsum: str, segment: str):
                 targets.update({g: rows.get(g, next(iter(rows.values()))) for g in set(of.values())})
             u = np.array([rand(int(i), 1)[0] for i in ids])
             got = choose(bound.probabilities(), u)
-            tour = bound._submodel_logsum("tour_mode_choice", True)
+            tour = bound.submodel_logsum("tour_mode_choice", True)
             for k, i in enumerate(ids.tolist()):
                 zone[i], mode_logsum[i] = int(got[k]), float(tour[k, got[k]])
 
@@ -675,15 +673,14 @@ def schedule(step_name: str, skips: dict[str, int]):
         for name, skip in skips.items():
             step = next(s for s in pkg.steps if s.label == name)
             spec, compiled = cg._compiled(step)
-            ctx, snap = StepContext(cg, pkg, step, "micro"), cg.world.snapshot()
+            ctx = StepContext(cg, pkg, step, "micro")
             choosers = ctx.table(spec.choosers)  # the rounds prepare their rows themselves
             if skip:
                 draws = wait_draws("tours", step_name, choosers["tour_id"].to_numpy())
                 choosers = choosers.with_columns(pl.Series(c, v) for c, v in draws.items())
-            prep = ctx.prepare(spec, choosers)
             cg.streams = ActivitySimStreams("tours", step_name, skip)
             try:
-                result = cg._run_rounds(spec, compiled, snap, prep.for_rounds(spec.alternatives_from), prep.rows, ctx)
+                result = rounds.choose(ctx, spec, compiled, choosers)
             finally:
                 cg.streams = streams
             times = ctx.table("tdd_alts")[result.options].select(our_start="start", our_end="end")
@@ -1010,8 +1007,8 @@ def purpose(run: Replay, model: str) -> tuple[int, int]:
 def _redo(bound, values: dict) -> None:
     """Work out a bound model's utilities again with these values in place of what it read."""
     bound._cache = dict(values)
-    bound._U0 = None
-    bound.fixed, bound.avail = bound._accumulate()
+    linear, bound.fixed, bound.avail = bound._accumulate()
+    bound._U0 = np.where(bound.avail, linear + bound.fixed, -np.inf)
 
 
 def mode_logsums_of_abm3(bound, on: dict[str, np.ndarray]) -> None:

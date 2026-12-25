@@ -9,14 +9,13 @@ import shutil
 from pathlib import Path
 
 import pytest
-from citydata import CITY
 
 import choicegraph
-from choicegraph.cli import build_parser
-from choicegraph.cli import main as cli
-from choicegraph.core import graph
-from choicegraph.core.graph import describe
-from choicegraph.core.render import FORMATS, to_dot, to_html, to_json, to_mermaid, to_svg
+from choicegraph.cli import build_parser, main as cli
+from choicegraph.core.lint import graph
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.lint.render import FORMATS, to_dot, to_html, to_json, to_mermaid, to_svg
+from citydata import CITY
 
 EXTENSION = Path(__file__).resolve().parents[1] / "choicegraph" / "extensions" / "activitysim"
 
@@ -135,17 +134,16 @@ def test_cli(tmp_path, capsys):
     )
     capsys.readouterr()
     assert cli(["explain", str(out), "firm_location"]) == 0
-    assert "firms made the firm_location choice" in capsys.readouterr().out
+    assert "firms chose.\n" in capsys.readouterr().out
     assert cli(["explain", str(out), "tour_mode", "--shares"]) == 0
-    assert cli(["explain", str(out), "firm_location", "--where", "key=-1"]) == 0
-    assert "0 firms made the firm_location choice" in capsys.readouterr().out
+    capsys.readouterr()
 
-    # shares print every option: polars hides the middle of a table of more than 10 rows
+    # shares print every option, however many
     assert cli(["explain", str(out), "firm_location", "--shares"]) == 0
     chosen = choicegraph.load(out).log.where(model="firm_location").shares()
     assert chosen.height > 10
     printed = capsys.readouterr().out
-    assert all(f"┆ {label} " in printed for label in chosen["label"])
+    assert all(f"  {label} " in printed for label in chosen["label"])
 
     # an unknown model or filter is one line on stderr, not a traceback or an empty answer
     for args, says in [
@@ -155,6 +153,8 @@ def test_cli(tmp_path, capsys):
         (["firm_location", "--where", "chosen_foo=1"], "buildings has no attribute 'foo'"),
         (["tour_mode", "--where", "chosen_zone=1"], "options are named alternatives"),
         (["firm_location", "--where", "chosen_zone=abc"], "cannot compare string"),
+        (["firm_location", "--where", "key=-1"], "firm_location: the run has no choice of key -1"),
+        (["firm_location", "--where", "chosen_zone=-1"], "firm_location: no option has chosen_zone -1"),
     ]:
         assert cli(["explain", str(out), *args]) == 2
         said = capsys.readouterr()

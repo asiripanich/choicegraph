@@ -9,7 +9,7 @@ import choicegraph
 from blockdata import city_project
 from choicegraph.cli import main
 from choicegraph.core.launch import NotRun, RunRequest
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 from citydata import copy_city
 
 

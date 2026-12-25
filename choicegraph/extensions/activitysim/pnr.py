@@ -35,7 +35,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import ChoiceResult, Kind, SpecError, extension_model
+from choicegraph.extend import ChoiceResult, Kind, SpecError, extension_model, positions
 from choicegraph.extensions.activitysim.location import merge_results
 
 from . import settings
@@ -52,16 +52,35 @@ _PNR = {
 }
 
 
+def options(model, given, decl) -> dict:
+    settings.takes(given, ("pnr",), "pnr: (park and ride lot capacity) only")
+    if "pnr" not in given:
+        return {}
+    lots = given["pnr"] or {}
+    unknown = sorted(set(lots) - set(_PNR))
+    pnr = {**_PNR, **lots}
+    if unknown or not (pnr["modes"] and pnr["spaces"] and pnr["full"]):
+        raise SpecError(
+            "pnr: needs modes, spaces and full, and takes max_iterations, tolerance, "
+            "resample and sample_rate" + (f"; unknown: {unknown}" if unknown else "")
+        )
+    if pnr["resample"] not in ("latest", "random"):
+        raise SpecError(f"pnr.resample is latest or random, not {pnr['resample']!r}")
+    for name in ("max_iterations", "tolerance", *(["sample_rate"] if pnr["sample_rate"] is not None else [])):
+        if isinstance(pnr[name], bool) or not isinstance(pnr[name], int | float):
+            raise SpecError(f"pnr.{name} is a number, not {pnr[name]!r}")
+    return {"pnr": pnr}
+
+
 def mode(step, model, compiled):
     where = f"{model.name} (kind activitysim.mode)"
     opts = step.options
     prepared = step.prepare(model)
     if "pnr" not in opts:
         return prepared.run(compiled)
-    pnr = {**_PNR, **opts["pnr"]}
     if step.mode != "micro":
         raise SpecError(f"{where}: lot capacity counts each tour at one lot, so it runs in micro mode only")
-    return _Capacity(step, model, compiled, prepared, pnr, where).run()
+    return _Capacity(step, model, compiled, prepared, opts["pnr"], where).run()
 
 
 def writes(model, options) -> list[str]:
@@ -93,34 +112,18 @@ def meets(model, options: dict) -> str | None:
     return "park and ride lot capacity" if "pnr" in options else None
 
 
-def check(model, options) -> None:
-    """The step's with:, for lint and before the step runs."""
-    settings.takes(options, ("pnr",), "pnr: (park and ride lot capacity) only")
-    if "pnr" not in options:
-        return
-    given = options["pnr"] or {}
-    unknown = sorted(set(given) - set(_PNR)) if isinstance(given, dict) else [given]
-    if unknown or not all(given.get(k) for k in ("modes", "spaces", "full")):
-        raise SpecError(
-            "with: pnr: needs modes, spaces and full, and takes max_iterations, tolerance, resample and sample_rate"
-            + (f"; unknown: {', '.join(map(str, unknown))}" if unknown else "")
-        )
-    if given.get("resample", "latest") not in ("latest", "random"):
-        raise SpecError(f"with: pnr: resample is latest or random, not {given['resample']!r}")
-
-
-KIND = Kind(run=mode, writes=writes, reads=reads, plain=True, call_inputs=call_inputs, meets=meets, check=check)
+KIND = Kind(run=mode, options=options, writes=writes, reads=reads, plain=True, call_inputs=call_inputs, meets=meets)
 
 
 class _Capacity:
     def __init__(self, step, model, compiled, prepared, pnr, where):
         self.step, self.model, self.compiled, self.prepared, self.pnr = step, model, compiled, prepared, pnr
         choosers = prepared.rows
-        decl = step.project.declarations
+        decl = step.declarations
         lots = [s for s in decl.packages[step.step.package].steps if s.options.get("use") == LOT_MODEL]
         if len(lots) != 1:
             raise SpecError(f"{where}: pnr: reruns the package's {LOT_MODEL} step; the package has {len(lots)}")
-        self.lot_model, self.lot_compiled = step.project._compiled(lots[0])
+        _, self.lot_model, self.lot_compiled = step.other_step(f"{lots[0].package}.{lots[0].label}")
         self.zones = self.lot_model.alternatives_from
         self.link = decl.link(model.choosers, lots[0].options["link"])
         self.key = decl.entities[model.choosers].key
@@ -180,9 +183,7 @@ class _Capacity:
         )
 
     def _count(self, lots: pl.Series) -> np.ndarray:
-        order = np.argsort(self.zone_ids)
-        pos = order[np.searchsorted(self.zone_ids, lots.to_numpy().astype(np.int64), sorter=order)]
-        return np.bincount(pos, minlength=len(self.zone_ids))
+        return np.bincount(positions(self.zone_ids, lots.to_numpy()), minlength=len(self.zone_ids))
 
     def _give_up(self, parked: pl.DataFrame, full: np.ndarray, i: int) -> pl.DataFrame:
         """key, lot: the tours at full lots that choose a lot again."""
@@ -197,7 +198,7 @@ class _Capacity:
             return ranked.filter(pl.col("rank") <= pl.col("over")).select(self.key, "lot")
         rate = (pl.col("over") / pl.col("count")).clip(0, 1).fill_nan(0)
         at_full = at_full.with_columns(rate.alias("rate"))
-        stream = self.step.project.streams.step(f"{self.lot_model.name}.resample_{i}")
+        stream = self.step.streams.step(f"{self.lot_model.name}.resample_{i}")
         u = stream.uniform(at_full[self.key].to_numpy().astype(np.int64))[:, 0]
         return at_full.filter(pl.Series(u >= 1 - at_full["rate"].to_numpy())).select(self.key, "lot")
 
@@ -217,24 +218,9 @@ class _Capacity:
             self.lot_compiled,
             tours,
             table=lambda e: zones if e == self.zones else step.table(e),
-            entity=self.zones,
             stream=name,
         )
-        step.log.record(
-            run=step.project.run_id,
-            model=name,
-            chooser=res.chooser,
-            keys=res.keys,
-            options=res.options,
-            prob=res.prob,
-            logsum=res.logsum,
-            weight=res.weight,
-            labels=res.labels,
-            alternatives=res.alternatives,
-            kind=res.kind,
-            reasons=res.reasons,
-            margin=res.margin,
-        )
+        step.record(res, name)
         chosen = pl.DataFrame({self.key: res.keys.astype(np.int64), self.link.name: res.options.astype(np.int64)})
         return pl.DataFrame({self.key: keys.cast(pl.Int64)}).join(chosen, on=self.key, how="left")
 

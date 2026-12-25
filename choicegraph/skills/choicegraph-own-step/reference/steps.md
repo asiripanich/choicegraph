@@ -7,6 +7,10 @@ making tour rows from frequencies, numbering tours, publishing a measure. Steps
 use Polars. [Write your own step](write-your-own-step.md) walks through a tested example,
 from the `.py` file to the run, and shows what a run in blocks allows.
 
+**Coming from ActivitySim:** a step is like a function with `@workflow.step`, except that it says which tables and
+columns it reads and writes. So `lint` can check the run before it starts, and a run in blocks knows where
+the step may go. [This table](write-your-own-step.md#6-coming-from-activitysim) maps each ActivitySim call.
+
 `package.yaml` lists the step by its name, and `models/<step>.yaml` holds its settings: the
 function, and what it touches.
 
@@ -118,20 +122,32 @@ def make_tours(step):
     persons = step.table("persons").filter(pl.col("worker"))
     keys = step.new_keys("tours", persons["person_id"])
     tours = pl.DataFrame({"tour_id": keys, "purpose": "work", "weight": persons["weight"]})
-    step.world.add("tours", tours)
-    step.world.link("tours.person", keys, persons["person_id"].to_numpy())
+    step.world.add_rows("tours", tours, {"person": persons["person_id"]})
 ```
 
 | on `step` | what it does |
 |---|---|
 | `step.table(name)` | the entity as it stands, with derived columns |
-| `step.world.add / update / remove` | add rows, set columns of rows (rows keep their places), or remove rows and the links to them |
+| `step.table(name, columns)` | the same with only these columns, the key, the links and the weight; no other derived column is worked out, which saves time and memory on a large table |
+| `step.world.add_rows(name, rows, links)` | add rows, and link each one: `links` has a key for each row (null for none), by the link's name. A declared column that `rows` lacks starts empty, for a later step to fill |
+| `step.world.update / remove` | set columns of rows (rows keep their places), or remove rows and the links to them |
 | `step.world.link / unlink` | set or clear links, named by entity and link: `tours.person` |
 | `step.new_keys(name, parents)` | keys for new rows made from parent rows, one per parent key |
 | `step.world.new_keys(name, n)` | the next unused keys, for new rows with no parent |
 | `step.draw(name, keys)` | keyed random numbers, one per key |
+| `step.attach(name, table)` | add columns to the entity for the rest of the run, matched by its key; the world does not store them. Rows the table does not have keep what the column held, so the values must be of the same sort: text in some rows and numbers in others is an error |
 | `step.publish(measure, table)` | publish a measure for other packages |
+| `step.timetable(owner, alternatives)` | the time windows that scheduling models fill, such as those of `persons` over `tdd_alts`: a step that adds or moves scheduled tours marks them there |
 | `step.log` | the choice log |
+| `step.key(name)` | the name of a table's key column |
+| `step.declarations` | the tables, links and constants the project declares: `step.declarations.entities["tours"].attrs` |
+| `step.outputs` | the folder for files the step writes: `outputs/<package>/` in the run's folder |
+| `step.options` | the step's settings (see [Options](#options)) |
+| `step.file(name)` | the path of a file that a setting names, from the folder of the step's own file; `None` when the package has none |
+| `step.skims` | the skims named under `skims:`: `step.skims.lookup("DIST", origins, destinations, "MD")` reads one between pairs of zones |
+| `step.write_skims()` | a new [skim version](https://cg.amarin.dev/stable/skims.html#skim-versions), which the steps after this one read |
+| `step.matrices(name)` | the trip matrices an `od_matrices` step summed (see [loops](https://cg.amarin.dev/stable/models/loops.html)) |
+| `step.loop`, `step.report(...)` | the name of the [loop](https://cg.amarin.dev/stable/models/loops.html) the step runs in (`None` outside one), and numbers for the iteration's row of `log.loops` |
 
 ### Keys of new rows
 
@@ -156,8 +172,7 @@ came before, so use them only for rows with no parent, such as a new household.
 choicegraph tells the two forms apart by the first argument's name: a table under
 `reads:` makes a table step, anything else (`step`) a step-object step.
 
-`step.project` (below) reaches past `reads:` and `writes:`; it is there for steps
-that compute utilities for made-up rows, not for reading or writing this world.
+`step.project` reaches past `reads:` and `writes:`, so do not read or write this run's tables through it.
 
 ## Options
 
@@ -176,14 +191,40 @@ with:
 ```
 
 A step that many projects share belongs in an extension, as one of its `STEPS` (`ExtensionStep`,
-`core/extensions.py`): its settings are checked when the project is linted, it says what it reads and
+`core/packages/extensions.py`): its settings are checked when the project is linted, it says what it reads and
 writes from them, and a package lists it by name, with only its `with:`. The
 activitysim extension's steps between its models (`initialize_vehicles`, the school
 escorting steps, `write_trip_matrices` and the others) are such steps.
 
-Two more calls on the project serve steps that compute utilities for made-up rows:
+## Steps that use other models
 
-| on `step.project` | what it does |
+A step can run a model again for the rows it failed on, or work out the logsums of a made-up population:
+
+| on `step` | what it does |
 |---|---|
-| `sandbox()` | a project with the same packages, seed and skims and an empty world, to add made-up rows to and run steps on, leaving this world and its log alone |
-| `model(model_step, sample=None)` | a call on a model step (see [calling a model](https://cg.amarin.dev/stable/models/call.html)): `.logsums()` gives each chooser's logsum over the step's alternatives (`key`, `logsum`), with nothing chosen or logged; `sample` sets a destination model's sample size for the call ("all" for every zone) |
+| `step.other_step(name, stream="")` | another model step of the project, as `(other, model, compiled)`: `other` is its own `step` |
+| `other.run(model, compiled, rows)` | choose for these rows of the model's choosers; nothing is logged or written |
+| `step.record(result, name)` | log what was chosen under this name (with `log` under `writes:`) |
+| `step.sandbox()` | a project with the same packages, seed and skims and an empty world: add made-up rows to `sandbox.world` and call its models, leaving this run's tables and log alone |
+| `step.team` | the processes that share the households of a [large run](https://cg.amarin.dev/stable/workers-memory-chunks.html): `step.team.sum("demand", array)` adds an array up over all of them, and gives it back when there is one |
+| `step.streams` | the run's random numbers by name: `step.streams.step("my_model").uniform(keys)`, for a model kind that draws itself |
+
+A model draws the same number for a chooser each time it runs, so a second try for the same rows needs draws of its
+own. `stream` names them:
+
+```python
+def try_again(step):
+    other, model, compiled = step.other_step("trip_destination", stream="retry1")
+    failed = step.table("trips").filter(pl.col("failed"))
+    result = other.run(model, compiled, failed)
+    step.record(result, "trip_destination.retry1")
+```
+
+In a sandbox, `model` makes a [call on a model](https://cg.amarin.dev/stable/models/call.html): `.logsums()` gives each chooser's logsum over the
+alternatives (`key`, `logsum`), and `sample` sets a destination model's sample size ("all" for every zone).
+
+```python
+sandbox = step.sandbox()
+sandbox.world.add("persons", made_up)
+logsums = sandbox.model("workplace_location", sample="all").logsums()
+```

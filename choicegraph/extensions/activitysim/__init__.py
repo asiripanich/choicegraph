@@ -25,8 +25,8 @@ from .od import KIND as od
 from .participation import KIND as participation
 from .pnr import KIND as mode
 from .start_end import KIND as start_end
-from .stops import KIND as stops
 from .steps import STEPS
+from .stops import KIND as stops
 
 __all__ = ["KINDS", "SPEC_TYPES", "STEPS"]
 

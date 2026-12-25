@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from choicegraph.errors import SpecError
 from choicegraph.ui import model as ui_model
-from choicegraph.spec import SpecError
 from choicegraph.ui.server import STATIC, App, serve
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
@@ -76,7 +76,7 @@ def test_rows_know_the_terms_that_use_them_and_terms_know_their_missing_rows(tmp
 
 
 def test_the_run_order_is_lints_plan(ws):
-    from choicegraph.core.graph import describe
+    from choicegraph.core.lint.graph import describe
 
     got = ws.steps()
     plan = describe(ws.root).plan

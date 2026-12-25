@@ -1,16 +1,18 @@
 # Run the MTC loop example
 
-This one runs from a clone of the repository (`git clone`, then `uv sync --extra aequilibrae`), because the example
+**This walkthrough runs the MTC models on the whole Bay Area, with demand and supply repeated until they
+agree.** The models make the day's trips, AequilibraE assigns the car trips to MTC's own 2015 road network, and
+the congested times go back to the models, until under 1% of the car trips move. The run below simulates 50,000
+households and settled in four passes: **4 minutes 14 seconds, with a peak of 3.5 GB** for the run itself, on a
+laptop in Docker.
+
+`examples/mtc_region` is ActivitySim's prototype_mtc_full example (1,454 zones) on choicegraph's models. Where
+people work and study and how many cars they own are chosen again in every pass, on the latest skims. The
+50,000 households (131,787 people) are a random 1.7% of the region's 2.88 million.
+
+It runs from a clone of the repository (`git clone`, then `uv sync --extra aequilibrae`), because the example
 folders are not in the pip package. To run the MTC models alone, from `pip install choicegraph`, use the
 [quickstart](quickstart.md).
-
-`examples/mtc_region` is ActivitySim's prototype_mtc_full example, the whole Bay Area (1,454 zones), on
-choicegraph's models, run the way most runs go: with demand and supply repeated until they agree. The models make the
-day's trips, AequilibraE assigns the car trips to MTC's own 2015 road network, and the congested times go back to the
-models, until under 1% of the car trips move. Where people work and study and how many cars they own are chosen again
-in every pass, on the latest skims. The run below simulates 50,000 households (131,787 people), a random 1.7% of the
-region's 2.88 million, and it settled in four passes: **4 minutes 14 seconds, with a peak of 3.5 GB** for the run
-itself, on a laptop in Docker.
 
 ```{raw} html
 :file: mtc_loop_output/time.html
@@ -23,11 +25,16 @@ itself, on a laptop in Docker.
 | passes | 4: 4.48%, 1.11% and 0.67% of the car trips moved after passes 2, 3 and 4, under the 1% that stops the loop |
 | every assignment | settled (gap under 1e-4, 45 to 54 AequilibraE iterations of the busiest period) |
 
-*Measured on 2026-12-18 in a Docker container limited to 8 cores and 30 GB on a Mac laptop (arm64, Linux, Python 3.11),
+<details>
+<summary>How it was measured</summary>
+
+Measured on 2026-12-18 in a Docker container limited to 8 cores and 30 GB on a Mac laptop (arm64, Linux, Python 3.11),
 with warm kernels and a warm skim store. The first run on a machine also compiles the kernels and turns the 734 MB
 skims file into the 3.0 GB store: it took 316 s, with a 2.9 GB peak. The run's own count was 2.9 to 3.5 GB across three
 runs; the container as a whole peaked at 8 to 9 GB, which includes the operating system's file cache for the skims and
-the tables.*
+the tables.
+
+</details>
 
 Four commands take you from the project folder to an answer.
 
@@ -305,8 +312,8 @@ summaries, under its names:
 
 The shares of the tours' modes come from the log:
 
-```{literalinclude} mtc_loop_output/explain-shares.txt
-:language: console
+```{raw} html
+:file: mtc_loop_output/explain-shares.html
 ```
 
 ```{raw} html
@@ -315,16 +322,20 @@ The shares of the tours' modes come from the log:
 
 ## 8. Ask why
 
-Every choice is in the log. The project keeps the reasons of one household (a run keeps
-none by default, see `save: reasons:` in `project.yaml`), so `explain` lists each of its
-choices with its probability, and the terms of the utility that pulled hardest:
+Every choice is in the log, so `explain` can say why any of them was made. The choices of one household:
 
-```{literalinclude} mtc_loop_output/explain-household.txt
-:language: console
+```{raw} html
+:file: mtc_loop_output/explain-household.html
 ```
 
-Another household can be asked about too: `explain` then works its reasons out from the saved run and says so.
-[The choice log](concepts/choice-log.md#explain) says how to read the reasons.
+And why one of its tours went the way it did:
+
+```{raw} html
+:file: mtc_loop_output/explain-tour.html
+```
+
+`--detail` shows the numbers, and `--where option=WALK` asks about everyone who walked.
+[Explain a choice](explain.md) shows how to read the answers, with pictures.
 
 ## The same in Python
 

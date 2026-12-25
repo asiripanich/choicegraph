@@ -16,12 +16,12 @@ from typing import TYPE_CHECKING
 import yaml
 
 from .._yaml import load_yaml
-from ..spec import SpecError
+from ..errors import SpecError
 from .files import plain, read
 from .step_edits import add_from, add_to_stage, flow, label_of
 
 if TYPE_CHECKING:
-    from ..core.decl import PackageDecl
+    from ..core.packages.decl import PackageDecl
     from .workspace import Workspace, _Loaded
 
 PutBack = tuple[Path, Callable[[str], str]]  # the package.yaml, and the edit of its text
@@ -80,10 +80,10 @@ def _listed(text: str) -> dict | list:
 
 def _loads(pkg: "PackageDecl", label: str) -> bool:
     """Whether the package has such a step: it is an extension's, or its file is there and says what it is."""
-    from ..core.decl import named_step
+    from ..core.steps.package_files import _named_step
 
     try:
-        named_step(label, pkg.name, label, pkg.find)
+        _named_step(label, pkg.name, label, pkg.find)
     except SpecError:
         return False
     return True
@@ -114,7 +114,7 @@ def _starter_list(package: str, labels: frozenset[str]) -> tuple[dict, set[str]]
 @lru_cache(maxsize=8)
 def _shipped(package: str) -> list[tuple[dict, set[str]]]:
     """(steps: by stage, the names of its models) of the package in each starter that has it."""
-    from ..core.new import starters
+    from ..core.packages.extensions import starters
 
     out = []
     for folder in starters().values():

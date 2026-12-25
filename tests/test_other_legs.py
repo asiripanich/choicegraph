@@ -9,16 +9,21 @@ import pytest
 from choicegraph import SpecError
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
-from test_return_leg import OD, _expected, ctx, leg_model  # noqa: F401  (fixture)
+from toy_models import expected_leg, leg_model, legs_context
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    return legs_context()
 
 
 def test_all_four_legs(ctx):
     m = leg_model({"od": "od.asym", "do": "do.asym", "od_back": "od_back.asym", "do_out": "do_out.asym"})
     U = m.bind(ctx).utilities()
-    assert np.array_equal(U[:, 0], _expected(ctx, "home_zone", "dest_zone", "period"))
-    assert np.array_equal(U[:, 1], _expected(ctx, "dest_zone", "home_zone", "back_period"))
-    assert np.array_equal(U[:, 2], _expected(ctx, "home_zone", "dest_zone", "back_period"))
-    assert np.array_equal(U[:, 3], _expected(ctx, "dest_zone", "home_zone", "period"))
+    assert np.array_equal(U[:, 0], expected_leg(ctx, "home_zone", "dest_zone", "period"))
+    assert np.array_equal(U[:, 1], expected_leg(ctx, "dest_zone", "home_zone", "back_period"))
+    assert np.array_equal(U[:, 2], expected_leg(ctx, "home_zone", "dest_zone", "back_period"))
+    assert np.array_equal(U[:, 3], expected_leg(ctx, "dest_zone", "home_zone", "period"))
 
 
 def test_unknown_skim_on_a_new_leg_is_reported(ctx):

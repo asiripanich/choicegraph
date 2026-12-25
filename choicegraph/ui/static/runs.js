@@ -105,7 +105,7 @@ export function RunScreen({ project, order, open, seeResults, form: typed, setFo
 
 const chipOf = (outcome) => `chip ${outcome === "finished" ? "good" : outcome === "running" || outcome === "checkpoint" ? "" : "bad"}`;
 
-// the saved runs, each a button that opens the run; a run that goes, and the row of several seeds, open nothing
+// the saved runs, each a button that opens the run; a run that goes, and the row of several seeds or of a study, open nothing
 function SavedRuns({ runs, show, picked = [] }) {
   const row = (r) => html`<span class="mono">${r.name}</span> <span class=${chipOf(r.outcome)}>${r.status}</span>
     <span class="mut sm">${[r.started && r.started.replace("T", " ").slice(0, 16), r.seconds != null && fmtSeconds(r.seconds),
@@ -148,6 +148,12 @@ function RunSteps({ order, here, progress, open }) {
   return html`<div class="list">${items}</div>`;
 }
 
+// which pass a step belongs to: of a calibration, and of a loop
+const passOf = (s) => [s.part && (s.iteration ? `calibration ${s.part}` : s.part), s.iteration && `pass ${s.iteration}`].filter(Boolean).join(", ");
+
+// where a step runs, in a run of several processes: "pass 2, block 1" is said as "block 1" beside the pass
+const places = (s) => s.where.map((w) => w.replace(/^(calibration )?pass \d+( again)?(, |$)/, "")).filter(Boolean).join(", ");
+
 const PEAK = html`<th class="r" title="The most memory of its own the step's process held; in a run in blocks, that of every process added up">peak</th>`;
 
 // what the run prints wraps, but not the lines of its table of steps, whose columns stand under each other
@@ -169,9 +175,9 @@ function RunNow({ run, stop, stopping, seeResults, open, here }) {
     ${run.command ? html`<p class="mut mono sm why">${run.command}</p>` : null}
     ${run.shown && run.shown !== run.name ? html`<p class="mut">A run of several seeds. Below is <span class="mono">${run.shown}</span>, the one that started last.</p>` : null}
     ${run.followed ? html`<p class="mut">This page did not start this run: it was started from a shell, or before the app was last started.</p>` : null}
-    ${now.length ? html`<p>Now: ${now.map((s) => html`<span class="chip">${s.name}${s.iteration ? `, pass ${s.iteration}` : ""}${s.where.filter(Boolean).length ? ` in ${s.where.filter(Boolean).join(", ")}` : ""}</span> `)}</p>` : null}
+    ${now.length ? html`<p>Now: ${now.map((s) => html`<span class="chip">${s.name}${passOf(s) ? `, ${passOf(s)}` : ""}${places(s) ? ` (${places(s)})` : ""}</span> `)}</p>` : null}
     ${steps.length ? html`<table class="run-table"><thead><tr><th>step</th><th>status</th><th class="r">seconds</th><th class="r">rows</th>${PEAK}</tr></thead>
-      <tbody>${steps.map((s) => html`<tr class=${`run-${s.status}`}><td class="mono">${s.name}${s.iteration ? html` <span class="mut">pass ${s.iteration}</span>` : null}</td>
+      <tbody>${steps.map((s) => html`<tr class=${`run-${s.status}`}><td class="mono">${s.name}${passOf(s) ? html` <span class="mut">${passOf(s)}</span>` : null}</td>
         <td>${s.status}${s.ended > 1 ? html` <span class="mut">(${s.ended} parts)</span>` : null}</td><td class="r mono">${s.status === "running" ? "" : s.seconds.toFixed(1)}</td>
         <td class="r mono">${s.rows ? s.rows.toLocaleString() : ""}</td><td class="r mono">${s.peak_gb != null ? `${s.peak_gb} GB` : ""}</td></tr>`)}</tbody></table>` :
       html`<p class="mut">${run.running ? "Reading the project and the inputs…" : "No step ran."}</p>`}
@@ -319,7 +325,7 @@ function OneRun({ v, open, beside }) {
       <h2>Time per step</h2>
       ${going && v.steps.length ? html`<p class="mut">So far, when this page read the run.</p>` : null}
       ${v.steps.length ? html`<table class="run-table"><thead><tr><th>step</th><th class="r">seconds</th><th class="r">rows</th>${PEAK}</tr></thead>
-        <tbody>${v.steps.map((s) => html`<tr><td class="mono">${s.name}${s.iteration ? html` <span class="mut">pass ${s.iteration}</span>` : null}${s.parts > 1 ? html` <span class="mut">(${s.parts} parts)</span>` : null}${s.status !== "stopped" ? null : going ? html` <span class="mut">running now</span>` : html` <span class="error">${m.status} here</span>`}</td>
+        <tbody>${v.steps.map((s) => html`<tr><td class="mono">${s.name}${passOf(s) ? html` <span class="mut">${passOf(s)}</span>` : null}${s.parts > 1 ? html` <span class="mut">(${s.parts} parts)</span>` : null}${s.status !== "stopped" ? null : going ? html` <span class="mut">running now</span>` : html` <span class="error">${m.status} here</span>`}</td>
           <td class="r mono">${s.seconds.toFixed(1)}</td><td class="r mono">${s.rows ? s.rows.toLocaleString() : ""}</td><td class="r mono">${s.peak_gb != null ? `${s.peak_gb} GB` : ""}</td></tr>`)}</tbody></table>` :
         html`<p class="mut">${going ? "No step has begun yet." : "No step ran."}</p>`}
     </section>

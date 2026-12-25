@@ -8,9 +8,9 @@ import pytest
 
 import choicegraph
 from choicegraph import DataError, SpecError
-from choicegraph.core.decl import load_package
-from choicegraph.core.graph import describe
-from choicegraph.core.summaries import compute, parse_summaries
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.steps.package_files import load_package
+from choicegraph.core.tables.summaries import compute, parse_summaries
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
 
@@ -173,7 +173,7 @@ BODIES = [
 
 @pytest.mark.parametrize("body", BODIES)
 def test_the_blocks_shares_put_together_are_the_summary_of_all_rows(body):
-    from choicegraph.core.summaries import merged, partial
+    from choicegraph.core.tables.summaries import merged, partial
 
     s = _one(body)
     whole = compute(s, type("P", (), {"name": "p"}), lambda s, name: ROWS)
@@ -192,7 +192,7 @@ def test_the_blocks_shares_put_together_are_the_summary_of_all_rows(body):
 
 
 def test_equal_bins_line_up_across_blocks_whatever_value_each_reaches():
-    from choicegraph.core.summaries import merged, partial
+    from choicegraph.core.tables.summaries import merged, partial
 
     s = _one({"from": "trips", "value": "miles", "bins": {"start": 0, "width": 0.25}})
     # 0.75 + 1e-10 is within 1e-9 of a bin's edge: the first block's own bins end at 0.75 and take it in their last
@@ -214,7 +214,7 @@ def _package(tmp_path, summaries: str, code: str):
 
 
 def test_a_python_summary_takes_other_summaries(tmp_path):
-    from choicegraph.core.summaries import compute_all
+    from choicegraph.core.tables.summaries import compute_all
 
     pkg = _package(
         tmp_path,
@@ -235,7 +235,7 @@ def test_a_python_summary_takes_other_summaries(tmp_path):
 
 
 def test_summaries_that_take_each_other_are_refused(tmp_path):
-    from choicegraph.core.summaries import compute_all
+    from choicegraph.core.tables.summaries import compute_all
 
     pkg = _package(
         tmp_path,
@@ -264,9 +264,9 @@ def test_lint_names_a_summary_a_python_summary_takes_that_is_not_there(tmp_path)
 def test_which_summaries_blocks_add_up(tmp_path):
     """A summary of a divided table is added up by blocks, unless it reads skims or a column that adds up rows of the
     whole region; a python summary that reads a divided table is worked out from every household's rows."""
-    from choicegraph.core.project_decl import ProjectDecl
-    from choicegraph.core.reasons import partitioned_entities
-    from choicegraph.core.summaries import whole_region
+    from choicegraph.core.settings.project_decl import ProjectDecl
+    from choicegraph.core.tables.summaries import whole_region
+    from choicegraph.core.world.links import partitioned_entities
 
     root = tmp_path / "city"
     shutil.copytree(CITY, root)

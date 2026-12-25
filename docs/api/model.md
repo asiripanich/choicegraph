@@ -3,5 +3,5 @@
 `cg.model("tour_mode")` returns a `ModelCall`. See [Calling one model](../models/call.md) for what it does.
 
 ```{eval-rst}
-.. autoclass:: choicegraph.core.call.ModelCall
+.. autoclass:: choicegraph.core.steps.call.ModelCall
 ```

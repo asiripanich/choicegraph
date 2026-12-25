@@ -4,10 +4,12 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.core.decl import Declarations, load_package
-from choicegraph.core.log import ChoiceLog
-from choicegraph.core.store import World
-from choicegraph.spec import SpecError
+from choicegraph.core.choices.choice import ChoiceResult
+from choicegraph.core.packages.decl import Declarations
+from choicegraph.core.steps.package_files import load_package
+from choicegraph.core.world.log import ChoiceLog
+from choicegraph.core.world.store import World
+from choicegraph.errors import SpecError
 
 
 @pytest.fixture
@@ -40,19 +42,21 @@ def _modes(log, run="run", options=(0, 2, 2, 1), kind="micro", margin=None):
             "value": [-1.0, 0.5] * n,
         }
     )
-    log.record(
+    log._record(
+        ChoiceResult(
+            model="tour_mode",
+            chooser="tours",
+            keys=np.arange(1, n + 1),
+            options=options,
+            prob=[0.5, 0.4, 0.6, 0.3],
+            logsum=[0.1] * n,
+            weight=[1.0] * n,
+            labels=["car", "bus", "walk"],
+            kind=kind,
+            reasons=reasons,
+            margin=margin,
+        ),
         run=run,
-        model="tour_mode",
-        chooser="tours",
-        keys=np.arange(1, n + 1),
-        options=options,
-        prob=[0.5, 0.4, 0.6, 0.3],
-        logsum=[0.1] * n,
-        weight=[1.0] * n,
-        labels=["car", "bus", "walk"],
-        kind=kind,
-        reasons=reasons,
-        margin=margin,
     )
 
 
@@ -68,16 +72,19 @@ def test_view_decodes_labels(world):
 
 def test_view_of_whole_number_alternatives_is_a_number_column(world):
     log = ChoiceLog(world)
-    log.record(
+    log._record(
+        ChoiceResult(
+            model="cars",
+            chooser="tours",
+            keys=np.arange(1, 4),
+            options=[2, 0, 1],
+            prob=[0.5] * 3,
+            logsum=[0.1] * 3,
+            weight=[1.0] * 3,
+            labels=["0", "1", "2"],
+            kind="micro",
+        ),
         run="run",
-        model="cars",
-        chooser="tours",
-        keys=np.arange(1, 4),
-        options=[2, 0, 1],
-        prob=[0.5] * 3,
-        logsum=[0.1] * 3,
-        weight=[1.0] * 3,
-        labels=["0", "1", "2"],
     )
     v = log.view("cars")
     assert v["cars"].dtype == pl.Int64 and v["cars"].to_list() == [2, 0, 1]
@@ -102,38 +109,33 @@ def test_where_and_explain(world):
     assert q.frame["key"].to_list() == [2, 3]
     e = q.explain()
     assert e.count == 2
-    assert e.text == (
-        "2 tours chose walk; top reasons: time -1.0, cost +0.5\n  tour_id 2 chose walk (p 0.4)\n  tour_id 3 chose walk (p 0.6)"
-    )
-    one = log.where(model="tour_mode", key=4).explain()
-    assert one.text == "tour_id 4 chose bus (p 0.3); top reasons: time -1.0, cost +0.5"
-    assert str(log.where(model="tour_mode").explain()).startswith("4 tours made the tour_mode choice")
+    why = "\n\nCompared with the average option:\n  For it       cost\n  Against it   time"
+    assert e.text == "2 tours took walk.\n  tour 2 took walk (40%)\n  tour 3 took walk (60%)" + why
+    assert log.where(model="tour_mode", key=4).explain().text == "Tour 4 took bus (30%)." + why
+    assert str(log.where(model="tour_mode").explain()).startswith("4 tours chose.\n")
 
 
-def test_explain_says_how_far_ahead_an_error_term_choice_came(world):
+def test_the_log_keeps_the_margin_an_error_term_choice_won_by(world):
     log = ChoiceLog(world)
     _modes(log, margin=[0.25, np.inf, np.nan, 1.5])  # one option only, then no margin
     assert log.frame["margin"].to_list() == [0.25, np.inf, None, 1.5]
-    lines = log.where(model="tour_mode", option="walk").explain().text.splitlines()[1:]
-    assert lines == ["  tour_id 2 chose walk (p 0.4)", "  tour_id 3 chose walk (p 0.6)"]  # nothing to say: no margin
-    assert log.where(model="tour_mode", key=4).explain().text.startswith("tour_id 4 chose bus (p 0.3, ahead by 1.5);")
-    _modes(log, margin=[0.139, 1005.4, 12.34, 1e-4])  # a re-run replaces the margins
-    lines = log.where(model="tour_mode", option="walk").explain().text.splitlines()[1:]
-    assert lines == ["  tour_id 2 chose walk (p 0.4, ahead by 1,005)", "  tour_id 3 chose walk (p 0.6, ahead by 12.3)"]
 
 
 def _tours(log, model, reasons=None):
-    log.record(
+    log._record(
+        ChoiceResult(
+            model=model,
+            chooser="tours",
+            keys=[1],
+            options=[0],
+            prob=[0.5],
+            logsum=[0.1],
+            weight=[1.0],
+            labels=["a", "b"],
+            reasons=reasons,
+            kind="micro",
+        ),
         run="run",
-        model=model,
-        chooser="tours",
-        keys=[1],
-        options=[0],
-        prob=[0.5],
-        logsum=[0.1],
-        weight=[1.0],
-        labels=["a", "b"],
-        reasons=reasons,
     )
 
 
@@ -146,15 +148,12 @@ def test_explain_tells_a_model_without_reasons_from_reasons_not_kept(world, tmp_
     _tours(log, "mode", reasons=none_kept)
     for held in (log, ChoiceLog.load(tmp_path / "log")):
         text = held.where(model="cdap").explain().text
-        name = "tour_id" if held is log else "key"  # a log read alone has no world to name the key
-        assert text == f"{name} 1 chose a (p 0.5) (cdap does not record reasons)"
-        assert (
-            "no reasons were kept for these choices; rerun with --option save.reasons=all"
-            in held.where(model="mode").explain().text
-        )
+        name = "Tour" if held is log else "Key"  # a log read alone has no world to name the key
+        assert text == f"{name} 1 took a (50%).\n\nNote: this kind of model keeps no reasons."
+        assert "or run with --option save.reasons=all" in held.where(model="mode").explain().text
 
 
-def test_explain_shows_small_values_and_shortens_long_expressions(world):
+def test_explain_shortens_long_expressions(world):
     log = ChoiceLog(world)
     size = "log(1 + " + " + ".join(f"p.size_{i} * dest.jobs_{i}" for i in range(9)) + ")"
     name = "coef_alternative_specific_constant_for_one_out_stop[chooser.primary_purpose]"  # names stay whole
@@ -163,22 +162,25 @@ def test_explain_shows_small_values_and_shortens_long_expressions(world):
     _tours(log, "place", reasons=why)
     e = log.where(model="place").explain(top=4)
     short = "log(1 + p.size_0 * dest.jobs_0 + p.size_1 * dest.jobs_1 +..."
-    assert e.text.endswith(f"top reasons: {name} +12.3, {short} +0.5, small +0.026, tiny -0.00012")
+    assert e.text.endswith(f"  For it       {name}, {short}, small\n  Against it   tiny")
     assert size in e.terms["term"].to_list()
 
 
 def test_chosen_attribute_reads_the_world_as_it_stands(world):
     log = ChoiceLog(world)
-    log.record(
+    log._record(
+        ChoiceResult(
+            model="firm_location",
+            chooser="firms",
+            keys=[1, 2, 3],
+            options=[10, 11, 12],
+            prob=[0.2, 0.3, 0.4],
+            logsum=[0.0] * 3,
+            weight=[1.0] * 3,
+            alternatives="buildings",
+            kind="micro",
+        ),
         run="run",
-        model="firm_location",
-        chooser="firms",
-        keys=[1, 2, 3],
-        options=[10, 11, 12],
-        prob=[0.2, 0.3, 0.4],
-        logsum=[0.0] * 3,
-        weight=[1.0] * 3,
-        alternatives="buildings",
     )
     assert log.where(model="firm_location", chosen_zone=1).frame["key"].to_list() == [1, 2]
     world.link("buildings.zone", [11], [2])  # building 11 is in zone 2
@@ -188,17 +190,19 @@ def test_chosen_attribute_reads_the_world_as_it_stands(world):
 
 def test_fractional_rows_carry_weight_times_probability(world):
     log = ChoiceLog(world)
-    log.record(
+    log._record(
+        ChoiceResult(
+            model="tour_mode",
+            chooser="tours",
+            keys=[1, 1, 1],
+            options=[0, 1, 2],
+            prob=[0.2, 0.3, 0.5],
+            logsum=[0.4] * 3,
+            weight=[20.0, 30.0, 50.0],
+            labels=["car", "bus", "walk"],
+            kind="fractional",
+        ),
         run="run",
-        model="tour_mode",
-        chooser="tours",
-        keys=[1, 1, 1],
-        options=[0, 1, 2],
-        prob=[0.2, 0.3, 0.5],
-        logsum=[0.4] * 3,
-        weight=[20.0, 30.0, 50.0],
-        labels=["car", "bus", "walk"],
-        kind="fractional",
     )
     v = log.view("tour_mode")
     assert v.columns == ["key", "tour_mode", "prob", "weight"]
@@ -213,6 +217,23 @@ def test_save_and_load(world, tmp_path):
     assert again.frame.equals(log.frame)
     assert again.reasons.equals(log.reasons)
     assert again.models == log.models
+
+
+def test_the_logs_of_blocks_become_one(world, tmp_path):
+    parts = [tmp_path / "shared", tmp_path / "a", tmp_path / "b"]
+    for part, options in zip(parts, [(), (0, 2, 2, 1), (1, 1, 1, 1)]):
+        log = ChoiceLog(world)
+        log._stream_to(part)
+        if options:
+            _modes(log, options=options)
+    ChoiceLog._merge(parts, tmp_path / "whole", tmp_path / "outputs")
+    whole = ChoiceLog.load(tmp_path / "whole", tmp_path / "outputs")
+    assert whole.view("tour_mode")["tour_mode"].to_list() == ["car", "walk", "walk", *["bus"] * 5]
+    assert whole.reasons.height == 16
+    of_model = tmp_path / "whole" / "choices" / "iteration=0" / "model=tour_mode"
+    assert sorted(p.name for p in of_model.iterdir()) == ["block-1.parquet", "block-2.parquet"]
+    assert not list(tmp_path.glob("[ab]/choices/**/*.parquet"))  # moved
+    assert not (tmp_path / "outputs").exists()  # no loop
 
 
 @pytest.fixture
@@ -246,16 +267,19 @@ entities:
         ("firm_location", "firms", [7]),
     ):
         n = len(keys)
-        log.record(
+        log._record(
+            ChoiceResult(
+                model=model,
+                chooser=chooser,
+                keys=keys,
+                options=[0] * n,
+                prob=[0.25] * n,
+                logsum=[0.0] * n,
+                weight=[1.0] * n,
+                labels=["a", "b"],
+                kind="micro",
+            ),
             run="run",
-            model=model,
-            chooser=chooser,
-            keys=keys,
-            options=[0] * n,
-            prob=[0.25] * n,
-            logsum=[0.0] * n,
-            weight=[1.0] * n,
-            labels=["a", "b"],
         )
     return log
 
@@ -265,10 +289,7 @@ def test_household_filter_follows_links_to_persons_and_tours(family):
     assert keys == {"move": [1], "survival": [10, 11], "tour_mode": [100, 101]}
     assert family.where(model="tour_mode", households=[1, 2]).frame.height == 3  # entity name, a list
     text = family.where(model="tour_mode", household=1).explain().text
-    assert text.splitlines()[1:] == [
-        "  tour_id 100 chose a (p 0.25)",
-        "  tour_id 101 chose a (p 0.25)",
-    ]
+    assert text.splitlines()[1:3] == ["  tour 100 took a (25%)", "  tour 101 took a (25%)"]
 
 
 def test_household_filter_needs_choosers_that_link_to_households(family):
@@ -279,12 +300,12 @@ def test_household_filter_needs_choosers_that_link_to_households(family):
 
 
 def test_explain_lists_each_choice_only_for_a_few(family):
-    from choicegraph.core import log as log_module
+    from choicegraph.core.world import log as log_module
 
     q = family.where(model="survival")
-    assert len(q.explain().text.splitlines()) == 4
+    assert "\n  person 10 took a (25%)\n" in q.explain().text
     old, log_module.EACH = log_module.EACH, 2
     try:
-        assert len(q.explain().text.splitlines()) == 1
+        assert "person 10" not in q.explain().text
     finally:
         log_module.EACH = old

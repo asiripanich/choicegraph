@@ -62,9 +62,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import KEY_ROWS, DataError, Kind, SpecError, never
-
-from . import settings
+from choicegraph.extend import KEY_ROWS, DataError, Kind, SpecError, never, positions
 
 _KEYS = {
     "makes",
@@ -86,20 +84,69 @@ _COLUMNS = {"type", "num", "count", "type_num", "type_count"}
 
 
 def generation(step, model, compiled):
-    opts = _options(step, model)
-    entities = step.project.declarations.entities
-    entity = model.alternatives_from if model.alternatives_from in entities else None
+    opts = step.options
+    entities = step.declarations.entities
     # the columns of the choosers the new rows copy or count from: all that is kept of them after the run
     prepared = step.prepare(model)
     key = entities[model.choosers].key
     known = {*prepared.rows.columns, *(model.prepare.columns if model.prepare else ())}
     wanted = dict.fromkeys(c for c in _chooser_columns(opts) if c in known and c != key)
-    result = prepared.run(compiled, keep=list(wanted), entity=entity)
+    result = prepared.run(compiled, keep=list(wanted))
     choosers = result.kept if result.kept is not None else pl.DataFrame({key: result.keys})  # aligned to result.keys
-    if entity is None:
+    _make(step, model, opts, result, choosers)
+    return result
+
+
+def remake(step, model, choosers: pl.DataFrame, options: np.ndarray, labels: list[str]) -> np.ndarray:
+    """The rows the step makes for these choosers (their rows as the step reads them: its prepare: columns made)
+    at these choices (each as the step logs it: the alternative's number, or the key of the alternatives table's
+    row; labels: the alternatives' names, as the step's ChoiceResult has them), added to the tables, extend: drawn
+    from the run's own streams; their keys. A calibration's stand-in for each alternative
+    (core.calibration.calibrate), on tables it puts back."""
+    opts = step.options
+    entities = step.declarations.entities
+    key = entities[model.choosers].key
+    wanted = [c for c in dict.fromkeys(_chooser_columns(opts)) if c in choosers.columns and c != key]
+    keys = choosers[key].to_numpy().astype(np.int64)
+    table = model.alternatives_from if model.alternatives_from in entities else None
+    result = _Chosen(keys, np.ones(keys.size), labels, np.asarray(options), table)
+    return _make(step, model, opts, result, choosers.select(key, *wanted))
+
+
+class _Chosen:
+    """What _make reads of a ChoiceResult."""
+
+    def __init__(
+        self, keys: np.ndarray, weight: np.ndarray, labels: list[str], options: np.ndarray, alternatives: str | None
+    ):
+        self.keys, self.weight, self.labels, self.options = keys, weight, labels, options
+        self.alternatives = alternatives
+
+
+def made(model, options) -> tuple[str, str, set[str], pl.DataFrame | None]:
+    """(the table the step's rows go to, their link to the choosers, the columns the step gives them: type and
+    numbers, set:, links:, last:; the rows it can make as far as type and set: tell them apart, one per type, or
+    None for slots:)."""
+    cols = options.get("columns") or {}
+    given = {*cols.values(), *(options.get("set") or {}), *(options.get("links") or {}), *(options.get("last") or {})}
+    for slot in (options.get("slots") or {}).values():
+        given |= set(slot.get("columns") or [])
+    link = _link(options)[0]
+    possible = None
+    if options.get("types") and "type" in cols:
+        shown = options.get("type_values") or {}
+        possible = pl.DataFrame({cols["type"]: [shown.get(t, t) for t in options["types"]]})
+        possible = possible.with_columns(pl.lit(v).alias(c) for c, v in (options.get("set") or {}).items())
+    return options["makes"], link, given | {link}, possible
+
+
+def _make(step, model, opts, result, choosers) -> np.ndarray:
+    """The rows of the choices in result, added to the table they belong to; their keys."""
+    entities = step.declarations.entities
+    if (table := result.alternatives) is None:
         labels, chosen = result.labels, result.options
     else:  # the choice is logged as the alternatives table's key
-        keys = np.sort(step.table(entity)[entities[entity].key].to_numpy())
+        keys = np.sort(step.table(table)[entities[table].key].to_numpy())
         labels, chosen = [str(k) for k in keys], np.searchsorted(keys, result.options)
     if "slots" in opts:
         rows = make_slot_rows(result, _slots(step, model, opts, labels, chosen), opts)
@@ -111,25 +158,19 @@ def generation(step, model, compiled):
         rows = make_rows(result, per, opts)
         del per, counts
     if rows.height:
-        entity = step.project.declarations.entities[opts["makes"]]
+        entity = step.declarations.entities[opts["makes"]]
         keys = step.new_keys(opts["makes"], rows["_parent"].to_numpy(), _ordinals(step, model, rows))
         new = rows.drop("_parent", "_last", "_ordinal", "_type").with_columns(pl.Series(entity.key, keys))
         at = _rows_at(step, model, choosers, rows)
-        new = new.with_columns(_last_values(step, model, opts, choosers, rows, at))
-        new = new.with_columns(
-            pl.lit(None).alias(a) for a in entity.attrs if a not in new.columns
-        )  # filled later (start, end)
-        step.world.add(opts["makes"], new)
+        new = new.with_columns(_by_type(model, opts, "last", choosers, rows, at))
         name, column = _link(opts)
-        link = step.project.declarations.link(opts["makes"], name)
-        if column is None:
-            step.world.link(link.id, keys, rows["_parent"].to_numpy().astype(np.int64))
-        else:
-            parent = _chooser_values(model, choosers, at, column)  # a Series: no NumPy copy of the whole column
-            ok = parent.is_not_null().to_numpy()
-            step.world.link(link.id, keys[ok], parent.filter(ok).cast(pl.Int64).to_numpy())
-        _set_links(step, model, opts, choosers, rows, keys, at)
-    return result
+        parents = rows["_parent"] if column is None else _chooser_values(model, choosers, at, column)
+        links = {name: parents}
+        for own in _by_type(model, opts, "links", choosers, rows, at):  # may set the same link for some types
+            links[own.name] = own.fill_null(links[own.name].cast(pl.Int64)) if own.name in links else own
+        step.world.add_rows(opts["makes"], new, links)
+        return keys
+    return np.empty(0, dtype=np.int64)
 
 
 def _chooser_columns(opts) -> list[str]:
@@ -163,14 +204,15 @@ def writes(model, options) -> list[str]:
 
 
 def reads(model, options) -> list[str]:
-    """The chooser columns that with: copies to the new rows or extends their counts by."""
-    copied = [c for k in ("links", "last") for by_type in (options.get(k) or {}).values() for c in by_type.values()]
-    parent = [] if isinstance(options["link"], str) else list(options["link"].values())
-    out = [f"{model.choosers}.{c}" for c in (*copied, *parent, *(options.get("extend") or {}).get("by", []))]
-    table = _table(model, options)
-    if table is not None:  # the counts of each type per alternative: a small table, read whole
-        out.append(table)
-    return out
+    """The chooser columns that with: copies to the new rows or extends their counts by, and the counts of each type
+    per alternative, with the column that names the alternative where the table has one (_alternatives)."""
+    counts = (f"{options['counts']}.{c}" for c in ("alt", *_count_columns(options)))
+    return [*(f"{model.choosers}.{c}" for c in _chooser_columns(options)), *counts]
+
+
+def _count_columns(opts) -> list[str]:
+    """The columns of the counts table that types: or slots: names."""
+    return [c for slot in opts["slots"].values() for c in slot["columns"]] if "slots" in opts else opts["types"]
 
 
 def _table(model, opts) -> str | None:
@@ -191,9 +233,8 @@ def _link(opts) -> tuple[str, str | None]:
 
 def _rows_at(step, model, choosers, rows) -> np.ndarray:
     """Each new row's chooser, as a row number of choosers."""
-    by_key = choosers[step.project.declarations.entities[model.choosers].key].to_numpy()
-    order = np.argsort(by_key)
-    return order[np.searchsorted(by_key, rows["_parent"].to_numpy(), sorter=order)]
+    key = step.key(model.choosers)
+    return positions(choosers[key].to_numpy(), rows["_parent"].to_numpy())
 
 
 def _chooser_values(model, choosers, at, column) -> pl.Series:
@@ -202,45 +243,22 @@ def _chooser_values(model, choosers, at, column) -> pl.Series:
     return choosers[column].gather(at)
 
 
-def _set_links(step, model, opts, choosers, rows, keys, at) -> None:
-    """links: each new row's link takes its chooser's value of the column its type names."""
-    decl = step.project.declarations
-    types = rows["_type"]
-    for name, by_type in (opts.get("links") or {}).items():
-        link = decl.link(opts["makes"], name)
-        if link is None or link.many:
-            raise SpecError(f"{model.name}: links: {name!r} is not a link to one row from {opts['makes']}")
-        src, dst = [], []
-        for typ, col in by_type.items():
-            if typ not in opts["types"] or col not in choosers.columns:
-                raise SpecError(
-                    f"{model.name}: links: {name}: {typ}: {col} needs a type in types: and a column of {model.choosers}"
-                )
-            m = (types == typ).to_numpy()
-            v = choosers[col].gather(at[m])  # only the rows of this type, typed: no object array
-            ok = v.is_not_null().to_numpy()
-            src.append(keys[m][ok])
-            dst.append(v.filter(ok).cast(pl.Int64).to_numpy())
-        if src and sum(len(a) for a in src):
-            step.world.link(link.id, np.concatenate(src), np.concatenate(dst))
-
-
-def _last_values(step, model, opts, choosers, rows, at) -> list[pl.Series]:
-    """last: the last new row of each type takes its chooser's value of the column its type
-    names; the other rows are left empty."""
+def _by_type(model, opts, key: str, choosers, rows, at) -> list[pl.Series]:
+    """links: and last: (`key`), a column for each name in them: each new row (last: only the last one of each type)
+    has its chooser's value of the column that its type names, and the others are empty."""
     types, last = rows["_type"], rows["_last"].to_numpy()
     out = []
-    for name, by_type in (opts.get("last") or {}).items():
-        if name not in step.project.declarations.entities[opts["makes"]].attrs:
-            raise SpecError(f"{model.name}: last: {name!r} is not a column of {opts['makes']}")
+    for name, by_type in (opts.get(key) or {}).items():
         values = None
         for typ, col in by_type.items():
-            if typ not in opts["types"] or col not in choosers.columns:
-                raise SpecError(
-                    f"{model.name}: last: {name}: {typ}: {col} needs a type in types: and a column of {model.choosers}"
-                )
-            m = (types == typ).to_numpy() & last
-            got = choosers[col].gather(at[m])
+            if col not in choosers.columns:
+                raise SpecError(f"{model.name}: {_unknown_source(model, key, name, typ, col)}")
+            m = (types == typ).to_numpy()
+            if key == "last":
+                m &= last
+            got = choosers[col].gather(at[m])  # only the rows of this type, typed: no object array
+            if key == "links":
+                got = got.cast(pl.Int64)
             if values is None:
                 values = pl.repeat(None, rows.height, dtype=got.dtype, eager=True).alias(name)
             values = values.scatter(np.flatnonzero(m), got.cast(values.dtype))
@@ -255,7 +273,6 @@ def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
     types, cols = opts["types"], opts["columns"]
     n = per.sum(axis=1)
     cells = per.ravel()  # one count per (logged row, type), row by row
-    total = int(cells.sum())
     # the columns are made one at a time and kept in the smallest type that holds them (counts and 1.. numbers
     # are small), so no more than a few arrays of one value per new row are alive at once
     out: dict = {"_parent": np.repeat(result.keys, n), "weight": np.repeat(result.weight, n)}
@@ -264,28 +281,32 @@ def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
     out["_type"] = pl.Series(types, dtype=pl.String).gather(type_idx)
     shown = opts.get("type_values")
     out[cols["type"]] = pl.Series([shown[t] for t in types]).gather(type_idx) if shown else out["_type"]
-    type_num = _within(np.cumsum(cells) - cells, cells, total)
+    type_num, type_count = numbers(cells), np.repeat(cells.astype(np.int16), cells)
+    span = (KEY_ROWS - 1) // len(types)  # each type's share of a chooser's key numbers; 0 marks a row past it
+    out["_ordinal"] = np.where(type_num <= span, type_idx.astype(np.int32) * span + type_num, 0).astype(np.int32)
+    return _numbered(out, opts, n, type_num, type_count)
+
+
+def numbers(count: np.ndarray) -> np.ndarray:
+    """1.. within each run of `count` rows, as Int16 (a run is short)."""
+    start = (np.cumsum(count) - count).astype(np.int32)
+    return (np.arange(count.sum(), dtype=np.int32) - np.repeat(start, count) + 1).astype(np.int16)
+
+
+def _numbered(out: dict, opts: dict, n: np.ndarray, type_num: np.ndarray, type_count: np.ndarray) -> pl.DataFrame:
+    """The new rows with their numbers, in the columns that columns: names, and the values of set:.
+    n: the rows of each logged choice; type_num and type_count: each row's number within its type, of how many."""
+    cols = opts["columns"]
     if "num" in cols:
-        out[cols["num"]] = _within(np.cumsum(n) - n, n, total)
+        out[cols["num"]] = numbers(n)
     if "count" in cols:
         out[cols["count"]] = np.repeat(n.astype(np.int16), n)
     if "type_num" in cols:
         out[cols["type_num"]] = type_num
-    type_count = np.repeat(cells.astype(np.int16), cells)
     if "type_count" in cols:
         out[cols["type_count"]] = type_count
     out["_last"] = type_num == type_count
-    span = (KEY_ROWS - 1) // len(types)  # each type's share of a chooser's key numbers; 0 marks a row past it
-    out["_ordinal"] = np.where(type_num <= span, type_idx.astype(np.int32) * span + type_num, 0).astype(np.int32)
-    df = pl.DataFrame(out)
-    for c, v in (opts.get("set") or {}).items():
-        df = df.with_columns(pl.lit(v).alias(c))
-    return df
-
-
-def _within(start: np.ndarray, count: np.ndarray, total: int) -> np.ndarray:
-    """1.. within each run of `count` rows, the runs starting at `start` (row numbers), as Int16 (a run is short)."""
-    return (np.arange(total, dtype=np.int32) - np.repeat(start.astype(np.int32), count) + 1).astype(np.int16)
+    return pl.DataFrame(out).with_columns(pl.lit(v).alias(c) for c, v in (opts.get("set") or {}).items())
 
 
 def make_slot_rows(result, slots: dict[str, np.ndarray], opts: dict) -> pl.DataFrame:
@@ -293,89 +314,106 @@ def make_slot_rows(result, slots: dict[str, np.ndarray], opts: dict) -> pl.DataF
 
     slots: column name -> (logged rows x slots) values, None where the slot makes no row;
     the type column's None marks the empty slots."""
-    cols = opts["columns"]
-    typ = slots[cols["type"]]
+    typ = slots[opts["columns"]["type"]]
     filled = typ != None  # noqa: E711  (elementwise on the object array)
-    n = filled.sum(axis=1)
     i, j = np.nonzero(filled)  # row-major: logged row, then slot order
     types = typ[i, j].astype(str)
-    out: dict = {"_parent": result.keys[i], "weight": result.weight[i], cols["type"]: types, "_type": types}
-    for name, v in slots.items():
-        if name != cols["type"]:
-            out[name] = v[i, j]
-    num = np.arange(len(i)) - np.repeat(np.cumsum(n) - n, n) + 1
-    type_num, type_count = np.zeros(len(i), int), np.zeros(len(i), int)
+    out: dict = {"_parent": result.keys[i], "weight": result.weight[i], "_type": types}
+    out |= {name: types if v is typ else v[i, j] for name, v in slots.items()}
+    out["_ordinal"] = np.where(j + 1 < KEY_ROWS, j + 1, 0)  # the slot's place; 0 marks a slot past the key numbers
+    type_num, type_count = np.zeros(len(i), np.int16), np.zeros(len(i), np.int16)
     for t in np.unique(types):
         m = types == t
-        rows_m = i[m]
-        # 1.. within the type, per logged row, in slot order
-        first = np.r_[True, rows_m[1:] != rows_m[:-1]]
-        start = np.flatnonzero(first)
-        tn = np.arange(m.sum()) - np.repeat(start, np.diff(np.r_[start, m.sum()])) + 1
-        type_num[m] = tn
-        type_count[m] = np.repeat(np.diff(np.r_[start, m.sum()]), np.diff(np.r_[start, m.sum()]))
-    if "num" in cols:
-        out[cols["num"]] = num
-    if "count" in cols:
-        out[cols["count"]] = np.repeat(n, n)
-    if "type_num" in cols:
-        out[cols["type_num"]] = type_num
-    if "type_count" in cols:
-        out[cols["type_count"]] = type_count
-    out["_last"] = type_num == type_count
-    out["_ordinal"] = np.where(j + 1 < KEY_ROWS, j + 1, 0)  # the slot's place; 0 marks a slot past the key numbers
-    df = pl.DataFrame(out)
-    for c, v in (opts.get("set") or {}).items():
-        df = df.with_columns(pl.lit(v).alias(c))
-    return df
+        count = np.unique(i[m], return_counts=True)[1]  # of the type in each logged row that has it
+        type_num[m], type_count[m] = numbers(count), np.repeat(count, count)
+    return _numbered(out, opts, filled.sum(axis=1), type_num, type_count)
 
 
-def check(model, options) -> None:
-    """The step's with:, for lint and before the step runs; what it says of the project's tables is checked as the
-    step starts (`_options`)."""
-    says = ", ".join(sorted(_KEYS))
-    settings.takes(options, _KEYS, says, needs=("makes", "link", "columns"))
-    if "types" not in options and "slots" not in options:
-        raise SpecError("with: needs types: (count columns) or slots:")
-    if "types" in options and "slots" in options:
+def options(model, given, decl) -> dict:
+    """types: is filled in for slots: and follows order:, and counts: is the table of the counts of each type."""
+    unknown = set(given) - _KEYS
+    if unknown:
+        raise SpecError(f"unknown with: keys {sorted(unknown)}; use {sorted(_KEYS)}")
+    missing = [k for k in ("makes", "link", "columns") if k not in given]
+    if "types" not in given and "slots" not in given:
+        missing.append("types (or slots)")
+    if missing:
+        raise SpecError(f"with: needs {missing}")
+    if "types" in given and "slots" in given:
         raise SpecError("with: takes types: (count columns) or slots:, not both")
-    if not isinstance(options["link"], str) and not (isinstance(options["link"], dict) and len(options["link"]) == 1):
-        raise SpecError(f"with: link: is a link to {model.choosers}, or one {{link: chooser column}}")
-    cols = options["columns"]
+    cols = given["columns"]
     if not isinstance(cols, dict) or "type" not in cols or set(cols) - _COLUMNS:
-        raise SpecError("with: columns: maps type (required), num, count, type_num, type_count to column names")
-    settings.whole(options, "add")  # rows each type gets more than its count
-    types = _slot_types(options) if "slots" in options else options["types"]
+        raise SpecError("columns: maps type (required), num, count, type_num, type_count to column names")
+    opts = {**given, "counts": _table(model, given)}
+    if "slots" in opts:
+        opts["types"] = _slot_types(opts)
+    types = opts["types"]
     if not isinstance(types, list) or not types or not all(isinstance(t, str) for t in types):
-        raise SpecError("with: types: lists the count columns, e.g. [work, school]")
-    if "type_values" in options and (
-        "slots" in options or not isinstance(options["type_values"], dict) or set(options["type_values"]) != set(types)
+        raise SpecError("types: lists the count columns, e.g. [work, school]")
+    if len(set(types)) < len(types):
+        raise SpecError(f"types: lists each count column once, not {types}")
+    if not isinstance(opts.get("set") or {}, dict):
+        raise SpecError("set: maps columns of the new rows to their values, e.g. {tour_category: mandatory}")
+    if not isinstance(opts.get("add", 0), int) or opts.get("add", 0) < 0:
+        raise SpecError("add: is a whole number of rows each type gets more than its count")
+    if "type_values" in opts and (
+        "slots" in opts or not isinstance(opts["type_values"], dict) or set(opts["type_values"]) != set(types)
     ):
         raise SpecError(
-            f"with: type_values: gives a value for every one of types: {types}, and works with types:, not slots:"
+            f"type_values: gives a value for every one of types: {types}, and works with types:, not slots:"
         )
-    if "order" in options and ("slots" in options or sorted(map(str, _listed(options["order"]))) != sorted(types)):
-        raise SpecError(f"with: order: lists every one of types: once, {types}")
+    if "order" in opts:
+        if "slots" in opts or sorted(map(str, _listed(opts["order"]))) != sorted(types):
+            raise SpecError(f"order: lists every one of types: once, {types}")
+        opts["types"] = list(opts["order"])
+    ext = opts.get("extend")
+    if ext and (not isinstance(ext, dict) or set(ext) != {"probs", "by"} or not isinstance(ext["by"], list)):
+        raise SpecError("extend: needs probs: (a file in the package) and by: (a list of chooser columns)")
+    # beside the step's settings, which are in package.yaml or in models/<step>.yaml
+    if ext and not any((f / at / str(ext["probs"])).is_file() for f in model.folders for at in ("", "models")):
+        raise SpecError(f"extend: probs file {ext['probs']} is not in the package, beside the file that names it")
+    _check_names(model, opts, decl)
+    return opts
 
 
-def _options(step, model) -> dict:
-    """The step's with:, already checked (`check`), with its types listed in the order their rows are made."""
-    where = f"{model.name} (kind activitysim.generation)"
-    opts = step.options
-    if "slots" in opts:
-        opts = {**opts, "types": _slot_types(opts)}
-    decl = step.project.declarations
-    if opts["makes"] not in decl.entities:
-        raise SpecError(f"{where}: makes {opts['makes']!r}, which is not a declared entity")
+def _check_names(model, opts, decl) -> None:
+    """The tables, columns, links and types that with: names are declared."""
+    makes, table = opts["makes"], opts["counts"]
+    if makes not in decl.entities:
+        raise SpecError(f"makes {makes!r}, which is not a declared entity")
+    if not isinstance(opts["link"], str) and not (isinstance(opts["link"], dict) and len(opts["link"]) == 1):
+        raise SpecError(f"link: is a link to {model.choosers}, or one {{link: chooser column}}")
     name, column = _link(opts)
-    link = decl.link(opts["makes"], name)
+    link = decl.link(makes, name)
     if link is None or link.many or (column is None and link.target != model.choosers):
         raise SpecError(
-            f"{where}: link must name a link from {opts['makes']} to {model.choosers}, or map "
-            f"a link of {opts['makes']} to one row to a column of {model.choosers}; "
+            f"link must name a link from {makes} to {model.choosers}, or map "
+            f"a link of {makes} to one row to a column of {model.choosers}; "
             f"{opts['link']!r} is neither"
         )
-    return {**opts, "types": list(opts["order"])} if "order" in opts else opts
+    if table is None:
+        raise SpecError("with: needs counts: a table, or a spec with alternatives_from: or files: naming one")
+    if table not in decl.entities:
+        raise SpecError(f"counts table {table} is not declared in entities.yaml")
+    named = [(f"columns: {what}", column) for what, column in opts["columns"].items()]
+    named += [(key, column) for key in ("set", "slots", "last") for column in opts.get(key) or {}]
+    for at, column in named:
+        # a row's weight can be set as well, but not by last:, which leaves the other rows empty
+        if column not in decl.entities[makes].attrs and (column != "weight" or at == "last"):
+            raise SpecError(f"{at}: {column!r} is not a column of {makes}")
+    for name in opts.get("links") or {}:
+        link = decl.link(makes, name)
+        if link is None or link.many:
+            raise SpecError(f"links: {name!r} is not a link to one row from {makes}")
+    for key in ("links", "last"):
+        for name, by_type in (opts.get(key) or {}).items():
+            for typ, col in by_type.items():
+                if typ not in opts["types"]:
+                    raise SpecError(_unknown_source(model, key, name, typ, col))
+
+
+def _unknown_source(model, key: str, name: str, typ, col) -> str:
+    return f"{key}: {name}: {typ}: {col} needs a type in types: and a column of {model.choosers}"
 
 
 def _listed(v) -> list:
@@ -386,16 +424,20 @@ def _slot_types(opts) -> list[str]:
     """Check slots: and return the row types its type slot can make, in code order."""
     slots, cols = opts["slots"], opts["columns"]
     if not isinstance(slots, dict) or cols.get("type") not in slots:
-        raise SpecError(f"with: slots: maps column names to {{columns:, values:}}, one of them {cols.get('type')!r}")
+        raise SpecError(f"slots: maps column names to {{columns:, values:}}, one of them {cols.get('type')!r}")
     width = None
     for name, slot in slots.items():
-        if not isinstance(slot, dict) or set(slot) != {"columns", "values"} or not isinstance(slot["values"], dict):
-            raise SpecError(f"with: slots: {name}: needs columns: (one per slot) and values: (code: value)")
+        if (
+            not isinstance(slot, dict)
+            or set(slot) != {"columns", "values"}
+            or not (isinstance(slot["columns"], list) and isinstance(slot["values"], dict))
+        ):
+            raise SpecError(f"slots: {name}: needs columns: (one per slot) and values: (code: value)")
         if width is not None and len(slot["columns"]) != width:
-            raise SpecError("with: slots: every entry lists the same number of columns")
+            raise SpecError("slots: every entry lists the same number of columns")
         width = len(slot["columns"])
     if opts.get("extend") or opts.get("add"):
-        raise SpecError("with: extend: and add: work with types:, not slots:")
+        raise SpecError("extend: and add: work with types:, not slots:")
     values = slots[cols["type"]]["values"]
     return list(dict.fromkeys(str(values[k]) for k in sorted(values)))
 
@@ -403,8 +445,7 @@ def _slot_types(opts) -> list[str]:
 def _slots(step, model, opts, labels, chosen) -> dict[str, np.ndarray]:
     """Each logged row's slot values, by column: (logged rows x slots), None where empty."""
     slots = opts["slots"]
-    need = [c for slot in slots.values() for c in slot["columns"]]
-    t, _ = _alternatives(step, model, opts, labels, need)
+    t = _alternatives(step, model, opts, labels)
     typ = opts["columns"]["type"]
     filled = None
     out = {}
@@ -420,35 +461,26 @@ def _slots(step, model, opts, labels, chosen) -> dict[str, np.ndarray]:
     return out
 
 
-def _alternatives(step, model, opts, labels, need) -> tuple[pl.DataFrame, str]:
-    """The alternatives' columns need, one row per label in order, from the counts table (or
+def _alternatives(step, model, opts, labels) -> pl.DataFrame:
+    """The alternatives' columns, one row per label in order, from the counts table (or
     the spec's alternatives table): its alt column holds the labels, or else its key does."""
-    table = _table(model, opts)
-    entities = step.project.declarations.entities
-    if table is None:
-        raise SpecError(
-            f"{model.name}: with: needs counts: a table, or a spec with alternatives_from: or files: naming one"
-        )
-    if table not in entities:
-        raise SpecError(f"{model.name}: counts table {table} is not declared in entities.yaml")
+    table = opts["counts"]
     t = step.table(table)
-    key = entities[table].key
-    where = f"the {table} table"
+    key = step.key(table)
     if key == "alt" or "alt" not in t.columns:
         t = t.with_columns(pl.col(key).cast(pl.String).alias("alt"))
-    missing = [c for c in ["alt", *need] if c not in t.columns]
-    if missing:
-        raise SpecError(f"{model.name}: {where} lacks columns {missing}")
+    if lacks := [c for c in _count_columns(opts) if c not in t.columns]:
+        raise SpecError(f"{model.name}: the {table} table lacks columns {lacks}")
     t = t.with_columns(pl.col("alt").cast(pl.String))
     absent = sorted(set(labels) - set(t["alt"]))
     if absent:
-        raise SpecError(f"{model.name}: {where} has no row for alternatives {absent}")
-    return pl.DataFrame({"alt": labels}).join(t, on="alt", how="left", maintain_order="left"), where
+        raise SpecError(f"{model.name}: the {table} table has no row for alternatives {absent}")
+    return pl.DataFrame({"alt": labels}).join(t, on="alt", how="left", maintain_order="left")
 
 
 def _counts(step, model, opts, labels) -> np.ndarray:
     """(alternatives x types) counts, in the order of labels."""
-    t, _ = _alternatives(step, model, opts, labels, opts["types"])
+    t = _alternatives(step, model, opts, labels)
     return t.select(opts["types"]).to_numpy().astype(np.int64)
 
 
@@ -458,8 +490,6 @@ def _extend(step, model, opts, choosers, result, per, most) -> np.ndarray:
     where = f"{model.name}: extend:"
     if step.mode != "micro":
         raise SpecError(f"{where} draws extra rows, so it runs in micro mode only")
-    if not isinstance(ext, dict) or set(ext) != {"probs", "by"}:
-        raise SpecError(f"{where} needs probs: (a file in the package) and by: (chooser columns)")
     path = step.file(ext["probs"])  # of whichever folder holds it: a project may overlay only package.yaml
     if path is None:
         raise SpecError(f"{where} probs file {ext['probs']} is not in the package, beside the file that names it")
@@ -488,9 +518,11 @@ def _extend(step, model, opts, choosers, result, per, most) -> np.ndarray:
         cum = p.select(_EXTEND).to_numpy().astype(float)
         if np.isnan(cum).any():
             raise SpecError(f"{where} {ext['probs']} has no row for some {typ} choosers' {by}")
-        u = step.project.streams.step(f"{model.name}.extend.{typ}").uniform(result.keys[rows])[:, 0]
+        u = step.streams.step(f"{model.name}.extend.{typ}").uniform(result.keys[rows])[:, 0]
         per[rows, i] += (u[:, None] >= cum[:, :2]).sum(axis=1)
     return per
 
 
-KIND = Kind(run=generation, writes=writes, reads=reads, plain=True, meets=never, check=check)
+KIND = Kind(
+    run=generation, options=options, writes=writes, reads=reads, plain=True, meets=never, made=made, remake=remake
+)

@@ -1,33 +1,48 @@
-"""A run in blocks (core.blocks): the shared phase on every household together, blocks that load their share of
+"""A run in blocks (core.parallel.blocks): the shared phase on every household together, blocks that load their share of
 the save and leave, the combine phase over the blocks' saves. The run is the run of one process, whatever the number of blocks."""
 
+import json
 import re
+from dataclasses import replace
 
 import numpy as np
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from choicegraph.core import blocks, combine
-from choicegraph.core.graph import describe
-from choicegraph.core.project import Project, load
-from choicegraph.core.project_decl import ProjectDecl
-from citydata import copy_loop
-from blockdata import ENTITIES, city_project, shadow_project, solved, whole_run
-
-
-def plan_of(project, **options):
-    return blocks.make_plan(
-        Project(ProjectDecl.load(project), None, build=False, options=options), describe(project, None)
-    )
+from blockdata import (
+    CITY_STEPS,
+    NOTE,
+    again_model,
+    city_project,
+    empty_job,
+    plan_of,
+    shadow_with_tours,
+    two_loops,
+    whole_run,
+    workplaces,
+)
+from choicegraph.core.choices.rounds import Chain
+from choicegraph.core.launch import RunRequest
+from choicegraph.core.packages.decl import Declarations, EntityDecl
+from choicegraph.core.packages.phases import BLOCKS, COMBINE, ONCE, SHARED
+from choicegraph.core.parallel import blocks, combine
+from choicegraph.core.parallel.phase_work import Block
+from choicegraph.core.project import load
+from choicegraph.core.saved import state
+from choicegraph.core.saved.state import Held
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.timetable import Timetable
+from citydata import copy_city, copy_loop
+from shadow_project import solved
 
 
 # ------------------------------------------------------------------ the plan, from declarations alone
 def test_a_project_with_no_meeting_step_loads_only_its_inputs_in_stage_1(tmp_path):
     plan = plan_of(city_project(tmp_path))
     assert not plan.problems and plan.split is not None
-    assert plan.in_phase(blocks.SHARED) == []
-    assert [str(s) for s in plan.in_phase(blocks.COMBINE)] == ["travel.note"]
+    assert plan.in_phase(SHARED) == []
+    assert [str(s) for s in plan.in_phase(COMBINE)] == ["travel.note"]
     said = "\n".join(plan.lines())
     assert "only the inputs are loaded and saved" in said and "combine: travel.note" in said
 
@@ -36,7 +51,7 @@ def test_shadow_pricing_runs_in_stage_1_and_what_follows_in_blocks(tmp_path):
     project = shadow_with_tours(tmp_path / "project", "ctramp")
     plan = plan_of(project)
     assert not plan.problems
-    assert [s.phase for s in plan.steps] == [blocks.SHARED, blocks.BLOCKS, blocks.BLOCKS]
+    assert [s.phase for s in plan.steps] == [SHARED, BLOCKS, BLOCKS]
     assert plan.steps[0].why == "shadow pricing" and str(plan.split) == "work.make_tours"
     assert plan.notes == []  # the shared phase makes no tours
 
@@ -59,7 +74,7 @@ def test_part_1_runs_on_several_processes_only_where_they_can_add_households_up(
 
 
 def test_every_step_meeting_means_one_piece(tmp_path):
-    plan = plan_of(shadow_project(tmp_path / "project", "ctramp"))
+    plan = plan_of(workplaces(tmp_path / "project", "ctramp"))
     assert plan.split is None and "one piece" in plan.lines()[0]
 
 
@@ -69,23 +84,15 @@ def test_a_loop_runs_in_passes(tmp_path):
     assert plan.loop is not None and plan.loop.name == "demand_supply"
     phases = {str(s): s.phase for s in plan.steps}
     assert phases == {
-        "travel.make_tours": blocks.SHARED,  # before the loop: once, in one process
-        "travel.tour_mode": blocks.BLOCKS,
-        "travel.od_matrices.demand": blocks.BLOCKS,
-        "travel.assign": blocks.ONCE,  # writes skims: needs every block's trips
+        "travel.make_tours": SHARED,  # before the loop: once, in one process
+        "travel.tour_mode": BLOCKS,
+        "travel.od_matrices.demand": BLOCKS,
+        "travel.assign": ONCE,  # writes skims: needs every block's trips
     }
     said = "\n".join(plan.lines())
     assert "before the loop: 1 steps together, once" in said
     assert "shared: 0 steps" in said and "blocks: from travel.tour_mode to" in said
     assert "once a pass, after the blocks: travel.assign" in said
-
-
-def again_model(project):
-    """A second mode choice (models/mode_again.yaml), for a step the test city's travel package does not have."""
-    models = project / "packages" / "travel" / "models"
-    (models / "mode_again.yaml").write_text(
-        (models / "tour_mode.yaml").read_text().replace("model: tour_mode", "model: mode_again")
-    )
 
 
 def test_a_block_step_after_a_step_that_runs_once_is_refused(tmp_path):
@@ -97,31 +104,6 @@ def test_a_block_step_after_a_step_that_runs_once_is_refused(tmp_path):
     package.write_text(text + "  - model: models/mode_again.yaml\n")
     plan = plan_of(project)
     assert any("runs in blocks but comes after travel.assign" in p for p in plan.problems), plan.problems
-
-
-SECOND_LOOP = """  - stage: second
-    model: models/mode_again.yaml
-  - od_matrices:
-      name: demand_again
-      from: tours
-      mode: mode_again
-      origin: home_zone
-      destination: dest_zone
-      period: period
-      classes: supply.yaml#classes
-"""
-
-
-def two_loops(project):
-    """The test city's loop, and a second loop after it: blocks run one."""
-    again_model(project)
-    package = project / "packages" / "travel" / "package.yaml"
-    package.write_text(package.read_text() + SECOND_LOOP)
-    run = project / "project.yaml"
-    run.write_text(
-        run.read_text() + "  - loop:\n      name: second\n      max_iterations: 2\n      steps: [travel.second]\n"
-    )
-    return project
 
 
 def test_two_loops_after_part_1_are_refused_naming_both(tmp_path):
@@ -143,13 +125,13 @@ def test_the_mtc_starter_runs_to_its_workplace_location_together_and_puts_off_it
     mtc = projects.__path__[0] + "/mtc"
     plan = plan_of(mtc)
     assert not plan.problems, plan.problems
-    together = [str(s) for s in plan.in_phase(blocks.SHARED)]
+    together = [str(s) for s in plan.in_phase(SHARED)]
     assert together == [
         f"activitysim.{n}"
         for n in ("accessibility_peak", "accessibility_offpeak", "school_location", "workplace_location")
     ]
     assert str(plan.split) == "activitysim.auto_ownership"
-    assert [str(s) for s in plan.in_phase(blocks.COMBINE)] == ["activitysim.write_trip_matrices"]
+    assert [str(s) for s in plan.in_phase(COMBINE)] == ["activitysim.write_trip_matrices"]
     assert plan.notes == []
     # without shadow pricing only the two accessibility steps, which read and write zones, are run once
     text = tmp_path / "mtc"
@@ -161,60 +143,13 @@ def test_the_mtc_starter_runs_to_its_workplace_location_together_and_puts_off_it
     )
     (text / "project.yaml").write_text((text / "project.yaml").read_text() + without)
     plan = plan_of(text)
-    assert [str(s) for s in plan.in_phase(blocks.SHARED)] == [
+    assert [str(s) for s in plan.in_phase(SHARED)] == [
         "activitysim.accessibility_peak",
         "activitysim.accessibility_offpeak",
     ]
 
 
 # ------------------------------------------------------------------ a project with a meeting step first
-TOURS = """
-  tours:
-    key: tour_id
-    attrs: [period]
-    links: {person: {to: persons}}
-    derived: {seg: person.seg}
-"""
-STEPS = """
-import numpy as np
-import numpy as np
-import polars as pl
-
-
-def make_tours(step):
-    p = step.table("persons").filter(pl.col("workplace_zone_id").is_not_null())
-    keys = step.new_keys("tours", p["person_id"])
-    am = step.draw("period", p["person_id"]) < 0.6
-    step.world.add("tours", pl.DataFrame({"tour_id": keys, "period": np.where(am, "AM", "IP")}))
-    step.world.link("tours.person", keys, p["person_id"].to_numpy())
-"""
-MODE = """model: commute_mode
-unit: tours
-coefficients: commute_mode.csv
-alternatives: [car, bus, walk]
-utilities:
-  - p.asc[alt]
-  - p.b_seg[alt] * chooser.seg
-"""
-MODE_CSV = "name,index,value,car,bus,walk\nasc,,,,0.3,-0.4\nb_seg,,,,0.2,0.5\n"
-SUMMARY = "summaries:\n  mode_share: {from: tours, share_of: commute_mode}\n"
-
-
-def shadow_with_tours(path, method, late=False):
-    """Shadow priced workplace choice, then tours that choose a mode. late: the tours come first."""
-    project = shadow_project(path, method)
-    pkg = project / "packages" / "work"
-    (pkg / "entities.yaml").write_text(ENTITIES.rstrip() + TOURS)
-    (pkg / "steps.py").write_text(STEPS)
-    (pkg / "models" / "commute_mode.yaml").write_text(MODE)
-    (pkg / "models" / "commute_mode.csv").write_text(MODE_CSV)
-    (pkg / "models" / "summaries.yaml").write_text(SUMMARY)
-    shadow = (pkg / "package.yaml").read_text().split("steps:\n")[1]
-    tours = "  - python: steps.make_tours\n    description: a tour for every worker\n    reads: [persons]\n    writes: [tours]\n"
-    mode = "  - model: models/commute_mode.yaml\n    as: commute_mode\n"
-    steps = tours + shadow + mode if late else shadow + tours + mode
-    (pkg / "package.yaml").write_text(f"package: work\nsteps:\n{steps}")
-    return project
 
 
 def check_same_run(one, many, tables):
@@ -231,7 +166,7 @@ def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, 
     project = shadow_with_tours(tmp_path / "project", method)
     one = whole_run(project, tmp_path / "one")
     plan = plan_of(project)
-    outcome = blocks.run(project, None, plan, n, k, out=tmp_path / "many", quiet=True)
+    outcome = blocks.run(RunRequest(project, quiet=True), plan, n, k, out=tmp_path / "many")
     # the shared phase runs on as many processes as divide the blocks, up to those at once: each holds a share of the households,
     # adds up the zone counts of every shadow price round with the others, and a block reads one process's save
     assert outcome.shared_procs == {(6, 3): 3, (8, 4): 4}[blocks_at_once]
@@ -277,7 +212,7 @@ def test_a_python_summary_that_names_a_whole_table_works_in_blocks_as_in_one_pie
     want = combine.needed(ProjectDecl.load(project).declarations(None), ["travel"])
     assert want["households"] is None and "worker" in want["persons"]
     one = whole_run(project, tmp_path / "one")
-    blocks.run(project, None, plan_of(project), 3, 2, out=tmp_path / "many", quiet=True)
+    blocks.run(RunRequest(project, quiet=True), plan_of(project), 3, 2, out=tmp_path / "many")
     name = "workers_per_household.csv"
     first = (tmp_path / "one" / "outputs" / "travel" / "summaries" / name).read_text()
     assert (
@@ -292,10 +227,14 @@ def test_a_python_summary_that_names_a_whole_table_works_in_blocks_as_in_one_pie
 def test_the_city_in_blocks_is_the_city_in_one_piece(tmp_path, blocks_at_once):
     n, k = blocks_at_once
     project = city_project(tmp_path)
-    one = whole_run(project, tmp_path / "one")
-    outcome = blocks.run(project, None, plan_of(project), n, k, out=tmp_path / "many", quiet=True)
+    given = {"save.reasons": "10%"}  # over project.yaml's save: {reasons: all}
+    one = whole_run(project, tmp_path / "one", **given)
+    request = RunRequest(project, options=given, quiet=True)
+    outcome = blocks.run(request, plan_of(project), n, k, out=tmp_path / "many")
     many = load(tmp_path / "many")
     assert outcome.blocks == n and outcome.rows == one.log.count() > 1000
+    assert many.log.reasons.height > 0
+    assert_frame_equal(*(cg.log.reasons.sort("model", "key", "option", "term") for cg in (one, many)))
     for table, key in (("households", "hh_id"), ("persons", "person_id"), ("tours", "tour_id")):
         assert_frame_equal(one.world.snapshot().raw(table).sort(key), many.world.snapshot().raw(table).sort(key))
     assert_frame_equal(
@@ -321,6 +260,38 @@ def test_a_run_in_blocks_saves_to_the_run_folder_and_does_the_sums_and_the_step_
     assert "combine: travel.note" in (project / "runs" / "base" / "run.log").read_text()  # the plan is a detail
     note = project / "runs" / "base" / "note.txt"
     assert note.exists() and len(note.read_text().split()) == 1
+    assert main(["run", str(project), "--blocks", "2", "--no-save", "-q", "--no-compile"]) == 0
+    assert len(note.read_text().split()) == 1  # what is not saved is not written into the run that is there
+
+
+LATE_STEP = """  - python: steps.late
+    description: whether the tour is late
+    reads: [tours]
+    writes: [tours.late]
+"""
+LATE = """
+
+def late(step):
+    tours = step.table("tours")
+    if tours.height:
+        step.attach("tours", tours.select("tour_id", late=pl.col("period") == "IP"))
+"""
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("households", [4, 6])  # of 4 blocks: the first has no tours, and a later one has none
+def test_a_column_that_a_step_attaches_in_some_blocks_only_is_in_the_run(tmp_path, households):
+    project = copy_city(tmp_path / "city")
+    travel = project / "packages" / "travel"
+    (travel / "package.yaml").write_text(CITY_STEPS.split("  - model:")[0] + LATE_STEP)
+    with (travel / "steps.py").open("a") as f:
+        f.write(LATE)
+    one = whole_run(project, tmp_path / "one", households=households)
+    request = RunRequest(project, options={"households": households}, quiet=True)
+    blocks.run(request, plan_of(project), 4, 2, out=tmp_path / "many")
+    tours = one.view("tours").sort("tour_id")
+    assert tours.height > 0 and "late" in tours.columns
+    assert_frame_equal(tours, load(tmp_path / "many").view("tours").sort("tour_id"))
 
 
 # ------------------------------------------------------------------ the command
@@ -361,7 +332,7 @@ def test_workers_are_blocks_at_once_and_the_run_is_the_run_of_one_process(tmp_pa
 def test_workers_on_a_project_blocks_cannot_split_run_in_one_piece_and_say_so(tmp_path, capsys):
     from choicegraph.cli import main
 
-    project = shadow_project(tmp_path / "project", "ctramp")  # every step has households meet
+    project = workplaces(tmp_path / "project", "ctramp")  # every step has households meet
     assert main(["run", str(project), "--workers", "3", "-q", "--no-compile", "--out", str(tmp_path / "out")]) == 0
     said = capsys.readouterr().out
     assert "--workers 3: every step of this project has households meet" in said and "in one piece" in said
@@ -401,27 +372,38 @@ def test_a_column_of_a_whole_table_that_adds_up_households_is_refused_in_blocks(
 
 
 def test_a_phase_that_holds_every_household_runs_in_one_process_and_gives_back_its_answer_or_its_error(tmp_path):
-    from choicegraph.core.team import ALONE, Job, run_alone
-    from choicegraph.data import DataError
+    from choicegraph.core.parallel.processes import run_alone
+    from choicegraph.core.steps.team import ALONE
+    from choicegraph.errors import DataError
 
-    job = Job("p", None, "run", "micro", {}, str(tmp_path), "")
+    job = empty_job(tmp_path)
     assert run_alone(job, _answer) == (0, 1, True)
     with pytest.raises(DataError, match="no work"):
         run_alone(job, _fails)
     assert ALONE.sum("x", 4) == 4 and ALONE.once("x", lambda: 5) == 5
 
 
+def test_a_misspelt_part_of_a_job_is_an_error_where_it_is_made_and_not_in_a_process(tmp_path):
+    with pytest.raises(TypeError, match="skiped"):
+        replace(empty_job(tmp_path), skiped=3)
+    with pytest.raises(TypeError, match="keeplog"):
+        Block([tmp_path], keeplog=True)
+
+
 @pytest.mark.slow
 def test_a_team_of_processes_adds_up_gathers_and_runs_once_and_stops_on_different_calls(tmp_path):
-    from choicegraph.core.team import Job, TeamError, run_team
+    from choicegraph.core.parallel.processes import run_team
+    from choicegraph.errors import TeamError
 
-    job = Job("p", None, "run", "micro", {}, str(tmp_path), "")
+    job = empty_job(tmp_path)
     got = run_team(3, job, _meet)
     assert [g["sum"] for g in got] == [[3.0, 6.0]] * 3 and [g["gather"] for g in got] == [[0, 10, 20]] * 3
     assert [g["once"] for g in got] == ["from 0"] * 3
     assert max(g["skipped"] for g in got) == 6  # one counter (1 + 2 + 3): the last add sees the total
     with pytest.raises(TeamError, match="different calls"):
         run_team(2, job, _disagree)
+    with pytest.raises(TeamError, match=r"process 0 finished while processes \[1\] waited at 'late'"):
+        run_team(2, job, _leaves)
 
 
 def _meet(rank, size, job, team):
@@ -437,12 +419,16 @@ def _disagree(rank, size, job, team):
     return team.sum("a" if rank == 0 else "b", 1)
 
 
+def _leaves(rank, size, job, team):
+    return None if rank == 0 else team.gather("late", 1)
+
+
 def _answer(rank, size, job, team):
     return rank, size, team.alone
 
 
 def _fails(rank, size, job, team):
-    from choicegraph.data import DataError
+    from choicegraph.errors import DataError
 
     raise DataError("no work for this block")
 
@@ -475,7 +461,7 @@ def test_lint_shows_the_stage_of_every_step(tmp_path, capsys):
 
 # ------------------------------------------------------------------ the phases
 def test_files_stack_with_one_type_per_column_and_a_weight_in_all_or_none(tmp_path):
-    from choicegraph.core.merge import stack_files
+    from choicegraph.core.tables.stack import stack_files
 
     a = pl.DataFrame(
         {"id": [1, 2], "n": pl.Series([1, 2], dtype=pl.Int8), "k": pl.Series(["x", "y"], dtype=pl.Enum(["x", "y"]))}
@@ -495,8 +481,7 @@ def test_files_stack_with_one_type_per_column_and_a_weight_in_all_or_none(tmp_pa
 
 
 def test_a_table_that_only_some_blocks_made_is_stacked_from_those(tmp_path):
-    from choicegraph.core.decl import Declarations
-    from choicegraph.core.merge import _world
+    from choicegraph.core.parallel.merge import _world
 
     saves = [tmp_path / "0", tmp_path / "1"]
     for k, save in enumerate(saves):
@@ -509,8 +494,57 @@ def test_a_table_that_only_some_blocks_made_is_stacked_from_those(tmp_path):
     assert pl.read_parquet(tmp_path / "out/entity/household.parquet")["household_id"].to_list() == [0, 1]
 
 
+KEYS = {"zones": "zone_id", "households": "household_id", "persons": "person_id", "tours": "tour_id"}
+DECL = Declarations(entities={table: EntityDecl(table, key) for table, key in KEYS.items()})
+ZONES = pl.DataFrame({"zone_id": [1], "x": [0.5]})  # every block holds the same zones
+
+
+def a_block_left(save, extra, timetables=None, chains=None):
+    """Save what one block held (attached tables; {key: owners}; {key: (keys, positions)}); what its run.json says."""
+    held = Held(DECL)
+    for table, df in extra.items():
+        held.attach(table, df, lambda _: None)
+    alts = [np.array(x) for x in ([1, 2], [5, 6], [7, 8], [5, 6, 7, 8])]  # ids, starts, ends, periods
+    for key, owners in (timetables or {}).items():
+        held.timetables[key] = Timetable(np.array(owners), *alts, windows=np.array([[o] * 4 for o in owners], np.int8))
+    held.chains.update({key: Chain(*last) for key, last in (chains or {}).items()})
+    return {**held.write(save / "state"), "skim_versions": []}
+
+
+def test_the_state_that_only_some_blocks_have_is_put_together_from_those(tmp_path):
+    """A step that returns early in a block where it has nothing to do attaches no column and fills no windows there."""
+    persons, households, chain = ("persons", "tdd"), ("households", "tdd"), ("tours", "person", "tdd")
+    saves = [tmp_path / str(r) for r in range(3)]
+    stops = pl.DataFrame({"tour_id": [8], "late": [False], "stops": [2]})
+    states = [
+        a_block_left(saves[0], {"zones": ZONES}, {persons: [10, 11]}),
+        a_block_left(
+            saves[1],
+            {"tours": pl.DataFrame({"tour_id": [7], "late": [True]}), "zones": ZONES},
+            {households: [3], persons: [12]},
+            {chain: ([12], [1])},
+        ),
+        a_block_left(saves[2], {"tours": stops}, {households: [4]}, {chain: ([9], [3])}),
+    ]
+    out = tmp_path / "out"
+    saved = state.merge(saves, states, out, frozenset({"tours", "persons", "households"}))
+    whole = Held(DECL)
+    whole.read(out / "state", saved, {})
+    # a column that a block did not make is null in its rows, as in one process for a row that no step gave a value
+    tours = whole.onto("tours", pl.DataFrame({"tour_id": [7, 8]}))
+    assert tours.rows() == [(7, True, None), (8, False, 2)]
+    assert whole.part(lambda _: None).onto("zones", ZONES.select("zone_id")).equals(ZONES)
+    assert whole.chains == {chain: Chain([9, 12], [3, 1])}  # by key, as in one process
+    assert {key: tt.owners.tolist() for key, tt in whole.timetables.items()} == {
+        persons: [10, 11, 12],
+        households: [3, 4],
+    }
+    for tt in whole.timetables.values():
+        assert tt.windows[:, 0].tolist() == tt.owners.tolist() and tt.alt_ids.tolist() == [1, 2]
+
+
 def test_matrices_save_and_load(tmp_path):
-    from choicegraph.core.matrices import Cells, OdMatrices
+    from choicegraph.core.tables.matrices import Cells, OdMatrices
 
     m = OdMatrices(
         "demand",
@@ -529,8 +563,9 @@ def test_matrices_save_and_load(tmp_path):
 def test_a_block_adds_nothing_up_with_the_others_and_runs_nothing_once(tmp_path):
     import multiprocessing as mp
 
-    from choicegraph.core.matrices import Cells, OdMatrices
-    from choicegraph.core.team import BlockTeam, TeamError
+    from choicegraph.core.steps.team import BlockTeam
+    from choicegraph.core.tables.matrices import Cells, OdMatrices
+    from choicegraph.errors import TeamError
 
     team = BlockTeam(1, 3, tmp_path / "block", mp.get_context("spawn").Value("q", 5))
     assert not team.alone and team.rank == 1 and team.size == 3
@@ -545,7 +580,7 @@ def test_a_block_adds_nothing_up_with_the_others_and_runs_nothing_once(tmp_path)
 
 @pytest.mark.slow
 def test_a_block_loads_its_share_of_a_saved_world_and_the_shares_are_the_world(tmp_path):
-    from choicegraph.core.store import World
+    from choicegraph.core.world.store import World
 
     project = city_project(tmp_path)
     whole_run(project, tmp_path / "one")
@@ -641,8 +676,6 @@ LOOP_RUN = """run:
 
 def loop_with_shared_phase(tmp_path, method="ctramp"):
     """The test city's loop with a shadow priced work location first in it, and trip matrices and a note after it."""
-    from blockdata import NOTE
-
     project = copy_loop(tmp_path / "city")
     travel = project / "packages" / "travel"
     for f in [
@@ -682,7 +715,7 @@ def test_a_loop_in_blocks_is_the_loop_of_one_process(tmp_path, blocks_at_once):
     n, k = blocks_at_once
     project = copy_loop(tmp_path / "city")
     one = whole_run(project, tmp_path / "one")
-    outcome = blocks.run(project, None, plan_of(project), n, k, out=tmp_path / "many", quiet=True)
+    outcome = blocks.run(RunRequest(project, quiet=True), plan_of(project), n, k, out=tmp_path / "many")
     many = load(tmp_path / "many")
     assert outcome.loop_passes == len(one.log.loops) > 2 and outcome.rows == one.log.count() > 1000
     check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
@@ -697,6 +730,197 @@ def test_a_loop_in_blocks_is_the_loop_of_one_process(tmp_path, blocks_at_once):
     assert all((tmp_path / "many" / v["folder"]).is_dir() for v in many.world.skim_catalog.version_records())
 
 
+ROADS = """package: roads
+steps:
+  - python: steps.assign
+    description: car time to a zone rises with the cars arriving there
+    reads: [od_matrices.demand]
+    writes: [skims.car_time]
+"""
+NOTE_AFTER = """  - stage: outputs
+    python: steps.note
+    description: writes the trips of all the households to a file
+    reads: [od_matrices.demand]
+    writes: []
+"""
+
+
+@pytest.mark.slow
+def test_a_loop_in_blocks_records_the_steps_that_no_block_ran(tmp_path):
+    """The road assignment, a package of its own, runs once a pass; the note after the loop runs in the combine phase."""
+    from choicegraph.core.status import status
+
+    project = copy_loop(tmp_path / "city")
+    run = project / "project.yaml"
+    text = run.read_text().replace("max_iterations: 12", "max_iterations: 2")
+    run.write_text(text.replace("[travel.demand_supply]", "[travel.demand_supply, roads]") + "  - travel.outputs\n")
+    travel, roads = project / "packages" / "travel", project / "packages" / "roads"
+    package = travel / "package.yaml"
+    package.write_text(package.read_text().split("  - python: steps.assign")[0] + NOTE_AFTER)
+    (roads / "models").mkdir(parents=True)
+    (roads / "package.yaml").write_text(ROADS)
+    (roads / "steps.py").write_text((travel / "steps.py").read_text())
+    (roads / "models" / "summaries.yaml").write_text("summaries:\n  zones: {from: zones, stat: count}\n")
+    with (travel / "steps.py").open("a") as f:
+        f.write(NOTE)
+    plan = plan_of(project)
+    assert not plan.problems and plan.steps_in(BLOCKS, "after") == []
+    whole_run(project, tmp_path / "one")
+    blocks.run(RunRequest(project, quiet=True), plan, 2, 2, out=tmp_path / "many")
+    one, many = (json.loads((tmp_path / k / "run.json").read_text())["state"] for k in ("one", "many"))
+    assert list(one["reads"]) == [
+        "travel.make_tours",
+        "travel.tour_mode",
+        "travel.od_matrices.demand",
+        "roads.assign",
+        "travel.note",
+    ]
+    for told in ("reads", "settings", "constants", "ran", "plan"):
+        assert many[told] == one[told], told
+    assert status(tmp_path / "many", project).stale == []
+    for package in ("travel", "roads"):
+        summaries = [
+            {f.name: f.read_text() for f in (tmp_path / k / "outputs" / package).rglob("*.csv")}
+            for k in ("one", "many")
+        ]
+        assert summaries[0] == summaries[1] != {}
+
+
+TOLL = '''
+
+def toll(step):
+    """Writes longer car times to every zone, and a file in the run folder."""
+    n = step.table("zones").height
+    with step.write_skims() as w:
+        for period in ("AM", "IP"):
+            w.add("car_time", period, np.full((n, n), 9.0))
+    (step.project.run_dir / "toll.txt").write_text("9.0")
+'''
+TOLL_STEP = """python: steps.toll
+    description: writes longer car times
+    reads: [zones]
+    writes: [skims.car_time]
+"""
+
+
+@pytest.mark.slow
+def test_what_a_step_of_the_shared_phase_writes_is_in_the_run(tmp_path):
+    project = city_project(tmp_path)
+    travel = project / "packages" / "travel"
+    (travel / "package.yaml").write_text(CITY_STEPS.replace("steps:\n", f"steps:\n  - {TOLL_STEP}", 1))
+    with (travel / "steps.py").open("a") as f:
+        f.write(TOLL)
+    plan = plan_of(project)
+    assert not plan.problems and [str(s) for s in plan.in_phase(SHARED)] == ["travel.toll"]
+    one = whole_run(project, tmp_path / "one")
+    blocks.run(RunRequest(project, quiet=True), plan, 2, 2, out=tmp_path / "many")
+    (tmp_path / "many").rename(tmp_path / "moved")  # the skims are named from the run's folder
+    many = load(tmp_path / "moved")
+    check_loop_run(one, many, [("tours", "tour_id")])
+    assert (tmp_path / "moved" / "toll.txt").read_text() == "9.0"
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("made", ["skims", "matrices"])
+def test_what_the_shared_phase_of_a_pass_makes_is_the_loops(tmp_path, made):
+    project = loop_with_shared_phase(tmp_path)
+    travel, run = project / "packages" / "travel", project / "project.yaml"
+    head, place, tours, mode, matrices, assign, *_ = LOOP_WITH_PART_1.split("  - ")
+    stage = "stage: demand_supply\n    "
+    place = place.removeprefix(stage)  # the last step where households meet
+    steps = {
+        "skims": [TOLL_STEP, place, tours, mode, matrices, assign],
+        "matrices": [tours, mode, matrices, place, TOLL_STEP],
+    }[made]
+    (travel / "package.yaml").write_text("  - ".join([head, stage + steps[0], *steps[1:]]))
+    with (travel / "steps.py").open("a") as f:
+        f.write(TOLL)
+    run.write_text(run.read_text().replace("  - travel.outputs\n", ""))
+    one = whole_run(project, tmp_path / "one")
+    outcome = blocks.run(RunRequest(project, quiet=True), plan_of(project), 2, 2, out=tmp_path / "many")
+    many = load(tmp_path / "many")
+    assert outcome.loop_passes == len(one.log.loops) >= 2 and outcome.rows == one.log.count() > 1000
+    check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
+    assert (tmp_path / "many" / "toll.txt").exists()
+
+
+def with_a_loop_before(project):
+    """The project of `loop_with_shared_phase` with its first step in a loop of its own, before the other."""
+    package, run = project / "packages" / "travel" / "package.yaml", project / "project.yaml"
+    text = package.read_text().replace("stage: demand_supply", "stage: places")
+    package.write_text(
+        text.replace("  - python: steps.make_tours", "  - stage: demand_supply\n    python: steps.make_tours")
+    )
+    first = "run:\n  - loop: {name: places, max_iterations: 3, steps: [travel.places]}\n"
+    run.write_text(run.read_text().replace("run:\n", first).replace("max_iterations: 12", "max_iterations: 2"))
+    return project
+
+
+@pytest.mark.slow
+def test_a_loop_before_the_loop_in_blocks_runs_whole(tmp_path):
+    project = with_a_loop_before(loop_with_shared_phase(tmp_path))
+    plan = plan_of(project)
+    assert not plan.problems and plan.loop.name == "demand_supply"
+    one = whole_run(project, tmp_path / "one")
+    outcome = blocks.run(RunRequest(project, quiet=True), plan, 2, 2, out=tmp_path / "many")
+    many = load(tmp_path / "many")
+    assert one.log.loops.filter(loop="places").height == 3 and outcome.rows == one.log.count() > 1000
+    check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
+
+
+LOOK_STEP = """python: steps.look
+    description: the mean car time that the loop starts with
+    reads: [zones]
+    writes: []
+    skims: [car_time]
+"""
+LOOK = """
+
+def look(step):
+    step.report(car_time=float(step.skims.matrix("car_time", "AM").mean()))
+"""
+
+
+@pytest.mark.slow
+def test_a_scenario_in_blocks_starts_its_first_loop_and_its_prices_from_the_base_run(tmp_path):
+    """The loop that runs whole in the shared phase starts from the base's final road times, as on one process, and the
+    loop in blocks from where that one ended; run.json says where the prices start too."""
+    from choicegraph.cli import main
+
+    project = with_a_loop_before(loop_with_shared_phase(tmp_path))
+    travel = project / "packages" / "travel"
+    package = travel / "package.yaml"
+    package.write_text(package.read_text().replace("stage: places\n    ", f"stage: places\n    {LOOK_STEP}  - ", 1))
+    with (travel / "steps.py").open("a") as f:
+        f.write(LOOK)
+    (project / "scenarios").mkdir()
+    (project / "scenarios" / "dear.yaml").write_text("coefficients: {tour_mode: dear.csv}\n")
+    (project / "scenarios" / "dear.csv").write_text("name,index,value\nb_cost,,-0.7\n")
+    quiet = ["-q", "--no-compile"]
+    assert main(["run", str(project), *quiet]) == 0
+    assert main(["run", str(project), "--scenario", "dear", "--name", "one", *quiet]) == 0
+    assert main(["run", str(project), "--scenario", "dear", "--name", "many", "--blocks", "2", *quiet]) == 0
+    runs = project / "runs"
+    base, one, many = (load(runs / name).log.loops.drop("run") for name in ("base", "one", "many"))
+    assert one["car_time"][0] != base["car_time"][0]
+    assert_frame_equal(one, many)
+    one, many = (json.loads((runs / name / "run.json").read_text()) for name in ("one", "many"))
+    for start in ("warm_start", "warm_prices"):
+        assert many[start] == one[start] is not None, start
+    (runs / "base").rename(runs / "first")
+    lean = ["--base", "first", "--name", "lean", "--option", "save.state=false"]  # keeps its results only
+    assert main(["run", str(project), "--scenario", "dear", *lean, "--blocks", "2", *quiet]) == 0
+    whole, results = (
+        {p.relative_to(runs / name): p.read_bytes() for p in runs.glob(f"{name}/outputs/*/**/*") if p.is_file()}
+        for name in ("many", "lean")
+    )
+    assert whole and whole == results  # but for loop.parquet, which has the run's name
+    assert [p.name for p in (runs / "lean" / "state").iterdir()] == ["shadow_prices"]
+    assert json.loads((runs / "lean" / "run.json").read_text())["state"]["skim_versions"] == []
+    assert json.loads((runs / "lean" / "run.json").read_text())["base_run"] == "runs/first"
+    assert load(runs / "first").world.skim_catalog.versions()  # which lent its files, and has them still
+
+
 @pytest.mark.slow
 # only the cases that take a different path: three shared processes, and a block count they do not divide
 @pytest.mark.parametrize("method, blocks_at_once", [("simulation", (6, 3)), ("ctramp", (5, 2))])
@@ -705,10 +929,10 @@ def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process
     project = loop_with_shared_phase(tmp_path, method)
     plan = plan_of(project)
     assert not plan.problems, plan.problems
-    assert [str(s) for s in plan.steps_in(blocks.SHARED, "in")] == ["travel.work_location"]
-    assert [str(s) for s in plan.steps_in(blocks.BLOCKS, "after")] == ["travel.od_matrices.all_trips"]
+    assert [str(s) for s in plan.steps_in(SHARED, "in")] == ["travel.work_location"]
+    assert [str(s) for s in plan.steps_in(BLOCKS, "after")] == ["travel.od_matrices.all_trips"]
     one = whole_run(project, tmp_path / "one")
-    outcome = blocks.run(project, None, plan, n, k, out=tmp_path / "many", quiet=True)
+    outcome = blocks.run(RunRequest(project, quiet=True), plan, n, k, out=tmp_path / "many")
     many = load(tmp_path / "many")
     # the shared phase of every pass runs on the processes that divide the blocks (up to those at once), each with its share
     assert outcome.shared_procs == {(6, 3): 3, (5, 2): 1}[blocks_at_once]

@@ -4,10 +4,13 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import CITY, copy_city
 from choicegraph import coef_edit
-from choicegraph.engine import BoundModel, compile_model, load_coefficients
-from choicegraph.spec import SpecError, load_spec
+from choicegraph.engine import compile_model, load_coefficients
+from choicegraph.errors import SpecError
+from choicegraph.evaluator import Evaluator
+from choicegraph.spec import parse_spec
+from choicegraph.spec_files import load_spec
+from citydata import CITY, copy_city
 
 CHANGES = {
     "asc[low/shared_ride]": 0.5,
@@ -19,11 +22,7 @@ CHANGES = {
 
 
 def project(tmp_path):
-    proj = tmp_path / "proj"
-    copy_city(proj)
-    y = (proj / "project.yaml").read_text()
-    (proj / "project.yaml").write_text(y)
-    return proj
+    return copy_city(tmp_path / "proj")
 
 
 def stopped(folder):
@@ -52,9 +51,9 @@ def test_a_change_works_the_data_again_only_for_terms_that_read_the_changed_valu
     m = stopped(project(tmp_path))
     m.probabilities()
     seen = []
-    real = BoundModel._eval
+    real = Evaluator.eval
     monkeypatch.setattr(
-        BoundModel, "_eval", lambda self, node, template: (seen.append(id(node)), real(self, node, template))[1]
+        Evaluator, "eval", lambda self, node, template: (seen.append(id(node)), real(self, node, template))[1]
     )
 
     def terms_worked(changes):
@@ -124,6 +123,19 @@ def test_a_row_of_several_keys_is_split_so_one_key_changes(tmp_path):
     assert rows["index"].to_list().index("high") < rows["index"].to_list().index("*")
     assert base.with_coefficients(added).parameter("asc", ("high", "train")) == 7.0
     assert base.with_coefficients(added).parameter("asc", ("low", "train")) == base.parameter("asc", ("low", "train"))
+
+
+@pytest.mark.parametrize("changed", ["1", "1.0"])
+@pytest.mark.parametrize("held", ["1", "1.0", "1.0|2"])
+def test_a_change_replaces_the_row_of_its_code_however_the_csv_writes_it(held, changed):
+    raw = {"model": "m", "unit": "persons", "alternatives": ["car", "bus"], "utilities": ["p.t[chooser.k, alt]"]}
+    csv = pl.DataFrame({"name": ["t", "t"], "index": [held, "*"], "value": [None, None], "car": [2.0, 0.5], "bus": 1.0})
+    new, table = coef_edit.edit(compile_model(parse_spec(raw), csv), {f"t[{changed}/car]": -2.0})
+    assert new.parameter("t", ("1", "car")) == -2.0 and new.parameter("t", ("1", "bus")) == 1.0
+    assert new.parameter("t", ("2", "car")) == (2.0 if "|" in held else 0.5)
+    assert table.height == 4 + held.count("|")  # no row beside the one it replaces
+    with pytest.raises(SpecError, match="changed twice"):
+        coef_edit.edit(new, {"t[1/car]": 1, "t[1.0/car]": 2})
 
 
 def test_the_csv_layout_reads_back_to_the_same_table(tmp_path):

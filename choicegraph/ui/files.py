@@ -18,7 +18,7 @@ import re
 import secrets
 from pathlib import Path
 
-from ..spec import SpecError
+from ..errors import SpecError
 
 MARK = "\ufeff"  # what Excel writes in front of "CSV UTF-8"
 

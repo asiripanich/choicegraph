@@ -5,30 +5,35 @@ its first colon: ``tour_mode.nests.auto: ...`` or ``travel.steps[2]: ...``. When
 spec file fails to load or compile, :func:`at_file` finds the deepest key of that path
 in the YAML and puts the file and line in front of the message:
 ``packages/travel/models/tour_mode.yaml:41: tour_mode.nests.auto: ...``. A message
-that names no key there gets the file alone. The YAML is read again only when an
-error is raised, so loading costs nothing extra.
+that names no key there gets the file alone.
 """
 
 from __future__ import annotations
 
+import functools
 import os
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 import yaml
 
-from .spec import SpecError
+from ._yaml import compose
+from .errors import SpecError
 
 _TOKEN = re.compile(r"\[(\d+)\]|([^.\[\]]+)")
+_held: ContextVar[list[tuple[SpecError, bool]] | None] = ContextVar("choicegraph_held_errors", default=None)
 
 
+@functools.lru_cache(maxsize=512)
 def key_lines(text: str) -> dict[tuple, int]:
-    """The 1-based line of every key and list item in a YAML document, by its path."""
+    """The 1-based line of every key and list item in a YAML document, by its path. Worked out once for a text, as a
+    run reads its packages several times: everyone who asks gets the same mapping, to read and never change."""
     out: dict[tuple, int] = {}
     try:
-        root = yaml.compose(text)
+        root = compose(text)
     except yaml.YAMLError:
         return out
 
@@ -88,7 +93,7 @@ def shown(path: str | Path) -> str:
 
 
 def located(error: SpecError, files: list[Path]) -> SpecError:
-    """The error with the file and line it points at in front of its message."""
+    """The error with the file and line of the YAML key it names in front of its message."""
     message = str(error)
     found = None
     for f in files:
@@ -98,15 +103,13 @@ def located(error: SpecError, files: list[Path]) -> SpecError:
             continue
         if hit is not None and (found is None or hit[0] > found[1][0]):
             found = (f, hit)
-    if found is not None:
-        file, (_, line) = found
-        where = f"{shown(file)}:{line}"
-    else:
-        file, line = files[0], None
-        where = shown(file)
-    own = f"{file.name}: "
-    if message.startswith(own):  # project.yaml: ... names its file already
-        message = message[len(own) :]
+    return placed(error, files[0], None) if found is None else placed(error, found[0], found[1][1])
+
+
+def placed(error: SpecError, file: str | Path, line: int | None, end: str = "") -> SpecError:
+    """The error with this file and line in front of its message, and `end` after it."""
+    where = f"{shown(file)}:{line}" if line else shown(file)
+    message = str(error).removeprefix(f"{Path(file).name}: ") + end  # project.yaml: ... names its file already
     try:
         new = type(error)(f"{where}: {message}")  # a subclass stays itself, so its catchers still match
     except TypeError:
@@ -115,14 +118,37 @@ def located(error: SpecError, files: list[Path]) -> SpecError:
     return new
 
 
+def hold(error: SpecError, sure: bool = True) -> None:
+    """An error known before a file is read. What reads the file goes first, as its own error says more of what
+    belongs there; when it has none, the `at_file` around it raises this one. sure: False for what is an error only
+    when the reader stumbles over it."""
+    held = _held.get()
+    if held is not None:
+        held.append((error, sure))
+    elif sure:
+        raise error
+
+
 @contextmanager
 def at_file(*files: str | Path | None) -> Iterator[None]:
     """Spec errors raised inside name the file (the first given, or the one whose keys
-    they name) and line. An error that already names its file is left as it is."""
+    they name) and line. An error that already names its file is left as it is. Without one, an error
+    held inside is raised (`hold`)."""
     paths = [Path(f) for f in files if f is not None]
+    held: list[tuple[SpecError, bool]] = []
+    token = _held.set(held)
     try:
         yield
     except SpecError as exc:
         if not paths or getattr(exc, "file", None):
             raise
         raise located(exc, paths) from exc
+    except Exception:
+        if held:
+            raise held[0][0] from None
+        raise
+    finally:
+        _held.reset(token)
+    for error, sure in held:
+        if sure:
+            raise error

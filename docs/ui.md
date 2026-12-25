@@ -1,5 +1,12 @@
 # The browser app
 
+Read a model, change it, run the project and compare the results, all in the browser. The app works on the
+project's own files, so you can go back and forth between it, an editor and the command line:
+
+```{raw} html
+:file: _generated/showcase/ui-flow.html
+```
+
 The app is experimental: its screens and what they write may still change.
 
 ```console
@@ -153,7 +160,15 @@ meant, a term that is two terms, a value that is not a number, or a change the p
 reason, and nothing is written. So is a change of a file that is read only. An edit shows at once, and lint checks
 the project again when you pause.
 
-A starter's files are never written. The first edit copies the one file it needs into the project's own package folder, at the same
+### Which file an edit goes to
+
+In a project that extends a starter, the starter's files are never written:
+
+```{raw} html
+:file: _generated/showcase/ui-writes.html
+```
+
+The first edit copies the one file it needs into the project's own package folder, at the same
 place, where the run finds it first: a number copies only the CSV, a term only the spec. The foot of the
 table then says **this project's own copy**, and the starter's later changes to that file no longer reach the
 project. When a revert leaves the copy the same as the starter's file, the copy is taken away.
@@ -175,7 +190,7 @@ project. When a revert leaves the copy the same as the starter's file, the copy 
   A step that `steps:` in project.yaml adds comes back with **Undo**, where it was.
   A step that now reads a column before it is written does not fit.
 
-Where it writes:
+Where it writes, [in a picture](#which-file-an-edit-goes-to):
 
 - A setting of a starter's step goes to `steps:` in project.yaml, as the smallest change that gives the value
   you asked for (the starter's file is not copied). How shadow prices are found always goes there.
@@ -218,6 +233,19 @@ several seeds it shows the seed that started last, and **Stop** stops them all.
 
 A finished run has **See the results**. One that failed says why in a red box at its top, with a link to the step it
 failed in. On the right are the project's saved runs, as `choicegraph list` lists them; click one to see its results.
+A [study](studies.md) made by `choicegraph study` is listed too; read it with that command, as Results opens single runs.
+
+### A calibration
+
+![the Run screen while a calibration goes on: the steps of pass 1 done, workplace_location of pass 2 running, and what the calibration prints](ui-calibrate.png)
+
+Start a [calibration](calibration.md) from the command line; the app does not start one. The Run screen follows it as it
+follows any run, with each step's pass beside its name, and **Stop** puts the last result back. A finished calibration
+is a run and a scenario of its name, to open or compare on the Results screen.
+
+After `choicegraph calibrate NAME --accept`, a model shows its calibrated numbers. In a project that extends a starter they
+are rows of `coefficients/<model>.csv`, which `coefficients:` in project.yaml names. The app does not change the numbers of such a model
+yet: a line over the table says which file to edit.
 
 ## Results
 

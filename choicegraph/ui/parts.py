@@ -17,11 +17,12 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from ..spec import ALT, ROOT, SKIM_NS
+from ..spec import ROOT
+from ..spec_tree import ALT, SKIM_NS
 
 if TYPE_CHECKING:
-    from ..core.columns import ColumnDecl
-    from ..core.decl import Declarations
+    from ..core.packages.columns import ColumnDecl
+    from ..core.packages.decl import Declarations
     from .model import Token
 
 ATTRIBUTES, AVAILABILITY, PREPARE, NESTS = "attributes", "availability", "prepare", "nests"
@@ -264,7 +265,7 @@ class Names:
         """The columns a new term can read: the choosers' own (chooser.age), and those of a table one of their links
         leads to (household.income). later: the `table.column` and `table rows` that only this step or a later one
         writes; what is worked out from one of those is left out. filled: the tables whose rows the inputs give."""
-        from ..core.depends import stored
+        from ..core.packages.depends import stored
 
         entities = self.declared.entities
         mine = self.chooser

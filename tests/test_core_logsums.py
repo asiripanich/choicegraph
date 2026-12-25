@@ -5,44 +5,13 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import copy_city
-from choicegraph.core.graph import describe
-from choicegraph.spec import SpecError
-
-
-DEST = """
-model: tour_destination
-unit: tours
-alternatives: [zone]
-alternatives_from: zones
-logsums: {tour_mode: tour_mode.yaml}
-utilities:
-  - p.b_ls * logsum.tour_mode
-  - p.b_cbd * dest.is_cbd
-coefficients: tour_destination.csv
-"""
-
-
-def project(tmp_path, spec=DEST):
-    proj = tmp_path / "proj"
-    copy_city(proj)
-    pkg = proj / "packages" / "travel"
-    (pkg / "models" / "tour_destination.yaml").write_text(spec)
-    (pkg / "models" / "tour_destination.csv").write_text("name,index,value,note\nb_ls,*,1.0,\nb_cbd,*,0.0,\n")
-    text = (pkg / "package.yaml").read_text()
-    (pkg / "package.yaml").write_text(
-        text.replace(
-            "  - model: models/tour_mode.yaml",
-            "  - model: models/tour_destination.yaml\n  - model: models/tour_mode.yaml",
-        )
-    )
-    y = (proj / "project.yaml").read_text()
-    (proj / "project.yaml").write_text(y)
-    return proj
+from choicegraph.core.lint.graph import describe
+from choicegraph.errors import SpecError
+from citydata import DESTINATION, copy_with_destination
 
 
 def test_destination_reads_the_mode_logsum_of_each_zone(tmp_path):
-    cg = choicegraph.open(project(tmp_path), options={"households": 150})
+    cg = choicegraph.open(copy_with_destination(tmp_path / "proj"), options={"households": 150})
     cg.run_package("travel")
     steps = {m.name: s for _, s, m in cg.models()}
     _, mode = cg._compiled(steps["tour_mode"])
@@ -68,23 +37,39 @@ def test_destination_reads_the_mode_logsum_of_each_zone(tmp_path):
 
 
 def test_lint_and_errors(tmp_path):
-    assert not describe(project(tmp_path)).problems
-    no_entry = DEST.replace("logsums: {tour_mode: tour_mode.yaml}\n", "")
-    assert any("name its spec under logsums:" in p for p in describe(project(tmp_path / "a", no_entry)).problems)
+    assert not describe(copy_with_destination(tmp_path / "proj")).problems
+    no_entry = DESTINATION.replace("logsums: {tour_mode: tour_mode.yaml}\n", "")
+    assert any(
+        "name its spec under logsums:" in p for p in describe(copy_with_destination(tmp_path / "a", no_entry)).problems
+    )
     with pytest.raises(SpecError, match="name its spec under logsums:"):
-        choicegraph.open(project(tmp_path / "b", no_entry), options={"households": 20}).run_package("travel")
-    unread = DEST.replace("{tour_mode: tour_mode.yaml}", "{tour_mode: tour_mode.yaml, walk: tour_mode.yaml}")
-    problems = describe(project(tmp_path / "c", unread)).problems  # one spec may serve two logsums
+        choicegraph.open(copy_with_destination(tmp_path / "b", no_entry), options={"households": 20}).run_package(
+            "travel"
+        )
+    unread = DESTINATION.replace("{tour_mode: tour_mode.yaml}", "{tour_mode: tour_mode.yaml, walk: tour_mode.yaml}")
+    problems = describe(copy_with_destination(tmp_path / "c", unread)).problems  # one spec may serve two logsums
     assert any("logsums: names walk, but no utility reads logsum.walk" in p for p in problems)
     with pytest.raises(SpecError, match="expected model name: spec file"):
         choicegraph.open(
-            project(tmp_path / "d", DEST.replace("tour_mode.yaml}", "tour_mode.csv}")), options={"households": 20}
+            copy_with_destination(tmp_path / "d", DESTINATION.replace("tour_mode.yaml}", "tour_mode.csv}")),
+            options={"households": 20},
         ).run_package("travel")
 
 
+def test_an_error_in_the_model_of_a_logsum_names_its_own_file(tmp_path):
+    root = copy_with_destination(tmp_path / "proj", DESTINATION.replace("tour_mode.yaml}", "mode.yaml}"))
+    models = root / "packages" / "travel" / "models"
+    spec = (models / "tour_mode.yaml").read_text().replace("tour_mode.csv", "gone.csv")
+    (models / "mode.yaml").write_text(spec)
+    line = 1 + spec[: spec.index("coefficients:")].count("\n")
+    cg = choicegraph.open(root, options={"households": 20})
+    with pytest.raises(SpecError, match=rf"mode\.yaml:{line}: tour_mode\.coefficients: .*gone\.csv not found"):
+        cg.run_package("travel")
+
+
 def test_logsum_inputs_can_fix_a_column_the_submodel_reads(tmp_path):
-    spec = DEST + "logsum_inputs:\n  tour_mode: {period: IP}\n"
-    cg = choicegraph.open(project(tmp_path, spec), options={"households": 150})
+    spec = DESTINATION + "logsum_inputs:\n  tour_mode: {period: IP}\n"
+    cg = choicegraph.open(copy_with_destination(tmp_path / "proj", spec), options={"households": 150})
     cg.run_package("travel")
     steps = {m.name: s for _, s, m in cg.models()}
     _, mode = cg._compiled(steps["tour_mode"])
@@ -106,11 +91,11 @@ def test_logsum_inputs_can_fix_a_column_the_submodel_reads(tmp_path):
         .to_numpy()
     )
     np.testing.assert_allclose(got, expected, rtol=1e-6)
-    assert not describe(project(tmp_path / "lint", spec)).problems
+    assert not describe(copy_with_destination(tmp_path / "lint", spec)).problems
 
 
 def test_logsum_inputs_with_a_sample_reads_each_drawn_zone(tmp_path):
-    sampled = DEST.replace("logsums:", "sample: {size: 3, spec: dest_sample.yaml}\nlogsums:")
+    sampled = DESTINATION.replace("logsums:", "sample: {size: 3, spec: dest_sample.yaml}\nlogsums:")
     sample = "model: dest_sample\nunit: tours\nalternatives: [zone]\nalternatives_from: zones\n"
     sample += "utilities:\n  - p.b_cbd * dest.is_cbd\ncoefficients: tour_destination.csv\n"
     frames = []
@@ -118,7 +103,7 @@ def test_logsum_inputs_with_a_sample_reads_each_drawn_zone(tmp_path):
         ("plain", sampled),
         ("inputs", sampled + "logsum_inputs:\n  tour_mode: {dest_zone: alt.zone_id}\n"),
     ):
-        proj = project(tmp_path / name, spec)
+        proj = copy_with_destination(tmp_path / name, spec)
         (proj / "packages" / "travel" / "models" / "dest_sample.yaml").write_text(sample)
         cg = choicegraph.open(proj, options={"households": 150})
         cg.run_package("travel")

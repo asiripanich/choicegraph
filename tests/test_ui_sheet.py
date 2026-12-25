@@ -13,9 +13,10 @@ from choicegraph._yaml import load_yaml
 from choicegraph.extensions import activitysim
 from choicegraph.ui.effects import effect_of
 from choicegraph.ui.hours import by_hour_of, hours_of, lane, reads_of, shape_of
+from choicegraph.ui.model import ModelView, Row
+from choicegraph.ui.sheet import _Cells
 from choicegraph.ui.words import Words, plain_name, words_for
 from choicegraph.ui.workspace import Workspace
-
 from citydata import copy_city
 
 STEP = "travel.tour_mode"
@@ -61,6 +62,13 @@ def test_a_coefficient_that_is_not_read_by_alternative_is_one_number_for_the_row
     refs = {r["name"]: r for some in model["sheet"]["refs"] for r in some}
     assert refs["b_cost"]["span"] == "wide" and [value(model, c) for c in refs["b_cost"]["cells"][""]] == ["-0.35"]
     assert refs["b_one_car"]["span"] == "each"
+
+
+def test_a_whole_number_with_a_decimal_point_is_the_same_key_as_in_a_run():
+    # as in a CSV that pandas wrote from a column with an empty cell
+    rows = [Row(k, "asc", k, n, {"value": v}, "", []) for n, (k, v) in enumerate([("1.0", "0.5"), ("2.0", "-1")])]
+    cells = _Cells(ModelView("a.yaml", "a.yaml", None, [], None, None, ["value"], rows, []))
+    assert (cells.at("asc", ("1",), None), cells.at("asc", ("2.0",), None)) == (0, 1)
 
 
 def test_the_tree_of_nests_has_a_scale_for_each_and_the_scales_are_not_called_unused(model):
@@ -382,8 +390,8 @@ def utility_by_hand(folder: Path, step: str, kind: str, hours: list[tuple[int, i
         known |= {"where": lambda c, a, b: a if c else b, "max": max, "min": min, "sqrt": math.sqrt}
         for name, text in spec["attributes"].items():
             if name != "free_time":
-                known[name] = eval(str(text), known)  # noqa: S307 - the starter's own spec
-        total.append(sum(x * eval(factor, known) for x, factor in terms))  # noqa: S307 - the same
+                known[name] = eval(str(text), known)
+        total.append(sum(x * eval(factor, known) for x, factor in terms))
     return total
 
 

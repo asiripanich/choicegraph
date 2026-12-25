@@ -10,10 +10,10 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import copy_city
-from choicegraph.core import extensions
-from choicegraph.spec import SpecError
+from choicegraph.core.packages import extensions
+from choicegraph.errors import SpecError
 from choicegraph.testing import assert_chunking
+from citydata import copy_city
 
 ROOT = Path(__file__).resolve().parent.parent
 EXTENSIONS = ROOT / "choicegraph" / "extensions"
@@ -26,17 +26,21 @@ ALLOWED = {
     ("activitysim/joint.py", "CompiledJoint.bind"): "the joint model's own bind, checked by the gate",
     ("activitysim/joint.py", "BoundJoint.__init__"): "member and option models, inside the joint model's bind",
     ("activitysim/joint.py", "BoundJoint._overflow_bound"): "overflow members, inside the joint model's bind",
+    ("activitysim/cdap.py", "marginals"): "each chunk of whole households from row_chunks",
     ("activitysim/od.py", "_choose"): "each chunk of tours from row_chunks",
-    ("activitysim/location.py", "_logsum_at"): "build=False, its sub-model bound per chunk from row_chunks",
     (
         "activitysim/location.py",
-        "_ShadowPricing._scan",
-    ): "build=False: shadow segments and targets, no utilities, per chunk from row_chunks",
+        "_logsum_at",
+    ): "no utilities of its own, its sub-model computed per chunk from row_chunks",
+    (
+        "activitysim/location.py",
+        "_ShadowPricing.__init__",
+    ): "shadow segments and targets, no utilities, per chunk from row_chunks",
 }
 
 
 def _binds(path: Path) -> list[tuple[str, int]]:
-    """The functions of a module that call .bind( or build BoundModel/BoundJoint, with the line."""
+    """The functions of a module that call .bind( or build an Evaluator, a BoundModel or a BoundJoint, with the line."""
     found, stack = [], []
 
     class Visit(ast.NodeVisitor):
@@ -51,7 +55,7 @@ def _binds(path: Path) -> list[tuple[str, int]]:
         def visit_Call(self, node):
             f = node.func
             name = f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else None
-            if name in ("bind", "BoundModel", "BoundJoint"):
+            if name in ("bind", "Evaluator", "BoundModel", "BoundJoint"):
                 found.append((".".join(stack), node.lineno))
             self.generic_visit(node)
 
@@ -75,19 +79,14 @@ def test_extensions_bind_only_where_listed():
 
 
 KIND = """
-from choicegraph.core.choice import run_named
-from choicegraph.core.extensions import Kind, never
-
-
-def _choose(step, compiled, choosers, data):
-    return run_named(compiled, data, choosers, streams=step.project.streams, kind=step.mode)
+from choicegraph.core.packages.extensions import Kind, never
 
 
 def alone(step, model, compiled):  # binds the model to every chooser itself
     choosers = step.table(model.choosers)
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     compiled.bind(data, choosers).utilities()
-    return _choose(step, compiled, choosers, data)
+    return step.run(model, compiled)
 
 
 def chunked(step, model, compiled):
@@ -95,7 +94,7 @@ def chunked(step, model, compiled):
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     for bound in step.chunks(compiled, data, choosers):
         bound.utilities()
-    return _choose(step, compiled, choosers, data)
+    return step.run(model, compiled)
 
 
 def together(step, model, compiled):
@@ -103,7 +102,7 @@ def together(step, model, compiled):
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     with step.all_at_once("the test needs every tour"):
         compiled.bind(data, choosers).utilities()
-    return _choose(step, compiled, choosers, data)
+    return step.run(model, compiled)
 
 
 KINDS = {name: Kind(run=f, meets=never) for name, f in {"alone": alone, "chunked": chunked, "together": together}.items()}
@@ -148,7 +147,7 @@ def test_a_kind_binds_in_chunks_or_all_at_once_with_a_reason(city):
 
 
 def test_outside_a_model_step_a_bind_is_free():
-    from choicegraph.core.choice import gated, opened
+    from choicegraph.core.choices.chunks import gated, opened
     from choicegraph.engine import BIND_GATE, check_bind
 
     check_bind("m")  # a notebook, a python step

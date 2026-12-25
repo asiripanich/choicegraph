@@ -28,8 +28,8 @@ there. A package of your own, such as
 `packages/travel/` above, holds only the models you add or change.
 
 :::{note}
-**Planned:** targets (observed values with their source) are designed, not built. `scenarios/` holds
-[scenarios](../scenarios.md): only what differs from the base.
+Two more folders of a project: `scenarios/` holds [scenarios](../scenarios.md), only what differs from the base, and
+`calibrations/` holds [calibrations](../calibration.md), the targets and the coefficients that may move to meet them.
 :::
 
 ## Where Python is allowed
@@ -48,18 +48,33 @@ write a model.
 
 ## In this section
 
+Read them in this order: the spec first, then what feeds it, then what runs around it.
+
+| Page | What it is for | In ActivitySim |
+| --- | --- | --- |
+| [Choice model specs](spec.md) | write a model: its alternatives, utilities, nests and sampling | a model's settings YAML and spec CSV |
+| [Coefficients](coefficients.md) | the CSV of values beside each spec | the coefficients CSV and its templates |
+| [Preparing data for a model](prepare.md) | where a column a model needs is made | annotate files and preprocessors |
+| [Group choices and scheduling](group-and-scheduling.md) | CDAP, joint tours, and tour and trip timing | `cdap_simulate`, the scheduling models |
+| [Shadow pricing](shadow-pricing.md) | hold each zone's workers and pupils to its jobs and places | `shadow_pricing.yaml` |
+| [Summaries and targets](summaries.md) | what every run reports | `summarize.csv` |
+| [Write your own step](write-your-own-step.md) | add Python, a summary or a new kind of model, worked through | `extensions/` and `@workflow.step` |
+| [Python steps](steps.md) | the rules every Python step follows | (none: ActivitySim steps can touch anything) |
+| [Calling one model](call.md) | compute one model's utilities from Python, on a saved run | (none) |
+
+The project around the models (`project.yaml`, inputs, loops) is under **Run it** in the menu.
+
 ```{toctree}
+:hidden:
 :maxdepth: 1
 
 spec
-shadow-pricing
 coefficients
 prepare
-inputs
-steps
-write-your-own-step
-loops
-summaries
 group-and-scheduling
+shadow-pricing
+summaries
+write-your-own-step
+steps
 call
 ```

@@ -17,23 +17,27 @@ destination logsums have a generated Numba kernel (logsum_plan.py, logsum_numba.
 from __future__ import annotations
 
 import ast
-import contextlib
+import copy
 import difflib
 import functools
 import itertools
-import copy
+from collections.abc import Callable
 from contextvars import ContextVar
-import warnings
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from collections.abc import Callable
 from typing import Any
 
 import numpy as np
 import polars as pl
 
-from .data import PeriodGroups, DataContext, DataError, Skims
+from . import no_alternative
+from .data import DataContext, key_text
+from .errors import DataError, SpecError
+from .evaluator import Evaluator
+from .kernels.plan import NotPlanned, TextValue
+from .kernels.report import computed, given, refused
 from .no_alternative import (
+    SHOWN,
     BlankUtilities,
     NoAlternative,
     blank_availability,
@@ -43,7 +47,6 @@ from .no_alternative import (
     diagnose_blank,
 )
 from .rng import (
-    PARALLEL_PICK_MIN,
     NestKeys,
     RandomStreams,
     StepStream,
@@ -52,29 +55,21 @@ from .rng import (
     nest_keys,
     pick,
     pick_with_errors,
-    sample_rows,
 )
-from .shadow import ALL, ShadowPrices
-from .spec import (
+from .shadow import ShadowPrices
+from .spec import ChoiceModel, prune
+from .spec_files import kept, reused
+from .spec_tree import (
+    AT,
     CONSTANT_PREFIX,
-    SAMPLE_METHODS,
     SCALE,
-    ALT,
-    SKIM_NS,
-    VIA_NS,
-    ChoiceModel,
-    Nest,
     Ref,
-    SpecError,
-    _param_name,
+    Term,
     is_constant_name,
-    kept,
-    prune,
+    param_reads_in,
 )
-from .expressions import apply_numpy
-from .kernel_report import computed, given, refused
-from .logsum_plan import varies_for
-from .twozone import TwoZoneSkims
+from .yaml_lines import at_file
+from .zonesample import Drawn, draw, keeping_sample_rows
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
 SAMPLE_KEY = "@sample"
@@ -84,31 +79,9 @@ LOGSUM_ROWS = 2**15  # rows a logsum sub-model computes utilities for at once: b
 # chooser and zone pairs from which a location model's logsums run in the compiled kernel
 # (logsum_plan, logsum_numba). Fewer are quicker in NumPy than loading the kernel.
 KERNEL_MIN_PAIRS = 4096
-BLANK_STOPS = True  # a blank (NaN) utility stops the bind; tests that compare engines on NaN turn it off
-BLANK_PAIRS_SHOWN = 200  # pairs of a logsum kernel with blank utilities that NumPy computes again, to name the term
 # chooser and alternative cells from which a model over an alternatives table gets its utilities
 # from a compiled kernel (utility_plan, utility_numba). Fewer are quicker in NumPy.
 UTILITY_KERNEL_MIN_CELLS = 2**16
-SAMPLE_FUSED_ROWS = 1 << 15  # groups of like choosers the sample kernel draws for at a time: its memory is theirs
-SAMPLE_BLOCK_MB = (
-    128  # working memory of the sample model, which computes utilities for every zone for a block of choosers
-)
-# the sample model's rows kept from one chunk of choosers to the next (keeping_sample_rows)
-_SAMPLE_ROWS: ContextVar[dict | None] = ContextVar("sample_rows", default=None)
-
-
-@contextlib.contextmanager
-def keeping_sample_rows():
-    """Inside, a model run in chunks keeps the rows its sample model worked out: the
-    probabilities of every zone for one group of like choosers (the same home zone and
-    segment, say). A later chunk with choosers of that group draws from the row kept, so
-    the sample model computes utilities for a group once in the run, not once in each chunk. Only for one
-    model on one set of data and shadow prices; it keeps up to SAMPLE_BLOCK_MB."""
-    token = _SAMPLE_ROWS.set({})
-    try:
-        yield
-    finally:
-        _SAMPLE_ROWS.reset(token)
 
 
 # ---------------------------------------------------------------- coefficients
@@ -136,6 +109,10 @@ def load_coefficients(path: str | Path) -> pl.DataFrame:
     index, and "walk|bike" matches either value. The most specific row (fewest "*")
     wins, separately for each alternative.
     """
+    return reused("coefficients", Path(path), lambda: _read_coefficients(path))
+
+
+def _read_coefficients(path: str | Path) -> pl.DataFrame:
     try:
         df = pl.read_csv(path, comment_prefix="#", infer_schema_length=0)
     except pl.exceptions.ComputeError as exc:
@@ -226,24 +203,28 @@ def _not_numbers(df: pl.DataFrame, cells: list[str]) -> str:
     return f"{', '.join(bad[:3])}{more}; every value and alternative cell is a number or blank" if bad else ""
 
 
-def as_coef_table(coefficients) -> pl.DataFrame:
+def as_coef_table(coefficients, model: str) -> pl.DataFrame:
+    """The coefficients of a spec as a table: given as one, as {name: value}, or as the CSV that its `coefficients:` names.
+    model: the spec's name, for the error when there is no such file."""
     if isinstance(coefficients, pl.DataFrame):
         return _normalise_coefs(coefficients)
     if isinstance(coefficients, dict):
         return _normalise_coefs(
             pl.DataFrame({"name": list(coefficients), "value": [float(v) for v in coefficients.values()]})
         )
+    if not Path(coefficients).is_file():
+        raise SpecError(f"{model}.coefficients: {coefficients} not found")
     return load_coefficients(coefficients)
 
 
 def index_patterns(index: str, where: str = "coefficients") -> list[tuple[str, ...]]:
-    """The keys one CSV index matches, with lists spread out: "work|school/*" gives
-    ("work", "*") and ("school", "*"); "" gives (); a lone "*" gives ("*",)."""
+    """The keys one CSV index matches, each value as `key_text` writes it, with lists spread out: "work|school/*"
+    gives ("work", "*") and ("school", "*"); "" gives (); a lone "*" gives ("*",)."""
     if not index:
         return [()]
     options = []
     for part in index.split(KEY_SEP):
-        values = [v.strip() for v in part.split(ONE_OF)]
+        values = [key_text(v.strip()) for v in part.split(ONE_OF)]
         if any(not v for v in values):
             raise SpecError(f"{where}: index {index!r} has an empty value; write a value, a list a|b or *")
         if ANY in values and len(values) > 1:
@@ -295,35 +276,7 @@ def _ties(name: str, rows: list[tuple[tuple, str]], where: str) -> list[str]:
 
 
 # ---------------------------------------------------------------- compile
-def _has_zone(a: np.ndarray) -> np.ndarray:
-    if a.dtype.kind in "iu":
-        return np.ones(a.shape, dtype=bool)
-    if a.dtype.kind == "f":
-        return ~np.isnan(a)
-    return np.vectorize(lambda z: z is not None and z == z, otypes=[bool])(a)
-
-
-def _pinned(ref: Ref, period: PeriodGroups, shape: tuple[int, ...]) -> PeriodGroups:
-    """The periods a skim reference reads: the model's own, or its one fixed period (`od.CAR_TIME__MD`)."""
-    if ref.pinned is None:
-        return period
-    return PeriodGroups([ref.pinned], np.zeros(shape, dtype=np.int64))
-
-
-def _leg_lookup(skims: Skims, name: str, o: np.ndarray, d: np.ndarray, period) -> np.ndarray:
-    """A skim between two ends, NaN where an end has no zone (a tour without a lot)."""
-    ok = _has_zone(np.asarray(o)) & _has_zone(np.asarray(d))
-    if ok.all():
-        return skims.lookup(name, o, d, period)
-    out = np.full(np.shape(o), np.nan)
-    if ok.any():
-        per = period.labels[period.codes] if isinstance(period, PeriodGroups) else np.broadcast_to(period, ok.shape)
-        o_ok, d_ok = np.asarray(o)[ok].astype(np.int64), np.asarray(d)[ok].astype(np.int64)
-        out[ok] = skims.lookup(name, o_ok, d_ok, np.broadcast_to(per, ok.shape)[ok])
-    return out
-
-
-# Inside a model step a model is bound only by core's chunker (core.choice: run_named,
+# Inside a model step a model is bound only by core's chunker (core.choices.choice.run_prepared, core.choices.chunks:
 # bound_chunks, row_chunks, all_at_once; cg.model's own streams), so every step keeps to its
 # chunk_mb. The value: None outside a model step (a notebook, a python step: any bind goes),
 # the step's name inside one (a bind is refused), OPEN inside the chunker.
@@ -360,7 +313,7 @@ class CompiledModel:
         seen: dict[tuple, str] = {}
         for n, idx, v, column in itertools.chain(self.coefficients.iter_rows(), self.constants.iter_rows()):
             for keys in index_patterns(idx, f"{where}: {n}"):
-                pattern = (*keys, column) if column else keys  # the alternative is the last key
+                pattern = (*keys, key_text(column)) if column else keys  # the alternative is the last key
                 if (n, pattern) in seen:
                     raise SpecError(
                         f"{where}: rows {n},{seen[(n, pattern)]} and {n},{idx} both give {n}[{KEY_SEP.join(pattern)}]"
@@ -379,7 +332,7 @@ class CompiledModel:
             for p, v in ps:
                 self._by_first.setdefault((n, p[0] if p else None), []).append((p, v))
         self._memo: dict[tuple, float] = {}
-        self._coef_rows: dict[tuple, dict[tuple, np.ndarray]] = {}  # logsum_plan.coefficient_rows keeps its rows here
+        self._coef_rows: dict[tuple, dict[tuple, np.ndarray]] = {}  # kernels.plan.coefficient_rows keeps its rows here
         self._check_resolves()
 
     @property
@@ -392,9 +345,10 @@ class CompiledModel:
         memo_key = (name, tuple(key))
         if memo_key in self._memo:
             return self._memo[memo_key]
-        if memo_key in self._exact:  # no wildcard: the most specific match
-            self._memo[memo_key] = self._exact[memo_key]
-            return self._exact[memo_key]
+        key = tuple(map(key_text, key))
+        if (name, key) in self._exact:  # no wildcard: the most specific match
+            self._memo[memo_key] = self._exact[name, key]
+            return self._exact[name, key]
         first = key[0] if key else None
         candidates = (
             self._by_first.get((name, first), [])
@@ -404,16 +358,16 @@ class CompiledModel:
         best, best_wild = None, None
         for pattern, value in candidates:
             wild = _wildness(pattern, len(key))
-            if wild is None or not _covers(pattern, tuple(map(str, key))):
+            if wild is None or not _covers(pattern, key):
                 continue
             if best_wild is None or wild < best_wild:
                 best, best_wild = value, wild
         if best is None:
-            shown = f"{name}[{', '.join(map(str, key))}]" if key else name
-            row = f"{name},{KEY_SEP.join(map(str, key))}" if key else name
+            shown = f"{name}[{', '.join(key)}]" if key else name
+            row = f"{name},{KEY_SEP.join(key)}" if key else name
             if is_constant_name(name):
                 raise SpecError(
-                    f"{self.spec.name}: constants.yaml has no value for {shown}; add {', '.join(map(str, key))}: "
+                    f"{self.spec.name}: constants.yaml has no value for {shown}; add {', '.join(key)}: "
                     f"<value> to {name[len(CONSTANT_PREFIX) :]}"
                 )
             raise SpecError(
@@ -423,32 +377,23 @@ class CompiledModel:
         self._memo[memo_key] = best
         return best
 
-    def _index_values(self, node: ast.expr) -> tuple:
+    def _index_values(self, index: Any) -> tuple:
         """What one index of a parameter can be before data is read: the constant, the
         values its key declares, or (None,) for a value only the data knows."""
-        if isinstance(node, ast.Constant):
-            return (str(node.value),)
-        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
-            ref = Ref(node.value.id, node.attr)
-            for key in self.spec.keys.values():
-                if key.ref == ref and key.values:
-                    return key.values
-        return (None,)
+        if not isinstance(index, Ref):
+            return (key_text(index),)
+        return next((k.values for k in self.spec.keys.values() if k.ref == index and k.values), (None,))
 
     def _check_resolves(self) -> None:
         """Every parameter the spec indexes by alternatives only has a row for each
         alternative it is used at, and one indexed by data has rows that can match
         those alternatives; the rest is checked when data is bound."""
         missing: list[str] = []
-        for node in _param_nodes(self.spec):
-            name = _param_name(node)
+        for read in self.spec.param_reads:
+            name = read.name
             if name not in self._patterns:
                 continue  # reported by compile_model
-            elts = []
-            if isinstance(node, ast.Subscript):
-                elts = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
-            choices = [self._index_values(e) for e in elts]
-            for fixed in itertools.product(*choices):  # each declared value of a key
+            for fixed in itertools.product(*map(self._index_values, read.index)):  # each declared value of a key
                 if all(f is not None for f in fixed):
                     try:
                         self.parameter(name, fixed)
@@ -477,21 +422,15 @@ class CompiledModel:
         "1" for a term with none, "by chooser.purpose" for one that varies by data.
         A term that reads several names each one."""
         out = []
-        names = []
-        for node in _param_nodes_in(item):
-            names.append(_param_name(node))
-            idx = []
-            if isinstance(node, ast.Subscript):
-                idx = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
-            varies = [ast.unparse(e) for e in idx if not isinstance(e, ast.Constant)]
+        reads = param_reads_in(item)
+        for read in reads:
+            varies = [str(k) for k in read.index if isinstance(k, Ref)]
             if varies:
                 out.append(f"by {', '.join(varies)}")
             else:
-                out.append(
-                    f"{self.parameter(_param_name(node), tuple(str(e.value) for e in idx if isinstance(e, ast.Constant))):g}"
-                )
+                out.append(f"{self.parameter(read.name, tuple(map(str, read.index))):g}")
         if len(out) > 1:
-            out = [f"{n} {v}" for n, v in zip(names, out, strict=True)]
+            out = [f"{read.name} {v}" for read, v in zip(reads, out, strict=True)]
         return ", ".join(out) or "1"
 
     def coefficient_table(self, name: str) -> pl.DataFrame:
@@ -500,32 +439,22 @@ class CompiledModel:
         other) and one column per alternative; otherwise its CSV rows."""
         if name not in self._patterns:
             raise SpecError(f"{self.spec.name}: no parameter {name!r} in the coefficients file")
-        layout = None
-        for node in _param_nodes(self.spec):
-            if isinstance(node, ast.Subscript) and _param_name(node) == name:
-                elts = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
-                if any(hasattr(e, "_alt") for e in elts):
-                    layout = [None if hasattr(e, "_alt") else ast.unparse(e) for e in elts]
-                    break
-        if layout is None:
+        index = next((r.index for r in self.spec.param_reads if r.name == name and r.by_alt), None)
+        if index is None:
             rows = self.coefficients.filter(pl.col("name") == name)
             return rows.select("index", "value")
-        keys = [i for i, k in enumerate(layout) if k is not None]
-        values = {
-            i: sorted({p[i] for p, _ in self._patterns[name] if len(p) == len(layout) and p[i] != ANY}) + [ANY]
-            for i in keys
+        keys = index[:-1]  # the last is the alternative
+        patterns = [p for p, _ in self._patterns[name] if len(p) == len(index)]
+        values = [sorted({p[i] for p in patterns} - {ANY}) + [ANY] for i in range(len(keys))]
+        combos = list(itertools.product(*values))
+        out: dict[str, list] = {
+            str(k) if isinstance(k, Ref) else repr(k): [c[i] for c in combos] for i, k in enumerate(keys)
         }
-        combos: list[tuple] = [()]
-        for i in keys:
-            combos = [c + (v,) for c in combos for v in values[i]]
-        out: dict[str, list] = {str(layout[i]): [c[n] for c in combos] for n, i in enumerate(keys)}
         for alt in self.spec.alternative_names:
             col: list[float | None] = []
             for combo in combos:
-                given = iter(combo)
-                key = tuple(alt if k is None else next(given) for k in layout)
                 try:
-                    col.append(self.parameter(name, key))
+                    col.append(self.parameter(name, (*combo, alt)))
                 except SpecError:
                     col.append(None)
             out[alt] = col
@@ -533,7 +462,7 @@ class CompiledModel:
             out,
             schema={
                 **{k: pl.String for k in out if k not in self.spec.alternative_names},
-                **{a: pl.Float64 for a in self.spec.alternative_names},
+                **dict.fromkeys(self.spec.alternative_names, pl.Float64),
             },
         )
 
@@ -582,31 +511,39 @@ class CompiledModel:
         that would have stopped it is kept as `stranded_error`, for the caller to drop them."""
         check_bind(self.spec.name)
         df = ctx.table(self.spec.choosers) if choosers is None else choosers
-        problems = ctx.check(df, self.spec.requires(), set(self.submodels))
-        if problems:
-            raise DataError(f"{self.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
+        self.check_data(ctx, df)
         if self.spec.filter is not None and apply_filter:
             df = df.filter(pl.Series(self.keeps(ctx, df, unit)))
-        bound = BoundModel(
-            self,
-            ctx,
-            df,
-            unit=unit,
-            draws=draws,
-            picks=picks,
-            shadow=shadow,
-            sample_method=sample_method,
-            terms=terms,
-            skip_stranded=skip_stranded,
-        )
+        sample = None
+        if picks is not None:
+            if not self.spec.sample:
+                raise SpecError(f"{self.spec.name}: picks are a sample, so the spec needs sample:")
+            sample = Drawn(None, *map(np.asarray, picks))
+        elif self.spec.sample:
+            if draws is None:
+                raise DataError(
+                    f"{self.spec.name}: samples its alternatives, so it needs random draws "
+                    f"(bind(..., draws=streams.step(...)))"
+                )
+            sampler = self.submodels.get(SAMPLE_KEY)
+            if sampler is None:
+                raise SpecError(f"{self.spec.name}: names a sample model, but none was compiled with it")
+            prices = shadow if shadow is not None and shadow.in_sample else None
+            sample = draw(Evaluator(self, ctx, df, unit), sampler, draws, sample_method, prices, skip_stranded)
+        bound = BoundModel(self, ctx, df, unit, sample, terms, skip_stranded)
         return bound.with_shadow(shadow) if shadow is not None else bound
+
+    def check_data(self, ctx: DataContext, choosers: pl.DataFrame) -> None:
+        """Stop when the tables or the skims lack something the spec reads."""
+        problems = ctx.check(choosers, self.spec.requires(), set(self.submodels))
+        if problems:
+            raise DataError(f"{self.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
 
     def keeps(self, ctx: DataContext, df: pl.DataFrame, unit: str | None = None) -> np.ndarray:
         """Which rows of df the spec's filter: keeps (all of them with no filter)."""
         if self.spec.filter is None:
             return np.ones(df.height, dtype=bool)
-        pre = BoundModel(self, ctx, df, build=False, unit=unit)
-        return np.asarray(pre._eval(self.spec.filter.tree, template=False), dtype=bool)
+        return np.asarray(Evaluator(self, ctx, df, unit).eval(self.spec.filter.tree, template=False), dtype=bool)
 
     def simulate(
         self,
@@ -648,8 +585,8 @@ class CompiledModel:
         cache = self.__dict__.setdefault("_utility_kernels", {})
         if (kind, self.text_values) not in cache:
             try:
-                from . import utility_numba
-                from .utility_plan import NotPlanned, plan_utilities
+                from .kernels import utility_numba
+                from .kernels.utility_plan import plan_utilities
 
                 plan = plan_utilities(self.spec, self.text_values)
                 if kind == "sample" and plan.givens:
@@ -660,19 +597,94 @@ class CompiledModel:
                 cache[kind, self.text_values] = str(exc)
         return cache[kind, self.text_values]
 
+    def worth_a_kernel(self, cells: int) -> bool:
+        """Whether a compiled kernel pays for the utilities of this many cells, chooser by row of a table."""
+        return bool(self.spec.alternatives_from) and cells >= UTILITY_KERNEL_MIN_CELLS
+
+    def kernel_inputs(self, kind: str, values: Evaluator, report: bool = True) -> tuple | None:
+        """(plan, kernel, its inputs for the choosers of `values`) of the "utilities" or the "sample" kernel, or
+        None when the model or the data has none (utility_plan says which; `report` tells the
+        run, which `kernels=require` makes an error)."""
+        from .kernels.utility_plan import utility_inputs
+
+        while not isinstance(found := self._kernel(kind), str):
+            plan, run = found
+            try:
+                return plan, run, utility_inputs(plan, values)
+            except TextValue as exc:  # plan again: a comparison of text is a given
+                if exc.keys <= self.text_values:
+                    found = str(exc)
+                    break
+                self.text_values = self.text_values | exc.keys
+            except NotPlanned as exc:
+                found = str(exc)
+                break
+        if report:
+            refused(self.spec.name, found)
+        return None
+
     def row_kernel(self) -> tuple | str | None:
         """(plan, kernel) of the utilities of this model with named alternatives, the reason it has
         none (logsum_plan says why), or None when it is not worth one (`worth_a_row_kernel`); asked once."""
         if not hasattr(self, "_row_kernel"):
             try:
-                from .logsum_numba import row_kernel
-                from .logsum_plan import NotPlanned, plan_logsums, worth_a_row_kernel
+                from .kernels.logsum_numba import row_kernel
+                from .kernels.logsum_plan import plan_logsums, worth_a_row_kernel
 
                 plan = plan_logsums(self.spec)
                 self._row_kernel: tuple | str | None = (plan, row_kernel(plan)) if worth_a_row_kernel(plan) else None
             except NotPlanned as exc:
                 self._row_kernel = str(exc)
         return self._row_kernel
+
+    def pair_logsums(
+        self,
+        ctx: DataContext,
+        choosers: pl.DataFrame,
+        row: np.ndarray,
+        zone_ids: np.ndarray,
+        zone: np.ndarray,
+        unit: str | None = None,
+        varies: str = "dest",
+    ) -> np.ndarray:
+        """This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]): the zone takes the place of the
+        chooser's od.dest (with varies="orig": od.orig, for a logsum from the zone). A compiled kernel works them out,
+        or NumPy a block at a time when there are few of them or the model or its data has no kernel."""
+        if len(row) >= KERNEL_MIN_PAIRS:
+            logsums = self.kernel_logsums(ctx, choosers, row, zone_ids, zone, unit, varies)
+            if logsums is not None:
+                return logsums
+        column = self.spec.od[varies].name
+        pairs = lambda s: choosers[row[s]].with_columns(pl.Series(column, zone_ids[zone[s]]))
+        return self.row_logsums(ctx, len(row), pairs, unit)
+
+    def row_logsums(
+        self, ctx: DataContext, n: int, rows_of: Callable[[slice], pl.DataFrame], unit: str | None = None
+    ) -> np.ndarray:
+        """This model's logsum for each of n choosers, made a block at a time by rows_of(slice). Each is a pair of
+        itself and its own od.dest, so the compiled kernel computes utilities for a block of KERNEL_ROWS when the
+        model has one; NumPy computes utilities for the rest."""
+        out = np.empty(n)
+        dest = self.spec.od.get("dest")
+        column = dest.name if isinstance(dest, Ref) and dest.ns == "chooser" else None
+        by_kernel = n >= KERNEL_MIN_PAIRS and column is not None
+        step = KERNEL_ROWS if by_kernel else LOGSUM_ROWS
+        for i in range(0, n, step):
+            part = slice(i, min(i + step, n))
+            frame = rows_of(part)
+            if by_kernel and frame.height >= KERNEL_MIN_PAIRS and column in frame.columns:
+                zone_ids, zone = np.unique(frame[column].to_numpy(), return_inverse=True)
+                logsums = self.kernel_logsums(ctx, frame, np.arange(frame.height), zone_ids, zone.ravel(), unit=unit)
+                if logsums is not None:
+                    out[part] = logsums
+                    continue
+                by_kernel = False  # the model or the data has none: NumPy for the rest
+            computed(self.spec.name, frame.height, kernel=False)
+            for j in range(0, frame.height, LOGSUM_ROWS):
+                out[part.start + j : part.start + min(j + LOGSUM_ROWS, frame.height)] = self.bind(
+                    ctx, frame.slice(j, LOGSUM_ROWS), apply_filter=False, unit=unit
+                ).logsums()
+        return out
 
     def kernel_logsums(
         self,
@@ -689,12 +701,12 @@ class CompiledModel:
         to the zone (with varies="orig": od.orig, for a logsum from the zone), to rounding.
         None when the model or the data has no kernel (logsum_plan says which), and the
         caller computes its utilities with NumPy."""
-        from .logsum_plan import NotPlanned, inputs, plan_logsums
+        from .kernels.logsum_plan import inputs, plan_logsums
 
         kernels = self.__dict__.setdefault("_logsum_kernels", {})
         if varies not in kernels:
             try:
-                from .logsum_numba import kernel
+                from .kernels.logsum_numba import kernel
 
                 plan = plan_logsums(self.spec, varies)
                 kernels[varies] = (plan, kernel(plan))  # or why there is none
@@ -714,15 +726,11 @@ class CompiledModel:
         for pairs, arrays in parts:
             out[pairs], bad = run(arrays)
             stranded += bad
+        blank = ~(out < np.inf)  # NaN or +inf
+        if no_alternative.BLANK_STOPS and blank.any():
+            raise self._stop_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank, BlankUtilities)
         if stranded and not self.allow_stranded:
-            ids = choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[row[np.isneginf(out)]]
-            raise DataError(
-                f"{self.spec.name}: {stranded} choosers have no available alternative, e.g. ids {ids[:5].tolist()}"
-            )
-        if BLANK_STOPS and not out.sum() < np.inf:  # NaN or +inf (+inf and -inf also sum to NaN)
-            blank = np.flatnonzero(~(out < np.inf))
-            if blank.size:
-                raise self._blank_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank)
+            raise self._stop_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, np.isneginf(out), NoAlternative)
         computed(self.spec.name, len(row), kernel=True)
         return out
 
@@ -730,35 +738,48 @@ class CompiledModel:
         """Stop when a missing value decides an availability of one of these pairs (see blank_availability). The pairs
         are looked at only when a column that the availability reads has a missing value."""
         key = self.spec.od.get(varies)
-        if not BLANK_STOPS or all(a.available is None for a in self.spec.alternatives):
-            return
         if not (isinstance(key, Ref) and key.ns == "chooser"):
             return
         # a relation is read through the chooser's own columns, and a zone's columns by the pairs' zones
-        refs = blank_refs(BoundModel(self, ctx, choosers, build=False, unit=unit))
+        refs = blank_refs(Evaluator(self, ctx, choosers, unit))
         for lo in range(0, len(row) if refs else 0, KERNEL_ROWS):
             at = slice(lo, lo + KERNEL_ROWS)
             frame = choosers[row[at]].with_columns(pl.Series(key.name, zone_ids[zone[at]]))
-            error = blank_availability(BoundModel(self, ctx, frame, build=False, unit=unit), refs)
+            error = blank_availability(Evaluator(self, ctx, frame, unit), refs)
             if error is not None:
                 raise error
 
-    def _blank_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, blank: np.ndarray) -> DataError:
-        """The stop for the pairs of a logsum kernel that came out NaN or +inf: NumPy computes utilities for the first
-        of them, which names the term; the choosers are all those of the pairs."""
-        ids = choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[row[blank]]
-        key = self.spec.od.get(varies)
-        if isinstance(key, Ref) and key.ns == "chooser":
-            first = blank[:BLANK_PAIRS_SHOWN]
-            frame = choosers[row[first]].with_columns(pl.Series(key.name, zone_ids[zone[first]]))
-            try:
-                self.bind(ctx, frame, apply_filter=False, unit=unit)
-            except BlankUtilities as exc:
-                return type(exc)(exc.model, exc.unit, np.unique(ids), exc.rows)
-        return DataError(
-            f"{self.spec.name}: {blank.size} (chooser, zone) pairs have blank (NaN) or infinite utilities, "
-            f"e.g. choosers {np.unique(ids)[:5].tolist()}"
-        )
+    def stop_for(
+        self, ctx: DataContext, unit: str | None, ids: np.ndarray, some: pl.DataFrame, kind: type[NoAlternative]
+    ) -> DataError:
+        """The stop for choosers `ids`, whose utilities a kernel, or a sample drawn by large zones, found blank or all
+        closed (`kind`). NumPy computes `some` of them again, which names the term or the clause."""
+        try:
+            self.bind(ctx, some, apply_filter=False, unit=unit)
+        except NoAlternative as exc:
+            return type(exc)(exc.model, exc.unit, ids, exc.rows)
+        return DataError(f"{self.spec.name}: {len(ids)} choosers {kind.what}, e.g. ids {ids[:SHOWN].tolist()}")
+
+    def _stop_pairs(
+        self,
+        ctx: DataContext,
+        choosers: pl.DataFrame,
+        row: np.ndarray,
+        zone_ids: np.ndarray,
+        zone: np.ndarray,
+        unit: str | None,
+        varies: str,
+        bad: np.ndarray,
+        kind: type[NoAlternative],
+    ) -> DataError:
+        """`stop_for` the choosers of the pairs of a logsum kernel that the mask `bad` marks."""
+        key = self.spec.od[varies]
+        assert isinstance(key, Ref)  # the chooser column of the zone: a model without one has no kernel
+        at = np.flatnonzero(bad)
+        ids = np.unique(choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[row[at]])
+        first = at[: no_alternative.STOP_ROWS]
+        some = choosers[row[first]].with_columns(pl.Series(key.name, zone_ids[zone[first]]))
+        return self.stop_for(ctx, unit, ids, some, kind)
 
 
 def compile_model(
@@ -766,17 +787,17 @@ def compile_model(
 ) -> CompiledModel:
     """The spec with its coefficients (and the project's constants it reads, `spec.constants`). A spec read from a
     file is compiled once for each content of its files and constants; every call gets its own copy, with its own
-    sub-models."""
-    parsed = getattr(spec, "_parsed", None)
-    if parsed is None or coefficients is not None or not spec.coefficients:
-        return _compile_model(spec, coefficients, submodels)
-    source, files = parsed
-    constants = getattr(spec.constants, "fingerprint", None)
-    compiled = kept(
-        ("model", source, spec.coefficients, constants),
-        lambda: _compile_model(spec),
-        lambda _: [*files, spec.coefficients],
-    )
+    sub-models. An error names that file, also when another spec reads this one."""
+    source, files = getattr(spec, "_parsed", (None, ()))
+    with at_file(*files[:1]):  # the spec's own; the others are the tables it reads
+        if source is None or coefficients is not None or not spec.coefficients:
+            return _compile_model(spec, coefficients, submodels)
+        constants = getattr(spec.constants, "fingerprint", None)
+        compiled = kept(
+            ("model", source, spec.coefficients, constants),
+            lambda: _compile_model(spec),
+            lambda _: [*files, spec.coefficients],
+        )
     model = copy.copy(compiled)
     model.submodels, model.warnings = dict(submodels or {}), list(model.warnings)
     return model
@@ -793,7 +814,7 @@ def _compile_model(
         if not spec.coefficients:
             raise SpecError(f"{spec.name}: no coefficients given and none named in the spec")
         coefficients = spec.coefficients
-    table = as_coef_table(coefficients)
+    table = as_coef_table(coefficients, spec.name)
     have = set(table["name"].to_list())
     missing = sorted(needed - have)
     if missing:
@@ -837,21 +858,9 @@ def _constant_table(spec: ChoiceModel, wanted: set[str]) -> pl.DataFrame:
         raise SpecError(
             f"{spec.name}: reads {shown}, but there is no constants.yaml: the spec runs in a project that has one"
         )
-    reads: dict[str, tuple[bool, set[int]]] = {}  # name -> (read by [alt], how many keys each read gives)
-    for node in _param_nodes(spec):
-        name = _param_name(node)
-        if name not in wanted:
-            continue
-        elts = []
-        if isinstance(node, ast.Subscript):
-            elts = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
-        by_alt = any(hasattr(e, "_alt") for e in elts)
-        seen_alt, lengths = reads.get(name, (by_alt, set()))
-        if seen_alt != by_alt:
-            raise SpecError(f"{spec.name}: {name} is read both with [alt] and without; use two names")
-        reads[name] = (by_alt, lengths | {len(elts)})
     wanted_alt: dict[str, bool] = {}
-    for name, (by_alt, lengths) in sorted(reads.items()):
+    for name, by_alt in sorted(_read_by_alt(spec, wanted).items()):
+        lengths = {len(r.index) for r in spec.param_reads if r.name == name}  # how many keys each read gives
         short = name[len(CONSTANT_PREFIX) :]
         if short not in constants.values:
             raise SpecError(f"{spec.name}: reads {name}, which constants.yaml does not have{constants.near(short)}")
@@ -871,24 +880,28 @@ def _constant_table(spec: ChoiceModel, wanted: set[str]) -> pl.DataFrame:
     return pl.DataFrame(rows, schema=_COEF_SCHEMA, orient="row")
 
 
+def _read_by_alt(spec: ChoiceModel, names: set[str]) -> dict[str, bool]:
+    """Whether the spec reads each of these parameters with [alt]. A constant has one value for each key, so one read with
+    the key written out (c.speed['bus'], as c.speed[alt] is in an attribute) goes with either way."""
+    ways: dict[str, set[bool]] = {}
+    for read in spec.param_reads:
+        if read.name in names:
+            fixed = bool(read.index) and not any(isinstance(key, Ref) for key in read.index)
+            either = is_constant_name(read.name) and fixed and not read.by_alt
+            ways.setdefault(read.name, set()).update(() if either else (read.by_alt,))
+    for name, found in ways.items():
+        if len(found) > 1:
+            shown = name if is_constant_name(name) else f"p.{name}"
+            raise SpecError(f"{spec.name}: {shown} is read both with [alt] and without; use two names")
+    return {name: True in found for name, found in ways.items()}
+
+
 def _blank_cells(spec: ChoiceModel, table: pl.DataFrame, needed: set[str]) -> set[tuple[str, str]]:
     """The (name, alternative) of every p.name[..., alt] with no cell for that
     alternative in any row, after checking that each coefficient fills value or
     alternative columns as the spec reads it."""
     where = Path(spec.coefficients).name if spec.coefficients else f"{spec.name} coefficients"
-    by_alt: dict[str, bool] = {}
-    for node in _param_nodes(spec):
-        name = _param_name(node)
-        idx = (
-            node.slice.elts
-            if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Tuple)
-            else ([node.slice] if isinstance(node, ast.Subscript) else [])
-        )
-        column = any(hasattr(i, "_alt") for i in idx)
-        if by_alt.setdefault(name, column) != column:
-            raise SpecError(f"{spec.name}: p.{name} is read both with [alt] and without; use two names")
-    for name in needed - set(by_alt):
-        by_alt[name] = False  # read by shadow_pricing or a nest
+    by_alt = _read_by_alt(spec, needed)
     alts = spec.alternative_names
     filled: dict[str, set[str]] = {}
     for name, index, _, column in table.iter_rows():
@@ -919,26 +932,23 @@ def _check_key_values(spec: ChoiceModel, table: pl.DataFrame) -> None:
     declared = {k.ref: (name, k.values) for name, k in spec.keys.items() if k.values}
     if not declared:
         return
-    reads: dict[str, set[tuple]] = {}  # parameter -> the refs of its index, in each place it is read
-    for node in _param_nodes(spec):
-        if not isinstance(node, ast.Subscript):
-            continue
-        elts = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
-        refs = tuple(
-            Ref(e.value.id, e.attr) if isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name) else None
-            for e in elts
-        )
-        reads.setdefault(_param_name(node), set()).add(refs)
+    reads: dict[str, list[tuple]] = {}  # parameter -> its keys, in each place it is read
+    for read in spec.param_reads:
+        if read.index:
+            reads.setdefault(read.name, []).append(read.index)
+    checked = {  # parameter -> the declared key at each place of its index; None where it has none or its reads differ
+        name: [declared.get(at[0]) if len(set(at)) == 1 else None for at in zip(*places)]
+        for name, places in reads.items()
+        if len({len(index) for index in places}) == 1
+    }
     where = Path(spec.coefficients).name if spec.coefficients else f"{spec.name} coefficients"
     for name, index, _, column in table.iter_rows():
-        places = reads.get(name, set())
+        declares = checked.get(name, [])
         for pattern in index_patterns(index, f"{where}: {name}"):
             keys = (*pattern, column) if column else pattern
-            for i, value in enumerate(keys):
-                at = {refs[i] if len(refs) == len(keys) else None for refs in places}
-                ref = at.pop() if len(at) == 1 else None
-                if ref in declared and value != ANY and value not in declared[ref][1]:
-                    key, values = declared[ref]
+            for value, by in zip(keys, declares if len(declares) == len(keys) else ()):
+                if by is not None and value != ANY and value not in by[1]:
+                    key, values = by
                     raise SpecError(
                         f"{where}: row {name},{index} names {value!r}, which is not one of keys.{key}.values: "
                         f"{list(values)}"
@@ -973,134 +983,50 @@ def _span(values: np.ndarray) -> str:
     return f"{lo:g}" if lo == hi else f"{lo:g} to {hi:g}"
 
 
-def _param_nodes_in(tree: ast.AST):
-    """Every p.name and p.name[...] in tree, also inside the attributes it reads (a constant, c.name, can be
-    there; each shared attribute tree is searched once and its answer kept on it)."""
-    stack = [tree]
-    while stack:
-        node = stack.pop()
-        if node is not tree and getattr(node, "_local_key", None) is not None:
-            found = getattr(node, "_param_nodes", None)
-            if found is None:
-                found = tuple(_param_nodes_in(node))
-                node._param_nodes = found  # type: ignore[attr-defined]
-            yield from found
-            continue
-        leaf = node.value if isinstance(node, ast.Subscript) else node
-        if isinstance(leaf, ast.Attribute) and isinstance(leaf.value, ast.Name) and leaf.value.id == "p":
-            yield node
-            if isinstance(node, ast.Subscript):
-                stack.append(node.slice)
-            continue
-        stack.extend(ast.iter_child_nodes(node))
-
-
-def _param_text(node: ast.AST) -> str:
-    """ast.unparse of a p.name or p.name[...] node, kept on it: a big spec asks for it of the same nodes many times."""
-    text = getattr(node, "_text", None)
-    if text is None:
-        text = node._text = ast.unparse(node)  # type: ignore[attr-defined]
-    return text
-
-
-def _param_nodes(spec: ChoiceModel):
-    """Every p.name and p.name[...] the spec reads: in its coefficients and inside data
-    transforms (a Box-Cox lambda)."""
-    trees = [e.tree for e in spec.effective.values()]
-    trees += [t.expr.tree for a in spec.alternatives for t in a.terms]
-    trees += [a.available.tree for a in spec.alternatives if a.available is not None]
-    if spec.filter is not None:
-        trees.append(spec.filter.tree)
-    seen = set()
-    for tree in trees:
-        for node in _param_nodes_in(tree):
-            key = _param_text(node)
-            if key not in seen:
-                seen.add(key)
-                yield node
-
-
 # ---------------------------------------------------------------- bound model
-class BoundModel:
+class BoundModel(Evaluator):
+    """A model on a set of choosers: their utilities, and what follows from them."""
+
     def __init__(
         self,
         compiled: CompiledModel,
         ctx: DataContext,
         choosers: pl.DataFrame,
-        build: bool = True,
         unit: str | None = None,
-        draws: StepStream | None = None,
-        picks: tuple[np.ndarray, np.ndarray] | None = None,
-        shadow: ShadowPrices | None = None,
-        sample_method: str | None = None,
+        sample: Drawn | None = None,
         terms: bool = True,
         skip_stranded: bool = False,
     ):
-        """skip_stranded: see CompiledModel.bind. terms: whether the value of a term may be asked for (see CompiledModel.bind).
-        shadow: prices the sample model (sample:) draws with too, as in ActivitySim,
-        whose sample spec carries the same shadow price terms; with_shadow adds them
-        to this model's own utilities."""
-        if compiled.spec.alternatives_table is not None:  # the spec's own alternatives (grid:)
-            name = compiled.spec.alternatives_from
-            assert name is not None
-            ctx = ctx.with_table(name, compiled.spec.alternatives_table, name)
-        self.compiled, self.spec, self.ctx = compiled, compiled.spec, ctx
-        self.choosers = choosers
-        self.unit = unit
-        self.id_col = ctx.id_column(unit or self.spec.choosers)
-        self.ids = choosers[self.id_col].to_numpy()
-        self.n = choosers.height
-        self._cache: dict[tuple, Any] = {}
-        self._draws = draws  # kept so explain can draw one chooser's sample again
-        self._sample_method = sample_method
+        """sample: the alternatives each chooser holds, in place of every one; terms, skip_stranded: see
+        CompiledModel.bind."""
+        if sample is None:
+            super().__init__(compiled, ctx, choosers, unit)
+        else:
+            super().__init__(compiled, ctx, choosers, unit, sample.at, sample.counts)
+            if sample.counts.shape != (self.n, self.J) or sample.prob.shape != (self.n, self.J):
+                raise DataError(f"{self.spec.name}: picks must be (choosers, alternatives), {(self.n, self.J)}")
+        self._sample = sample
+        self.pick_prob = None if sample is None else sample.prob
         self.terms = terms
         self._skip_stranded = skip_stranded
         self.stranded_error: NoAlternative | None = None  # the stop a skip_stranded bind went on past
-        self.kept: pl.DataFrame | None = None  # core.choice.model_chunks: columns of the chunk's rows before the filter
-        self.variant = 0  # core.choice.model_chunks: which of the kind's variants of the chunk this is
+        self.kept: pl.DataFrame | None = (
+            None  # core.choices.chunks.model_chunks: columns of the chunk's rows before the filter
+        )
+        self.variant = 0  # core.choices.chunks.model_chunks: which of the kind's variants of the chunk this is
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
-        self._U0: np.ndarray | None = None
-        if self.spec.alternatives_from:
-            zones = ctx.table(self.spec.alternatives_from)
-            self.alt_ids = zones[ctx.id_column(self.spec.alternatives_from)].to_numpy()
-            self.alt_names = tuple(self.alt_ids.tolist())
-        else:
-            self.alt_names = self.spec.alternative_names
-        self.J = len(self.alt_names)
-        # a model that draws its own sample holds only the zones each chooser drew, as rows
-        # of the alternatives table, (n, J) like alt_ids; every_alt_id is the whole table's
-        self.drawn: np.ndarray | None = None
-        self.every_alt_id: Any = getattr(self, "alt_ids", None)
-        self.picks: np.ndarray | None = None  # times each alternative was drawn (sample:)
-        self.pick_prob: np.ndarray | None = None  # its probability in the sample model
-        if build:
-            if picks is not None:
-                if not self.spec.sample:
-                    raise SpecError(f"{self.spec.name}: picks are a sample, so the spec needs sample:")
-                counts, prob = (np.asarray(a) for a in picks)
-                if counts.shape != (self.n, self.J) or prob.shape != (self.n, self.J):
-                    raise DataError(f"{self.spec.name}: picks must be (choosers, alternatives), {(self.n, self.J)}")
-                self.picks, self.pick_prob = counts, prob
-            elif self.spec.sample:
-                self._draw_sample(draws, unit, shadow if shadow is None or shadow.in_sample else None)
-            self._warm_skims()
-            self._check_availability()
-            self._compute_utilities()
-
-    def _check_availability(self) -> None:
-        """Stop when a missing value decides whether an alternative is available."""
-        if BLANK_STOPS and any(a.available is not None for a in self.spec.alternatives):
-            # a bind that keeps no terms keeps no columns either: a view has a cache of its own
-            error = blank_availability(self if self.terms else self._rows(0, self.n))
-            if error is not None:
-                self._stop(error)
+        self.warm_skims()
+        # a bind that keeps no terms keeps no columns either
+        if (error := blank_availability(self if terms else self.take(slice(None)))) is not None:
+            self._stop(error)
+        self._compute_utilities()
 
     def _compute_utilities(self) -> None:
-        """Sum the terms into utilities (fixed, avail, and the linear part utilities() adds)."""
-        self.fixed, self.avail = self._accumulate()
-        check_nest_scales(self.spec, {n.scale: self._coef(n.scale) for n in self.spec.nests})
-        self._U0 = np.where(self.avail, self._linear + self.fixed, -np.inf)
+        """Sum the terms into the utilities `utilities()` gives, and stop when a chooser can't choose."""
+        linear, self.fixed, self.avail = self._accumulate()
+        check_nest_scales(self.spec, {n.scale: self.coef(n.scale) for n in self.spec.nests})
+        self._U0 = np.where(self.avail, linear + self.fixed, -np.inf)
         # each chooser's largest utility says whether they can choose, in one pass over the sum. Without the stop
         # their probabilities would all be 0, and the first alternative would be picked: NaN is a blank utility,
         # +inf has no probability, and -inf is a chooser with nothing available, or nothing with a utility above
@@ -1108,7 +1034,7 @@ class BoundModel:
         top = self._U0.max(axis=1, initial=-np.inf)
         if np.isfinite(top).all():
             return
-        if BLANK_STOPS and (np.isnan(top) | (top == np.inf)).any():
+        if no_alternative.BLANK_STOPS and (np.isnan(top) | (top == np.inf)).any():
             self._stop(diagnose_blank(self, np.isnan(self._U0), self._U0 == np.inf))
         self._stop_stranded(top, lambda stranded: diagnose(self, stranded))
 
@@ -1156,7 +1082,6 @@ class BoundModel:
         new.__dict__.pop("beta", None)
         new.compiled, new.spec = compiled, compiled.spec
         new._cache = {k: v for k, v in self._cache.items() if not stale(k)}
-        new._U0 = None
         new._compute_utilities()
         return new
 
@@ -1172,600 +1097,6 @@ class BoundModel:
                 held[id(base)] = base.nbytes
         return sum(held.values()) / 1e6
 
-    def _draw_sample(self, draws: StepStream | None, unit: str | None, shadow: ShadowPrices | None = None) -> None:
-        """Each chooser draws sample.size alternatives, with replacement, from the
-        sample model's probabilities, never more than there are alternatives. With
-        sample.cap_at_available, never more than the alternatives the sample model
-        makes available to them (ActivitySim drops zones with no size before it sets
-        the sample size). Alternatives not drawn become unavailable.
-
-        With the poisson method each alternative is in the sample on its own draw, keyed
-        by the chooser and the alternative, with the probability it had of being drawn at
-        least once: q = 1 - (1 - prob) ** draws. picks is then 1 and pick_prob is q, so
-        the correction is -log(q). A chooser left with an empty sample takes the
-        alternatives the sample model likes best, as many as they would have drawn."""
-        if draws is None:
-            raise DataError(
-                f"{self.spec.name}: samples its alternatives, so it needs random draws "
-                f"(bind(..., draws=streams.step(...)))"
-            )
-        sampler = self.compiled.submodels.get(SAMPLE_KEY)
-        if sampler is None:
-            raise SpecError(f"{self.spec.name}: names a sample model, but none was compiled with it")
-        assert self.spec.sample is not None
-        poisson = (self.spec.sample.method or self._sample_method or SAMPLE_METHODS[0]) == "poisson"
-        if isinstance(self.ctx.skims, TwoZoneSkims) and self.spec.alternatives_from == self.ctx.zones:
-            from . import zonesample
-
-            # a Poisson sample draws every zone on its own, so it computes utilities for every small zone
-            parts = (
-                "a Poisson sample draws each zone on its own"
-                if poisson
-                else zonesample.split(sampler.spec, self.ctx.skims)
-            )
-            if isinstance(parts, zonesample.Split):
-                drawn = zonesample.draw(parts, sampler, self, draws.uniform, shadow)
-                self._hold_drawn(drawn.at)
-                self.picks, self.pick_prob = np.where(drawn.prob > 0, drawn.counts, 0), drawn.prob
-                return
-            warnings.warn(
-                f"{self.spec.name}: its sample model {sampler.spec.name} computes utilities for all {self.J} zones for every "
-                f"chooser, not the large zones: {parts}",
-                stacklevel=2,
-            )
-        # the sample model computes utilities for every zone, but only once for the choosers that get the same utilities,
-        # a block of them at a time; the model itself then holds only the zones drawn
-        group, first, names = self._computed_alike(sampler, shadow)
-        found = _SAMPLE_ROWS.get()
-        shared = found is not None and names is not None
-        kept: dict = found if found is not None else {}
-        room = int(SAMPLE_BLOCK_MB * 2**20 // (8 * self.J))  # rows the run may keep
-        order = np.argsort(group, kind="stable")
-        ends = np.searchsorted(group[order], np.arange(len(first) + 1))
-        # the prices stay (segments, zones); a block of groups takes its rows from them below, so no row per chooser is held
-        prices = None if shadow is None else shadow.aligned(self.alt_ids)
-        seg = None if shadow is None else shadow.segment_codes(self.shadow_segments())
-        size, cap = min(self.J, self.spec.sample.size), self.spec.sample.cap_at_available
-        step = max(int(SAMPLE_BLOCK_MB * 2**20 // (8 * 10 * self.J)), 1)
-        fused = self._fused_sample(
-            sampler,
-            draws,
-            unit,
-            first,
-            order,
-            ends,
-            cap,
-            poisson,
-            None if prices is None or seg is None else (prices, seg[first]),
-        )
-        blocks: list[tuple[np.ndarray, ...]] = [] if fused is None else fused
-        for lo in range(0, len(first) if fused is None else 0, step):
-            one = first[lo : lo + step]
-            # named with the sample model too: a logsum model inside may draw a sample of its own
-            mine_names = [(id(sampler), *name) for name in names[lo : lo + step]] if shared and names else []
-            new = np.array([i for i, name in enumerate(mine_names) if name not in kept], dtype=np.int64)
-            if not shared:
-                new = np.arange(len(one))
-            Q, k = np.empty((len(one), self.J)), np.empty(len(one), dtype=np.int64)
-            if len(new):
-                sb = sampler.bind(
-                    self.ctx,
-                    self.choosers[one[new]],
-                    apply_filter=False,
-                    unit=unit,
-                    terms=False,
-                    skip_stranded=self._skip_stranded,  # they get an empty sample, and this model's bind says so
-                )
-                if isinstance(sb.stranded_error, BlankUtilities):
-                    raise sb.stranded_error
-                if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
-                    raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
-                if prices is not None and seg is not None:  # the model's prices, by its own segments
-                    sb.utilities()
-                    sb._sp_term = prices[seg[one[new]]]
-                Q[new] = sb.probabilities()
-                count = sb.avail.sum(axis=1) if cap else np.full(len(new), self.J)
-                k[new] = np.clip(count, 1, self.spec.sample.size)  # nothing available: one draw, of nothing
-            if shared:
-                fresh = set(new.tolist())
-                for i, name in enumerate(mine_names):
-                    if i not in fresh:
-                        Q[i], k[i] = kept[name]
-                    elif len(kept) < room:
-                        kept[name] = (Q[i].copy(), int(k[i]))
-            rows = order[ends[lo] : ends[lo + len(one)]]
-            mine = group[rows] - lo
-            if not poisson:
-                blocks.append((rows, *sample_rows(Q, mine, draws.uniform(self.ids[rows], size), k[mine])))
-                continue
-            for b in range(0, len(rows), step):  # one number per chooser and zone: a block of choosers
-                r, g = rows[b : b + step], mine[b : b + step]
-                take, q = self._poisson_sample(draws, Q[g], k[g], self.ids[r])
-                at_row, zone = np.nonzero(take)
-                place = np.arange(len(zone)) - np.searchsorted(at_row, np.arange(len(r)))[at_row]
-                shape = len(r), int(np.max(place, initial=0)) + 1
-                za, zc, zq = np.zeros(shape, np.int64), np.zeros(shape, np.int64), np.zeros(shape)
-                za[at_row, place], zc[at_row, place], zq[at_row, place] = zone, 1, q[at_row, zone]
-                blocks.append((r, za, zc, zq))
-        width = max((part[1].shape[1] for part in blocks), default=size)
-        at, picks, prob = (
-            np.zeros((self.n, width), np.int64),
-            np.zeros((self.n, width), np.int64),
-            np.zeros((self.n, width)),
-        )
-        for rows, a, c, q in blocks:
-            at[rows, : a.shape[1]], picks[rows, : a.shape[1]], prob[rows, : a.shape[1]] = a, c, q
-        self._hold_drawn(at)
-        # a chooser with nothing to draw from draws the first column, with probability 0: that is no draw
-        self.picks, self.pick_prob = np.where(prob > 0, picks, 0), prob
-
-    def _fused_sample(
-        self,
-        sampler: CompiledModel,
-        draws: StepStream,
-        unit: str | None,
-        first: np.ndarray,
-        order: np.ndarray,
-        ends: np.ndarray,
-        cap: bool,
-        poisson: bool,
-        prices: tuple[np.ndarray, np.ndarray] | None,
-    ) -> list[tuple[np.ndarray, ...]] | None:
-        """The sample, from the compiled kernel that computes the sample model over every zone and
-        draws in the same pass (utility_numba.sample_kernel): for each block of groups of like
-        choosers, (their rows, the zones drawn, how many times each and its probability), which is
-        what `sample_rows` (or `_poisson_sample`) gives for the probabilities of the same zones.
-        `prices` is the shadow prices, (segments, zones), and each group's segment. Nothing of size
-        (choosers, zones) is held, and a group's utilities are worked out once for all its choosers.
-        None when the sample model has no such kernel, there are too few cells to pay, or the data
-        has none (the caller computes it as before, which tells the run why)."""
-        assert self.spec.sample is not None
-        if len(first) * self.J < UTILITY_KERNEL_MIN_CELLS or not sampler.spec.alternatives_from:
-            return None
-        problems = self.ctx.check(self.choosers, sampler.spec.requires(), set(sampler.submodels))
-        if problems:
-            raise DataError(f"{sampler.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
-        size = min(self.J, self.spec.sample.size)
-        keys = alt_keys(self.alt_ids)
-        blocks: list[tuple[np.ndarray, ...]] = []
-        for lo in range(0, len(first), SAMPLE_FUSED_ROWS):
-            reps = first[lo : lo + SAMPLE_FUSED_ROWS]
-            sb = BoundModel(sampler, self.ctx, self.choosers[reps], unit=unit, terms=False, build=False)
-            if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
-                raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
-            sb._warm_skims()
-            sb._check_availability()
-            found = sb._kernel_inputs(sampler.sample_kernel, report=False)
-            if found is None:
-                return None
-            from .utility_numba import PoissonDraws  # only now: Numba is loaded for a kernel alone
-
-            _, run, inputs = found
-            rows = order[ends[lo] : ends[lo + len(reps)]]
-            navail, at, counts, prob = run(
-                inputs,
-                ends[lo : lo + len(reps) + 1] - ends[lo],
-                PoissonDraws(self.ids[rows], keys, draws.key) if poisson else draws.uniform(self.ids[rows], size),
-                cap,
-                self.spec.sample.size,
-                None if prices is None else (prices[0], prices[1][lo : lo + len(reps)]),
-            )
-            blank = navail < 0  # the kernel counts -1 for a chooser with a blank or infinite utility
-            if BLANK_STOPS and blank.any():  # NumPy computes the first of them, and names the term
-                sampler.bind(self.ctx, self.choosers[reps[blank][:BLANK_PAIRS_SHOWN]], apply_filter=False, unit=unit)
-                raise DataError(f"{sampler.spec.name}: {int(blank.sum())} choosers have blank utilities (NaN)")
-            stranded = navail == 0  # nothing available, or nothing with a utility above -inf
-            if stranded.any() and not (self._skip_stranded or getattr(sampler, "allow_stranded", False)):
-                why = self.choosers[reps[stranded]]
-                sampler.bind(self.ctx, why, apply_filter=False, unit=unit, terms=False)  # stops, and says why
-                raise DataError(
-                    f"{sampler.spec.name}: {int(stranded.sum())} choosers have no available "
-                    f"alternative, e.g. ids {sb.ids[stranded][:5].tolist()}"
-                )
-            blocks.append((rows, at, counts, prob))
-        computed(sampler.spec.name, len(first) * self.J, kernel=True)
-        return blocks
-
-    def _computed_alike(
-        self, sampler: CompiledModel, shadow: ShadowPrices | None
-    ) -> tuple[np.ndarray, np.ndarray, list[tuple] | None]:
-        """The choosers that get the same utilities from the sample model, those with the same value of every
-        chooser column it reads (and the same shadow price segment): (each chooser's
-        group, one chooser of each group, each group's values, which name it in any
-        chunk of choosers). A sample model that reads a logsum or a timetable computes utilities for each
-        chooser on their own, and its groups have no names."""
-        pre = BoundModel(sampler, self.ctx, self.choosers, build=False, unit=self.unit)
-        columns = [] if shadow is None else [shadow.segment_codes(self.shadow_segments())]
-        for ref in sorted(sampler.spec.requires(), key=str):
-            if ref.ns in ("dest", "orig", ALT, *SKIM_NS):  # by zone, or by the origin and period od: names
-                continue
-            if ref.ns != "chooser" and ref.ns not in self.ctx.relations:
-                return np.arange(self.n), np.arange(self.n), None
-            columns.append(np.asarray(pre._resolve(ref, template=False)))
-        code = np.zeros(self.n, dtype=np.int64)
-        for values in columns:
-            inv = np.unique(values if values.dtype.kind in "iubf" else values.astype(str), return_inverse=True)[1]
-            code = np.unique(code * (int(np.max(inv, initial=0)) + 1) + inv.ravel(), return_inverse=True)[1].ravel()
-        _, first, group = np.unique(code, return_index=True, return_inverse=True)
-        names = (
-            list(zip(*[values[first].tolist() for values in columns], strict=True)) if columns else [()] * len(first)
-        )
-        return group.ravel(), first, names
-
-    def _hold_drawn(self, at: np.ndarray) -> None:
-        """Keep only the alternatives drawn: column k of row i is row at[i, k] of the table."""
-        self.drawn, self.alt_ids = at, self.alt_ids[at]
-        self.J = at.shape[1]
-        self.alt_names = tuple(range(self.J))  # columns hold different zones in each row
-
-    def _rows(self, first: int, last: int) -> "BoundModel":
-        """A view of choosers first..last of this bind, for evaluating references to their data:
-        it shares everything else and has a cache of its own (its values are those of these
-        choosers only). Its utilities are not computed."""
-        return self._take(slice(first, last))
-
-    def _take(self, at: slice | np.ndarray) -> "BoundModel":
-        """`_rows` for any choosers (their positions)."""
-        view = copy.copy(self)
-        view.choosers, view.ids = self.choosers[at], self.ids[at]
-        view.n = len(view.ids)
-        view._cache = {}
-        if self.drawn is not None:
-            view.drawn, view.alt_ids = self.drawn[at], self.alt_ids[at]
-        return view
-
-    def _per_row(self, values: np.ndarray) -> np.ndarray:
-        """Values per alternative as (1, J), or the (n, J) of a model that holds only drawn ones."""
-        return values if values.ndim == 2 else values[None, :]
-
-    def _poisson_sample(
-        self, draws: StepStream, Q: np.ndarray, k: np.ndarray, ids: np.ndarray
-    ) -> tuple[np.ndarray, np.ndarray]:
-        keys = alt_keys(self.alt_ids)
-        if Q.size >= PARALLEL_PICK_MIN:  # compiled, on all cores: the same draws without (n, J) temporaries
-            from . import _eet
-
-            take, q = np.empty(Q.shape, dtype=np.int64), np.empty(Q.shape)
-            Q64 = np.ascontiguousarray(Q, dtype=np.float64)
-            flags = np.empty(len(Q), dtype=np.uint8)
-            _eet.poisson_take(
-                Q64, np.asarray(k, dtype=np.int64), np.asarray(ids).astype(np.uint64), keys, draws.key, take, q, flags
-            )
-            empty = np.flatnonzero(flags)
-        else:
-            with np.errstate(divide="ignore"):  # Q of 1: log(0), and q comes out 1
-                q = -np.expm1(k[:, None] * np.log1p(-np.minimum(Q, 1.0)))  # 1 - (1 - Q) ** k; exact for small Q
-            q = np.where(Q >= 1.0, 1.0, q)
-            take = (draws.uniform(ids, keys) < q).astype(np.int64)
-            empty = np.flatnonzero(~take.any(axis=1) & (Q > 0).any(axis=1))
-        if len(empty):  # rare: no draw passed. Take the k most likely, as if they were certain
-            order = np.argsort(-Q[empty], axis=1, kind="stable")
-            top = (np.arange(self.J)[None, :] < k[empty, None]) & (np.take_along_axis(Q[empty], order, axis=1) > 0)
-            fallback = np.zeros((len(empty), self.J), dtype=bool)
-            np.put_along_axis(fallback, order, top, axis=1)
-            take[empty] = fallback
-            q[empty] = np.where(fallback, 1.0, q[empty])
-        return take, q
-
-    def _warm_skims(self) -> None:
-        """Ask a lazy skim store to read, up front, the skims this step declares
-        for the periods its choosers use (a no-op for in-memory skims)."""
-        warm = getattr(self.ctx.skims, "warm", None)
-        if warm is None:
-            return
-        refs = [r for r in self.spec.requires() if r.ns in SKIM_NS]
-        if not refs:
-            return
-        names = {r.skim for r in refs if r.pinned is None}
-        periods: set[str] = set()
-        for key in ("period", "back_period"):
-            if self.spec.od.get(key) is not None:
-                periods.update(str(label) for label in self._od(key).labels)
-        if names:
-            warm(names, periods or None)
-        for period in {r.pinned for r in refs if r.pinned}:  # a skim fixed to one period reads only that one
-            warm({r.skim for r in refs if r.pinned == period}, {period})
-
-    # ---- data resolution -------------------------------------------------
-    def _skim_block(self, ref: Ref, period: PeriodGroups, outbound: bool) -> np.ndarray | None:
-        """A skim between every chooser's origin and every row of the alternatives table, shape (choosers,
-        alternatives), read as one block of the matrix (its rows, then its columns) instead of a cell at a time.
-        The cells are the ones `lookup` reads. None when the read is not that plain: a drawn sample, more than
-        one period among the choosers, origins that are not whole numbers, or skims with no whole matrix (two
-        zone levels) or that are not `Skims` (a wrapper with its own `lookup`)."""
-        skims = self._skims(ref)
-        if self.drawn is not None or self.alt_ids.ndim != 1:
-            return None
-        if not isinstance(skims, Skims) or skims.whole is not skims or not isinstance(period, PeriodGroups):
-            return None
-        orig = np.asarray(self._od("orig"))
-        if orig.ndim != 1 or orig.dtype.kind not in "iu":
-            return None
-        if ref.pinned is not None:
-            label = ref.pinned
-        else:
-            used = np.unique(period.codes)
-            if len(used) != 1:
-                return None
-            label = str(period.labels[used[0]])
-        o, d = skims.positions(orig), skims.positions(np.asarray(self.alt_ids))
-        block = skims.block(ref.skim, label, o, d) if outbound else skims.block(ref.skim, label, d, o).T
-        return np.asarray(block, dtype=float)
-
-    def _skims(self, ref: Ref) -> Skims:
-        if self.ctx.skims is None:
-            raise DataError(f"{self.spec.name}: {ref} reads a skim, but the data context has no skims")
-        return self.ctx.skims
-
-    def _od(self, key: str):
-        if key in ("period", "back_period"):  # tuned: grouped once, reused per skim
-            ck = ("od_groups", key)
-            if ck not in self._cache:
-                value = self.spec.od.get(key)
-                raw = self._resolve(value, template=False) if isinstance(value, Ref) else np.full(self.n, value)
-                labels, codes = np.unique(np.asarray(raw).astype(str), return_inverse=True)
-                self._cache[ck] = PeriodGroups(labels, codes.ravel())
-            return self._cache[ck]
-        value = self.spec.od.get(key)
-        if isinstance(value, Ref):
-            return self._resolve(value, template=False)
-        return np.full(self.n, value, dtype=object)
-
-    def _end(self, key: str, template: bool) -> tuple[np.ndarray, bool]:
-        """A leg's end: the chooser's zones, or each alternative zone (od.via: alt, or the
-        destination of a destination model without od.dest)."""
-        alt_via = key == "via" and self.spec.od.get("via") == ALT
-        if alt_via or (template and key == "dest" and self.spec.od.get("dest") is None):
-            return self.alt_ids, True
-        return self._od(key), False
-
-    def _resolve(self, ref: Ref, template: bool) -> np.ndarray:
-        key = (ref, template)
-        if key in self._cache:
-            return self._cache[key]
-        col = (lambda a: a[:, None]) if template else (lambda a: a)
-        ctx = self.ctx
-        if ref.ns == "chooser":
-            out = col(self.choosers[ref.name].to_numpy())
-        elif ref.ns in ctx.relations:
-            out = col(ctx.related(self.choosers, ref.ns, ref.name))
-        elif ref.ns == "orig":
-            out = col(ctx.zone_values(ref.name, self._od("orig")))
-        elif ref.ns == "dest":
-            if template:
-                out = self._per_row(ctx.zone_values(ref.name, self.alt_ids))
-            else:
-                out = ctx.zone_values(ref.name, self._od("dest"))
-        elif ref.ns == "od":
-            orig, period = self._od("orig"), self._od("period")
-            if template:
-                shape = (self.n, self.J)
-                out = self._skim_block(ref, period, True)
-                if out is None:
-                    out = self._skims(ref).lookup(
-                        ref.skim,
-                        np.broadcast_to(orig[:, None], shape),
-                        np.broadcast_to(self._per_row(self.alt_ids), shape),
-                        _pinned(ref, period.broadcast(shape), shape),
-                    )
-            else:
-                out = self._skims(ref).lookup(ref.skim, orig, self._od("dest"), _pinned(ref, period, (self.n,)))
-        elif ref.ns == "alt":  # a column of the alternatives table
-            if not self.spec.alternatives_from:
-                raise SpecError(f"{ref} needs alternatives_from")
-            vals = ctx.table(self.spec.alternatives_from)[ref.name].to_numpy()
-            vals = vals[None, :] if self.drawn is None else vals[self.drawn]
-            out = vals if template else np.broadcast_to(vals, (self.n, self.J))
-        elif ref.ns in ("do", "od_back", "do_out"):  # the return leg and the other two direction x period legs
-            back = ref.ns in ("do", "od_back")
-            per = self._od("back_period" if back else "period")
-            outbound = ref.ns == "od_back"  # origin -> destination, else destination -> origin
-            if template:  # each alternative is the destination
-                out = self._skim_block(ref, per, outbound)
-                if out is None:
-                    shape = (self.n, self.J)
-                    o, d = (
-                        np.broadcast_to(self._od("orig")[:, None], shape),
-                        np.broadcast_to(self._per_row(self.alt_ids), shape),
-                    )
-                    o, d = (o, d) if outbound else (d, o)
-                    out = self._skims(ref).lookup(ref.skim, o, d, _pinned(ref, per.broadcast(shape), shape))
-            else:
-                o, d = (self._od("orig"), self._od("dest")) if outbound else (self._od("dest"), self._od("orig"))
-                out = self._skims(ref).lookup(ref.skim, o, d, _pinned(ref, per, (self.n,)))
-        elif ref.ns == "dp":  # second leg of a detour: dest (or each alternative) -> primary at period
-            primary, period = self._od("primary"), self._od("period")
-            if template:
-                shape = (self.n, self.J)
-                out = self._skims(ref).lookup(
-                    ref.skim,
-                    np.broadcast_to(self._per_row(self.alt_ids), shape),
-                    np.broadcast_to(primary[:, None], shape),
-                    _pinned(ref, period.broadcast(shape), shape),
-                )
-            else:
-                out = self._skims(ref).lookup(ref.skim, self._od("dest"), primary, _pinned(ref, period, (self.n,)))
-        elif ref.ns in VIA_NS:  # a leg through od.via (a park and ride lot), or each alternative zone
-            frm, to, per_key = VIA_NS[ref.ns]
-            per = self._od(per_key)
-            leg_shape: tuple[int, ...] = (self.n, self.J) if template else (self.n,)
-            o, d = (
-                np.broadcast_to(self._per_row(e) if is_alt else (e[:, None] if template else e), leg_shape)
-                for e, is_alt in (self._end(frm, template), self._end(to, template))
-            )
-            out = _leg_lookup(
-                self._skims(ref), ref.skim, o, d, _pinned(ref, per.broadcast(leg_shape) if template else per, leg_shape)
-            )
-        elif ref.ns in getattr(ctx, "timetables", {}):  # chooser x alternative timetable feature
-            tt, owner = ctx.timetables[ref.ns]
-            if not template:
-                raise SpecError(f"{ref} needs an alternatives table (alternatives_from)")
-            if len(tt.alt_ids) != self.J or (np.asarray(tt.alt_ids) != np.asarray(self.alt_ids)).any():
-                raise DataError(f"{ref}: the timetable's alternatives differ from {self.spec.alternatives_from}")
-            out = tt.feature(ref.name, self.choosers[owner].to_numpy())
-        elif ref.ns == "logsum":
-            out = self._submodel_logsum(ref.name, template)
-        else:
-            raise DataError(f"cannot resolve {ref}")
-        self._cache[key] = out
-        return out
-
-    def _logsums_in_blocks(self, sub, n: int, rows_of, unit: str | None = None) -> np.ndarray:
-        """Logsums of n rows of a sub-model, a block at a time; rows_of(slice) makes the rows.
-        Each row is a pair of itself and its own od.dest, so the sub-model's compiled kernel
-        computes utilities for a block of KERNEL_ROWS when it has one; NumPy computes utilities for the rest."""
-        out = np.empty(n)
-        dest = sub.spec.od.get("dest")
-        by_kernel = n >= KERNEL_MIN_PAIRS and isinstance(dest, Ref) and dest.ns == "chooser"
-        step = KERNEL_ROWS if by_kernel else LOGSUM_ROWS
-        for i in range(0, n, step):
-            part = slice(i, min(i + step, n))
-            frame = rows_of(part)
-            if by_kernel and frame.height >= KERNEL_MIN_PAIRS and dest.name in frame.columns:
-                zone_ids, zone = np.unique(frame[dest.name].to_numpy(), return_inverse=True)
-                logsums = sub.kernel_logsums(
-                    self.ctx, frame, np.arange(frame.height), zone_ids, zone.ravel(), unit=unit
-                )
-                if logsums is not None:
-                    out[part] = logsums
-                    continue
-                by_kernel = False  # the model or the data has none: NumPy for the rest
-            computed(sub.spec.name, frame.height, kernel=False)
-            for j in range(0, frame.height, LOGSUM_ROWS):
-                out[part.start + j : part.start + min(j + LOGSUM_ROWS, frame.height)] = sub.bind(
-                    self.ctx, frame.slice(j, LOGSUM_ROWS), apply_filter=False, unit=unit
-                ).logsums()
-        return out
-
-    def _table_rows(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
-        """The row of the alternatives table in each (row, column)."""
-        return cols if self.drawn is None else self.drawn[rows, cols]
-
-    def _ids_at(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
-        """The alternative's id in each (row, column)."""
-        return self.alt_ids[cols] if self.drawn is None else self.alt_ids[rows, cols]
-
-    def _submodel_logsum(self, name: str, template: bool) -> np.ndarray:
-        sub = self.compiled.submodels[name]
-        given = getattr(self.spec, "logsum_inputs", {}).get(name) or {}
-        inputs = {col: v for col, v in given.items() if isinstance(v, Ref)}
-        fixed = {col: v for col, v in given.items() if not isinstance(v, Ref)}
-        choosers = self.choosers.with_columns(pl.lit(v).alias(col) for col, v in fixed.items())
-        if not template:
-            computed(sub.spec.name, choosers.height, kernel=False)
-            return sub.bind(self.ctx, choosers, apply_filter=False, unit=self.spec.choosers).logsums()
-        if inputs:  # logsum per alternative attributes
-            return self._submodel_logsum_by_inputs(sub, inputs, choosers)
-        dest = sub.spec.od.get("dest")
-        if not (isinstance(dest, Ref) and dest.ns == "chooser"):
-            raise SpecError(f"sub-model {name!r} needs od.dest as a chooser column to be used per destination")
-        if self.picks is not None:  # sample: drawn pairs only; the rest are unavailable
-            rows, cols = np.nonzero(self.picks)
-            out = np.zeros((self.n, self.J))
-            if rows.size:
-                logsums = self._kernel_logsums(sub, choosers, rows, cols)
-                if logsums is None:
-                    pairs = lambda s: choosers[rows[s]].with_columns(
-                        pl.Series(dest.name, self._ids_at(rows[s], cols[s]))
-                    )
-                    logsums = self._logsums_in_blocks(sub, rows.size, pairs, self.spec.choosers)
-                out[rows, cols] = logsums
-            return out
-        if self.drawn is None:
-            pair = np.arange(self.n * self.J)
-            logsums = self._kernel_logsums(sub, choosers, pair // self.J, pair % self.J)
-            if logsums is not None:
-                return logsums.reshape(self.n, self.J)
-
-        def every(s: slice) -> pl.DataFrame:
-            pair = np.arange(s.start, s.stop)
-            return choosers[pair // self.J].with_columns(pl.Series(dest.name, self.alt_ids[pair % self.J]))
-
-        return self._logsums_in_blocks(sub, self.n * self.J, every, self.spec.choosers).reshape(self.n, self.J)
-
-    def _kernel_logsums(self, sub, choosers: pl.DataFrame, rows: np.ndarray, cols: np.ndarray) -> np.ndarray | None:
-        """Sub-model sub's logsum for each chooser and alternative (rows, cols) from its
-        compiled kernel, or None when there are too few pairs or it has none."""
-        if rows.size < KERNEL_MIN_PAIRS:
-            return None
-        zone = cols if self.drawn is None else self.drawn[rows, cols]  # rows of the alternatives table
-        return sub.kernel_logsums(self.ctx, choosers, rows, self.every_alt_id, zone, unit=self.spec.choosers)
-
-    def _submodel_logsum_by_inputs(self, sub, inputs: dict, choosers: pl.DataFrame) -> np.ndarray:
-        """Port addition. The sub-model sees each chooser once per distinct combination of
-        the alternative columns in `inputs` (sub-model chooser column -> alt.<column>),
-        e.g. tour mode logsums per (out_period, in_period) of a departure-duration choice.
-        With a sample: it sees each chooser once per drawn alternative."""
-        assert self.spec.alternatives_from is not None
-        alts = self.ctx.table(self.spec.alternatives_from)
-        if self.picks is not None:  # sample: drawn pairs only; the rest are unavailable
-            rows, cols = np.nonzero(self.picks)
-            out = np.zeros((self.n, self.J))
-            if rows.size >= KERNEL_MIN_PAIRS and varies_for(
-                sub.spec, inputs, self.ctx.id_column(self.spec.alternatives_from)
-            ):
-                # the zone is the sub-model's origin: its kernel with the origin varying
-                zone = self.drawn[rows, cols] if self.drawn is not None else cols
-                logsums = sub.kernel_logsums(
-                    self.ctx, choosers, rows, self.every_alt_id, zone, unit=self.spec.choosers, varies="orig"
-                )
-                if logsums is not None:
-                    out[rows, cols] = logsums
-                    return out
-            if rows.size:
-                base = choosers.drop([c for c in inputs if c in choosers.columns])
-                pairs = lambda s: base[rows[s]].with_columns(
-                    [
-                        pl.Series(c, alts[ref.name].to_numpy()[self._table_rows(rows[s], cols[s])])
-                        for c, ref in inputs.items()
-                    ]
-                )
-                out[rows, cols] = self._logsums_in_blocks(sub, rows.size, pairs, self.spec.choosers)
-            return out
-        keys = pl.DataFrame({col: alts[ref.name] for col, ref in inputs.items()})
-        uniq = keys.unique(maintain_order=True)
-        inverse = (
-            keys.with_row_index("_j")
-            .join(uniq.with_row_index("_k"), on=list(keys.columns), how="left", nulls_equal=True)
-            .sort("_j")["_k"]
-            .to_numpy()
-        )
-        K = uniq.height
-        base = choosers.drop([c for c in keys.columns if c in choosers.columns])
-
-        def each(s: slice) -> pl.DataFrame:
-            pair = np.arange(s.start, s.stop)
-            return base[pair // K].with_columns([pl.Series(c, uniq[c].to_numpy()[pair % K]) for c in uniq.columns])
-
-        ls = self._logsums_in_blocks(sub, self.n * K, each).reshape(self.n, K)
-        return ls[:, inverse]
-
-    def _eval(self, node: ast.AST, template: bool):
-        key = getattr(node, "_local_key", None)  # a derived local, evaluated once per bind
-        if key is not None:
-            ck = ("local", key, template)
-            if ck not in self._cache:
-                self._cache[ck] = self._eval_node(node, template)
-            return self._cache[ck]
-        return self._eval_node(node, template)
-
-    def _eval_node(self, node: ast.AST, template: bool):
-        ev = lambda n: self._eval(n, template)
-        if isinstance(node, ast.Constant):
-            return node.value
-        if isinstance(node, ast.List):  # after in and not in
-            return ast.literal_eval(node)
-        if isinstance(node, ast.Subscript) or (
-            isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "p"
-        ):
-            return self._param(node, template)
-        if isinstance(node, ast.Attribute):
-            assert isinstance(node.value, ast.Name)
-            return self._resolve(Ref(node.value.id, node.attr), template)
-        if isinstance(node, ast.BinOp | ast.UnaryOp | ast.BoolOp | ast.Compare | ast.Call):
-            return apply_numpy(node, ev)  # operators and functions: one table, expressions.py
-        raise SpecError(f"unsupported node {type(node).__name__}")
-
     # ---- design ----------------------------------------------------------
     def _term_values(self):
         """Every utility term in turn, as (alternatives it enters, coefficient key or None,
@@ -1780,13 +1111,14 @@ class BoundModel:
                 key = ("term", term.expr.value_key)  # a term several alternatives share is worked out once
                 value = None if template else self._cache.get(key)
                 if value is None:
-                    value = np.broadcast_to(np.asarray(self._eval(term.expr.tree, template), dtype=float), shape)
+                    value = np.broadcast_to(np.asarray(self.eval(term.expr.tree, template), dtype=float), shape)
                     if not template:
                         self._cache[key] = value
                 yield cols, term.coef, value
 
-    def _accumulate(self):
-        """(fixed, available), with the utilities summed term by term into self._linear."""
+    def _accumulate(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(linear, fixed, available): the sum of the terms with a coefficient, the sum of the rest (with a
+        sample's correction), and what each chooser can take."""
         from_kernel = self._kernel_utilities()
         if from_kernel is not None:
             linear, fixed, avail = from_kernel
@@ -1794,15 +1126,14 @@ class BoundModel:
             linear, fixed, avail = self._numpy_utilities()
             # every model chosen from counts, so that a step that computes utilities never shows a blank engine: the
             # bind asked for no terms (a logsum sub-model's rows are counted where it is called), and a model too
-            # small to be worth a kernel is plain numpy, a refused one gets its note (kernel_report.refused)
+            # small to be worth a kernel is plain numpy, a refused one gets its note (kernels.report.refused)
             if self.spec.alternatives_from or not self.terms:
                 computed(self.spec.name, self.n * self.J, kernel=False)
         if self.picks is not None:  # sample: drawn alternatives only, with the correction
             avail &= self.picks > 0
             if self.corrected:
                 fixed += self.sample_correction()
-        self._linear = linear
-        return fixed, avail
+        return linear, fixed, avail
 
     def _numpy_utilities(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """(linear, fixed, available) summed term by term with NumPy: the reference."""
@@ -1817,41 +1148,14 @@ class BoundModel:
                 if coef is None:
                     fixed[:, cols] += value
                 else:
-                    beta = self._coef(coef)
+                    beta = self.coef(coef)
                     linear[:, cols] += value * (beta[:, None] if template else beta)
         for j, alt in enumerate(self.spec.alternatives):
             if alt.available is not None:
                 avail[:, slice(None) if template else j] &= np.broadcast_to(
-                    np.asarray(self._eval(alt.available.tree, template), dtype=bool), shape
+                    np.asarray(self.eval(alt.available.tree, template), dtype=bool), shape
                 )
         return linear, fixed, avail
-
-    def _kernel_inputs(self, kernel_of: Callable[[], tuple | str], report: bool = True) -> tuple | None:
-        """(plan, kernel, inputs) of this bind for the kernel `kernel_of` asks the model for, or
-        None when the model or the data has no kernel (utility_plan says which; `report` tells the
-        run, which `kernels=require` makes an error)."""
-        from .utility_plan import NotPlanned, TextValue, utility_inputs
-
-        while True:
-            found = kernel_of()
-            if isinstance(found, str):
-                if report:
-                    refused(self.spec.name, found)
-                return None
-            plan, run = found
-            try:
-                return plan, run, utility_inputs(plan, self)
-            except TextValue as exc:  # plan again: a comparison of text is a given
-                known = self.compiled.text_values
-                if exc.keys <= known:
-                    if report:
-                        refused(self.spec.name, str(exc))
-                    return None
-                self.compiled.text_values = known | exc.keys
-            except NotPlanned as exc:
-                if report:
-                    refused(self.spec.name, str(exc))
-                return None
 
     def _kernel_utilities(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
         """(linear, fixed, available) from the compiled kernel of a model over an alternatives
@@ -1864,7 +1168,7 @@ class BoundModel:
             return None
         if not self.spec.alternatives_from:
             return self._named_utilities(cells)
-        found = self._kernel_inputs(self.compiled.utility_kernel)
+        found = self.compiled.kernel_inputs("utilities", self)
         if found is None:
             return None
         plan, run, inputs = found
@@ -1882,7 +1186,7 @@ class BoundModel:
         (logsum_numba.row_kernel) scores each chooser at its own od.dest. It gives the arrays in
         the layout NumPy does, `linear` and `fixed` by columns, which the sums over alternatives
         that follow depend on for their rounding."""
-        from .logsum_plan import NotPlanned, own_inputs
+        from .kernels.logsum_plan import own_inputs
 
         found = self.compiled.row_kernel()
         if found is None:  # a model too plain to be worth compiling: NumPy, which is not a refusal
@@ -1928,7 +1232,7 @@ class BoundModel:
         keys = self.compiled.coef_names
         beta = np.empty((self.n, len(keys)))
         for k, key in enumerate(keys):
-            beta[:, k] = self._coef(key)
+            beta[:, k] = self.coef(key)
         return beta
 
     def contrasts(self, P: np.ndarray, rows: np.ndarray, cols: np.ndarray) -> dict[str, np.ndarray]:
@@ -1962,7 +1266,7 @@ class BoundModel:
         out = {}
         for coef in self.compiled.coef_names:
             if coef in at:
-                r = (at[coef] - expected[coef][inv]) * self._coef(coef)[rows]
+                r = (at[coef] - expected[coef][inv]) * self.coef(coef)[rows]
                 if np.any(r):
                     out[coef] = r
         return out
@@ -1979,79 +1283,11 @@ class BoundModel:
         with np.errstate(divide="ignore"):
             return np.where(drawn, np.minimum(np.log(self.picks / np.where(drawn, self.pick_prob, 1.0)), 60.0), 0.0)
 
-    def _param(self, node, template: bool):
-        """Parameter values per chooser: p.name, or p.name[i, ...] indexed by
-        alternatives (constants) and data (looked up per chooser)."""
-        sub = node if isinstance(node, ast.Subscript) else None
-        leaf = sub.value if sub else node
-        assert isinstance(leaf, ast.Attribute)
-        name = leaf.attr
-        idx = []
-        if sub is not None:
-            elts = sub.slice.elts if isinstance(sub.slice, ast.Tuple) else [sub.slice]
-            for e in elts:
-                if isinstance(e, ast.Constant):
-                    idx.append((np.array([str(e.value)]), np.zeros(self.n, dtype=np.int64)))
-                else:
-                    assert isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name)
-                    idx.append(self._factor(Ref(e.value.id, e.attr)))
-        cache_key = ("param", _param_text(node))
-        if cache_key not in self._cache:
-            if not idx:
-                values = np.broadcast_to(self.compiled.parameter(name, ()), (self.n,))
-            else:
-                # tuned: mixed-radix integer code per chooser, one parameter lookup per distinct key
-                code = np.zeros(self.n, dtype=np.int64)
-                for labels, inv in idx:
-                    code = code * len(labels) + inv
-                size = int(np.prod([len(labels) for labels, _ in idx], dtype=float))
-                if size <= max(self.n, 1024):  # few possible keys: index a table of them, no sort
-                    uniq, inverse = np.flatnonzero(np.bincount(code, minlength=size)), code
-                    lookup = np.empty(size)
-                    at = uniq
-                else:
-                    uniq, inverse = np.unique(code, return_inverse=True)
-                    lookup = np.empty(len(uniq))
-                    at = np.arange(len(uniq))
-                for i, c in zip(at.tolist(), uniq.tolist()):
-                    key = []
-                    for labels, _ in reversed(idx):
-                        c, r = divmod(int(c), len(labels))
-                        key.append(str(labels[r]))
-                    lookup[i] = self.compiled.parameter(name, tuple(reversed(key)))
-                values = lookup[inverse.ravel()] if self.n else np.empty(0)
-            self._cache[cache_key] = values
-        values = self._cache[cache_key]
-        return values[:, None] if template else values
-
-    def _factor(self, ref: Ref):
-        """(labels, codes) for a data reference, computed once per bind (tuned)."""
-        key = ("factor", ref)
-        if key not in self._cache:
-            values = np.asarray(self._resolve(ref, template=False))
-            if values.dtype.kind in "iub":  # sort the numbers, then write out only the distinct ones
-                labels, codes = np.unique(values, return_inverse=True)
-                labels = labels.astype(str)
-            else:
-                labels, codes = np.unique(values.astype(str), return_inverse=True)
-            self._cache[key] = (labels, codes.ravel())
-        return self._cache[key]
-
-    def _coef(self, name: str) -> np.ndarray:
-        """One effective coefficient per chooser (a view of one number where it doesn't vary)."""
-        key = ("coef", name)
-        if key not in self._cache:
-            value = np.asarray(self._eval(self.spec.effective[name].tree, False), dtype=float)
-            self._cache[key] = np.broadcast_to(value, (self.n,))
-        return self._cache[key]
-
     # ---- outputs ---------------------------------------------------------
     def utilities(self, shadow: bool = True) -> np.ndarray:
         """Utilities per chooser and alternative. Shadow prices, when bound, are
         added as their own term; shadow=False leaves the price out but keeps
         zones with a zero target unavailable (used to strip it from logsums)."""
-        assert self._U0 is not None  # summed when the model was bound
-        self.__dict__.pop("_linear", None)  # the sum is kept, its part is not (a test may read it before)
         if self._sp_term is None:
             return self._U0
         if shadow:
@@ -2059,40 +1295,9 @@ class BoundModel:
         return np.where(np.isfinite(self._sp_term), self._U0, -np.inf)
 
     # ---- shadow pricing --------------------------------------------------
-    def shadow_segments(self) -> np.ndarray:
-        """Shadow price segment label of every chooser ("*" when unsegmented)."""
-        sp = self.spec.shadow_pricing
-        if sp is None:
-            raise SpecError(f"{self.spec.name}: the spec has no shadow_pricing block")
-        if sp.segment is None:
-            return np.full(self.n, ALL, dtype=object)
-        return self._resolve(sp.segment, template=False).astype(str).astype(object)
-
-    def shadow_supply_rows(self, segments) -> np.ndarray:
-        """The spec's shadow_pricing.supply per segment and zone, shape (segments, zones),
-        unscaled. The supply is evaluated for one chooser of each segment, since it may
-        differ only by segment and zone; a segment with no chooser gets zeros."""
-        sp = self.spec.shadow_pricing
-        if sp is None:
-            raise SpecError(f"{self.spec.name}: the spec has no shadow_pricing block")
-        labels = self.shadow_segments().astype(str)
-        out = np.zeros((len(segments), len(self.every_alt_id)))
-        first: dict[str, int] = {}
-        for i, lab in enumerate(labels.tolist()):
-            first.setdefault(lab, i)
-        rows = [first[str(s)] for s in segments if str(s) in first]
-        if rows:
-            one = BoundModel(self.compiled, self.ctx, self.choosers[rows], build=False, unit=self.unit)
-            T = np.broadcast_to(np.asarray(one._eval(sp.supply.tree, True), float), (len(rows), one.J))
-            at = [i for i, s in enumerate(segments) if str(s) in first]
-            out[at] = T
-        if not np.isfinite(out).all() or (out < 0).any():
-            raise DataError(f"{self.spec.name}: shadow price supply {sp.supply.source!r} must be finite and >= 0")
-        return out
-
     def _shadow_term(self, prices: ShadowPrices) -> np.ndarray:
         """Each chooser's shadow price per alternative, by the chooser's segment."""
-        values, codes = prices.aligned(self.every_alt_id), prices.segment_codes(self.shadow_segments())
+        values, codes = prices.aligned(self.every_alt_id), self.price_rows(prices)
         return values[codes] if self.drawn is None else values[codes[:, None], self.drawn]
 
     def with_shadow(self, prices: ShadowPrices | None) -> "BoundModel":
@@ -2101,52 +1306,50 @@ class BoundModel:
         iteration is only a softmax and a sum."""
         if prices is not None and self.spec.shadow_pricing is None:
             raise SpecError(f"{self.spec.name}: shadow prices given but the spec has no shadow_pricing block")
-        if not hasattr(self, "avail"):
-            raise SpecError("with_shadow needs a fully bound model")
-        self.utilities()  # make sure the shared base is computed
-        out = copy.copy(self)
-        out.shadow = prices
         if prices is None:
-            out._sp_term = None
+            out = self.priced(None)
         else:
-            out._sp_term = self._shadow_term(prices)
+            term = self._shadow_term(prices)
+            out = self.priced(term)
             if self.stranded_error is None and np.isneginf(prices.values).any():  # a price can close every zone left
-                term = out._sp_term
                 out._stop_stranded(
                     out.utilities().max(axis=1, initial=-np.inf),
                     lambda stranded: closed_by_prices(out, stranded, term),
                 )
+        out.shadow = prices
         return out
 
-    def _tree(self):
+    def priced(self, term: np.ndarray | None) -> "BoundModel":
+        """The same bound model with this shadow price for each chooser and alternative, in place of any it has."""
+        out = copy.copy(self)
+        out._sp_term = term
+        return out
+
+    # ---- nests -----------------------------------------------------------
+    def _nests(self) -> list[tuple[str, tuple[str, ...], np.ndarray]]:
+        """(name, members, each chooser's scale) of the root, whose name is "" and scale 1, and of every nest,
+        each after the one it is a member of."""
         nests = {n.name: n for n in self.spec.nests}
         nested = {m for n in self.spec.nests for m in n.members}
-        roots = [m for m in list(self.alt_names) + list(nests) if m not in nested]
-        return nests, roots
+        out: list[tuple[str, tuple[str, ...], np.ndarray]] = []
+        todo = [("", tuple(m for m in (*self.alt_names, *nests) if m not in nested), np.ones(self.n))]
+        while todo:
+            out.append(todo.pop())
+            todo += [(m, nests[m].members, self.coef(nests[m].scale)) for m in out[-1][1] if m in nests]
+        return out
 
-    def _inclusive(self, U):
-        """Inclusive values for every node (alternatives and nests)."""
-        nests, roots = self._tree()
+    def inclusive_values(self, U: np.ndarray) -> dict[str, np.ndarray]:
+        """The inclusive value of each alternative (its utility in U) and nest, by name, and of the root (""):
+        the logsum."""
         iv = {a: U[:, j] for j, a in enumerate(self.alt_names)}
-        root = logsumexp(np.stack([self._visit(r, iv, nests) for r in roots], 1))
-        return iv, root, nests, roots
-
-    # Recursion goes through methods, not nested functions: a recursive closure
-    # refers to itself, so every array it captured (utilities, probabilities)
-    # stayed alive until Python's cycle collector happened to run. In a chunked
-    # destination run that held about 0.5 GB per chunk at 5,000 zones.
-    def _visit(self, name, iv, nests):
-        if name in iv:
-            return iv[name]
-        nest: Nest = nests[name]
-        mu = self._coef(nest.scale)
-        iv[name] = mu * logsumexp(np.stack([self._visit(m, iv, nests) for m in nest.members], 1) / mu[:, None])
-        return iv[name]
+        for name, members, mu in reversed(self._nests()):
+            iv[name] = mu * logsumexp(np.stack([iv[m] for m in members], 1) / mu[:, None])
+        return iv
 
     def logsums(self, shadow: bool = True) -> np.ndarray:
         """Logsum per chooser. shadow=False strips shadow prices from it (appraisal)."""
         U = self.utilities(shadow)
-        return self._inclusive(U)[1] if self.spec.nests else logsumexp(U)
+        return self.inclusive_values(U)[""] if self.spec.nests else logsumexp(U)
 
     def probabilities(self) -> np.ndarray:
         return self.probabilities_and_logsums()[0]
@@ -2159,43 +1362,30 @@ class BoundModel:
             lse = logsumexp(U)
             with np.errstate(invalid="ignore"):
                 return np.nan_to_num(np.exp(U - lse[:, None])), lse
-        iv, root, nests, roots = self._inclusive(U)
+        iv = self.inclusive_values(U)
         P = np.zeros((self.n, self.J))
         col = {a: j for j, a in enumerate(self.alt_names)}
-        for r in roots:
-            self._descend(r, np.ones(self.n), root, 1.0, iv, nests, col, P)
-        return P, root
-
-    def _descend(self, name, p, parent_iv, parent_mu, iv, nests, col, P):
-        with np.errstate(invalid="ignore"):
-            p_here = p * np.exp((iv[name] - parent_iv) / parent_mu)
-        p_here = np.nan_to_num(p_here)
-        if name in col:
-            P[:, col[name]] = p_here
-        else:
-            nest = nests[name]
-            for m in nest.members:
-                self._descend(m, p_here, iv[name], self._coef(nest.scale), iv, nests, col, P)
+        p = {"": np.ones(self.n)}  # the probability of the root and of each nest
+        for name, members, mu in self._nests():
+            for m in members:
+                with np.errstate(invalid="ignore"):
+                    p_m = np.nan_to_num(p[name] * np.exp((iv[m] - iv[name]) / mu))
+                if m in col:
+                    P[:, col[m]] = p_m
+                else:
+                    p[m] = p_m
+        return P, iv[""]
 
     def _nest_keys(self) -> NestKeys | None:
         """The nests as the error-term pick reads them: parents before their nests."""
         if not self.spec.nests:
             return None
-        nests, roots = self._tree()
-        order: list[str] = []
-        parent: dict[str, int] = {}
-        todo = [(r, -1) for r in roots if r in nests]
-        while todo:
-            name, up = todo.pop()
-            parent[name] = up
-            order.append(name)
-            todo += [(m, len(order) - 1) for m in nests[name].members if m in nests]
-        at = {name: k for k, name in enumerate(order)}
-        holds = {m: at[name] for name in order for m in nests[name].members}
+        nests = self._nests()[1:]  # all but the root
+        holds = {m: k for k, (_, members, _) in enumerate(nests) for m in members}
         return NestKeys(
-            [parent[name] for name in order],
-            np.stack([self._coef(nests[name].scale) for name in order], axis=1),
-            nest_keys(order),
+            [holds.get(name, -1) for name, _, _ in nests],
+            np.stack([mu for _, _, mu in nests], axis=1),
+            nest_keys([name for name, _, _ in nests]),
             [holds.get(a, -1) for a in self.alt_names],
         )
 
@@ -2241,86 +1431,43 @@ class BoundModel:
         errors: the stream a choice with explicit error terms drew from (pick_with_errors).
         Each available alternative then gets two more rows: its error term, and
         "= utility + error", which is highest for the alternative the chooser took."""
-        # a sample is keyed by chooser, so the chooser alone draws the sample they had
-        one = self.compiled.bind(
-            self.ctx,
-            self.choosers.filter(pl.col(self.id_col) == chooser_id),
-            apply_filter=False,
-            shadow=self.shadow,
-            draws=self._draws,
-            sample_method=self._sample_method,
-        )
-        rows = []
+        at = np.flatnonzero(self.ids == chooser_id)
+        sample = None if self._sample is None else self._sample.take(at)
+        one = BoundModel(self.compiled, self.ctx, self.choosers[at], self.unit, sample).with_shadow(self.shadow)
         template = bool(self.spec.alternatives_from)
         U, P = one.utilities()[0], one.probabilities()[0]
         E = None
         if errors is not None:
             keys = alt_keys(one.alt_ids if self.spec.alternatives_from else one.alt_names)
             E = error_terms(one.ids, keys, errors, one._nest_keys())[0]
-        names = one.alt_names if one.drawn is None else one.alt_ids[0].tolist()
-        for j, alt_name in enumerate(names):
+
+        def read(term: Term) -> tuple[Term, float, np.ndarray]:
+            """The term, its coefficient and its value for each alternative."""
+            beta = 1.0 if term.coef is None else float(one.coef(term.coef)[0])
+            x = np.asarray(one.eval(term.expr.tree, template), dtype=float)
+            return term, beta, np.broadcast_to(x, (1, one.J))[0]
+
+        terms = [[read(t) for t in alt.terms] for alt in self.spec.alternatives]  # the rows of a table share theirs
+        rows: list[dict] = []
+
+        def add(alt_name: Any, term: str, contribution: float, **more: Any) -> None:
+            rows.append({"alternative": str(alt_name), "term": term, "contribution": contribution, **more})
+
+        for j, name in enumerate(one.alt_names if one.drawn is None else one.alt_ids[0].tolist()):
             if one.drawn is not None and not one.picks[0, j]:  # type: ignore[index]  # a spare place in the sample
                 continue
-            alt = self.spec.alternatives[0 if template else j]
-            for term in alt.terms:
-                value = np.broadcast_to(
-                    np.asarray(one._eval(term.expr.tree, template), dtype=float), (1, one.J) if template else (1,)
-                )
-                x = float(value[0, j] if template else value[0])
-                b = 1.0 if term.coef is None else float(one._coef(term.coef)[0])
-                rows.append(
-                    {
-                        "alternative": str(alt_name),
-                        "term": term.source,
-                        "coefficient": term.coef,
-                        "beta": b,
-                        "x": x,
-                        "contribution": b * x,
-                        "available": None,
-                        "probability": None,
-                    }
-                )
+            for term, beta, values in terms[0 if template else j]:
+                x = float(values[j])
+                shown = term.source if template else f"{term.source}{AT}{name}"
+                add(name, shown, beta * x, coefficient=term.coef, beta=beta, x=x)
             if one._sp_term is not None:
-                sp = float(one._sp_term[0, j])
-                rows.append(
-                    {
-                        "alternative": str(alt_name),
-                        "term": "shadow_price",
-                        "coefficient": None,
-                        "beta": 1.0,
-                        "x": sp,
-                        "contribution": sp,
-                        "available": None,
-                        "probability": None,
-                    }
-                )
-            rows.append(
-                {
-                    "alternative": str(alt_name),
-                    "term": "= utility",
-                    "coefficient": None,
-                    "beta": None,
-                    "x": None,
-                    "contribution": float(U[j]),
-                    "available": bool(one.avail[0, j]),
-                    "probability": float(P[j]),
-                }
-            )
+                price = float(one._sp_term[0, j])
+                add(name, "shadow_price", price, beta=1.0, x=price)
+            add(name, "= utility", float(U[j]), available=bool(one.avail[0, j]), probability=float(P[j]))
             if E is not None and np.isfinite(U[j]):
-                for label, amount in (("error term", float(E[j])), ("= utility + error", float(U[j] + E[j]))):
-                    rows.append(
-                        {
-                            "alternative": str(alt_name),
-                            "term": label,
-                            "coefficient": None,
-                            "beta": None,
-                            "x": None,
-                            "contribution": amount,
-                            "available": None,
-                            "probability": None,
-                        }
-                    )
-        schema = {  # given: the first rows leave some columns empty
+                add(name, "error term", float(E[j]))
+                add(name, "= utility + error", float(U[j] + E[j]))
+        schema = {  # given: a row leaves out the columns it has no value for
             "alternative": pl.String,
             "term": pl.String,
             "coefficient": pl.String,
@@ -2338,3 +1485,18 @@ def logsumexp(a: np.ndarray) -> np.ndarray:
     safe = np.where(np.isfinite(m), m, 0.0)
     with np.errstate(divide="ignore"):
         return safe + np.log(np.sum(np.exp(a - safe[:, None]), axis=1))
+
+
+def probabilities_and_logsums(U: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Each row's logit probabilities and its logsum, from one pass; zeros and -inf in a row with nothing available."""
+    top = U.max(axis=1, keepdims=True, initial=-np.inf)  # initial: a table may have no alternatives
+    top = np.where(np.isfinite(top), top, 0.0)
+    e = np.exp(U - top)
+    total = e.sum(axis=1, keepdims=True)
+    with np.errstate(divide="ignore"):
+        return e / np.where(total > 0, total, 1.0), (top + np.log(total))[:, 0]
+
+
+def softmax(U: np.ndarray) -> np.ndarray:
+    """Each row's logit probabilities; a row with nothing available gets zeros."""
+    return probabilities_and_logsums(U)[0]

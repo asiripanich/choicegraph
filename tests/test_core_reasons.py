@@ -8,9 +8,9 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core import reasons as R
-from choicegraph.core.reasons import Reasons, parse_reasons
-from choicegraph.spec import SpecError
+from choicegraph.core.choices import reasons as R
+from choicegraph.core.choices.reasons import Reasons, parse_reasons
+from choicegraph.errors import SpecError
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
 SMALL = {"households": 200, "firms": 100}
@@ -76,7 +76,7 @@ def test_a_run_keeps_no_reasons_unless_it_asks(tmp_path):
     assert cg.log.frame.height > 0
     assert cg.log.reasons.height == 0
     why = cg.log.where(model="tour_mode", key=cg.log.frame.filter(model="tour_mode")["key"][0]).explain().text
-    assert "no reasons were kept" in why and "rerun with --option save.reasons=all" in why
+    assert "no reasons were kept" in why and "run with --option save.reasons=all" in why
     again = run(root, **{"save.reasons": "all"})
     assert again.log.reasons.height > 0
     assert again.log.frame.sort("model", "key").equals(cg.log.frame.sort("model", "key"))  # same choices
@@ -118,7 +118,7 @@ def test_sample_keeps_whole_households():
     assert households_of(cg, "persons", survivors) <= sampled
     q = cg.log.where(model="tour_mode")
     kept = cg.log.reasons.filter(pl.col("model") == "tour_mode")["key"].n_unique()
-    assert f"(from the {kept:,} of {q.frame.height:,} choices whose reasons were kept)" in q.explain().text
+    assert f"from the {kept:,} of {q.frame.height:,} choices whose reasons were kept" in q.explain().text
 
 
 def test_sample_does_not_follow_the_seed():

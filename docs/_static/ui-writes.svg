@@ -1,0 +1,39 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 292" role="img" aria-label="Where an edit goes in a project that extends a starter. A number goes to the project's own copy of the model's CSV. A term or a Match by source goes to its own copy of the model's YAML file. A setting, or a step moved or taken out, is a line in project.yaml. The starter's files are never changed.">
+  <defs><marker id="cg-uwhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+  <text class="cg-sub" x="10" y="16">What you change</text>
+  <text class="cg-sub" x="290" y="16">The file of your project that gets it</text>
+  <text class="cg-sub" x="640" y="16">The starter</text>
+
+  <rect class="cg-cmd" x="10" y="26" width="220" height="52" rx="10"/>
+  <text class="cg-name" x="24" y="57">A number</text>
+  <rect class="cg-cmd" x="10" y="94" width="220" height="52" rx="10"/>
+  <text class="cg-name" x="24" y="125">A term, or Match by</text>
+  <rect class="cg-cmd" x="10" y="162" width="220" height="52" rx="10"/>
+  <text class="cg-name" x="24" y="193">A setting</text>
+  <rect class="cg-cmd" x="10" y="230" width="220" height="52" rx="10"/>
+  <text class="cg-name" x="24" y="261">A move, or a take out</text>
+
+  <rect class="cg-on" x="290" y="26" width="290" height="52" rx="10"/>
+  <text class="cg-code cg-strong" x="304" y="48">models/auto_ownership.csv</text>
+  <text class="cg-sub" x="304" y="66">your own copy</text>
+  <rect class="cg-on" x="290" y="94" width="290" height="52" rx="10"/>
+  <text class="cg-code cg-strong" x="304" y="116">models/auto_ownership.yaml</text>
+  <text class="cg-sub" x="304" y="134">your own copy</text>
+  <rect class="cg-on" x="290" y="162" width="290" height="120" rx="10"/>
+  <text class="cg-code cg-strong" x="304" y="205">project.yaml</text>
+  <text class="cg-sub" x="304" y="229">a line under steps:, nothing is copied</text>
+
+  <rect class="cg-box" x="640" y="26" width="210" height="256" rx="10"/>
+  <text class="cg-name" x="745" y="140" text-anchor="middle">activitysim/mtc</text>
+  <text class="cg-sub" x="745" y="162" text-anchor="middle">never changed</text>
+
+  <path class="cg-arrow" d="M230,52 L288,52" marker-end="url(#cg-uwhead)"/>
+  <path class="cg-arrow" d="M230,120 L288,120" marker-end="url(#cg-uwhead)"/>
+  <path class="cg-arrow" d="M230,188 L288,188" marker-end="url(#cg-uwhead)"/>
+  <path class="cg-arrow" d="M230,256 L288,256" marker-end="url(#cg-uwhead)"/>
+  <path class="cg-arrow" stroke-dasharray="5 4" d="M640,52 L582,52" marker-end="url(#cg-uwhead)"/>
+  <path class="cg-arrow" stroke-dasharray="5 4" d="M640,120 L582,120" marker-end="url(#cg-uwhead)"/>
+  <text class="cg-sub" x="611" y="44" text-anchor="middle">copied</text>
+  <text class="cg-sub" x="611" y="112" text-anchor="middle">copied</text>
+</svg>

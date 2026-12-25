@@ -9,101 +9,11 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.graph import describe
+from choicegraph.core.choices.choice import ChoiceResult
+from choicegraph.core.lint.graph import describe
+from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.activitysim.location import merge_results
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
-
-ENTITIES = """
-entities:
-  zones: {key: zone_id, attrs: [jobs1, jobs2, pull]}
-  persons:
-    key: person_id
-    attrs: [seg]
-    links:
-      workplace_zone_id: {to: zones}
-"""
-
-DATA = """
-import polars as pl
-
-def build(world, **_):
-    world.add("zones", pl.DataFrame({"zone_id": [1, 2, 3, 4, 5],
-        "jobs1": [100.0, 150.0, 200.0, 50.0, 100.0], "jobs2": [40.0, 60.0, 100.0, 150.0, 50.0],
-        "pull": [0, 0, 0, 0, 1]}))
-    n = 1000
-    world.add("persons", pl.DataFrame({"person_id": list(range(1, n + 1)),
-        "seg": [1] * 600 + [2] * 400}))
-"""
-
-TARGET = "where(chooser.seg == 1, dest.jobs1, dest.jobs2)"
-
-SPEC = f"""
-model: workplace_location
-unit: persons
-alternatives_from: zones
-coefficients: workplace_location.csv
-sample: {{size: 4, spec: workplace_location_sample.yaml}}
-shadow_pricing:
-  segment: chooser.seg
-  supply: {TARGET}
-alternatives: [zone]
-utilities:
-  - log(1 + {TARGET})
-  - p.pull * dest.pull
-availability:
-  zone: {TARGET} > 0
-"""
-
-SAMPLE = f"""
-model: workplace_location_sample
-unit: persons
-alternatives_from: zones
-coefficients: workplace_location.csv
-alternatives: [zone]
-utilities:
-  - log(1 + {TARGET})
-  - p.pull * dest.pull
-availability:
-  zone: {TARGET} > 0
-"""
-
-
-def solved(spec, solve):
-    """The spec with how its shadow prices are found: "method: ctramp, max_iterations: 15" in its shadow_pricing: block."""
-    lines = "".join(f"  {line}\n" for line in solve.split(", ")) if solve else ""
-    return spec.replace("shadow_pricing:\n", "shadow_pricing:\n" + lines)
-
-
-def make(tmp_path, solve="", with_=None):
-    pkg = tmp_path / "packages" / "work"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("seed: 3\ndata: data.py:build\nrun: [work]\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "models" / "workplace_location.yaml").write_text(solved(SPEC, solve))
-    (pkg / "models" / "workplace_location_sample.yaml").write_text(SAMPLE)
-    (pkg / "models" / "workplace_location.csv").write_text("name,index,value\npull,,1.5\n")
-    step = "  - use: activitysim.workplace_location\n    spec: models/workplace_location.yaml\n"
-    if with_ is not None:
-        step += f"    with: {with_}\n"
-    (pkg / "package.yaml").write_text(f"package: work\nsteps:\n{step}")
-    return tmp_path
-
-
-def counts(proj):
-    cg = choicegraph.open(proj)
-    cg.simulate()
-    p = cg.view("persons")
-    got = p.group_by("seg", "workplace_zone_id").len().sort("seg", "workplace_zone_id")
-    out = np.zeros((2, 5))
-    for seg, z, n in got.iter_rows():
-        out[seg - 1, z - 1] = n
-    return out, cg
-
-
-TARGETS = np.array([[100, 150, 200, 50, 100], [40, 60, 100, 150, 50]], float)
+from shadow_project import SPEC, TARGET, TARGETS, counts, make, solved
 
 
 def test_without_shadow_pricing_zone_5_draws_too_many(tmp_path):
@@ -133,12 +43,16 @@ def test_simulation_moves_choosers_out_of_zones_over_their_share(tmp_path):
     assert got[:, 4].sum() < plain[:, 4].sum() / 2
 
 
-@pytest.mark.parametrize("method", ["ctramp", "daysim", "simulation"])
-def test_no_choosers_is_not_an_error(tmp_path, method):
+@pytest.mark.parametrize("segmented", [True, False])
+@pytest.mark.parametrize("method", ["ctramp", "daysim", "simulation", "expected"])
+def test_no_choosers_is_not_an_error(tmp_path, method, segmented):
     """A small sample can have no one to choose (no workers), so no segments either."""
     proj = make(tmp_path, f"method: {method}")
     spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
-    spec.write_text(spec.read_text().replace("unit: persons\n", "unit: persons\nfilter: chooser.seg > 2\n"))
+    text = spec.read_text().replace("unit: persons\n", "unit: persons\nfilter: chooser.seg > 2\n")
+    if not segmented:
+        text = text.replace("  segment: chooser.seg\n", "").replace(TARGET, "dest.jobs1")
+    spec.write_text(text)
     cg = choicegraph.open(proj)
     cg.simulate()
     assert cg.view("persons")["workplace_zone_id"].null_count() == 1000
@@ -146,12 +60,9 @@ def test_no_choosers_is_not_an_error(tmp_path, method):
 
 def test_ctramp_term_is_the_size_factor():
     """ctramp multiplies the size term: log(1 + f * T) - log(1 + T) added to the utility."""
-    from choicegraph.extensions.activitysim.location import _ShadowPricing
+    from choicegraph.extensions.activitysim.location import shadow_term
 
-    sp = _ShadowPricing.__new__(_ShadowPricing)
-    sp.method, sp.segments, sp.zone_ids = "ctramp", ("1",), np.array([1, 2])
-    sp.target, sp.values = np.array([[10.0, 0.0]]), np.array([[2.0, 3.0]])
-    term = sp._prices().values
+    term = shadow_term("ctramp", np.array([[2.0, 3.0]]), np.array([[10.0, 0.0]]))
     assert np.allclose(np.log1p(10.0) + term[0, 0], np.log1p(20.0))
     assert term[0, 1] == 0.0
 
@@ -166,16 +77,13 @@ def test_ctramp_term_is_the_size_factor():
         ("", "{keep: {reach: mode}}", "not one of the spec's logsums"),
         ("method: ctramp, damping: 2", None, "damping"),
         ("method: ctramp, scale_targets: 2", None, "scale_targets"),
-        (
-            "method: simulation, max_iterations: banana",
-            None,
-            "max_iterations is a whole number, 0 or more, not 'banana'",
-        ),
+        ("method: simulation, max_iterations: banana", None, "max_iterations: expected a number"),
         ("method: ctramp, max_iterations: 2.5", None, "max_iterations is a whole number"),
         ("method: ctramp, max_iterations_saved: -1", None, "max_iterations_saved is a whole number"),
-        ("method: simulation, fail_threshold: few", None, "fail_threshold is a number, 0 or more, not 'few'"),
-        ("method: expected, damping: some", None, "damping is a number above 0, not 'some'"),
-        ("method: expected, max_iterations: banana", None, "max_iterations must be a whole number"),
+        ("method: simulation, fail_threshold: few", None, "fail_threshold: expected a number"),
+        ("method: ctramp, fail_threshold: -1", None, "fail_threshold is a number, 0 or more, not -1"),
+        ("method: expected, damping: some", None, "damping: expected a number"),
+        ("method: expected, max_iterations: banana", None, "max_iterations: expected a number"),
         ("", "{keep: mode}", "keep: says which of the spec's logsums"),
     ],
 )

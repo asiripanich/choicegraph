@@ -1,15 +1,15 @@
-"""A problem lint reports says which step it is about and where to mend it, beside its text (core.problems)."""
+"""A problem lint reports says which step it is about and where to mend it, beside its text (core.lint.problems)."""
 
 import pickle
 
-from choicegraph.core.graph import describe
-from choicegraph.core.problems import Problem
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.lint.problems import Problem
 from choicegraph.yaml_lines import shown
 from citydata import copy_city
 
 
 def _step(graph, label):
-    return next(n.id for n in graph.nodes.values() if n.id.startswith("s:") and n.label == label)
+    return next(n.id for n in graph.nodes.values() if n.order and n.label == label)
 
 
 def test_a_problem_names_its_step_file_and_line(tmp_path):

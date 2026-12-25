@@ -4,6 +4,9 @@ Skims (level of service by origin, destination and period) are the largest input
 of a travel model. choicegraph keeps them in a **skim store**: a folder of matrices,
 float32 or exact integer codes, kept in one file that is memory-mapped and read on demand.
 
+**Coming from ActivitySim:** you keep your `skims.omx`. The first run converts it into the store once, and every
+later run, scenario and worker on the machine maps the same store instead of loading its own copy.
+
 ## How skims flow
 
 ```{raw} html
@@ -22,15 +25,17 @@ only the store.
 <store>/transposed/<NAME>__<PERIOD>.npy   a matrix transposed, made the first time a kernel needs it
 ```
 
-One data file, so a run holds one file handle for the store however many matrices it reads
-(Python's `mmap` keeps a handle for every map, and the loose files this replaces needed about
-1,500 for the MTC region, more than a Mac Terminal's 256 or most Linux shells' 1,024). Each
-manifest entry says where its matrix starts (`offset`) and its `dtype`; a coded one also says
-where its table of values is (`values_offset`) and how many (`distinct`). A matrix starts on a
-16 KB boundary, the page size of Apple Silicon and a multiple of the 4 KB pages elsewhere, so no
-page is shared by two matrices and every array is aligned for its type; the padding costs under
-0.5%. The reader views `skims.bin` through one read-only map, so Numba sees the same array types
-as before and no kernel is compiled again.
+One data file, so a run holds one file handle for the store however many matrices it reads. Python's `mmap`
+keeps a handle for every map, and the loose files this replaces needed about 1,500 for the MTC region, more
+than a Mac Terminal's 256 or most Linux shells' 1,024.
+
+- Each manifest entry says where its matrix starts (`offset`) and its `dtype`. A coded one also says where its
+  table of values is (`values_offset`) and how many (`distinct`).
+- A matrix starts on a 16 KB boundary, the page size of Apple Silicon and a multiple of the 4 KB pages
+  elsewhere. So no page is shared by two matrices, and every array is aligned for its type. The padding costs
+  under 0.5%.
+- The reader views `skims.bin` through one read-only map, so Numba sees the same array types as before and no
+  kernel is compiled again.
 
 A matrix without a period is stored under period `ALL` and serves every
 period. Period labels are plain strings that come from the assignment, such as
@@ -42,14 +47,15 @@ indexes like one), or `export_omx` to write the whole store back to OMX. A store
 older version (one `.npy` per matrix) is refused with a message that
 says to rebuild it with `convert_omx`.
 
-A kernel that reads a column of a matrix (every zone to one destination, as the distance
-from a drawn stop back to the tour's end) walks a cache line for each zone, so the
-first one to ask makes the matrix's transpose, `store.transposed(name, period)`, as a
-file in the store's `transposed` folder and every later read, in this process or any other on
-the store, maps it. It is made under a temporary name and renamed whole, so scenarios
-started together cannot see half of it; a store that cannot be written to gives the caller a
-copy held in memory instead. A data file newer than a transpose makes it again. The files
-are not in the manifest, so they are not copied by `local_copy` or counted in its digest.
+A kernel that reads a column of a matrix (every zone to one destination, as the distance from a drawn stop back
+to the tour's end) walks a cache line for each zone. So the first one to ask makes the matrix's transpose,
+`store.transposed(name, period)`, as a file in the store's `transposed` folder, and every later read, in this
+process or any other on the store, maps it.
+
+- It is made under a temporary name and renamed whole, so scenarios started together cannot see half of it.
+- A store that cannot be written to gives the caller a copy held in memory instead.
+- A data file newer than a transpose makes it again.
+- The files are not in the manifest, so they are not copied by `local_copy` or counted in its digest.
 
 ## Converting and opening
 
@@ -113,6 +119,7 @@ skims: skims.omx     # inputs/skims.omx, converted on first use to the store inp
 | `base` | a store that is there already; a missing one is an error |
 | `{store: base, omx: [am.omx, md.omx]}` | several OMX files made into one store |
 | `{store: large, small_zones: small}` | [two zone levels](two-zone.md) |
+| `{store: base, times: {"*_FAR": 1.2}}` | the store, with [some skims times a number](scenarios.md#scale-skims); mostly for a scenario |
 
 - OMX files and stores are in the project's `inputs/` folder. `inputs_dir:` in [local.yaml](cli.md#local-yaml),
   or `--inputs-dir FOLDER`, names another. `skims_dir:` there, or `--skims-dir FOLDER`, puts the stores alone in another folder, such

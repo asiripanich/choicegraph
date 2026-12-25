@@ -2,33 +2,20 @@
 
 import json
 import shutil
-from pathlib import Path
 
 import pytest
 import yaml
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import extends
-from choicegraph.core.graph import describe
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.core.reasons import NONE
-from choicegraph.spec import SpecError
-from citydata import copy_city
+from choicegraph.core.choices.reasons import NONE
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings import extends
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.errors import SpecError
+from citydata import child_of
 
 OPT = ["-q", "--no-compile"]
-
-
-def child_of(parent: Path, folder: Path, **top) -> Path:
-    """A project at `folder` that extends `parent` and sets only `top`."""
-    folder.mkdir(parents=True)
-    (folder / "project.yaml").write_text(yaml.safe_dump({"extends": str(parent), **top}, sort_keys=False))
-    return folder
-
-
-@pytest.fixture()
-def parent(tmp_path):
-    return copy_city(tmp_path / "parent")
 
 
 @pytest.fixture()
@@ -147,7 +134,13 @@ def test_a_run_keeps_the_resolved_config_and_opens_without_the_parent(child, par
     assert "extends" not in kept and kept["seed"] == 42 and kept["options"] == {"households": 20, "firms": 2000}
     assert (config / "data.py").exists() and (config / "packages" / "travel" / "models" / "tour_mode.csv").exists()
     kept_summaries = config / "packages" / "travel" / "models" / "summaries.yaml"
-    assert kept_summaries.read_text().endswith("\n\n")  # the child's own file
+    # the child's file and the parent's, merged by name into one (core.runs), so the run reads back without either
+    assert kept_summaries.read_text().startswith(
+        "# the summaries.yaml files of the project and the projects it extends"
+    )
+    assert set(yaml.safe_load(kept_summaries.read_text())["summaries"]) == set(
+        yaml.safe_load((parent / "packages" / "travel" / "models" / "summaries.yaml").read_text())["summaries"]
+    )
     assert json.loads((run / "run.json").read_text())["extends"] == [str(parent)]
     shutil.rmtree(parent)
     assert choicegraph.load(run).log.count() > 0

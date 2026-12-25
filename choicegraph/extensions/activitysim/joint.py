@@ -30,61 +30,20 @@ household of 3 choosing from M/N/H has 27 joint alternatives.
   choice among the valid joint alternatives with U = sum of member utilities,
   which is what this computes exactly.
 
-Spec (YAML), `type: activitysim.joint` (run by the `activitysim.cdap` kind):
-
-    model: cdap
-    type: activitysim.joint
-    group: household_id          # member column with the group key
-    member: person_id            # member id column
-    order: cdap_rank             # members sorted by this within a group
-    member_type: ptype           # member column used by interaction rules
-    member_alternatives: [M, N, H]
-    max_members: 5
-    max_cardinality: 3
-    member_model: cdap_indiv     # spec name (compiled model passed to compile_joint)
-    overflow_model: cdap_extra   # optional
-    coefficients: cdap.csv
-    interactions:
-      - {alt: H, types: [1, 1], coef: coef_H_11}
-      - {alt: M, all_members: 3, coef: coef_M_xxx}
-    interactions_min_group: 2    # groups smaller than this get member terms only
-    constraint: "n('participate') > 1"
-
-* `group_option` (optional) is a yes/no the group takes together with its combination
-  (ActivitySim's CDAP joint tour option): every combination also comes with the option,
-  labelled with `label` added (MMJ), where `requires` holds. Those alternatives add a
-  second member model's utility, member by member (`member_model`, same member
-  alternatives; a term on every alternative of one member is a group term), and each
-  `terms` coefficient (from the member model's coefficients file, if it has one) where
-  its count expression holds:
-
-    group_option:
-      label: J
-      requires: "n('M') + n('N') >= 2"
-      member_model: cdap_joint_tour.yaml
-      terms:
-        - {when: "n('M', member.adult) + n('N', member.adult) == 0", coef: coef_adults_home}
-      skip_all_members: true   # ActivitySim adds all_members interactions to MMM, not MMMJ
-
-Coefficients at or below -999 make the alternatives they touch unavailable
-(the importer's convention for ActivitySim's -999 terms).
+joint_spec.py describes the spec (YAML, `type: activitysim.joint`), which the `activitysim.cdap` kind runs.
 """
 
 from __future__ import annotations
 
-import ast
 import itertools
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 
 from choicegraph.extend import (
-    BOOL,
-    INT,
     METHOD,
-    STR,
     WORKING_COPIES,
     ChoiceModel,
     ChoiceResult,
@@ -96,202 +55,23 @@ from choicegraph.extend import (
     SpecError,
     StepStream,
     alt_keys,
-    apply_numpy,
     as_coef_table,
     check_bind,
+    combine,
     compile_model,
-    described,
+    key_texts,
     load_spec,
-    named_file,
     logsumexp,
-    obj,
+    named_file,
     pick,
     pick_with_errors,
-    read_spec_yaml,
     row_chunks,
 )
 
-TYPE = "activitysim.joint"
+from .joint_spec import SCHEMA, CountExpression, JointSpec, load_joint_spec
+
 UNAVAILABLE = -999.0
 MAX_JOINT_ALTERNATIVES = 1 << 16
-
-
-@dataclass(frozen=True)
-class Interaction:
-    alt: str
-    types: tuple[str, ...] | None  # sorted member types; None = all-members rule
-    size: int  # number of members in the interaction
-    coef: str
-
-    def __str__(self) -> str:
-        who = f"all {self.size} members" if self.types is None else "+".join(self.types)
-        return f"{self.alt}[{who}] * {self.coef}"
-
-
-@dataclass(frozen=True)
-class GroupOption:
-    label: str
-    requires: str | None = None
-    member_model: str | None = None
-    terms: tuple[tuple[str, str], ...] = ()  # (when, coef)
-    skip_all_members: bool = False  # all_members interactions leave the option's alternatives out
-
-
-@dataclass(frozen=True)
-class JointSpec:
-    name: str
-    group: str
-    member: str
-    member_alternatives: tuple[str, ...]
-    member_model: str
-    order: str | None = None
-    member_type: str | None = None
-    max_members: int | None = None
-    max_cardinality: int = 3
-    interactions: tuple[Interaction, ...] = ()
-    interactions_min_group: int = 1
-    overflow_model: str | None = None
-    constraint: str | None = None
-    coefficients: str | None = None
-    option: GroupOption | None = None
-
-    def parameter_names(self) -> set[str]:
-        return {r.coef for r in self.interactions} | {c for _, c in (self.option.terms if self.option else ())}
-
-
-# ---------------------------------------------------------------- spec
-def parse_joint_spec(raw: dict) -> JointSpec:
-    where = raw.get("model", "joint")
-    if raw.get("type") != TYPE:
-        raise SpecError(f"{where}: a joint spec needs type: {TYPE}")
-    for key in ("group", "member", "member_alternatives", "member_model"):
-        if not raw.get(key):
-            raise SpecError(f"{where}: {key} is required")
-    alts = tuple(str(a) for a in raw["member_alternatives"])
-    if len(set(alts)) != len(alts):
-        raise SpecError(f"{where}: member alternatives are listed more than once")
-    maxcard = int(raw.get("max_cardinality", 3))
-    rules = []
-    for i, r in enumerate(raw.get("interactions") or []):
-        w = f"{where}.interactions[{i}]"
-        alt, coef = str(r.get("alt")), r.get("coef")
-        if alt not in alts:
-            raise SpecError(f"{w}: unknown member alternative {alt!r}")
-        if not coef:
-            raise SpecError(f"{w}: coef is required")
-        coef = str(coef)[2:] if str(coef).startswith("p.") else str(coef)
-        if "all_members" in r:
-            if "types" in r:
-                raise SpecError(f"{w}: give types or all_members, not both")
-            rules.append(Interaction(alt, None, int(r["all_members"]), coef))
-            continue
-        types = tuple(sorted(str(t) for t in r["types"]))
-        if not 1 <= len(types) <= maxcard:
-            raise SpecError(f"{w}: an interaction has 1 to max_cardinality ({maxcard}) members, got {len(types)}")
-        rules.append(Interaction(alt, types, len(types), coef))
-    if rules and any(r.types is not None for r in rules) and not raw.get("member_type"):
-        raise SpecError(f"{where}: interactions by member type need member_type")
-    seen = set()
-    for r in rules:
-        ident = (r.alt, r.types, r.size)
-        if ident in seen:
-            raise SpecError(f"{where}: interaction {r} is given twice")
-        seen.add(ident)
-    constraint = raw.get("constraint")
-    if constraint:
-        _check_constraint(constraint, alts, where)
-    option = _parse_option(raw.get("group_option"), alts, where)
-    return JointSpec(
-        name=where,
-        group=raw["group"],
-        member=raw["member"],
-        member_alternatives=alts,
-        member_model=raw["member_model"],
-        order=raw.get("order"),
-        member_type=raw.get("member_type"),
-        max_members=raw.get("max_members"),
-        max_cardinality=maxcard,
-        interactions=tuple(rules),
-        interactions_min_group=int(raw.get("interactions_min_group", 1)),
-        overflow_model=raw.get("overflow_model"),
-        constraint=constraint,
-        coefficients=raw.get("coefficients"),
-        option=option,
-    )
-
-
-def _parse_option(raw, alts, where: str) -> GroupOption | None:
-    if raw is None:
-        return None
-    w = f"{where}.group_option"
-    if (
-        not isinstance(raw, dict)
-        or not raw.get("label")
-        or set(raw) - {"label", "requires", "member_model", "terms", "skip_all_members"}
-    ):
-        raise SpecError(f"{w}: takes label (required), requires, member_model, terms and skip_all_members")
-    if raw.get("requires"):
-        _check_constraint(str(raw["requires"]), alts, f"{w}.requires")
-    terms = []
-    for i, t in enumerate(raw.get("terms") or []):
-        if not isinstance(t, dict) or set(t) != {"when", "coef"}:
-            raise SpecError(f"{w}.terms[{i}]: each term is {{when: <count expression>, coef: <name>}}")
-        _check_constraint(str(t["when"]), alts, f"{w}.terms[{i}]")
-        coef = str(t["coef"])
-        terms.append((str(t["when"]), coef[2:] if coef.startswith("p.") else coef))
-    if not raw.get("member_model") and not terms:
-        raise SpecError(f"{w}: needs member_model or terms, or the option adds nothing")
-    skip = raw.get("skip_all_members", False)
-    if not isinstance(skip, bool):
-        raise SpecError(f"{w}.skip_all_members: true or false")
-    return GroupOption(str(raw["label"]), raw.get("requires"), raw.get("member_model"), tuple(terms), skip)
-
-
-def load_joint_spec(path: str | Path, folders: tuple[Path, ...] = ()) -> JointSpec:
-    path = Path(path)
-    spec = parse_joint_spec(read_spec_yaml(path))
-    if spec.coefficients:
-        object.__setattr__(spec, "coefficients", str(named_file(path, spec.coefficients, folders)))
-    return spec
-
-
-# ---------------------------------------------------------------- the model on the core
-SCHEMA = obj(
-    {
-        "model": STR,
-        "type": {"enum": [TYPE]},
-        "group": STR,
-        "member": STR,
-        "member_alternatives": {"type": "array", "items": {"type": ["string", "integer"]}},
-        "member_model": described(STR, "the spec file beside this one"),
-        "order": {},
-        "member_type": STR,
-        "max_members": INT,
-        "max_cardinality": INT,
-        "interactions": {
-            "type": "array",
-            "items": obj(
-                {"alt": {"type": ["string", "integer"]}, "coef": STR, "types": {"type": "array"}, "all_members": INT}
-            ),
-        },
-        "interactions_min_group": INT,
-        "overflow_model": STR,
-        "constraint": STR,
-        "group_option": obj(
-            {
-                "label": STR,
-                "requires": STR,
-                "member_model": STR,
-                "terms": {"type": "array", "items": obj({"when": STR, "coef": STR}, ("when", "coef"))},
-                "skip_all_members": BOOL,
-            },
-            ("label",),
-        ),
-        "coefficients": STR,
-    },
-    ("model", "type", "group", "member", "member_alternatives", "member_model"),
-    "one alternative for every member of a group at once (type: activitysim.joint)",
-)
 
 
 class JointModel(ExtensionModel):
@@ -370,23 +150,10 @@ class JointModel(ExtensionModel):
             for col in (sp.order, sp.member_type):
                 if col and col not in known | self.filled_by_kind():
                     problems.append(f"reads {self.choosers}.{col}, which {self.choosers} does not declare")
-            for col in sorted(self.expression_reads() - self.filled_by_kind()):
+            for col in sorted(sp.expression_reads() - self.filled_by_kind()):
                 if col not in known:
                     problems.append(f"reads {self.choosers}.{col}, which {self.choosers} does not declare")
-        return detail, problems, {c for c in (sp.group, sp.member_type, sp.order) if c} | self.expression_reads()
-
-    def expression_reads(self) -> set[str]:
-        """The member columns the count expressions read: member.<col> and group.<col> in
-        the constraint and in the group option's requires and terms."""
-        sp, op = self.spec, self.spec.option
-        sources = [sp.constraint, *((op.requires, *(w for w, _ in op.terms)) if op else ())]
-        return {
-            node.attr
-            for src in sources
-            if src
-            for node in ast.walk(ast.parse(src, mode="eval"))
-            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
-        }
+        return detail, problems, {c for c in (sp.group, sp.member_type, sp.order) if c} | sp.expression_reads()
 
 
 def run_joint(
@@ -403,39 +170,10 @@ def run_joint(
         if col not in members.columns:
             raise SpecError(f"{sp.name}: joint choice reads {model.choosers}.{col}, which is missing")
     members = members.filter(pl.col(sp.group).is_not_null())
-    labels = list(sp.member_alternatives)
-    if not members.height:
-        none = np.array([], dtype=np.int64)
-        return ChoiceResult(
-            sp.name,
-            model.choosers,
-            none,
-            none,
-            none.astype(float),
-            none.astype(float),
-            none.astype(float),
-            kind,
-            labels=labels,
-        )
-    eet = METHOD.get() == "eet"
     stream = streams.step(sp.name)
-    parts = [
-        _joint_part(sp, compiled.bind(ctx, part), part, stream, eet)
-        for part in row_chunks(members.sort(sp.group), _member_bytes(compiled), together=sp.group)
-    ]
-    return ChoiceResult(
-        sp.name,
-        model.choosers,
-        np.concatenate([p[0] for p in parts]),
-        np.concatenate([p[1] for p in parts]),
-        np.concatenate([p[2] for p in parts]),
-        np.concatenate([p[3] for p in parts]),
-        np.concatenate([p[4] for p in parts]),
-        kind,
-        labels=labels,
-        groups=pl.concat([p[5] for p in parts]),
-        margin=np.concatenate([p[6] for p in parts]) if eet else None,
-    )
+    chunks = row_chunks(members.sort(sp.group), _member_bytes(compiled), together=sp.group) if members.height else []
+    parts = [_joint_part(model, compiled.bind(ctx, part), part, stream) for part in chunks]
+    return combine(parts, model, labels=list(sp.member_alternatives))
 
 
 def _member_bytes(compiled: CompiledJoint) -> int:
@@ -447,8 +185,9 @@ def _member_bytes(compiled: CompiledJoint) -> int:
     return 8 * (WORKING_COPIES * max(A, A**m // m) + 64)
 
 
-def _joint_part(sp, bound, members: pl.DataFrame, stream, eet: bool) -> tuple:
-    """One chunk of whole groups chosen: the member arrays of the result and the groups' frame."""
+def _joint_part(model: JointModel, bound, members: pl.DataFrame, stream) -> ChoiceResult:
+    """One chunk of whole groups chosen."""
+    sp, eet = model.spec, METHOD.get() == "eet"
     chosen, groups = bound.choose(stream, METHOD.get())
     P = bound.member_probabilities()
     t = (
@@ -461,66 +200,19 @@ def _joint_part(sp, bound, members: pl.DataFrame, stream, eet: bool) -> tuple:
     option = t["_member_alt"].replace_strict({a: i for i, a in enumerate(labels)}, return_dtype=pl.Int64).to_numpy()
     prob = t.select(pl.coalesce([pl.when(pl.col("_member_alt") == a).then(pl.col(a)) for a in labels]))
     w = t["weight"].to_numpy().astype(float) if "weight" in t.columns else np.ones(t.height)
-    return (
+    return ChoiceResult(
+        sp.name,
+        model.choosers,
         t[sp.member].to_numpy().astype(np.int64),
         option,
         prob.to_series().to_numpy().astype(float),
         t["logsum"].fill_null(0.0).to_numpy(),
         w,
-        groups,
-        t["margin"].to_numpy() if eet else None,
+        "micro",
+        labels=labels,
+        groups=groups,
+        margin=t["margin"].to_numpy() if eet else None,
     )
-
-
-# ---------------------------------------------------------------- constraint expressions
-_C_NODES = (
-    ast.Expression,
-    ast.BoolOp,
-    ast.And,
-    ast.Or,
-    ast.UnaryOp,
-    ast.Not,
-    ast.USub,
-    ast.Compare,
-    ast.Eq,
-    ast.NotEq,
-    ast.Lt,
-    ast.LtE,
-    ast.Gt,
-    ast.GtE,
-    ast.Call,
-    ast.Name,
-    ast.Attribute,
-    ast.Constant,
-    ast.Load,
-    ast.BinOp,
-    ast.Add,
-    ast.Sub,
-    ast.Mult,
-)
-
-
-def _check_constraint(src: str, alts, where: str) -> None:
-    try:
-        tree = ast.parse(src, mode="eval")
-    except SyntaxError as exc:
-        raise SpecError(f"{where}.constraint: {exc}") from None
-    for node in ast.walk(tree):
-        if not isinstance(node, _C_NODES):
-            raise SpecError(f"{where}.constraint: {type(node).__name__} is not allowed")
-        if isinstance(node, ast.Call):
-            if not (isinstance(node.func, ast.Name) and node.func.id in ("n", "where")):
-                raise SpecError(f"{where}.constraint: only n(alt[, member.col]) and where() can be called")
-            if node.func.id == "n":
-                a = node.args[0] if node.args else None
-                if not (isinstance(a, ast.Constant) and str(a.value) in alts) or len(node.args) > 2:
-                    raise SpecError(f"{where}.constraint: n() takes a member alternative and an optional member.<col>")
-        if isinstance(node, ast.Attribute) and not (
-            isinstance(node.value, ast.Name) and node.value.id in ("member", "group")
-        ):
-            raise SpecError(f"{where}.constraint: data must be member.<col> or group.<col>")
-        if isinstance(node, ast.Name) and node.id not in ("n", "where", "member", "group"):
-            raise SpecError(f"{where}.constraint: unknown name {node.id!r}")
 
 
 # ---------------------------------------------------------------- compile / bind
@@ -535,6 +227,37 @@ class CompiledJoint:
     def bind(self, ctx: DataContext, members: pl.DataFrame) -> "BoundJoint":
         check_bind(self.spec.name)
         return BoundJoint(self, ctx, members)
+
+    # what a calibration reads and changes (core.calibration.calibrate, core.project.with_rows)
+    @property
+    def coefficient_table(self) -> pl.DataFrame:
+        """The cells a calibration may move: the member model's coefficients (its file holds the interactions too)."""
+        return self.member.coefficients
+
+    @property
+    def coefficients_path(self) -> str | None:
+        return self.member.spec.coefficients
+
+    def models(self) -> list[CompiledModel]:
+        """The member, overflow and group option models."""
+        return [m for m in (self.member, self.overflow, self.option) if m is not None]
+
+    def with_rows(self, model_rows, file_rows) -> "CompiledJoint":
+        """This model with coefficient rows changed: model_rows(model) is each part model with its file's rows
+        changed, file_rows(path) the changed rows of a file (name, index, value) or None; an interaction's
+        or the group option's coefficient takes its plain row."""
+        member = model_rows(self.member)
+        overflow = model_rows(self.overflow) if self.overflow is not None else None
+        option = model_rows(self.option) if self.option is not None else None
+        values = dict(self.coefficients)
+        for path in {p for p in (self.spec.coefficients, *(m.spec.coefficients for m in self.models())) if p}:
+            hit = file_rows(path)
+            if hit is None:
+                continue
+            for name, index, value in hit.select("name", "index", "value").iter_rows():
+                if name in values and (index or "") in ("", "*"):  # a plain row: no keys, no alternative
+                    values[name] = float(value)
+        return replace(self, coefficients=values, member=member, overflow=overflow, option=option)
 
 
 def compile_joint(
@@ -574,7 +297,7 @@ def compile_joint(
         src = coefficients if coefficients is not None else spec.coefficients
         if src is None:
             raise SpecError(f"{spec.name}: interactions and group_option terms need a coefficients file")
-        table = as_coef_table(src)
+        table = as_coef_table(src, spec.name)
         have = _plain_values(table)
         missing = sorted(needed - set(have))
         if missing:
@@ -656,35 +379,44 @@ class BoundJoint:
         return U
 
     def _interaction_terms(self, s: int):
-        """Yield (rule, group mask, alternative mask) for every interaction that applies in class s."""
+        """For each set of members of class s that has interactions, yield (the members' positions; the number of
+        the rule that applies when they all take an alternative, -1 for none: (groups, alternatives); the joint
+        alternatives where they all take it: (alternatives, joint alternatives))."""
         sp, c = self.spec, self.classes[s]
         if s < sp.interactions_min_group or not sp.interactions:
             return
-        alt_ix = {a: i for i, a in enumerate(sp.member_alternatives)}
-        by_key: dict[tuple, list[Interaction]] = {}
-        for r in sp.interactions:
-            if r.types is not None:
-                by_key.setdefault(r.types, []).append(r)
-        if sp.member_type:
-            T = self.modelled[sp.member_type].cast(pl.String).to_numpy()[c["rows"]]  # (G, s)
-        for k in range(1, min(s, sp.max_cardinality) + 1):
-            for S in itertools.combinations(range(s), k):
-                keys = np.sort(T[:, list(S)], axis=1)
-                joined = np.array(["\x1f".join(row) for row in keys]) if len(keys) else np.array([], dtype=str)
-                for key in set(joined.tolist()):
-                    rules = by_key.get(tuple(key.split("\x1f")))
-                    if not rules:
-                        continue
-                    gmask = joined == key
-                    for r in rules:
-                        amask = (c["alts"][:, list(S)] == alt_ix[r.alt]).all(axis=1)
-                        yield r, S, gmask, amask
-        for r in sp.interactions:
-            if r.types is None and r.size == s:
-                amask = (c["alts"] == alt_ix[r.alt]).all(axis=1)
-                if sp.option is not None and sp.option.skip_all_members:
-                    amask &= ~c["option"]
-                yield r, tuple(range(s)), np.ones(len(c["groups"]), bool), amask
+        alt = [sp.member_alternatives.index(r.alt) for r in sp.interactions]
+        typed = {i: r.types for i, r in enumerate(sp.interactions) if r.types is not None}
+        whole = {alt[i]: i for i, r in enumerate(sp.interactions) if r.types is None and r.size == s}
+
+        def all_take(S) -> np.ndarray:
+            return np.array([(c["alts"][:, list(S)] == a).all(axis=1) for a in range(self.A)])
+
+        if typed:
+            assert sp.member_type is not None  # parse_joint_spec checked it
+            types = key_texts(self.modelled[sp.member_type].gather(c["rows"].ravel()))
+            if types.null_count():
+                raise DataError(f"{sp.name}: {types.null_count()} members have no {sp.member_type}")
+            # a type is its place among those the rules name, or after them; a set of types, in order, is one number
+            place = {t: i for i, t in enumerate(sorted({t for names in typed.values() for t in names}))}
+            T = types.replace_strict(place, default=len(place), return_dtype=pl.Int64).to_numpy().reshape(-1, s)
+            for k in sorted({len(names) for names in typed.values() if len(names) <= s}):
+                base = (len(place) + 1,) * k
+                rules = {
+                    (int(np.ravel_multi_index([place[t] for t in names], base)), alt[i]): i
+                    for i, names in typed.items()
+                    if len(names) == k
+                }
+                for S in itertools.combinations(range(s), k):
+                    sets = np.ravel_multi_index(np.sort(T[:, list(S)], axis=1).T, base)
+                    found, at = np.unique(sets, return_inverse=True)
+                    rule = np.array([[rules.get((n, a), -1) for a in range(self.A)] for n in found.tolist()])
+                    yield S, rule[at], all_take(S)
+        if whole:
+            takes = all_take(range(s))
+            if sp.option is not None and sp.option.skip_all_members:
+                takes &= ~c["option"]
+            yield tuple(range(s)), np.tile([whole.get(a, -1) for a in range(self.A)], (len(c["groups"]), 1)), takes
 
     def utilities(self, s: int) -> np.ndarray:
         """Joint utilities for size class s, shape (groups, A^s); -inf = unavailable."""
@@ -692,14 +424,16 @@ class BoundJoint:
             return self._U[s]
         U = self._member_part(s)
         avail = np.ones_like(U, dtype=bool)
-        for r, _S, gmask, amask in self._interaction_terms(s):
-            beta = self.compiled.coefficients[r.coef]
-            if beta <= UNAVAILABLE:
-                avail[np.ix_(gmask, amask)] = False
-            else:
-                U[np.ix_(gmask, amask)] += beta
+        betas = np.array([*(self.compiled.coefficients[r.coef] for r in self.spec.interactions), 0.0])  # last: no rule
+        for _S, rule, takes in self._interaction_terms(s):
+            for a in range(self.A):
+                beta = betas[rule[:, a], None]
+                closed = beta <= UNAVAILABLE
+                U[:, takes[a]] += np.where(closed, 0.0, beta)
+                if closed.any():
+                    avail[:, takes[a]] &= ~closed
         if self.spec.constraint:
-            avail &= self._constraint(s)
+            avail &= self._holds(s, self.spec.constraint)
         op = self.spec.option
         if op is not None:
             opt = self.classes[s]["option"]
@@ -707,13 +441,13 @@ class BoundJoint:
                 U[:, opt] += self._member_part(s, self.option_utilities)[:, opt]
             for when, coef in op.terms:
                 beta = self.compiled.coefficients[coef]
-                hit = self._constraint(s, when) & opt[None, :]
+                hit = self._holds(s, when) & opt[None, :]
                 if beta <= UNAVAILABLE:
                     avail &= ~hit
                 else:
                     U += np.where(hit, beta, 0.0)
             if op.requires:
-                avail &= ~opt[None, :] | self._constraint(s, op.requires)
+                avail &= ~opt[None, :] | self._holds(s, op.requires)
         if np.isnan(U.sum()) and (blank := avail & np.isnan(U)).any():  # (-inf and +inf also sum to NaN)
             raise DataError(
                 f"{self.spec.name}: {int(blank.any(axis=1).sum())} groups have blank utilities (NaN), "
@@ -729,36 +463,10 @@ class BoundJoint:
         self._U[s] = U
         return U
 
-    def _constraint(self, s: int, src: str | None = None) -> np.ndarray:
-        """Where a count expression (the spec's constraint, or src) holds: (groups, alternatives)."""
-        c, sp = self.classes[s], self.spec
-        alt_ix = {a: i for i, a in enumerate(sp.member_alternatives)}
-        first = self.modelled[c["rows"][:, 0]] if len(c["groups"]) else self.modelled.head(0)
-
-        def ev(node):
-            if isinstance(node, ast.Expression):
-                return ev(node.body)
-            if isinstance(node, ast.Constant):
-                return node.value
-            if isinstance(node, ast.Attribute):
-                if node.value.id == "group":
-                    return first[node.attr].to_numpy()[:, None]
-                raise SpecError(f"{sp.name}.constraint: member.<col> only inside n()")
-            if isinstance(node, ast.Call) and node.func.id == "n":  # the count of members who chose an alternative
-                chosen = c["alts"] == alt_ix[str(node.args[0].value)]  # (J, s)
-                if len(node.args) == 1:
-                    return np.broadcast_to(chosen.sum(axis=1)[None, :], (len(c["groups"]), len(c["alts"])))
-                col = node.args[1].attr
-                flag = self.modelled[col].to_numpy()[c["rows"]].astype(float)  # (G, s)
-                return flag @ chosen.T.astype(float)
-            if isinstance(node, ast.Call | ast.BoolOp | ast.UnaryOp | ast.BinOp | ast.Compare):
-                return apply_numpy(node, ev)  # the operators every evaluator shares: expressions.py
-            raise SpecError(f"{sp.name}.constraint: unsupported {type(node).__name__}")
-
-        src = src or sp.constraint
-        assert src is not None
-        res = ev(ast.parse(src, mode="eval"))
-        return np.broadcast_to(np.asarray(res, dtype=bool), (len(c["groups"]), len(c["alts"])))
+    def _holds(self, s: int, rule: CountExpression) -> np.ndarray:
+        """Where a count expression of the spec holds: (groups, alternatives)."""
+        c = self.classes[s]
+        return rule.holds(c["alts"], self.modelled, c["rows"])
 
     # ---- outputs ------------------------------------------------------------
     def probabilities(self, s: int) -> np.ndarray:
@@ -799,6 +507,7 @@ class BoundJoint:
 
     def _overflow_bound(self):
         ov = self.compiled.overflow
+        assert ov is not None  # __init__ refuses overflow members without a model for them
         octx = self.ctx.with_table(
             ov.spec.choosers, self.overflow_members, self.ctx.ids.get(ov.spec.choosers, self.spec.member)
         )
@@ -893,12 +602,12 @@ class BoundJoint:
                         float(Um[i, c["alts"][j, i]]),
                     )
                 )
-        for r, S, gmask, amask in self._interaction_terms(s):
-            if gmask[g]:
-                beta = self.compiled.coefficients[r.coef]
-                who = ",".join(str(mids[i]) for i in S)
-                for jj in np.flatnonzero(amask):
-                    rows.append((labels[jj], f"{r} on members {who}", beta))
+        for S, rule, takes in self._interaction_terms(s):
+            who = ",".join(str(mids[i]) for i in S)
+            for n, a in sorted((n, a) for a, n in enumerate(rule[g].tolist()) if n >= 0):  # in the spec's order
+                r = sp.interactions[n]
+                for jj in np.flatnonzero(takes[a]):
+                    rows.append((labels[jj], f"{r} on members {who}", self.compiled.coefficients[r.coef]))
         op = self.spec.option
         if op is not None:
             opt = np.flatnonzero(c["option"])
@@ -909,7 +618,7 @@ class BoundJoint:
                         a = sp.member_alternatives[c["alts"][k, i]]
                         rows.append((labels[k], f"{op.label}: member {mids[i]} ({a})", float(Uo[i, c["alts"][k, i]])))
             for when, coef in op.terms:
-                hit = self._constraint(s, when)[g]
+                hit = self._holds(s, when)[g]
                 for k in opt[hit[opt]]:
                     rows.append((labels[k], f"{op.label}: {when} * {coef}", self.compiled.coefficients[coef]))
         U, P = self.utilities(s)[g], self.probabilities(s)[g]

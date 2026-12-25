@@ -1,7 +1,10 @@
 """Compare stmchoice and ActivitySim probabilities. usage: compare_probs.py ASIM.parquet STM.parquet"""
 
-import json, sys
-import numpy as np, polars as pl
+import json
+import sys
+
+import numpy as np
+import polars as pl
 
 a, s = pl.read_parquet(sys.argv[1]), pl.read_parquet(sys.argv[2])
 alts = [c for c in a.columns if c != "tour_id"]

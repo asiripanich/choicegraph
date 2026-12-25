@@ -5,17 +5,21 @@ import mmap
 import re
 import sys
 import time
+from datetime import datetime
 
 import numpy as np
 import polars as pl
 import pytest
+from polars.testing import assert_frame_equal
 
 import choicegraph
+from choicegraph.core.packages.decl import PackageDecl
+from choicegraph.core.parallel.merge import read_steps
+from choicegraph.core.reporting import progress
+from choicegraph.core.reporting.progress import Progress, logger, rows_to
+from choicegraph.core.steps.steps import PythonStep
+from choicegraph.machine.memory import memory
 from citydata import copy_loop
-from choicegraph.core import progress
-from choicegraph.core.decl import PackageDecl
-from choicegraph.core.steps import PythonStep
-from choicegraph.core.progress import Progress, logger, memory, rows_to
 
 
 def project(tmp_path):
@@ -59,6 +63,17 @@ def test_a_run_logs_each_step_and_pass(tmp_path, caplog):
     out = cg.save(tmp_path / "out")
     assert pl.read_csv(out / "steps.csv").height == runs
     assert cg.progress.slowest(1).split()[0] in steps["name"].to_list()
+
+
+def test_the_steps_of_blocks_are_put_together_as_a_run_in_one_piece_has_them(tmp_path):
+    """The columns' types and the milliseconds too, also of a column that is blank in a block or in all of them."""
+    row = {"name": "slow", "ended": datetime(2026, 1, 2, 3, 4, 5, 6000), "seconds": 2.5, "rows": 7}
+    one, two, no_steps = (tmp_path / name for name in ("one", "two", "no_steps"))
+    for save, block in ((one, row), (two, {**row, "seconds": 1.5, "rows": None})):
+        save.mkdir()
+        pl.DataFrame([block], schema=progress.SCHEMA).write_csv(save / "steps.csv")
+    assert_frame_equal(read_steps([one, two, no_steps]), pl.DataFrame([row], schema=progress.SCHEMA))
+    assert_frame_equal(read_steps([no_steps]), pl.DataFrame(schema=progress.SCHEMA))
 
 
 def test_a_step_that_fails_says_so(caplog):
@@ -111,7 +126,7 @@ def test_mapped_files_are_not_own_memory(tmp_path):
 
 
 def test_the_heartbeat_is_seconds_from_zero():
-    from choicegraph.spec import SpecError
+    from choicegraph.errors import SpecError
 
     assert progress.parse_heartbeat(None, "x") is None
     assert progress.parse_heartbeat("30", "--heartbeat") == 30.0 and progress.parse_heartbeat(0, "x") == 0.0

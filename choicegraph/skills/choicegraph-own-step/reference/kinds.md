@@ -3,28 +3,37 @@
 # Developer guide
 
 choicegraph is one Python package. Specs become plans, plans become generated Numba
-kernels, and a project runs them as steps over a world store with one state of every table. Most changes touch
-one box of the map below.
-
+kernels, and a project runs them as steps over a world store with one state of every table.
 
 ## How one model step runs
 
+
+A spec is turned into a compiled kernel once. After that, every step reads its tables, computes utilities,
+draws a choice for each row and records it, and the next step reads the result.
+
+<details>
+<summary>The same flow, file by file</summary>
+
 1. `core/launch.py` starts the run, whoever asked for it (`choicegraph run` or `choicegraph.run`): the run's folder, the
-   kernels, and whether it runs in one piece or in blocks. `core/runplan.py` turns `run:` into one list of steps and loops.
-2. `core/project.py` takes the next step from that list. Each type of step is a class in `core/steps.py`, and
-   `core/step_context.py` is what a step sees. The class also draws the step for `choicegraph graph` and checks it for
-   `choicegraph lint`, with what the types share in `core/step_checks.py`, and says which phase
-   of a run in blocks it belongs to (`core/phases.py`).
-3. It builds a snapshot of the tables the step reads from `core/store.py`: the stored
-   frames, plus the derived columns the step needs.
-4. A plain model goes to `core/choice.py`; a step that names a kind goes to that kind's
+   kernels, and whether it runs in one piece or in blocks. `core/packages/runplan.py` turns `run:` into one list of steps and loops.
+2. `core/project.py` takes the next step from that list. Each type of step is a class in `core/steps/steps.py`, and
+   `core/steps/step_context.py` is what a step sees. The class also draws the step for `choicegraph graph` and checks it for
+   `choicegraph lint`, with what the types share in `core/steps/step_checks.py`, and says which phase
+   of a run in blocks it belongs to (`core/packages/phases.py`).
+3. It builds a snapshot of the tables the step reads (`core/world/snapshot.py`): the stored
+   frames, plus the derived columns the step needs (`core/packages/depends.py` knows which) and the columns made for this run
+   alone (`core/saved/state.py`).
+4. A plain model goes to `core/choices/choice.py`; a step that names a kind goes to that kind's
    code in an extension, which calls the same machinery.
 5. `engine.py` binds the compiled model to the rows in chunks. A Numba kernel computes their
-   utilities when one fits (see [Kernels](https://cg.amarin.dev/stable/develop/kernels.html)); NumPy computes the rest.
+   utilities when one fits (see [Kernels](https://cg.amarin.dev/stable/develop/kernels.html)); NumPy computes the rest, from the values
+   `evaluator.py` reads. `zonesample.py` first draws the zones of a model with `sample:`.
 6. Draws come from `rng.py`: each is a function of the seed, the step, the chooser and
    the draw number, so a run repeats exactly.
-7. Choices go to the log (`core/log.py`) and the chosen values back to the store. The
-   step's time, memory and engine go to the run table (`core/progress.py`).
+7. Choices go to the log (`core/world/log.py`) and the chosen values back to the store. The
+   step's time, memory and engine go to the run table (`core/reporting/progress.py`).
+
+</details>
 
 ## Rules that shape the code
 
@@ -40,6 +49,10 @@ one box of the map below.
 <details>
 <summary>Where every file lives</summary>
 
+The folders of `core/` are layers: each uses only the ones below it, and `tests/test_layout.py` checks that. So most changes
+touch one folder, and a folder can be read without those above it.
+
+
 `AGENTS.md` in the repository keeps a generated map of every folder and the commands
 that go with it. `python scripts/update_agents_md.py` rewrites it, and a test fails while
 it is stale.
@@ -53,40 +66,42 @@ A kind is library code in an extension, declared as a `Kind` object and named by
 (`kind: activitysim.location`). The project still owns the spec, coefficients and run order. The
 ActivitySim extension's kinds are listed in
 [ActivitySim kinds](https://cg.amarin.dev/stable/extensions/activitysim/kinds.html). A new kind should reuse
-`core/choice.py` for utilities and draws, so kernels, reasons and `explain` work for it.
+`core/choices/choice.py` for utilities and draws, so kernels, reasons and `explain` work for it.
 
-A kind computes utilities within the step's memory budget (`chunk_mb`). A kind that
-chooses with the step's model calls `step.run(model, compiled, rows=None, keep=...)`: core slices the
-rows (default: the step's table of the choosers) a chunk at a time, gives each chunk its `prepare:`
-columns, binds and chooses, so nothing the size of the whole table is prepared; `keep` names chooser
-columns (`prepare:` ones too) handed back in `result.kept`. A kind that binds the model itself
-iterates `step.model_chunks(compiled, model, rows=None, keep=..., variants=...)`, which yields the model
-bound to one prepared chunk at a time (`bound.choosers` is the chunk without the rows the spec's
-`filter:` leaves out, with integers as Int64 and labels as text; the tables of its data context, the ones the
-choosers reach through links, are in their stored narrow types, so read a value through
-`bound.ctx.related(...)`, which widens what it gathers, and not a whole column; `keep` names columns of the whole chunk, `prepare:` ones too, which come back as
-`bound.kept`; `variants` binds each chunk once for each mapping of column to value, so a chunk is
-prepared once for a kind that runs the model several ways on it, such as occupancy levels). A kind that
-calls the model more than once on the same
-rows (shadow price rounds) makes `prepared = step.prepare(model, rows=None)` once, so the
-python prepare function and the related tables are made once, and calls `prepared.run(compiled, ...)`
-or `prepared.model_chunks(compiled, ...)` as often as it needs; `prepared.only(keys)` and
-`prepared.with_rows(rows)` run on some of the rows or on rows it changed,
-`prepared.columns(names)` gives a prepared column for rows the kind does not bind (a lookup's
-probabilities), and
-`prepared.row_chunks(bytes_per_row, replace=frame)` hands out (prepared choosers, data context) for a
-kind that binds in its own way (`replace` puts a column the kind just chose in place of a prepared one).
-With choosers it prepared itself, it binds through
-`step.chunks(compiled, data, choosers)`, which yields the model bound to one chunk of
-choosers at a time, or cuts its own rows with `step.row_chunks(frame, bytes_per_row)` when its
-memory is not one plain bind. `together=` keeps a group's rows (a household's persons) in one
-chunk. A computation that needs every row at once (shadow prices on a choice among entities) runs
-inside `with step.all_at_once("why"):`, and the reason shows in the step's row of steps.csv.
-A kind that binds a model to its choosers any other way stops the run with an error naming
-the step, and `tests/test_core_bind_gate.py` lists the few places in the shipped extensions
-that bind inside a chunker. An extension's own tests can run
-`choicegraph.testing.assert_chunking(project)` on a small project: the same choices and tables
-in one chunk as in tiny ones.
+A kind computes utilities within the step's memory budget (`chunk_mb`), so nothing the size of the whole table
+is prepared at once. Pick the call by what the kind does:
+
+| The kind | Calls | What it gets |
+| --- | --- | --- |
+| chooses with the step's model | `step.run(model, compiled, rows=None, keep=...)` | core slices the rows (default: the step's table of the choosers) a chunk at a time, gives each chunk its `prepare:` columns, binds and chooses; `keep` names chooser columns (`prepare:` ones too) handed back in `result.kept` |
+| binds the model itself | `step.model_chunks(compiled, model, rows=None, keep=..., variants=...)` | the model bound to one prepared chunk at a time (details below) |
+| calls the model more than once on the same rows (shadow price rounds) | `prepared = step.prepare(model, rows=None)` once, then `prepared.run(compiled, ...)` or `prepared.model_chunks(compiled, ...)` as often as it needs | the python prepare function and the related tables are made once; each run reads the skims as they are then (a derived column of a table that reads a skim is part of the rows, and keeps its value) |
+| prepared its choosers itself | `step.chunks(compiled, data, choosers)` | the model bound to one chunk of choosers at a time |
+| has memory that is not one plain bind | `step.row_chunks(frame, bytes_per_row)` | its own rows, cut into chunks |
+| needs every row at once (shadow prices on a choice among entities) | `with step.all_at_once("why"):` | the reason shows in the step's row of steps.csv |
+
+<details>
+<summary>The details of each call</summary>
+
+- **`step.model_chunks`.** `bound.choosers` is the chunk without the rows the spec's `filter:` leaves out, with
+  integers as Int64 and labels as text. The tables of its data context, the ones the choosers reach through
+  links, are in their stored narrow types, so read a value through `bound.ctx.related(...)`, which widens what
+  it gathers, and not a whole column. `keep` names columns of the whole chunk, `prepare:` ones too, which come
+  back as `bound.kept`. `variants` binds each chunk once for each mapping of column to value, so a chunk is
+  prepared once for a kind that runs the model several ways on it, such as occupancy levels.
+- **`prepared`.** `prepared.only(keys)` and `prepared.with_rows(rows)` run on some of the rows or on rows it
+  changed. `prepared.columns(names)` gives a prepared column for rows the kind does not bind (a lookup's
+  probabilities). `prepared.row_chunks(bytes_per_row, replace=frame)` hands out (prepared choosers, data
+  context) for a kind that binds in its own way (`replace` puts a column the kind just chose in place of a
+  prepared one).
+- **`together=`** keeps a group's rows (a household's persons) in one chunk.
+
+</details>
+
+A kind that binds a model to its choosers any other way stops the run with an error naming the step, and
+`tests/test_core_bind_gate.py` lists the few places in the shipped extensions that bind inside a chunker. An
+extension's own tests can run `choicegraph.testing.assert_chunking(project)` on a small project: the same
+choices and tables in one chunk as in tiny ones.
 
 </details>
 

@@ -7,9 +7,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.data import DataError
-
-from test_call_destination import DEST, project
+from choicegraph.errors import DataError
+from citydata import copy_with_destination
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
 
@@ -55,7 +54,7 @@ def test_an_alternative_nobody_took_still_has_a_row():
 
 
 def test_a_destination_model_streams_through_check(tmp_path):
-    cg = choicegraph.open(project(tmp_path, DEST), options={"households": 1500})
+    cg = choicegraph.open(copy_with_destination(tmp_path / "proj", b_cbd=0.3), options={"households": 1500})
     cg.run_package("travel")
     got = cg.model("tour_destination").check(by="period")
     assert got["alternative"].dtype == pl.Int64 and got["z"].abs().max() < 5
@@ -86,7 +85,7 @@ def test_explain_shares_analytic(tmp_path, capsys):
     capsys.readouterr()
     assert cli(["explain", str(out), "tour_mode", "--shares", "--analytic", "--by", "period"]) == 0
     printed = capsys.readouterr().out
-    assert "analytic" in printed and "simulated" in printed and "period" in printed and "walk" in printed
+    assert all(said in printed for said in ("period", "option", "expected", "took it", "walk", "Beyond 3 either way: "))
     for bad, says in [
         (["--analytic"], "go with --shares"),
         (["--shares", "--analytic", "--where", "weight=2"], "group them with --by"),

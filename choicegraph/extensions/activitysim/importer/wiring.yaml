@@ -189,8 +189,8 @@ models:
         home_zone_id: person.household.home_zone_id
         tour_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))
         origin: where(tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
-        out_period: where(start <= 5, 'EA', where(start <= 9, 'AM', where(start <= 14, 'MD', where(start <= 18, 'PM', 'EV'))))
-        in_period: where(end <= 5, 'EA', where(end <= 9, 'AM', where(end <= 14, 'MD', where(end <= 18, 'PM', 'EV'))))
+        out_period: "{period:start}"   # the skim period of the start hour, by the periods of network_los.yaml
+        in_period: "{period:end}"
         age: person.age
         value_of_time: person.value_of_time
         auto_ownership: person.household.auto_ownership
@@ -213,7 +213,7 @@ models:
       prepare:
         is_atwork_subtour: tour.tour_category == 'atwork'
         parent_tour_mode: where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')
-        trip_period: where(depart <= 5, 'EA', where(depart <= 9, 'AM', where(depart <= 14, 'MD', where(depart <= 18, 'PM', 'EV'))))
+        trip_period: "{period:depart}"
   stop_frequency:
     skim_ends:   # ActivitySim's od_skims of a tour: from where the tour starts to its destination
       orig: where(tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)

@@ -3,12 +3,15 @@
 Every model writes every choice to one log. There is no separate output table per
 model: outputs are views of the log.
 
+**Coming from ActivitySim:** in place of each model writing its own columns and of `trace_hh_id` set before a
+run, every choice goes to the log, and `choicegraph explain` gives the reasons behind any choice afterwards.
+
 ```{raw} html
 :file: ../_generated/showcase/choice-log.html
 ```
 
-The choices are always kept. The reasons, which `explain` reads, are kept only for the
-choosers you ask for ([below](#whose-reasons-are-kept)).
+The choices are always kept, and `explain` computes the utilities behind them again from the saved run. Reasons kept as
+the run goes are only for the models it can't do that for ([below](#whose-reasons-are-kept)).
 
 ## What it holds
 
@@ -29,13 +32,12 @@ fractional run:
 
 A second table, the **reasons**, holds for each chosen option and utility term the
 term's value at the chosen option minus its probability-weighted mean over all
-options. A term that adds nothing to a choice has no row for it. That is what `explain`
-reads, and it counts a missing term as zero.
+options. A term that adds nothing to a choice has no row for it. `explain` needs them only for the few models it
+[can't compute again](../explain.md#what-explain-cannot-say).
 
 ## Whose reasons are kept
 
-A run keeps no reasons unless it asks for them, and `explain` then
-[works them out from the saved run](#reasons-of-a-run-that-kept-none). They come to about five rows per
+A run keeps no reasons unless it asks for them, and `explain` needs none for most models. They come to about five rows per
 choice, so a run with 20 million trips would keep about 600 million, and working them
 out costs time and memory. `save: reasons:` in `project.yaml` chooses whose reasons are
 kept; choices and probabilities are logged for everyone either way.
@@ -59,35 +61,9 @@ A model's spec can set its own `reasons:` with the same values, which wins for t
 model. `choicegraph run --option save.reasons=all` sets it for one run, over both
 (`=1%`, `=none`, or `="{households: [1001]}"` work too).
 
-When reasons cover only some of the choices asked about, `explain` says so: "(from
-the 33 of 163 choices whose reasons were kept)".
-
 Some models record no reasons whatever the setting: joint choices (`type: activitysim.joint`, such
 as `cdap`) and the activitysim extension's trip scheduling, vehicle allocation and
-origin-destination kinds. `explain` says "(cdap does not record reasons)" for them.
-
-## Reasons of a run that kept none
-
-A saved run has its tables, its coefficients and every choice, so `explain` computes the utilities of the choosers
-asked about again and gives the same reasons, with no rerun:
-
-```console
-$ choicegraph explain dearer/seed_1 tour_mode_choice --where key=26599317
-tour_id 26599317 chose BIKE (p 0.0664); top reasons: ...
-note: reasons worked out now, from the run's saved tables
-note: tour_mode_choice has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: tours.destination (written by activitysim.atwork_subtour_destination); ...
-```
-
-The second note matters when it appears: a later step wrote a column that the model reads, so for some choosers the
-reasons may not be the ones the model had. For the others they are the same as those a run keeps. Some choices can't be
-worked out this way, and `explain` says so and names the option to rerun with, such as
-`--option save.reasons="{households: [1001]}"`:
-
-- steps that can't be [called on their own](../models/call.md): joint tour participation and trip destination (and `cdap`,
-  which records no reasons in a rerun either);
-- a run saved with `save: {state: false}`, which has no tables.
-
-Above 2,000 choices, the mean is over an even sample of them. In Python it is `project.explain("tour_mode_choice", option="BIKE")`.
+origin-destination kinds.
 
 ## Views
 
@@ -97,58 +73,11 @@ its choice a column of the chooser for the rest of the run; that column is a vie
 of the log, not a stored copy. The column holds the alternative's name, or a whole
 number when the spec names its alternatives by whole numbers (`alternatives: [0, 1, 2]`).
 
-## Explain
+## Ask why
 
-`explain` answers "why did these choosers choose this":
+`choicegraph explain` reads the log and says why choosers chose what they chose: [Explain a choice](../explain.md).
 
-```python
-project.log.where(model="workplace_location", chosen_zone_id=13).explain()
-# 58 persons chose zone_id 13; top reasons: ...
-```
-
-A filter on an attribute of the chosen option, such as `chosen_zone_id`, is read from
-the world as it stands. The same works from the command line, here on the
-[MTC starter project](../extensions/activitysim/index.md):
-
-```console
-$ choicegraph explain runs/base workplace_location --where chosen_zone_id=13
-58 persons chose zone_id 13; top reasons: log(1 + p.size_RETEMPN[chooser.income_segment] * dest.RET... +0.065, sample_correction -0.065
-```
-
-A filter named after an entity the choosers link to, such as `household=1` (the
-link's name) or `households=[1, 2]` (the entity's), keeps the choices of that
-household, its persons and their tours, through the links.
-When a query covers ten choices or fewer, `explain` lists each one with the option it
-chose and its probability, and for one choice it says so in the first line:
-
-```{literalinclude} ../mtc_loop_output/explain-household.txt
-:language: console
-```
-
-For a single tour the line reads, for example:
-
-```console
-$ choicegraph explain runs/base tour_mode_choice --where key=480412317
-tour_id 480412317 chose DRIVEALONEFREE (p 0.703, ahead by 1.73); top reasons: ...
-```
-
-A choice made with error terms (`method: eet`, the default) also says how far ahead of the
-runner-up it came: `ahead by 1.73` above. A small margin
-marks a chooser who a small change to the utilities would move. The engine can show the
-error terms themselves. On a model bound to its choosers (`compile_model(...).bind(...)`),
-`bound.explain(584, errors=stream)` adds each alternative's error term and its utility
-plus error, which is highest for the alternative chosen. `stream` is the one the choice
-drew from: for a project step, `project.streams.step("tour_mode")`, the model's name.
-
-Reasons of 1 or more print with one decimal and smaller ones with two significant
-digits. Each is named after its coefficient, apart from:
-
-| reason | what it is |
-|---|---|
-| an expression, such as `log(1 + p.size * dest.jobs)` | the part of the utility without a coefficient in front, such as a zone size; `explain` prints the start of a long one |
-| `terms without a coefficient` | the same, when the alternatives have different ones |
-| `sample_correction` | in a model with `sample:`, the correction for how often a zone was drawn |
-| `shadow_price` | the shadow price of the chosen zone |
+## What else the log holds
 
 `shares()` gives weighted shares by option, so micro and fractional runs give the
 same table.

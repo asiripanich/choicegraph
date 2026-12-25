@@ -1,7 +1,7 @@
 """What the app's screens show, read from the project's files: the run order, one step, its model, and whether
 it fits. Every answer is plain JSON (dicts and lists).
 
-A step is named `package.label`, as a saved run names it (core.runplan.step_id). The run order is
+A step is named `package.label`, as a saved run names it (core.packages.runplan.step_id). The run order is
 `describe()`'s plan, the one lint and `run` use; whether a step fits is what lint says about it. The files are
 read again whenever one of the project's own files (or a parent's, through `extends:`) has changed, so an edit
 made by hand or by an agent shows on the next request.
@@ -13,6 +13,7 @@ import hashlib
 import os
 import re
 import threading
+from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
@@ -22,7 +23,8 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import NOT_YAML, load_yaml
-from ..spec import SpecError, named_file
+from ..errors import SpecError
+from ..spec_files import named_file
 from ..yaml_lines import key_lines, shown
 from .edits import Change, EditError, Session, change
 from .files import plain, read
@@ -32,11 +34,11 @@ PRICES = "shadow_pricing"  # the setting of a step that says how its spec's shad
 _GONE = object()  # Workspace._order: the project's own steps: has no entry for the step
 
 if TYPE_CHECKING:
-    from ..core.decl import Declarations, PackageDecl, StepDecl
-    from ..core.graph import SystemGraph
-    from ..core.problems import Problem
-    from ..core.step_changes import Names
-    from ..core.project_decl import ProjectDecl
+    from ..core.lint.graph import SystemGraph
+    from ..core.lint.problems import Problem
+    from ..core.packages.decl import Declarations, PackageDecl, StepDecl
+    from ..core.packages.step_changes import Names
+    from ..core.settings.project_decl import ProjectDecl
     from .parts import Meaning, Part
 
 SKIP = frozenset({"runs", "inputs", ".git", "__pycache__", ".choicegraph", ".venv", "node_modules"})
@@ -80,8 +82,8 @@ class _Loaded:
     def step_names(self) -> "dict[str, Names]":
         """The names each package's steps go by, for a step that steps: names without its package."""
         if self._names is None:
-            from ..core.decl import step_names
-            from ..core.extensions import package_roots
+            from ..core.packages.extensions import package_roots
+            from ..core.steps.package_files import step_names
 
             self._names = {p: step_names(p, package_roots(self.decl.folders, p)) for p in self.decl.packages}
         return self._names
@@ -137,7 +139,7 @@ class Workspace:
 
     def _watched(self) -> Iterator[Path]:
         """Every config file of the project and of the projects it extends."""
-        from ..core.runs import run_folder
+        from ..core.saved.runs import run_folder
 
         try:  # runs_dir: of local.yaml may name another folder of the project, whose runs hold copies of the config
             runs = run_folder(self.root, None).parent.resolve()
@@ -187,7 +189,7 @@ class Workspace:
     def _reread(self) -> None:
         """After an edit: the files as they are now, with lint's answer from before it, so that the edit shows at once;
         the next question has lint check the project again. An edit of the steps themselves is read whole."""
-        from ..core.project_decl import ProjectDecl
+        from ..core.settings.project_decl import ProjectDecl
 
         old = self._state.loaded if self._state is not None else None
         self._state = None  # unless the files read below, the whole reading says what is wrong
@@ -214,9 +216,9 @@ class Workspace:
                 self._answering = False
 
     def _read(self, sig: str) -> _State:
-        from ..core.graph import describe
-        from ..core.project_decl import ProjectDecl
-        from ..core.runplan import step_id
+        from ..core.lint.graph import describe
+        from ..core.packages.runplan import step_id
+        from ..core.settings.project_decl import ProjectDecl
 
         try:
             decl = ProjectDecl.load(self.root, flow=self.flow)
@@ -371,7 +373,7 @@ class Workspace:
     @staticmethod
     def _kind(step: "StepDecl") -> str:
         """What the page calls the step: a choice model, a step of an extension's code, or the project's own code."""
-        from ..core.steps import PythonStep, ShippedStep
+        from ..core.steps.steps import PythonStep, ShippedStep
 
         if _is_model(step):
             return "model"
@@ -497,12 +499,19 @@ class Workspace:
             csv_path = Path(view.coefficients_path)
             if _changed_rows(pkg, wanted, csv_path.name) is not None:  # the cache folder's file: name the package's
                 csv_path = pkg.find(pkg.relative(wanted).parent / csv_path.name) or csv_path
-                model["coefficients_changed"] = True
+                model["coefficients_changed"] = self._row_files(loaded, pkg, csv_path)
             model["coefficients_shown"] = self._shown(csv_path)
             model["coefficients_owned"] = self.owned(csv_path)
             model["coefficients_overrides"] = self._overrides(pkg, csv_path)
         out["model"] = model
         return out
+
+    def _row_files(self, loaded: _Loaded, pkg: "PackageDecl", csv_path: Path) -> list[dict]:
+        """The CSVs that coefficients: in project.yaml names for rows of this one, and how many rows each gives."""
+        from ..core.settings import coefficient_rows
+
+        given = coefficient_rows.given(loaded.decl.changed_rows, pkg).get(pkg.relative(csv_path), {})
+        return [{"file": self._shown(f), "rows": n} for f, n in Counter(g.source for g in given.values()).items()]
 
     @staticmethod
     def _brief(loaded: _Loaded, parts: "list[Part]", name: str, meaning: "Meaning") -> str:
@@ -648,14 +657,14 @@ class Workspace:
 
     @staticmethod
     def _full_names(loaded: _Loaded, steps: dict) -> dict:
-        from ..core import step_changes
+        from ..core.packages import step_changes
 
         return step_changes.full_names(steps, loaded.step_names)
 
     def _key(self, loaded: _Loaded, name: str) -> str:
         """How steps: of project.yaml names the step <package>.<step>: as it does already, else by the step's name
         alone where that is enough."""
-        from ..core import step_changes
+        from ..core.packages import step_changes
 
         label = name.partition(".")[2]
         if "." in label or name in self._steps_written():
@@ -676,7 +685,8 @@ class Workspace:
         chain = loaded.decl.chain
         if len(chain) < 2:
             return {}
-        from ..core import extends, step_changes
+        from ..core.packages import step_changes
+        from ..core.settings import extends
 
         raw = extends.resolve(chain[1].folder).raw
         return step_changes.parse(raw.get(step_changes.KEY), loaded.decl.packages).get(package, {})
@@ -684,7 +694,7 @@ class Workspace:
     def _with(self, loaded: _Loaded, package: str, step: "StepDecl") -> tuple[dict, dict, dict]:
         """(with: as the project reads it, with: as the starter gives it, the project's own steps: change of the
         step), each before what the extension fills in."""
-        from ..core import step_changes
+        from ..core.packages import step_changes
 
         item = self._item(loaded, package, step)
         mine = loaded.decl.step_changes.get(package, {}).get(step.label) or {}
@@ -706,11 +716,11 @@ class Workspace:
     def _item(self, loaded: _Loaded, package: str, step: "StepDecl") -> dict:
         """The step as its files write it, before project.yaml's steps: changes it: the settings of models/<step>.yaml
         for a step listed by its name, else its item in package.yaml ({} for one that steps: writes out)."""
-        from ..core.decl import named_step
+        from ..core.steps.package_files import _named_step
 
         pkg = loaded.declarations.packages[package]
         if step.folder:
-            return named_step(step.label.removeprefix("od_matrices."), package, step.label, pkg.find)[0]
+            return _named_step(step.label.removeprefix("od_matrices."), package, step.label, pkg.find)[0]
         at = self._listed_at(pkg, step)
         if at is None:
             return {}
@@ -720,13 +730,13 @@ class Workspace:
     def _prices(self, loaded: _Loaded, package: str, step: "StepDecl") -> tuple[dict | None, dict, dict]:
         """How the step's shadow prices are found: (as the starter has them, None when it takes them out; as the
         step's file has them; what a change in project.yaml merges into)."""
-        from ..core.decl import AS_WRITTEN, solve_settings
+        from ..core.steps.package_files import _AS_WRITTEN, _solve
 
         theirs = self._parent_changes(loaded, package).get(step.label) or {}
-        file = solve_settings(Path(step.target), AS_WRITTEN, step.label) if _is_model(step) else {}
+        file = _solve(Path(step.target), _AS_WRITTEN, step.label) if _is_model(step) else {}
         if "shadow_pricing" not in theirs:
             return file or None, file, file
-        base = solve_settings(Path(step.target), theirs["shadow_pricing"], step.label)
+        base = _solve(Path(step.target), theirs["shadow_pricing"], step.label)
         return base or None, file, base or file
 
     def _own_file(self, loaded: _Loaded, package: str, step: "StepDecl") -> tuple[Path, tuple] | None:
@@ -747,7 +757,7 @@ class Workspace:
 
     def _settings_json(self, loaded: _Loaded, package: str, step: "StepDecl") -> dict:
         """The step's settings as groups of rows (page.py), and the file a change of one goes to."""
-        from ..core.extensions import find_step
+        from ..core.packages.extensions import find_step
         from .history import starter_of
         from .page import file_tables, groups_of, matrix_groups
 
@@ -816,7 +826,7 @@ class Workspace:
     def _in_place(self, loaded: _Loaded, package: str) -> bool:
         """Whether a move in the package edits its package.yaml in place: the project owns that file and no
         steps: entry takes out, moves or adds one of its steps. Otherwise a move is a line of steps:."""
-        from ..core import step_changes
+        from ..core.packages import step_changes
 
         pkg = loaded.declarations.packages[package]
         if not pkg.steps or not self.owned(self._list_file(pkg)):
@@ -853,9 +863,9 @@ class Workspace:
     def _arranged(self, loaded: _Loaded, package: str, own: dict) -> list[tuple[str, str]] | None:
         """The package's steps, (label, stage) in order, were the project's own steps: these; None when that does not
         read."""
-        from ..core import step_changes
-        from ..core.decl import load_package
-        from ..core.extensions import package_roots
+        from ..core.packages import step_changes
+        from ..core.packages.extensions import package_roots
+        from ..core.steps.package_files import load_package
 
         try:
             mine = step_changes.parse(own, loaded.decl.packages).get(package, {})
@@ -881,7 +891,7 @@ class Workspace:
         after the other entries. They apply in the order they are written, so a second move of a step may only come
         out right once the moves written after its first have been made. None when no entry of the step gives the
         order."""
-        from ..core import step_changes
+        from ..core.packages import step_changes
         from .step_edits import TAKE_OUT
 
         steps = loaded.declarations.packages[package].steps
@@ -919,7 +929,7 @@ class Workspace:
     def _other_move(self, loaded: _Loaded, package: str, index: int, to: int) -> str:
         """What to do in place of a move that no line of the step itself can say: the same change of places as a move
         of the step beside it, else a move first of those whose own lines put them beside it."""
-        from ..core.step_changes import PLACES
+        from ..core.packages.step_changes import PLACES
 
         steps = loaded.declarations.packages[package].steps
         label = steps[index].label
@@ -1095,7 +1105,7 @@ class Workspace:
         was null when the app started: the step runs where its files put it); or name it again in the project's own
         package.yaml. When its place cannot be had there, such as after a step that is out of the run too, the entry
         goes after the others, or says its settings alone."""
-        from ..core.step_changes import PLACES
+        from ..core.packages.step_changes import PLACES
         from .changes import as_it_stood
         from .files import put_back
         from .history import entries_of, moved_beside
@@ -1151,7 +1161,7 @@ class Workspace:
     def runs(self) -> dict:
         """The project's saved runs (as `choicegraph list` lists them), the scenarios it can run, and the run the
         app started."""
-        from ..core import runs as saved, seeds
+        from ..core.saved import runs as saved, seeds
         from .runner import free_name
 
         loaded = self.state().loaded
@@ -1244,24 +1254,25 @@ def _run_of(declarations: "Declarations") -> dict[str, list[tuple]]:
 
 def _is_model(step: "StepDecl") -> bool:
     """Whether the step has a spec to show and change."""
-    from ..core.steps import ModelStep
+    from ..core.steps.steps import ModelStep
 
     return isinstance(step, ModelStep)
 
 
 def _run_row(name: str, meta: dict, size: int | None) -> dict:
     """A saved run in the list the Run and Results screens show. outcome: its status in one word, also for a run of
-    several seeds; opens: whether the Results screen can show it."""
-    from ..core import runs
+    several seeds or a study; opens: whether the Results screen can show it."""
+    from ..core.saved import runs
 
     scenario = meta.get("scenario")
     outcome = meta.get("outcome") or runs.status(meta)
+    several = "seeds" in meta or "wanted" in meta  # run --seeds, or a study: their runs are in the folder
     return {
         "name": name,
         **{k: meta.get(k) for k in ("started", "seconds", "peak_gb", "message")},
-        "status": meta.get("status") if "seeds" in meta else outcome,
+        "status": meta.get("status") if several else outcome,
         "outcome": outcome,
-        "opens": "seeds" not in meta and outcome not in ("running", "unreadable"),
+        "opens": not several and outcome not in ("running", "unreadable"),
         "scenario": scenario.get("name") if isinstance(scenario, dict) else scenario,
         "mb": None if size is None else round(size / 1e6, 1),
     }

@@ -5,9 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from choicegraph.core.graph import describe
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.spec import SpecError, load_spec
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.errors import SpecError
+from choicegraph.spec_files import load_spec
 from choicegraph.yaml_lines import at_file, key_lines, locate
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
@@ -109,7 +110,7 @@ def test_a_package_step_problem_names_its_line_in_package_yaml(tmp_path, monkeyp
 
 
 def test_a_loop_in_a_package_names_its_line(tmp_path):
-    from choicegraph.core.decl import load_package
+    from choicegraph.core.steps.package_files import load_package
 
     root = _copy(tmp_path)
     pkg = root / "packages" / "travel" / "package.yaml"

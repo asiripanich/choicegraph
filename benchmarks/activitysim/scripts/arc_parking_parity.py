@@ -21,10 +21,8 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.project import Project
-
-from choicegraph.core.project_decl import ProjectDecl
-
-from choicegraph.core.step_context import StepContext
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.steps.step_context import StepContext
 
 asim, data_dir, spec_dir = (Path(a) for a in sys.argv[1:4])
 work = Path(tempfile.mkdtemp())
@@ -100,9 +98,8 @@ pdecl = p.declarations.packages["trips"]
 step = pdecl.steps[0]
 model, compiled = p._compiled(step)
 ctx = StepContext(p, pdecl, step, "micro")
-snap = p.world.snapshot()
-choosers = p._prepare(model, ctx, snap)
-bound = compiled.bind(snap.context(model.choosers, choosers=choosers, table=ctx.table), choosers)
+choosers, data = ctx.prepare(model, table=ctx.table).ready()
+bound = compiled.bind(data, choosers)
 mine = pl.DataFrame({"trip_id": bound.ids.astype(np.int64)}).with_columns(
     pl.Series(str(z), bound.probabilities()[:, j]) for j, z in enumerate(bound.alt_ids)
 )

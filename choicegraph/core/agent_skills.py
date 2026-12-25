@@ -16,8 +16,8 @@ from pathlib import Path
 import yaml
 
 from .. import __version__
-from ..spec import SpecError
-from .runs import find_project
+from ..errors import SpecError
+from .saved.runs import find_project
 
 PACKAGE = "choicegraph.skills"
 STAMP = "choicegraph-version"

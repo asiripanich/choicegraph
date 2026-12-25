@@ -6,7 +6,7 @@ The copy runs its model steps in chunks of 256 MB, which 1,454 zones need, and l
 shadow pricing off school and workplace location: on a sample of households the
 simulation method closes most zones (benchmarks/aequilibrae/README.md says why). With
 `shadow` it keeps the starter's shadow pricing (the full region, where the targets are met
-and part 1 of a run in blocks is the location choice). Point it at a data folder made by
+and the shared phase of a run in blocks is the location choice). Point it at a data folder made by
 benchmarks/aequilibrae/region.py or the data pack.
 """
 

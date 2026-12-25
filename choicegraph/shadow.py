@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-
+BALANCES = ("match", "ceiling")  # what a target is: met exactly, or not passed
 ALL = "*"  # segment label when the spec has no shadow_pricing.segment
 
 
@@ -58,23 +58,16 @@ class ShadowPrices:
         new = np.where(np.isfinite(self.values) | (T <= 0), new, step)  # a zone that gains a target
         return ShadowPrices(self.zone_ids, self.segments, new, self.in_sample)
 
-    @staticmethod
-    def max_relative_error(modelled: np.ndarray, targets: np.ndarray) -> float:
-        A, T = np.asarray(modelled, float), np.asarray(targets, float)
-        mask = T > 0
-        if not mask.any():
-            return 0.0
-        return float(np.max(np.abs(A[mask] - T[mask]) / T[mask]))
-
     # ---- alignment -----------------------------------------------------
     def segment_codes(self, labels) -> np.ndarray:
         """Row index into `values` for each label; every label must be known."""
-        labels = np.asarray(labels).astype(str)
+        labels = np.asarray(labels).astype(str).tolist()
         lookup = {s: i for i, s in enumerate(self.segments)}
-        unknown = sorted(set(np.unique(labels)) - set(lookup))
-        if unknown:
+        codes = np.array([lookup.get(x, -1) for x in labels], dtype=np.int64)
+        if (codes < 0).any():
+            unknown = sorted(set(labels) - set(lookup))
             raise ValueError(f"shadow prices have no segment {unknown}; known: {list(self.segments)}")
-        return np.array([lookup[x] for x in labels], dtype=np.int64)
+        return codes
 
     def aligned(self, zone_ids) -> np.ndarray:
         """`values` with columns in the given zone order."""

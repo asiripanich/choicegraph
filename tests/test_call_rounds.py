@@ -5,8 +5,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.data import DataError
-from test_core_sequence import make  # the scheduling project: work tours, then the other tours, in rounds
+from choicegraph.errors import DataError
+from sequence_project import make, make_group  # the scheduling project: work tours, then the other tours, in rounds
 
 
 @pytest.fixture()
@@ -49,16 +49,16 @@ def test_a_call_before_the_step_has_run_is_refused_with_what_to_do(tmp_path):
 
 def test_a_call_leaves_no_trace(done):
     p = done
-    windows = {k: v.windows.copy() for k, v in p._timetables.items()}
-    chains = {k: v.copy() for k, v in p._chains.items()}
-    frames = {n: df for n, df in p.world._rows.items()}
+    windows = {k: v.windows.copy() for k, v in p._held.timetables.items()}
+    chains = {k: v.copy() for k, v in p._held.chains.items()}
+    frames = dict(p.world._rows)
     rows = p.log.choices("work_schedule").height
     m = done.model("other_schedule")
     first = m.probabilities()
     m.shares()
     assert m.probabilities().equals(first)
-    assert {k: v.windows.tolist() for k, v in p._timetables.items()} == {k: v.tolist() for k, v in windows.items()}
-    assert {k: v.copy() for k, v in p._chains.items()} == chains
+    assert {k: v.windows.tolist() for k, v in p._held.timetables.items()} == {k: v.tolist() for k, v in windows.items()}
+    assert {k: v.copy() for k, v in p._held.chains.items()} == chains
     assert all(p.world._rows[n] is df for n, df in frames.items())
     assert p.log.choices("work_schedule").height == rows
 
@@ -103,9 +103,41 @@ def test_under_error_terms_a_call_still_matches_the_run(tmp_path):
 
 @pytest.mark.parametrize("model", ["work", "joint", "atwork"])
 def test_joint_tours_and_subtours_replay_too(tmp_path, model):  # the joint tour reads its participants windows
-    from test_core_sequence import make_group
-
     cg = choicegraph.open(make_group(tmp_path))
     cg.simulate()
     got = chosen_probability(cg, model)
     assert got.height == 1 and np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)
+
+
+def test_a_call_on_a_run_stopped_after_the_step_replays_its_rounds(tmp_path):
+    cg = choicegraph.open(make(tmp_path / "stopped"))
+    cg.run_until("other_schedule")  # work_schedule has run and logged its choices; the run goes on later
+    got = chosen_probability(cg, "work_schedule")
+    assert got.height == logged(cg, "work_schedule").height > 0
+    assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)
+
+
+def test_a_chain_of_subtours_starts_empty_in_a_call(tmp_path):  # the first round reads no choice of a later one
+    root = make_group(tmp_path, kinds=("work", "atwork"))
+    data = root / "data.py"
+    data.write_text(
+        data.read_text()
+        .replace(
+            '[10, 50, 60], "kind": ["work", "joint", "atwork"]', '[10, 60, 61], "kind": ["work", "atwork", "atwork"]'
+        )
+        .replace('"tour_num": [1, 1, 1]', '"tour_num": [1, 1, 2]')
+        .replace('world.link("tours.tour_household", [50], [1])', "")
+        .replace('world.link("tours.participants", [50, 50], [1, 2])', "")
+        .replace("[60], [10]", "[60, 61], [10, 10]")
+    )
+    spec = root / "packages" / "travel" / "models" / "atwork.yaml"
+    spec.write_text(
+        spec.read_text()
+        .replace("inside: [start, end],", "inside: [start, end], carry: [start, end],")
+        .replace("  - p.b_free", "  - -p.b_dur * (alt.start < chooser.end_previous)\n  - p.b_free")
+    )
+    cg = choicegraph.open(root)
+    cg.simulate()
+    got = chosen_probability(cg, "atwork")
+    assert got["key"].to_list() == [60, 61] and got["prob"].max() < 1 - 1e-6
+    assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)

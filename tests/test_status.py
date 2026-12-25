@@ -7,9 +7,13 @@ import pytest
 
 import choicegraph
 from choicegraph import cli
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.core.status import _Light, status
-from citydata import copy_city
+from choicegraph.core.choices.models import Models
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.lint.trace import trace
+from choicegraph.core.packages.depends import ALL
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.status import status
+from citydata import CITY, copy_city
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -94,6 +98,28 @@ def test_a_changed_setting_of_one_step_makes_it_stale(run):
     assert stale(proj, folder)["tour_mode"] == "settings changed"
 
 
+@pytest.mark.parametrize(
+    "file, step, why",
+    [
+        ("packages/travel/models/tour_mode.yaml", "tour_mode", "spec changed: tour_mode.yaml"),
+        ("packages/travel/models/tour_mode.csv", "tour_mode", "coefficients changed: tour_mode.csv"),
+        # the module that the project read for its first step, and kept for the ones after it
+        ("packages/travel/steps.py", "make_tours", "code changed: steps.py"),
+        ("packages/travel/steps.py", "accessibility", "code changed: steps.py"),
+        ("packages/travel/entities.yaml", "accessibility", "declarations changed: entities.yaml"),
+    ],
+)
+def test_an_edit_made_while_the_run_goes_makes_the_step_that_ran_before_it_stale(tmp_path, file, step, why):
+    proj = copy_city(tmp_path / "city")
+    cg = choicegraph.open(proj, options={"households": 30})
+    cg.run_until("accessibility")
+    edited = proj / file
+    text = edited.read_text()
+    edited.write_text(text.replace("-1.5", "-1.6", 1) if file.endswith(".csv") else text + "\n# edited\n")
+    cg.finish().save(tmp_path / "run")
+    assert stale(proj, tmp_path / "run")[step] == why
+
+
 def test_a_run_of_another_version_says_so_and_is_not_stale_for_it(run, capsys):
     proj, folder = run
     meta = json.loads((folder / "run.json").read_text())
@@ -105,11 +131,11 @@ def test_a_run_of_another_version_says_so_and_is_not_stale_for_it(run, capsys):
 def test_every_file_a_spec_names_is_one_of_its_steps_files():
     """Its table of probabilities, its alternatives, the specs it names and their own files."""
     decl = ProjectDecl.load(EXAMPLES / "mtc_small")
-    light = _Light(decl, ["activitysim"])
-    steps = {s.label: s for s in light.declarations.packages["activitysim"].steps}
+    models = Models(decl, decl.declarations(["activitysim"]))
+    steps = {s.label: s for s in models.declarations.packages["activitysim"].steps}
 
     def files(label):
-        return {f.name for f in steps[label].files(light)}
+        return {f.name for f in steps[label].files(models)}
 
     assert "trip_scheduling_probs.csv" in files("trip_scheduling")
     assert "stop_frequency_alternatives.csv" in files("stop_frequency")
@@ -204,3 +230,16 @@ def test_trace_says_which_steps_write_and_read_a_column(tmp_path, capsys, monkey
         "travel.make_tours",
         "travel.tour_mode",
     ]
+
+
+def test_trace_tells_a_column_that_a_step_names_from_one_it_meets_in_the_whole_table():
+    """firm_location's spec names columns of buildings, and its then: function reads the whole table."""
+    g, decl = describe(CITY), ProjectDecl.load(CITY).declarations()
+    for t in g.touched:  # the whole table first: the order of a set is another in each process
+        t.reads = sorted(t.reads, key=lambda pair: pair[1] != ALL)
+
+    def whole(column: str) -> bool:
+        return next(u.whole for u in trace(g, f"buildings.{column}", decl).read if u.step == "landuse.firm_location")
+
+    columns = ("price", "use", "vacant_floorspace", "zone", "floorspace")
+    assert [c for c in columns if whole(c)] == ["floorspace"]

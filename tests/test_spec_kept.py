@@ -4,8 +4,11 @@ import os
 
 import pytest
 
+from blockdata import empty_job
+from choicegraph import engine
 from choicegraph.engine import compile_model
-from choicegraph.spec import SpecError, load_spec
+from choicegraph.errors import SpecError
+from choicegraph.spec_files import load_spec, reuse_loaded_specs
 
 SPEC = """
 model: mode
@@ -31,6 +34,19 @@ def test_an_unchanged_spec_is_compiled_once_and_callers_get_their_own_copy(spec)
     a.submodels["other"] = b
     assert "mine" not in b.warnings and b.submodels == {}
     assert compile_model(load_spec(spec)).submodels == {}
+
+
+def test_a_lint_reads_a_coefficients_file_once(spec, monkeypatch):
+    read = []
+    monkeypatch.setattr(
+        engine, "_read_coefficients", lambda path, load=engine._read_coefficients: read.append(path) or load(path)
+    )
+    with reuse_loaded_specs():
+        tables = [engine.load_coefficients(spec.parent / "c.csv") for _ in range(2)]
+        assert compile_model(load_spec(spec)).parameter("b", ()) == 1.0
+    assert len(read) == 1 and tables[0] is tables[1]
+    engine.load_coefficients(spec.parent / "c.csv")
+    assert len(read) == 2
 
 
 def test_an_edited_spec_or_coefficient_is_read_again(spec):
@@ -75,12 +91,36 @@ def test_a_filter_or_name_reads_the_utilities_once(spec):
     assert named.requires() == plain.requires()
 
 
-def test_an_error_in_the_utilities_names_the_model_that_reads_them(tmp_path):
+def test_what_is_wrong_names_the_model_that_reads_the_spec(tmp_path):
     (tmp_path / "c.csv").write_text("name,value\nb,1.0\n")
     (tmp_path / "bad.yaml").write_text(SPEC.replace("chooser.age]", "nobody]"))
+    (tmp_path / "unused.yaml").write_text(SPEC.replace("{walks: 1}", "{walks: 1, runs: 2}"))
     for name in ("first", "second"):
         with pytest.raises(SpecError, match=f"{name}.utilities"):
             load_spec(tmp_path / "bad.yaml", name=name)
+        with pytest.raises(SpecError, match=f"{name}.filter"):
+            load_spec(tmp_path / "unused.yaml", name=name, filter="nobody > 1")
+        assert f"{name}: attribute 'runs' is never used" in load_spec(tmp_path / "unused.yaml", name=name).notes
+
+
+def test_what_the_filter_of_one_step_reads_is_not_noted_of_another(tmp_path):
+    """Both filters read `far` as it is given for every alternative, which no utility does: each step's notes are those
+    of the spec on its own, whichever is read first."""
+    (tmp_path / "m.yaml").write_text("""
+model: mode
+unit: persons
+alternatives: [bus, car]
+skim_sets: {bus: {od: BUS, do: SUB}}
+attributes: {base: chooser.y, far: "od['bus'].TIME > base", bus: {far: chooser.x > 1}, car: {far: chooser.x > 2}}
+utilities: ["p.a[alt] * far"]
+""")
+
+    def notes(name, filter):
+        return load_spec(tmp_path / "m.yaml", name=name, filter=filter).notes
+
+    unread = ("{}: attribute 'base' is never used", "{}: skim_sets: bus is never read")
+    assert notes("first", "far") == notes("second", "far") == ()
+    assert notes("third", None) == tuple(n.format("third") for n in unread)
 
 
 # ---------------------------------------------------------------- handed to the processes a run starts
@@ -89,8 +129,7 @@ def _fail(*_, **__):
 
 
 def test_what_one_process_parsed_and_compiled_another_takes_over(spec, tmp_path, monkeypatch):
-    from choicegraph import engine
-    from choicegraph import spec as specs
+    from choicegraph import engine, spec_files as specs
 
     monkeypatch.setattr(specs, "_KEPT", {})
     saved = tmp_path / "specs.pkl"
@@ -109,7 +148,7 @@ def test_what_one_process_parsed_and_compiled_another_takes_over(spec, tmp_path,
 
 
 def test_a_file_of_specs_that_cannot_be_written_or_read_only_costs_the_parsing(spec, tmp_path, monkeypatch):
-    from choicegraph import spec as specs
+    from choicegraph import spec_files as specs
 
     monkeypatch.setattr(specs, "_KEPT", {("mine",): ((), lambda: 1)})  # an extension's spec that cannot be pickled
     assert not specs.save_kept(tmp_path / "specs.pkl") and not (tmp_path / "specs.pkl").exists()
@@ -122,25 +161,23 @@ def test_a_file_of_specs_that_cannot_be_written_or_read_only_costs_the_parsing(s
 def test_a_block_starts_with_the_specs_the_hub_parsed_and_compiled(spec, tmp_path, monkeypatch):
     import multiprocessing
 
-    from choicegraph import spec as specs
-    from choicegraph.core import blocks
-    from choicegraph.core.team import SPECS, Job, hand_over_specs
+    from choicegraph import spec_files as specs
+    from choicegraph.core.parallel.processes import _block_main, hand_over_specs
 
     monkeypatch.setattr(specs, "_KEPT", {})
-    job = Job("p", None, "run", "micro", {}, str(tmp_path), "")
-    assert hand_over_specs(job) is None and SPECS not in job.extra  # nothing kept, nothing handed over
+    assert hand_over_specs() is None  # nothing kept, nothing handed over
     compile_model(load_spec(spec))
-    path = hand_over_specs(job)
-    assert path is not None and path.exists() and job.extra[SPECS] == str(path)
+    path = hand_over_specs()
+    assert path is not None and path.exists()
+    job = empty_job(tmp_path, specs=path)
     held = []
-    monkeypatch.setattr(blocks, "_block", lambda *_: held.append(len(specs._KEPT)) or {})
     try:
         for there in (True, False):  # without the file a block starts with nothing, and parses
             monkeypatch.setattr(specs, "_KEPT", {})  # a process that has just started
             if not there:
                 path.unlink()
             mine, theirs = multiprocessing.Pipe()
-            blocks._block_main(0, 1, 1, theirs, None, job)
+            _block_main(theirs, 0, None, job, lambda *_: held.append(len(specs._KEPT)))
             assert mine.recv()[0] == "done"
             mine.close()
     finally:

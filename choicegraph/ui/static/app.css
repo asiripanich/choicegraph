@@ -189,6 +189,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .num.mid { text-align: center; }
 .num.ea { width: 86px; flex: none; }
 .num[readonly] { cursor: default; }
+.num[readonly]:hover:not(.box) { border-color: transparent; }
 .row.sel { background: var(--acc-bg); }
 /* the names stay in sight when a table is scrolled sideways */
 .row > .rn, .sub > :first-child, .th > :first-child, .plain > :first-child, .cbars > :first-child { position: sticky; left: 0; z-index: 1; background: #fff; }

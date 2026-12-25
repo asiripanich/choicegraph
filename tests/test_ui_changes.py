@@ -2,8 +2,8 @@
 
 import csv
 import random
-from collections import Counter
 import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -798,7 +798,7 @@ def test_two_moves_among_three_steps_at_one_place_are_of_the_steps_that_moved(tm
     project.write_text(was)
     (ws.root / "packages/travel").mkdir(parents=True, exist_ok=True)
     (ws.root / "packages/travel/tables.yaml").write_text("tours: all\n")
-    order = lambda: [s["label"] for s in ws.steps()["steps"]]  # noqa: E731
+    order = lambda: [s["label"] for s in ws.steps()["steps"]]
     assert order() == ["make_tours", "write_tables", "tour_mode", "accessibility"]
     ws.edit(ACCESS, None, "move_step", {"to": 1})
     ws.edit(MODE, None, "move_step", {"to": 1})

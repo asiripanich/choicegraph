@@ -2,22 +2,16 @@
 coefficients) is for estimation only, so a simulation must never build it, and the
 sums that replaced it must give what the array gives."""
 
-from pathlib import Path
-
 import numpy as np
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-
 import choicegraph
-from citydata import CITY
 from choicegraph import engine
+from choicegraph.engine import BoundModel, compile_model
 from choicegraph.rng import RandomStreams
-from choicegraph.engine import BoundModel
-from choicegraph.engine import compile_model
-from choicegraph.spec import load_spec
+from choicegraph.spec_files import load_spec
+from citydata import CITY
 from toy_data import SPECS, build_context
-
 
 mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
 dest = compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode})

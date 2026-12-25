@@ -3,8 +3,9 @@ string form `- activitysim.school_location` is the same step as `- use: activity
 
 import pytest
 
-from choicegraph.core.decl import SpecError, load_package
-from choicegraph.core.steps import ModelStep
+from choicegraph.core.steps.package_files import load_package
+from choicegraph.core.steps.steps import ModelStep
+from choicegraph.errors import SpecError
 
 
 def _package(tmp_path, steps: str, files=("school_location",)):

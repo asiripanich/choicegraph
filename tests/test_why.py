@@ -1,67 +1,273 @@
-"""Reasons worked out from a saved run that kept none (core.why)."""
+"""Why choosers chose what they chose, worked out from a saved run (core.saved.why, core.choices.weigh)."""
 
 import polars as pl
 import pytest
 
 import choicegraph
+import sequence_project
+import shadow_project
+from choicegraph import DataError, SpecError
 from choicegraph.cli import main
-from choicegraph.core import why
-from citydata import copy_city
+from choicegraph.core.reporting.colour import bare, mark
+from choicegraph.core.saved import why
+from citydata import CITY, copy_city
 
 OPT = ["--option", "households=60", "-q", "--no-compile"]
+LABELS = """
+labels:
+  parking: [parking_cost]
+  travel time: [wtp_ivt, wtp_auto_time]
+  waiting: [wait, transfers]
+"""
 
 
 @pytest.fixture(scope="module")
 def runs(tmp_path_factory):
     """The test city run twice alike: one keeps its reasons, the other keeps none."""
     proj = copy_city(tmp_path_factory.mktemp("why") / "city")
+    spec = proj / "packages" / "travel" / "models" / "tour_mode.yaml"
+    spec.write_text(spec.read_text() + LABELS)
     assert main(["run", str(proj), "--name", "kept", "--option", "save.reasons=all", *OPT]) == 0
     assert main(["run", str(proj), "--name", "plain", "--option", "save.reasons=none", *OPT]) == 0
     return proj / "runs"
 
 
-def by_term(told) -> dict[str, float]:
-    return dict(told.terms.iter_rows())
+@pytest.fixture
+def plain(runs):
+    return choicegraph.load(runs / "plain")
 
 
-def test_the_reasons_worked_out_are_those_a_run_keeps(runs):
-    kept, plain = (choicegraph.load(runs / name) for name in ("kept", "plain"))
-    checked = 0
-    for model, info in kept.log.models.items():
-        if not info.reasons:
-            continue
-        with_reasons, now = kept.explain(model), plain.explain(model)
-        assert "worked out now" not in with_reasons.text
-        if any("steps after it wrote" in line for line in now.text.splitlines()):
-            continue  # the saved tables are not what the model saw, and the answer says so
-        assert by_term(now) == pytest.approx(by_term(with_reasons), abs=1e-9), model
-        checked += 1
-    assert checked
+def test_the_answer_does_not_depend_on_the_reasons_a_run_kept(runs, plain):
+    kept = choicegraph.load(runs / "kept")
+    assert kept.log.reasons.height and not plain.log.reasons.height
+    for where in ({}, {"option": "walk"}, {"key": plain.log.choices("tour_mode")["key"][0]}):
+        assert kept.explain("tour_mode", **where).text == plain.explain("tour_mode", **where).text
+    assert "Note:" not in plain.explain("tour_mode").text  # nothing after the model changed what it reads
 
 
-def test_explain_answers_for_one_chooser_of_a_run_that_kept_no_reasons(runs, capsys):
-    project = choicegraph.load(runs / "plain")
-    key = project.log.choices("tour_mode")["key"][0]
+def test_one_choice_beside_its_best_rival(plain):
+    choices = plain.log.choices("tour_mode")
+    key, prob = choices.select("key", "prob").row(0)
+    told = plain.explain("tour_mode", key=key)
+    took, rival = (told.terms.filter(place=i)["option"][0] for i in (0, 1))
+    first, second, blank, title = told.text.splitlines()[:4]
+    assert first.startswith(f"Tour {key} took {took}")
+    assert f"The model gave it {prob:.0%}." in second and rival in second
+    assert not blank and title == f"Compared with {rival}:"
+    # the parts add up to the utilities, whose difference is the log of the odds in a logit with no nest between them
+    utilities = plain.model("tour_mode").utilities(keys=[key])
+    here = dict(utilities.select("alternative", "utility").iter_rows())
+    for option in (took, rival):
+        assert told.terms.filter(option=option)["value"].sum() == pytest.approx(here[option])
+
+
+def test_detail_is_a_table_of_every_term(plain):
+    key = plain.log.choices("tour_mode").filter(pl.col("margin").is_finite())["key"][0]
+    text = plain.explain("tour_mode", key=key, detail=True).text
+    rows = {line.split("  ")[0]: line.split()[-3:] for line in text.splitlines()}
+    assert {"travel time", "utility", "random draw", "total, the highest wins", "probability"} <= set(rows)
+    totals = [float(v) for v in rows["total, the highest wins"]]
+    assert totals[0] == max(totals)
+    table = plain.explain("tour_mode", option="walk", detail=True).text
+    assert "walk less each one's best other option, averaged:" in table and "its probability" in table
+
+
+def test_a_few_choices_are_a_line_each(plain):
+    few = plain.log.choices("tour_mode").group_by("key").len().height
+    assert few > why.EACH  # so the whole model is not one of a few
+    person = plain.view("tours")["person"][0]
+    text = plain.explain("tour_mode", person=person).text
+    assert text.startswith("Tour ")  # one tour a person, so the full answer
+    household = plain.view("persons").join(plain.view("tours"), left_on="person_id", right_on="person")
+    two = household.group_by("household").len().filter(pl.col("len") > 1)["household"][0]
+    lines = plain.explain("tour_mode", household=two).text.splitlines()
+    assert lines[0].endswith(" tours") and all(line.startswith("  tour ") and "%);" in line for line in lines[1:])
+
+
+def test_those_that_took_an_option_beside_those_that_did_not(plain):
+    choices = plain.log.choices("tour_mode")
+    n = plain.log.where(model="tour_mode", option="train").frame.height
+    told = plain.explain("tour_mode", option="train")
+    assert told.count == n
+    assert told.text.startswith(f"{n} tours took train. The model expected ")
+    assert "could have taken it and did not." in told.text and "The difference" in told.text
+    gaps = told.terms.drop_nulls()
+    assert (gaps["took"] - gaps["others"]).to_list() == pytest.approx(gaps["difference"].to_list())
+    call = plain.model("tour_mode")
+    p = call.probabilities().filter(pl.col("alternative") == "train")
+    assert f"The model expected {p['prob'].sum():.0f}." in told.text
+    assert choices.height > n
+
+
+def test_every_option_with_what_the_model_expected(plain):
+    told = plain.explain("tour_mode")
+    assert told.text.startswith(f"{plain.log.choices('tour_mode').height} tours chose. ")
+    assert told.terms["taken"].sum() == pytest.approx(told.terms["expected"].sum(), abs=0.5)
+    assert "ask about one option (option=" in told.text
+
+
+def test_the_command_prints_the_same(runs, plain, capsys):
+    key = plain.log.choices("tour_mode")["key"][0]
     capsys.readouterr()
-    assert main(["explain", str(runs / "plain"), "tour_mode", "--where", f"key={key}"]) == 0
-    out = capsys.readouterr().out
-    assert "top reasons:" in out and "rerun with" not in out
-    assert "note: reasons worked out now, from the run's saved tables" in out
-    call = project.model("tour_mode")
-    call.only = pl.Series([key])
-    assert call.choosers.height == 1  # only the choosers asked about are read
+    assert main(["explain", str(runs / "plain"), "tour_mode", "--where", f"key={key}", "--detail"]) == 0
+    assert capsys.readouterr().out == plain.explain("tour_mode", key=key, detail=True).text + "\n"
 
 
-def test_many_choices_are_sampled_and_a_model_that_cannot_be_called_says_so(runs, monkeypatch):
-    project = choicegraph.load(runs / "plain")
-    n = project.log.choices("tour_mode").height
+def test_a_question_with_no_choices_is_an_error(plain):
+    key, option = plain.log.choices("tour_mode").select("key", "option").row(0)
+    took = plain.log.models["tour_mode"].labels[option]
+    other = "walk" if took != "walk" else "bike"
+    with pytest.raises(DataError, match="tour_mode: the run has no choice of key -1"):
+        plain.explain("tour_mode", key=-1)
+    with pytest.raises(DataError, match=f"tour {key} took {took}; leave out option {other} to see why"):
+        plain.explain("tour_mode", key=key, option=other)
+
+
+def test_many_choices_are_sampled(plain, monkeypatch):
+    n = plain.log.choices("tour_mode").height
     monkeypatch.setattr(why, "MOST", 10)
-    text = project.explain("tour_mode").text
-    assert f"of {n:,} choices)" in text
+    told = plain.explain("tour_mode")
+    assert f"Note: worked out from an even sample of 10 of the {n:,} choices." in told.text
+    assert told.terms["taken"].sum() == n and told.terms["expected"].sum() == pytest.approx(n, abs=0.5)
+    assert "The model expected about " in plain.explain("tour_mode", option="train").text
 
+
+def test_a_changed_column_is_told(plain):
+    homes = plain.world.snapshot().table("households")
+    plain.world.update("households", homes.select("hh_id", cars=1 - pl.col("cars").clip(0, 1)))
+    text = plain.explain("tour_mode").text
+    assert "chances are not what the run had, because steps after the model changed what it reads" in text
+
+
+def test_a_model_that_cannot_be_called_says_so(runs, plain, monkeypatch):
     def refuse(*args, **kw):
-        raise choicegraph.SpecError("travel.tour_mode: a step of x cannot be called on its own yet")
+        raise SpecError("travel.tour_mode: a step of x cannot be called on its own yet")
 
-    monkeypatch.setattr(project, "model", refuse)
-    text = project.explain("tour_mode").text
-    assert "rerun with --option save.reasons=all" in text and "cannot be worked out from the saved run" in text
+    monkeypatch.setattr(choicegraph.core.project.Project, "model", refuse)
+    text = plain.explain("tour_mode").text
+    assert "why is not known. The saved run cannot work out tour_mode again (travel.tour_mode: a step of x" in text
+    assert "so run it with --option save.reasons=all" in text
+    kept = choicegraph.load(runs / "kept").explain("tour_mode").text  # the reasons it kept are there still
+    assert "Compared with the average option:" in kept and "why is not known" not in kept
+
+
+def test_shadow_prices_are_a_term_and_prices_that_closed_zones_are_left_out(tmp_path):
+    expected = choicegraph.open(shadow_project.make(tmp_path / "expected", "method: expected"))
+    expected.simulate()
+    told = expected.explain("workplace_location", key=1, detail=True)
+    assert {"shadow price", "sample correction", "pull"} <= set(told.terms["label"]) and "Note:" not in told.text
+
+    simulated = choicegraph.open(shadow_project.make(tmp_path / "simulated", "method: simulation"))
+    simulated.simulate()
+    told = simulated.explain("workplace_location")
+    assert "the run keeps only its last shadow prices, which close zones that were open earlier" in told.text
+    assert "cannot be made again from what the run saved" in told.text  # chosen from the sample of a later round
+
+
+def test_a_time_window_goes_by_its_start_and_end(tmp_path):
+    cg = choicegraph.open(sequence_project.make(tmp_path))
+    cg.simulate()
+    lines = cg.explain("work_schedule").text.splitlines()
+    assert lines[0] == "4 tours" and all(", end " in line and "(start " in line for line in lines[1:])
+
+
+def test_a_fractional_run_has_the_reasons_of_every_option():
+    cg = choicegraph.open(CITY, options={"households": 60})
+    cg.run_package("travel", mode="fractional")
+    text = cg.explain("tour_mode", key=1001).text
+    assert text.startswith("1 tour chose.") and "Compared with the average option:" in text
+
+
+# ---------------------------------------------------------------- what would have changed it
+def test_what_if_is_what_another_run_chooses(runs, plain):
+    """`waiting` counts double when its two coefficients do, so that run, with the same seed, is the answer."""
+    proj = copy_city(runs.parent.parent / "other")
+    table = proj / "packages" / "travel" / "models" / "tour_mode.csv"
+    text = table.read_text().replace("wtp_wait,,0.45", "wtp_wait,,0.90").replace("wtp_xfer,,3.0", "wtp_xfer,,6.0")
+    assert text != table.read_text()
+    table.write_text(text)
+    assert main(["run", str(proj), "--name", "double", *OPT]) == 0
+    before, after = (
+        dict(cg.log.where(model="tour_mode").frame.select("key", "option").iter_rows())
+        for cg in (plain, choicegraph.load(proj / "runs" / "double"))
+    )
+    moved = {key for key in before if before[key] != after[key]}
+    assert moved
+    told = plain.explain("tour_mode", what_if={"waiting": 2})
+    assert told.text.startswith(f"If waiting counted double, {len(moved)} of the {len(before)} tours would have taken")
+    assert told.terms["would"].sum() == len(before)
+    for key in list(moved)[:2]:
+        name = plain.log.models["tour_mode"].labels[after[key]]
+        told = plain.explain("tour_mode", key=key, what_if={"waiting": 2})
+        assert f"If waiting counted double, it would have taken {name}, with the same random draw." in told.text
+
+
+def test_what_if_says_where_a_choice_changes(plain):
+    """Just before the change it is the same choice, and just past it the other."""
+    for key in plain.log.choices("tour_mode")["key"][:40]:
+        turns = plain.explain("tour_mode", key=key, what_if=True).terms
+        if turns.height:
+            break
+    label, times, option = turns.select("label", "times", "option").row(0)
+    ahead = 1e-6 if times > 1 else -1e-6
+    past = plain.explain("tour_mode", key=key, what_if={label: times + ahead}).terms
+    assert past["option"].to_list() == [option]
+    assert not plain.explain("tour_mode", key=key, what_if={label: times - ahead}).terms.height
+
+
+def test_what_if_counts_those_that_come_and_go(plain):
+    n = plain.log.where(model="tour_mode", option="train").frame.height
+    every = plain.explain("tour_mode", option="train", what_if=True)
+    assert every.text.startswith(f"{n} tours took train.") and every.count == n
+    assert set(every.terms["label"]) >= {"waiting", "travel time", "parking"}
+    assert "b_one_car" not in every.terms["label"]  # a yes or no
+    double = every.terms.filter(label="waiting", times=2.0)["count"][0]
+    assert plain.explain("tour_mode", option="train", what_if={"waiting": 2}).terms["would"].to_list() == [double]
+    assert plain.explain("tour_mode", option="train", what_if={"waiting": 1}).terms["would"].to_list() == [n]
+
+
+def test_what_if_on_the_command_line(runs, plain, capsys):
+    ask = ["explain", str(runs / "plain"), "tour_mode"]
+    capsys.readouterr()
+    assert main([*ask, "--what-if"]) == 0
+    assert capsys.readouterr().out == plain.explain("tour_mode", what_if=True).text + "\n"
+    assert main([*ask, "--what-if", "waiting=2", "--what-if", "parking=0"]) == 0
+    assert "If waiting counted double and parking counted for nothing, " in capsys.readouterr().out
+    for wrong, said in (
+        (["--what-if", "waitin=2"], "no amount 'waitin'; did you mean 'waiting'?"),
+        (["--what-if", "waiting=-1"], "give how many times as much it counts, 0 or more"),
+        (["--what-if", "--detail"], "without --detail"),
+    ):
+        assert main([*ask, *wrong]) != 0
+        assert said in capsys.readouterr().err
+
+
+def test_what_if_leaves_choices_it_cannot_make_again(plain):
+    homes = plain.world.snapshot().table("households")
+    plain.world.update("households", homes.select("hh_id", cars=1 - pl.col("cars").clip(0, 1)))
+    assert "cannot be made again from what the run saved, so they are taken as they were" in (
+        plain.explain("tour_mode", what_if=True).text
+    )
+
+
+def test_what_if_needs_the_draws_of_a_run(tmp_path):
+    proj = copy_city(tmp_path / "city")
+    with open(proj / "project.yaml", "a") as settings:
+        settings.write("\nmethod: monte_carlo\n")
+    cg = choicegraph.open(proj, options={"households": 60})
+    cg.run_package("travel")
+    with pytest.raises(SpecError, match="needs one with method: eet"):
+        cg.explain("tour_mode", what_if=True)
+    cg = choicegraph.open(CITY, options={"households": 60})
+    cg.run_package("travel", mode="fractional")
+    with pytest.raises(SpecError, match="a fractional run draws no choices"):
+        cg.explain("tour_mode", what_if=True)
+
+
+def test_an_answer_is_marked_for_colour_and_reads_the_same_without(plain):
+    key = plain.log.choices("tour_mode")["key"][0]
+    for ask in ({"key": key}, {"key": key, "detail": True}, {"option": "train"}, {}, {"what_if": True}):
+        told = plain.explain("tour_mode", **ask)
+        assert told.marked != told.text == bare(told.marked)
+    took = plain.log.models["tour_mode"].labels[plain.log.choices("tour_mode")["option"][0]]
+    assert mark("taken", took) in plain.explain("tour_mode", key=key).marked

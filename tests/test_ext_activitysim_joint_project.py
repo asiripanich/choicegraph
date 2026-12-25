@@ -4,75 +4,9 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.graph import describe
-from choicegraph.spec import SpecError
-
-ENTITIES = """
-entities:
-  households: {key: household_id, attrs: []}
-  persons: {key: person_id, attrs: [ptype, cdap_rank, x, age], links: {household: {to: households}}}
-"""
-
-CDAP = """
-model: cdap
-type: activitysim.joint
-group: household
-member: person_id
-order: cdap_rank
-member_type: ptype
-member_alternatives: [M, N, H]
-max_members: 3
-member_model: cdap_indiv.yaml
-overflow_model: cdap_extra.yaml
-coefficients: cdap.csv
-interactions:
-  - {alt: H, types: [1, 1], coef: coef_H_11}
-"""
-
-INDIV = """
-model: cdap_indiv
-unit: persons
-alternatives: [M, N, H]
-attributes:
-  M: {is_M: 1}
-  N: {is_N: 1}
-utilities:
-  - is_M * p.b_m * chooser.x
-  - is_N * p.asc_n
-coefficients: cdap.csv
-"""
-
-EXTRA = INDIV.replace("cdap_indiv", "cdap_extra")
-
-DATA = """
-import polars as pl
-
-def build(world, **_):
-    world.add("households", pl.DataFrame({"household_id": [10, 20, 30]}))
-    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4, 5, 6, 7, 8, 9],
-                                       "ptype": [1, 2, 1, 1, 3, 1, 2, 3, 3],
-                                       "cdap_rank": [1, 2, 1, 2, 3, 1, 2, 3, 4],
-                                       "x": [0.5, -0.2, 0.1, 0.3, -0.4, 0.0, 0.2, 0.7, -0.1],
-                                       "age": [40, 38, 35, 33, 8, 45, 12, 9, 5]}))
-    world.link("persons.household", [1, 2, 3, 4, 5, 6, 7, 8, 9], [10, 10, 20, 20, 20, 30, 30, 30, 30])
-"""
-
-
-KIND = "    kind: activitysim.cdap\n    with: {workers: [1], children: [3]}\n"
-
-
-def make(tmp_path, cdap=CDAP, step_extra="    as: cdap_activity\n" + KIND):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("seed: 2\ndata: data.py:build\nrun: [travel]\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "package.yaml").write_text(f"package: travel\nsteps:\n  - model: models/cdap.yaml\n{step_extra}")
-    (pkg / "models" / "cdap.yaml").write_text(cdap)
-    (pkg / "models" / "cdap_indiv.yaml").write_text(INDIV)
-    (pkg / "models" / "cdap_extra.yaml").write_text(EXTRA)
-    (pkg / "models" / "cdap.csv").write_text("name,index,value,note\nb_m,*,1.5,\nasc_n,*,-0.3,\ncoef_H_11,*,4.0,\n")
-    return tmp_path
+from choicegraph.core.lint.graph import describe
+from choicegraph.errors import SpecError
+from joint_project import CDAP, KIND, make
 
 
 def test_members_choose_and_the_pattern_lands_on_persons(tmp_path):
@@ -80,7 +14,7 @@ def test_members_choose_and_the_pattern_lands_on_persons(tmp_path):
     cg.simulate()
     log = cg.log.frame.filter(pl.col("model") == "cdap")
     assert sorted(log["key"]) == list(range(1, 10))
-    assert "(cdap does not record reasons)" in cg.log.where(model="cdap").explain().text
+    assert "this kind of model keeps no reasons" in cg.log.where(model="cdap").explain().text
     assert log["prob"].is_between(0, 1).all() and (log["prob"] > 0).all()
     persons = cg.view("persons")
     assert set(persons["cdap_activity"]) <= {"M", "N", "H"} and persons["cdap_activity"].null_count() == 0
@@ -120,6 +54,17 @@ def test_micro_only(tmp_path):
 def test_member_model_must_be_a_file(tmp_path):
     with pytest.raises(SpecError, match="spec file beside"):
         choicegraph.open(make(tmp_path, CDAP.replace("cdap_indiv.yaml", "cdap_indiv"))).simulate()
+
+
+@pytest.mark.parametrize("file", ["cdap", "cdap_indiv", "cdap_extra"])
+def test_a_coefficients_file_that_is_not_there_is_named_with_the_spec_that_names_it(tmp_path, file):
+    root = make(tmp_path)
+    spec = root / "packages" / "travel" / "models" / f"{file}.yaml"
+    text = spec.read_text().replace("coefficients: cdap.csv", "coefficients: gone.csv")
+    spec.write_text(text)
+    line = 1 + text[: text.index("coefficients:")].count("\n")
+    with pytest.raises(SpecError, match=rf"{file}\.yaml:{line}: {file}\.coefficients: .*gone\.csv not found"):
+        choicegraph.open(root).simulate()
 
 
 def test_a_step_without_the_kind_is_refused_and_lint_says_so(tmp_path):
