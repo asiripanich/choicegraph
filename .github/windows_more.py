@@ -1,9 +1,11 @@
 """Temporary: a console with its screen, Ctrl-C, a file of the run that is open, and long paths on Windows."""
 
 import ctypes
+import signal
 import subprocess
 import sys
 import time
+import traceback
 from ctypes import wintypes
 from pathlib import Path
 
