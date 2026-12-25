@@ -444,11 +444,14 @@ def _panels(
     shown: list[Shown] = []
     unlike: dict[str, list[str]] = {}
     for name, (panel, decl) in sorted(found.items(), key=lambda f: f[1][0].step is None):
-        base = [t for seen in own if (t := usable(seen.tables.get(name))) is not None]
+        every = [seen.tables.get(name) for seen in own]
+        every += [tables.get(name) for side in sides for pair in side.pairs for tables in pair]
+        narrowed = any(t is not None and t.narrowed for t in every)
+        base = [t for seen in own if (t := usable(seen.tables.get(name), narrowed)) is not None]
         columns = []
         for side in sides:
             theirs = side.panels.shown.get(name)
-            pairs = [(usable(a.get(name)), usable(b.get(name))) for a, b in side.pairs]
+            pairs = [(usable(a.get(name), narrowed), usable(b.get(name), narrowed)) for a, b in side.pairs]
             both = [(a, b) for a, b in pairs if b is not None]
             if theirs is None or not both:
                 continue
@@ -508,7 +511,7 @@ def _what(shown: Shown, top: _Seen, asked: Mapping[str, str]) -> dict:
         "rows": rows,
         "few": rows is not None and rows < FEW,
         "narrowed": all(t.narrowed for t in tables),
-        "not_narrowed_by": _not_by(panel, top, asked),
+        "not_narrowed_by": _not_by(panel, top, asked) if any(t.narrowed for t in tables) else list(asked),
     }
 
 

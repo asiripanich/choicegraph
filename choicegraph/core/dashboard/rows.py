@@ -79,9 +79,10 @@ class _Numbers:
         return (self.low > 0) | (self.high < 0)
 
 
-def usable(table: Table | None) -> Table | None:
-    """The table, or None where there is none: a Python summary that cannot be worked out for these rows has no columns."""
-    return None if table is None or not table.frame.width else table
+def usable(table: Table | None, narrowed: bool) -> Table | None:
+    """The table, or None where there is none. narrowed: whether the filters reach the panel in any run: a run whose
+    Python summary could not be worked out for the rows kept has that of everyone, which can't stand beside the others."""
+    return None if table is None or (narrowed and not table.narrowed) or not table.frame.width else table
 
 
 def alike(a: Panel, b: Panel) -> bool:

@@ -35,9 +35,7 @@ Masks = Mapping[str, "np.ndarray | None"]  # table -> which of its rows are kept
 class Table:
     """One panel of one run under some filters."""
 
-    frame: (
-        pl.DataFrame
-    )  # as core.tables.summaries.compute makes it; without columns when Python code fails on these rows
+    frame: pl.DataFrame  # as core.tables.summaries.compute makes it
     rows: int | None = None  # how many rows it counts, whatever their weight; None for a Python summary
     narrowed: bool = True  # False: the filters do not reach it, so it is that of everyone
 
@@ -165,12 +163,7 @@ class Index:
                 return df if mask is None or not narrowed else df.filter(mask)
 
             package = self.decl.packages[panel.package]
-            try:
-                frame = compute(s, package, table, skims, made, self.decl.constants)
-            except Exception:
-                if s.kind != "python" or not (filtered and narrowed):
-                    raise
-                frame = pl.DataFrame()  # a project's own code need not know what to do with the few rows, or none, kept
+            frame = compute(s, package, table, skims, made, self.decl.constants)
             rows = None if s.kind == "python" else self._counted(panel, table(s, str(s.table)))
             out[panel.name] = Table(frame, rows, narrowed or not filtered)
             return out[panel.name]
