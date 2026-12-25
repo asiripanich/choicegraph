@@ -794,7 +794,7 @@ class SkimVersionWriter:
         if state is not None and period is not None:  # how far this skim moved, for the loop's summary
             skims = self._ctx.project.world.current_skims()
             now = None if skims is None else skims.whole
-            if now is not None and name in now.names() and period in now.periods():
+            if now is not None and now.has(name, period):
                 moved = np.abs(np.asarray(array, np.float64) - now.matrix(name, period))
                 if moved.size:
                     state.skim_change = max(state.skim_change or 0.0, float(np.nanmax(moved)))
@@ -851,6 +851,10 @@ class DeclaredSkims:
     def block(self, name: str, period: str, orig, dest=None) -> np.ndarray:
         self._check(name)
         return self._s.block(name, period, orig, dest)
+
+    def has(self, name: str, period: str) -> bool:
+        self._check(name)
+        return self._s.has(name, period)
 
     def matrix(self, name: str, period: str) -> np.ndarray:
         self._check(name)

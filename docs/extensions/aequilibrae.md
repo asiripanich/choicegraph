@@ -148,6 +148,7 @@ classes:
   truck: {trips: [SMALL_TRUCKS, LARGE_TRUCKS], cost: "truck_toll_{period}", pce: 2}   # no trips of the models, and no skims
 ```
 
+- A class with `trips:` alone takes none of the run's trips. One that writes skims as well says `modes: []`.
 - They are the same in every pass of a loop, and `demand_change` doesn't count them.
 - They are for the whole region: `scale:`, and the share of households in a sample, leave them alone.
 - Traffic that uses the same roads at the same cost belongs in one class: each class costs a path search per iteration.

@@ -292,6 +292,11 @@ def parse_catalog(raw, where: str) -> list[Entry]:
     entries = [_entry(e, f"{where}: skims") for e in (raw if isinstance(raw, list) and raw else [raw])]
     if any(small is not None for _, _, small in entries[1:]):
         raise SpecError(f"{where}: skims: small_zones: goes with the first store; the others lie over its large zones")
+    stores = [store for store, _, _ in entries]
+    if twice := sorted({s for s in stores if stores.count(s) > 1}):
+        raise SpecError(
+            f"{where}: skims: lists the store {twice[0]} twice; name all its files in one entry, under omx:"
+        )
     return entries
 
 

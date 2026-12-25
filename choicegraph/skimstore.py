@@ -212,6 +212,9 @@ class SkimStore(Skims):
                 return key
         return None
 
+    def has(self, name: str, period: str) -> bool:
+        return self.serves(name, period) is not None
+
     def warm_keys(self, keys) -> float:
         """warm() for stored (name, period) keys, as a stack hands each layer its own."""
         if self.prefetch_mode == "off":
@@ -312,11 +315,13 @@ class SkimStack(Skims):
         return [*self.upper, *([] if self.lowest is None else [self.lowest])]
 
     def _layer(self, name: str, period: str) -> Skims:
-        """The layer that answers, or the lowest, whose error says that the skim is not there."""
-        for store in self.upper:
-            if store.serves(name, period) is not None:
-                return store
-        return self.upper[-1] if self.lowest is None else self.lowest
+        """The layer that answers, or else one whose error says what is missing: a layer with the skim, or the lowest."""
+        layers = self.layers
+        answers = (layer for layer in layers if layer.has(name, period))
+        return next(answers, next((layer for layer in layers if name in layer.names()), layers[-1]))
+
+    def has(self, name: str, period: str) -> bool:
+        return any(layer.has(name, period) for layer in self.layers)
 
     def names(self) -> set[str]:
         return set().union(*(layer.names() for layer in self.layers))

@@ -149,8 +149,14 @@ def _classes(body: dict, where: str, find: Callable[[str], Path | None]) -> dict
             # an assignment step reads the shared file too, with keys of its own: only a misspelt one is refused here
             if k not in _CLASS_KEYS and (meant or not shared):
                 raise SpecError(f"{at} has an unknown key {k!r}{meant or f'; it takes {sorted(_CLASS_KEYS)}'}")
-        if "trips" in c and not {"modes", "where", "from"} & set(c):
-            continue  # its trips are a file's, which the assignment reads
+        # a class with trips: carries a file's, which the assignment reads; alone, or with modes: [], it takes none of the run's
+        own = {"modes", "where", "from"} & set(c)
+        if c.get("trips") and (c.get("modes") == [] or not own and not c.get("skims")):
+            continue
+        if c.get("trips") and not own:
+            raise SpecError(
+                f"{at} has trips: and skims:; list under modes: whose trips it takes too, or modes: [] for none"
+            )
         if c.get("from", table) == table:  # any other is summed by the od_matrices step that reads its table
             out[str(name)] = _class(c, at, body)
     if not out:

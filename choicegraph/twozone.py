@@ -276,6 +276,9 @@ class TwoZoneSkims(Skims):
     def periods(self) -> list[str]:
         return self.large.periods()
 
+    def has(self, name: str, period: str) -> bool:
+        return name in self.small.pairs or self.large.has(name, period)
+
     def matrix(self, name: str, period: str) -> np.ndarray:
         raise DataError(
             f"skim {name!r}: there is no whole matrix between small zones ({len(self.zone_ids)} of them); "

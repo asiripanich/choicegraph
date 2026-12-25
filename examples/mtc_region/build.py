@@ -175,7 +175,8 @@ def main() -> None:
 
     files = region.fetch(cache, region.SOURCE, region.SHA256)
     links = work / "links.parquet"
-    if not links.exists():
+    trucks = {"cost_LRG_AM", "closed_LRG_AM"}  # columns that a file built by an earlier version lacks
+    if not links.exists() or not trucks <= set(pl.read_parquet_schema(links)):
         raw = network.fetch(cache, network.SOURCE, network.SHA256)
         work.mkdir(parents=True, exist_ok=True)
         network.links_table(network.read_dbf(raw["freeflow_links.dbf"])).write_parquet(links)

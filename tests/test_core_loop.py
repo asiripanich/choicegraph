@@ -78,6 +78,21 @@ def test_zones_outside_the_skims_and_missing_zones_are_refused():
         sum_trips("t", "demand", gap, "tour_id", OPTIONS, modes, np.array([10, 20, 30]))
 
 
+def test_a_class_of_a_files_trips_takes_the_runs_only_when_it_lists_them(tmp_path):
+    """The assignment reads the same classes, which is why trips: and skims: are among their keys."""
+    file = tmp_path / "supply.yaml"
+    opts = {"origin": "o", "destination": "d", "period": "out", "mode": "mode", "from": "tours"}
+    opts["classes"] = "supply.yaml#classes"
+    file.write_text(
+        "classes:\n  car: {modes: [drive], trips: CARS}\n  truck: {trips: TRUCKS}\n"
+        "  van: {trips: VANS, skims: {time: van_time}, modes: []}\n"
+    )
+    assert list(settings({"od_matrices": opts}, "x", lambda _: file)[1]["classes"]) == ["car"]
+    file.write_text(file.read_text().replace(", modes: []", ""))
+    with pytest.raises(SpecError, match=r"van has trips: and skims:; list under modes: whose trips"):
+        settings({"od_matrices": opts}, "x", lambda _: file)
+
+
 def test_msa_averages_the_iterations_after_the_first_and_measures_the_move():
     def mats(v):
         return OdMatrices("demand", np.array([1, 2]), {("car", "AM"): Cells(np.arange(4), np.full(4, float(v)))})

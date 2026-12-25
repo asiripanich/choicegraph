@@ -13,10 +13,11 @@ from choicegraph.core.project import Project
 from choicegraph.core.steps.team import BlockTeam
 from choicegraph.core.world.catalog import SkimCatalog, SkimSource, build_catalog, parse_catalog
 from choicegraph.core.world.log import ChoiceLog
-from choicegraph.data import Skims
+from choicegraph.data import DataContext, Skims
 from choicegraph.errors import DataError, SpecError
 from choicegraph.omx import export_omx
 from choicegraph.skimstore import SkimStoreWriter, store_digest
+from choicegraph.spec_tree import Ref
 from citydata import copy_city
 
 
@@ -48,6 +49,7 @@ def test_parse_takes_a_store_or_a_list_of_them():
         ([], "give an OMX file"),
         (["a", 3], "give an OMX file"),
         (["a", {"store": "b", "small_zones": "s"}], "small_zones: goes with the first store"),
+        (["a.omx", {"store": "a", "omx": "b.omx"}], "lists the store a twice"),
     ],
 )
 def test_parse_names_the_problem(raw, message):
@@ -70,11 +72,12 @@ def test_a_list_lays_each_store_over_the_ones_before_it(tmp_path):
     store(inputs / "a", [1, 2, 3])
     with SkimStoreWriter(inputs / "trucks", [1, 2, 3]) as w:
         w.add("TRUCKS", "AM", np.full((3, 3), 5.0))
+        w.add("TOLL", "", np.full((3, 3), 1.0))
     with SkimStoreWriter(inputs / "closed", [1, 2, 3]) as w:
         w.add("dist", "AM", np.full((3, 3), 9.0))
     cat = build_catalog(parse_catalog(["a", "trucks"], "p"), tmp_path, {})
     skims = cat.current()
-    assert skims.names() == {"dist", "TRUCKS"} and cat.copy().current() is skims
+    assert skims.names() == {"dist", "TRUCKS", "TOLL"} and cat.copy().current() is skims
     assert (skims.matrix("dist", "AM")[0, 2], skims.matrix("TRUCKS", "AM")[0, 2]) == (2.0, 5.0)
     assert cat.digest() == f"{store_digest(inputs / 'a')}+{store_digest(inputs / 'trucks')}" == cat.record()["digest"]
     # the last store that holds a matrix gives it, and a version written in a run lies over them all
@@ -87,6 +90,12 @@ def test_a_list_lays_each_store_over_the_ones_before_it(tmp_path):
     assert cat.current().warm(["dist", "TRUCKS"]) > 0 == cat.current().warm(["dist", "TRUCKS"])  # each read once
     with pytest.raises(DataError, match="no such skim"):
         cat.current().matrix("nothing", "AM")
+    with pytest.raises(DataError, match="'TRUCKS' has no period 'PM'"):  # said by the store that has the skim
+        cat.current().matrix("TRUCKS", "PM")
+    # each skim answers for its own periods, whichever the other stores have
+    reads = {Ref("od", "TOLL__PM"), Ref("od", "dist__AM"), Ref("od", "TRUCKS__PM")}
+    problems = DataContext({}, {}, skims=cat.current()).check(pl.DataFrame(), reads)
+    assert problems == ["od.TRUCKS__PM: skim 'TRUCKS' has no period 'PM' (it has ['AM'])"]
     store(inputs / "other", [1, 2])
     with pytest.raises(DataError, match="other zone ids"):
         build_catalog(parse_catalog(["a", "other"], "p"), tmp_path, {}).current()

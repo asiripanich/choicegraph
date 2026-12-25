@@ -55,6 +55,7 @@ takes that link's time in the period plus the piece's delay; the others keep the
 from __future__ import annotations
 
 import warnings
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -240,6 +241,10 @@ class _Links:
             trips = None if demand is None else demand.get((name, period))
             trips = np.zeros((n_zones, n_zones)) if trips is None else trips * scale
             for matrix in c["trips"] if demand is not None else ():
+                if step.skims.whole.has(matrix, ""):  # it would be loaded once in each period
+                    raise DataError(
+                        f"{self.where}: class {name}: trips: {matrix} has no period; give {matrix}__{period}"
+                    )
                 more = np.asarray(step.skims.whole.matrix(matrix, period), np.float64)
                 if not (np.isfinite(more).all() and more.min() >= 0):
                     raise DataError(
@@ -274,7 +279,9 @@ def assign_roads(step: StepContext) -> None:
     if transit is not None:
         lines = lines_and_walks(step, where, list(opts["periods"]), transit["walk"], zones.astype(np.int64))
     flows, results = [], []
-    with step.write_skims() as w:
+    written = transit is not None or any(c["skims"] for c in opts["classes"].values())
+    # a version with no skims would hide the last one, which has the loop's road times
+    with step.write_skims() if written else nullcontext() as w:
         empty = links.roads(zones)
         for period, hours in opts["periods"].items():
             roads = replace(empty, capacity=empty.capacity * hours)
@@ -294,7 +301,9 @@ def assign_roads(step: StepContext) -> None:
             for c in classes:
                 names = opts["classes"][c.name]["skims"]
                 if not names:
+                    _refuse_stranded(roads, c, done.time, opts["cores"])
                     continue
+                assert w is not None
                 sums = {m: done.time if m == "time" else links.column(m, f"{c.name} skims") for m in names}
                 for measure, m in skim(roads, c, done.time, sums, opts["cores"]).items():
                     w.add(names[measure], period, m)
@@ -305,6 +314,7 @@ def assign_roads(step: StepContext) -> None:
                 for name, found in skims:
                     for measure, names in transit["classes"][name]["skims"].items():  # written as each is found
                         m = found[measure] * (1.0 if measure == "boardings" else float(transit["per_minute"]))
+                        assert w is not None
                         for skim_name in skim_names(names):
                             w.add(skim_name, period, m)
     if demand is None:
@@ -319,16 +329,39 @@ def assign_roads(step: StepContext) -> None:
         )
 
 
+def _refuse_stranded(roads: Roads, cls: RoadClass, time: np.ndarray, cores: int) -> None:
+    """Stop when some of a class's trips have no open path: AequilibraE leaves them out. (skim() checks the other classes.)"""
+    if not cls.demand.any():
+        return
+    g = roads.network([cls], {"none": np.zeros(len(time))}).build_graph(MODES[0], "free_time", skimming=["sum_none"])
+    g.set_costs(np.where(cls.closed, np.inf, time + cls.cost))
+    stuck = (cls.demand > 0) & ~np.isfinite(np.array(g.compute_skims(cores=cores).results.skims["sum_none"]))
+    np.fill_diagonal(stuck, False)  # trips within a zone take no road
+    if stuck.any():
+        pairs = [(int(roads.zones[o]), int(roads.zones[d])) for o, d in np.argwhere(stuck)[:5]]
+        raise DataError(
+            f"class {cls.name}: {cls.demand[stuck].sum():,.0f} trips have no open path, such as between {pairs}"
+        )
+
+
 def _demand(step: StepContext, opts: dict, where: str) -> OdMatrices:
-    """The matrices the step loads, which have every class of the settings that has no trips: of its own, and no
-    period the settings leave out."""
+    """The matrices the step loads, which have every class of the settings but those of a file's trips alone, and no period the
+    settings leave out."""
     name = opts["matrices"]
     demand = step.matrices(name)
     summed = step.declarations.matrix_classes(name)
     assert summed is not None  # step.matrices found what the step sums
-    strange = sorted(k for k, c in opts["classes"].items() if k not in summed and ("modes" in c or not c["trips"]))
+    # as od_matrices reads the same classes: one with trips: alone, or with modes: [], takes none of the run's trips
+    of_run = {
+        k: c
+        for k, c in opts["classes"].items()
+        if not c["trips"] or c.get("modes") != [] and (c["skims"] or {"modes", "where", "from"} & set(c))
+    }
+    strange = sorted(set(of_run) - set(summed))
     if strange:
-        raise DataError(f"{where}: od_matrices.{name} has no classes {strange}; it has {sorted(summed)}")
+        more = "; a class with trips: that takes none of the run's trips says modes: []"
+        more = more if any(of_run[k]["trips"] for k in strange) else ""
+        raise DataError(f"{where}: od_matrices.{name} has no classes {strange}; it has {sorted(summed)}{more}")
     strange = sorted({p for c, p in demand.keys() if c in opts["classes"]} - set(opts["periods"]))
     if strange:
         raise DataError(f"{where}: the matrices hold trips in periods {strange}, which periods: does not list")

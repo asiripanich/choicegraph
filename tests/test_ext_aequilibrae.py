@@ -15,7 +15,7 @@ import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.steps.steps import ShippedStep
 from choicegraph.errors import DataError, SpecError
-from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, check, equilibrium, skim
+from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, _refuse_stranded, check, equilibrium, skim
 from choicegraph.skimstore import SkimStoreWriter
 from citydata import copy_city
 
@@ -300,6 +300,22 @@ def test_trips_from_a_file_join_the_traffic(tmp_path):
     assert np.allclose(links["volume"], links["volume_car"] + links["volume_truck"])
     room = links.select((pl.col("volume_car") + 2 * pl.col("volume_truck")) / (10.0 * hours)).to_series()
     assert np.allclose(links["volume_to_capacity"], room)
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_a_class_with_no_skims_writes_no_version_and_refuses_trips_with_no_way_through(tmp_path):
+    proj = project(tmp_path, capacity=1e6, loop=LOOP.replace("skims: {time: car_time}", "trips: car_time"))
+    text = (proj / "project.yaml").read_text().replace("demand_change: 0.05", "demand_change: 1")
+    (proj / "project.yaml").write_text(text)
+    cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 50})
+    cg.simulate()
+    assert cg.world.skim_catalog.record()["version"] is None  # an empty one would hide the times of the step before it
+    closed = [0, 0, 1, 0, 0, 0]
+    _refuse_stranded(roads(), cars(5), roads().time, 1)
+    _refuse_stranded(roads(), cars(0, closed=closed), roads().time, 1)
+    with pytest.raises(DataError, match=r"class car: 5 trips have no open path, such as between \[\(10, 20\)\]"):
+        _refuse_stranded(roads(), cars(5, closed=closed), roads().time, 1)
 
 
 @needs_aequilibrae
