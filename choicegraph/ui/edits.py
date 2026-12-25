@@ -107,6 +107,9 @@ class Session:
         if now == held.after or now is not None and not _reads(path, now):  # half written, by hand
             return held
         if now is not None and held.after is not None:
+            held.original, held.mine, held.after = (
+                files.ended_as(text, now) for text in (held.original, held.mine, held.after)
+            )
             original, clear = _carried(path, held.original, held.after, now)
             mine = _carried(path, held.mine, held.after, clear)[0]
             if _reads(path, original) and _reads(path, mine):

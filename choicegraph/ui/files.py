@@ -90,6 +90,16 @@ def as_was(original: str, edited: str) -> str:
     return mark + "".join(out)
 
 
+def ended_as(text: str, now: str) -> str:
+    """The text with its lines ended as those of `now` are, where they are all alike: Excel on Windows, and some editors, end
+    every line of a file anew as they save it, which changes none of them."""
+    windows = now.count("\r\n")
+    if windows not in (0, now.count("\n")):
+        return text
+    text = text.replace("\r\n", "\n")
+    return text.replace("\n", "\r\n") if windows else text
+
+
 def put_back(before: str, after: str, now: str, apart: bool) -> str | None:
     """`now` with the edit that made `after` out of `before` taken back, or None when the lines it changed were
     changed since. apart: a change since must leave a line between it and the edit's lines (YAML, where a line can

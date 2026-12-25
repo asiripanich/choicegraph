@@ -90,6 +90,17 @@ def test_undo_takes_back_the_apps_lines_and_keeps_a_row_added_by_hand(ws):
     assert path.read_text() == was + "b_hand,,1,,,\nb_hand2,,1,,,\n"
 
 
+@pytest.mark.parametrize("was, now", [(b"\n", b"\r\n"), (b"\r\n", b"\n")], ids=["to Windows' ends", "from them"])
+def test_undo_keeps_a_row_added_by_a_program_that_ends_every_line_anew(ws, was, now):
+    path = ws.root / CSV
+    path.write_bytes(before := path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", was))
+    set_cost(ws, "-9")
+    path.write_bytes(path.read_bytes().replace(was, now) + b"b_hand,,1,,," + now)
+    assert ws.changes()["total"] == 1
+    ws.undo({"all": True})
+    assert path.read_bytes() == before.replace(was, now) + b"b_hand,,1,,," + now
+
+
 def test_a_change_undone_from_an_old_list_is_refused_and_a_number_changed_again_by_hand_goes_back_too(ws):
     path = ws.root / CSV
     was = path.read_text()
