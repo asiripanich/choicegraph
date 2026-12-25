@@ -8,6 +8,10 @@ compiling the models' kernels.
 :file: _generated/showcase/quickstart-steps.html
 ```
 
+```{raw} html
+:file: _generated/showcase/video-getting-started.html
+```
+
 You need Python 3.11 or newer (see [Install](install.md)).
 
 ## 1. Install and make a project

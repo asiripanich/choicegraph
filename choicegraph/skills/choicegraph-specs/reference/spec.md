@@ -12,6 +12,7 @@ rows of the coefficients CSV ([how the import converts them](https://cg.amarin.d
 An `availability:` rule replaces a -999 term.
 
 
+
 For each chooser, `attributes:` gives each alternative its values, `availability:` drops the
 alternatives the chooser cannot take, `utilities:` (with the coefficients CSV) adds up the terms
 for the rest, `type:` and `nests:` turn utilities into probabilities, and the project's `method:`

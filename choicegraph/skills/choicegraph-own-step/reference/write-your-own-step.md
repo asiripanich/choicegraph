@@ -6,6 +6,7 @@
 `package.yaml`, and name the package in `project.yaml`.** That is a step of your own. Every step says which tables and columns it reads and
 writes, so `choicegraph lint` can check the run before it starts and a run in blocks knows where it may go.
 
+
 ```
 myregion/
   project.yaml                 names the package in run:
