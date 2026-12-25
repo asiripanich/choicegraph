@@ -21,6 +21,8 @@ can change between releases, and no compatibility shims are kept.
 - A scenario's loop that starts from the base run's road times links to the base's files instead of copying them.
 - `choicegraph compare` matches a Python summary whose text repeats (a mode for each zone) on its whole numbers too; it paired
   every row with every other of the same text.
+- `choicegraph compare` no longer lists a coefficients file as edited when the scenario changes that file and a later model reads its
+  logsum. A scenario file called `base.yaml` needs `--name`, as `runs/base` is the project's own run.
 - `choicegraph explain` answers in plain sentences. For one choice it says what was taken, how likely that was, and what spoke for and
   against it beside the likeliest other option, and whether the random draw decided it. For one option it says how many took it, how
   many the model expected, and what sets them apart from those that could have taken it and did not. For a whole model it lists every
