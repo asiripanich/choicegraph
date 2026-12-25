@@ -40,7 +40,7 @@ def test_a_project_that_chooses_the_same_ends_with_0(tmp_path, capsys):
     said = capsys.readouterr().out
     assert said.startswith(
         f"All 2 models choose what ActivitySim chose, for {N} households.\n"
-        "All 7 columns that both sides work out hold the same values.\n"
+        "All 10 columns that both sides work out hold the same values.\n"
     )
     assert "All differences" not in said
     assert pl.read_csv(tmp_path / "out/differences.csv").height == 0
@@ -152,7 +152,9 @@ def test_a_run_of_other_households_is_refused(tmp_path):
 
 
 def test_what_one_side_lacks_and_shadow_prices_are_said(tmp_path):
-    persons = pl.DataFrame({"person_id": [1], "telecommute": [0]})
+    run = write_run(tmp_path / "run")
+    persons = pl.read_parquet(run / "pipeline.parquetpipeline/persons/free_parking.parquet")
+    persons = persons.with_columns(telecommute=0)
     steps = {
         "compute_disaggregate_accessibility": {"proto_persons": persons},
         "telecommute_frequency": {"persons": persons},
@@ -305,7 +307,7 @@ def test_the_imported_project_chooses_what_activitysim_chose(imported, capsys):
     fault of ActivitySim's that the report names."""
     assert _compared(imported) == 0
     said = capsys.readouterr().out
-    assert said.startswith("24 of 25 models choose what ActivitySim chose, for 200 households.\nAll 158 columns")
+    assert said.startswith("24 of 25 models choose what ActivitySim chose, for 200 households.\nAll 160 columns")
     assert "nothing to correct in the project" in said
     table = _table(said)
     assert len(table) == 26 and {m: row[1] for m, row in table.items() if row[1] not in ("0", "columns")} == {

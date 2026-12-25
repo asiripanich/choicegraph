@@ -11,6 +11,7 @@ the links. What it works out itself (derived columns) it goes on working out, fr
 from __future__ import annotations
 
 from collections.abc import Iterable
+from functools import cached_property
 
 import numpy as np
 import polars as pl
@@ -56,21 +57,38 @@ class Tables:
                         made.setdefault(table, set()).add(column)
         return made
 
+    @cached_property
+    def written(self) -> set[tuple[str, str]]:
+        """The (table, column) pairs that any step of the project's run writes."""
+        return {w for t in self.project.graph.touched if t.in_plan for w in t.writes}
+
     def _check_inputs(self) -> None:
-        """The project has the zones, households and persons of the run."""
+        """The project has the zones, households and persons of the run, and no other zones or persons of the run's
+        households: those would be lost without a word when its tables are set to ActivitySim's."""
+        homes: pl.Series | None = None
         for name in FIXED:
-            theirs = self.theirs(name, len(self.run.steps) - 1)
+            theirs, ours = self.theirs(name, len(self.run.steps) - 1), self.project.view(name, set())
             if theirs is None:
                 continue
             key = self.decl.entities[name].key
-            have = self.project.view(name, set())[key]
-            lacks = theirs.filter(~pl.col(key).is_in(have.implode()))[key].to_list()
-            if lacks:
-                raise DataError(
-                    f"{len(lacks)} {name} of the ActivitySim run are not in the project's inputs, such as "
-                    f"{', '.join(map(str, lacks[:5]))}. Give both the same input files (inputs: in project.yaml, or "
-                    f"--inputs-dir)"
-                )
+            self._refuse(name, theirs[key], ours[key], "of the ActivitySim run are not in the project's inputs")
+            if name == "households":
+                homes = theirs[key]  # the run may hold a sample of the project's
+                continue
+            of = ""
+            if name == "persons" and homes is not None:
+                ours, of = ours.filter(pl.col("household").is_in(homes.implode())), " of its households"
+            self._refuse(name + of, ours[key], theirs[key], "in the project's inputs are not in the ActivitySim run")
+
+    @staticmethod
+    def _refuse(what: str, rows: pl.Series, others: pl.Series, why: str) -> None:
+        """Stop when the others lack any of these rows."""
+        alone = rows.filter(~rows.is_in(others.implode())).to_list()
+        if alone:
+            raise DataError(
+                f"{len(alone)} {what} {why}, such as {', '.join(map(str, alone[:5]))}. Give both the same input files "
+                f"(inputs: in project.yaml, or --inputs-dir)"
+            )
 
     # ---------------------------------------------------------------- ActivitySim's side
     def theirs(self, name: str, at: int | None = None) -> pl.DataFrame | None:

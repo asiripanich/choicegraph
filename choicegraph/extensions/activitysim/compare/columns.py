@@ -15,7 +15,7 @@ from choicegraph.core.packages.depends import stored
 
 from .found import ColumnFound
 from .known import COLUMNS
-from .tables import FIXED, Tables
+from .tables import FIXED, Tables, column_of, ids_in
 
 CLOSE = 1e-5  # ActivitySim keeps skims, and what it works out from them, in single precision
 
@@ -32,7 +32,7 @@ class Columns:
         self._made_after: dict[tuple[str, str], str] = {}  # the step that last made each derived column's namesake
 
     def check_inputs(self) -> None:
-        """The columns the project reads from its input files, before any table is set."""
+        """The columns and links the project reads from its input files, before any table is set."""
         t = self.tables
         first = next((k for k in range(len(t.run.steps)) if t.theirs("persons", k) is not None), None)
         if first is None:
@@ -40,9 +40,14 @@ class Columns:
         for name in FIXED:
             theirs, ours = t.theirs(name, first), t.project.view(name, set())
             assert theirs is not None
-            for column in t.decl.entities[name].attrs:
-                if column in theirs.columns and ours[column].null_count() < ours.height:
-                    self._compare(t.run.steps[first], name, column, theirs.select(theirs.columns[0], column), ours)
+            here = {column: pl.col(column) for column in t.decl.entities[name].attrs if column in theirs.columns}
+            for link in t.decl.one_links(name):
+                if (column := column_of(link, theirs.columns)) is not None:
+                    here[link.name] = ids_in(column)
+            for column, values in here.items():
+                if (name, column) in t.written and ours[column].null_count() == ours.height:
+                    continue  # no input: a step fills it
+                self._compare(t.run.steps[first], name, column, theirs.select(pl.first(), values.alias(column)), ours)
 
     def check(self, at: int) -> None:
         """The derived columns whose namesakes the step at this place made; the tables are set to it."""
