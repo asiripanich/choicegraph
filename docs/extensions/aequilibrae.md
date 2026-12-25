@@ -128,9 +128,14 @@ can hide car trips that still move.
 
 ## Traffic the models don't make
 
-Trucks, and cars that come from outside the region, take room on the roads too. Give their trips as matrices, one per
-name and period, in an OMX file with the zones of the skims (`SMALL_TRUCKS__AM`, `SMALL_TRUCKS__PM`, ...), in vehicles.
-List the file after the skims, and name its matrices under `trips:`:
+Trucks, and cars that come from outside the region, take room on the roads too.
+
+```{raw} html
+:file: ../_generated/showcase/traffic-trips.html
+```
+
+Give their trips as matrices, one per name and period, in an OMX file with the zones of the skims (`SMALL_TRUCKS__AM`,
+`SMALL_TRUCKS__PM`, ...), in vehicles. List the file after the skims, and name its matrices under `trips:`:
 
 ```yaml
 # project.yaml

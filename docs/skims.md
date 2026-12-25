@@ -129,10 +129,6 @@ skims: skims.omx     # inputs/skims.omx, converted on first use to the store inp
 - Put a new `skims.omx` in place of the old one and run: the run says that the file changed and converts it again. A
   store whose OMX files are gone is used as it is, and a saved run reads the store that is there. When several runs
   or processes need a store that is not made yet, one makes it and the others wait.
-- A list keeps what differs in a small file of its own. The stores of a list have the same zones. A scenario
-  that says `skims: [skims.omx, new_line.omx]` reads its few new matrices from `new_line.omx` and shares every
-  other one, in memory too, with the runs that read `skims.omx`. Matrices that are not skims, such as the truck trips a
-  [road assignment](extensions/aequilibrae.md) adds to its own, fit in such a file too.
 - An input adapter that builds skims in memory adds them with
   `world.use_skims(skims)`; a store named by `skims:` in `project.yaml` wins.
 - The choice log records, for each run and model, the
@@ -143,6 +139,24 @@ project.log.skims  # run, model, store, digest, version, version_digest, iterati
 ```
 
 A [scenario](scenarios.md) can give its own `skims:` block, which replaces the base's whole.
+
+### Several files as one
+
+A list keeps what differs in a small file of its own. Here a new bus line changes one skim, and trucks add a matrix:
+
+```yaml
+skims: [skims.omx, new_line.omx, trucks.omx, {times: {"*_FARE": 1.2}}]
+```
+
+```{raw} html
+:file: _generated/showcase/skims-list.html
+```
+
+- For each skim, the last file that has it wins. The files need the same zones.
+- A scenario with this list shares `skims.omx`, in memory too, with every other run that reads it.
+- `times:` comes last, and scales the skims of all the files as they are read.
+- A matrix need not be a skim. The trips of trucks that a [road assignment](extensions/aequilibrae.md#traffic-the-models-dont-make)
+  adds to its own fit in such a file too.
 
 ## Skim versions
 
