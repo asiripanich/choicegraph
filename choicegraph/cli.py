@@ -11,6 +11,7 @@ choicegraph run     examples/mtc_small --mode fractional
 choicegraph new     my_project --from mtc              # a project that extends the MTC starter (--copy: with all its files)
 choicegraph copy    tour_mode_choice                   # one step's files, into the project this folder is in
 choicegraph list                                       # the saved runs of the project this folder is in
+choicegraph compare activitysim asim/output my_project   # every choice beside those of an ActivitySim run
 choicegraph trace   tours.tour_mode                    # the steps that write and read a column
 choicegraph explain base tour_mode_choice --where household=72220
 choicegraph explain runs/base tour_mode_choice --shares
@@ -67,11 +68,11 @@ CORES_HELP = (
 )
 
 
+COMPARE_ACTIVITYSIM = "compare activitysim"  # a command of two words (main)
+
+
 def _data_flags(parser: argparse.ArgumentParser) -> None:
     """--sample, --inputs-dir and --skims-dir: local.yaml's keys, for one command (options, core.settings.options)."""
-
-    def folder(name: str):
-        return lambda text: f"{name}={Path(text).expanduser().absolute()}"
 
     def sample(text: str) -> str:
         ids = text.endswith((".csv", ".parquet"))
@@ -86,6 +87,13 @@ def _data_flags(parser: argparse.ArgumentParser) -> None:
         help="the households to use: a number or a share of them at random (1000, 10%%), ids ('[12, 15]'), a CSV or "
         "parquet file of ids, or all (over sample: in project.yaml and local.yaml)",
     )
+    _folder_flags(parser)
+
+
+def _folder_flags(parser: argparse.ArgumentParser) -> None:
+    def folder(name: str):
+        return lambda text: f"{name}={Path(text).expanduser().absolute()}"
+
     parser.add_argument(
         "--inputs-dir",
         metavar="FOLDER",
@@ -196,6 +204,54 @@ def cmd_compare(args) -> int:
     for line in result.lines():
         print(line)
     return 0
+
+
+def add_compare_activitysim(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        COMPARE_ACTIVITYSIM,
+        help="whether each model of a project chooses what ActivitySim chose, from its output folder",
+        description="Run each model of the project from the tables of a finished ActivitySim 1.6 run, as they stood just "
+        "before ActivitySim ran that model, with the random numbers ActivitySim drew, and list every choice and column "
+        "that differs. The exit code: 0 nothing differs apart from rounding, 1 something does, 2 the two cannot be "
+        "compared (the message says why).",
+    )
+    p.add_argument("output", help="the output folder of the ActivitySim run, which holds pipeline.parquetpipeline/")
+    p.add_argument(
+        "project", nargs="?", help="a project with the run's input files (default: the one this folder is in)"
+    )
+    p.add_argument(
+        "--model",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="only this model, by either side's name (repeatable), with the utilities of its first differing choices",
+    )
+    p.add_argument(
+        "--base-seed",
+        type=int,
+        default=0,
+        metavar="N",
+        help="rng_base_seed of the ActivitySim run, when its settings.yaml has one (default: 0, as ActivitySim's)",
+    )
+    p.add_argument(
+        "-o", "--out", metavar="FOLDER", help="where the files of differences go (default: compare-activitysim/ here)"
+    )
+    _folder_flags(p)
+    p.set_defaults(fn=cmd_compare_activitysim)
+
+
+def cmd_compare_activitysim(args) -> int:
+    # here and not at the top, as in cmd_import
+    from .extensions.activitysim.compare import comparison, report
+
+    found = comparison.compare(
+        args.output, args.project, args.model, base_seed=args.base_seed, options=option_pairs(args.option, "--option")
+    )
+    folder = Path(args.out or report.FOLDER)
+    report.write(found, folder)
+    for line in report.lines(found, folder):
+        print(line)
+    return int(found.differs)
 
 
 def add_list(commands: argparse._SubParsersAction) -> None:
@@ -990,6 +1046,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_config,
         add_list,
         add_compare,
+        add_compare_activitysim,
         add_new,
         add_copy,
         add_import,
@@ -1027,8 +1084,10 @@ def main(argv: list[str] | None = None) -> int:
     something; 2 the command was refused and nothing was done; 130 Ctrl-C. Errors go to stderr."""
     limits.raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
     atexit.register(gc.freeze)  # Python looks for garbage as it ends, in all it holds: 0.6 s after a lint, for nothing
-    args = build_parser().parse_args(argv)
-    args.argv = list(sys.argv[1:] if argv is None else argv)  # a run of several scenarios runs each with it
+    given = list(sys.argv[1:] if argv is None else argv)
+    two = " ".join(given[:2])
+    args = build_parser().parse_args([two, *given[2:]] if two == COMPARE_ACTIVITYSIM else given)
+    args.argv = given  # a run of several scenarios runs each with it
     for stream in (sys.stdout, sys.stderr):  # graph labels use arrows; Windows pipes default to cp1252
         if (getattr(stream, "encoding", None) or "utf-8").lower().replace("-", "") != "utf8" and hasattr(
             stream, "reconfigure"

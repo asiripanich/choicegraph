@@ -25,6 +25,7 @@ from choicegraph.data import positions
 
 from .columns import Columns
 from .draws import Draws
+from .known import FAULTS
 from .run import AsimRun
 from .tables import WINDOWS, Tables, column_of, ids_in, whole
 from .watch import Choices, Watch
@@ -80,6 +81,7 @@ CHOICE_SCHEMA = {
     "draw": pl.Float64,
     "distance": pl.Float64,
     "rounding": pl.Boolean,
+    "known_fault": pl.String,
 }
 
 
@@ -94,6 +96,8 @@ class ModelFound:
     logsum: float | None = None  # the largest difference from the logsums ActivitySim wrote
     logsums_differ: int = 0
     rows_alone: dict[str, pl.DataFrame] = field(default_factory=dict)  # table -> the rows that one side alone made
+    columns: int = 0  # compared after it
+    untold: bool = False  # it had choosers, and ActivitySim's tables do not say what they chose
     gain: float = 0.0  # how well ActivitySim's random numbers explain its choices
     seconds: float = 0.0
 
@@ -104,6 +108,10 @@ class ModelFound:
     @property
     def faults(self) -> int:
         return self.differ.height - self.rounding
+
+    @property
+    def differs(self) -> bool:
+        return bool(self.faults or self.logsums_differ or self.rows_alone)
 
 
 def steps_of(project: Project, run: AsimRun) -> tuple[dict[str, list[tuple[PackageDecl, StepDecl]]], list[ModelStep]]:
@@ -131,15 +139,16 @@ def steps_of(project: Project, run: AsimRun) -> tuple[dict[str, list[tuple[Packa
 class Checker:
     """The project's steps held against ActivitySim's, one ActivitySim step at a time."""
 
-    def __init__(self, tables: Tables, columns: Columns, base_seed: int):
-        self.tables, self.columns, self.base_seed = tables, columns, base_seed
+    def __init__(self, tables: Tables, columns: Columns, base_seed: int, explain: int = 0):
+        """explain: of how many differing choosers of each step to work out the utilities."""
+        self.tables, self.columns, self.base_seed, self.explain = tables, columns, base_seed, explain
+        self.explained: list[tuple[int, pl.DataFrame]] = []  # of the last step: chooser, BoundModel.explain's rows
         self.project = tables.project
         packages = self.project.declarations.packages
         self._touches = {
             id(packages[t.package].steps[int(t.step.rpartition(":")[2])]): t for t in self.project.graph.touched
         }
         self._later: set[tuple[str, str]] = set()  # what the steps after the one checked write
-        self.watches: dict[str, list[tuple[Any, Watch]]] = {}  # ActivitySim's step -> what was seen of each model
 
     def check(self, name: str, steps: list[tuple[PackageDecl, StepDecl]]) -> ModelFound:
         """The project's `steps` that do the work of the ActivitySim step `name`; the tables stand as it found them."""
@@ -150,6 +159,8 @@ class Checker:
         chooser = {"": ""}  # the table of the model that draws now
         draws = Draws(self.base_seed, name, lambda stream: _table_of(stream, chooser[""]))
         parts: list[pl.DataFrame] = []
+        self.explained = []
+        fault = FAULTS.get(name)
         streams, own = project.streams, set()  # own: the columns that hold choices the steps made for themselves
         with project._scratch():
             project.streams = draws
@@ -166,17 +177,22 @@ class Checker:
                     in_windows = getattr(model, "sequence", None) is not None and model.sequence.timetable
                     by_key = getattr(model, "alternatives_entity", None) is not None and not in_windows
                     watch = Watch(draws, model.name, _NONE if theirs is None else theirs, forced, by_key)
+                    watch.explain = self.explain - len(self.explained)
+                    if fault is not None:
+                        watch.fault = lambda bound: fault.bound(bound, self.tables)
                     tap = Tap(see=watch.see, logged=theirs if forced else None)
                     with tapping(tap):
                         result = project._run_step(pkg, step, "micro")
-                    self.watches.setdefault(name, []).append((step, watch))
+                    self.explained += watch.explained
                     seen = watch.choices()
                     if seen is None and result is not None:
                         seen = self._of_result(step, model, result, special, after)
+                    if seen is None and any(len(ids) for ids, _ in watch.logsums):
+                        found.untold = True
                     if seen is not None and not watch.took_theirs:
                         own |= _choice_columns(step, model)
                     if seen is not None:
-                        parts.append(self._differences(pkg, step, model, seen, after))
+                        parts.append(self._differences(name, pkg, step, model, seen, after))
                         found.choices += len(seen.ids)
                         found.gain += watch.waits()[1]
                     self._hold_logsums(found, model, watch, after)
@@ -234,8 +250,8 @@ class Checker:
             if len(other) != 1:
                 return None
             text = theirs[column].cast(pl.Int64).replace_strict([0, 1], [other[0], label], default=None)
-        option = text.replace_strict(names, list(range(len(names))), default=None, return_dtype=pl.Int64)
-        return pl.DataFrame({"key": theirs.select(key)["key"], "option": option}).drop_nulls()
+        chosen = text.replace_strict(names, list(range(len(names))), default=None, return_dtype=pl.Int64)
+        return pl.DataFrame({"key": theirs.select(key)["key"], "option": chosen}).drop_nulls()
 
     def _alternatives(self, pkg: PackageDecl, step: ModelStep, model: Any) -> tuple[pl.DataFrame, str]:
         """The alternatives of a model that chooses in rounds, and their key."""
@@ -264,7 +280,9 @@ class Checker:
                 ctx.timetable("persons", model.alternatives_from).set_windows(ids, theirs.select(hours).to_numpy())
 
     # ---------------------------------------------------------------- what differs
-    def _differences(self, pkg: PackageDecl, step: ModelStep, model: Any, seen: Choices, after: int) -> pl.DataFrame:
+    def _differences(
+        self, name: str, pkg: PackageDecl, step: ModelStep, model: Any, seen: Choices, after: int
+    ) -> pl.DataFrame:
         """The rows of the choices that are not ActivitySim's."""
         at = np.flatnonzero(seen.ours != seen.theirs)
         label = self._labels(pkg, step, model)
@@ -282,6 +300,7 @@ class Checker:
                 "draw": seen.draw[at],
                 "distance": seen.distance[at],
                 "rounding": close,
+                "known_fault": [FAULTS[name].says if k else None for k in seen.known[at].tolist()],
             },
             schema=CHOICE_SCHEMA,
         )
@@ -329,7 +348,7 @@ class Checker:
         else:
             return None
         unknown = np.full(len(result.keys), np.nan)
-        return Choices(result.keys, result.options, their, result.prob, unknown, unknown, unknown)
+        return Choices(result.keys, result.options, their, result.prob, unknown, unknown, unknown, unknown > 0)
 
     def _hold_logsums(self, found: ModelFound, model: Any, watch: Watch, after: int) -> None:
         """The logsums a model worked out against those ActivitySim wrote for its choosers in the same step."""
@@ -354,8 +373,8 @@ class Checker:
     ) -> None:
         """What the steps wrote besides their choices, against ActivitySim's tables after its step. own: the columns of
         choices the steps made for themselves, which are compared already."""
-        if own and found.differ.height:
-            return  # the other columns follow from choices that differ
+        if found.differ.height and (own or (found.differ["p_activitysim"] == 0).any()):
+            return  # the steps went on with choices that differ, so what they wrote follows from those
         entities = self.project.declarations.entities
         chosen = set().union(*(_choice_columns(s, self.project._compiled(s)[0]) for _, s in steps if _is_model(s)))
         written: dict[str, set[str]] = {}
@@ -395,10 +414,13 @@ class Checker:
                     pl.col("_theirs").alias("activitysim"), pl.col("_ours").alias("choicegraph"), *on
                 )
             same = pl.concat([same, pairs.select("_ours", "_theirs").drop_nulls()])
-            if pairs.height:
+            if alone.height:
+                columns = set()  # what these rows hold follows from which there are
+            elif pairs.height:
                 columns = {c for c in ours.columns if c != key}
         columns = columns & set(ours.columns) - {"weight"}
         self._keep_own(table, columns, ours, theirs, same)
+        differ = found.differ.filter(pl.col("table") == table)["id"]
         for column in sorted(columns):
             link = decl.link(table, column)
             their_column = column_of(link, theirs.columns) if link is not None else column
@@ -408,6 +430,7 @@ class Checker:
             b = theirs.select(pl.col(theirs.columns[0]).alias("_theirs"), pl.col(their_column).alias("theirs"))
             both = a.join(b, on="_theirs", how="left")
             if column in chosen:  # the value most of those without a choice here have is ActivitySim's for none
+                both = both.filter(~pl.col("_theirs").is_in(differ.implode()))  # told as choices
                 none = both.filter(pl.col("ours").is_null())["theirs"].drop_nulls().mode()
                 both = both.filter(pl.col("ours").is_not_null() | ~pl.col("theirs").is_in(none[:1].implode()))
             elif (table, column) in self._later:

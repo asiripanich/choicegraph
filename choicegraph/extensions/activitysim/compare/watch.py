@@ -11,6 +11,7 @@ mean) is read off the choices: of every count up to draws.AHEAD, the one under w
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -37,6 +38,7 @@ class Choices:
     p_theirs: np.ndarray
     draw: np.ndarray
     distance: np.ndarray  # from the draw to the nearest edge of ActivitySim's alternative; 0 where they agree
+    known: np.ndarray  # whether a known fault of ActivitySim's makes its choice (compare.known)
 
     @classmethod
     def joined(cls, parts: list[Choices]) -> Choices:
@@ -55,13 +57,15 @@ class _Seen:
     p_theirs: np.ndarray
     low: np.ndarray  # the edges of ActivitySim's alternative
     high: np.ndarray
+    known: np.ndarray  # (choosers, waits): whether a known fault of ActivitySim's makes its choice
 
 
 @dataclass
 class Watch:
     """draws: ActivitySim's numbers. theirs: ActivitySim's choices (key, option). forced: whether the step takes them
     in place of its own (a kind that draws again until a party fits does not). by_key: an option is the key of a row of
-    the alternatives' table, not its place among the alternatives."""
+    the alternatives' table, not its place among the alternatives. fault: our bound model as a known fault of
+    ActivitySim's has it. explain: how many differing choosers to work out the utilities of."""
 
     draws: Draws
     stream: str
@@ -69,6 +73,9 @@ class Watch:
     forced: bool = True
     by_key: bool = False
     order: np.ndarray | None = None  # ActivitySim's order of the alternatives, where it is not the spec's
+    fault: Callable[[Any], Any | None] = lambda bound: None
+    explain: int = 0
+    explained: list[tuple[int, pl.DataFrame]] = field(default_factory=list)  # chooser, BoundModel.explain's rows
     logsums: list[tuple[np.ndarray, np.ndarray]] = field(default_factory=list)
     _seen: list[_Seen] = field(default_factory=list)
     _chosen: list[Choices] = field(default_factory=list)
@@ -88,8 +95,15 @@ class Watch:
             self.draws.take_up_to(self.stream, ids, sampled)
         numbers = self.draws.ahead(self.stream, ids)
         taken = self.draws.taken(self.stream, ids)
-        self._seen.append(self._look(ids, P, options, numbers))
-        self.draws.take_up_to(self.stream, ids, taken + self.waits()[0] + 1)
+        seen = self._look(ids, P, options, numbers)
+        wrong = (seen.ours != seen.theirs[:, None]).any()
+        if wrong and (as_theirs := self.fault(bound)) is not None:
+            seen.known = self._look(ids, as_theirs.probabilities(), options, numbers).ours == seen.theirs[:, None]
+        self._seen.append(seen)
+        waits = self.waits()[0]
+        self.draws.take_up_to(self.stream, ids, taken + waits + 1)
+        if wrong and len(self.explained) < self.explain:
+            self._explain(bound, seen, options, waits)
 
     @property
     def took_theirs(self) -> bool:
@@ -122,7 +136,20 @@ class Watch:
             np.where(has, P[rows, at], 0.0),
             np.where(has, low, np.nan),
             np.where(has, up_to[rows, at], np.nan),
+            np.zeros(numbers.shape, dtype=bool),
         )
+
+    def _explain(self, bound: Any, seen: _Seen, options: np.ndarray, waits: int) -> None:
+        """The utilities of both sides' alternatives, for the first choosers whose choice differs."""
+        for i in np.flatnonzero(seen.ours[:, waits] != seen.theirs)[: self.explain - len(self.explained)]:
+            mine = options if options.ndim == 1 else options[i]
+            names = np.asarray(bound.alt_names if bound.drawn is None else bound.alt_ids[i]).astype(str)
+            both = [
+                str(names[at[0]]) for o in (seen.theirs[i], seen.ours[i, waits]) if len(at := np.flatnonzero(mine == o))
+            ]
+            why = bound.explain(bound.ids[i]).filter(pl.col("alternative").is_in(both))
+            order = pl.col("alternative").replace_strict(both, range(len(both)))
+            self.explained.append((int(seen.ids[i]), why.sort(order, maintain_order=True)))
 
     def waits(self) -> tuple[int, float]:
         """(how many numbers ActivitySim took between those the step knows of and the choice, how much likelier that
@@ -142,9 +169,8 @@ class Watch:
         for s in self._seen:
             u = s.draws[:, k]
             out = np.maximum(np.maximum(s.low - u, u - s.high), 0.0)
-            parts.append(
-                Choices(s.ids, s.ours[:, k], s.theirs, s.p_ours[:, k], s.p_theirs, u, np.where(np.isnan(out), 1.0, out))
-            )
+            out = np.where(np.isnan(out), 1.0, out)
+            parts.append(Choices(s.ids, s.ours[:, k], s.theirs, s.p_ours[:, k], s.p_theirs, u, out, s.known[:, k]))
         return Choices.joined(parts) if parts else None
 
     def _see_joint(self, bound: BoundJoint) -> None:
@@ -174,6 +200,7 @@ class Watch:
                         seen["p_theirs"],
                         u[:, 0],
                         np.where(mine[:, i] == theirs[:, i], 0.0, seen["distance"]),
+                        np.zeros(len(rows), dtype=bool),
                     )
                 )
         if bound.overflow_members.height:
@@ -183,7 +210,7 @@ class Watch:
             P = bound._overflow_bound().probabilities()
             seen = self._interval(P, theirs[:, None] == np.arange(len(names)), u, np.zeros(len(names), bool))
             self._chosen.append(
-                Choices(ids, seen["picked"], theirs, seen["p_ours"], seen["p_theirs"], u, seen["distance"])
+                Choices(ids, seen["picked"], theirs, seen["p_ours"], seen["p_theirs"], u, seen["distance"], u < 0)
             )
 
     @staticmethod

@@ -102,6 +102,8 @@ class Columns:
 
     def add(self, step: str, name: str, column: str, both: pl.DataFrame) -> None:
         """A column compared, from (key, activitysim, choicegraph): the rows that differ are kept."""
+        if not both.height:
+            return
         wrong = differing(both["choicegraph"], both["activitysim"])
         self.compared.add((name, column))
         if wrong.any():
