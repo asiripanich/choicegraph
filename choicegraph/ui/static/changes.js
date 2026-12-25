@@ -14,16 +14,23 @@ function wordFor(items) {
   return items.every((c) => c.kind === "number") ? "number" : "thing";
 }
 
+// some of the changes are older than the app, or made by hand beside its own; one can be both, changed before and again since
+function askingWords({ items, older, made }) {
+  const [c] = items;
+  if (items.length === 1) return made ? `${c.name} was changed before the app started too: it was ${shown(c, c.held)} then.` : "This was changed before the app started, or by hand.";
+  return `${older === items.length ? "All" : older} of these ${items.length} ${older === 1 ? "was" : "were"} changed before the app started, or by hand.`;
+}
+
 export function ChangeBar({ changes, step, saving, idle, undo }) {
   const [show, setShow] = useState(false);
-  const [asking, setAsking] = useState(null);  // a revert that would also take back changes made before the app started
+  const [asking, setAsking] = useState(null);  // a revert that would also take back changes the app did not make since it started
   const { groups, counts, total } = changes;
   useEffect(() => { if (!total) setShow(false); setAsking(null); }, [total]);
   const all = groups.flatMap((g) => g.items);
   const here = step && counts[step] || 0;
   const revert = (what, items) => {
-    const older = items.filter((c) => !c.here).length;
-    if (older) setAsking({ what, older, made: items.length - older });
+    const older = items.filter((c) => c.older).length;
+    if (older) setAsking({ what, items, older, made: items.filter((c) => c.here).length });
     else undo(what);
   };
   const go = (more) => { const a = asking; setAsking(null); undo({ ...a.what, ...more }); };
@@ -37,12 +44,12 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
         ${g.items.map((c) => html`<div class=${`chl${c.kind === "number" ? "" : " t"}`} key=${c.id}>
           <span title=${`${c.name} ${c.at}`}>${c.name} <span class="mut">${c.at}</span></span>
           <span class="old">${shown(c, c.was)}</span><span class="new">${gone(c, c.now)}</span>
-          <button class="link" aria-label=${`Undo ${c.name} ${c.at}`} onClick=${() => undo({ items: [c.id] })}>Undo</button></div>`)}`;
+          <button class="link" aria-label=${`Undo ${c.name} ${c.at}`} onClick=${() => c.here ? revert({ items: [c.id] }, [c]) : undo({ items: [c.id] })}>Undo</button></div>`)}`;
     })}</div>` : null}
   ${asking ? html`<div class="savebar dirty" role="alertdialog" aria-label="Which changes to take back">
-    <span>${asking.made ? `${asking.older} of these ${asking.older + asking.made}` : asking.older === 1 ? "This change" : `These ${asking.older}`} ${asking.older === 1 ? "was" : "were"} made before the app started.</span>
-    <span class="right row-gap">${asking.made ? html`<button class="btn" onClick=${() => go({ made_here: true })}>Only the ${asking.made} made since</button>` : null}
-      <button class="btn strong" onClick=${() => go({})}>${asking.made ? `All ${asking.older + asking.made}` : "Take them back"}</button>
+    <span>${askingWords(asking)}</span>
+    <span class="right row-gap">${asking.made ? html`<button class="btn" onClick=${() => go({ made_here: true })}>${asking.items.length === 1 ? `Back to ${shown(asking.items[0], asking.items[0].held)}` : asking.made === asking.items.length ? "Only what changed since" : `Only the ${asking.made} made since`}</button>` : null}
+      <button class="btn strong" onClick=${() => go({})}>${asking.items.length > 1 ? `All ${asking.items.length}` : asking.made ? `Back to ${shown(asking.items[0], asking.items[0].was)}` : "Take it back"}</button>
       <button class="btn" onClick=${() => setAsking(null)}>Cancel</button></span></div>` :
   html`<div class="savebar dirty"><b>${plural(total, wordFor(all))} changed</b><span class="mut">${models ? `in ${plural(models, "model")}` : "in the run order"}${saving ? ", saving…" : ""}</span>
     <button class="link" aria-expanded=${show ? "true" : "false"} onClick=${() => setShow(!show)}>${show ? "Hide changes" : "Show changes"}</button>

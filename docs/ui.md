@@ -106,12 +106,17 @@ the old value and the new, with:
 - **Bring my changes back** (or **Undo the last revert**), if that was not what you meant.
 
 In a project that [extends](concepts/packages.md#extending-another-project) a starter, a change is any difference from the
-starter, also one made by hand or before the app started; a revert asks before it takes those. In
+starter, also one made by hand or before the app started. In
 a project that owns its files, it is any difference from what the file held before the app first wrote it, for as long as the app runs.
+
+A revert asks before it takes back what was changed by hand or before the app started. **Only what changed since** leaves those, and a
+number that was changed before and again since goes back to what it was when the app started. A revert does what it says or nothing:
+one it cannot do exactly, or that would leave a project that does not load, is refused with the reason.
 
 Each edit changes only its own lines: a term is the lines from its `- ` to the next item, a coefficient row is
 one line of the CSV, and comments, line ends and every other line stay as they were. An edit that would not read back as
-meant, a term that is two terms, or a value that is not a number is refused and nothing is written. An edit shows at once, and lint checks
+meant, a term that is two terms, a value that is not a number, or a change the project would not load with is refused with the
+reason, and nothing is written. An edit shows at once, and lint checks
 the project again when you pause.
 
 A starter's files are never written. The first edit copies the one file it needs into the project's own package folder, at the same
@@ -128,15 +133,16 @@ project. When a revert leaves the copy the same as the starter's file, the copy 
   empty it to take it out, or **Add a setting**. One the extension fills in says **standard value**. A setting the step does not
   take, or a misspelt one, shows under **Does not fit**, as in `choicegraph lint`.
 - **Drag a step** to another place in its package, or use **Move up**, **Move down** and **Take out** in its **⋯** menu.
-  The steps the project took out are listed under the run order, each with **Put back**.
+  The steps the project took out are listed under the run order, each with **Put back**. In a package the project owns
+  these are the steps taken out since the app started, those of the starter it is a copy of, and models of your own that its list does not name.
   A step that now reads a column before it is written does not fit.
 
 Where it writes:
 
 - A setting of a starter's step goes to `steps:` in project.yaml, as the smallest change that gives the value
   you asked for (the starter's file is not copied). How shadow prices are found always goes there.
-- A setting of a step whose `models/<step>.yaml` the project owns is changed in that file: one line of its
-  `with:`, and a comment at its end stays. The same goes for a step written out in the project's own package.yaml.
+- A setting of a step whose `models/<step>.yaml` the project owns is changed in that file: the lines of its
+  `with:` that differ, and the comments beside them stay. The same goes for a step written out in the project's own package.yaml.
 - A move or a take out in a starter's package is one line of `steps:` in project.yaml
   ([changing one step](concepts/packages.md#changing-one-step)): `after:` the step before it, `first_in:` its stage when it is
   first, or `null` to take it out. The starter's `package.yaml` is not copied, so its later changes still reach

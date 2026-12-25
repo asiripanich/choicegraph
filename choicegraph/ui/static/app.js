@@ -144,7 +144,7 @@ function App() {
         ${step && step.error && unread ? null : !step ? html`<p class="loading">Reading the step…</p>` :
           step.error ? html`<div class="stopped"><h1>${step.id || "Step"}</h1><p class="error">${step.error}</p></div>` :
           html`<${StepPage} key=${`${step.id}|${((step.files || []).find((f) => f.open) || {}).file || ""}`} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} undo=${undo} changes=${changes} />`}
-        <${ChangeBar} changes=${changes} step=${where.id} saving=${saving > 0} idle=${idleWords(step)} undo=${undo} />
+        <${ChangeBar} changes=${unread ? NO_CHANGES : changes} step=${where.id} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idleWords(step)} undo=${undo} />
       </main>
     </div>
   </div>`;
