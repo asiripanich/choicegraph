@@ -8,27 +8,16 @@ after it.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import numpy as np
 import polars as pl
 
 from choicegraph.core.packages.depends import stored
 
+from .found import ColumnFound
+from .known import COLUMNS
 from .tables import FIXED, Tables
 
 CLOSE = 1e-5  # ActivitySim keeps skims, and what it works out from them, in single precision
-
-
-@dataclass
-class ColumnFound:
-    """A column that differs: where, how often and in which rows first."""
-
-    step: str  # ActivitySim's step that made it
-    table: str
-    column: str
-    rows: int  # compared
-    differ: pl.DataFrame  # key, activitysim, choicegraph: every row that differs
 
 
 class Columns:
@@ -39,6 +28,7 @@ class Columns:
         self.compared: set[tuple[str, str]] = set()
         self.found: list[ColumnFound] = []
         self.at_fault: set[tuple[str, str]] = set()
+        self.left_out: set[tuple[str, str]] = set()  # columns that number rows by their ids
 
     def check_inputs(self) -> None:
         """The columns the project reads from its input files, before any table is set."""
@@ -101,13 +91,26 @@ class Columns:
         self.add(step, name, column, both)
 
     def add(self, step: str, name: str, column: str, both: pl.DataFrame) -> None:
-        """A column compared, from (key, activitysim, choicegraph): the rows that differ are kept."""
+        """A column compared, from (key, activitysim, choicegraph): the rows that differ are kept, each once."""
         if not both.height:
             return
-        wrong = differing(both["choicegraph"], both["activitysim"])
         self.compared.add((name, column))
-        if wrong.any():
-            self.found.append(ColumnFound(step, name, column, both.height, both.filter(pl.Series(wrong))))
+        differ = both.filter(pl.Series(differing(both["choicegraph"], both["activitysim"])))
+        for told in self.found:
+            if (told.table, told.column) == (name, column):
+                differ = differ.filter(~pl.col(differ.columns[0]).is_in(told.differ[:, 0].implode()))
+        if differ.height:
+            self.found.append(
+                ColumnFound(step, name, column, both.height, differ, self._known(step, name, column, differ))
+            )
+
+    def _known(self, step: str, name: str, column: str, differ: pl.DataFrame) -> str | None:
+        """The fault of ActivitySim's that every row that differs shows."""
+        theirs = self.tables.theirs(name, self.tables.run.steps.index(step))
+        if (name, column) not in COLUMNS or theirs is None:
+            return None
+        says, shows = COLUMNS[name, column]
+        return says if theirs.join(differ, on=theirs.columns[0], how="semi").select(shows.all()).item() else None
 
 
 def _made(theirs: pl.DataFrame, before: pl.DataFrame | None, column: str) -> pl.DataFrame:

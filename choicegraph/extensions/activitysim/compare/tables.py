@@ -12,10 +12,12 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+import numpy as np
 import polars as pl
 
 from choicegraph.core.packages.decl import LinkDecl
 from choicegraph.core.project import Project
+from choicegraph.data import positions
 from choicegraph.errors import DataError
 
 from . import draws
@@ -23,6 +25,7 @@ from .run import AsimRun, zone_columns
 
 # choicegraph's table -> ActivitySim's, where they have other names; the accessibility columns are zones' here
 TABLES = {"zones": ("land_use", "accessibility")}
+COLUMNS = {"escort_bundles": {"school_escort_direction": "direction"}}  # columns that have other names here
 FIXED = ("households", "persons", "zones")  # their rows are the project's inputs
 # links whose ActivitySim column is not called as the link, or as the link with _id
 LINK_COLUMNS = {"chauffeur": "chauf_id", "chauffeur_tour": "chauf_tour_id"}
@@ -80,7 +83,13 @@ class Tables:
             df = self.run.table(source, at)
             if df is None:
                 continue
-            df = df.rename({df.columns[0]: key}) if df.columns[0] != key and key not in df.columns else df
+            df = df.rename(COLUMNS.get(name, {}))
+            df = df.select(key, pl.exclude(key)) if key in df.columns else df.rename({df.columns[0]: key})
+            if "vehicle_type" in df.columns and name == "vehicles":  # body_age_fuel, three columns here
+                parts = pl.col("vehicle_type").str.split("_")
+                whats = {"body_type": 0, "age": 1, "fuel_type": 2}
+                df = df.with_columns(parts.list.get(i, null_on_oob=True).alias(c) for c, i in whats.items())
+                df = df.with_columns(pl.col("age").cast(pl.Int64, strict=False))
             if found is None:
                 found = df
             else:
@@ -93,6 +102,15 @@ class Tables:
         known = set(zone_columns(df.columns))
         links = [link for link in self.decl.one_links(name) if link.target == self.project.world.zones]
         return [c for link in links if (c := column_of(link, df.columns)) is not None and c not in known]
+
+    def household(self, name: str, ids: np.ndarray, at: int) -> pl.Series:
+        """The household of each of these rows of a table."""
+        if name == "households":
+            return pl.Series(ids, dtype=pl.Int64)
+        theirs = self.theirs(name, at)
+        if theirs is None or "household_id" not in theirs.columns:
+            return pl.Series([None] * len(ids), dtype=pl.Int64)
+        return whole(theirs["household_id"])[positions(theirs[:, 0].to_numpy(), ids)]
 
     # ---------------------------------------------------------------- setting
     def keep_own(self, name: str, rows: pl.DataFrame) -> None:
@@ -107,7 +125,7 @@ class Tables:
         for name in present:
             self._set(name, self.theirs(name, at))
             if (own := self._own.pop(name, None)) is not None:
-                self._write(name, own)
+                self.write(name, own)
         members = self.decl.link("tours", "participants")
         if members is not None and "joint_tour_participants" in present:
             self._set_participants(members)
@@ -139,7 +157,7 @@ class Tables:
         if made:
             self.project.attach(name, theirs.select(pl.col(key).cast(pl.Int64), *(whole(theirs[c]) for c in made)))
 
-    def _write(self, name: str, rows: pl.DataFrame) -> None:
+    def write(self, name: str, rows: pl.DataFrame) -> None:
         """Columns of choicegraph's own, by key: stored where the table declares them, else kept for the run."""
         e = self.decl.entities[name]
         stored = [c for c in rows.columns if c in e.attrs]

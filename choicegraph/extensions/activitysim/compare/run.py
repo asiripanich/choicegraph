@@ -23,6 +23,7 @@ from choicegraph.errors import DataError
 
 PIPELINE = "pipeline.parquetpipeline"
 SETTINGS = {"multiprocess": "False", "use_explicit_error_terms": "False"}  # what the log has to say
+ZONE_LISTS = ("school_destinations",)  # text columns with the zones of several children, 12_8
 _RUNNING = re.compile(r"#run_model running step (\S+)")
 _SETTING = re.compile(r"SETTING (\w+): (.*)")
 
@@ -112,6 +113,7 @@ class AsimRun:
         df = df.select(*index, pl.exclude(index)).with_columns(
             pl.selectors.categorical().cast(pl.String), pl.selectors.enum().cast(pl.String)
         )
+        df = df.rename({c: c.replace(".", "_") for c in df.columns})  # vehicle_occup_3.5: names here have no dots
         return self.with_own_zones(df, zone_columns(df.columns))
 
     def _own_zone_numbers(self) -> pl.DataFrame | None:
@@ -123,12 +125,16 @@ class AsimRun:
         self._read.clear()
         return land.select(pl.col(land.columns[0]).alias("_in"), pl.col("_original_zone_id").alias("_own"))
 
-    def with_own_zones(self, df: pl.DataFrame, columns: Iterable[str]) -> pl.DataFrame:
+    def with_own_zones(self, df: pl.DataFrame, columns: list[str]) -> pl.DataFrame:
         """df with these columns' zones numbered as in the land use file; what is no zone (-1) stays."""
         zones = self._zones
         if zones is None:
             return df
-        held = [c for c in columns if c in df.columns and df[c].dtype.is_numeric()]
+        listed = [c for c in columns if c in ZONE_LISTS]
+        new = zones.select(pl.col("_in").cast(pl.String), pl.col("_own").cast(pl.String))
+        each = pl.element().replace(new["_in"], new["_own"])
+        df = df.with_columns(pl.col(c).cast(pl.String).str.split("_").list.eval(each).list.join("_") for c in listed)
+        held = [c for c in columns if df[c].dtype.is_numeric()]
         whole = df.with_columns(pl.col(c).fill_nan(None).cast(pl.Int64) for c in held)
         return whole.with_columns(
             pl.col(c).replace_strict(zones["_in"], zones["_own"], default=pl.col(c), return_dtype=pl.Int64)
@@ -138,5 +144,5 @@ class AsimRun:
 
 def zone_columns(columns: Iterable[str]) -> list[str]:
     """The columns of an ActivitySim table that hold zones, by their names (as its recode_columns does)."""
-    named = ("origin", "destination", "zone_id", "parking_zone")
+    named = ("origin", "destination", "zone_id", "parking_zone", *ZONE_LISTS)
     return [c for c in columns if c in named or (c.endswith("_zone_id") and c != "_original_zone_id")]

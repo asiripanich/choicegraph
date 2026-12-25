@@ -15,9 +15,7 @@ from pathlib import Path
 
 import polars as pl
 
-from .check import CHOICE_SCHEMA, ModelFound
-from .columns import ColumnFound
-from .comparison import Comparison
+from .found import CHOICE_SCHEMA, ColumnFound, Comparison, ModelFound
 
 FOLDER = "compare-activitysim"
 VALUES = 3  # differing rows of a column that the screen shows
@@ -151,6 +149,7 @@ def _column(c: ColumnFound) -> str:
     who = c.table.removesuffix("s")
     shown = "; ".join(f"{who} {i} has {_value(theirs)} in ActivitySim, {_value(ours)} here" for i, theirs, ours in rows)
     more = "; ..." if c.differ.height > VALUES else ""
+    more += f". {c.known_fault}" if c.known_fault else ""
     return f"{c.table}.{c.column} ({c.differ.height:,} of {c.rows:,}, after {c.step}): {shown}{more}"
 
 
