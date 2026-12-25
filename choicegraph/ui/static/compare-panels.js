@@ -65,9 +65,9 @@ export function Tip() {
     ${columns.map((c) => {
       const d = delta(panel, row, c.name);
       const w = words(d, c);
-      return html`<div class="ctiprow"><${Mark} slot=${c.slot} hollow=${!(d && d.clear)} /><span><span class="mono">${c.name}</span><br /><span class="mut">${shown(row.values[c.name], panel.value)}</span></span>
-        <span class="r"><strong>${w.text}</strong><br /><span class="mut">${w.range}${w.note === w.range ? "" : `, ${w.note}`}</span></span>
-        ${d && d.by ? html`<span class="ctipby">Moved most by <span class="mono">${d.by}</span></span>` : null}</div>`;
+      return html`<div class="ctiprow"><${Mark} slot=${c.slot} hollow=${!(d && d.clear)} /><span class="mono">${soft(c.name)}</span><strong>${w.text}</strong>
+        <span class="mut">${shown(row.values[c.name], panel.value)}, ${w.range}${w.note === w.range ? "" : `, ${w.note}`}</span>
+        ${d && d.by ? html`<span class="mut">Moved most by <span class="mono">${d.by}</span></span>` : null}</div>`;
     })}
   </div>`;
 }

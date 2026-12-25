@@ -580,8 +580,7 @@ details.summary summary { cursor: pointer; }
 .ctip > p { margin-bottom: 4px; }
 .ctiprow { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 0 7px; align-items: baseline; padding: 3px 0; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .ctiprow .mono { font-size: 12px; overflow-wrap: anywhere; }
-.ctiprow .r { text-align: right; }
-.ctipby { grid-column: 2 / -1; color: var(--mut); }
+.ctiprow > .mut { grid-column: 2 / -1; }
 
 /* what it says when there is nothing to draw, and what no filter reaches */
 .cstate { padding: 20px 18px; }
