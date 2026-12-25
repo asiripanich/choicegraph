@@ -127,8 +127,10 @@ uv run --with openpyxl python examples/mtc_region/targets.py WORK/project before
 uv run choicegraph calibrate places WORK/project
 uv run choicegraph calibrate places WORK/project --accept
 uv run --with openpyxl python examples/mtc_region/targets.py WORK/project places --cache WORK/cache
-uv run choicegraph calibrate modes WORK/project
-uv run choicegraph calibrate modes WORK/project --accept
+uv run choicegraph calibrate tours WORK/project
+uv run choicegraph calibrate tours WORK/project --accept
+uv run choicegraph calibrate trips WORK/project
+uv run choicegraph calibrate trips WORK/project --accept
 ```
 
 | in `fitted/` | what it gives the project |
@@ -136,7 +138,7 @@ uv run choicegraph calibrate modes WORK/project --accept
 | `coefficients/` | the fitted rows of four models, over the starter's: the way to school, the commutes, tour modes and trip modes |
 | `entities.yaml` | the groups that MTC's targets are written by, as columns: five parts of the region, purposes, cars owned, ways to travel |
 | `summaries.yaml` | the run counted by those groups |
-| `calibrations/` | `places` and `modes`: which constants move, and to fit which targets |
+| `calibrations/` | `places`, `tours` and `trips`: which constants move, and to fit which targets |
 
 With `--shadow-pricing` a school of a fitted project takes up to a fifth more pupils than it has places, and need not be full (`balance:
 ceiling`): filling every school exactly and the survey's short ways to school do not go together.

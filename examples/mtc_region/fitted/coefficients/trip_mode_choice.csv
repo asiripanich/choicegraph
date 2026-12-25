@@ -39,7 +39,7 @@ joint_auto_ASC,social/TNC_SHARED,-7
 joint_auto_ASC,othdiscr/TAXI,-7
 joint_auto_ASC,othdiscr/TNC_SINGLE,-7
 joint_auto_ASC,othdiscr/TNC_SHARED,-7
-# Found by `choicegraph calibrate modes` for MTC's targets of 2015 (README.md)
+# Found by `choicegraph calibrate trips` for MTC's targets of 2015 (README.md)
 sr2_ASC,work/SHARED2FREE,-0.040773
 sr2_ASC,work/SHARED2PAY,-0.040773
 sr2_ASC,work/WALK,-5.061365

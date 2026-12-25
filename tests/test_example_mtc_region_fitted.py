@@ -142,7 +142,7 @@ def test_the_calibrations_read_the_times_that_the_last_loop_settled_on(project):
 
 
 @pytest.mark.slow  # lint reads 33 specs
-@pytest.mark.parametrize("name", ["places", "modes"])
+@pytest.mark.parametrize("name", ["places", "tours", "trips"])
 def test_every_line_of_a_calibration_moves_a_coefficient_and_every_target_has_a_group(
     project, monkeypatch, name, capsys
 ):

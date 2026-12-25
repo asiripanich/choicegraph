@@ -2,7 +2,7 @@
 
 **Can the models be brought in line with the region they run on?** The example's constants come with ActivitySim. In the Bay Area
 they make twice as many transit trips as the surveys found, and six times as many by taxi and ride hail. `choicegraph calibrate` moved
-141 numbers until the models met [the 182 targets](bay-area-targets.md) that the Metropolitan Transportation Commission (MTC) fitted its
+140 numbers until the models met [the 182 targets](bay-area-targets.md) that the Metropolitan Transportation Commission (MTC) fitted its
 own model to for 2015.
 
 **The fitted models meet all 182 targets, and as shipped they met 59.** The traffic counts, which nothing was fitted to, are closer too:
@@ -18,11 +18,11 @@ The other two targets are how far pupils and students travel to school.
 ## The steps
 
 ```{image} _static/bay-area/fit.svg
-:alt: Surveys of where people work and study fit "places", surveys of how they travel fit "modes", and then the whole run is tested on traffic counts that nothing was fitted to.
+:alt: Surveys of where people work and study fit "places", surveys of how they travel fit "tours" and then "trips", and the whole run is tested on traffic counts that nothing was fitted to.
 :width: 100%
 ```
 
-Both fits are ordinary [calibrations](calibration.md): a file that lists which constants may move, and the targets. Neither
+The three fits are ordinary [calibrations](calibration.md): a file that lists which constants may move, and the targets. None of them
 changes how people weigh time, cost or walking, so a dearer fare or a new line still works through the model as before.
 
 ## Before and after
@@ -87,6 +87,8 @@ They came much closer, but two things are not right yet:
   together with the short ways to school that the survey found: the prices of schools far from where pupils live grew without end, and the
   whole region did not settle. Now a school takes up to a fifth more pupils than it has places, and it need not be full. That leaves
   little to fit: a mile to school weighs 0.05 more than in ActivitySim's constants, where it was 0.33 with every school full.
+- **Enough people in the smallest group.** In 50,000 households the pupils make only 19 tours by light rail. A fit to those follows
+  chance: in the whole region it missed three small groups of riders. So the tours were fitted once more on 200,000 households.
 - **Pupils with a parent.** A parent takes 70% of the pupils to school in the model, and an escorted child gets the parent's way to travel, BART
   or a taxi too. No constant of the pupils can change that, so the fit pushed them to their limits. Such a pupil now counts as in the car,
   as the survey has it, unless the two walk or cycle.
@@ -111,10 +113,15 @@ $ uv run --with openpyxl python examples/mtc_region/targets.py WORK/project fitt
 $ uv run choicegraph calibrate places WORK/project             # about 5 minutes
 $ uv run choicegraph calibrate places WORK/project --accept
 $ uv run --with openpyxl python examples/mtc_region/targets.py WORK/project places --cache WORK/cache
-$ uv run choicegraph calibrate modes WORK/project              # about 20 minutes
-$ uv run choicegraph calibrate modes WORK/project --accept
+$ uv run choicegraph calibrate tours WORK/project              # about 15 minutes
+$ uv run choicegraph calibrate tours WORK/project --accept
+$ uv run choicegraph calibrate trips WORK/project              # about 5 minutes
+$ uv run choicegraph calibrate trips WORK/project --accept
 $ uv run choicegraph run WORK/project --name refitted
 ```
+
+This is for the 50,000 households that `build.py` takes by itself, which meets most targets. The small groups need more: build with
+`--households 200000`, and give `calibrate trips` a `--sample 100000`, or it needs more than 16 GB of memory.
 
 `targets.py` downloads MTC's workbooks, writes a target file for each summary and has the calibrations read the times that the run
 settled on. From then on every run says how many targets it meets:
@@ -127,7 +134,7 @@ targets: tour_modes: 93 of 93 target rows inside
 targets: trip_modes: 42 of 42 target rows inside
 ```
 
-[`fitted/`](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#fitted-to-the-regions-surveys) holds the two
+[`fitted/`](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#fitted-to-the-regions-surveys) holds the three
 calibrations and the constants they found.
 
 </details>

@@ -19,7 +19,7 @@ A run is read for its totals, since the constants that are fitted decide how tou
 
 A run with the loop is read for its roads and transit too: the times it settled on join the project's skims, for the
 calibrations, which run no loop, to choose by. (The loop itself starts from empty roads, whatever they are.) So run this on a
-run of the whole loop first, and again on the run that `places` made, before `modes`.
+run of the whole loop first, and again on the run that `places` made, before `tours`.
 """
 
 import argparse
