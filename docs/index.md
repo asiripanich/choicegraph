@@ -23,6 +23,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | read and edit a project in the browser (experimental) | [The browser app](ui.md) |
 | fit coefficients to observed targets | [Calibration](calibration.md) |
 | run a big region, or many scenarios | [Workers, memory and chunks](workers-memory-chunks.md), [Scenarios](scenarios.md) |
+| know why someone chose what they chose | [Explain a choice](explain.md) |
 | know how sure a forecast is | [Studies](studies.md) |
 | know what works today | [Status](status.md) |
 | see why it is faster | [Why choicegraph is faster](why-faster.md) |
@@ -91,7 +92,7 @@ measured](performance.md#v0-1-0-benchmark) are on the Performance page.
   assignment step turns their trips into new skims, and the two repeat until demand
   stops moving.
 - **A choice log:** every model writes every choice to one log. Outputs are views of
-  it, and `explain` tells you why choosers chose what they chose.
+  it, and [`explain`](explain.md) tells you why choosers chose what they chose.
 - **Micro or fractional runs:** a model runs on individual households, or on
   weighted population segments that receive choice shares. The ActivitySim starters run on
   individuals only.
@@ -167,6 +168,7 @@ ui
 
 concepts/packages
 models/inputs
+explain
 scenarios
 calibration
 studies

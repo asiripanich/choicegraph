@@ -46,6 +46,9 @@ The first run after the update compiles the kernels once more.
 - `explain --what-if` says what would have changed a choice: the choices are made again with the same random draws and one part of the
   utility that counts for more or less. `--what-if parking=2` makes one change and says who switches. In Python:
   `project.explain(..., what_if={"parking": 2})`.
+- The answers of `explain` have colours on a terminal: one for the option taken, one for the others, green and red for what speaks for and
+  against, and one for the random draw. A file or a pipe gets plain text; `NO_COLOR` and `FORCE_COLOR` are read.
+- `explain --shares` and `--shares --analytic` print the same kind of table as the other answers, with shares in percent.
 - `labels:` in a spec gives the parts of a utility plain names for `explain`, such as parking or fare, also where one coefficient
   multiplies a sum of several things. The MTC starter's mode, destination and car ownership models have them.
 - `explain` works for nearly every workplace and school location choice, and for the school escorting models, without reasons kept in the run.
