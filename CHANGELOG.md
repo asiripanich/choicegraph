@@ -5,6 +5,47 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- `choicegraph explain` answers in plain sentences. For one choice it says what was taken, how likely that was, and what spoke for and
+  against it beside the likeliest other option, and whether the random draw decided it. For one option it says how many took it, how
+  many the model expected, and what sets them apart from those that could have taken it and did not. For a whole model it lists every
+  option beside what the model expected. `--detail` prints every part of the utility side by side. `Project.explain` returns the same.
+- `labels:` in a spec gives the parts of a utility plain names for `explain`, such as parking or fare, also where one coefficient
+  multiplies a sum of several things. The MTC starter's mode, destination and car ownership models have them.
+- `explain` works for nearly every workplace and school location choice, and for the school escorting models, without reasons kept in the run.
+  Where the saved tables do not give the probabilities the run logged it counts those choices, and it says plainly which models it
+  can't explain.
+- `explain --where key=...` with a key that made no choice is an error; it said that 0 choosers chose.
+- `explain --top` lists 3 reasons for and 3 against (it listed 2 in all).
+
+### Checked against ActivitySim, choice by choice
+
+- `choicegraph compare activitysim ASIM_OUTPUT PROJECT` lists every choice a project makes that ActivitySim did not, model by
+  model. It runs each model from a finished ActivitySim 1.6 run's own tables with ActivitySim's random numbers, so no
+  difference is chance, and it names ActivitySim's own faults where they are the cause
+  ([how](docs/import-activitysim.md#6-check-that-it-chooses-the-same)).
+- The children that one car picks up at school are ordered by the evening's car times, as in ActivitySim, not by the morning's.
+  `activitysim.school_escort_tours` takes `with: {drop_off_order: ..., pick_up_order: ...}` instead of `with: {order: ...}`.
+
+### Import from ActivitySim
+
+- `choicegraph import activitysim` converts every row of ActivitySim 1.6's prototype_mtc_extended and production_semcog, and both
+  projects run every step on the data that ActivitySim ships. The import now writes the vehicle type and allocation models, school
+  escorting with its steps, and the disaggregate accessibilities with their templates. SEMCOG's four university models are left out on
+  purpose, and the report says what each of them does and which column stays blank without it.
+- `left(x, 2)` and `to_number(x)` in expressions: the first letters of a text code, and the number that it is.
+
+Import a folder again to get the changes below: a project that an earlier version imported keeps its old specs.
+
+- The import reads the tour scheduling spec that ActivitySim reads for each kind of tour (ARC's and MWCOG's university tours have one of
+  their own), and a mandatory tour's logsum reads the coefficients of its own purpose.
+- Terms on hours that overlap a chooser's other tours are counted as ActivitySim counts them, also where a preprocessor divides them
+  (MWCOG) or takes `&` of a flag and a count of free hours (PSRC).
+- A count of a household's other persons covers only those that the preprocessor's table holds (ARC, MWCOG).
+- The logsum of a destination reads what ActivitySim's choosers hold at that point: a person's columns and not the tour's, and at a stop
+  the trip's own origin and the half tour's end for both legs.
+- The composition of a joint tour reads its household's columns, not those of the same name of its person (ARC).
+- A person who works from home has no workplace for the models after the one that decides it (MWCOG, SEMCOG).
+
 ### Windows
 
 - choicegraph runs on Windows, and every test runs there for each change. With the same seed a run chooses the same as on Linux: compared

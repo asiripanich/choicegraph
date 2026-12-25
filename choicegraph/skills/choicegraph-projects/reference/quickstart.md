@@ -56,6 +56,7 @@ writes some: ActivitySim's final tables (`final_trips` and the rest, as Parquet)
 ```console
 $ choicegraph list
 $ choicegraph explain runs/base tour_mode_choice --shares
+$ choicegraph explain runs/base tour_mode_choice --where option=WALK
 ```
 
 ```python

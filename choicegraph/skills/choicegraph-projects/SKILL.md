@@ -46,7 +46,7 @@ Read a reference page when you need its rules, not all of them first:
    name replaces it). `choicegraph list PROJECT` shows the saved runs. The files to open are in
    `runs/NAME/outputs/PACKAGE/` (Parquet and CSV; the starter README names them). `choicegraph explain RUN MODEL
    --shares` says how a model's choices split; without `--shares`, and with `--where option=WALK` or `--where
-   key=ID`, it says why, from the saved run (no rerun needed). Two models need a rerun with
+   key=ID`, it says why, from the saved run (no rerun needed); `--detail` adds a table of every term. Two models need a rerun with
    `--option save.reasons=all` first, joint tour participation and trip destination; `cdap`, trip scheduling and vehicle allocation record none.
 7. **After an edit,** `choicegraph status RUN PROJECT` says which steps of a saved run are stale. It loads no
    data. To rerun only the stale steps, the run needs checkpoints from before them: save them in the first run
