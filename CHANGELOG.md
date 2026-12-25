@@ -3,7 +3,13 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
-## Unreleased
+## 0.2.0 (unreleased)
+
+Calibration, uncertainty studies, `explain` in plain sentences, faster roads and transit, and a review of the whole code:
+bugs put right, faster start and lookups, and modules in folders. Models choose as they did in 0.1.0, except where a fix below
+says otherwise. The first run after the update compiles the kernels once more.
+
+### Studies and scenarios
 
 - `choicegraph study NAME` runs `studies/NAME.yaml`: which constants, skims, coefficients and options are uncertain, and by how much. It
   runs the project as it is and once with every draw, for its scenarios too, as many at once as fit in memory, and says how far each result can
@@ -23,6 +29,9 @@ can change between releases, and no compatibility shims are kept.
   every row with every other of the same text.
 - `choicegraph compare` no longer lists a coefficients file as edited when the scenario changes that file and a later model reads its
   logsum. A scenario file called `base.yaml` needs `--name`, as `runs/base` is the project's own run.
+
+### Explain
+
 - `choicegraph explain` answers in plain sentences. For one choice it says what was taken, how likely that was, and what spoke for and
   against it beside the likeliest other option, and whether the random draw decided it. For one option it says how many took it, how
   many the model expected, and what sets them apart from those that could have taken it and did not. For a whole model it lists every
@@ -50,16 +59,37 @@ can change between releases, and no compatibility shims are kept.
 - `algorithm:` and `cores:` are no longer settings of the `aequilibrae` steps: take them out. The steps use every core that the run may
   (`--cores`), and the results do not depend on how many.
 - Trips with no open path stop the run and say whose they are and from where to where.
-- Results that change: road times and volumes differ from 0.1.1's by less than `gap:` leaves open. Between zones where several ways by
+- Results that change: road times and volumes differ from 0.1.0's by less than `gap:` leaves open. Between zones where several ways by
   transit feel equally short, riders take one of them, where AequilibraE split them over some or all; how long a trip feels is the
   same. A zone with stops in reach only on the way out, or only on the way back, has transit skims; they were 0.
 - For steps: `step.keep(value)` keeps something for the step's next pass of a loop, `step.kept()` gives it back, and `step.goes_on` says
   whether this is the first pass of a loop that may run more.
 
-## 0.1.1 (2026-12-25)
+### Added
 
-A review of the whole code: bugs put right, faster start and lookups, and modules in folders. Models choose as they did in 0.1.0,
-except where a fix below says otherwise. The first run after the update compiles the kernels once more.
+- Targets: `targets:` in a package's `models/summaries.yaml` gives a summary the values it should have (a CSV with
+  the summary's group columns and `target`, and a tolerance). Every run prints how many target rows are inside and
+  writes `outputs/<package>/targets/<name>.csv`.
+- `choicegraph calibrate NAME` moves the coefficients `calibrations/NAME/calibration.yaml` names until its targets are
+  met, several models together, and keeps the result as the scenario `NAME`. The one file holds the targets, what may
+  move (`parameters:`), where a pass stops (`run:`) and the method (`newton`, the default; `log_ratio`; or `spsa`).
+  `--accept` makes the result the project's own: cells of the project's CSV are written where they stand, and rows of a
+  parent's or an extension's CSV go to `coefficients/<model>.csv`, named under `coefficients:` in project.yaml.
+  `choicegraph lint --calibration NAME` says what it will do (docs/calibration.md). A target row no choice can give
+  (a misspelt name, a group the data has none of) is named and left out of the fit; a count or a sum on a `--sample`
+  run is held to the sample's share of its target. Models that choose in rounds (time of day) are fitted from each
+  round's probabilities, tours per person or by purpose from the frequency model that makes them, trips per tour
+  from stop frequency (a tour whose trips school escorting replaced counts as the run left it), and the day
+  pattern (CDAP) from each member's own probabilities. A target that reads what two models choose for the same rows
+  (hours by mode, distance by mode) is worked out from the last of them, each earlier one counting as drawn and
+  weighted by its chance of that choice. `--accept` takes the values the scenario holds, and a calibration that is
+  stopped or fails puts the last result back (its saved run waits in `runs/NAME.before`, as any replaced run's does), one killed outright has its scenario put back by the next calibration (until then `run --scenario` and `--accept` refuse its pass's trial), and a calibration of a name still running is refused. `--accept` reads a calibration that a stopped run of its scenario set aside.
+
+- `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
+  same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.
+  `summaries: {}` takes none of the parent's. A parent's summary that the project's run cannot work out (it reads
+  a column no step of the run makes) is left out, with a note in lint and in the run's output, instead of stopping
+  lint. Lint warns when a project writes again a summary that a parent's Python summary takes.
 
 ### Results that change
 

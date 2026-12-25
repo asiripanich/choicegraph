@@ -8,11 +8,12 @@ library of choice models that is the package's own folder; tests/test_layout.py 
     world/       what a run holds: its tables, its skims and its choice log
     choices/     running a choice model on rows of choosers
     steps/       the types of step a package lists, reading a package's files into them, and what a step is given
-    settings/    what the project's own files set: project.yaml, local.yaml, scenarios, studies
+    settings/    what the project's own files set: project.yaml, local.yaml, scenarios, studies, calibrations
     lint/        the model system as a graph: its problems, its drawings and its traces
     saved/       runs on disk, and carrying on from one
     project.py   `Project`: one run, step by step, in one process
     parallel/    one run in blocks of households, on several processes
+    calibration/ moving coefficients until the summaries of a run meet their targets
 
 The modules beside project.py are the commands, one each: launch.py (`choicegraph run` and `choicegraph.run`),
 side_by_side.py (several runs at once), study.py (`choicegraph study`) with study_results.py and study_page.py (what its

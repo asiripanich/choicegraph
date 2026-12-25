@@ -126,14 +126,14 @@ The less the trips change, the less there is left to do: on the Bay Area's roads
 for cheaper paths 7 times and the fourth twice, where an assignment from empty roads needs about 50. When more trips are gone
 between two zones than those paths can give back, part of the volumes stays and the other trips are loaded afresh.
 
-That, and path finding of its own, is why a pass is about six times as fast as in 0.1.1, which ran AequilibraE afresh in every
-pass:
+That, and path finding of its own, is why a pass takes about a sixth of the time it took in 0.1.0, which ran AequilibraE
+afresh in every pass:
 
 ```{raw} html
 :file: ../_generated/showcase/loop-pass-time.html
 ```
 
-The choices stay the same but for what the loop leaves open: 0.26% of the car trips differ between the two versions, where the
+The choices stay the same but for what the loop leaves open: 0.26% of the car trips differ between the two, where the
 loop stops as soon as under 1% of them move.
 
 Put an `aequilibrae.free_flow` step before the first model when the project's own

@@ -33,7 +33,7 @@ it did not reach:
 
 | | |
 | --- | --- |
-| run time | 296 s with warm kernels and skim store: 6 s of set-up, four passes of about 71 s (61 s of models, 10 s of road assignment) and 5 s of outputs. Without the reasons of one household for `choicegraph explain` (`save: reasons: none`) 199 s, where 0.1.1 took 384 s. FIRSTRUN |
+| run time | 296 s with warm kernels and skim store: 6 s of set-up, four passes of about 71 s (61 s of models, 10 s of road assignment) and 5 s of outputs. Without the reasons of one household for `choicegraph explain` (`save: reasons: none`) 199 s, where it took 384 s with AequilibraE. FIRSTRUN |
 | memory | peak 1.4 GB by the run's own count; the 3.0 GB skim store is mapped from disk |
 | passes | four: 4.45%, 1.13% and 0.65% of the car trips moved after passes 2, 3 and 4, so the loop stopped on its own at the 1% rule |
 | every assignment | settled (gap under 1e-3 in the first pass and 1e-4 after it), in 18, 40, 7 and 2 iterations |
@@ -41,7 +41,7 @@ it did not reach:
 That run did not skim transit. With `--transit`, the road assignment also skims the five walk to transit modes in
 each period, about 20 s a pass. A whole run (same machine and day, without reasons) then took 258 s: three passes of about
 72 s, 22 s to skim the empty roads' lines before them and 16 s to put the riders on the lines after them, with a peak of
-1.8 GB. In 0.1.1 a pass of that run took about 7 minutes.
+1.8 GB. With AequilibraE a pass of that run took about 7 minutes.
 
 Nothing bigger than 50,000 households was run with the loop: with `--households all` (2.8 million) the memory grows
 with the population, so that run belongs on a machine with much more than 16 GB. [docs/mtc-loop.md](../../docs/mtc-loop.md)
