@@ -1155,6 +1155,42 @@ also with <code class="docutils literal notranslate"><span class="pre">--detail<
 <span class="go">  Chance           decided 5,528 of the 12,062: the model's favourite for them was another, mostly DRIVEALONEFREE</span>
 </pre></div>
 </div>
+<p>What would have changed the choice (<code class="docutils literal notranslate"><span class="pre">--what-if</span></code>), with the same random draw:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">key</span><span class="o">=</span><span class="m">480412317</span><span class="w"> </span>--what-if
+<span class="go">Tour 480412317 took DRIVEALONEFREE, as the model expected.</span>
+<span class="go">The model gave it 70%. Next was SHARED2FREE, at 14%.</span>
+
+<span class="go">With the same random draw, it would have taken</span>
+<span class="go">  DRIVE_HVY   if travel time counted 72% less</span>
+<span class="go">  WALK        if walking and access counted 93% less</span>
+
+<span class="go">No other part changes it alone, from nothing to 3 times as much: parking, fare, tolls, running cost,</span>
+<span class="go">taxi or ride-hail fare, cycling, waiting, transfers, density and terrain.</span>
+
+<span class="go">Only this model is made again, not the steps after it.</span>
+</pre></div>
+</div>
+<p>And who switches when a part of the utility counts double (<a class="reference internal" href="concepts/choice-log.html#what-would-have-changed-it"><span class="std std-ref">how to read it</span></a>):</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--what-if<span class="w"> </span><span class="nv">parking</span><span class="o">=</span><span class="m">2</span>
+<span class="go">If parking counted double, 1,610 of the 176,155 tours would have taken another option,</span>
+<span class="go">with the same random draws.</span>
+
+<span class="go">                   took it   would have   difference</span>
+
+<span class="go">  DRIVEALONEFREE    56,701       55,895         -806</span>
+<span class="go">  SHARED2FREE       40,226       39,914         -312</span>
+<span class="go">  WALK_LOC           5,884        6,169         +285</span>
+<span class="go">  DRIVE_HVY          2,641        2,884         +243</span>
+<span class="go">  WALK_HVY           2,409        2,555         +146</span>
+<span class="go">  WALK_LRF           3,048        3,185         +137</span>
+<span class="go">  SHARED3FREE       41,325       41,193         -132</span>
+<span class="go">  WALK              12,062       12,182         +120</span>
+<span class="go">  BIKE               2,647        2,751         +104</span>
+<span class="go">  TNC_SINGLE         4,985        5,029          +44</span>
+
+<span class="go">Only this model is made again, not the steps after it.</span>
+</pre></div>
+</div>
 <p>The choices of one household, a line each:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">household</span><span class="o">=</span><span class="m">332073</span>
 <span class="go">4 tours</span>
@@ -1299,6 +1335,12 @@ also with <code class="docutils literal notranslate"><span class="pre">--detail<
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--detail</span></code></p></td>
 <td><p>a table of every part of the utility, beside the best rivals, in place of sentences</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--what-if</span></code></p></td>
+<td><p>what would have changed the choices: each part of the utility by itself, counting for nothing, half or double</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--what-if</span> <span class="pre">part=times</span></code></p></td>
+<td><p>the choices when a part counts so many times as much, e.g. <code class="docutils literal notranslate"><span class="pre">parking=2</span></code>, or <code class="docutils literal notranslate"><span class="pre">fare=0</span></code> for nothing; repeat it to change several at once</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--shares</span></code></p></td>
 <td><p>weighted shares by option instead of reasons, one row for every option chosen</p></td>

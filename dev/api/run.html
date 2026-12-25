@@ -555,16 +555,19 @@ choicegraph.shadow.ShadowPrices of your own.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.core.project.Project.explain">
-<span class="sig-name descname"><span class="pre">explain</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">top</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detail</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">where</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/project.html#Project.explain"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.project.Project.explain" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">explain</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">top</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detail</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">what_if</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">where</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/project.html#Project.explain"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.project.Project.explain" title="Link to this definition">¶</a></dt>
 <dd><p>Why the choosers of a model chose what they chose: <cite>project.explain(&quot;tour_mode_choice&quot;, option=&quot;BIKE&quot;)</cite>,
 or <cite>key=584</cite> for one of them. where filters as <cite>project.log.where</cite> does; top: how many reasons to name for
-and against; detail: a table of every term instead (core.saved.why).</p>
+and against; detail: a table of every term instead (core.saved.why). what_if: what would have changed the choices,
+with the same random draws: True for every amount in the utility by itself, or how many times as much some count,
+<cite>what_if={&quot;parking&quot;: 2}</cite> (core.saved.what_if).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>model</strong> (<em>str</em>)</p></li>
 <li><p><strong>top</strong> (<em>int</em>)</p></li>
 <li><p><strong>detail</strong> (<em>bool</em>)</p></li>
+<li><p><strong>what_if</strong> (<em>bool</em><em> | </em><em>dict</em><em>[</em><em>str</em><em>, </em><em>float</em><em>]</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>

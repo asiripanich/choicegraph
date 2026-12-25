@@ -536,6 +536,61 @@ link's name) or <code class="docutils literal notranslate"><span class="pre">hou
 household, its persons and their tours, through the links. A filter on an attribute of the chosen option, such as
 <code class="docutils literal notranslate"><span class="pre">chosen_zone_id=13</span></code>, is read from the world as it stands.</p>
 <p>Above 200,000 choices, the utilities are computed for an even sample of them, and the answer says so.</p>
+<section id="what-would-have-changed-it">
+<h3>What would have changed it<a class="headerlink" href="#what-would-have-changed-it" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">--what-if</span></code> makes the choices again with the random draws they had, and one part of the utility that counts for more or
+less. Whatever differs comes from that part, not from chance:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">key</span><span class="o">=</span><span class="m">480412317</span><span class="w"> </span>--what-if
+<span class="go">Tour 480412317 took DRIVEALONEFREE, as the model expected.</span>
+<span class="go">The model gave it 70%. Next was SHARED2FREE, at 14%.</span>
+
+<span class="go">With the same random draw, it would have taken</span>
+<span class="go">  DRIVE_HVY   if travel time counted 72% less</span>
+<span class="go">  WALK        if walking and access counted 93% less</span>
+
+<span class="go">No other part changes it alone, from nothing to 3 times as much: parking, fare, tolls, running cost,</span>
+<span class="go">taxi or ride-hail fare, cycling, waiting, transfers, density and terrain.</span>
+
+<span class="go">Only this model is made again, not the steps after it.</span>
+</pre></div>
+</div>
+<p>Asked about one option, it says how many would have taken it; about the whole model, how many would have taken another:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">option</span><span class="o">=</span>WALK<span class="w"> </span>--what-if
+<span class="go">12,062 tours took WALK.</span>
+<span class="go">This many would have, with the same random draws, if one part of the utility counted</span>
+
+<span class="go">                           for nothing     half   double</span>
+
+<span class="go">  walking and access            44,709   19,474    5,748</span>
+<span class="go">  density and terrain           15,850   13,839    9,009</span>
+<span class="go">  taxi or ride-hail fare        10,286   11,583   12,486</span>
+<span class="go">  travel time                   10,965   11,626   12,857</span>
+<span class="go">  running cost                  11,406   11,709   12,799</span>
+<span class="go">  fare                          11,413   11,796   12,400</span>
+<span class="go">  cycling                       11,476   11,817   12,321</span>
+<span class="go">  parking                       11,667   11,925   12,182</span>
+<span class="go">  waiting                       11,805   11,942   12,268</span>
+<span class="go">  tolls                         12,020   12,039   12,094</span>
+
+<span class="go">1 more part changes fewer choices.</span>
+
+<span class="go">Only this model is made again, not the steps after it.</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--what-if</span> <span class="pre">parking=2</span></code> makes one change, and says who switches. Repeat it to change several parts at once.</p>
+<ul class="simple">
+<li><p><strong>&quot;Counts double&quot;</strong> means that the part adds twice as much to the utility. For a cost, a time or a fare multiplied by a
+coefficient that is the same as twice the cost, time or fare. It is not for a part that bends, such as a logarithm or a
+distance in steps.</p></li>
+<li><p><strong>The parts</strong> are the amounts among the <a class="reference internal" href="../models/spec.html#labels"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">labels:</span></code></span></a>: a time, a cost, a count. A yes or no, such as
+owning no car, can't count for more, so it is not listed.</p></li>
+<li><p><strong>Only this model is made again.</strong> Destinations, tours and road times stay as they were. To see the whole effect, run a
+<a class="reference internal" href="../scenarios.html"><span class="std std-doc">scenario</span></a>.</p></li>
+<li><p>It needs a run with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code> (the default), whose draws belong to a chooser and an option. Choices that
+the saved tables can't make again are left as they were and counted in a note.</p></li>
+</ul>
+<p>In Python: <code class="docutils literal notranslate"><span class="pre">project.explain(&quot;tour_mode_choice&quot;,</span> <span class="pre">what_if=True)</span></code>, or <code class="docutils literal notranslate"><span class="pre">what_if={&quot;parking&quot;:</span> <span class="pre">2}</span></code>.</p>
+</section>
 <section id="when-the-chance-is-not-the-run-s">
 <span id="when-the-chance-is-not-the-runs"></span><h3>When the chance is not the run's<a class="headerlink" href="#when-the-chance-is-not-the-run-s" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">explain</span></code> reads the tables as the run ended. It checks the probabilities it computes against those the run logged, and
@@ -690,6 +745,7 @@ its own name.</p></li>
 <li><a class="reference internal" href="#whose-reasons-are-kept">Whose reasons are kept</a></li>
 <li><a class="reference internal" href="#views">Views</a></li>
 <li><a class="reference internal" href="#explain">Explain</a><ul>
+<li><a class="reference internal" href="#what-would-have-changed-it">What would have changed it</a></li>
 <li><a class="reference internal" href="#when-the-chance-is-not-the-run-s">When the chance is not the run's</a></li>
 <li><a class="reference internal" href="#what-explain-cannot-say">What explain cannot say</a></li>
 </ul>
