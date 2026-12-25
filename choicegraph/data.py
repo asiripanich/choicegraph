@@ -144,7 +144,8 @@ class Skims:
         try:
             return self._m[(name, period)]
         except KeyError:
-            raise DataError(f"skim {name!r} has no period {period!r}") from None
+            have = sorted(p for n, p in self._m if n == name)
+            raise DataError(f"skim {name!r} has no period {period!r} (has {have})") from None
 
     def transposed(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         """The matrix with its two zone axes swapped, C-contiguous and read-only, so that a
@@ -161,8 +162,9 @@ class Skims:
         zones = np.asarray(zones)
         pos = np.searchsorted(self._sorted, zones.ravel())
         pos = np.clip(pos, 0, len(self._sorted) - 1)
-        if (self._sorted[pos] != zones.ravel()).any():
-            raise DataError("zone ids not in skim zone system")
+        bad = self._sorted[pos] != zones.ravel()
+        if bad.any():
+            raise DataError(f"zone ids not in skim zone system: {_some(zones.ravel()[bad])}")
         return self._order[pos].reshape(zones.shape)
 
     @property
@@ -273,12 +275,12 @@ class DataContext:
             inside = (keys >= 0) & (keys < len(dense))
             pos = dense[keys] if inside.all() else np.where(inside, dense[np.where(inside, keys, 0)], -1)
             if (pos < 0).any():
-                raise DataError(f"{int((pos < 0).sum())} keys have no match in {table}")
+                raise _no_match(table, keys[pos < 0])
             return pos
         pos = np.clip(np.searchsorted(sorted_ids, keys), 0, len(sorted_ids) - 1)
         bad = sorted_ids[pos] != keys
         if bad.any():
-            raise DataError(f"{int(bad.sum())} keys have no match in {table}")
+            raise _no_match(table, keys[bad])
         return order[pos]
 
     def check(
@@ -337,6 +339,20 @@ class DataContext:
 
     def zone_values(self, column: str, zone_ids) -> np.ndarray:
         return _gathered(self.table(self.zones)[column], self.positions(self.zones, zone_ids))
+
+
+def _no_match(table: str, keys: np.ndarray) -> DataError:
+    return DataError(f"{keys.size} keys have no match in {table}: {_some(keys)}")
+
+
+def _some(keys: np.ndarray, show: int = 5) -> str:
+    """`12, 40, empty, ...`: the first of these keys, each once. An empty link among numbers makes floats of them all."""
+
+    def said(k) -> str:
+        return "empty" if k is None or k != k else str(int(k)) if isinstance(k, float) and k.is_integer() else str(k)
+
+    found = list(dict.fromkeys(map(said, keys.ravel().tolist())))
+    return ", ".join(found[:show] + ["..."] * (len(found) > show))
 
 
 def _gathered(column: pl.Series, positions: np.ndarray) -> np.ndarray:
