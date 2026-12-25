@@ -6,7 +6,7 @@ name: tests
 # becomes required, switch to a changes-detection job instead of paths-ignore.
 on:
   push:
-    branches: [main, claude/project-thread-jltgkb] # temporary: the trial on Windows
+    branches: [main]
     paths-ignore: &docs_only
       - "docs/**"
       - "CHANGELOG.md"
@@ -64,7 +64,6 @@ jobs:
     timeout-minutes: 60
     env:
       CHOICEGRAPH_CACHE: ${{ github.workspace }}/.choicegraph_cache
-      PYTEST_ADDOPTS: -rs --tb=short --durations=25  # temporary
     strategy:
       fail-fast: false
       matrix:
