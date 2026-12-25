@@ -234,7 +234,6 @@ def test_a_run_keeps_what_you_open_in_outputs_and_what_choicegraph_reads_in_stat
 
 
 def test_every_result_stays_when_state_is_deleted(loop):
-    import shutil
 
     assert main(["run", str(loop), *OPT]) == 0
     folder = loop / "runs" / "base"
