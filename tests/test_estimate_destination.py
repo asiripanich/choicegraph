@@ -424,10 +424,10 @@ def test_a_destination_reads_the_logsum_of_the_mode_fitted_before_it(city, capsy
     [("p.b_pass * transit_pass", "p.b_pass * transit_pass * chooser.x"), ("walk: od.dist <= 3", "walk: od.dist <= chooser.x")],
     ids=["term", "availability"],
 )  # fmt: skip
-def test_who_has_no_logsum_is_left_out(people, city, monkeypatch, capsys, kernel, old, new):
+def test_who_has_no_logsum_is_left_out(people, city, request, capsys, kernel, old, new):
     """By the destination, for the same missing value as by the mode itself."""
     if kernel:
-        monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", 1)
+        request.getfixturevalue("plain_logsums")
     spec = city / "packages/travel/models/tour_mode.yaml"
     assert old in spec.read_text()
     spec.write_text(spec.read_text().replace(old, new))
