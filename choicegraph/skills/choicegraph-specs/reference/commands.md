@@ -295,7 +295,7 @@ positional arguments:
 
 options:
   -h, --help     show this help message and exit
-  --from SOURCE  a starter (mtc, mwcog, sandag) or a project folder (default mtc)
+  --from SOURCE  a starter (mtc, sandag) or a project folder (default mtc)
   --copy         copy every file of the starter instead: later fixes to it don't reach you
 ```
 
