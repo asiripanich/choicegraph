@@ -82,10 +82,14 @@ class Tables:
 
         own = have(unit)
         names = {column: f"orig.{column}" for column in self.columns.get("zones", ()) if column not in own}
+        names |= {column: f"chooser.{given}" for column, given in self._before(unit).items()}
         for table, link in reversed(LINKS.get(unit, {}).items()):  # of two parents' columns, the nearest one's
             # a participant's person and tour are merged onto it: a spec reads their columns as its own
             if "." not in link and unit != "joint_tour_participants" and table in (merged or LINKS[unit]):
                 names |= {column: f"{link}.{column}" for column in sorted(have(table) - own)}
+                names |= {
+                    column: f"{link}.{given}" for column, given in self._before(table).items() if column not in own
+                }
         return names
 
     def through(self, unit: str, column: str) -> str | None:
@@ -96,9 +100,15 @@ class Tables:
         return None
 
     def as_read(self, table: str, column: str) -> str:
-        """The column's name for a model that runs now: <column>_input, the file's, until a model has written it."""
-        given = f"{column}_input"
-        return given if given in self.columns.get(table, ()) and column not in self.done.get(table, ()) else column
+        """The column's name for a model that runs now: <column>_input, until a model has written it."""
+        return self._before(table).get(column, column)
+
+    def _before(self, table: str) -> dict[str, str]:
+        """The columns that a model after this one writes -> what holds the values from before: the input file's column, or
+        the number that annotate starts it at."""
+        have = {*self.columns.get(table, ()), *self.needed.get(table, ())}
+        later = set(self.written.get(table, ())) - set(self.done.get(table, ()))
+        return {column: f"{column}_input" for column in sorted(later) if f"{column}_input" in have}
 
     def later(self, table: str) -> set[str]:
         """The columns that only a model after this one makes, or its annotate file: ActivitySim's table has none yet."""
@@ -193,6 +203,12 @@ class Tables:
             if self.fleet is not None and table == "tours":
                 self.fleet.learn(state.defs)
             self.derived[table] = result.columns
+            for column in self.written.get(
+                table, ()
+            ):  # annotate starts it at a number, which the models before it read
+                if re.fullmatch(r"'?-?\d+(?:\.\d+)?'?", str(result.columns.get(column))):
+                    self.need(table, {f"{column}_input": self.derived[table].pop(column)})
+                    self.known[table].add(f"{column}_input")
             for parent, aggs in result.aggregates.items():
                 self.derived.setdefault(parent, {}).update(aggs)
             for column, stream in result.draws.items():
@@ -231,13 +247,14 @@ class Tables:
 
     def _state(self, constants: dict | None, **more: Any) -> State:
         """What an expression of a model can name, as the models and the annotate files before it leave the tables."""
+        before = {table: self._before(table) for table in self.written}
         return State(
             constants={**self.constants, **(constants or {})},
             kinds=dict(self.kinds),
             blanks=set(self.blanks),
             columns={t: set(c) for t, c in self.known.items()},
-            renames=self.renames,
-            assigned=set(self.assigned),
+            renames={t: {**self.renames.get(t, {}), **before.get(t, {})} for t in {*self.renames, *before}},
+            assigned=self.assigned - {(table, column) for table, given in before.items() for column in given},
             open=self.open,
             discovered=self.discovered,
             aliases=self.aliases,
@@ -281,19 +298,10 @@ class Tables:
                 raise ImportError_(f"two models make {table}.{column}: one as {have[column]}, the other as {text}")
 
     # ---- what they come to
-    def entities(self, report: Report) -> dict[str, dict]:
+    def entities(self) -> dict[str, dict]:
         """The tables of the project's entities.yaml: the columns of the input files and what the annotate files and the
         models add to them."""
         out: dict[str, dict] = {}
-        for table, made in self.derived.items():  # a column annotate starts at a number and a model sets later
-            for column, expr in made.items():
-                if column in self.written.get(table, []) and re.fullmatch(r"'?-?\d+(?:\.\d+)?'?", str(expr)):
-                    start = str(expr).strip("'")
-                    report.notes.append(
-                        f"{table}.{column}: ActivitySim's annotate starts it at {start} and a model sets it "
-                        f"later. choicegraph reads a column that a step reads before it is set from the {table} input file: "
-                        f"add a column {column} of {start} to it"
-                    )
         for table in dict.fromkeys([*self.columns, *self.stored]):
             columns, entity = self.columns.get(table, []), entity_of(table)
             links = set(entity.get("links") or ())
@@ -372,8 +380,14 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
         file = str(entry.get("filename") or f"{asim}.csv")
         stem = file.rsplit(".", 1)[0]
         decl: dict = {"file": stem}
-        if rename:
-            decl["rename"] = rename
+        have = _file_columns(cfgs, settings, file)
+        if used := {a: b for a, b in rename.items() if have is None or a in have}:
+            decl["rename"] = used
+        if unused := [a for a in rename if a not in used]:
+            report.notes.append(
+                f"{table}: {file} has no {', '.join(unused)}, so the project leaves out what the settings rename "
+                f"{'it' if len(unused) == 1 else 'them'} to, as ActivitySim does"
+            )
         if table == "persons" and rename.get("household_id", "household_id") != "household_id":
             decl["links"] = {"household": rename["household_id"]}
         if table == "households" and isinstance(sample, int) and sample > 0:
@@ -390,16 +404,22 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
         out.input_columns[table] = set(out.columns[table])
         if not entry.get("keep_columns"):
             out.open.add(table)  # no keep_columns: every column of the file is there
-            if rename:
+            if rename and have is None:
                 report.notes.append(
                     f"{table}: ActivitySim skips a rename_columns entry whose column the file lacks; choicegraph's "
                     f"run stops on it, so delete the line under inputs.{table}.rename if the file has the new name already"
                 )
+        renamed = {b: a for a, b in used.items()}  # new name -> the file's
+        lacks = [str(c) for c in entry.get("keep_columns") or [] if have and renamed.get(str(c), str(c)) not in have]
+        if lacks:
+            report.notes.append(
+                f"{file}: settings keep_columns lists {', '.join(lacks)}, which the file lacks: "
+                "add the column to the file, or delete it from the settings if a model makes it"
+            )
         for column, how in (entry.get("recode_columns") or {}).items():
             report.notes.append(
                 f"{table}.{column}: recode_columns {how!r} is not applied; the ids are read as they are in the file"
             )
-    _check_files(cfgs, settings, out, report)
     for init in ("initialize_landuse", "initialize_households"):
         for entry in cfgs.yaml(init).get("annotate_tables") or []:
             spec = entry.get("annotate") or {}
@@ -411,27 +431,13 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
             made = targets(acc)
         except ImportError_:  # the model says so in the report, if the configs run it
             made = []
-        have = out.columns.setdefault("zones", [])
-        have += [t for t in made if t not in have]
+        zones = out.columns.setdefault("zones", [])
+        zones += [t for t in made if t not in zones]
         out.attached.setdefault("zones", set()).update(made)
     return out
 
 
-def _check_files(cfgs: Configs, settings: dict, tables: Tables, report: Report) -> None:
-    """The data files that sit beside the configs (the examples' data/ folder), against the columns the settings keep:
-    ActivitySim stops on a keep_columns entry its file lacks, and so does choicegraph's run."""
-    folder = cfgs.dirs[0].parent / str(settings.get("data_dir") or "data")
-    if not folder.is_dir():
-        return
-    for entry in settings.get("input_table_list") or []:
-        path = folder / str(entry.get("filename") or f"{entry['tablename']}.csv")
-        if not path.is_file() or path.suffix != ".csv" or not entry.get("keep_columns"):
-            continue
-        have = header(path)
-        renamed = {str(b): str(a) for a, b in (entry.get("rename_columns") or {}).items()}  # new name -> the file's
-        lacks = [str(c) for c in entry["keep_columns"] if renamed.get(str(c), str(c)) not in have]
-        if lacks:
-            report.notes.append(
-                f"{path.name}: settings keep_columns lists {', '.join(lacks)}, which the file lacks: "
-                "add the column to the file, or delete it from the settings if a model makes it"
-            )
+def _file_columns(cfgs: Configs, settings: dict, name: str) -> list[str] | None:
+    """The columns of a data file that sits beside the configs (the examples' data/ folder), None when it does not."""
+    path = cfgs.dirs[0].parent / str(settings.get("data_dir") or "data") / name
+    return header(path) if path.is_file() and path.suffix == ".csv" else None

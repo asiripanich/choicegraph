@@ -217,7 +217,7 @@ def _write_project(out: Path, name: str, steps: list[dict], run: Import) -> dict
     if run.tables.fleet is not None:
         run.tables.stored |= run.tables.fleet.columns
     names = run.folder.complete(run.tables, steps)
-    entities = run.tables.entities(run.report)
+    entities = run.tables.entities()
     add_trip_columns(entities, run.cfgs)
     if any(step["use"] == disaggregate.STEP for step in steps):
         given = run.cfgs.yaml("disaggregate_accessibility")

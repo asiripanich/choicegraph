@@ -11,7 +11,7 @@ $ choicegraph import activitysim configs myproject
 made myproject: 31 steps; 0 rows not converted, 0 models not imported; see myproject/import_report.md
 ```
 
-That line is from prototype_mtc's configs, where every one of its 4,047 spec and preprocessor rows converts.
+That line is from prototype_mtc's configs, where every one of its 4,046 spec and preprocessor rows converts.
 
 ## Which ActivitySim examples import
 
@@ -19,12 +19,12 @@ Each ActivitySim 1.6.0 example below was imported and run on the data that Activ
 
 | Example | Rows converted | Runs every step |
 | --- | --- | --- |
-| prototype_mtc | 4,047 of 4,047 | yes, as imported |
+| prototype_mtc | 4,046 of 4,046 | yes, as imported |
 | placeholder_psrc (two zones) | 4,032 of 4,032 | yes, as imported |
-| prototype_arc | 5,308 of 5,308 | after one edit that the report names: a column `auto_ownership` of 0 in `households.csv` |
-| prototype_mwcog | 4,943 of 4,943 | after one edit that the report names: delete the line `hh_id: household_id` under `inputs.persons.rename` in `project.yaml`, as the persons file has the new name already |
-| prototype_mtc_extended | 5,339 of 5,339 | yes, as imported |
-| production_semcog (two zones) | 5,090 of 5,090 | yes, as imported, without its four university models: the report names them |
+| prototype_arc | 5,320 of 5,320 | yes, as imported |
+| prototype_mwcog | 4,943 of 4,943 | yes, as imported |
+| prototype_mtc_extended | 5,338 of 5,338 | yes, as imported |
+| production_semcog (two zones) | 5,092 of 5,092 | yes, as imported, without its four university models: the report names them |
 
 Where `network_los.yaml` names the skims by a pattern (`skims*.omx`), the import looks for the files in the `data`
 folder next to the configs. If yours are elsewhere, name them under `skims:` in `project.yaml`.
@@ -59,7 +59,8 @@ $ choicegraph import activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...] [-
 ```
 
 `CONFIGS_DIR` is the first of `activitysim run`'s `-c` folders. `--configs-dir` adds the later ones, and a file
-comes from the first folder that has it, as in ActivitySim.
+comes from the first folder that has it, as in ActivitySim. A YAML with `inherit_settings: True` also takes the
+keys that it does not set from the file of that name in the folders after it.
 
 The import takes seconds and copies no data. `OUT_DIR` is a new folder: the import refuses one that holds
 files, so it never writes over an edit. Put the folder under Git before you edit it.
@@ -92,15 +93,28 @@ Then check the project:
 $ choicegraph lint OUT_DIR
 ```
 
-Three of ActivitySim's ways to write a row need care:
+A file that a YAML names and no folder has, or that is not a table with the columns it needs, is named there too.
+Import again with the folder that has it (`--configs-dir`).
+
+Some of ActivitySim's ways to write a row need care:
 
 - **The size of a destination** (`size_term`, or `size_terms.get(...)` in trip destination) becomes the sum of land
   use columns that `destination_choice_size_terms.csv` gives, with the row's own coefficient. A zone with no size
   is not available.
 - **Blanks** are made and filled where pandas does it: `fillna(0)`, a `map` with no value for a key, `pd.cut`
-  outside its bins.
-- **`&` and `|` between two numbers**, which pandas takes bit by bit, are refused and reported. Between flags
-  they are `and` and `or`.
+  outside its bins, a person whose household has no row in a `groupby`. A comparison with a blank is false, as
+  in pandas.
+- **`&`, `|` and `~` on numbers**, which pandas takes bit by bit, are refused and reported. Between flags they
+  are `and`, `or` and `not`.
+- **A column of your data** can be numbers or flags, and the configs do not say which. The import takes it for
+  a flag beside `&`, `|` and `~` and for a number beside `+`, and `.astype(int)` leaves it as it is, for a
+  column of whole numbers. A column that some row compares with a number other than 0 or 1 is a number
+  everywhere. Look at such a row if your column is another kind: two columns of true and false that a row adds
+  up are `or` in pandas.
+- **A `#` outside quotes** ends its row, as ActivitySim reads the files. The report's notes name the lines where
+  that leaves out cells, and a row with a note in quotes that starts with `#` counts.
+- **A keyword or an argument that the import does not read**, such as `case=False`, leaves the row out: the
+  report's reason names it.
 
 The import reads ActivitySim 1.6 only ([which examples import](#which-activitysim-examples-import)).
 [Coverage](coverage.md) lists every ActivitySim step and how it runs here.

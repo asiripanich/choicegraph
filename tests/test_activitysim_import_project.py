@@ -282,22 +282,39 @@ def test_a_keep_columns_entry_the_data_file_lacks_is_reported(tmp_path):
         "HHID,TAZ,income\n1,1,10\n"
     )  # no VEHICL, which keep_columns names as auto_ownership
     (data / "persons.csv").write_text("PERID,household_id,age\n1,1,30\n")
+    settings = yaml.safe_load(SETTINGS)
+    settings["input_table_list"][0]["rename_columns"]["hinc"] = "income"  # the file has the new name already
+    (configs / "settings.yaml").write_text(yaml.safe_dump(settings))
     report = import_project([configs], tmp_path / "out", name="small")
+    assert "hinc" not in (tmp_path / "out/project.yaml").read_text()
+    assert any("households: households.csv has no " in n and "hinc" in n for n in report.notes)
     assert any("households.csv: settings keep_columns lists auto_ownership" in n for n in report.notes)
-    assert not any("persons.csv" in n for n in report.notes)
+    assert not any("persons.csv" in n or "keep_columns lists income" in n for n in report.notes)
 
 
-def test_a_column_annotate_starts_at_a_number_and_a_model_sets_is_reported(tmp_path):
+def test_a_model_reads_a_later_models_column_as_annotate_starts_it(tmp_path):
+    """ARC: a household has 0 cars until auto ownership has run, and the models before it read that."""
     configs = make_configs(tmp_path / "configs")
-    (configs / "settings.yaml").write_text(
-        SETTINGS.replace(", auto_ownership]", "]").replace("VEHICL: auto_ownership, ", "")
-    )
+    settings = SETTINGS.replace(", auto_ownership]", "]").replace("VEHICL: auto_ownership, ", "")
+    settings = yaml.safe_load(settings) | {"models": ["free_parking", "auto_ownership_simulate"]}
+    (configs / "settings.yaml").write_text(yaml.safe_dump(settings))
     (configs / "annotate_households.csv").write_text(ANNOTATE + ",auto_ownership,0\n")
+    (configs / "free_parking_pre.csv").write_text(
+        FREE_PRE + ',one_car,"reindex(households.auto_ownership, df.household_id) == 1"\n'
+    )
+    (configs / "free_parking.csv").write_text(
+        FREE_SPEC + "u,no cars,auto_ownership == 0,coef_age,0\nv,one car,one_car,coef_age,0\n"
+    )
     out = tmp_path / "out"
-    report = import_project([configs], out, name="small")
-    assert any("households.auto_ownership: ActivitySim's annotate starts it at 0" in n for n in report.notes)
+    import_project([configs], out, name="small")
     # the settings keep no auto_ownership column, so the input file's is never read: nothing is renamed
     assert "auto_ownership_input" not in (out / "project.yaml").read_text()
+    package = out / "packages/activitysim"
+    households = yaml.safe_load((package / "entities.yaml").read_text())["entities"]["households"]
+    assert households["derived"]["auto_ownership_input"] == "0" and "auto_ownership" not in households["derived"]
+    free = yaml.safe_load((package / "models/free_parking.yaml").read_text())
+    assert free["prepare"]["derived"]["one_car"] == "household.auto_ownership_input == 1"
+    assert "p.coef_age[alt] * (household.auto_ownership_input == 0)" in free["utilities"]
 
 
 def test_a_column_that_a_second_annotate_file_changes_is_the_input_files_under_another_name(tmp_path):

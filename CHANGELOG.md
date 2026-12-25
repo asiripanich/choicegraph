@@ -71,6 +71,9 @@ Import a folder again to get the changes below: a project that an earlier versio
   YAML's settings were lost.
 - The CSV files are read as ActivitySim reads them: the byte order mark that Excel writes is no part of the first column's name, a `#`
   outside quotes ends the row, and a row whose description is in quotes and starts with `#` counts.
+- ARC's and MWCOG's projects run as they are imported, without the edit that each needed. A column that annotate starts at a number and
+  a model writes later (ARC's `auto_ownership` of 0) is `auto_ownership_input` for the models before it, and a new name that
+  `rename_columns` has for a column that the data file beside the configs lacks is left out, as ActivitySim does.
 
 ### Windows
 

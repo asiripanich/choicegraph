@@ -53,7 +53,8 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
      and the importer reads only ActivitySim 1.6. Tell the user; do not write those models.
    - 3-zone transit (TVPB) is not supported. Tell the user.
    - A `rename_columns` entry whose column the input file lacks: ActivitySim skips it, choicegraph
-     stops the run. Delete that line under `inputs.TABLE.rename`.
+     stops the run. The import leaves the entry out if the file is in the `data` folder beside the configs.
+     Else delete that line under `inputs.TABLE.rename`.
    - `choicegraph lint` notes "read by nothing" (a constant the import kept that no spec reads) and "no term
      reads" (a coefficient row) are not errors; delete them if you like.
    - A lint note "coefficients X and Y are at or below -999 in N rows" names coefficients that still act as "unavailable".
