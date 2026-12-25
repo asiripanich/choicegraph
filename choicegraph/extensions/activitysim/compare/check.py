@@ -18,6 +18,7 @@ import polars as pl
 from choicegraph._yaml import read_yaml
 from choicegraph.core.choices.choice import Tap, tapping
 from choicegraph.core.packages.decl import PackageDecl, StepDecl
+from choicegraph.core.packages.depends import ALL, Names
 from choicegraph.core.project import Project
 from choicegraph.core.steps.step_context import StepContext
 from choicegraph.core.steps.steps import ModelStep
@@ -50,6 +51,9 @@ class Special:
     order: tuple[pl.Expr, ...] = ()  # its order of the alternatives: by these, of the columns of their table
     rows: tuple[str, Callable] | None = None  # the table whose rows draw, where it is not the choosers' own, and their
     # ids there, of the ids that the project's step draws with
+    # ActivitySim's table keeps what was drawn for the choosers whose choice a later step of the project's replaces: a
+    # child in a car is to get the driver's mode, and ActivitySim gives the driver the child's
+    keeps_drawn: bool = False
 
 
 def _in_turn(column: str, *values: Any) -> pl.Expr:
@@ -84,30 +88,47 @@ SPECIAL = {
         order=(-pl.sum_horizontal("outbound_duration", "inbound_duration"), pl.col("outbound_duration"))
     ),
     "trip_departure_choice": Special(rows=("tour_legs", lambda leg: leg // 2 + (1 + leg % 2) * 10**9)),
-    "trip_mode_choice": Special(does=("school_escort_trip_modes",)),
+    "trip_mode_choice": Special(does=("school_escort_trip_modes",), keeps_drawn=True),
 }
 
 
-def steps_of(project: Project, run: AsimRun) -> tuple[dict[str, Steps], list[ModelStep]]:
-    """(the project's steps that do each ActivitySim step's work, in run order; the model steps that do none's)."""
-    aliases = {v: k for k, v in read_yaml(WIRING)["aliases"].items()}
-    owner = {name: step for step, special in SPECIAL.items() for name in special.does}
-    mine: dict[str, Steps] = {s: [] for s in run.steps}
-    others: list[ModelStep] = []
-    writes = {(t.package, int(t.step.rpartition(":")[2])): t.writes for t in project.graph.touched}
-    for package, i in project.plan.steps:
-        pkg = project.declarations.packages[package]
-        step = pkg.steps[i]
-        used = str(step.options.get("use") or step.label).rpartition(".")[2]
-        names = [owner.get(used), aliases.get(used), used, step.label]
-        at = next((n for n in names if n in mine), None)
-        if at is not None and any(table in project.declarations.entities for table, _ in writes[package, i]):
-            mine[at].append((pkg, step))
-        elif at is not None:
-            continue  # it writes files and changes no table
-        elif isinstance(step, ModelStep):
-            others.append(step)
-    return mine, others
+class Matched:
+    """The project's steps that do the work of each ActivitySim step, and what each step writes.
+
+    steps: ActivitySim's step -> the project's, in run order. alone: the model steps that do none's work."""
+
+    def __init__(self, project: Project, run: AsimRun):
+        self.project, self._run = project, run
+        wiring = read_yaml(WIRING)
+        self._called = {v: k for k, v in wiring["aliases"].items()}  # the extension's model -> ActivitySim's step
+        self._empties = {self._called.get(m, m): about.get("empties", {}) for m, about in wiring["models"].items()}
+        owner = {name: step for step, special in SPECIAL.items() for name in special.does}
+        self.steps: dict[str, Steps] = {s: [] for s in run.steps}
+        self.alone: list[ModelStep] = []
+        self._touched = {(t.package, int(t.step.rpartition(":")[2])): t for t in project.graph.touched}
+        self._place: dict[int, tuple[str, int]] = {}  # of a step: where its package has it
+        for package, i in project.plan.steps:
+            pkg = project.declarations.packages[package]
+            step = pkg.steps[i]
+            self._place[id(step)] = (package, i)
+            used = str(step.options.get("use") or step.label).rpartition(".")[2]
+            names = [owner.get(used), self._called.get(used), used, step.label]
+            at = next((n for n in names if n in self.steps), None)
+            if at is not None and any(table in project.declarations.entities for table, _ in self.writes(step)):
+                self.steps[at].append((pkg, step))
+            elif at is None and isinstance(step, ModelStep):
+                self.alone.append(step)
+
+    def writes(self, step: StepDecl) -> Names:
+        return self._touched[self._place[id(step)]].writes
+
+    def emptied(self) -> dict[str, list[str]]:
+        """The columns that each ActivitySim step empties, and that the project's steps for it leave as they are."""
+        out = {}
+        for name in self.steps.keys() & self._empties.keys():
+            written = {column for _, step in self.steps[name] for _, column in self.writes(step)}
+            out[name] = [c for c in self._empties[name] if c not in written and ALL not in written]
+        return out
 
 
 class Checker:
@@ -209,10 +230,10 @@ class Checker:
                 )
                 follows |= bool(watch.limit)
             elif seen is not None:
-                found.choices += len(seen.ids)
                 found.gain += watch.gain
                 over = self._taken_over(step, model, steps[n + 1 :])
-                part = self._differences(found.step, model, seen, over, after)
+                part, compared = self._differences(found.step, model, seen, over, after)
+                found.choices += compared
                 found.differ = pl.concat([found.differ, part])
                 follows |= part.height > 0 and not watch.took_theirs
                 chosen |= columns if watch.took_theirs else set()
@@ -228,22 +249,24 @@ class Checker:
         """The rows of an alternatives' table in ActivitySim's order; as they are where it holds other values."""
         return self.project.view(entity).with_row_index("_at").sort(*by, "_at")["_at"].to_numpy()
 
-    def _taken_over(self, step: ModelStep, model: Any, later: Steps) -> np.ndarray:
-        """The choosers whose choice a later step of the same ActivitySim step replaces by another's (a child in a car
-        takes the driver's mode): what they chose themselves is not in ActivitySim's tables. Found by giving each row its
-        own id for a choice and looking whose came out."""
+    def _taken_over(self, step: ModelStep, model: Any, later: Steps) -> pl.DataFrame:
+        """(key, of): the choosers whose choice a later step of the same ActivitySim step replaces, and whose choice they
+        get, if it is one's (a child in a car takes the driver's mode). Found by giving each row its own id for a choice
+        and looking whose came out."""
         table, column = model.choosers, step.as_column[0] if step.as_column else ""
         over = [(pkg, s) for pkg, s in later if (table, column) in self.written.by(s)]
         if not over:
-            return np.empty(0, dtype=np.int64)
+            return pl.DataFrame(schema={"key": pl.Int64, "of": pl.Int64})
         key = self.project.declarations.entities[table].key
         with self.project._scratch():
             ids = self.project.view(table, set())[key]
             self.tables.write(table, pl.DataFrame({key: ids, column: ids.cast(pl.String)}))
             for pkg, s in over:
                 self.project._run_step(pkg, s, "micro")
-            now = self.project.view(table, {column})
-        return now.filter(pl.col(column) != pl.col(key).cast(pl.String))[key].to_numpy()
+            now = self.project.view(table, {column}).filter(pl.col(key).is_in(ids.implode()))
+        of = pl.col(column).cast(pl.String)
+        now = now.filter(of.ne_missing(pl.col(key).cast(pl.String)))
+        return now.select(pl.col(key).cast(pl.Int64).alias("key"), of.cast(pl.Int64, strict=False).alias("of"))
 
     def _set_windows(self, steps: Iterable[tuple[PackageDecl, StepDecl]]) -> None:
         """The persons' time windows, as ActivitySim's tables hold them, for the models that schedule in them."""
@@ -264,13 +287,17 @@ class Checker:
                 ctx = StepContext(self.project, pkg, step, "micro")
                 ctx.timetable("persons", model.alternatives_from).set_windows(ids, theirs.select(hours).to_numpy())
 
-    def _differences(self, name: str, model: Any, seen: Choices, over: np.ndarray, after: int) -> pl.DataFrame:
-        """The rows of the choices that are not ActivitySim's, but for those another step replaced."""
-        at = np.flatnonzero((seen.ours != seen.theirs) & ~np.isin(seen.ids, over))
+    def _differences(
+        self, name: str, model: Any, seen: Choices, over: pl.DataFrame, after: int
+    ) -> tuple[pl.DataFrame, int]:
+        """The rows of the choices that are not ActivitySim's, and how many were compared: all but those that a later step
+        replaces, unless ActivitySim's table keeps what was drawn."""
+        fault, special = CHOICES.get(name), SPECIAL.get(name, Special())
+        replaced = np.zeros(len(seen.ids), dtype=bool) if special.keeps_drawn else np.isin(seen.ids, over["key"])
+        at = np.flatnonzero((seen.ours != seen.theirs) & ~replaced)
         label, ids = self.theirs.labels(model), seen.ids[at]
-        fault = CHOICES.get(name)
-        known = np.zeros(len(at), dtype=bool) if fault is None else seen.known[at] | fault.rows(ids, self.tables)
-        return pl.DataFrame(
+        known = np.zeros(len(at), dtype=bool) if fault is None else (seen.known | fault.taken(seen, over))[at]
+        differ = pl.DataFrame(
             {
                 "table": [model.choosers] * len(at),
                 "id": ids,
@@ -286,6 +313,7 @@ class Checker:
             },
             schema=CHOICE_SCHEMA,
         )
+        return differ, len(seen.ids) - int(replaced.sum())
 
     def _hold_logsums(self, found: ModelFound, model: Any, watch: Watch, after: int) -> None:
         """The logsums a model worked out against those ActivitySim wrote for its choosers in the same step."""

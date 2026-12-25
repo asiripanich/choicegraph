@@ -88,20 +88,41 @@ def test_a_wrong_column_is_named_and_the_models_after_it_read_activitysims(tmp_p
     assert not found.failed and not [m.step for m in found.models if m.differs]
 
 
-def test_a_column_activitysim_keeps_from_before_its_zone_changed_is_a_known_difference(tmp_path):
-    """ActivitySim works a person's columns of the workplace out once; a later step that clears the workplace of those
-    who work from home leaves them, and choicegraph works them out from the tables as they stand."""
+def _work_from_home(tmp_path):
+    """A run in which half of the persons work from home, and have no workplace from then on, and its project, whose model
+    leaves them their workplace."""
+    project, people = make(tmp_path / "p"), np.arange(1, 2 * N + 1)
+    home = drawn(np.zeros((2 * N, 2)), uniforms(0, "persons", "work_from_home", people, 1)[:, 0]) == 0
+    package = project / "packages/travel"
+    (package / "models/work_from_home.yaml").write_text(
+        "model: work_from_home\nunit: persons\nalternatives: [home, not]\nutilities: [0 * chooser.age]\n"
+    )
+    steps = (package / "package.yaml").read_text()
+    parking = "  - {model: models/free_parking.yaml"
+    mine = "  - {model: models/work_from_home.yaml, as: {work_from_home: home}}\n"
+    (package / "package.yaml").write_text(steps.replace(parking, mine + parking))
     run = write_run(tmp_path / "run")
-    before = pl.read_parquet(run / "pipeline.parquetpipeline/persons/free_parking.parquet")
-    home = before.with_columns(pl.when(pl.col("person_id") > 20).then("workplace_zone_id").otherwise(-1))
-    write_run(run, steps={"work_from_home": {"persons": home}})
-    found = compare(run, make(tmp_path / "p"))
-    [column] = found.columns
-    assert not found.failed and not [m.step for m in found.models if m.differs]
-    assert (column.step, column.column) == ("work_from_home", "works_in_town")
-    assert column.known_fault == "ActivitySim worked it out after initialize_households and keeps it"
-    assert set(column.differ["person_id"]) == {i for i in range(1, 21) if i % 3 < 2}
-    assert found.differs and not found.unexplained
+    persons = pl.read_parquet(run / "pipeline.parquetpipeline/persons/free_parking.parquet")
+    zones = pl.when(pl.Series(home)).then(-1).otherwise("workplace_zone_id").alias("workplace_zone_id")
+    before = persons.drop("pass").with_columns(zones, work_from_home=home)
+    after = {"work_from_home": {"persons": before}, "free_parking": {"persons": before.with_columns(persons["pass"])}}
+    return write_run(tmp_path / "run", steps=after), project, home
+
+
+def test_the_workplace_that_activitysim_empties_stays(tmp_path):
+    """ActivitySim takes the workplace from those who work from home, and the columns that it worked out from it stay.
+    The project's step leaves them the workplace, so its columns are the same."""
+    run, project, home = _work_from_home(tmp_path)
+    found = compare(run, project)
+    assert [(m.step, m.choices, m.differs) for m in found.models] == [
+        ("auto_ownership_simulate", N, False),
+        ("work_from_home", 2 * N, False),
+        ("free_parking", 2 * N, False),
+    ]
+    assert not found.differs
+    [(why, columns)] = found.left_out.items()
+    assert columns == [f"persons.workplace_zone_id of {home.sum()} persons"]
+    assert "ActivitySim's work_from_home empties it" in why and "its value from before was compared" in why
 
 
 def test_rows_that_a_step_adds_without_a_columns_values_are_not_compared_in_it():
@@ -257,21 +278,23 @@ def test_old_hours_and_products_in_8_bits_are_known_faults(tmp_path):
 
 
 def test_the_wrong_origins_of_escorted_trips_home_are_told_apart():
-    """A child picked up at school 20 starts its way home at home, zone 10; its driver, who takes another child up at
-    school 30 after it, starts at 30. A right origin shows no fault."""
+    """A child picked up at school 20 starts its way home at home, zone 10; its driver, who takes that child up first and
+    another at school 30, starts at 30. Neither is told where the project's origin is not the right one."""
     trips = pl.DataFrame(
         {
-            "tour_id": [1, 1, 1, 2, 2, 2, 2, 3, 3],
-            "trip_num": [1, 1, 2, 1, 1, 2, 3, 1, 1],
-            "outbound": [True, False, False, True, False, False, False, True, False],
-            "primary_purpose": ["school"] * 3 + ["escort"] * 4 + ["school"] * 2,
-            "origin": [10, 10, 30, 10, 30, 20, 30, 10, 30],
-            "destination": [20, 30, 10, 30, 20, 30, 10, 30, 10],
-            "school_escort_direction": [None, "inbound", "inbound", None, *["inbound"] * 3, None, "inbound"],
+            "trip_num": [1, 1, 1, 1, 1, 2],
+            "primary_purpose": ["school", "escort", "school", "escort", "school", "escort"],
+            "school_escort_direction": [*["inbound"] * 4, None, "inbound"],
+            "home": 10,
+            "school": 20,
+            "first_school": 20,
+            "last_school": 30,
+            "activitysim": [10, 30, 10, 30, 10, 30],
+            "choicegraph": [20, 20, 30, 10, 20, 20],
         }
     )
     child, driver = (trips.select(shows)[:, 0].arg_true().to_list() for shows in COLUMNS["trips", "origin"].values())
-    assert (child, driver) == ([1], [4])
+    assert (child, driver) == ([0], [1])
 
 
 # ---------------------------------------------------------------- ActivitySim's own run

@@ -21,7 +21,7 @@ from choicegraph.core.project import Project, open as open_project
 from choicegraph.core.steps.steps import ModelStep
 from choicegraph.errors import ChoicegraphError, DataError, SpecError
 
-from .check import WIRING, Checker, Steps, steps_of
+from .check import WIRING, Checker, Matched, Steps
 from .columns import Columns
 from .found import Comparison
 from .run import AsimRun
@@ -54,9 +54,10 @@ def compare(
     p = open_project(project, sample=drawn[drawn.columns[0]].to_list(), options=options)
     p.decl = dataclasses.replace(p.decl, method="monte_carlo")  # one uniform number a choice, as ActivitySim draws it
     _without_shadow_prices(p)
-    mine, others = steps_of(p, run)
+    matched = Matched(p, run)
+    mine = matched.steps
     wanted = _named(models, mine)
-    tables = Tables(p, run, base_seed)
+    tables = Tables(p, run, base_seed, matched.emptied())
     columns = Columns(tables)
     checker = Checker(tables, columns, base_seed, SHOWN_IN_DETAIL if models else 0)
     found = Comparison(drawn.height, base_seed)
@@ -75,13 +76,14 @@ def compare(
     if columns.left_out:
         why = "the project numbers its rows by their ids, which are ActivitySim's here"
         found.left_out[why] = [f"{table}.{column}" for table, column in sorted(columns.left_out)]
+    found.left_out |= tables.left()
     if not models:
         covered = read_yaml(WIRING)["covered"]
         for k, step in enumerate(run.steps):
             if k and not mine[step] and step not in covered and run.written(k):
                 found.left_out.setdefault(UNLIKE.get(step, "the project has no step for it"), []).append(step)
-        if others:
-            found.left_out["the ActivitySim run has no step of this name"] = [s.label for s in others]
+        if matched.alone:
+            found.left_out["the ActivitySim run has no step of this name"] = [s.label for s in matched.alone]
     return found
 
 

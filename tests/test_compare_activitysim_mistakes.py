@@ -9,7 +9,8 @@ from choicegraph.cli import main
 from choicegraph.errors import DataError
 from choicegraph.extensions.activitysim.compare.comparison import compare
 from choicegraph.extensions.activitysim.compare.draws import uniforms
-from compared_project import N, drawn, make, write_run
+from compared_project import N, drawn, make, save, write_run
+from projects import write_project
 
 TRAVEL = "packages/travel/"
 PEOPLE = np.arange(1, 2 * N + 1)
@@ -74,6 +75,161 @@ def test_persons_and_zones_that_the_run_does_not_have_are_refused(tmp_path, chan
     project = _change(make(tmp_path / "p"), *(("data.py", *change) for change in changes))
     with pytest.raises(DataError, match=said):
         compare(write_run(tmp_path / "run"), project)
+
+
+# ---------------------------------------------------------------- the known faults of ActivitySim's
+TOURS_DATA = f"""
+import polars as pl
+
+def build(world, **_):
+    homes, people = list(range(1, {N} + 1)), list(range(1, 2 * {N} + 1))
+    world.add("zones", pl.DataFrame({{"zone_id": [1]}}))
+    world.add("households", pl.DataFrame({{"household_id": homes}}))
+    world.add("persons", pl.DataFrame({{"person_id": people}}))
+    world.link("persons.household", people, [(i + 1) // 2 for i in people])
+"""
+TOURS_ENTITIES = """
+entities:
+  zones: {key: zone_id}
+  households:
+    key: household_id
+    derived: {shopping: "sum(members, shopping)", othmaint: "sum(members, othmaint)"}
+  persons:
+    key: person_id
+    links: {household: {to: households, back: members}}
+    derived: {shopping: "count(tours, tour_type == 'shopping')", othmaint: "count(tours, tour_type == 'othmaint')"}
+  tours:
+    key: tour_id
+    attrs: [tour_type]
+    links: {person: {to: persons, back: tours}}
+"""
+STOPS = """
+model: stop_frequency
+unit: tours
+alternatives: [none, one]
+prepare:
+  derived:
+    num_hh_shop_tours: person.household.shopping
+    num_hh_maint_tours: person.household.othmaint
+utilities: ["p.b[alt] * (chooser.num_hh_shop_tours + 2 * chooser.num_hh_maint_tours)"]
+coefficients: b.csv
+"""
+
+
+@pytest.mark.parametrize(
+    "mistake", [None, ("tour_type == 'shopping'", "tour_type != 'othmaint'"), ("sum(members, othmaint)", "0")]
+)
+def test_the_wrong_household_of_stop_frequency_explains_no_wrong_count_of_the_projects(tmp_path, mistake):
+    """ActivitySim counts the tours of the household whose number is the person's. A project that counts other tours
+    differs in the same model by a mistake of its own."""
+    types = np.array(["shopping", "othmaint", "work"])[PEOPLE % 3]
+    tours = pl.DataFrame({"tour_id": PEOPLE, "person_id": PEOPLE, "household_id": (PEOPLE + 1) // 2})
+    tours = tours.with_columns(tour_type=types)
+    of = {t: np.bincount((PEOPLE + 1) // 2, types == t, minlength=2 * N + 1)[PEOPLE] for t in ("shopping", "othmaint")}
+    U = np.stack([0.0 * PEOPLE, 0.5 * (of["shopping"] + 2 * of["othmaint"])], axis=1)
+    chosen = np.array(["none", "one"])[drawn(U, uniforms(0, "tours", "stop_frequency", PEOPLE, 1)[:, 0])]
+    persons = tours.select("person_id", "household_id")
+    homes = persons.select(household_id=pl.col("household_id").unique().sort())
+    made = {
+        "initialize_landuse": {"land_use": pl.DataFrame({"zone_id": [1]})},
+        "initialize_households": {"households": homes, "persons": persons, "tours": tours},
+        "stop_frequency": {"tours": tours.with_columns(stop_frequency=chosen)},
+    }
+    models, steps = (
+        {"stop_frequency.yaml": STOPS, "b.csv": "name,none,one\nb,0,0.5\n"},
+        "  - {model: models/stop_frequency.yaml, as: stop_frequency}\n",
+    )
+    project = write_project(tmp_path / "p", TOURS_DATA, TOURS_ENTITIES, steps, models, project="seed: 1\n")
+    if mistake:
+        _change(project, (TRAVEL + "entities.yaml", *mistake))
+    found = compare(save(tmp_path / "run", made, ""), project)
+    [model] = found.models
+    unknown = model.differ["known_fault"].null_count()
+    assert model.faults > 5 and (unknown > 5 if mistake else unknown == 0)
+    assert found.unexplained == (mistake is not None)
+
+
+RIDES_ENTITIES = """
+entities:
+  zones: {key: zone_id}
+  households: {key: household_id}
+  persons: {key: person_id, links: {household: {to: households}}}
+  trips:
+    key: trip_id
+    attrs: [slow, trip_mode]
+    links: {person: {to: persons}, driver: {to: trips}}
+"""
+RIDES = """
+model: trip_mode_choice
+unit: trips
+alternatives: [CAR, WALK]
+utilities: ["p.b[alt] * chooser.slow"]
+coefficients: b.csv
+"""
+RIDES_CODE = """
+import polars as pl
+
+def school_escort_trip_modes(trips):
+    modes = trips.select(pl.col("trip_id").alias("driver"), pl.col("trip_mode").alias("theirs"))
+    rides = trips.filter(pl.col("driver").is_not_null()).join(modes, on="driver")
+    return rides.select("trip_id", pl.col("theirs").alias("trip_mode"))
+"""
+
+
+@pytest.mark.parametrize("mistake", [None, "no step", "coefficient"])
+def test_a_driver_with_the_childs_mode_is_a_known_fault_only_where_the_child_gets_the_drivers(tmp_path, mistake):
+    """Each odd trip is a child's, whose driver makes the one after it. ActivitySim gives the driver the child's mode; the
+    project's step gives the child the driver's. A project without that step does neither. The children's own draws are
+    compared too: a wrong coefficient of theirs shows, though the step puts another mode in its place."""
+    child = PEOPLE % 2 == 1
+    slow = np.where(child, 1.0, 0.2)
+    modes = drawn(np.stack([0 * slow, slow], axis=1), uniforms(0, "trips", "trip_mode_choice", PEOPLE, 4)[:, 3])
+    given = np.where(child, modes, np.roll(modes, 1))
+    trips = pl.DataFrame({"trip_id": PEOPLE, "person_id": PEOPLE, "slow": slow})
+    trips = trips.with_columns(driver=pl.when(pl.Series(child)).then(pl.col("trip_id") + 1))
+    persons = pl.DataFrame({"person_id": PEOPLE, "household_id": (PEOPLE + 1) // 2})
+    homes = persons.select(household_id=pl.col("household_id").unique().sort())
+    made = {
+        "initialize_landuse": {"land_use": pl.DataFrame({"zone_id": [1]})},
+        "initialize_households": {"households": homes, "persons": persons, "trips": trips},
+        "trip_mode_choice": {"trips": trips.with_columns(trip_mode=np.array(["CAR", "WALK"])[given])},
+    }
+    steps = "  - {model: models/trip_mode_choice.yaml, as: trip_mode}\n"
+    if mistake != "no step":
+        steps += "  - {python: steps.school_escort_trip_modes, reads: [trips], writes: [trips.trip_mode]}\n"
+    wrong = 1.4 if mistake == "coefficient" else 1.0
+    models = {"trip_mode_choice.yaml": RIDES, "b.csv": f"name,CAR,WALK\nb,0,{wrong}\n"}
+    project = write_project(
+        tmp_path / "p", TOURS_DATA, RIDES_ENTITIES, steps, models, code=RIDES_CODE, project="seed: 1\n"
+    )
+    [model] = compare(save(tmp_path / "run", made, ""), project).models
+    drivers = int((given != modes).sum())
+    assert model.choices == 2 * N and drivers > 20
+    if mistake == "coefficient":
+        children = model.differ.filter(pl.col("id") % 2 == 1)
+        assert children.height > 3 and children["known_fault"].null_count() == children.height
+    else:
+        assert model.faults == drivers
+        assert model.differ["known_fault"].null_count() == (drivers if mistake else 0)
+
+
+def test_a_column_that_reads_what_a_later_model_writes_is_no_known_difference(tmp_path):
+    """ActivitySim works a column out once; one that changes when a model runs reads something it should not."""
+    late = "'home_zone_id.area < 3 and where(cars > 1, False, True)'"
+    project = _change(
+        make(tmp_path / "p"),
+        (
+            "data.py",
+            'for i in ids]}))\n    world.link("households',
+            f'for i in ids], "cars": [None] * {N}}}))\n    world.link("households',
+        ),
+        (TRAVEL + "entities.yaml", "attrs: [size]", "attrs: [size, cars]"),
+        (TRAVEL + "entities.yaml", "home_zone_id.area < 3", late),
+    )
+    found = compare(write_run(tmp_path / "run"), project)
+    [column] = found.columns
+    assert (column.step, column.column, column.known_fault) == ("auto_ownership_simulate", "urban", None)
+    assert found.unexplained and not _differing(found)
 
 
 # ---------------------------------------------------------------- the numbers ActivitySim drew before a choice

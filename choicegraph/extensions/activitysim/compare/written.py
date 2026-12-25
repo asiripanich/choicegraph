@@ -84,7 +84,7 @@ class Written:
                 if alone.height:  # a row that one side alone made; what the others hold follows from it
                     found.rows_alone[table] = alone.rename({"_theirs": "activitysim", "_ours": "choicegraph"})
             columns = columns & set(ours.columns) - {"weight"}
-            self._hand_on(table, columns, ours, theirs, same)
+            self._hand_on(table, columns, ours, theirs, ids)
             if follows or table in found.rows_alone:
                 continue
             differ = found.differ.filter(pl.col("table") == table)["id"]
@@ -143,18 +143,26 @@ class Written:
         found.differ = pl.concat([found.differ, rows.cast({"id": pl.Int64})], how="diagonal").select(*CHOICE_SCHEMA)
 
     def _hand_on(
-        self, table: str, columns: set[str], ours: pl.DataFrame, theirs: pl.DataFrame, same: pl.DataFrame
+        self, table: str, columns: set[str], ours: pl.DataFrame, theirs: pl.DataFrame, ids: dict[str, pl.DataFrame]
     ) -> None:
-        """Keep the columns that ActivitySim's table has no namesake of. Links to rows made here have no ids there."""
-        key = self.decl.entities[table].key
-        links = {link.name for link in self.decl.one_links(table)}
-        mine = [c for c in sorted(columns) if c not in theirs.columns and c not in links]
+        """Keep the columns and links that ActivitySim's table has no namesake of, by its ids of the rows."""
+        key, links = self.decl.entities[table].key, {link.name: link for link in self.decl.one_links(table)}
+        mine = [
+            c
+            for c in sorted(columns)
+            if c not in theirs.columns and (c not in links or column_of(links[c], theirs.columns) is None)
+        ]
         if mine:
-            rows = same.join(ours.select(pl.col(key).alias("_ours"), *mine), on="_ours", how="inner")
+            rows = ids[table].join(ours.select(pl.col(key).alias("_ours"), *mine), on="_ours", how="inner")
+            for name in mine:
+                if name in links and (there := ids.get(links[name].target)) is not None:
+                    of = there.select(pl.col("_ours").alias(name), pl.col("_theirs").alias("_there"))
+                    rows = rows.join(of, on=name, how="left").drop(name).rename({"_there": name})
             self.tables.keep_own(table, rows.select(pl.col("_theirs").alias(key), *mine))
 
     def _new_rows(self, table: str, ours: pl.DataFrame, theirs: pl.DataFrame, had: pl.Series) -> pl.DataFrame:
-        """The rows made on either side: their ids there and here, null where one has none, and what names them."""
+        """The rows made on either side: their ids there and here, null where one has none, and what names them (and the
+        place among rows of one name)."""
         key = self.decl.entities[table].key
         names = {}
         for c in SAME_ROW[table]:
@@ -162,15 +170,8 @@ class Written:
             column = c if link is None else column_of(link, theirs.columns)
             if c in ours.columns and column in theirs.columns:
                 names[c] = pl.col(column) if link is None else ids_in(column)
-        new = [df.filter(~pl.col(key).is_in(had.implode())) for df in (ours, theirs)]
-        return (
-            new[0]
-            .select(pl.col(key).alias("_ours"), *names)
-            .join(
-                new[1].select(pl.col(key).alias("_theirs"), *(e.alias(c) for c, e in names.items())),
-                on=list(names),
-                how="full",
-                nulls_equal=True,
-                coalesce=True,
-            )
-        )
+        here = ours.filter(~pl.col(key).is_in(had.implode())).select(pl.col(key).alias("_ours"), *names)
+        there = theirs.filter(~pl.col(key).is_in(had.implode()))
+        there = there.select(pl.col(key).alias("_theirs"), *(e.alias(c) for c, e in names.items()))
+        here, there = (df.with_columns(pl.int_range(pl.len()).over(list(names)).alias("_nth")) for df in (here, there))
+        return here.join(there, on=[*names, "_nth"], how="full", nulls_equal=True, coalesce=True).drop("_nth")

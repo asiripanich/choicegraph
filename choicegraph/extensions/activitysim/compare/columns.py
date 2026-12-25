@@ -1,9 +1,10 @@
 """Comparing the columns that both sides work out: an annotated column of a table, an accessibility, a kept logsum.
 
 A derived column of choicegraph's is compared after the ActivitySim step that made its namesake, in the rows that step
-wrote, and worked out from ActivitySim's tables. One that differs is named once, and from then on the project's models
-read ActivitySim's values of it (`Columns.hold`): a wrong column is a difference in that column, not in every model
-after it.
+wrote, and worked out from ActivitySim's tables. It is compared again after a step that wrote something it reads, as
+ActivitySim keeps what it worked out and choicegraph works it out anew. One that differs is named once, and from then on
+the project's models read ActivitySim's values of it (`Columns.hold`): a wrong column is a difference in that column, not
+in every model after it.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import polars as pl
 from choicegraph.core.packages.depends import stored
 
 from .found import ColumnFound
-from .known import COLUMNS
+from .known import COLUMNS, rows_of
 from .tables import FIXED, Tables, column_of, ids_in
 
 CLOSE = 1e-5  # ActivitySim keeps skims, and what it works out from them, in single precision
@@ -28,8 +29,8 @@ class Columns:
         self.compared: set[tuple[str, str]] = set()
         self.found: list[ColumnFound] = []
         self.at_fault: set[tuple[str, str]] = set()
-        self.left_out: set[tuple[str, str]] = set()  # columns that number rows by their ids
-        self._made_after: dict[tuple[str, str], str] = {}  # the step that last made each derived column's namesake
+        self.left_out: set[tuple[str, str]] = set()  # columns that number rows in the order of their ids
+        self._made: set[tuple[str, str]] = set()  # the derived columns whose namesakes ActivitySim has made
 
     def check_inputs(self) -> None:
         """The columns and links the project reads from its input files, before any table is set."""
@@ -64,7 +65,7 @@ class Columns:
                     rows = _made(theirs, before, column)
                     if rows.height:
                         new[name, column] = rows
-                        self._made_after[name, column] = t.run.steps[at]
+                        self._made.add((name, column))
         while new:  # a column that reads one at fault is compared again, given ActivitySim's values of that one
             differ = {}
             for (name, column), rows in new.items():
@@ -83,7 +84,7 @@ class Columns:
 
     def _check_kept(self, at: int) -> None:
         """The derived columns that the step made anew only here: ActivitySim works a column out once, so one that reads
-        a column the step wrote (the zone of work, of a person who now works from home) is what it was before."""
+        what the step wrote is what it was before."""
         t, step = self.tables, self.tables.run.steps[at]
         wrote, kept = set(), []
         for name in t.decl.entities:
@@ -92,17 +93,13 @@ class Columns:
                 continue
             same = {c for c in theirs.columns if c in before.columns and theirs[c].equals(before[c])}
             wrote |= {(name, c) for c in theirs.columns if c not in same}
-            kept += [(name, c) for c in same if (name, c) in self._made_after]
+            kept += [(name, c) for c in same if (name, c) in self._made]
         for name, column in kept:
             if (name, column) in self.at_fault or not stored(t.decl, {(name, column)}) & wrote:
                 continue
             theirs, ours = t.theirs(name), t.project.world.snapshot().columns(name, {column})
             assert theirs is not None
-            n = len(self.found)
-            self._compare(step, name, column, theirs, ours)
-            for found in self.found[n:]:
-                says = f"ActivitySim worked it out after {self._made_after[name, column]} and keeps it"
-                found.differ = found.differ.with_columns(known_fault=pl.lit(says))
+            if self._compare(step, name, column, theirs, ours):
                 self.at_fault.add((name, column))
         self.hold()
 
@@ -115,32 +112,45 @@ class Columns:
             if theirs is not None and columns:
                 t.project.world._hold(name, theirs.select(t.decl.entities[name].key, *columns))
 
-    def _compare(self, step: str, name: str, column: str, theirs: pl.DataFrame, ours: pl.DataFrame) -> None:
-        """Compare theirs (key, column) with a column of ours."""
+    def _compare(self, step: str, name: str, column: str, theirs: pl.DataFrame, ours: pl.DataFrame) -> bool:
+        """Compare theirs (key, column) with a column of ours, and say whether it differs."""
         key = self.tables.decl.entities[name].key
         both = theirs.select(key, pl.col(column).alias("activitysim")).join(
             ours.select(key, pl.col(column).alias("choicegraph")), on=key, how="left", maintain_order="left"
         )
-        self.add(step, name, column, both)
+        return self.add(step, name, column, both)
 
-    def add(self, step: str, name: str, column: str, both: pl.DataFrame) -> None:
-        """A column compared, from (key, activitysim, choicegraph): the rows that differ are kept, each once."""
+    def add(self, step: str, name: str, column: str, both: pl.DataFrame) -> bool:
+        """A column compared, from (key, activitysim, choicegraph): the rows that differ are kept, unless an earlier step
+        left the same two values in the row, or ActivitySim's step now puts right what was told of its earlier one (the
+        tables hold its wrong value here). Says whether any was kept."""
         if not both.height:
-            return
+            return False
         self.compared.add((name, column))
         differ = both.filter(pl.Series(differing(both["choicegraph"], both["activitysim"])))
         for told in self.found:
-            if (told.table, told.column) == (name, column):
-                differ = differ.filter(~pl.col(differ.columns[0]).is_in(told.differ[:, 0].implode()))
-        if differ.height:
-            theirs = self.tables.theirs(name, self.tables.run.steps.index(step))
-            assert theirs is not None
-            key, says = theirs.columns[0], pl.lit(None, pl.String)
-            for fault, shows in COLUMNS.get((name, column), {}).items():  # the first that ActivitySim's row shows
-                says = pl.coalesce(says, pl.when(shows).then(pl.lit(fault)))
-            shown = theirs.select(key, says.alias("known_fault"))
-            differ = differ.join(shown, on=key, how="left", maintain_order="left")
-            self.found.append(ColumnFound(step, name, column, both.height, differ))
+            if (told.table, told.column) == (name, column) and differ.height:
+                key, a, b = differ.columns
+                for then in ((a, b), (b, a)):
+                    was = _as_text(told.differ.select(key, *(pl.col(c).alias(to) for c, to in zip(then, (a, b)))))
+                    again = _as_text(differ).join(was, on=[key, a, b], how="semi", nulls_equal=True)
+                    differ = differ.filter(~pl.first().is_in(again[:, 0].implode()))
+        if not differ.height:
+            return False
+        says = pl.Series("known_fault", [None] * differ.height, pl.String)
+        if faults := COLUMNS.get((name, column)):
+            theirs = rows_of(self.tables, name, self.tables.run.steps.index(step))
+            shown = differ.join(theirs, on=differ.columns[0], how="left", maintain_order="left")
+            can = {fault: rows for fault, rows in faults.items() if set(rows.meta.root_names()) <= set(shown.columns)}
+            for fault, rows in reversed(can.items()):  # the first that shows
+                says = shown.select(pl.when(rows).then(pl.lit(fault)).otherwise(says).alias("known_fault"))[:, 0]
+        self.found.append(ColumnFound(step, name, column, both.height, differ.with_columns(says)))
+        return True
+
+
+def _as_text(rows: pl.DataFrame) -> pl.DataFrame:
+    """(key, activitysim, choicegraph) in one type each, so that the rows of two steps can be held against each other."""
+    return rows.select(pl.first(), *(_text(rows[c]).alias(c) for c in ("activitysim", "choicegraph")))
 
 
 def _made(theirs: pl.DataFrame, before: pl.DataFrame | None, column: str) -> pl.DataFrame:
