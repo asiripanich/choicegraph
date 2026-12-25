@@ -75,7 +75,8 @@ whole region: every choice and column that differed came from one of ActivitySim
   runs backwards, so a driver can take a child's mode).
 - ActivitySim's own faults, which the starters do not repeat: a tour that school escorting moved still takes up its old
   hours in the models that read a person's free hours, and a count of tours times an hour is worked out in 8 bits, where
-  8 times 16 is -128 (`non_mandatory_tour_scheduling`, for a person with six or more escort tours).
+  8 times 16 is -128 (`non_mandatory_tour_scheduling`, for a person with six or more escort tours, or with three or
+  more tours where the day has 48 periods).
 - An import of MWCOG's or SEMCOG's configs schedules a person's non-mandatory tours one type after the other, where
   ActivitySim takes them in turn across types, so a person with tours of two types can get other hours (25 of 297 tours
   on MWCOG's example).

@@ -16,7 +16,7 @@ import polars as pl
 
 from .tables import Tables
 
-LAST_HOUR = 24
+LAST_HOUR = 48  # the most periods that a day has: half hours
 AT_ONCE = {"shopping": "num_hh_shop_tours", "othmaint": "num_hh_maint_tours"}
 
 

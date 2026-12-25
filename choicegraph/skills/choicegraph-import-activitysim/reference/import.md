@@ -215,8 +215,8 @@ starter was compared with prototype_mtc_extended on 10,000 households of the who
 | --- | --- | --- |
 | prototype_mtc | 24 of 25 | `stop_frequency`, 4 of 380 choices: ActivitySim's fault |
 | prototype_arc | 25 of 26 | `stop_frequency`, 22 of 1,287: ActivitySim's fault |
-| prototype_mwcog | 26 of 29 | `stop_frequency`, 5 of 663: ActivitySim's fault; `non_mandatory_tour_scheduling`, 25 of 297: ActivitySim schedules a person's tours of every type in turn, the import one type after the other; one logsum of 357 in `trip_destination` is 0.005 off |
-| the MTC starter | 23 of 28 | 1,910 choices of four models, 1,876 of them in `trip_mode_choice`: all ActivitySim's faults; one logsum of 15,174 in `non_mandatory_tour_destination` is 0.007 off |
+| prototype_mwcog | 26 of 29 | `stop_frequency`, 5 of 663: ActivitySim's fault; `non_mandatory_tour_scheduling`, 25 of 297: ActivitySim schedules a person's tours of every type in turn, the import one type after the other; one logsum of 357 in `trip_destination` is 0.005 off: the import takes the wait for a taxi on the way on from a stop at the stop, ActivitySim at the trip's start |
+| the MTC starter | 23 of 28 | 1,910 choices of four models, 1,876 of them in `trip_mode_choice`: all ActivitySim's faults; one logsum of 15,174 in `non_mandatory_tour_destination` is 0.007 off, as a random number of its sample lies on the edge between two zones |
 | placeholder_psrc | 18 of 19 | `stop_frequency`, 12 of 1,144: ActivitySim's fault; its six destination models are sampled among two-zone small zones and not compared |
 
 The faults of ActivitySim 1.6 that the command recognises, each written beside the choices it changes:
@@ -228,7 +228,7 @@ The faults of ActivitySim 1.6 that the command recognises, each written beside t
 - `joint_tour_frequency`, `non_mandatory_tour_frequency` and the other models that read a person's free hours take the
   hours a tour had before school escorting moved it for busy still.
 - `non_mandatory_tour_scheduling` multiplies a count of tours by an hour in 8 bits, where 8 times 16 is -128. It
-  concerns a person with six or more escort tours.
+  concerns a person with six or more escort tours, or with three or more tours where the day has 48 periods.
 
 [Coverage](coverage.md) lists the other known differences.
 
