@@ -429,6 +429,14 @@ def test_a_number_that_outgrows_its_bits_is_said():
     assert not translator.remarks
 
 
+def test_a_row_without_an_expression_is_said():
+    """MWCOG's stop_frequency files have such rows, with the expression in the Description: ActivitySim leaves them out."""
+    sheet = pl.DataFrame({"Label": ["home", "blank"], "Expression": [None, None], "car": ["coef_ivt", None]})
+    got = imp.import_spec(sheet, _coefficients(COEFS), model="m", unit="tours")
+    [(label, remark)] = got.remarks
+    assert label == "home" and "an empty Expression" in remark and got.rows == 0
+
+
 def test_the_next_row_of_a_scheduling_spec_is_of_the_same_tour():
     """ActivitySim's table has a row for each start and end of a tour there, not one for each tour."""
     expression = "@(df.tour_num == 1) & (df.tour_type.shift(-1) == 'school')"

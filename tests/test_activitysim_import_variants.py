@@ -208,6 +208,16 @@ def test_a_sample_keeps_its_own_coefficients(tmp_path):
     assert [",-9.0" in text for text in texts] == [False, True]
 
 
+def test_a_row_is_reported_under_the_file_that_it_is_in(tmp_path):
+    """stop_frequency has a spec for each purpose, merged into one."""
+    names = [f"stop_frequency_{purpose}.csv" for purpose in ("school", "eatout")]
+    left = "left,,persons.age.rank(),coef_x\nempty,no Expression here,,coef_x\n"
+    files = {name: theirs(*MTC, name).rstrip("\n") + "\n" + left for name in names}
+    report = variant(tmp_path, MTC, ["stop_frequency"], files)
+    assert sorted((row.file, row.label) for row in report.rows) == [(name, "left") for name in sorted(names)]
+    assert all(any(note.startswith(f"{name}, empty: it has a coefficient") for note in report.notes) for name in names)
+
+
 def test_a_preprocessors_rows_read_the_table_as_it_is_before_their_file(tmp_path):
     """df.age is the persons' while the file that gives age runs, and that file's in the next one of a list."""
     head, again, reads = "Description,Target,Expression\n", ",age,df.age + 100\n", ",old,df.age > 60\n"

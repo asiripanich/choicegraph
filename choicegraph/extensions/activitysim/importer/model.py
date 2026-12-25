@@ -135,8 +135,8 @@ class Model:
             self._destination(got)
         if self.over.get("logsum") is not None and self.part:
             self._tdd_logsum(got)
-        self._count(self.csv.name, got.rows, got.skipped, got.unavailable)
-        self.report.remark(self.csv.name, got.remarks)
+        for file, one in (got.files or {self.csv.name: got}).items():
+            self._count(file, one.rows, one.skipped, one.unavailable, one.remarks)
         self._share_columns()
         self._add_prepare(got)
         self._wire(got)
@@ -524,6 +524,7 @@ class Model:
         if self.over.get("column_segments"):  # the columns hold numbers: each row's number is a coefficient of its own
             sheet, numbers = imp.name_cells(read_table(self.csv, "Expression"), [e["NAME"] for e in self.segments])
         parts: dict[str, imp.Imported] = {}
+        files: dict[str, imp.Imported] = {}
         for e in self.segments:
             csv, column = self.cfgs.file(e["SPEC"]), None
             assert csv is not None  # the model has a SPEC for a segment that names none
@@ -536,22 +537,18 @@ class Model:
             if column:  # every segment's column is the one alternative, alt
                 one.rename_alternatives({column: "alt"})
             parts[str(e.get(by, e.get(by.upper(), e.get("NAME"))))] = one
+            said = files.setdefault(csv.name, imp.Imported({}, one.coefficients))
+            said.rows += one.rows
+            said.unavailable += one.unavailable
+            said.skipped += [s for s in one.skipped if s not in said.skipped]  # each once, where segments share a file
+            said.remarks += [r for r in one.remarks if r not in said.remarks]
         merged, table = segments.combine(
             {value: one.yaml for value, one in parts.items()},
             {value: one.coefficients for value, one in parts.items()},
             f"chooser.{by}",
         )
-        skipped: list = []
-        for one in parts.values():  # the rows a segment could not convert, each once
-            skipped += [s for s in one.skipped if s not in skipped]
-        return imp.Imported(
-            merged,
-            table,
-            skipped,
-            rows=sum(one.rows for one in parts.values()),
-            unavailable=[u for one in parts.values() for u in one.unavailable],
-            header=next(iter(parts.values())).header,
-        )
+        skipped = list(dict.fromkeys(row for one in files.values() for row in one.skipped))
+        return imp.Imported(merged, table, skipped, files=files, header=next(iter(parts.values())).header)
 
     # ---- a spec: what ActivitySim's engine makes for it
     def _destination(self, got: imp.Imported) -> None:

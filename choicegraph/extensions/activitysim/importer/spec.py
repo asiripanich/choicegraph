@@ -50,6 +50,7 @@ class Imported:
     labels: list = field(default_factory=list)  # the label of the row each utility term comes from
     remarks: list[tuple[str, str]] = field(default_factory=list)  # (label, what the report says of the row)
     absent: dict[str, Any] = field(default_factory=dict)  # as Preprocessed has it
+    files: dict[str, Imported] = field(default_factory=dict)  # merged from several files: what the report says of each
 
     def insert(self, keys: dict, after: str = "") -> None:
         self.yaml = with_keys(self.yaml, keys, after)
@@ -228,10 +229,13 @@ def import_spec(
     rows = 0
     for r in sheet.iter_rows(named=True):
         label, expr = ((r.get(c) or "").strip() for c in (label_col, "Expression"))
+        cells = {a: cell for a, c in column_of.items() if (cell := (r.get(c) or "").strip())}
         if not expr:
+            if cells:
+                said = "it has a coefficient and an empty Expression, so ActivitySim leaves the row out, and so does the import"
+                remarks.append((label, said))
             continue
         rows += 1
-        cells = {a: cell for a, c in column_of.items() if (cell := (r.get(c) or "").strip())}
         temporary = re.match(r"^(_\w+)\s*@(.*)$", expr, re.S)
         if not (cells or temporary):
             continue  # a row with no coefficient in any column is no term, whatever its expression reads
