@@ -722,7 +722,7 @@ def _costs(a: Side, b: Side) -> pl.DataFrame:
         return out
 
     base, scen = numbers(a), numbers(b)
-    rows = [m for m in dict.fromkeys([*base, *scen])]
+    rows = list(dict.fromkeys([*base, *scen]))
     df = pl.DataFrame(
         {"measure": rows, "base": [base.get(m) for m in rows], "scenario": [scen.get(m) for m in rows]},
         schema={"measure": pl.String, "base": pl.Float64, "scenario": pl.Float64},

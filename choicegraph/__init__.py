@@ -1,7 +1,6 @@
 """choicegraph: a travel demand and supply model system, written as YAML specs and CSV coefficients."""
 
-from importlib.metadata import PackageNotFoundError as _NotInstalled
-from importlib.metadata import version as _version
+from importlib.metadata import PackageNotFoundError as _NotInstalled, version as _version
 
 try:
     __version__ = _version("choicegraph")
@@ -16,7 +15,7 @@ from .core.world.store import World
 from .core.world.log import ChoiceLog
 from .core.launch import NotRun, RunResult, run
 from .core.project import Project, load, resume
-from .core.project import open as open  # noqa: A004  not in __all__: `import *` would replace Python's own
+from .core.project import open as open  # not in __all__: `import *` would replace Python's own
 
 __all__ = [
     "ChoicegraphError",

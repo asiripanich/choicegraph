@@ -316,9 +316,14 @@ class Progress:
         seconds, held = time.perf_counter() - start, memory()
         row = {
             **which,
-            **{"ended": datetime.now(), "seconds": round(seconds, 3), "rows": row["rows"], "chunks": chunks},
+            "ended": datetime.now(),
+            "seconds": round(seconds, 3),
+            "rows": row["rows"],
+            "chunks": chunks,
             **{k: row.get(k) for k in ("engine", "kernel_pairs", "numpy_pairs", "kernel_note", "all_at_once")},
-            **{"memory_gb": _gb(held.own), "memory_with_files_gb": _gb(held.total), "peak_gb": _gb(held.peak)},
+            "memory_gb": _gb(held.own),
+            "memory_with_files_gb": _gb(held.total),
+            "peak_gb": _gb(held.peak),
         }
         self.rows.append(row)
         rows = "" if row["rows"] is None else f"{row['rows']:,}"

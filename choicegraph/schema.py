@@ -458,7 +458,7 @@ CHOICE_SPEC = obj(
         },
         "skim_sets": {
             "type": "object",
-            "additionalProperties": {"anyOf": [STR, obj({leg: STR for leg in ALT_LEGS})]},
+            "additionalProperties": {"anyOf": [STR, obj(dict.fromkeys(ALT_LEGS, STR))]},
             "description": "the skim prefix od[alt], do[alt], od_back[alt] and do_out[alt] read, by alternative or for x in set",
         },
         "utilities": {
@@ -710,7 +710,7 @@ def _problems(value, s: dict, path: tuple) -> list[Slip]:
         return [Slip(path, f"must be {s['const']!r}")]
     if "enum" in s and not any(value == e and type(value) is type(e) for e in s["enum"]):
         wrong = not any(type(value) is type(e) for e in s["enum"])
-        return [Slip(path, f"{value!r} is not one of {[e for e in s['enum']]}", wrong)]
+        return [Slip(path, f"{value!r} is not one of {list(s['enum'])}", wrong)]
     types = s.get("type")
     if types is not None:
         types = [types] if isinstance(types, str) else types

@@ -299,7 +299,8 @@ def to_polars(
         return c if wide is None else c.cast(wide)
 
     def go(n):
-        if isinstance(n, ast.Call) and n.func.id == "skim":
+        called = n.func.id if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) else None
+        if called == "skim":
             if skims is None:
                 raise SpecError(f"{ast.unparse(n)}: no skims are loaded")
             name, period = n.args[0].value, n.args[1].value
@@ -319,7 +320,7 @@ def to_polars(
             return column(ast.unparse(n))  # link path, materialised by the store
         if isinstance(n, ast.BinOp | ast.UnaryOp | ast.BoolOp | ast.Compare):
             return apply_polars(n, go, ast.literal_eval)
-        if isinstance(n, ast.Call) and n.func.id in AGGREGATES:
+        if called in AGGREGATES:
             return column(ast.unparse(n))  # aggregate, materialised by the store
         if isinstance(n, ast.Call):
             return apply_polars(n, go, ast.literal_eval)

@@ -262,7 +262,7 @@ class _ShadowPricing:
                 for h in self.history
             ],
         )
-        last = self.history[-1] if self.history else {"iteration": 1, "converged": False}
+        last: dict = self.history[-1] if self.history else {"iteration": 1, "converged": False}
         table = self.targets.table(
             self.values, self._goal(modelled), modelled, rounds=last["iteration"], converged=last["converged"]
         )

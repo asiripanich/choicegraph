@@ -13,12 +13,12 @@ from __future__ import annotations
 import os
 import tempfile
 import time
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, replace
 from multiprocessing.connection import Connection, wait
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any
 
 from ...machine import cores as _cores
 from ...machine.spawn import SPAWN
@@ -132,7 +132,7 @@ def reporting(conn: Connection, job: Job, place: str, who: str | None) -> Iterat
     try:
         with sent if job.live else nullcontext(), runlog.logged(job.log), runlog.phase(place, job.log, tell, lines):
             yield
-    except BaseException as exc:  # noqa: BLE001 - reported to the hub, which raises it
+    except BaseException as exc:  # reported to the hub, which raises it
         try:
             conn.send(("failed", *failure.packed(exc)))
         except (OSError, BrokenPipeError):
@@ -318,7 +318,7 @@ def _answer(waiting: dict[int, tuple[str, str, Any]]) -> Any:
     values = [waiting[r][2] for r in sorted(waiting)]
     try:
         return add(values) if op == "sum" else (values if op == "gather" else values[0])
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise TeamError(f"adding the processes' {what!r} failed: {type(exc).__name__}: {exc}") from exc
 
 

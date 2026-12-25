@@ -260,7 +260,7 @@ def import_spec(
         table += scales
         skipped += top
     used = [c for c in listed if any(c in r for r in table)]
-    schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **{c: pl.Float64 for c in used}}
+    schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **dict.fromkeys(used, pl.Float64)}
     frame = pl.DataFrame(table, schema=schema).unique(subset=["name", "index"], keep="first", maintain_order=True)
     return Imported(out, frame, skipped, unavailable, rows=rows, header=header, labels=labels)
 

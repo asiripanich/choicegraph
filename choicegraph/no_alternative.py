@@ -316,7 +316,7 @@ def _blank_terms(
             for ref in sorted(term.expr.refs, key=str):
                 try:
                     column = np.asarray(view.resolve(ref, template))
-                except Exception:  # noqa: BLE001 - a reference that cannot be read again is left out of the reasons
+                except Exception:  # a reference that cannot be read again is left out of the reasons
                     continue
                 column = np.broadcast_to(column, shape)
                 if column.dtype.kind == "f":

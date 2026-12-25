@@ -76,7 +76,7 @@ def packed(exc: BaseException) -> tuple[Failure, BaseException]:
     found = replace(of(exc), trace="".join(traceback.format_exception(exc)))
     try:
         pickle.loads(pickle.dumps(exc))
-    except Exception:  # noqa: BLE001 - whatever its class does when it is copied
+    except Exception:  # whatever its class does when it is copied
         return found, TeamError(found.error)
     return found, exc
 

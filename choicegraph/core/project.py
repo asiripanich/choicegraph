@@ -1158,7 +1158,7 @@ class Project:
         return project, meta
 
 
-def open(  # noqa: A001
+def open(
     project: str | Path,
     *,
     packages: str | list[str] | None = None,

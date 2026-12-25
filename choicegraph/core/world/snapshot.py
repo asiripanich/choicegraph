@@ -78,8 +78,8 @@ class Snapshot:
         (count(vehicles, body == 'Van')) work on strings and numbers alike."""
         if name not in self._rows:
             e = self.world._entity(name)
-            links = {c: pl.Int64 for c in self.world._link_columns(name)}
-            return pl.DataFrame(schema={e.key: pl.Int64, **{a: pl.Null for a in e.attrs}, **links})
+            links = dict.fromkeys(self.world._link_columns(name), pl.Int64)
+            return pl.DataFrame(schema={e.key: pl.Int64, **dict.fromkeys(e.attrs, pl.Null), **links})
         return self._rows[name]
 
     def raw(self, name: str) -> pl.DataFrame:

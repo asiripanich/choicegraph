@@ -128,7 +128,7 @@ def run_all(
                 run = waiting.pop(0)
                 say(f"== run {todo.index(run) + 1} of {len(todo)}: {run.what}")
                 began(run)
-                console: IO[str] | None = tempfile.TemporaryFile("w+") if many > 1 else None  # noqa: SIM115 -- closed when it ends
+                console: IO[str] | None = tempfile.TemporaryFile("w+") if many > 1 else None  # closed when it ends
                 argv = [*run.argv, *machine.share(many)]
                 going[start(argv, console)] = (run, time.perf_counter(), console)
             done = [p for p in going if p.poll() is not None]

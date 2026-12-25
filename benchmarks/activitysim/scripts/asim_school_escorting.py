@@ -184,7 +184,7 @@ def _int8(derived: dict[str, str], minutes: int) -> dict[str, str]:
 
 
 def _reached(texts, formulas: dict[str, str]) -> set[str]:
-    words = lambda s: set(re.findall(r"[A-Za-z_]\w*", s))  # noqa: E731
+    words = lambda s: set(re.findall(r"[A-Za-z_]\w*", s))
     frontier = set().union(*(set(re.findall(r"chooser\.(\w+)", t)) for t in texts)) & set(formulas)
     keep: set[str] = set()
     while frontier:

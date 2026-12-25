@@ -455,7 +455,7 @@ class CompiledModel:
             out,
             schema={
                 **{k: pl.String for k in out if k not in self.spec.alternative_names},
-                **{a: pl.Float64 for a in self.spec.alternative_names},
+                **dict.fromkeys(self.spec.alternative_names, pl.Float64),
             },
         )
 

@@ -227,7 +227,7 @@ def save_kept(path: str | Path) -> bool:
         return False
     try:
         data = pickle.dumps(_KEPT, protocol=pickle.HIGHEST_PROTOCOL)
-    except Exception:  # noqa: BLE001 - whatever an extension's own spec may hold; nothing depends on the file
+    except Exception:  # whatever an extension's own spec may hold; nothing depends on the file
         return False
     Path(path).write_bytes(data)
     return True
@@ -240,7 +240,7 @@ def take_kept(path: str | Path) -> int:
     try:
         with open(path, "rb") as f:
             found = pickle.load(f)
-    except Exception:  # noqa: BLE001 - a missing or unreadable file only costs the parsing it would have saved
+    except Exception:  # a missing or unreadable file only costs the parsing it would have saved
         return 0
     taken = 0
     for key, value in found.items():

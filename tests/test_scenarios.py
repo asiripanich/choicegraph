@@ -238,7 +238,7 @@ def test_a_scenario_starts_cold_when_the_base_ran_otherwise(loop, capsys):
 def test_several_scenarios_run_each_in_a_process(loop, capsys, monkeypatch):
 
     ran: list[list[str]] = []
-    done = lambda argv, console: ran.append(argv) or Ended(3 if "dear" in argv else 0)  # noqa: E731
+    done = lambda argv, console: ran.append(argv) or Ended(3 if "dear" in argv else 0)
     monkeypatch.setattr(side_by_side, "start", done)
     one = ["--at-once", "1"]
     assert main(["run", str(loop), "--scenario", "dear,cheap", "-q", "--no-compile", *one]) == 1  # one of them failed

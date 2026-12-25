@@ -46,6 +46,7 @@ from __future__ import annotations
 import ast
 from dataclasses import InitVar, dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import polars as pl
@@ -145,11 +146,12 @@ class CountExpression:
                 return node.value
             if isinstance(node, ast.Attribute):  # of the group: its first member's
                 return members[node.attr].gather(rows[:, 0]).to_numpy()[:, None]
-            if isinstance(node, ast.Call) and node.func.id == "n":
-                chosen = combinations == self.alternatives.index(str(node.args[0].value))
-                if len(node.args) == 1:
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "n":
+                args: list[Any] = node.args  # a member alternative and maybe member.<col>: __post_init__ checked them
+                chosen = np.equal(combinations, self.alternatives.index(str(args[0].value)))
+                if len(args) == 1:
                     return np.broadcast_to(chosen.sum(axis=1)[None, :], shape)
-                flag = members[node.args[1].attr].to_numpy()[rows].astype(float)
+                flag = members[args[1].attr].to_numpy()[rows].astype(float)
                 return flag @ chosen.T.astype(float)
             return apply_numpy(node, value)  # the operators every evaluator shares: expressions.py
 

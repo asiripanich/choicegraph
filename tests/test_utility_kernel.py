@@ -285,7 +285,7 @@ def test_a_sampled_destination_model_draws_the_same_sample_and_makes_the_same_ch
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 10**12)  # NumPy everywhere
     off = model.simulate(ctx, streams, method=method)
     assert on.equals(off)
-    drawn = lambda: model.bind(ctx, draws=streams.step("place.sample")).drawn  # noqa: E731
+    drawn = lambda: model.bind(ctx, draws=streams.step("place.sample")).drawn
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
     with_kernel = drawn()
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 10**12)
@@ -381,7 +381,7 @@ def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(ctx, monkeypatch):
     )
     warm_args, run_args = seen[0], seen[1]  # the warm-up, and the first part of the run
     assert plan.legs and len(warm_args[8]) == len(run_args[8]) == len(plan.legs)
-    types_of = lambda args: [numba.typeof(a) for a in (*args[:8], *args[9:])]  # noqa: E731
+    types_of = lambda args: [numba.typeof(a) for a in (*args[:8], *args[9:])]
     assert types_of(warm_args) == types_of(run_args)
     assert str(numba.typeof(warm_args[8][0])) == "readonly array(float32, 2d, C)"  # a skim store's
 
@@ -541,7 +541,7 @@ def test_warm_up_arrays_with_givens_have_the_types_of_a_run(ctx, monkeypatch):
     utility_numba.kernel(plan)(
         utility_inputs(plan, bound), np.empty(shape), np.empty(shape), np.empty(shape, dtype=bool)
     )
-    types_of = lambda args: [numba.typeof(a) for a in (*args[:8], *args[9], *args[10:])]  # noqa: E731
+    types_of = lambda args: [numba.typeof(a) for a in (*args[:8], *args[9], *args[10:])]
     assert types_of(seen[0]) == types_of(seen[1])
 
 

@@ -315,7 +315,7 @@ class ChoiceLog:
     def loops(self) -> pl.DataFrame:
         """Each loop iteration: demand change, total trips, the largest skim change and any
         numbers its steps reported (step.report), so a modeller sees whether it settled."""
-        parts = [pl.DataFrame(rows).cast({k: v for k, v in LOOP_SCHEMA.items()}) for rows in self._loops.values()]
+        parts = [pl.DataFrame(rows).cast(pl.Schema(LOOP_SCHEMA)) for rows in self._loops.values()]
         frame = pl.concat([pl.DataFrame(schema=LOOP_SCHEMA), *parts], how="diagonal_relaxed")
         return frame
 

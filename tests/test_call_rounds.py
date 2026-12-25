@@ -51,7 +51,7 @@ def test_a_call_leaves_no_trace(done):
     p = done
     windows = {k: v.windows.copy() for k, v in p._held.timetables.items()}
     chains = {k: v.copy() for k, v in p._held.chains.items()}
-    frames = {n: df for n, df in p.world._rows.items()}
+    frames = dict(p.world._rows)
     rows = p.log.choices("work_schedule").height
     m = done.model("other_schedule")
     first = m.probabilities()

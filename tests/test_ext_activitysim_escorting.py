@@ -64,7 +64,7 @@ def test_children_youngest_first_and_chauffeurs_by_type_sex_and_age():
 
 
 def test_a_chauffeur_is_over_18():
-    aged = lambda age: PERSONS.with_columns(age=pl.when(pl.col("person_id") == 8).then(age).otherwise("age"))  # noqa: E731
+    aged = lambda age: PERSONS.with_columns(age=pl.when(pl.col("person_id") == 8).then(age).otherwise("age"))
     assert run(aged(18)).links["households.chauf1"] == {1: 6}  # the next adult
     assert run(aged(19)).links["households.chauf1"] == {1: 8}
 

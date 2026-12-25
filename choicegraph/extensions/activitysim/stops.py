@@ -159,7 +159,7 @@ def choose(step, model, compiled, p: Plan, rows: pl.DataFrame) -> Stops:
         )
         starts.append(follow)
         parts.append(res)
-    cat = lambda xs, i: np.concatenate([x[i] for x in xs]) if xs else np.array([], dtype=np.int64)  # noqa: E731
+    cat = lambda xs, i: np.concatenate([x[i] for x in xs]) if xs else np.array([], dtype=np.int64)
     return Stops(
         parts,
         np.concatenate(failed) if failed else np.array([], dtype=np.int64),

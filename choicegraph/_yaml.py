@@ -87,13 +87,13 @@ SOLVE_KEYS = (
 
 def load_yaml(text: str) -> Any:
     """yaml.safe_load(text), with the C parser when it is there. A key written twice is an error."""
-    return yaml.load(text, Loader=_Loader)  # noqa: S506 - a safe loader, C or Python
+    return yaml.load(text, Loader=_Loader)  # a safe loader, C or Python
 
 
 def load_foreign_yaml(text: str) -> Any:
     """yaml.safe_load, by the C parser where PyYAML has it, for another tool's file: a key written twice keeps its last
     value, which that tool reads."""
-    return yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))  # noqa: S506 - a safe loader
+    return yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))  # a safe loader
 
 
 def compose(text: str) -> yaml.Node | None:

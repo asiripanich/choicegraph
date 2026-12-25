@@ -95,7 +95,7 @@ def test_lint_checks_skim_names_against_the_stores(tmp_path, capsys):
         f.write("skims: base\n")
     assert not describe(root).problems  # no store to ask
     with SkimStoreWriter(root / "full" / "base", [1, 2]) as w:
-        for name in sorted({n for n in _city_skims(root)}):
+        for name in sorted(set(_city_skims(root))):
             w.add(name, "AM", np.zeros((2, 2)))
     assert not describe(root, options={"skims_dir": "full"}).problems
     with SkimStoreWriter(root / "short" / "base", [1, 2]) as w:

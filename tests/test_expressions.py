@@ -158,7 +158,7 @@ def scalar_value(op, args: list[float]) -> float:
         for a in args
     ]
     with np.errstate(all="ignore"):
-        return float(eval(op.scalar(sources), {"np": np}))  # noqa: S307  our own templates
+        return float(eval(op.scalar(sources), {"np": np}))  # our own templates
 
 
 @pytest.mark.parametrize("name", [n for n, op in OPERATIONS.items() if op.scalar is not None])
@@ -187,7 +187,7 @@ def test_operations_on_any_number_of_values_reduce_left_to_right(name):
 
 
 # ---------------------------------------------------------------- Polars
-@pytest.mark.parametrize("name", [n for n in CASES])
+@pytest.mark.parametrize("name", list(CASES))
 def test_polars_gives_numpys_numbers(name):
     template, kinds = CASES[name]
     op = OPERATIONS[name]
@@ -216,7 +216,7 @@ def test_a_product_of_whole_numbers_does_not_wrap_at_32_bits():
     for text in ("60 * 60 * 24 * 30000 * a", "c.feet * c.feet * 100 * a"):
         tree = expr.to_polars(expr.parse(text, "t"), constants=Constants({"feet": 5280}, {}))
         got = df.select(tree.alias("v"))["v"][0]
-        assert got == eval(text, {"a": 1, "c": SimpleNamespace(feet=5280)})  # noqa: S307  our own text
+        assert got == eval(text, {"a": 1, "c": SimpleNamespace(feet=5280)})  # our own text
 
 
 def test_polars_reads_the_list_after_in():
@@ -252,7 +252,7 @@ def bind(text: str, df: pl.DataFrame):
     return model.bind(ctx)
 
 
-@pytest.mark.parametrize("name", [n for n in CASES])
+@pytest.mark.parametrize("name", list(CASES))
 def test_the_engine_gives_the_registrys_numbers(name):
     template, kinds = CASES[name]
     df = rows(kinds)
@@ -339,7 +339,7 @@ def test_numba_compiles_the_scalar_source_to_numpys_numbers(name):
     args = ", ".join(NAMES[: len(kinds)])
     text = op.scalar(list(NAMES[: len(kinds)]))
     scope: dict = {"np": np}
-    exec(f"def f({args}):\n    return {text}\n", scope)  # noqa: S102  our own templates
+    exec(f"def f({args}):\n    return {text}\n", scope)  # our own templates
     f = numba.njit(error_model="numpy")(scope["f"])
     df = rows(kinds)
     if name in ("pow", "boxcox"):

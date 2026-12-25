@@ -36,7 +36,7 @@ def _attrs(body: object) -> dict:
     if isinstance(body, str):
         return {body: None}
     if isinstance(body, list):
-        return {a: None for a in body}
+        return dict.fromkeys(body)
     return dict(body) if isinstance(body, dict) else {}
 
 

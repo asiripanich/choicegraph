@@ -146,7 +146,7 @@ def test_a_table_writes_every_column_stored_then_derived_and_columns_only_come_f
     people = read(out, "persons")
     assert people.columns[:2] == ["person_id", "licensed_adult"]
     assert set(e.derived) <= set(people.columns) and {*e.attrs, "household_id", "weight"} <= set(people.columns)
-    rest = [c for c in people.columns[2:]]
+    rest = list(people.columns[2:])
     assert rest == [
         *(c for c in rest if c not in e.derived),
         *(c for c in rest if c in e.derived),

@@ -255,7 +255,7 @@ class _Expand(ast.NodeTransformer):
         if self.loop and node.id == self.loop[0]:
             return _alternative_name(self.loop[1])
         if node.id in self.names:
-            out = self.names[node.id]
+            out: Any = self.names[node.id]
             if out is None:
                 self.dropped = True
                 return ast.Constant(0.0)
@@ -759,7 +759,7 @@ def _refs(node: ast.AST):
 
 def _walk_cached(node, attr, leaf_fn):
     """ast.walk that reuses results stored on shared local trees (_local_key)."""
-    out = set()
+    out: set = set()
     stack = [node]
     while stack:
         n = stack.pop()

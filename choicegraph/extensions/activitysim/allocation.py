@@ -58,7 +58,7 @@ def allocation(step, model, compiled):
 
     tours = step.table(model.choosers, small=True)
     if not tours.height:
-        return None
+        return
     homes, vehicles = _homes(step, model, tours), _vehicles(step, len(cars), opts["keep"])
     levels = opts["levels"]
     # each chunk of tours is prepared once and bound once for each level, which is set in the column the spec's
@@ -87,7 +87,7 @@ def allocation(step, model, compiled):
         result = combine(level_parts, model)
         step.record(result, f"{model.name}_{_suffix(level)}")
         _write(step, homes, vehicles, result, f"{opts['prefix']}_{_suffix(level)}", opts["keep"])
-    return None
+    return
 
 
 def _suffix(level) -> str:

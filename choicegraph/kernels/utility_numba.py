@@ -511,7 +511,7 @@ def source(plan: UtilityPlan) -> str:
     if by_term(plan):
         return _by_term_source(plan)
     writer = _Writer(plan)
-    store = lambda lin, fix: [f"linear[i, c] = {lin}", f"fixed[i, c] = {fix}", "avail[i, c] = True"]  # noqa: E731
+    store = lambda lin, fix: [f"linear[i, c] = {lin}", f"fixed[i, c] = {fix}", "avail[i, c] = True"]
     miss = ["linear[i, c] = 0.0", "fixed[i, c] = 0.0", "avail[i, c] = False"]
     body = writer.body(store, miss)  # fills the names the lines above it need
     cell = ["t = drawn[i, c] if drawn.shape[0] else c"]
@@ -537,7 +537,7 @@ def sample_source(plan: UtilityPlan) -> str:
     """The Python source of the plan's sample kernel: the utilities of each chooser over
     every row of the table, then the chooser's draws (see the module's text)."""
     writer = _Writer(plan)
-    take = lambda lin, fix: [f"x = {lin} + {fix}", "n_ok += 1"]  # noqa: E731
+    take = lambda lin, fix: [f"x = {lin} + {fix}", "n_ok += 1"]
     body = writer.body(take, ["x = -np.inf"])
     cell = ["t = c"]
     if any(ALT_END in (leg.frm, leg.to) for leg in plan.legs):
@@ -630,8 +630,8 @@ def _arguments(
     compiled for (a different layout would compile it again). `given` holds the givens of
     the choosers from `base` on, float64 (see utility_plan.Givens). A kernel written a term at a time
     reads the alternatives' values transposed (`transposed`): a column of them for all alternatives."""
-    ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)  # noqa: E731
-    floats = lambda a: np.ascontiguousarray(a, dtype=np.float64)  # noqa: E731
+    ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)
+    floats = lambda a: np.ascontiguousarray(a, dtype=np.float64)
     drawn = ints(data.drawn) if data.drawn is not None else np.empty((0, 0), dtype=np.int64)
     return (
         ints(rows),
@@ -767,8 +767,8 @@ def _sample_arguments(
     prob: np.ndarray,
     took: np.ndarray,
 ) -> tuple:
-    ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)  # noqa: E731
-    floats = lambda a: np.ascontiguousarray(a, dtype=np.float64)  # noqa: E731
+    ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)
+    floats = lambda a: np.ascontiguousarray(a, dtype=np.float64)
     return (
         ints(rows),
         floats(data.row_values),

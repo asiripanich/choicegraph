@@ -49,7 +49,6 @@ def accessibility(step, model, compiled):
         each = CompiledModel(one, compiled.coefficients)
         out[alt.name] = np.concatenate([np.log1p(b.utilities().sum(axis=1)) for b in step.chunks(each, data, table)])
     step.attach(zones, pl.DataFrame(out))
-    return None
 
 
 def writes(model, options) -> list[str]:

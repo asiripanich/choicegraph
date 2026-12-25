@@ -432,7 +432,7 @@ def test_model_files_read_once_and_must_agree(tmp_path):
     from choicegraph.core.world.model_files import model_files
 
     a, b = str(tmp_path / "a.csv"), str(tmp_path / "b.csv")
-    spec = lambda files: SimpleNamespace(files=files)  # noqa: E731 - a stand-in model
+    spec = lambda files: SimpleNamespace(files=files)  # a stand-in model
     found = model_files([("m1.yaml", spec({"a_alts": a})), ("m2.yaml", spec({"a_alts": a, "b_alts": b}))])
     assert found == {"a_alts": (a, "m1.yaml"), "b_alts": (b, "m2.yaml")}  # a file two models name, once
     with pytest.raises(SpecError, match=r"m2.yaml: files: reads a_alts from .*b.csv, but m1.yaml reads it from"):

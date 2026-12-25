@@ -183,7 +183,7 @@ class Translator(ast.NodeTransformer):
     def visit_Subscript(self, node):
         v = node.value
         key = node.slice
-        if isinstance(v, ast.Name) and v.id == "df" and isinstance(key, ast.Constant):
+        if isinstance(v, ast.Name) and v.id == "df" and isinstance(key, ast.Constant) and isinstance(key.value, str):
             return self._data(key.value, column=True)
         if isinstance(v, ast.Name) and (table := self._named_table(v.id)) is not None:
             if (found := self._lookup(table, self.visit(key))) is not None:
@@ -220,6 +220,7 @@ class Translator(ast.NodeTransformer):
             len(node.ops) == 1
             and isinstance(node.ops[0], ast.In)
             and isinstance(node.left, ast.Constant)
+            and isinstance(node.left.value, str)
             and isinstance(node.comparators[0], ast.Attribute)
             and node.comparators[0].attr == "columns"
         ):
@@ -231,6 +232,7 @@ class Translator(ast.NodeTransformer):
             len(node.ops) == 1
             and isinstance(node.ops[0], ast.In)
             and isinstance(node.left, ast.Constant)
+            and isinstance(node.left.value, str)
             and isinstance(node.comparators[0], ast.Name)
         ):
             key = f"has:{node.comparators[0].id}.{node.left.value}"

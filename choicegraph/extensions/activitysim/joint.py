@@ -475,6 +475,7 @@ class BoundJoint:
 
     def _overflow_bound(self):
         ov = self.compiled.overflow
+        assert ov is not None  # __init__ refuses overflow members without a model for them
         octx = self.ctx.with_table(
             ov.spec.choosers, self.overflow_members, self.ctx.ids.get(ov.spec.choosers, self.spec.member)
         )

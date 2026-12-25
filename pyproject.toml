@@ -96,17 +96,24 @@ target-version = "py311"
 line-length = 120
 
 [tool.ruff.lint]
-# Bug rules only: syntax errors, pyflakes (undefined or unused names) and bugbear.
-# Style is left to the formatter.
-select = ["E9", "F", "B"]
+# Bug rules: syntax errors, pyflakes (undefined or unused names) and bugbear; noqa and type: ignore comments that
+# are unused or say no code; a few spellings with one plain form; and the order of imports. Style is left to the
+# formatter.
+select = [
+    "E7", "E9", "F", "B", "PLE", "PGH", "RUF013", "RUF100",
+    "UP033", "UP035", "C416", "C420", "PIE794", "PIE796", "PIE800", "RET501", "PLR1711",
+]
 ignore = [
     "B007",   # unused loop variable: style, not a bug
     "B905",   # zip() without strict=: too noisy for array code
+    "E731",   # a lambda given a name: often the plainest form
+    "E741",   # one-letter names such as l: the maths uses them
 ]
 
 [tool.mypy]
 python_version = "3.11"
 files = ["choicegraph"]
+check_untyped_defs = true
 warn_unused_ignores = true
 
 [[tool.mypy.overrides]]

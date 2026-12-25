@@ -45,10 +45,10 @@ def test_a_checkpoint_writes_only_the_tables_its_step_changed(tmp_path):
     # tour_mode only logs choices, and accessibility only adds a measure: nothing else is written again
     assert meta(second)["wrote"] == [] and "entity/households" in meta(second)["linked"]
     assert meta(third)["wrote"] == ["measure/travel.logsum"]
-    same = lambda a, b, name: (a / "world" / name).stat().st_ino == (b / "world" / name).stat().st_ino  # noqa: E731
+    same = lambda a, b, name: (a / "world" / name).stat().st_ino == (b / "world" / name).stat().st_ino
     assert same(first, second, "entity/households.parquet") and same(first, third, "entity/tours.parquet")
     # the log's partitions are links too: the first step's choices are one file in every later folder
-    choices = [p for p in (first / "log" / "choices").rglob("part.parquet")]
+    choices = list((first / "log" / "choices").rglob("part.parquet"))
     assert all((third / "log" / p.relative_to(first / "log")).stat().st_ino == p.stat().st_ino for p in choices)
 
 

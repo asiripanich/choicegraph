@@ -108,7 +108,7 @@ def test_lookups_equal_skims_copied_out_to_every_pair(two, copied):
     for name in copied.names():
         for period in ("AM", np.broadcast_to(p[:, None], o.shape)):
             assert np.array_equal(two.lookup(name, o, d, period), copied.lookup(name, o, d, period))
-        one = lambda s: s.lookup(name, o, d, grouped.broadcast(o.shape))  # noqa: B023, E731
+        one = lambda s: s.lookup(name, o, d, grouped.broadcast(o.shape))  # noqa: B023
         assert np.array_equal(one(two), one(copied))
         every = np.arange(12)
         assert np.array_equal(two.block(name, "PM", slice(3, 8)), copied.block(name, "PM", slice(3, 8)))
@@ -227,7 +227,7 @@ def test_the_catalog_lays_versions_over_the_large_zones(folders, tmp_path):
         w.add("TIME", "AM", np.full((4, 4), 99.0))
     cat.add_version(tmp_path / "v1")
     after = cat.current()
-    get = lambda s, name, p: s.lookup(name, SMALL, SMALL[::-1], p)  # noqa: E731
+    get = lambda s, name, p: s.lookup(name, SMALL, SMALL[::-1], p)
     assert (get(after, "TIME", "AM") == 99).all()
     for name, p in (("TIME", "PM"), ("DISTWALK", "AM"), ("BIKE", "AM")):
         assert np.array_equal(get(after, name, p), get(before, name, p))

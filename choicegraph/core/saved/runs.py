@@ -254,7 +254,7 @@ def alive(pid: int) -> bool:
 def git_state(root: str | Path) -> dict | None:
     """The project's git commit and whether it has uncommitted changes; None outside a git checkout."""
     try:
-        run = lambda *a: subprocess.run(  # noqa: E731 -- one short call used twice
+        run = lambda *a: subprocess.run(  # one short call used twice
             ["git", "-C", str(root), *a], capture_output=True, text=True, timeout=10, check=True
         ).stdout.strip()
         return {"commit": run("rev-parse", "HEAD"), "dirty": bool(run("status", "--porcelain", "--", "."))}

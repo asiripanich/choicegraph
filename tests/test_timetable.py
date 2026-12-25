@@ -88,7 +88,7 @@ def test_union_and_subtour_mask():
 # ---------------------------------------------------------------- engine
 def _ctx(alts, tours, extra=None):
     tables = {"tours": tours, "tdd_alts": alts, **(extra or {})}
-    ids = {"tours": "tour_id", "tdd_alts": "tdd", **{k: "tour_id" for k in (extra or {})}}
+    ids = {"tours": "tour_id", "tdd_alts": "tdd", **dict.fromkeys(extra or {}, "tour_id")}
     return DataContext(tables=tables, ids=ids, relations={})
 
 

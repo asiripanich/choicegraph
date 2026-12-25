@@ -105,7 +105,7 @@ def merge(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) -> t
                 row[c] = 0.0 if v is None else v
             rows.append(row)
     named = [c for c in columns if c != "value"]
-    schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **{c: pl.Float64 for c in named}}
+    schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **dict.fromkeys(named, pl.Float64)}
     return utilities or [0], pl.DataFrame(rows, schema=schema)
 
 

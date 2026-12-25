@@ -30,7 +30,7 @@ def base(tmp_path):
 
 def test_a_version_answers_what_it_holds_and_the_base_the_rest(base, tmp_path):
     stack = SkimStack(base, SkimStore(write(tmp_path / "v1", {("CAR_TIME", "AM"): 99})))
-    get = lambda name, period: stack.lookup(name, [1], [2], period)[0]  # noqa: E731
+    get = lambda name, period: stack.lookup(name, [1], [2], period)[0]
     assert (get("CAR_TIME", "AM"), get("CAR_TIME", "PM"), get("WALK", "AM")) == (99, 20, 30)
     assert stack.names() == {"CAR_TIME", "WALK"} and stack.periods() == ["AM", "PM"]
     # each layer prefetches only the matrices it serves

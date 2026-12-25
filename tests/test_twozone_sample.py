@@ -186,7 +186,7 @@ def test_shadow_prices_are_drawn_with(skims):
 @pytest.mark.parametrize("method", ["monte_carlo", "eet"])
 def test_a_model_step_logs_the_same_choices_and_reasons(skims, method):
     model = place()
-    run = lambda s: run_prepared(  # noqa: E731
+    run = lambda s: run_prepared(
         model, lambda tours: (tours, make(s)), make(s).table("tours"), streams=RandomStreams(4), entity="zones"
     )
     with choosing(method):

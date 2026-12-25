@@ -35,12 +35,11 @@ import polars as pl
 
 from . import __version__, schema
 from .kernels import cache
-from .machine import cores, limits
+from .machine import cores, interrupt, limits
 from ._near import near
 from .core import agent_skills, compare, new, own_files, status
 from .core.parallel import budget
 from .core.settings import extends
-from .machine import interrupt
 from .core.lint import render, trace
 from .core.saved import runs, seeds, why
 from .core.parallel.block_plan import make_plan
@@ -449,7 +448,7 @@ def _load_spec_in_project(path):
 
 def cmd_coefficients(args) -> int:
     compiled = compile_model(_load_spec_in_project(args.spec))
-    names = args.names or sorted({n for n in compiled.coefficients["name"].to_list()})
+    names = args.names or sorted(set(compiled.coefficients["name"].to_list()))
     with pl.Config(tbl_rows=-1, tbl_cols=-1, tbl_hide_dataframe_shape=True, tbl_hide_column_data_types=True):
         for name in names:
             print(f"{name}:")
@@ -474,13 +473,13 @@ def cmd_spec_show(args) -> int:
         terms: dict[str, list] = {"term": list(spec.written)}
         for alt in compiled.spec.alternatives:
             terms[alt.name] = [None if item is None else compiled.cell(item) for item in alt.items]
-        print(pl.DataFrame(terms, schema={k: pl.String for k in terms}).fill_null(""))
+        print(pl.DataFrame(terms, schema=dict.fromkeys(terms, pl.String)).fill_null(""))
         if spec.attributes:
             rows: dict[str, list] = {"alternative": alts}
             for name, values in spec.attributes.items():
                 rows[name] = [values.get(a) for a in alts]
             print(f"{spec.name} attributes (a blank reads as 0):")
-            print(pl.DataFrame(rows, schema={k: pl.String for k in rows}).fill_null(""))
+            print(pl.DataFrame(rows, schema=dict.fromkeys(rows, pl.String)).fill_null(""))
     return 0
 
 

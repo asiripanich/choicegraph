@@ -303,7 +303,7 @@ def chunk_frame(
         out.append(values.alias(written_name(project, table, out_name, column)))
     if not spec["only"]:
         links = {link.name for link in project.declarations.one_links(table)}
-        taken = {x for x in (_name(o) for o in out)}
+        taken = {_name(o) for o in out}
         # derived in the order the table declares them: what a snapshot worked out first must not move them
         for c in [*(c for c in df.columns if c not in derived), *(c for c in e.derived if c in df.columns)]:
             if c in used:

@@ -62,9 +62,9 @@ def _step_run(workflow: dict, step_name: str, required: bool = True) -> str | No
 
 # CI checks listed in AGENTS.md, by step name in tests.yml; run them before pushing.
 CHECKS = {
-    "Lint": "lint (bug rules only); CI fails on any finding",
+    "Lint": "lint (bug rules, unused noqa comments, import order); CI fails on any finding",
     "Format check": "formatting; run `uv run ruff format .` to fix",
-    "Type check": "mypy on choicegraph/ at its default level; CI fails on any error",
+    "Type check": "mypy on choicegraph/, untyped functions included; CI fails on any error",
     "Coverage": "tests with coverage; a manual CI job fails below the floor in pyproject.toml",
 }
 

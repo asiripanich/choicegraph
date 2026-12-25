@@ -29,7 +29,8 @@ from multiprocessing.connection import Connection
 from pathlib import Path
 
 from ...errors import TeamError
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any
+from collections.abc import Callable
 
 if TYPE_CHECKING:
     from .loop import LoopState

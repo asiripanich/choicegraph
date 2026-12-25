@@ -32,7 +32,7 @@ def spec(utilities, **extra):
 
 def coefs(*rows):
     """(name, index, value or None, car, bus, walk)"""
-    schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **{a: pl.Float64 for a in ALTS}}
+    schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **dict.fromkeys(ALTS, pl.Float64)}
     return pl.DataFrame([r + (None,) * (6 - len(r)) for r in rows], schema=schema, orient="row")
 
 

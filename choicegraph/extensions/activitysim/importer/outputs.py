@@ -268,7 +268,7 @@ def _fields(cfgs: Configs, config: dict, periods: dict, report: Report) -> dict[
         if m["back"] is not None:
             body["where"] = "inbound" if m["back"] else "outbound"
         if people:
-            body["occupancy"] = {mode: people for mode in modes}
+            body["occupancy"] = dict.fromkeys(modes, people)
         out[target] = (period, body)
     if not counted:
         raise _Skip("its preprocessor does not weight a trip by its tour's number_of_participants")

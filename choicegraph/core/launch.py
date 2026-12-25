@@ -15,13 +15,12 @@ from functools import partial
 from pathlib import Path
 from typing import Any, TextIO
 
-from ..machine import cores as _cores
+from ..machine import cores as _cores, interrupt
 from ..errors import DataError, SpecError
 from .parallel import blocks, budget
 from .saved import checkpoints, runs, seeds, warm
 from .settings import coefficient_rows, extends, local
 from .reporting import failure, runlog
-from ..machine import interrupt
 from .parallel.block_plan import Plan, make_plan
 from .reporting.board import Board
 from .lint.graph import SystemGraph, describe
@@ -253,7 +252,7 @@ def _carry_out(
         done = body(request, decl, saved, kernels_ready)
         saved.end(done.status, peak=None if done.peak_gb is None else done.peak_gb * 1e9)
         return RunResult(done.status, saved.folder, saved.seconds(), done.peak_gb)
-    except BaseException as exc:  # noqa: BLE001 - whatever stopped the run is said, and kept in run.json and run.log
+    except BaseException as exc:  # whatever stopped the run is said, and kept in run.json and run.log
         saved.over(exc)
         return RunResult("failed", saved.folder, saved.seconds(), error=exc)
     finally:

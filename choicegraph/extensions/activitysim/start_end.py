@@ -35,7 +35,7 @@ def start_end(step, model, compiled):
     if not len(result.keys):
         return result
     labels = [str(a) for a in result.labels or names]
-    ends = np.array([[int(x) for x in _NAME.match(a).groups()] for a in labels])
+    ends = np.array([a.split("_") for a in labels], dtype=int)
     start, end = ends[result.options, 0], ends[result.options, 1]
     if (end < start).any():
         raise SpecError(f"{where}: a tour drew an end before its start, e.g. {labels[result.options[end < start][0]]}")

@@ -95,9 +95,7 @@ def test_the_kernels_option():
 
 def test_a_run_shows_the_engine_of_each_step(tmp_path, plain_logsums, caplog, monkeypatch):
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)  # a refusal is only noted where a kernel is asked for
-    cg = choicegraph.open(
-        copy_with_destination(tmp_path / "proj"), options={**{"save.reasons": "none"}, "households": 150}
-    )
+    cg = choicegraph.open(copy_with_destination(tmp_path / "proj"), options={"save.reasons": "none", "households": 150})
     with caplog.at_level(logging.INFO, logger="choicegraph.run"):
         cg.run_package("travel")
     steps = cg.progress.frame()

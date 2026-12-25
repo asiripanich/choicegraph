@@ -144,7 +144,7 @@ Meets = Callable[[Any, dict[str, Any]], str | None]
 
 def never(model: Any, options: dict[str, Any]) -> None:
     """`Kind(meets=never)`: what one household chooses in the step depends on no other household's choice in it."""
-    return None
+    return
 
 
 @dataclass(frozen=True)
