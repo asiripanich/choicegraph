@@ -109,6 +109,14 @@ def test_joint_tours_and_subtours_replay_too(tmp_path, model):  # the joint tour
     assert got.height == 1 and np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)
 
 
+def test_a_call_on_a_run_stopped_after_the_step_replays_its_rounds(tmp_path):
+    cg = choicegraph.open(make(tmp_path / "stopped"))
+    cg.run_until("other_schedule")  # work_schedule has run and logged its choices; the run goes on later
+    got = chosen_probability(cg, "work_schedule")
+    assert got.height == logged(cg, "work_schedule").height > 0
+    assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)
+
+
 def test_a_chain_of_subtours_starts_empty_in_a_call(tmp_path):  # the first round reads no choice of a later one
     root = make_group(tmp_path, kinds=("work", "atwork"))
     data = root / "data.py"

@@ -62,7 +62,9 @@ Checks each YAML file against its [schema](#schema) (a key that no loader reads,
 such as a misspelt `nestz:`, is a problem, and so is a key written twice), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by `link:`, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
-finds any. `--packages activitysim` checks a subset, and `--flow NAME` one flow of `run:`. A note names the coefficients the specs use that are
+finds any. `--packages activitysim` checks a subset, and `--flow NAME` one flow of `run:`. `--calibration NAME`
+also checks `calibrations/NAME/calibration.yaml` against the project, prints what it will do and writes
+`calibrations/NAME/parameters.csv`, a row for every cell that may move ([calibration](calibration.md#2-check-it)). A note names the coefficients the specs use that are
 -999 or lower, which `availability:` says better (see [the spec](models/spec.md)).
 
 `--verbose` adds what is rarely needed: the files the project replaces and adds, how many columns the inputs must
@@ -485,6 +487,28 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 `run` lints first and runs nothing if lint finds a problem. It writes each step's
 choices to disk as it goes, so memory holds one step's choices at a time (see
 [the choice log](concepts/choice-log.md#on-disk)).
+
+## calibrate
+
+```console
+$ choicegraph lint . --calibration work_modes      # what it will do, with no data loaded
+$ choicegraph calibrate work_modes                 # calibrations/work_modes/calibration.yaml of the project here
+$ choicegraph calibrate work_modes --accept        # make what it found the project's own
+```
+
+Moves the coefficients a calibration file names until its [targets](calibration.md#targets) are met, and keeps the
+result as the [scenario](scenarios.md) of the calibration's name. [Calibration](calibration.md) is the guide.
+
+| Option | What it does |
+| --- | --- |
+| `--sample`, `--inputs-dir`, `--skims-dir`, `--option` | as for [`run`](#run), for the passes and the saved run |
+| `--passes N` | reruns at most (the file's `passes:`, or 6) |
+| `--name RUN` | the saved run's name, when it is not the calibration's (`runs/<name>`) |
+| `--cores N` | the most cores to use |
+| `--accept` | run nothing: write the moved cells into the project's own coefficients CSV, or, when the CSV is a parent's or an extension's, the moved rows into `coefficients/<model>.csv`, which `coefficients:` in `project.yaml` then names. The scenario is deleted. Refused when a cell no longer holds the value the calibration started from |
+
+The saved run is a full run with the best pass's shifts. Its `calibration/` folder has the report
+([what it holds](calibration.md#4-look-at-what-it-did)).
 
 ## study
 
