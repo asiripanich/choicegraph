@@ -111,7 +111,8 @@ def run_all(
     say: Callable[[str], None] = lambda line: print(line, flush=True),
 ) -> None:
     """Make every run, several at once when they fit, and fill in how each ended. began and ended are called as a
-    run starts and ends. Ctrl-C reaches the runs too; this waits for them to write how they stopped."""
+    run starts and ends. When this stops itself, by Ctrl-C (which reaches the runs too) or an error, it waits for the
+    runs still going, so that none writes to its folder afterwards."""
     waiting = list(todo)
     going: dict[subprocess.Popen, tuple[Run, float, IO[str] | None]] = {}
     measured: float | None = None
@@ -142,7 +143,7 @@ def run_all(
                 if console is not None:
                     _tell(run, console, say)
                 ended(run)
-    except KeyboardInterrupt:
+    except BaseException:
         for process in going:
             process.wait()
         raise
@@ -196,7 +197,7 @@ def run_each(args) -> int:
     t = time.perf_counter()
     try:
         run_all(todo, machine, began=began, ended=ended)
-    except KeyboardInterrupt:
+    except BaseException:
         for s in several:
             if s.record is not None and "pid" in s.record.meta:
                 s.record.end("stopped")

@@ -283,6 +283,36 @@ def test_runs_set_aside_go_back_when_the_new_ones_cannot_start(loop, capsys, mon
     assert [p.name for p in (loop / "runs").iterdir()] == ["base"] and before.exists()
 
 
+def test_runs_set_aside_stay_so_while_one_of_the_new_ones_is_still_going(loop, monkeypatch):
+    """The second cannot start: how the first ends is waited for, and the old seeds are not mixed with it."""
+    base, started = loop / "runs" / "base", []
+
+    class Going:
+        def __init__(self, argv):
+            if started:
+                raise OSError("no more processes")
+            started.append(Path(argv[argv.index("--out") + 1]))
+
+        def poll(self):
+            return None
+
+        def wait(self):
+            started[0].mkdir()
+            (started[0] / "run.json").write_text('{"status": "finished", "name": "new"}')
+
+    monkeypatch.setattr(side_by_side, "start", lambda argv, console: Going(argv))
+    for seed in (42, 43):
+        (base / f"seed_{seed}").mkdir(parents=True)
+        (base / f"seed_{seed}" / "run.json").write_text('{"status": "finished", "name": "old"}')
+    (base / "seeds.json").write_text('{"status": "finished", "seeds": [42, 43]}')
+    with pytest.raises(OSError, match="no more processes"):
+        main(["run", str(loop), "--seeds", "2", "--at-once", "2", "-q", "--no-compile"])
+    names = {p.parent: json.loads(p.read_text())["name"] for p in (loop / "runs").rglob("run.json")}
+    kept = loop / "runs" / "base.before"
+    assert names == {started[0]: "new", kept / "seed_42": "old", kept / "seed_43": "old"}
+    assert json.loads((base / "seeds.json").read_text())["status"] == "stopped"
+
+
 @pytest.mark.slow
 def test_several_scenarios_and_a_warm_start_in_blocks(loop):
     assert main(["run", str(loop), *OPT]) == 0
