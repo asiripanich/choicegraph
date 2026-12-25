@@ -11,7 +11,8 @@ from polars.testing import assert_frame_equal
 import choicegraph
 from choicegraph import SkimStore
 from choicegraph.cli import main
-from choicegraph.core.compare import compare
+from choicegraph.core.compare_many import region
+from choicegraph.core.dashboard.board import Board
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import Project
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -161,7 +162,7 @@ def test_a_saved_run_says_what_it_read_and_reads_it_again(city, capsys):
     live, read = (cg.model("tour_mode").probabilities() for cg in (ran, loaded))
     assert_frame_equal(live, read)
 
-    assert compare(runs / "dear", runs / "base").told == []  # what the scenario says is no edit
+    assert region(Board(city), "base", "dear").told == []  # what the scenario says is no edit
     assert status(runs / "dear").stale == []
     scenario(city, "dear", {"times": {"*_fare": 1.8}})
     assert "skims: times:" in status(runs / "dear").stale[0].reason

@@ -17,7 +17,7 @@ did in 0.1.0, except where a fix below says otherwise. The first run after the u
 - Segments: `segments.yaml` names parts of the population, such as `low_income: {households: income < 50000}`. The Compare screen saves its
   filters there, `choicegraph compare --segment low_income` prints and writes the same tables, and `lint` checks the filters.
 - `choicegraph compare a,b,c` puts several runs in one table, and `choicegraph compare STUDY` a study's results with their ranges, with what
-  every model chose. `--models` does so for one run.
+  every model chose. `--models` does so for one run, which is otherwise printed the same way: the totals, then the summaries that changed most.
 - A run that keeps its results only (`save: {state: false}`), and each run of a study, works out these tables as it ends, for everyone and for each
   segment, and keeps them in `outputs/panels.parquet`.
 - `choicegraph ui PROJECT` (experimental): the project in your browser. Each model is one table, a row for a term and a

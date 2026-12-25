@@ -278,7 +278,7 @@ def read(folder: str | Path) -> Kept:
     """The tables that the run in `folder` left. A run from before these were kept has its summaries, for everyone."""
     path = Layout(folder).outputs / FILE
     if not path.is_file():
-        return Kept(_from_summaries(folder), {})
+        return Kept(from_summaries(folder), {})
     everyone, *others = read_sets(path)
     tables = everyone.tables()
     return Kept(tables, {s.name: (s.filters, s.tables(tables)) for s in others})
@@ -307,7 +307,7 @@ def filters_of(folder: str | Path) -> dict[str, dict[str, str]]:
     return {s["name"]: s["filters"] for s in read_head(path)["sets"] if s["name"]} if path.is_file() else {}
 
 
-def _from_summaries(folder: str | Path) -> dict[str, Table]:
+def from_summaries(folder: str | Path) -> dict[str, Table]:
     """panel -> the summary the run wrote, named as core.panels.panels names them."""
     out: dict[str, Table] = {}
     for package in runs.read(folder).get("packages") or ():
