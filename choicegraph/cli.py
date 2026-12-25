@@ -60,6 +60,26 @@ from .machine import cores, interrupt, limits
 from .spec_files import load_spec
 
 
+def add_graph(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser("graph", help="draw the model system: entities, links, models, inputs and run order")
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument(
+        "-o",
+        "--out",
+        help="file to write; the format follows the extension "
+        "(.html .svg .dot .json .mmd .md). Without it, Mermaid goes to stdout",
+    )
+    p.add_argument("--format", choices=["mermaid", "dot", "json", "svg", "html"])
+    p.add_argument("--packages", help="comma-separated subset of packages")
+    p.add_argument("--flow", help="the flow of run: to draw, by name (default: the first one in project.yaml)")
+    p.add_argument(
+        "--io",
+        action="store_true",
+        help="in .svg, also draw a line from each step to the entities it chooses, chooses from and writes",
+    )
+    p.set_defaults(fn=cmd_graph)
+
+
 def cmd_graph(args) -> int:
     g = describe(args.project, package_list(args.packages), flow=args.flow)
     fmt = args.format or (render.SUFFIX.get(Path(args.out).suffix.lower()) if args.out else "mermaid")
@@ -80,6 +100,25 @@ def cmd_graph(args) -> int:
     if g.problems:
         print(f"{len(g.problems)} lint problems; run choicegraph lint {args.project}", file=sys.stderr)
     return 0
+
+
+def add_compare(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "compare", help="a scenario's run beside its base run: summaries, trips, roads, time and memory"
+    )
+    p.add_argument("run", help="the scenario's run: its folder or its name, such as dearer_driving")
+    p.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
+    p.add_argument(
+        "--base",
+        metavar="RUN",
+        help="the run to compare it with (default: the run of its flow without a scenario, base)",
+    )
+    p.add_argument(
+        "--anyway",
+        action="store_true",
+        help="compare runs of different households or seeds too; much of the change is then the sample or the random draws",
+    )
+    p.set_defaults(fn=cmd_compare)
 
 
 def cmd_compare(args) -> int:
@@ -114,6 +153,12 @@ def cmd_compare(args) -> int:
     return 0
 
 
+def add_list(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser("list", help="list the project's saved runs: name, status, time, memory, households, disk")
+    p.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
+    p.set_defaults(fn=cmd_list)
+
+
 def cmd_list(args) -> int:
     root = Path(args.project) if args.project else runs.find_project()
     if root is None:
@@ -126,6 +171,20 @@ def cmd_list(args) -> int:
     return 0
 
 
+def add_new(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "new", help="make a project folder that extends a starter and holds only your changes (--copy: all its files)"
+    )
+    p.add_argument("name", help="the new project's folder")
+    p.add_argument(
+        "--from", dest="source", default="mtc", help="a starter (mtc, mwcog, sandag) or a project folder (default mtc)"
+    )
+    p.add_argument(
+        "--copy", action="store_true", help="copy every file of the starter instead: later fixes to it don't reach you"
+    )
+    p.set_defaults(fn=cmd_new)
+
+
 def cmd_new(args) -> int:
     folder = new.make(args.name, args.source, args.copy)
     print(f"made {folder}: {'a copy of' if args.copy else 'extends'} {args.source}")
@@ -136,6 +195,15 @@ def cmd_new(args) -> int:
         f"agent skills (for writing specs and projects): choicegraph skills install {folder} copies them to match this version"
     )
     return 0
+
+
+def add_copy(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "copy", help="copy one step's files (its spec, coefficients) from the project's parent into it, to edit them"
+    )
+    p.add_argument("steps", nargs="+", metavar="STEP", help="a step's name, such as tour_mode_choice")
+    p.add_argument("--project", help="the project folder (default: the one this folder is in)")
+    p.set_defaults(fn=cmd_copy)
 
 
 def cmd_copy(args) -> int:
@@ -152,6 +220,25 @@ def cmd_copy(args) -> int:
 def _few(names: list[str], most: int = 3) -> str:
     """The first few names, and how many more there are."""
     return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
+
+
+def add_skills(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "skills",
+        help="install or list the agent skills this version ships, for the agents that write specs and projects",
+    )
+    sk_sub = p.add_subparsers(dest="action", required=True)
+    for action, text in [
+        ("install", "copy the skills into the project's .claude/skills (or --user, --dir), stamped with this version"),
+        ("list", "list the skills this version ships, and whether the target holds them at this version"),
+    ]:
+        one = sk_sub.add_parser(action, help=text)
+        one.add_argument(
+            "project", nargs="?", help="the project folder to put the skills in (default: the one this folder is in)"
+        )
+        one.add_argument("--user", action="store_true", help="the user's ~/.claude/skills instead of a project")
+        one.add_argument("--dir", help="any folder to put the skills in")
+        one.set_defaults(fn=cmd_skills)
 
 
 def cmd_skills(args) -> int:
@@ -174,6 +261,25 @@ def cmd_skills(args) -> int:
     return 0
 
 
+def add_import(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser("import", help="turn another tool's configs into a project: import activitysim CONFIGS OUT")
+    im_sub = p.add_subparsers(dest="tool", required=True)
+    ia = im_sub.add_parser(
+        "activitysim", help="an ActivitySim configs folder into a project folder, and import_report.md of what is left"
+    )
+    ia.add_argument("configs", help="the configs folder (the first of activitysim run's -c flags)")
+    ia.add_argument("out", help="the new project folder")
+    ia.add_argument(
+        "--configs-dir",
+        action="append",
+        default=[],
+        metavar="DIR",
+        help="more configs folders, as activitysim run's later -c flags: a file is taken from the first folder that has it",
+    )
+    ia.add_argument("--name", help="the project's name (default: the configs folder's example)")
+    ia.set_defaults(fn=cmd_import)
+
+
 def cmd_import(args) -> int:
     # here and not at the top, like compile_kernels below: they take 0.02 and 0.2 s to load, and few commands need them
     from .extensions.activitysim.importer.project import import_project
@@ -191,6 +297,15 @@ def cmd_import(args) -> int:
     return 0
 
 
+def add_trace(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser("trace", help="where a column comes from and which steps use it: trace tours.cars")
+    p.add_argument("column", help="table.column, such as tours.tour_mode")
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--packages")
+    p.add_argument("--json", action="store_true", help="print the steps as JSON")
+    p.set_defaults(fn=cmd_trace)
+
+
 def cmd_trace(args) -> int:
     if (Path(args.column) / "project.yaml").exists():
         raise SpecError(f"the column comes first: choicegraph trace tours.tour_mode {args.column}")
@@ -200,6 +315,23 @@ def cmd_trace(args) -> int:
     )
     print(json.dumps(t.to_json(), indent=1) if args.json else trace.format_text(t))
     return 0
+
+
+def add_status(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser("status", help="which steps of a saved run an edit made stale; no data is loaded")
+    p.add_argument("run", nargs="?", default="base", help="a saved run: its folder or its name (default base)")
+    p.add_argument("project", nargs="?", help="the project folder (default: the one the run was made from)")
+    p.add_argument(
+        "--flow",
+        help="the flow of run: to compare the run with, by name (default: the flow the run ran)",
+    )
+    p.add_argument(
+        "--scenario",
+        metavar="NAME",
+        help="the scenario to compare the run with (default: the scenario the run ran, if any)",
+    )
+    p.add_argument("--json", action="store_true", help="print the stale steps as JSON")
+    p.set_defaults(fn=cmd_status)
 
 
 def cmd_status(args) -> int:
@@ -216,6 +348,34 @@ def _say_skills(project) -> None:
     line = agent_skills.warn(project)
     if line:
         print(line, file=sys.stderr)
+
+
+def add_lint(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser("lint", help="check declarations, models, links and measures without loading data")
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--packages")
+    p.add_argument("--flow", help="the flow of run: to check, by name (default: the first one in project.yaml)")
+    p.add_argument(
+        "--scenario",
+        metavar="NAME",
+        help="check the project with scenarios/NAME.yaml applied, and the coefficient rows it changes",
+    )
+    p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _data_flags(p)
+    p.add_argument(
+        "--blocks",
+        action="store_true",
+        help="also show the phase each step would run in under `run --blocks`: where the blocks start, which steps "
+        "are put off, and what a run in blocks cannot do",
+    )
+    p.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="also list the files the project replaces and adds, what the kernels are given from NumPy, and what the "
+        "inputs must hold",
+    )
+    p.set_defaults(fn=cmd_lint)
 
 
 def cmd_lint(args) -> int:
@@ -277,6 +437,19 @@ def cmd_lint(args) -> int:
     return 1
 
 
+def add_config(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "config", help="print what project.yaml resolves to, each value with the file it came from (no run)"
+    )
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--option", action="append", help="option, name=value, as a run would be given it (repeatable)")
+    _data_flags(p)
+    p.add_argument(
+        "--scenario", metavar="NAME", help="show the project with scenarios/NAME.yaml applied, as its run would see it"
+    )
+    p.set_defaults(fn=cmd_config)
+
+
 def cmd_config(args) -> int:
     """Print what project.yaml resolves to, and which file each value came from. Nothing is run or loaded."""
     decl = ProjectDecl.load(args.project, scenario=args.scenario)
@@ -310,6 +483,23 @@ def _lint_blocks(args, g) -> int:
     if limit is not None and households is not None:
         print("  " + "\n  ".join(budget.pick(households, limit, plan=plan).lines()))
     return 1 if plan.problems else 0
+
+
+def add_compile(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "compile", help="build the kernels the project's models need, so that runs start warm; no data is loaded"
+    )
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--packages")
+    p.add_argument("--flow", help="the flow of run: to compile for, by name (default: the first one in project.yaml)")
+    p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _data_flags(p)
+    p.add_argument(
+        "--processes", type=int, help="kernels to compile at once, in separate processes (default 4 or fewer)"
+    )
+    p.add_argument("--list", action="store_true", help="say which kernels there are and compile none")
+    p.add_argument("--cores", metavar="N", help=CORES_HELP)
+    p.set_defaults(fn=cmd_compile)
 
 
 def cmd_compile(args) -> int:
@@ -379,6 +569,135 @@ def cmd_compile(args) -> int:
     return failed
 
 
+def add_run(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser("run", help="run the project in its run order")
+    p.add_argument(
+        "project",
+        nargs="?",
+        help="the project folder (default: the project this folder is in; left out with --from, which knows it)",
+    )
+    p.add_argument("--packages")
+    p.add_argument(
+        "--flow",
+        help="the flow of run: to run, by name (default: the first one in project.yaml; the run is then named "
+        "after the flow unless --name is given, when it is not the default flow)",
+    )
+    p.add_argument(
+        "--scenario",
+        metavar="NAME",
+        help="run the project with scenarios/NAME.yaml applied: the constants, coefficient rows, inputs, skims and "
+        "options it changes. The run is saved to runs/NAME unless --name is given, and keeps the base's seed",
+    )
+    p.add_argument(
+        "--seed", type=int, metavar="K", help="the seed of the random draws, instead of project.yaml's seed:"
+    )
+    p.add_argument(
+        "--seeds",
+        type=int,
+        metavar="N",
+        help="run the project, or each scenario of --scenario, N times, with the seed and the ones after it, each "
+        "saved to runs/NAME/seed_K. Run the base and a scenario with the same --seeds, and compare gives the range "
+        "of each change",
+    )
+    p.add_argument(
+        "--cold",
+        action="store_true",
+        help="start a scenario's loop from the project's skims and its shadow prices afresh, as the base run did, "
+        "instead of from the base run's final road times and prices",
+    )
+    p.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
+    _data_flags(p)
+    p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    p.add_argument(
+        "--name",
+        help="the run's name: it is saved to PROJECT/runs/NAME (default base). A rerun under the same name "
+        "replaces that run; another name keeps both",
+    )
+    p.add_argument("--out", help="save the run to exactly this folder, instead of PROJECT/runs/NAME")
+    p.add_argument(
+        "--no-save",
+        action="store_true",
+        help="keep nothing: the run's files go to a temporary folder that is removed when it ends",
+    )
+    p.add_argument(
+        "--until",
+        metavar="STEP",
+        help="stop before this step and save a checkpoint to the run's folder, to carry on from with --from",
+    )
+    p.add_argument(
+        "--checkpoint",
+        metavar="STEPS",
+        help="save a checkpoint to the run's checkpoints/ folder after these steps as the run goes: all, none "
+        "or step names a,b (default: checkpoints: under save: in project.yaml, else none)",
+    )
+    p.add_argument(
+        "--checkpoint-keep",
+        choices=["all", "latest"],
+        help="latest leaves only the newest checkpoint folder, for tight disks",
+    )
+    p.add_argument(
+        "--resume-after",
+        metavar="STEP",
+        help="with --from a run's folder: carry on from the checkpoint made after this step; left out, from the latest",
+    )
+    p.add_argument(
+        "--from",
+        dest="resume_from",
+        metavar="FOLDER",
+        help="carry on from a checkpoint (made with --until, or in a run's --checkpoint folder), through the "
+        "rest of the run; --name (or --out) then gets the finished run and the checkpoint is left as it was",
+    )
+    p.add_argument(
+        "--workers",
+        metavar="N",
+        help="run N blocks of households at the same time, for speed (a number, or auto: what the memory budget "
+        "picks). The shared phase (steps where households meet) runs on N processes too when shadow prices are the "
+        "only place they meet, else on one. The choices are the same as in one piece. Default: the memory budget decides",
+    )
+    p.add_argument(
+        "--blocks",
+        metavar="B",
+        type=int,
+        help="the number of blocks of households, instead of the one --memory (or --workers) picks; the peak memory "
+        "is set by the size of a block. Rarely needed",
+    )
+    p.add_argument(
+        "--memory",
+        metavar="GB|PERCENT",
+        help="the memory the run may use, in GB (16 or 16GB) or as a percent of the machine's memory (80%%), of its own (the skims, which every process shares, are not "
+        "counted); the one option most runs need. choicegraph picks how many blocks of households to run, and how many at once, to stay "
+        "under it. Default: local.yaml's memory:, else the memory available at start less 10%% of the machine's. --workers and --blocks override",
+    )
+    p.add_argument(
+        "--at-once",
+        type=int,
+        metavar="N",
+        help="with --seeds or several scenarios: how many runs go at the same time. Default: as many as the memory "
+        "(--memory) and the cores allow, else one after another",
+    )
+    p.add_argument("--cores", metavar="N", help=CORES_HELP)
+    p.add_argument(
+        "--heartbeat",
+        metavar="SECONDS",
+        help="the seconds between the lines a run in blocks says how far it is (0: none). "
+        "Default: heartbeat: in local.yaml, else 120",
+    )
+    p.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
+    p.add_argument(
+        "--verbose",
+        action="store_true",
+        help="print what otherwise only goes to the run's run.log: a line for every step of every block, what the "
+        "project replaces of the extensions, and the plan of the phases",
+    )
+    p.add_argument(
+        "--no-compile",
+        action="store_true",
+        help="do not compile the kernels the cache lacks before the run starts (they compile when a step first "
+        "needs them; for tests and quick small runs). `choicegraph compile` does it without a run",
+    )
+    p.set_defaults(fn=cmd_run)
+
+
 def cmd_run(args) -> int:
     request = RunRequest.from_args(args)
     request.check()
@@ -391,6 +710,22 @@ def cmd_run(args) -> int:
     if args.at_once is not None:
         raise NotRun("--at-once goes with --seeds or several scenarios (--workers N runs one run on N processes)")
     return 0 if execute(request).error is None else 1
+
+
+def add_explain(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser("explain", help="why choosers chose what they chose, from a saved run")
+    p.add_argument("run", help="a saved run: its folder, or its name in this project's runs/")
+    p.add_argument("model")
+    p.add_argument("--where", action="append", help="filter, e.g. chosen_zone=412 or option=bus (repeatable)")
+    p.add_argument("--top", type=int, default=2)
+    p.add_argument("--shares", action="store_true", help="print shares by option instead")
+    p.add_argument(
+        "--analytic",
+        action="store_true",
+        help="with --shares: the shares the model's probabilities give, against the logged choices and their z",
+    )
+    p.add_argument("--by", action="append", help="with --analytic: a chooser column to group by (repeatable)")
+    p.set_defaults(fn=cmd_explain)
 
 
 def cmd_explain(args) -> int:
@@ -446,6 +781,15 @@ def _load_spec_in_project(path):
     return spec
 
 
+def add_coefficients(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "coefficients", help="print a spec's coefficients: by key and alternative for p.name[..., alt]"
+    )
+    p.add_argument("spec", help="a model's spec file; its coefficients: CSV is read")
+    p.add_argument("names", nargs="*", help="parameters to show (default: all)")
+    p.set_defaults(fn=cmd_coefficients)
+
+
 def cmd_coefficients(args) -> int:
     compiled = compile_model(_load_spec_in_project(args.spec))
     names = args.names or sorted(set(compiled.coefficients["name"].to_list()))
@@ -454,6 +798,16 @@ def cmd_coefficients(args) -> int:
             print(f"{name}:")
             print(compiled.coefficient_table(name).with_columns(pl.selectors.float().cast(pl.String).fill_null("")))
     return 0
+
+
+def add_spec(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser("spec", help="show how a model spec reads: spec show SPEC prints its terms and attributes")
+    show = p.add_subparsers(dest="what", required=True).add_parser(
+        "show", help="print the terms by alternative, then the attribute grid"
+    )
+    show.add_argument("spec", help="a model's spec file")
+    show.add_argument("--width", type=int, default=40, help="characters of an expression to print (default 40)")
+    show.set_defaults(fn=cmd_spec_show)
 
 
 def cmd_spec_show(args) -> int:
@@ -483,6 +837,16 @@ def cmd_spec_show(args) -> int:
     return 0
 
 
+def add_tables(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "tables", help="describe every table as Markdown: its columns, units, ranges, codes and links"
+    )
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--packages")
+    p.add_argument("-o", "--out", help="file to write; without it, the text goes to stdout")
+    p.set_defaults(fn=cmd_tables)
+
+
 def cmd_tables(args) -> int:
     packages = package_list(args.packages)
     g = describe(args.project, packages, {})  # what the steps read, for the columns an input must fill
@@ -493,6 +857,14 @@ def cmd_tables(args) -> int:
     else:
         sys.stdout.write(text)
     return 0
+
+
+def add_schema(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser("schema", help="write JSON Schemas so editors check and complete the project's YAML")
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--out", help="folder for the schemas (default: PROJECT/.choicegraph/schemas)")
+    p.add_argument("--vscode", action="store_true", help="also set yaml.schemas in PROJECT/.vscode/settings.json")
+    p.set_defaults(fn=cmd_schema)
 
 
 def cmd_schema(args) -> int:
@@ -596,339 +968,29 @@ def build_parser() -> argparse.ArgumentParser:
     """The command line's parser, without running anything."""
     ap = _Parser(prog="choicegraph", description="Declare, check, draw, run and explain choice models.")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    sub = ap.add_subparsers(dest="command", required=True)
+    commands = ap.add_subparsers(dest="command", required=True)
 
-    g = sub.add_parser("graph", help="draw the model system: entities, links, models, inputs and run order")
-    g.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
-    g.add_argument(
-        "-o",
-        "--out",
-        help="file to write; the format follows the extension "
-        "(.html .svg .dot .json .mmd .md). Without it, Mermaid goes to stdout",
-    )
-    g.add_argument("--format", choices=["mermaid", "dot", "json", "svg", "html"])
-    g.add_argument("--packages", help="comma-separated subset of packages")
-    g.add_argument("--flow", help="the flow of run: to draw, by name (default: the first one in project.yaml)")
-    g.add_argument(
-        "--io",
-        action="store_true",
-        help="in .svg, also draw a line from each step to the entities it chooses, chooses from and writes",
-    )
-    g.set_defaults(fn=cmd_graph)
-
-    lint = sub.add_parser("lint", help="check declarations, models, links and measures without loading data")
-    lint.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
-    lint.add_argument("--packages")
-    lint.add_argument("--flow", help="the flow of run: to check, by name (default: the first one in project.yaml)")
-    lint.add_argument(
-        "--scenario",
-        metavar="NAME",
-        help="check the project with scenarios/NAME.yaml applied, and the coefficient rows it changes",
-    )
-    lint.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
-    _data_flags(lint)
-    lint.add_argument(
-        "--blocks",
-        action="store_true",
-        help="also show the phase each step would run in under `run --blocks`: where the blocks start, which steps "
-        "are put off, and what a run in blocks cannot do",
-    )
-    lint.add_argument(
-        "-v",
-        "--verbose",
-        action="store_true",
-        help="also list the files the project replaces and adds, what the kernels are given from NumPy, and what the "
-        "inputs must hold",
-    )
-    lint.set_defaults(fn=cmd_lint)
-
-    cfg = sub.add_parser(
-        "config", help="print what project.yaml resolves to, each value with the file it came from (no run)"
-    )
-    cfg.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
-    cfg.add_argument("--option", action="append", help="option, name=value, as a run would be given it (repeatable)")
-    _data_flags(cfg)
-    cfg.add_argument(
-        "--scenario", metavar="NAME", help="show the project with scenarios/NAME.yaml applied, as its run would see it"
-    )
-    cfg.set_defaults(fn=cmd_config)
-
-    rs = sub.add_parser("list", help="list the project's saved runs: name, status, time, memory, households, disk")
-    rs.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
-    rs.set_defaults(fn=cmd_list)
-
-    cm = sub.add_parser(
-        "compare", help="a scenario's run beside its base run: summaries, trips, roads, time and memory"
-    )
-    cm.add_argument("run", help="the scenario's run: its folder or its name, such as dearer_driving")
-    cm.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
-    cm.add_argument(
-        "--base",
-        metavar="RUN",
-        help="the run to compare it with (default: the run of its flow without a scenario, base)",
-    )
-    cm.add_argument(
-        "--anyway",
-        action="store_true",
-        help="compare runs of different households or seeds too; much of the change is then the sample or the random draws",
-    )
-    cm.set_defaults(fn=cmd_compare)
-
-    nw = sub.add_parser(
-        "new", help="make a project folder that extends a starter and holds only your changes (--copy: all its files)"
-    )
-    nw.add_argument("name", help="the new project's folder")
-    nw.add_argument(
-        "--from", dest="source", default="mtc", help="a starter (mtc, mwcog, sandag) or a project folder (default mtc)"
-    )
-    nw.add_argument(
-        "--copy", action="store_true", help="copy every file of the starter instead: later fixes to it don't reach you"
-    )
-    nw.set_defaults(fn=cmd_new)
-
-    cy = sub.add_parser(
-        "copy", help="copy one step's files (its spec, coefficients) from the project's parent into it, to edit them"
-    )
-    cy.add_argument("steps", nargs="+", metavar="STEP", help="a step's name, such as tour_mode_choice")
-    cy.add_argument("--project", help="the project folder (default: the one this folder is in)")
-    cy.set_defaults(fn=cmd_copy)
-
-    im = sub.add_parser("import", help="turn another tool's configs into a project: import activitysim CONFIGS OUT")
-    im_sub = im.add_subparsers(dest="tool", required=True)
-    ia = im_sub.add_parser(
-        "activitysim", help="an ActivitySim configs folder into a project folder, and import_report.md of what is left"
-    )
-    ia.add_argument("configs", help="the configs folder (the first of activitysim run's -c flags)")
-    ia.add_argument("out", help="the new project folder")
-    ia.add_argument(
-        "--configs-dir",
-        action="append",
-        default=[],
-        metavar="DIR",
-        help="more configs folders, as activitysim run's later -c flags: a file is taken from the first folder that has it",
-    )
-    ia.add_argument("--name", help="the project's name (default: the configs folder's example)")
-    ia.set_defaults(fn=cmd_import)
-
-    tr = sub.add_parser("trace", help="where a column comes from and which steps use it: trace tours.cars")
-    tr.add_argument("column", help="table.column, such as tours.tour_mode")
-    tr.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
-    tr.add_argument("--packages")
-    tr.add_argument("--json", action="store_true", help="print the steps as JSON")
-    tr.set_defaults(fn=cmd_trace)
-
-    st = sub.add_parser("status", help="which steps of a saved run an edit made stale; no data is loaded")
-    st.add_argument("run", nargs="?", default="base", help="a saved run: its folder or its name (default base)")
-    st.add_argument("project", nargs="?", help="the project folder (default: the one the run was made from)")
-    st.add_argument(
-        "--flow",
-        help="the flow of run: to compare the run with, by name (default: the flow the run ran)",
-    )
-    st.add_argument(
-        "--scenario",
-        metavar="NAME",
-        help="the scenario to compare the run with (default: the scenario the run ran, if any)",
-    )
-    st.add_argument("--json", action="store_true", help="print the stale steps as JSON")
-    st.set_defaults(fn=cmd_status)
-
-    cp = sub.add_parser(
-        "compile", help="build the kernels the project's models need, so that runs start warm; no data is loaded"
-    )
-    cp.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
-    cp.add_argument("--packages")
-    cp.add_argument("--flow", help="the flow of run: to compile for, by name (default: the first one in project.yaml)")
-    cp.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
-    _data_flags(cp)
-    cp.add_argument(
-        "--processes", type=int, help="kernels to compile at once, in separate processes (default 4 or fewer)"
-    )
-    cp.add_argument("--list", action="store_true", help="say which kernels there are and compile none")
-    cp.add_argument("--cores", metavar="N", help=CORES_HELP)
-    cp.set_defaults(fn=cmd_compile)
-
-    r = sub.add_parser("run", help="run the project in its run order")
-    r.add_argument(
-        "project",
-        nargs="?",
-        help="the project folder (default: the project this folder is in; left out with --from, which knows it)",
-    )
-    r.add_argument("--packages")
-    r.add_argument(
-        "--flow",
-        help="the flow of run: to run, by name (default: the first one in project.yaml; the run is then named "
-        "after the flow unless --name is given, when it is not the default flow)",
-    )
-    r.add_argument(
-        "--scenario",
-        metavar="NAME",
-        help="run the project with scenarios/NAME.yaml applied: the constants, coefficient rows, inputs, skims and "
-        "options it changes. The run is saved to runs/NAME unless --name is given, and keeps the base's seed",
-    )
-    r.add_argument(
-        "--seed", type=int, metavar="K", help="the seed of the random draws, instead of project.yaml's seed:"
-    )
-    r.add_argument(
-        "--seeds",
-        type=int,
-        metavar="N",
-        help="run the project, or each scenario of --scenario, N times, with the seed and the ones after it, each "
-        "saved to runs/NAME/seed_K. Run the base and a scenario with the same --seeds, and compare gives the range "
-        "of each change",
-    )
-    r.add_argument(
-        "--cold",
-        action="store_true",
-        help="start a scenario's loop from the project's skims and its shadow prices afresh, as the base run did, "
-        "instead of from the base run's final road times and prices",
-    )
-    r.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
-    _data_flags(r)
-    r.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
-    r.add_argument(
-        "--name",
-        help="the run's name: it is saved to PROJECT/runs/NAME (default base). A rerun under the same name "
-        "replaces that run; another name keeps both",
-    )
-    r.add_argument("--out", help="save the run to exactly this folder, instead of PROJECT/runs/NAME")
-    r.add_argument(
-        "--no-save",
-        action="store_true",
-        help="keep nothing: the run's files go to a temporary folder that is removed when it ends",
-    )
-    r.add_argument(
-        "--until",
-        metavar="STEP",
-        help="stop before this step and save a checkpoint to the run's folder, to carry on from with --from",
-    )
-    r.add_argument(
-        "--checkpoint",
-        metavar="STEPS",
-        help="save a checkpoint to the run's checkpoints/ folder after these steps as the run goes: all, none "
-        "or step names a,b (default: checkpoints: under save: in project.yaml, else none)",
-    )
-    r.add_argument(
-        "--checkpoint-keep",
-        choices=["all", "latest"],
-        help="latest leaves only the newest checkpoint folder, for tight disks",
-    )
-    r.add_argument(
-        "--resume-after",
-        metavar="STEP",
-        help="with --from a run's folder: carry on from the checkpoint made after this step; left out, from the latest",
-    )
-    r.add_argument(
-        "--from",
-        dest="resume_from",
-        metavar="FOLDER",
-        help="carry on from a checkpoint (made with --until, or in a run's --checkpoint folder), through the "
-        "rest of the run; --name (or --out) then gets the finished run and the checkpoint is left as it was",
-    )
-    r.add_argument(
-        "--workers",
-        metavar="N",
-        help="run N blocks of households at the same time, for speed (a number, or auto: what the memory budget "
-        "picks). The shared phase (steps where households meet) runs on N processes too when shadow prices are the "
-        "only place they meet, else on one. The choices are the same as in one piece. Default: the memory budget decides",
-    )
-    r.add_argument(
-        "--blocks",
-        metavar="B",
-        type=int,
-        help="the number of blocks of households, instead of the one --memory (or --workers) picks; the peak memory "
-        "is set by the size of a block. Rarely needed",
-    )
-    r.add_argument(
-        "--memory",
-        metavar="GB|PERCENT",
-        help="the memory the run may use, in GB (16 or 16GB) or as a percent of the machine's memory (80%%), of its own (the skims, which every process shares, are not "
-        "counted); the one option most runs need. choicegraph picks how many blocks of households to run, and how many at once, to stay "
-        "under it. Default: local.yaml's memory:, else the memory available at start less 10%% of the machine's. --workers and --blocks override",
-    )
-    r.add_argument(
-        "--at-once",
-        type=int,
-        metavar="N",
-        help="with --seeds or several scenarios: how many runs go at the same time. Default: as many as the memory "
-        "(--memory) and the cores allow, else one after another",
-    )
-    r.add_argument("--cores", metavar="N", help=CORES_HELP)
-    r.add_argument(
-        "--heartbeat",
-        metavar="SECONDS",
-        help="the seconds between the lines a run in blocks says how far it is (0: none). "
-        "Default: heartbeat: in local.yaml, else 120",
-    )
-    r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
-    r.add_argument(
-        "--verbose",
-        action="store_true",
-        help="print what otherwise only goes to the run's run.log: a line for every step of every block, what the "
-        "project replaces of the extensions, and the plan of the phases",
-    )
-    r.add_argument(
-        "--no-compile",
-        action="store_true",
-        help="do not compile the kernels the cache lacks before the run starts (they compile when a step first "
-        "needs them; for tests and quick small runs). `choicegraph compile` does it without a run",
-    )
-    r.set_defaults(fn=cmd_run)
-
-    e = sub.add_parser("explain", help="why choosers chose what they chose, from a saved run")
-    e.add_argument("run", help="a saved run: its folder, or its name in this project's runs/")
-    e.add_argument("model")
-    e.add_argument("--where", action="append", help="filter, e.g. chosen_zone=412 or option=bus (repeatable)")
-    e.add_argument("--top", type=int, default=2)
-    e.add_argument("--shares", action="store_true", help="print shares by option instead")
-    e.add_argument(
-        "--analytic",
-        action="store_true",
-        help="with --shares: the shares the model's probabilities give, against the logged choices and their z",
-    )
-    e.add_argument("--by", action="append", help="with --analytic: a chooser column to group by (repeatable)")
-    e.set_defaults(fn=cmd_explain)
-
-    c = sub.add_parser("coefficients", help="print a spec's coefficients: by key and alternative for p.name[..., alt]")
-    c.add_argument("spec", help="a model's spec file; its coefficients: CSV is read")
-    c.add_argument("names", nargs="*", help="parameters to show (default: all)")
-    c.set_defaults(fn=cmd_coefficients)
-
-    sp = sub.add_parser("spec", help="show how a model spec reads: spec show SPEC prints its terms and attributes")
-    show = sp.add_subparsers(dest="what", required=True).add_parser(
-        "show", help="print the terms by alternative, then the attribute grid"
-    )
-    show.add_argument("spec", help="a model's spec file")
-    show.add_argument("--width", type=int, default=40, help="characters of an expression to print (default 40)")
-    show.set_defaults(fn=cmd_spec_show)
-
-    tb = sub.add_parser("tables", help="describe every table as Markdown: its columns, units, ranges, codes and links")
-    tb.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
-    tb.add_argument("--packages")
-    tb.add_argument("-o", "--out", help="file to write; without it, the text goes to stdout")
-    tb.set_defaults(fn=cmd_tables)
-
-    sc = sub.add_parser("schema", help="write JSON Schemas so editors check and complete the project's YAML")
-    sc.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
-    sc.add_argument("--out", help="folder for the schemas (default: PROJECT/.choicegraph/schemas)")
-    sc.add_argument("--vscode", action="store_true", help="also set yaml.schemas in PROJECT/.vscode/settings.json")
-    sc.set_defaults(fn=cmd_schema)
-
-    sk = sub.add_parser(
-        "skills",
-        help="install or list the agent skills this version ships, for the agents that write specs and projects",
-    )
-    sk_sub = sk.add_subparsers(dest="action", required=True)
-    for action, text in [
-        ("install", "copy the skills into the project's .claude/skills (or --user, --dir), stamped with this version"),
-        ("list", "list the skills this version ships, and whether the target holds them at this version"),
-    ]:
-        one = sk_sub.add_parser(action, help=text)
-        one.add_argument(
-            "project", nargs="?", help="the project folder to put the skills in (default: the one this folder is in)"
-        )
-        one.add_argument("--user", action="store_true", help="the user's ~/.claude/skills instead of a project")
-        one.add_argument("--dir", help="any folder to put the skills in")
-        one.set_defaults(fn=cmd_skills)
+    for add in (
+        add_graph,
+        add_lint,
+        add_config,
+        add_list,
+        add_compare,
+        add_new,
+        add_copy,
+        add_import,
+        add_trace,
+        add_status,
+        add_compile,
+        add_run,
+        add_explain,
+        add_coefficients,
+        add_spec,
+        add_tables,
+        add_schema,
+        add_skills,
+    ):  # in the order --help lists them
+        add(commands)
     return ap
 
 
