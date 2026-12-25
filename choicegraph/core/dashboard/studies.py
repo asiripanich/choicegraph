@@ -102,81 +102,148 @@ Run = tuple[str, int]  # its scenario and its draw
 RUN = "__run"
 
 
+@dataclass(frozen=True)
+class _Piece:
+    """One panel in several runs at once: a study has hundreds, and each is a few rows."""
+
+    runs: list[int]  # the runs that have it, by their places in the list of runs
+    frame: pl.DataFrame  # its rows in all of them; RUN says whose
+
+
+Pieces = dict[str, list[_Piece]]  # panel -> its pieces
+
+
 def _worked_out(folder: Path, meta: dict, filters: dict[str, str]) -> list[Side]:
     by = study_runs.by_draw(meta)
     if 0 not in by[BASE]:
         raise SpecError(f"{folder.name}: its run of the project as it is has not finished, so there is nothing to show")
 
-    drawn = _tables(folder, {(s, k): name for s, names in by.items() for k, name in names.items() if k}, filters)
-    of_base, wanted = [k for s, k in drawn if s == BASE], sum(k > 0 for k in by[BASE])
-    own = _tables(folder, {(s, 0): names[0] for s, names in by.items() if 0 in names}, filters)
-    if (wanted and not of_base) or (BASE, 0) not in own:
+    order: list[Run] = [(scenario, k) for scenario, names in by.items() for k in sorted(names)]
+    own, pieces, there = _tables(folder, [by[s][k] for s, k in order], [not k for _, k in order], filters)
+    draws = {s: {k for i, (of, k) in enumerate(order) if of == s and k and i in there} for s in by}
+    first = {order[i][0]: tables for i, tables in own.items()}
+    wanted = sum(k > 0 for k in by[BASE])
+    if (wanted and not draws[BASE]) or BASE not in first:
         raise NeedsSaving(_needs_saving(folder, meta, filters))
-    runs: dict[str, dict[int, Tables]] = {scenario: {} for scenario in by}
-    for (scenario, k), tables in {**own, **drawn}.items():
-        runs[scenario][k] = tables
+
     shown = _shown(study_runs.run_folder(folder, study_runs.FIRST))
-    for each in (tables for of_scenario in runs.values() for tables in of_scenario.values()):
-        for name, panel in shown.items():
-            if panel.groups and name in each:
-                each[f"{name}/{GROUPS}"] = by_nest(panel, each[name])
+    for name in [n for n, p in shown.items() if p.groups]:
+        for tables in first.values():
+            if name in tables:
+                tables[f"{name}/{GROUPS}"] = by_nest(shown[name], tables[name])
+        if name in pieces:
+            nests = [replace(piece, frame=_nests(shown[name], piece.frame, [RUN])) for piece in pieces[name]]
+            pieces[f"{name}/{GROUPS}"] = nests
     by_name = {k: p for name, p in shown.items() for k in (name, f"{name}/{GROUPS}")}
-    there = {
+    drawn = {name: {order[i][0] for piece in its for i in piece.runs if order[i][1]} for name, its in pieces.items()}
+    first = {
         scenario: {
-            name: tables
-            for name, tables in of_scenario[0].items()
-            if name in by_name and (len(of_scenario) == 1 or any(name in t for k, t in of_scenario.items() if k))
+            name: table
+            for name, table in tables.items()
+            if name in by_name and (not draws[scenario] or scenario in drawn.get(name, ()))
         }
-        for scenario, of_scenario in runs.items()
-        if 0 in of_scenario
+        for scenario, tables in first.items()
     }
-    found = _ranges({s: runs[s] for s in there}, by_name, _inputs(folder))
+    found = _ranges(first, pieces, order, by_name, _inputs(folder))
     notes = []
-    if len(of_base) < wanted:
-        notes.append(f"{len(of_base)} of its {wanted} draws were made with this segment, and the ranges are of these")
-    if gone := [s for s in by if s not in there]:
+    if len(draws[BASE]) < wanted:
+        notes.append(
+            f"{len(draws[BASE])} of its {wanted} draws were made with this segment, and the ranges are of these"
+        )
+    if gone := [s for s in by if s not in first]:
         notes.append(f"{', '.join(gone)}: no tables without draws for these filters")
-    if any(p.step is not None and name in shown and name not in there[BASE] for name, p in shown.items()):
+    if any(p.step is not None and name not in first[BASE] for name, p in shown.items()):
         again = _again(folder, meta)
         notes.append(f"tables of models are missing, as its runs did not keep them; {again} makes runs that do")
     return [
         Side(
             folder.name if scenario == BASE else f"{folder.name}: {scenario}",
             None if scenario == BASE else scenario,
-            sum(k in runs[scenario] for k in of_base),
+            len(draws[scenario] & draws[BASE]),
             tables,
             {name: df for name, df in found[scenario].items() if name in tables},
             "; ".join(notes),
         )
-        for scenario, tables in there.items()
+        for scenario, tables in first.items()
     ]
 
 
-def _tables(folder: Path, names: Mapping[Run, str], filters: dict[str, str]) -> dict[Run, Tables]:
-    """The tables of each of these runs, of those that have them: counted from its rows when it keeps them, else those it
-    left when it ended."""
-    out: dict[Run, Tables] = {}
-    before: dict[Run, Path] = {}  # made before a run left its tables: it has its numbers
-    for at, name in names.items():
+def _tables(
+    folder: Path, names: Sequence[str], whole: Sequence[bool], filters: dict[str, str]
+) -> tuple[dict[int, Tables], Pieces, set[int]]:
+    """The tables of the runs with these names, of those that have them: counted from its rows when a run keeps them, else
+    those it left when it ended. They are the tables of the runs that are asked for `whole`, the pieces of every run,
+    and which runs have them. A run is called by its place in the names."""
+    own: dict[int, Tables] = {}
+    pieces: Pieces = {}
+    there: set[int] = set()
+    have: dict[int, kept.Found] = {}
+    before: dict[int, Path] = {}  # made before a run left its tables: it has its numbers
+    for i, name in enumerate(names):
         run = study_runs.run_folder(folder, name)
         if Layout(run).world.is_dir():
             index = Index.open(run)
-            out[at] = index.tables(index.masks(filters))
+            tables = index.tables(index.masks(filters))
+            for panel, table in tables.items():
+                piece = _Piece([i], table.frame.with_columns(pl.lit(i, pl.Int64).alias(RUN)))
+                pieces.setdefault(panel, []).append(piece)
+            there.add(i)
+            if whole[i]:
+                own[i] = tables
         elif kept.left(run):
-            if (tables := kept.under(run, filters)) is not None:
-                out[at] = tables
+            if (left := kept.found(run, filters)) is not None:
+                have[i] = left
         elif not filters and study_runs.has_numbers(run):
-            before[at] = run / study_runs.NUMBERS
-    return {**out, **_from_numbers(before)}
+            before[i] = run / study_runs.NUMBERS
+    own |= {i: found.tables() for i, found in have.items() if whole[i]}
+    for more in (_together(have), _from_numbers(before)):
+        for panel, its in more.items():
+            pieces.setdefault(panel, []).extend(its)
+    for i in before:
+        if whole[i]:
+            of = {
+                n: piece.frame.filter(pl.col(RUN) == i).drop(RUN)
+                for n, (piece,) in _from_numbers({i: before[i]}).items()
+            }
+            own[i] = {name: Table(frame) for name, frame in of.items()}
+    return own, pieces, {*there, *have, *before}
 
 
-def _from_numbers(files: Mapping[Run, Path]) -> dict[Run, Tables]:
+def _together(runs: Mapping[int, kept.Found]) -> Pieces:
+    """The tables that runs left, those of a panel put together: the files that have the same columns are read as one."""
+    out: Pieces = {}
+    alike: dict[tuple, list[int]] = {}
+    for i, found in runs.items():
+        alike.setdefault(tuple(c.dtype for c in found.columns), []).append(i)
+    for its in alike.values():
+        parts: list[pl.DataFrame] = []
+        places: dict[tuple, list[tuple[int, int, int]]] = {}
+        start = 0  # of the run's rows, among those of all of them
+        for i in its:
+            mine = runs[i].places
+            first = min((p.at for p in mine.values()), default=0)
+            last = max((p.at + p.height for p in mine.values()), default=0)
+            parts.append(pl.DataFrame([c.slice(first, last - first) for c in runs[i].columns]))
+            for panel, p in mine.items():
+                places.setdefault((panel, *p.columns.items()), []).append((i, start + p.at - first, p.height))
+            start += last - first
+        body = pl.concat(parts, rechunk=True)
+        for (panel, *columns), each in places.items():
+            rows = np.concatenate([np.arange(at, at + height) for _, at, height in each])
+            whose = np.repeat([i for i, _, _ in each], [height for _, _, height in each])
+            its_own = [body.to_series(k).gather(rows).alias(c) for c, k in columns]
+            out.setdefault(panel, []).append(
+                _Piece([i for i, _, _ in each], pl.DataFrame([*its_own, pl.Series(RUN, whose)]))
+            )
+    return out
+
+
+def _from_numbers(files: Mapping[int, Path]) -> Pieces:
     """The summaries of runs, for everyone, from the numbers that a study read of them (core.study_results.numbers)."""
-    out: dict[Run, Tables] = {at: {} for at in files}
+    out: Pieces = {}
     if not files:
         return out
-    each = [pl.scan_parquet(path).select(pl.lit(i).alias(RUN), pl.all()) for i, path in enumerate(files.values())]
-    order = list(files)
+    each = [pl.scan_parquet(path).select(pl.lit(i, pl.Int64).alias(RUN), pl.all()) for i, path in files.items()]
     for (table,), long in pl.concat(each).collect().partition_by("table", as_dict=True, include_key=False).items():
         if table in (TOTALS, "roads", "transit"):  # no summaries
             continue
@@ -185,8 +252,8 @@ def _from_numbers(files: Mapping[Run, Path]) -> dict[Run, Tables]:
         names = pl.DataFrame([json.loads(r) for r in rows], infer_schema_length=None, strict=False)
         names = names.drop(ROW, strict=False).cast({c: pl.Float64 for c in ("lo", "hi") if c in names.columns})
         wide = wide.join(names.with_columns(rows), on=ROW, how="left", maintain_order="left").drop(ROW)
-        for (i,), df in wide.partition_by(RUN, as_dict=True, include_key=False, maintain_order=True).items():
-            out[order[int(str(i))]][str(table)] = Table(df.select(*names.columns, pl.exclude(names.columns)))
+        frame = wide.select(*names.columns, pl.exclude(names.columns))
+        out[str(table)] = [_Piece(wide[RUN].unique().to_list(), frame)]
     return out
 
 
@@ -200,11 +267,16 @@ def _shown(run: Path) -> dict[str, Panel]:
 def by_nest(panel: Panel, table: Table) -> Table:
     """A model's table added up by the nests of its alternatives: group, count and share. An alternative in no nest is
     not among them, and counts in the whole that the shares are of."""
+    return Table(_nests(panel, table.frame, []), table.rows, table.narrowed)
+
+
+def _nests(panel: Panel, frame: pl.DataFrame, by: list[str]) -> pl.DataFrame:
+    """group, count and share of the nests, for each run (by) when there are several."""
     column, groups = str(panel.summary.share_of), {str(a): g for a, g in panel.groups.items()}
     nest = pl.col(column).cast(pl.String).replace_strict(groups, default=None, return_dtype=pl.String)
-    whole = table.frame["count"].sum()
-    frame = table.frame.group_by(group=nest).agg(pl.col("count").sum()).drop_nulls("group").sort("group")
-    return Table(frame.with_columns(share=pl.col("count") / whole), table.rows, table.narrowed)
+    whole = pl.col("count").sum().over(by) if by else pl.col("count").sum()
+    of = frame.with_columns(group=nest, share=pl.col("count") / whole)
+    return of.group_by(*by, "group").agg(pl.col("count", "share").sum()).drop_nulls("group").sort(*by, "group")
 
 
 def _needs_saving(folder: Path, meta: dict, filters: dict[str, str]) -> str:
@@ -246,16 +318,23 @@ PLACE = "__place"
 
 
 def _ranges(
-    runs: Mapping[str, Mapping[int, Tables]], panels: Mapping[str, Panel], inputs: pl.DataFrame | None
+    first: Mapping[str, Tables],
+    pieces: Pieces,
+    order: Sequence[Run],
+    panels: Mapping[str, Panel],
+    inputs: pl.DataFrame | None,
 ) -> dict[str, dict[str, pl.DataFrame]]:
-    """scenario -> panel -> its key columns, low, high and moved_by (see Side.ranges)."""
-    order: list[Run] = [(scenario, k) for scenario, of in runs.items() for k in sorted(of)]
-    found = {name: _together(panels[name], name, runs, order) for name in runs[BASE][0] if name in panels}
-    each = {name: rows for name, rows in found.items() if rows is not None}
+    """scenario -> panel -> its key columns, low, high and moved_by (see Side.ranges). first: scenario -> the tables of its
+    run without draws."""
+    each: dict[str, _Rows] = {}
     alike: dict[bytes, list[str]] = {}  # the panels that the same runs have, whose ranges are found at once
-    for name, rows in each.items():
-        alike.setdefault(rows.has.tobytes(), []).append(name)
-    out: dict[str, dict[str, pl.DataFrame]] = {scenario: {} for scenario in runs}
+    for name in first[BASE]:
+        tables = [of[name].frame for of in first.values() if name in of]
+        rows = _in_every_run(panels[name], name, tables, pieces.get(name, []), len(order))
+        if rows is not None:
+            each[name] = rows
+            alike.setdefault(rows.has.tobytes(), []).append(name)
+    out: dict[str, dict[str, pl.DataFrame]] = {scenario: {} for scenario in first}
     for names in alike.values():
         places = pl.concat(
             pl.DataFrame({"row": np.arange(each[n].keys.height)}).select(
@@ -265,7 +344,7 @@ def _ranges(
         )
         number, has = np.concatenate([each[n].number for n in names]), each[names[0]].has
         grids: dict[str, Grid] = {}
-        for scenario in runs:
+        for scenario in first:
             at = [i for i, (s, _) in enumerate(order) if s == scenario and has[i]]
             grids[scenario] = Grid(places, [order[i][1] for i in at], number[:, at])
         for scenario, grid in grids.items():
@@ -275,10 +354,10 @@ def _ranges(
     return out
 
 
-def _together(panel: Panel, name: str, runs: Mapping[str, Mapping[int, Tables]], order: Sequence[Run]) -> _Rows | None:
-    """The panel's shown value in every run, its rows matched by their key columns. None for one that has no value."""
-    tables = [runs[scenario][k].get(name) for scenario, k in order]
-    first = [t.frame for t, (_, k) in zip(tables, order, strict=True) if t is not None and not k]
+def _in_every_run(
+    panel: Panel, name: str, first: Sequence[pl.DataFrame], pieces: Sequence[_Piece], runs: int
+) -> _Rows | None:
+    """The panel's shown value in each of so many runs, its rows matched by their key columns. None for one that has no value."""
     s = panel.summary
     nests = name.endswith(f"/{GROUPS}")
     keys = ["group"] if nests else key_columns(None if s.kind == "python" else s, *first)
@@ -286,19 +365,19 @@ def _together(panel: Panel, name: str, runs: Mapping[str, Mapping[int, Tables]],
     if not values:
         return None
     value = value_shown(values, s.stat)
-    frames = [None if t is None or not {*keys, value} <= set(t.frame.columns) else t.frame for t in tables]
-    have = [(i, df) for i, df in enumerate(frames) if df is not None]
-    heights = [df.height for _, df in have]
-    every = pl.concat([df.select(*keys, value) for _, df in have], how="vertical_relaxed")
+    have = [piece for piece in pieces if {*keys, value} <= set(piece.frame.columns)]
+    if not have:
+        return None
+    every = pl.concat([piece.frame.select(RUN, *keys, value) for piece in have], how="vertical_relaxed")
     if not keys:
         keys = [PLACE]
-        every = every.with_columns(pl.Series(PLACE, np.concatenate([np.arange(h) for h in heights])))
+        every = every.with_columns(pl.int_range(pl.len()).over(RUN).alias(PLACE))
     rows = every.select(keys).unique(maintain_order=True)
     at = every.join(rows.with_row_index("__at"), on=keys, how="left", nulls_equal=True, maintain_order="left")["__at"]
-    number = np.full((rows.height, len(order)), np.nan)
-    column = np.repeat([i for i, _ in have], heights)
-    number[at.to_numpy(), column] = every[value].cast(pl.Float64).fill_null(np.nan).to_numpy()
-    has = np.array([df is not None for df in frames])
+    number = np.full((rows.height, runs), np.nan)
+    number[at.to_numpy(), every[RUN].to_numpy()] = every[value].cast(pl.Float64).fill_null(np.nan).to_numpy()
+    has = np.zeros(runs, bool)
+    has[[i for piece in have for i in piece.runs]] = True
     if value in SUMS:
         number[:, has] = np.nan_to_num(number[:, has])
     return _Rows(rows, value, number, has)

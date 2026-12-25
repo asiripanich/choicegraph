@@ -263,10 +263,13 @@ def ranges(runs: Grid | Mapping[int, pl.DataFrame], inputs: Mapping[str, np.ndar
     count, up, down = (np.zeros(n, int) for _ in range(3))
     share, effect, chance = (np.full((n, len(inputs)), np.nan) for _ in range(3))
     line, curve = (Terms.of(list(inputs.values()), len(drawn), squares) for squares in (False, True))
-    has, which = np.unique(~np.isnan(y), axis=0, return_inverse=True)  # the rows by the runs that have them
-    for i, there in enumerate(has):
-        at = np.flatnonzero(which.ravel() == i)
-        if not there.any() or not len(at):
+    has = ~np.isnan(y)
+    alike: dict[bytes, list[int]] = {}  # the rows that the same runs have
+    for i, runs_of in enumerate(np.packbits(has, axis=1)):
+        alike.setdefault(runs_of.tobytes(), []).append(i)
+    for places in alike.values():
+        at, there = np.array(places), has[places[0]]
+        if not there.any():
             continue
         part = y[np.ix_(at, there)]
         if len(drawn) < FEW:
