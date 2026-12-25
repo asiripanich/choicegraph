@@ -152,7 +152,7 @@ def _worked_out(folder: Path, meta: dict, filters: dict[str, str]) -> list[Side]
         )
     if gone := [s for s in by if s not in first]:
         notes.append(f"{', '.join(gone)}: no tables without draws for these filters")
-    if any(p.step is not None and name not in first[BASE] for name, p in shown.items()):
+    if any(_from_before(study_runs.run_folder(folder, name)) for name in by[BASE].values()):
         again = _again(folder, meta)
         notes.append(f"tables of models are missing, as its runs did not keep them; {again} makes runs that do")
     return [
@@ -207,6 +207,11 @@ def _tables(
             }
             own[i] = {name: Table(frame) for name, frame in of.items()}
     return own, pieces, {*there, *have, *before}
+
+
+def _from_before(run: Path) -> bool:
+    """Whether a run has neither its rows nor the tables it would leave today."""
+    return not Layout(run).world.is_dir() and not kept.left(run)
 
 
 def _together(runs: Mapping[int, kept.Found]) -> Pieces:
