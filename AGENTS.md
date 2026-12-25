@@ -9,12 +9,13 @@ are stale) and edit the rest by hand.
 
 <!-- BEGIN GENERATED: commands -->
 ```
-uv sync                                                            # setup: environment from uv.lock, Python >=3.11; add --extra (aequilibrae) or --group (docs)
+uv sync                                                            # setup: environment from uv.lock, Python >=3.11; add --extra (aequilibrae) or --group (browser, docs)
 uv run pytest                                                      # quick suite on every core; run this while developing (tiers in tests/conftest.py)
 uv run pytest -n 0                                                 # the same in one process, for pdb or a single test
 uv run pytest --runslow                                            # also run tests marked slow (Numba compilation, large examples)
 uv run pytest --runbenchmark                                       # also run tests marked benchmark (need external data)
-uv run pytest --part                                               # run part I of N of the tests, such as 2/3, as CI does on several machines at once
+uv run pytest --part I/N                                           # run part I of N of the tests, such as 2/3, as CI does on several machines at once
+uv run pytest --browser NAME                                       # also run tests marked browser, in chromium, firefox, webkit, chrome or msedge (needs uv sync --group browser)
 uv run pytest -q --runslow                                         # every test, as CI runs them (Python versions below)
 uv run ruff check .                                                # lint (bug rules, unused noqa comments, import order); CI fails on any finding
 uv run ruff format --check .                                       # formatting; run `uv run ruff format .` to fix
@@ -53,6 +54,7 @@ merge and record the results in the PR.
 
 `.github/workflows/tests.yml` and `docs-check.yml` run on GitHub's own runners (`ubuntu-latest`, and `windows-latest` and `macos-latest` for the tests), never on a
 self-hosted one, because a PR from a fork runs them. The kernel cache comes from `actions/cache`.
+`browser.yml` clicks through `choicegraph ui` in real browsers (`tests/test_browser.py`, marker `browser`): change a label or a screen of the app and run it with `--browser chrome`.
 Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, split over several machines (`--part`), main and a run started by hand on 3.11 to 3.14 (Windows and macOS: 3.11 and 3.14). Locally, run only the quick relevant tests.
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
@@ -109,7 +111,7 @@ outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `t
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in
 `tests/citydata.py`), never `examples/` and never a download. The MTC starter and `examples/mtc_small`'s loop are run whole on a checked-in slice
 of prototype_mtc (`tests/data/mtc`, helpers in `tests/mtcdata.py`, `tests/test_mtc_slice.py`), and the importer tests read ActivitySim's configs in
-`tests/data/asim_configs`. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
+`tests/data/asim_configs`. `tests/data/asim_estimation` is the survey, cut small, on which two models are fitted beside ActivitySim's published estimates. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
 A test that needs a tiny project of its own writes it with `write_project` (`tests/projects.py`); one that several test files run is a module
 `tests/<name>_project.py`, and `citydata.add_step` puts one more step in a copy of the city. No test module imports another
 (`tests/test_layout.py`): what two of them share is in a helper module (`citydata.py`, `blockdata.py`, `toy_models.py`, `kerneldata.py` for the

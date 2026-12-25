@@ -1,0 +1,59 @@
+name: browser
+
+# Opens `choicegraph ui` in real browsers and clicks through it (tests/test_browser.py): every step of the MTC starter,
+# an edit and its undo, a run from start to results, and two runs compared. Each system has a browser that people there
+# use; WebKit is the engine of Safari. The other tests are in tests.yml, which does not install a browser.
+on:
+  push:
+    branches: [main]
+    paths-ignore: &docs_only
+      - "docs/**"
+      - "CHANGELOG.md"
+      - "README.md"
+      - "LICENSE"
+      - "NOTICE"
+  pull_request:
+    paths-ignore: *docs_only
+  workflow_dispatch:
+
+concurrency:  # as in tests.yml: a run on main is left to finish
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: ${{ matrix.browser }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, browser: chrome }   # Chrome and Edge are on GitHub's machines already
+          - { os: ubuntu-latest, browser: firefox, install: --with-deps firefox }
+          - { os: windows-latest, browser: msedge }
+          - { os: macos-latest, browser: webkit, install: webkit }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.11"
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked --group browser
+
+      - name: Install the browser
+        if: matrix.install
+        run: uv run --group browser playwright install ${{ matrix.install }}
+
+      - name: Click through the app
+        run: uv run --group browser pytest -q -n 0 --browser ${{ matrix.browser }} tests/test_browser.py
+        env:  # a test that hangs is named, as in tests.yml
+          PYTEST_ADDOPTS: -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true

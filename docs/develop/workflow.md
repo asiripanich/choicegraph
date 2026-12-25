@@ -13,6 +13,7 @@ you work; CI is the gate before merge.
 | `uv run pytest -n 0` | one process, for pdb or a single test |
 | `uv run pytest --runslow` | also Numba compiles and large examples; CI runs this |
 | `uv run pytest --runbenchmark` | tests that need outside data (`CHOICEGRAPH_BENCH_DATA`) |
+| `uv run pytest --browser chrome tests/test_browser.py` | the browser app, clicked in your Chrome (or `msedge`, `chromium`, `firefox`, `webkit`); after `uv sync --group browser` |
 | `uv run ruff check .` and `uv run ruff format .` | lint and style |
 | `uv run mypy` | types |
 
@@ -26,12 +27,27 @@ tiers.
 
 </details>
 
+<details open>
+<summary>What CI checks of the app, estimation and calibration</summary>
+
+```{raw} html
+:file: ../_generated/showcase/ci-checks.html
+```
+
+The browser test fails when the page has an error of its own or asks anything of another machine. It does not check how the page
+looks, nor how it works on a phone. WebKit is the engine of Safari, not Safari itself. A calibration is started from the
+command line only, so no browser is part of its tests. The survey of the estimation test and the estimates it is held to are
+in `tests/data/asim_estimation/`.
+
+</details>
+
 <details>
 <summary>CI</summary>
 
 GitHub Actions runs on GitHub's own runners: lint and the tests on Python 3.11 for every pull request, and the tests on 3.11, 3.12, 3.13 and 3.14 on `main`.
 The tests run on Linux, Windows and macOS each time (`ubuntu-latest`, `windows-latest` and `macos-latest`), side by side; `main` takes 3.11 and 3.14 on Windows and macOS.
 For a pull request, each system's tests are split over two or three machines, so each job runs a part of them. `uv run pytest --runslow --part 2/3` runs the same part on yours.
+The browser app has jobs of its own (`browser.yml`).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
 Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
 `scripts/container_checks.sh` runs the same lint and test jobs on your own machine.
