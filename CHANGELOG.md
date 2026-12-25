@@ -38,6 +38,23 @@ can change between releases, and no compatibility shims are kept.
 - `explain --where key=...` with a key that made no choice is an error; it said that 0 choosers chose.
 - `explain --top` lists 3 reasons for and 3 against (it listed 2 in all).
 
+### Roads and transit
+
+- The `aequilibrae` extension finds paths, road equilibria and the riders' lines with code of its own. It no longer calls
+  AequilibraE, so there is nothing more to install (the `aequilibrae` extra is gone) and nothing to compile on a Mac. The tests
+  compare its answers with AequilibraE's.
+- SPEED
+- In a loop, each road assignment starts from the volumes that the last pass ended with, and the first pass, whose trips the
+  second replaces, stops at 10 times `gap:`.
+- `algorithm:` and `cores:` are no longer settings of the `aequilibrae` steps: take them out. The steps use every core that the run may
+  (`--cores`), and the results do not depend on how many.
+- Trips with no open path stop the run and say whose they are and from where to where.
+- Results that change: road times and volumes differ from 0.1.1's by less than `gap:` leaves open. Between zones where several ways by
+  transit feel equally short, riders take one of them, where AequilibraE split them over some or all; how long a trip feels is the
+  same. A zone with stops in reach only on the way out, or only on the way back, has transit skims; they were 0.
+- For steps: `step.keep(value)` keeps something for the step's next pass of a loop, `step.kept()` gives it back, and `step.goes_on` says
+  whether this is the first pass of a loop that may run more.
+
 ## 0.1.1 (2026-12-25)
 
 A review of the whole code: bugs put right, faster start and lookups, and modules in folders. Models choose as they did in 0.1.0,

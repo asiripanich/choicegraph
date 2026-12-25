@@ -62,7 +62,7 @@ def make_project(
 
     The loop stops at `passes` if under 1% of the car trips haven't moved by then. `explain` is a household
     whose reasons the run keeps for `choicegraph explain` (none by default). Transit is left out unless
-    `transit`: the skims of the lines each pass add close to 4 minutes a pass on 4 cores, so by default the
+    `transit`: the skims of the lines each pass add TRANSIT a pass on 4 cores, so by default the
     models read the input transit skims and no riders are put on the lines. `shadow_pricing` is the method (one of
     SHADOW_PRICING) that school and work place location find their prices with; None runs them without."""
     shutil.rmtree(out, ignore_errors=True)
@@ -134,7 +134,7 @@ def main() -> None:
         "--transit",
         action="store_true",
         help="skim the transit lines each pass and assign the riders after the loop "
-        "(close to 4 minutes more a pass on 4 cores; without it the models read the input transit skims)",
+        "(TRANSIT more a pass on 4 cores; without it the models read the input transit skims)",
     )
     cli.add_argument(
         "--shadow-pricing",

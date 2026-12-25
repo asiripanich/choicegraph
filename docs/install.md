@@ -11,17 +11,6 @@ $ choicegraph --help
 Use a virtual environment (`python -m venv .venv`) or [uv](https://docs.astral.sh/uv/)
 (`uv pip install choicegraph`).
 
-## Road assignment
-
-The assignment steps of the [MTC loop example](mtc-loop.md) use AequilibraE, an extra:
-
-```console
-$ pip install "choicegraph[aequilibrae]"
-```
-
-AequilibraE has no macOS wheels, so on a Mac it is compiled while installing: first run
-`brew install libomp` ([details](extensions/aequilibrae.md)).
-
 ## Make a project
 
 ```console
@@ -68,8 +57,6 @@ $ cd choicegraph
 $ uv sync
 $ uv run choicegraph --help
 ```
-
-For the loop example, use `uv sync --extra aequilibrae`.
 
 ## Building these docs
 

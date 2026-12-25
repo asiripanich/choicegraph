@@ -1,4 +1,4 @@
-# AequilibraE assigns the car trips to MTC's 2015 road network, and riders to its transit lines. The demand package
+# The car trips go on MTC's 2015 road network, and riders on its transit lines. The demand package
 # knows nothing of it; the project's run order puts these stages around it.
 steps:
   free_flow: [free_flow]                    # the roads' settings are in models/free_flow.yaml

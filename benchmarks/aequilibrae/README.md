@@ -1,7 +1,7 @@
 # The MTC example with a demand and supply loop
 
 ActivitySim's MTC example (25 zones of downtown San Francisco, 5,000 households) with
-choicegraph's ActivitySim models making the trips and AequilibraE assigning them to MTC's
+choicegraph's ActivitySim models making the trips and its road assignment loading them onto MTC's
 own 2015 road network. The congested times go back to the models until the trips settle.
 
 Two example projects hold the loop, and their READMEs say how to run it:
@@ -13,7 +13,7 @@ the checks of the network, and the figures of the loop's first runs.
 ## What was run
 
 2026-12-14, in a Linux container on a laptop that was doing other work, so read the times
-as rough. `results/mtc_sample.json` and `results/mtc_full_roads.json` hold every number. The
+as rough. AequilibraE still did the assigning then. `results/mtc_sample.json` and `results/mtc_full_roads.json` hold every number. The
 script that made these runs is gone: `examples/mtc_small` scales its trips as the second column
 does, and as the first with `scale: 9.7486` in its `assign.yaml`.
 
@@ -79,8 +79,8 @@ and 15 GB (`results/mtc_region_30k.json`):
 
 ## Where this differs from MTC's assignment
 
-- MTC uses Akcelik's delay curve on roads other than freeways. AequilibraE takes one kind
-  of curve at a time, so every road uses MTC's freeway curve.
+- MTC uses Akcelik's delay curve on roads other than freeways. The road assignment
+  knows one kind of curve, so every road uses MTC's freeway curve.
 - Left out: trucks, commercial vehicles, trips from outside the region, the Golden Gate
   Bridge's reversible lanes and the bridge bypass links.
 - Paths weigh time, tolls and operating cost with MTC's one value of time ($15 an hour).

@@ -2,20 +2,20 @@
 
 The larger twin of [`examples/mtc_small`](../mtc_small/README.md): all 1,454 zones of the
 Bay Area on ActivitySim's prototype_mtc_full data, the same models, and the same demand and
-supply loop with AequilibraE assigning the car trips to MTC's 2015 road network. You choose
+supply loop with the car trips assigned to MTC's 2015 road network. You choose
 how many households to simulate. The default is a random 50,000 of the 2.8 million.
 
 ```bash
-uv sync --extra aequilibrae
+uv sync
 uv run python examples/mtc_region/build.py WORK --households 50000
 uv run choicegraph run WORK/project --out WORK/run
 ```
 
-`WORK` is a folder of your choosing. The first `build.py` downloads 1.0 GB. On a Mac, run `brew install libomp` first.
+`WORK` is a folder of your choosing. The first `build.py` downloads 1.0 GB.
 
 Transit is opt-in: add `--transit` to `build.py` to skim the transit lines each pass, on the roads as assigned,
-and put the riders on the lines after the loop, as `mtc_small` does. It adds close to 4 minutes a pass on 4 cores,
-so without it the models read the input transit skims and no riders are assigned.
+and put the riders on the lines after the loop, as `mtc_small` does. Finding the skims adds about
+14 s a pass on 4 cores. Without it the models read the input transit skims and no riders are assigned.
 
 Shadow pricing is opt-in too: add `--shadow-pricing` to hold each zone's workers and pupils to its jobs and school
 places ([figures below](#with-shadow-pricing)). Without it the loop is `mtc_small`'s.
@@ -39,9 +39,10 @@ limit of 10 passes, which it did not reach:
 | every assignment | settled (gap under 1e-4, 45 to 54 AequilibraE iterations in the busiest period) |
 
 That run did not skim transit. With `--transit`, the road assignment also skims the five walk to transit modes in
-each period, so each pass takes close to 4 minutes more: on a 4-core cloud machine (2026-12-19, 50,000 households, two passes),
-`free_flow` took 247 s and each pass's `assign` 262 to 286 s, the run peaked at 2.14 GB, and the transit assignment
-after the loop took 62 s for about 2.75 million boardings a day.
+each period: about 14 s a pass on a 4-core cloud machine (2026-12-25, the skims alone, not a whole run). The last whole
+run with transit was measured when AequilibraE still found the riders' ways, in close to 4 minutes a pass (4 cores,
+2026-12-19, 50,000 households, two passes): `free_flow` took 247 s and each pass's `assign` 262 to 286 s, the run
+peaked at 2.14 GB, and the transit assignment after the loop took 62 s for about 2.75 million boardings a day.
 
 Nothing bigger than 50,000 households was run with the loop: with `--households all` (2.8 million) the memory grows
 with the population, so that run belongs on a machine with much more than 16 GB. [docs/mtc-loop.md](../../docs/mtc-loop.md)

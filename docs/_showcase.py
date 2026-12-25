@@ -59,6 +59,8 @@ def build(docs: Path, root: Path) -> None:
         "two-zone",
         "tour-trips",
         "asim-stages",
+        "pass-start",
+        "step-keep",
     ):
         svg = (docs / "_static" / f"{diagram}.svg").read_text()
         (out / f"{diagram}.html").write_text(f'<div class="cg-figure">\n{svg}</div>\n')

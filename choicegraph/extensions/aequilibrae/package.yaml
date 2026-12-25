@@ -1,6 +1,6 @@
 package: aequilibrae
 description: >
-  The road network that AequilibraE assigns trips to, and two steps a project's own aequilibrae
-  package lists with `use:`: free_flow (the skims of the empty roads) and assign (a loop's trip
-  matrices onto the roads).
+  The road network that trips are assigned to, the transit lines, and the steps a project's own aequilibrae
+  package lists: free_flow (the skims of the empty roads), assign (a loop's trip matrices onto the roads)
+  and transit_assign (riders onto the lines).
 steps: []

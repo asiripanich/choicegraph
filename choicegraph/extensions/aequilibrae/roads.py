@@ -17,17 +17,18 @@ times back into the skims.
           pce: 1
           skims: {time: CAR_TIME, distance: CAR_DIST}   # time, or a column of links summed on the path
           modes: [drive]             # modes and occupancy are for the od_matrices step that shares this file
-      algorithm: bfw                 # any of AequilibraE's
-      gap: 1e-4                      # stop at this relative gap
+      gap: 1e-4                      # stop when drivers could save no more than this share of their time and costs
       max_iterations: 100
-      cores: 4
       scale: 1                       # times the demand, for a run on a sample of households
 
 The step reads links and od_matrices.<matrices> and writes each skim a class names; the package
 does not list them. classes: may be `file.yaml#key`, the file the od_matrices step reads its modes from.
 cost:, closed:, pce: and scale: may be left out. Each period is assigned on its own, with
-its classes together. A class's skims follow the cheapest path at the final times. Within
+its classes together (equilibrium.py). A class's skims follow the cheapest path at the final times. Within
 a zone, a skim is half the one to the nearest other zone.
+
+In a loop, each pass starts from the volumes that the last one ended with. The first pass stops at FIRST_PASS times
+the gap: the next one has other trips (the first pass's leave the average), and needs no more than its times.
 
 The run folder's outputs/<package>/links.parquet holds each link's final time and volumes, and its distance when
 links: names one (`choicegraph compare` sums volume times distance and volume times time from it).
@@ -48,151 +49,40 @@ takes that link's time in the period plus the piece's delay; the others keep the
 from __future__ import annotations
 
 import warnings
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
+from typing import NamedTuple
 
 import numpy as np
 import polars as pl
 
 from choicegraph.extend import DataError, OdMatrices, SpecError, StepContext
 
+from .equilibrium import Loaded, RoadClass, Roads, Start, equilibrium
 from .transit import (
     check_skims,
     lines_and_walks,
-    needs_aequilibrae,
     skim_names,
     skim_transit,
     skim_zones,
     with_road_times,
 )
 
-MODES = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"  # AequilibraE's mode letters, one per class
-_SETTINGS = {"periods", "links", "bpr", "classes", "algorithm", "gap", "max_iterations", "cores"}
+_SETTINGS = {"periods", "links", "bpr", "classes", "gap", "max_iterations"}
 _OPTIONAL = {"matrices", "scale", "transit"}
+FIRST_PASS = 10  # times gap: is near enough in the first pass of a loop
 
 
-@dataclass
-class RoadClass:
-    """One class of vehicles in one period, its arrays in the order of the links."""
-
-    name: str
-    demand: np.ndarray  # vehicles, zones x zones
-    cost: np.ndarray  # minutes a link adds to its time
-    closed: np.ndarray
-    pce: float = 1.0
-
-
-@dataclass
-class Roads:
-    """The network in one period, one entry per link."""
-
-    from_node: np.ndarray
-    to_node: np.ndarray
-    time: np.ndarray  # minutes with no traffic
-    capacity: np.ndarray  # vehicles in the period
-    alpha: np.ndarray
-    beta: np.ndarray
-    zones: np.ndarray  # the nodes where trips start and end, in the skims' order
-
-    def network(self, classes: list[RoadClass], sums: dict[str, np.ndarray] | None = None):
-        """AequilibraE's network. The i-th class is mode MODES[i], on the links it may use,
-        so its paths never take a closed link; fixed_i is its cost."""
-        import pandas as pd
-        from aequilibrae.routing import Network
-
-        n = len(self.from_node)
-        modes = np.full(n, "", dtype=object)
-        for mode, c in zip(MODES, classes, strict=False):
-            modes[~c.closed] += mode
-        return Network(
-            pd.DataFrame(
-                {
-                    "link_id": np.arange(1, n + 1),
-                    "a_node": self.from_node.astype(np.int64),
-                    "b_node": self.to_node.astype(np.int64),
-                    "direction": np.ones(n, np.int64),
-                    "modes": modes,
-                    "free_time": self.time,
-                    "capacity": self.capacity,
-                    "alpha": self.alpha,
-                    "beta": self.beta,
-                    **{f"fixed_{i}": c.cost for i, c in enumerate(classes)},
-                    **{f"sum_{k}": v for k, v in (sums or {}).items()},
-                }
-            ),
-            centroids=self.zones.astype(np.int64),
-        )
-
-
-@dataclass
-class Loaded:
-    """What an assignment leaves on the links, in their order."""
-
-    time: np.ndarray
-    volumes: dict[str, np.ndarray] = field(default_factory=dict)  # by class, vehicles
-    gap: float = 0.0
-    iterations: int = 0
-
-
-def equilibrium(
-    roads: Roads, classes: list[RoadClass], *, algorithm: str, gap: float, max_iterations: int, cores: int
-) -> Loaded:
-    """Assign the classes together until no driver could save time on another path."""
-    n = len(roads.time)
-    volumes = {c.name: np.zeros(n) for c in classes}
-    driven = [c for c in classes if c.demand.sum() > 0]  # a class with no trips costs a path search each iteration
-    if not driven:
-        return Loaded(roads.time.copy(), volumes)
-    from aequilibrae.matrix import AequilibraeMatrix
-    from aequilibrae.traffic import TrafficAssignment, TrafficClass
-    from aequilibrae.traffic.vdf import bpr
-
-    loaded = []
-    for i, c in enumerate(driven):
-        m = AequilibraeMatrix(index=roads.zones.astype(np.int64))
-        m[f"trips_{i}"] = c.demand.astype(np.float64)  # AequilibraE's names, so that any class name works
-        loaded.append(
-            TrafficClass(
-                name=f"class_{i}",
-                mode=MODES[i],
-                cost="free_time",
-                demand=m,
-                pce=c.pce,
-                fixed_cost_field=f"fixed_{i}",
-            )
-        )
-    a = TrafficAssignment(
-        network=roads.network(driven),
-        classes=loaded,
-        time_field="free_time",
-        capacity_field="capacity",
-        vdf=bpr,
-        name_mapping={"alpha": "alpha", "beta": "beta"},
-        algorithm=algorithm,
-    )
-    out = a.execute(max_iterations=max_iterations, rgap=gap, cores=cores, log_specification=False)
-    for i, c in enumerate(driven):
-        volumes[c.name] = out[f"trips_{i}_ab"].reindex(np.arange(1, n + 1), fill_value=0.0).to_numpy(np.float64)
-    report = a.assignment.convergence_report
-    return Loaded(np.array(a.congested_time), volumes, float(report["rgap"][-1]), int(report["iteration"][-1]))
-
-
-def skim(roads: Roads, cls: RoadClass, time: np.ndarray, sums: dict[str, np.ndarray], cores: int) -> dict:
+def skim(roads: Roads, cls: RoadClass, time: np.ndarray, sums: dict[str, np.ndarray]) -> dict:
     """Each of `sums` (link values) added up along the class's cheapest paths at `time`."""
-    g = roads.network([cls], sums).build_graph(MODES[0], "free_time", skimming=[f"sum_{k}" for k in sums])
-    g.set_costs(np.where(cls.closed, np.inf, time + cls.cost))  # an infinite cost closes a link
-    skims = g.compute_skims(cores=cores).results.skims
-    away = ~np.eye(len(roads.zones), dtype=bool)
-    # a pair with no open path has infinite sums
-    stuck = away & ~np.isfinite(np.array(skims[f"sum_{next(iter(sums))}"]))
+    least, out = roads.paths.skim(cls.costs(time), sums)
+    stuck = np.isinf(least)
     if stuck.any():
         pairs = [(int(roads.zones[o]), int(roads.zones[d])) for o, d in np.argwhere(stuck)[:5]]
         raise DataError(f"class {cls.name}: no open path for {int(stuck.sum())} zone pairs, such as {pairs}")
-    out = {}
-    for name in sums:
-        m = np.array(skims[f"sum_{name}"])
+    away = ~np.eye(len(least), dtype=bool)
+    for m in out.values():
         if len(m) > 1:
             np.fill_diagonal(m, np.where(away, m, np.inf).min(axis=1) / 2)
-        out[name] = m
     return out
 
 
@@ -242,48 +132,83 @@ class _Links:
         return out
 
 
+class _Last(NamedTuple):
+    """What the step keeps of a pass of the loop, for the next one to start from."""
+
+    links: pl.DataFrame
+    demand: OdMatrices
+    loaded: dict[str, Loaded]  # by period
+
+    def start(self, period: str, links: pl.DataFrame, scale: float) -> Start | None:
+        """The period's equilibrium and its trips; None when the roads are others now."""
+
+        def trips(name: str) -> np.ndarray:
+            then, n = self.demand.get((name, period)), len(self.demand.zone_ids)
+            return np.zeros((n, n)) if then is None else then * scale
+
+        return Start(self.loaded[period], trips) if links.equals(self.links) else None
+
+
+def _check_values(where: str, roads: Roads, classes: list[RoadClass]) -> None:
+    """Stop at a number that no road can have."""
+    wrong = {
+        "time: {} links are not above 0, or infinite": (roads.time > 0) & np.isfinite(roads.time),
+        "capacity: {} links are not above 0": roads.capacity > 0,
+        "bpr alpha: {} links are below 0, or infinite": (roads.alpha >= 0) & np.isfinite(roads.alpha),
+        "bpr beta: {} links are below 1, or infinite": (roads.beta >= 1) & np.isfinite(roads.beta),
+        **{
+            f"{c.name} cost: {{}} open links take less than no time with it, or for ever (closed: closes a link)": c.closed
+            | (np.isfinite(c.cost) & (roads.time + c.cost >= 0))
+            for c in classes
+        },
+    }
+    for message, fine in wrong.items():
+        if not fine.all():
+            raise DataError(f"{where}: {message.format(int((~fine).sum()))}")
+
+
 def assign_roads(step: StepContext) -> None:
     """Assign the matrices a loop summed and write the congested skims (see the module)."""
     where = f"{step.package.name}.{step.step.label}"
     opts = step.options
-    needs_aequilibrae(where)
     links = _Links(step.table("links").sort("link_id"), opts, where)
     if not links.table.height:
         raise DataError(f"{where}: the links table is empty")
     demand = _demand(step, opts, where) if "matrices" in opts else None
-    run = {k: opts[k] for k in ("algorithm", "max_iterations", "cores")} | {"gap": float(opts["gap"])}
+    gap = float(opts["gap"]) * (FIRST_PASS if step.goes_on else 1)
+    last: _Last | None = step.kept() if demand is not None else None
     zones = skim_zones(step, where)
     distance = links.column(opts["links"]["distance"], "distance") if "distance" in opts["links"] else None
     transit = opts.get("transit")
     if transit is not None:
         lines = lines_and_walks(step, where, list(opts["periods"]), transit["walk"], zones.astype(np.int64))
-    flows, results = [], []
+    flows, results = [], {}
     with step.write_skims() as w:
         empty = links.roads(zones)
         for period, hours in opts["periods"].items():
             roads = replace(empty, capacity=empty.capacity * hours)
-            for what, values in (("time", roads.time), ("capacity", roads.capacity)):
-                if not (values > 0).all():
-                    raise DataError(f"{where}: {what}: {int((~(values > 0)).sum())} links are not above 0")
+            roads.paths = empty.paths  # they do not depend on the period
             classes = links.classes(period, demand, len(zones))
-            done = equilibrium(roads, classes, **run)
-            if done.gap > run["gap"]:
+            _check_values(where, roads, classes)
+            start = None if last is None else last.start(period, links.table, float(opts["scale"]))
+            done = equilibrium(roads, classes, gap=gap, max_iterations=opts["max_iterations"], start=start)
+            if done.gap > gap:
                 warnings.warn(
                     f"{where}: {period}: the assignment stopped after {done.iterations} iterations at a gap of "
-                    f"{done.gap:.1e}, above gap: {run['gap']:.1e}; raise max_iterations:",
+                    f"{done.gap:.1e}, above {gap:.1e}; raise max_iterations:",
                     stacklevel=2,
                 )
-            results.append(done)
+            results[period] = done
             flows.append(_flows(links.table, period, roads, classes, done, distance))
             for c in classes:
                 names = opts["classes"][c.name]["skims"]
                 sums = {m: done.time if m == "time" else links.column(m, f"{c.name} skims") for m in names}
-                for measure, m in skim(roads, c, done.time, sums, opts["cores"]).items():
+                for measure, m in skim(roads, c, done.time, sums).items():
                     w.add(names[measure], period, m)
             if transit is not None:  # the lines on the roads as assigned: a bus on a road takes its time
                 segments, near = lines
                 timed = with_road_times(segments, links.table["link_id"].to_numpy(), done.time, where)
-                skims = skim_transit(timed, period, near, zones.astype(np.int64), transit, int(opts["cores"]))
+                skims = skim_transit(timed, period, near, zones.astype(np.int64), transit)
                 for name, found in skims:
                     for measure, names in transit["classes"][name]["skims"].items():  # written as each is found
                         m = found[measure] * (1.0 if measure == "boardings" else float(transit["per_minute"]))
@@ -294,9 +219,10 @@ def assign_roads(step: StepContext) -> None:
     out = pl.concat(flows)
     out.write_parquet(step.outputs / "links.parquet")
     if step.loop:
+        step.keep(_Last(links.table, demand, results))
         step.report(
-            gap=max(r.gap for r in results),
-            assignment_iterations=max(r.iterations for r in results),
+            gap=max(r.gap for r in results.values()),
+            assignment_iterations=max(r.iterations for r in results.values()),
             vehicle_hours=float((out["volume"] * out["time"]).sum()) / 60,
         )
 
@@ -349,8 +275,6 @@ def check(where: str, opts: dict) -> dict:
     for key in ("periods", "classes"):
         if not isinstance(opts[key], dict) or not opts[key]:
             raise SpecError(f"{where}: {key}: is a mapping with at least one entry")
-    if len(opts["classes"]) > len(MODES):
-        raise SpecError(f"{where}: classes: has {len(opts['classes'])} entries; AequilibraE takes {len(MODES)} at most")
     written: set[str] = set()
     for name, c in opts["classes"].items():
         if not isinstance(c, dict) or not isinstance(c.get("skims"), dict) or not c["skims"]:
@@ -358,6 +282,10 @@ def check(where: str, opts: dict) -> dict:
         extra = sorted(set(c) - {"cost", "closed", "pce", "skims", "modes", "occupancy", "from", "where"})
         if extra:
             raise SpecError(f"{where}: class {name} has unknown keys {extra}")
+        if not float(c.get("pce", 1)) > 0:
+            raise SpecError(
+                f"{where}: class {name}: pce: is how many cars a vehicle counts as, above 0, not {c['pce']}"
+            )
         twice = sorted(written & set(c["skims"].values()))
         if twice:
             raise SpecError(f"{where}: two classes write the skims {twice}")

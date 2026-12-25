@@ -107,7 +107,6 @@ def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path, blocks):
     """examples/mtc_small, one pass, on the slice and a small invented road network: the empty roads give the skims,
     the demand models run on them, the car trips are assigned, and the final tables come out. In one piece, and in two
     blocks, where the step after the loop makes a column that a summary reads."""
-    pytest.importorskip("aequilibrae")
     project = tmp_path / "mtc_small"
     shutil.copytree(
         ROOT / "examples/mtc_small", project, ignore=shutil.ignore_patterns("__pycache__", "inputs", "runs")

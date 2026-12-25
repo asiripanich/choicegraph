@@ -1,7 +1,7 @@
 # Run the MTC loop example
 
 **This walkthrough runs the MTC models on the whole Bay Area, with demand and supply repeated until they
-agree.** The models make the day's trips, AequilibraE assigns the car trips to MTC's own 2015 road network, and
+agree.** The models make the day's trips, the car trips are assigned to MTC's own 2015 road network, and
 the congested times go back to the models, until under 1% of the car trips move. The run below simulates 50,000
 households and settled in four passes: **4 minutes 14 seconds, with a peak of 3.5 GB** for the run itself, on a
 laptop in Docker.
@@ -10,7 +10,7 @@ laptop in Docker.
 people work and study and how many cars they own are chosen again in every pass, on the latest skims. The
 50,000 households (131,787 people) are a random 1.7% of the region's 2.88 million.
 
-It runs from a clone of the repository (`git clone`, then `uv sync --extra aequilibrae`), because the example
+It runs from a clone of the repository (`git clone`, then `uv sync`), because the example
 folders are not in the pip package. To run the MTC models alone, from `pip install choicegraph`, use the
 [quickstart](quickstart.md).
 
@@ -47,13 +47,12 @@ saved run, so you can ask as many questions as you like without running again.
 
 ## Before you start
 
-You need Python 3.11 or newer, a clone of the repository and AequilibraE (on a Mac, first `brew install libomp`, see
-[install](install.md#road-assignment)). One script then downloads ActivitySim's data (1.0 GB, checked against
+You need Python 3.11 or newer and a clone of the repository ([install](install.md)). One script then downloads ActivitySim's data (1.0 GB, checked against
 ActivitySim's own fingerprints, and once only) and MTC's road network (11 MB; it is not in this repository because its
 source states no licence), draws the households and writes the project:
 
 ```console
-$ uv sync --extra aequilibrae
+$ uv sync
 $ uv run python examples/mtc_region/build.py WORK --households 50000
 ```
 
@@ -125,7 +124,7 @@ package knows nothing of roads.
 puts the empty roads' times and distances into the skims, so that every model reads skims of
 one network (its stage, `free_flow`). Its file has the assignment's settings, from which the loop's
 assignment step starts (`like: free_flow`): the periods and how many hours each lasts, which links columns
-are the time and the capacity, the delay curve, the six classes of driver, and when AequilibraE
+are the time and the capacity, the delay curve, the six classes of driver, and when the assignment
 stops. The steps are the extension's own (the package has its name), so they
 need no reads, writes or Python: the step reads `links` and the road trips, and
 writes one skim for each name a class gives. Between the two, in the `assign` stage, an
@@ -199,10 +198,11 @@ Each pass goes round four stops. A pass takes about a minute for 50,000 househol
    drives into a matrix for each class and period (EA, AM, MD, PM, EV), counting people, or
    vehicles where occupancy is given. The loop averages them with the earlier passes' (the first pass, on empty
    roads, is left out of the average) and `scale` scales them up to the region's households.
-3. **They pass to AequilibraE.** `aequilibrae.assign` loads each period's matrices onto the
-   roads with the Frank-Wolfe variant `bfw`, until the gap is under 1e-4: 45 to 54 of its
-   own iterations in the busiest period, in each of the four passes.
-4. **AequilibraE feeds the skims back.** The congested times and distances between the
+3. **They go on the roads.** `aequilibrae.assign` loads each period's matrices onto the
+   roads until drivers could save no more than 0.01% of their time and costs on other paths (a gap of 1e-4). From the
+   third pass on it starts from the volumes of the pass before, so ITERATIONS
+   ([how](extensions/aequilibrae.md#the-assignment-step)).
+4. **The roads feed the skims back.** The congested times and distances between the
    zones become a new version of the skims (`SOV_TIME`, `HOV2_TIME` and the rest), and
    the next pass's models read them.
 
@@ -238,8 +238,8 @@ The choice log keeps one row for each pass:
 before. The loop stops when it falls under the `until:` in `project.yaml`'s `run:`: here it takes
 four passes: 4.5% of the car trips move after the second, 1.1% after the third and 0.67% after the fourth.
 `skim_change` is the most minutes any skim cell moved (one of the 1,454 by 1,454 origin and destination pairs in one
-of the five periods, so a single route that flips counts), and `gap` is AequilibraE's own gap in the last
-assignment (the target is 1e-4). `trips` counts the sample's car trips a day, before the scaling: about 259,000, so a
+of the five periods, so a single route that flips counts), and `gap` is the assignment's own gap in
+its worst period (the target is 1e-4, and 1e-3 in the first pass). `trips` counts the sample's car trips a day, before the scaling: about 259,000, so a
 single trip is 0.0004% of them.
 
 ```{raw} html
@@ -289,7 +289,7 @@ loop.
 ## 7. Read the results
 
 What you open is in `WORK/run/outputs/`: a folder for each package (ActivitySim's
-final tables, trip matrices and summaries; AequilibraE's loaded links) and `loop.parquet`,
+final tables, trip matrices and summaries; the assignment's loaded links) and `loop.parquet`,
 the loop's record. `state/` beside it is what choicegraph reads back, such as the choice log.
 
 <details>

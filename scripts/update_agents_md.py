@@ -83,13 +83,15 @@ def _pytest_options() -> list[tuple[str, str]]:
 def commands() -> str:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     project = pyproject["project"]
-    extras = ", ".join(project.get("optional-dependencies", {}))
-    groups = ", ".join(g for g in pyproject.get("dependency-groups", {}) if g != "dev")
+    more = {
+        "extra": list(project.get("optional-dependencies", {})),
+        "group": [g for g in pyproject.get("dependency-groups", {}) if g != "dev"],
+    }
+    add = " or ".join(f"--{kind} ({', '.join(names)})" for kind, names in more.items() if names)
     lines = [
         (
             "uv sync",
-            f"setup: environment from uv.lock, Python {project['requires-python']}; "
-            f"add --extra ({extras}) or --group ({groups})",
+            f"setup: environment from uv.lock, Python {project['requires-python']}; add {add}",
         ),
         ("uv run pytest", "quick suite on every core; run this while developing (tiers in tests/conftest.py)"),
         ("uv run pytest -n 0", "the same in one process, for pdb or a single test"),

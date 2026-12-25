@@ -45,7 +45,7 @@
   <rect class="cg-box" x="520" y="316" width="200" height="88" rx="10"/>
   <text class="cg-name" x="534" y="341">Road assignment</text>
   <text class="cg-sub" x="534" y="361">trips become OD matrices</text>
-  <text class="cg-sub" x="534" y="377">AequilibraE assigns roads</text>
+  <text class="cg-sub" x="534" y="377">which load the roads</text>
   <text class="cg-sub" x="534" y="393">writes a new skim version</text>
   <rect class="cg-box" x="40" y="476" width="200" height="72" rx="10"/>
   <text class="cg-mono" x="54" y="501">cg.model(name)</text>

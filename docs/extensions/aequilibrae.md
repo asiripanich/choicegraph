@@ -1,8 +1,8 @@
-# Road and transit assignment with AequilibraE
+# Road and transit assignment
 
 `choicegraph.extensions.aequilibrae` is the supply half of a
 [demand and supply loop](../models/loops.md): it assigns the loop's trip matrices to a
-road network with [AequilibraE](https://www.aequilibrae.com) and writes the congested
+road network and writes the congested
 times back as a new [skim version](../skims.md#skim-versions), which the models read in
 the next iteration. The same step can skim the transit lines on those roads
 ([transit skims](#transit-skims)), and another assigns transit trips to the lines
@@ -12,15 +12,8 @@ the next iteration. The same step can skim the transit lines on those roads
 Here the assignment is a step of the run, so the models and the assignment repeat inside one
 `choicegraph run`.
 
-```bash
-pip install "choicegraph[aequilibrae]"
-```
-
-The extension needs AequilibraE 2. AequilibraE publishes wheels for Linux and Windows. On
-a Mac it is compiled from source, which needs Apple's command line tools and OpenMP:
-`brew install libomp`, then install as above.
-Its licence asks that work using it references AequilibraE, so cite it in reports made
-with this extension.
+There is nothing more to install. The extension has the name of [AequilibraE](https://www.aequilibrae.com), which did this
+work before choicegraph had a road and a transit assignment of its own; the tests still compare the two.
 
 ## The network
 
@@ -81,10 +74,8 @@ with:
   links: {time: free_flow_time, capacity: capacity, distance: distance}   # minutes, vehicles an hour; distance optional
   bpr: {alpha: 0.15, beta: 4}          # numbers, or columns of links
   classes: classes.yaml#classes        # or the classes written out here
-  algorithm: bfw
-  gap: 1.0e-4
+  gap: 1.0e-4                          # stop when drivers could save under 0.01% of their time and costs
   max_iterations: 500
-  cores: 4
 ```
 
 ```yaml
@@ -103,18 +94,36 @@ so a package with both steps writes the settings once and has the other step sta
 | setting | what it is |
 | --- | --- |
 | `matrices` | the `od_matrices` step to assign (`aequilibrae.assign` needs it; `aequilibrae.free_flow` takes none and writes the skims of the empty network) |
-| `classes` | the matrices' classes that drive. A class may also have `closed` (a column, true on links it can't use) and `pce` (how many cars its vehicles count as). Other classes are ignored |
+| `classes` | the matrices' classes that drive. A class may also have `closed` (a column, true on links it can't use) and `pce` (how many cars its vehicles count as, 1 if left out). Other classes are ignored |
 | `skims` | for each class, the skims it writes: `time`, or a column of links added up along the path |
 | `scale` | multiplies the trips, for traffic the model doesn't make. A random sample of households is scaled up before this, by `od_matrices` |
 
-There are no defaults for the delay curve, gap, iterations or cores: each changes the
-result or the run time, so the project states them.
+There are no defaults for the delay curve, the gap or the iterations: each changes the
+result or the run time, so the project states them. The steps use every core the run may ([`--cores`](../cli.md#run)), and
+the result does not depend on how many.
 
-Each period is assigned on its own, with its classes together on the same roads. Times
-follow AequilibraE's BPR curve, `time x (1 + alpha x (volume / capacity)^beta)`. A link
-with alpha 0 never slows. A time within a zone is half the time to the nearest other
-zone. A pair of zones with no open path stops the run, and an assignment that ends above
+Each period is assigned on its own, with its classes together on the same roads, until no driver could save time on
+another path (a user equilibrium, found by bi-conjugate Frank-Wolfe). Times
+follow the BPR curve, `time x (1 + alpha x (volume / capacity)^beta)`. A link
+with alpha 0 never slows. The gap is the share of all their time and costs that drivers would save if each took the path
+that is cheapest at the final times, a vehicle counting by its `pce`. A time within a zone is half the time to the nearest other
+zone. Trips with no open path stop the run, as does a pair of zones without one, and an assignment that ends above
 its gap gives a warning.
+
+In a loop, the assignment does not start afresh in each pass:
+
+```{raw} html
+:file: ../_generated/showcase/pass-start.html
+```
+
+| pass | starts from | stops at |
+| --- | --- | --- |
+| first | empty roads | 10 times `gap:`, since the second pass's trips [replace these](../models/loops.md#averaging) |
+| second | the times that the first ended with | `gap:` |
+| later ones | the last pass's volumes: the trips that are new are put on the roads, and those that are gone are taken off the paths they were on | `gap:` |
+
+The less the trips change, the less there is left to do. SAVED When more trips are gone between two zones than those paths can
+give back, part of the volumes stays and the other trips are loaded afresh.
 
 Put an `aequilibrae.free_flow` step before the first model when the project's own
 skims come from another network or another program. Otherwise the first iteration reads
@@ -186,18 +195,20 @@ ride those lines alone.
 
 A piece of a line whose `road_link` names a link of the road network takes that link's time in the period plus its
 `delay` (the minutes a bus adds to a car's), so buses on streets slow down with the traffic; other pieces keep
-their `minutes`. Each class in each period is a run of optimal strategies to every zone, so the skims cost about
-1 s a class and period on 25 zones and about 9 s on 4 cores on MTC's 1,454 zones (MTC's 1,369 lines): five classes
-in five periods add close to 4 minutes to each pass of the region. Each class and period is written as soon as it is
-found, so the skims never sit in memory together (the region run peaks at 2.1 GB with 50,000 households).
+their `minutes`. Each class in each period is a run of optimal strategies to every zone. On MTC's 1,454 zones and 1,369
+lines that takes 0.3 to 0.5 s on 4 cores, so five classes (four of them with `key:` lines) in five periods add about 14 s
+to each pass of the region, before the skims are written; on 25 zones a period of them takes 0.4 s. The first run on a
+machine compiles the kernel that finds the strategies, in about 5 s. Each class and period is written as soon as it is
+found, so the skims never sit in memory together.
 
 ## Transit assignment
 
 `aequilibrae.transit_assign` puts a matrices step's transit trips on the lines, by optimal strategies (Spiess and
-Florian, AequilibraE's hyperpaths): at each stop a rider boards whichever of the useful lines comes first, so lines
-that run more often get more riders. Transit times don't change with the riders (there is no crowding), so the step
-writes no skims and needs to run only once, after the loop, on its last trips. With `buses: assigned`, buses on
-streets take the times of the package's last road assignment (its `links.parquet`), as the skims did:
+Florian): at each stop a rider boards whichever of the useful lines comes first, so lines that run more often get more
+riders. Where several ways feel equally short, riders take one of them, the same with any number of cores: they change
+lines at the last stop where the change is as good. Transit times don't change with the riders (there is no crowding), so the step writes no skims and needs
+to run only once, after the loop, on its last trips. With `buses: assigned`, buses on streets take the times of the
+package's last road assignment (its `links.parquet`), as the skims did:
 
 ```yaml
 # packages/aequilibrae/package.yaml
@@ -226,7 +237,6 @@ with:
   walk: {speed: 3, access: 0.75, transfer: 0.75}   # miles an hour; the farthest walks to a stop and between stops
   wait: 0.5                            # the share of the headway a rider waits on average
   buses: assigned                      # buses on streets: the last road assignment's times
-  cores: 4
 ```
 
 ```yaml
@@ -247,13 +257,14 @@ tables that the extension declares and the project's `inputs:` fill:
 A zone is the node of its number. A rider walks from the zone to a stop within `access` miles, boards, rides, and
 gets off, then walks to another stop within `transfer` miles (the same stop too) or to the zone within `access`
 miles. Every trip boards at least once, and a trip between zones that no line joins within these walks rides
-nowhere: the step counts those trips in a warning. Only the zones a class's trips start or end in are worked out,
-so a sample's trips cost less than a full matrix. `benchmarks/aequilibrae/transit.py` makes the two tables from MTC's
+nowhere: the step counts those trips in a warning. Only the zones a class's trips end in are worked out,
+so a sample's trips cost less than a full matrix (a class with `key:` lines is first skimmed between all zones, to find
+where its riders take those lines). `benchmarks/aequilibrae/transit.py` makes the two tables from MTC's
 2015 transit network (Travel Model One's line files), with the rules of MTC's own scripts.
 
 ## What a run keeps
 
-- `log.loops` gets the assignment's `gap`, `assignment_iterations` (the worst period's)
+- `log.loops` gets the assignment's `gap`, `assignment_iterations` (how many times it looked for cheaper paths, in the worst period)
   and `vehicle_hours` for each iteration of the loop.
 - The run's `outputs/aequilibrae/links.parquet` holds the last assignment: each link's
   time, volume and volume over capacity by period, its volume by class, and its distance when

@@ -18,8 +18,8 @@ what you change ([`new`](cli.md#new)). A starter is a starting point; an example
 
 **What it shows.** The small version of [the region example](#mtc_region): the same loop on a few zones, quick to run
 and to change. Demand and supply repeating until they agree. ActivitySim's prototype_mtc example
-(25 zones of downtown San Francisco, 5,000 households) on choicegraph's models, with AequilibraE assigning
-the car trips to MTC's road network. The congested times, and walk to transit skims of MTC's 2015 lines on those
+(25 zones of downtown San Francisco, 5,000 households) on choicegraph's models, with the car trips assigned
+to MTC's road network. The congested times, and walk to transit skims of MTC's 2015 lines on those
 roads, go back to the models until under 1% of the car trips move. The project `extends: activitysim/mtc` and holds only what the loop changes.
 
 **What to look at.** `project.yaml` (`run:` has a `loop:`), `packages/aequilibrae/models/free_flow.yaml` (the
@@ -33,7 +33,7 @@ scaled up by 120 to load the sample's roads, so the run shows that the parts fit
 **How to run it.**
 
 ```console
-$ uv sync --extra aequilibrae
+$ uv sync
 $ B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
 $ mkdir -p examples/mtc_small/inputs
 $ (cd examples/mtc_small/inputs && curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)
@@ -42,7 +42,7 @@ $ uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/
 $ uv run choicegraph run examples/mtc_small --name mtc_small
 ```
 
-On a Mac, run `brew install libomp` first. The `curl` line downloads the example's data (4.7 MB), and the two scripts
+The `curl` line downloads the example's data (4.7 MB), and the two scripts
 make its roads and its transit lines.
 
 **Expected output.** Three passes, about 3 minutes on a 4-core cloud machine, `done in 169.0 s: 162,011 choice
@@ -58,15 +58,15 @@ region. It is the example [the walkthrough](mtc-loop.md) runs and captures.
 **What to look at.** `build.py`, which downloads and checks the data, draws the households and writes
 `WORK/project`, a project that extends `examples/mtc_small`. The folder's `README.md` lists what differs
 (the data paths, the assignment's `scale:`, the household to explain and the loop's passes). Transit is opt-in
-here: `--transit` skims the lines each pass and assigns the riders after the loop, which adds close to 4 minutes a
-pass on 4 cores; without it the models read the input transit skims. Shadow pricing is opt-in too:
+here: `--transit` skims the lines each pass and assigns the riders after the loop; finding the skims adds about 14 s a
+pass on 4 cores. Without it the models read the input transit skims. Shadow pricing is opt-in too:
 `--shadow-pricing [METHOD]` holds each zone's workers and pupils to its jobs and school places, and the README compares
 the methods.
 
 **How to run it.**
 
 ```console
-$ uv sync --extra aequilibrae
+$ uv sync
 $ uv run python examples/mtc_region/build.py WORK --households 50000
 $ uv run choicegraph run WORK/project --out WORK/run
 ```
