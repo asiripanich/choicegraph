@@ -63,8 +63,7 @@ def assignment(start: Start | None) -> Any:
             self._now = np.array([load.share for load in start.loads] if start else [1.0])
             self._aims = [np.zeros(1), np.zeros(1)]  # what the last two steps headed for, as shares of the loads
             if start:
-                for c, volumes in zip(self.traffic_classes, start.volumes, strict=True):
-                    inputs = self.inputs[c._id]
+                for inputs, volumes in zip(self.inputs.values(), start.volumes, strict=True):  # in the classes' order
                     inputs.driver = _First(inputs, volumes)
 
         def _refresh_congested_costs(self):
@@ -94,14 +93,14 @@ def cheapest(times: list[np.ndarray]) -> Any:
     class Loads(LinearApproximation):
         def execute(self):
             self._prepare_assignment()
-            self.volumes = [[self._load(c, time) for c in self.traffic_classes] for time in times]
+            classes = list(zip(self.inputs.values(), self.traffic_classes, strict=True))
+            self.volumes = [[self._load(inputs, c, time) for inputs, c in classes] for time in times]
 
-        def _load(self, c, time: np.ndarray) -> np.ndarray:  # as each iteration does
-            inputs, found = self.inputs[c._id], c._aon_results
+        def _load(self, inputs, c, time: np.ndarray) -> np.ndarray:  # as each iteration does
             inputs.update_costs(time, c.fixed_cost)
-            inputs.driver.run(found.output)
-            found.state.update_totals()
-            return found.total_link_loads.copy()
+            inputs.driver.run(c.results.output)
+            c.results.state.update_totals()
+            return c.results.total_link_loads.copy()
 
     return _with(Loads)
 
