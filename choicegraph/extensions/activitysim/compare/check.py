@@ -21,7 +21,7 @@ from choicegraph.core.packages.decl import PackageDecl, StepDecl
 from choicegraph.core.packages.depends import ALL, Names, label, stored
 from choicegraph.core.project import Project
 from choicegraph.core.steps.step_context import StepContext
-from choicegraph.core.steps.steps import ModelStep
+from choicegraph.core.steps.steps import ModelStep, ShippedStep
 from choicegraph.timetable import I_EMPTY, I_END, I_MIDDLE, I_START, I_START_END, Timetable
 
 from .choices import Theirs, columns_of, empty
@@ -177,14 +177,13 @@ class Matched:
                     continue
                 writes, others = self.writes(step), self.writes(other)
                 for does, what in (
-                    (f"reads what {name} writes", _both(writes, self._reads(other))),
-                    (f"writes what {name} reads", _both(others, self._reads(step))),
-                    (f"writes what {name} writes too", _both(others, writes)),
+                    (f"reads what {name} writes", both(writes, self._reads(other))),
+                    (f"writes what {name} reads", both(others, self._reads(step))),
+                    (f"writes what {name} writes too", both(others, writes)),
                 ):
                     if what:
-                        cells = ", ".join(what[:3]) + (f" and {len(what) - 3} more" if len(what) > 3 else "")
                         out[later, name] = (
-                            f"{later} runs before {name} here and after it in ActivitySim, and {does}: {cells}"
+                            f"{later} runs before {name} here and after it in ActivitySim, and {does}: {few(what)}"
                         )
                         break
         return list(out.values())
@@ -193,8 +192,29 @@ class Matched:
         """What a step reads, a derived column followed to what it is worked out from."""
         return stored(self.project.declarations, self._touched[self._place[id(step)]].reads)
 
+    def readers(self, writes: Names) -> list[str]:
+        """ActivitySim's steps whose work here reads any of this. A step that the extension ships and that takes a whole
+        table knows only the columns that the project declares."""
+        decl = self.project.declarations
+        known = {
+            (table, column)
+            for table, column in writes
+            if column == ALL or column in decl.entities[table].attrs or decl.link(table, column) is not None
+        }
 
-def _both(writes: Names, others: Names) -> list[str]:
+        def meets(step: StepDecl) -> bool:
+            reads = self._reads(step)
+            whole = known if isinstance(step, ShippedStep) else writes
+            return bool(both(writes, {r for r in reads if r[1] != ALL}) or both(whole, reads))
+
+        return [name for name, steps in self.steps.items() if any(meets(step) for _, step in steps)]
+
+
+def few(names: list[str]) -> str:
+    return ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+
+
+def both(writes: Names, others: Names) -> list[str]:
     """What is in both, as text; a step that adds rows to a table touches every column of it."""
     tables = {table for table, column in others}
     rows = {table for table, column in others if column == ALL}

@@ -325,24 +325,41 @@ def test_a_step_before_one_whose_columns_it_reads_is_a_difference(tmp_path, read
     assert found.order == ([said + "auto_ownership_simulate writes: households.cars"] if reads else [])
 
 
-@pytest.mark.parametrize("column, exit_code", [("cars", 1), ("rich", 0)])
-def test_an_own_step_is_named_and_is_a_mistake_where_it_changes_what_activitysim_chose(
-    tmp_path, capsys, column, exit_code
+@pytest.mark.parametrize(
+    "column, changes",
+    [
+        ("cars", "what ActivitySim's models left: households.cars"),
+        ("rent", "what ActivitySim's models left: households.urban"),  # which is worked out from it
+        ("fare", "what other steps read here: auto_ownership_simulate"),
+        ("rich", None),
+    ],
+)
+def test_an_own_step_is_named_and_is_a_mistake_where_it_changes_what_the_compared_models_read_or_left(
+    tmp_path, capsys, column, changes
 ):
     code = f"import polars as pl\n\ndef own(households):\n    return households.select('household_id', {column}=pl.lit(0))\n"
-    project = make(tmp_path / "p")
+    project = _change(
+        make(tmp_path / "p"),
+        ("data.py", 'for i in ids]}))\n    world.link("households', 'for i in ids], "rent": 1, "fare": 1}))\n    world.link("households'),
+        (TRAVEL + "entities.yaml", "attrs: [size]", "attrs: [size, rent, fare]"),
+        (TRAVEL + "entities.yaml", "home_zone_id.area < 3", "home_zone_id.area < 3 and rent > 0"),
+        (TRAVEL + "models/auto_ownership.yaml", "* chooser.size", "* chooser.size * chooser.fare"),
+    )  # fmt: skip
     (project / TRAVEL / "steps.py").write_text(code)
     package = project / TRAVEL / "package.yaml"
     package.write_text(
         package.read_text() + f"  - {{python: steps.own, reads: [households], writes: [households.{column}]}}\n"
     )
     run = write_run(tmp_path / "run")
-    assert main(["compare", "activitysim", str(run), str(project), "-o", str(tmp_path / "out")]) == exit_code
+    exit_code = main(["compare", "activitysim", str(run), str(project), "-o", str(tmp_path / "out")])
     said = capsys.readouterr().out
+    assert exit_code == (changes is not None)
     assert "All 2 models choose what ActivitySim chose" in said
-    assert "  own: the ActivitySim run has no step of this name" in said
-    assert ("changes what ActivitySim's models left: households.cars" in said) == (exit_code == 1)
-    assert ("There is something to look into" in said) == (exit_code == 1)
+    assert (
+        f"  own: the ActivitySim run has no step of this name{f', and it changes {changes}' if changes else ''}\n"
+        in said
+    )
+    assert ("There is something to look into" in said) == (changes is not None)
 
 
 @pytest.mark.parametrize("chose, exit_code", [(True, 1), (False, 0)])
