@@ -54,6 +54,11 @@ region with the road assignment loop.
   preprocessor row of ActivitySim 1.6's prototype_mtc, prototype_arc, prototype_mwcog and placeholder_psrc (two
   zones). MTC and PSRC run every step as imported, ARC and MWCOG after two edits each that the report names
   ([which examples import](import-activitysim.md#which-activitysim-examples-import)).
+- **Targets.** The values a [summary](models/summaries.md#targets) should have. Every run says how many are
+  inside their tolerance.
+- **Calibration.** [`choicegraph calibrate NAME`](calibration.md) moves coefficients of several models together
+  until the targets are met, and keeps the result as a scenario. No calibration to counts or vehicle distance
+  yet.
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
 
@@ -66,7 +71,6 @@ region with the road assignment loop.
 
 - **Full region with the loop.** The road assignment loop has run on 50,000 households, not on the whole
   region.
-- **Targets.** Designed, not built.
 - **The rest of the ActivitySim import.**
   - prototype_mtc_extended: school escorting and disaggregate accessibility run here, but the import does not add
     them, and 59 rows of vehicle type, vehicle allocation, mode choice and scheduling are not converted.

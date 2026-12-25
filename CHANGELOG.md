@@ -3,7 +3,13 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
-## Unreleased
+## 0.2.0 (unreleased)
+
+Calibration, uncertainty studies, `explain` in plain sentences, and a review of the whole code: bugs put right, faster
+start and lookups, and modules in folders. Models choose as they did in 0.1.0, except where a fix below says otherwise.
+The first run after the update compiles the kernels once more.
+
+### Studies and scenarios
 
 - `choicegraph ui PROJECT` (experimental): the project in your browser. Each model is one table, a row for a term and a
   column for an option, with every number to edit in place. Tabs show its nests as a tree, availability and attributes, and a
@@ -29,6 +35,9 @@ can change between releases, and no compatibility shims are kept.
   every row with every other of the same text.
 - `choicegraph compare` no longer lists a coefficients file as edited when the scenario changes that file and a later model reads its
   logsum. A scenario file called `base.yaml` needs `--name`, as `runs/base` is the project's own run.
+
+### Explain
+
 - `choicegraph explain` answers in plain sentences. For one choice it says what was taken, how likely that was, and what spoke for and
   against it beside the likeliest other option, and whether the random draw decided it. For one option it says how many took it, how
   many the model expected, and what sets them apart from those that could have taken it and did not. For a whole model it lists every
@@ -44,10 +53,31 @@ can change between releases, and no compatibility shims are kept.
 - `explain --where key=...` with a key that made no choice is an error; it said that 0 choosers chose.
 - `explain --top` lists 3 reasons for and 3 against (it listed 2 in all).
 
-## 0.1.1 (2026-12-25)
+### Added
 
-A review of the whole code: bugs put right, faster start and lookups, and modules in folders. Models choose as they did in 0.1.0,
-except where a fix below says otherwise. The first run after the update compiles the kernels once more.
+- Targets: `targets:` in a package's `models/summaries.yaml` gives a summary the values it should have (a CSV with
+  the summary's group columns and `target`, and a tolerance). Every run prints how many target rows are inside and
+  writes `outputs/<package>/targets/<name>.csv`.
+- `choicegraph calibrate NAME` moves the coefficients `calibrations/NAME/calibration.yaml` names until its targets are
+  met, several models together, and keeps the result as the scenario `NAME`. The one file holds the targets, what may
+  move (`parameters:`), where a pass stops (`run:`) and the method (`newton`, the default; `log_ratio`; or `spsa`).
+  `--accept` makes the result the project's own: cells of the project's CSV are written where they stand, and rows of a
+  parent's or an extension's CSV go to `coefficients/<model>.csv`, named under `coefficients:` in project.yaml.
+  `choicegraph lint --calibration NAME` says what it will do (docs/calibration.md). A target row no choice can give
+  (a misspelt name, a group the data has none of) is named and left out of the fit; a count or a sum on a `--sample`
+  run is held to the sample's share of its target. Models that choose in rounds (time of day) are fitted from each
+  round's probabilities, tours per person or by purpose from the frequency model that makes them, trips per tour
+  from stop frequency (a tour whose trips school escorting replaced counts as the run left it), and the day
+  pattern (CDAP) from each member's own probabilities. A target that reads what two models choose for the same rows
+  (hours by mode, distance by mode) is worked out from the last of them, each earlier one counting as drawn and
+  weighted by its chance of that choice. `--accept` takes the values the scenario holds, and a calibration that is
+  stopped or fails puts the last result back (its saved run waits in `runs/NAME.before`, as any replaced run's does), one killed outright has its scenario put back by the next calibration (until then `run --scenario` and `--accept` refuse its pass's trial), and a calibration of a name still running is refused. `--accept` reads a calibration that a stopped run of its scenario set aside.
+
+- `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
+  same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.
+  `summaries: {}` takes none of the parent's. A parent's summary that the project's run cannot work out (it reads
+  a column no step of the run makes) is left out, with a note in lint and in the run's output, instead of stopping
+  lint. Lint warns when a project writes again a summary that a parent's Python summary takes.
 
 ### Results that change
 
