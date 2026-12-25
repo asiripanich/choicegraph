@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from choicegraph._yaml import load_yaml
-from choicegraph.ui.changes import changes_between, same, without
+from choicegraph.ui.changes import changes_between, moved, same, where_it_stood, without
 from choicegraph.ui.edits import EditError, edit_terms
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
@@ -361,6 +361,55 @@ def test_a_term_that_nobody_changed_is_in_no_list_when_ones_beside_it_read_like_
     assert starter[4] not in said_of and all(c["here"] for c in items_of(ws))
 
 
+def test_a_term_that_is_deleted_and_typed_again_elsewhere_is_no_change(ws):
+    starter = terms_of(ws)
+    ws.edit(MODE, None, "delete_term", {"index": 1})
+    ws.edit(MODE, None, "add_term", {"text": "p.b_pass * x"})
+    ws.edit(MODE, None, "add_term", {"text": starter[1]})
+    assert terms_of(ws) == [starter[0], *starter[2:], "p.b_pass * x", starter[1]]
+    (item,) = items_of(ws)
+    assert (item["was"], item["now"]) == (None, "p.b_pass * x")
+    ws.undo({"items": [item["id"]]})
+    assert Counter(terms_of(ws)) == Counter(starter) and items_of(ws) == []
+    assert not (ws.root / SPEC_FILE).exists()  # it says what the starter's does
+
+
+def test_a_change_beside_a_term_that_moved_is_said_and_taken_back_alone(ws):
+    starter = terms_of(ws)
+    ws.edit(MODE, None, "delete_term", {"index": 1})
+    ws.edit(MODE, None, "set_term", {"index": 4, "text": starter[1]})  # the last, which is gone now
+    (item,) = items_of(ws)
+    assert (item["was"], item["now"], item["here"], item["older"]) == (starter[5], None, True, False)
+    ws.undo({"items": [item["id"]]})
+    assert sorted(terms_of(ws)) == sorted(starter) and items_of(ws) == []
+
+
+def test_a_term_moved_before_the_app_started_and_taken_out_since_is_the_apps_change(ws):
+    starter = terms_of(ws)
+    ws.edit(MODE, None, "add_term", {"text": "p.b_pass * x"})
+    ws.edit(MODE, None, "delete_term", {"index": 0})
+    ws.edit(MODE, None, "add_term", {"text": starter[0]})
+    again = Workspace(ws.root)
+    again.edit(MODE, None, "set_term", {"index": 6, "text": "p.b_pass * y"})
+    said_of = {(c["was"], c["now"]): (c["here"], c["older"]) for c in items_of(again)}
+    assert said_of == {
+        (starter[0], None): (True, False), (None, "p.b_pass * y"): (True, False), (None, "p.b_pass * x"): (False, True),
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_whatever_the_order_of_the_terms_the_changes_are_what_the_texts_hold_otherwise(seed):
+    r = random.Random(seed)
+    names = "abcdef"
+    for _ in range(50):
+        base, now = ([r.choice(names) for _ in range(r.randrange(1, 7))] for _ in range(2))
+        a, b, changes = Counter(base), Counter(now), changes_between(terms(*base), terms(*now), ".yaml")
+        assert Counter(c.was for c in changes if c.was) == Counter({f"p.{n} * x": k for n, k in (a - b).items()})
+        assert Counter(c.now for c in changes if c.now) == Counter({f"p.{n} * x": k for n, k in (b - a).items()})
+        back = without(terms(*base), terms(*now), ".yaml", [c.id for c in changes])
+        assert Counter(back.splitlines()) == Counter(terms(*base).splitlines())
+
+
 def value_of(ws: Workspace, name: str) -> str:
     return next(r["values"]["value"] for r in ws.step(MODE)["model"]["rows"] if r["name"] == name)
 
@@ -464,12 +513,318 @@ def test_a_revert_brought_back_knows_a_hand_edit_from_the_apps_as_before_it(tmp_
     assert items_of(ws) == [before] and "p.h10" in spec.read_text()
 
 
+def test_a_revert_that_is_refused_leaves_the_one_before_it_to_be_brought_back(tmp_path):
+    project = copy_city(tmp_path / "own") / "project.yaml"
+    project.write_text(project.read_text() + "steps:\n  accessibility: null\n")
+    ws = Workspace(project.parent)
+    ws.edit(ACCESS, None, "put_back_step", {})
+    ws.edit(ACCESS, None, "take_out_step", {})
+    before = set_number(ws, "b_cost", "-9")["changes"]["groups"]
+    of = {c["name"]: c["id"] for g in before for c in g["items"]}
+    ws.undo({"items": [of["b_cost"]]})
+    with pytest.raises(EditError, match="nothing was taken back"):
+        ws.undo({"items": [of["in the run"]]})  # its package.yaml has it no more
+    ws.undo({"bring_back": True})
+    assert value_of(ws, "b_cost") == "-9" and ws.changes()["groups"] == before
+
+
+ADDED = """\
+steps:
+  # for the planners
+  travel.write_tables: {use: activitysim.write_tables, after: accessibility, with: {tables: tables.yaml, format: csv}}
+  travel.count:
+    python: steps.count
+    after: accessibility
+    reads: [tours]   # a memo
+    writes: [tours.n]
+  make_tours: {with: {z: 0}}
+"""
+
+
+@pytest.fixture(params=["extends", "owned"])
+def adding(request, tmp_path) -> Workspace:
+    """A project whose steps: adds two steps to the run and changes one."""
+    root = copy_city(tmp_path / "city")
+    if request.param == "extends":
+        root = tmp_path / "child"
+        root.mkdir()
+        (root / "project.yaml").write_text("name: child\nextends: ../city\n")
+    (root / "packages/travel").mkdir(parents=True, exist_ok=True)
+    (root / "packages/travel/tables.yaml").write_text("tours: all\n")
+    (root / "project.yaml").write_text((root / "project.yaml").read_text() + ADDED)
+    return Workspace(root)
+
+
+def made_here(ws: Workspace) -> dict[str, dict]:
+    return {c["steps"][0].partition(".")[2]: c for c in items_of(ws) if c["here"]}
+
+
+def test_what_the_app_changes_on_a_step_that_the_project_adds_is_a_change_of_its_own(adding):
+    ws, project = adding, adding.root / "project.yaml"
+    was, tables = project.read_text(), "travel.write_tables"
+    assert "write_tables" not in ws.changes()["counts"] and not made_here(ws)  # that it is there is no change
+    ws.edit(tables, None, "set_setting", {"key": "format", "value": "parquet"})
+    ws.edit("travel.make_tours", None, "set_setting", {"key": "z", "value": "1"})
+    changed = made_here(ws)
+    said_of = {name: (c["name"], c["was"], c["now"], c["older"]) for name, c in changed.items()}
+    assert said_of["write_tables"] == ("format", "csv", "parquet", False)
+    ws.undo({"items": [changed["make_tours"]["id"]], "made_here": True})
+    assert list(made_here(ws)) == ["write_tables"] and "format: parquet" in project.read_text()
+    ws.undo({"items": [made_here(ws)["write_tables"]["id"]]})
+    assert project.read_text() == was and not made_here(ws)
+    ws.edit(tables, None, "unset_setting", {"key": "format"})
+    assert (made_here(ws)["write_tables"]["was"], made_here(ws)["write_tables"]["now"]) == ("csv", None)
+    ws.undo({"all": True, "made_here": True})
+    assert project.read_text() == was
+
+
+def test_a_step_that_the_project_adds_goes_back_in_the_run_where_it_was(adding):
+    ws, project = adding, adding.root / "project.yaml"
+    was, run = project.read_text(), [s["id"] for s in ws.steps()["steps"]]
+    ws.edit("travel.write_tables", None, "take_out_step", {})
+    ws.edit("travel.count", None, "move_step", {"to": 0})
+    ws.edit("travel.make_tours", None, "set_setting", {"key": "z", "value": "1"})
+    changed = made_here(ws)
+    out = changed["write_tables"]
+    assert (out["name"], out["was"], out["now"], out["older"]) == ("in the run", "runs", "taken out", False)
+    assert (changed["count"]["was"], changed["count"]["now"]) == ("after accessibility", "first in travel")
+    ws.undo({"items": [changed["make_tours"]["id"]], "made_here": True})
+    assert set(made_here(ws)) == {"write_tables", "count"}
+    ws.undo({"bring_back": True})
+    ws.undo({"items": [changed["count"]["id"]]})
+    ws.undo({"items": [out["id"]]})  # both go after accessibility, in the order steps: has them
+    assert [s["id"] for s in ws.steps()["steps"]] == run and list(made_here(ws)) == ["make_tours"]
+    assert project.read_text().startswith(was[: was.index("  make_tours")])
+    ws.undo({"items": [made_here(ws)["make_tours"]["id"]], "made_here": True})
+    assert project.read_text() == was
+
+
+@pytest.mark.parametrize("own", [False, True])
+@pytest.mark.parametrize(
+    "entry", ["{with: {q: 5}}   # tuned", "\n    # a memo\n    with: {q: 5}\n    after: make_tours"]
+)
+def test_a_step_that_is_taken_out_and_put_back_has_the_settings_and_the_place_it_had(tmp_path, ws, entry, own):
+    if own:
+        ws = Workspace(copy_city(tmp_path / "own"))
+    project = ws.root / "project.yaml"
+    was = project.read_text() + f"steps:  # ours\n  accessibility: {entry}\n  make_tours:\n    with: {{z: 0}}\n"
+    project.write_text(was)
+    run = [s["id"] for s in ws.steps()["steps"]]
+    if own and "after" not in entry:  # its package.yaml is edited in place, and has no step for the entry then
+        with pytest.raises(EditError, match="has no step 'accessibility'"):
+            ws.edit(ACCESS, None, "take_out_step", {})
+        return
+    ws.edit(ACCESS, None, "take_out_step", {})
+    ws.edit(ACCESS, None, "put_back_step", {})
+    assert project.read_text() == was and not made_here(ws)
+
+    ws.edit(ACCESS, None, "set_setting", {"key": "q", "value": "6"})  # one made since the app started comes back too
+    now = project.read_text()
+    ws.edit(ACCESS, None, "take_out_step", {})
+    ws.edit("travel.make_tours", None, "set_setting", {"key": "z", "value": "1"})  # on the line under it
+    ws.edit(ACCESS, None, "put_back_step", {})
+    assert project.read_text() == now.replace("z: 0", "z: 1")
+    assert [s["id"] for s in ws.steps()["steps"]] == run
+
+    ws.edit(ACCESS, None, "take_out_step", {})
+    again = Workspace(ws.root)  # which knows nothing of the settings any more
+    again.edit(ACCESS, None, "put_back_step", {})
+    assert "accessibility" not in load_yaml(project.read_text())["steps"]
+
+
+def test_a_step_that_the_project_adds_by_its_place_alone_is_a_change_once_it_is_taken_out(tmp_path):
+    """Its package has a file for the step and does not list it."""
+    travel = copy_city(tmp_path / "city") / "packages/travel"
+    (travel / "package.yaml").write_text(
+        (travel / "package.yaml").read_text().replace("  - model: models/tour_mode.yaml\n", "")
+    )
+    (travel / "models/write_tables.yaml").write_text(
+        "use: activitysim.write_tables\nwith: {format: csv}\ntours: {file: tours, columns: [tour_id]}\n"
+    )
+    project = tmp_path / "child" / "project.yaml"
+    project.parent.mkdir()
+    was = (
+        "extends: ../city\nsteps:\n  tour_mode: {after: make_tours}   # why\n"
+        "  travel.write_tables:\n    # last\n    after: accessibility\n    with: {chunk_mb: 32}\n"
+    )
+    project.write_text(was)
+    ws = Workspace(project.parent)
+    run = [s["id"] for s in ws.steps()["steps"]]
+    assert run[1] == MODE and "travel.write_tables" in run and items_of(ws) == []  # that they are there is no change
+    ws.edit("travel.write_tables", None, "set_setting", {"key": "format", "value": "parquet"})
+    ws.edit(MODE, None, "take_out_step", {})
+    out, setting = made_here(ws)["tour_mode"], made_here(ws)["write_tables"]
+    assert (out["name"], out["was"], out["now"], out["older"]) == ("in the run", "runs", "taken out", False)
+    assert (setting["was"], setting["now"], setting["older"]) == ("csv", "parquet", False)
+    ws.undo({"items": [out["id"]]})
+    assert [s["id"] for s in ws.steps()["steps"]] == run and list(made_here(ws)) == ["write_tables"]
+    for step in (MODE, "travel.write_tables"):
+        ws.edit(step, None, "take_out_step", {})
+    ws.undo({"all": True})
+    assert project.read_text() == was and items_of(ws) == []
+
+
+@pytest.mark.parametrize("own", [False, True])
+@pytest.mark.parametrize("what", [{"all": True}, {"step": MODE}, {"all": True, "made_here": True}])
+def test_a_revert_of_everything_puts_back_what_is_in_no_list_too(tmp_path, ws, own, what):
+    named = "  - p.b_pass * transit_pass   # Has a transit pass\n"
+    starter = tmp_path / "city" / SPEC_FILE
+    starter.write_text(starter.read_text().replace("  - p.b_pass * transit_pass\n", named))
+    assert named in starter.read_text()
+    if own:
+        ws = Workspace(copy_city(tmp_path / "own"))
+        (ws.root / SPEC_FILE).write_text(starter.read_text())
+    before = files_in(ws.root)
+    k = terms_of(ws).index("p.b_pass * transit_pass")
+    ws.edit(MODE, None, "delete_term", {"index": k})
+    ws.edit(MODE, None, "add_term", {"text": "p.b_pass * transit_pass"})
+    assert items_of(ws) == [] and named not in (ws.root / SPEC_FILE).read_text()
+    set_number(ws, "b_cost", "-9")
+    edited = files_in(ws.root)
+    ws.undo(what)
+    assert files_in(ws.root) == before  # the comment is there, and a copy that says nothing of its own is not
+    ws.undo({"bring_back": True})
+    assert files_in(ws.root) == edited
+
+
+def test_a_revert_of_everything_keeps_what_was_put_back_as_the_starter_has_it(ws):
+    set_number(ws, "b_pass", "3")
+    again = Workspace(ws.root)
+    set_number(again, "b_pass", "0.8")
+    again.edit(ACCESS, None, "set_setting", {"key": "n", "value": "1"})
+    again.undo({"all": True, "made_here": True})
+    assert value_of(again, "b_pass") == "0.8" and items_of(again) == []
+
+
+def test_the_only_setting_of_an_entry_goes_back_while_another_step_keeps_its_change(tmp_path):
+    project = copy_city(tmp_path / "own") / "project.yaml"
+    was = project.read_text() + "steps:\n  accessibility: {with: {n: 1}}\n  make_tours: {with: {n: 1}}\n"
+    project.write_text(was)
+    ws = Workspace(project.parent)
+    ws.edit(ACCESS, None, "restore_setting", {"key": "n"})
+    ws.edit("travel.make_tours", None, "set_setting", {"key": "n", "value": "5"})
+    ws.undo({"items": [made_here(ws)["accessibility"]["id"]]})
+    assert load_yaml(project.read_text())["steps"] == {
+        "accessibility": {"with": {"n": 1}},
+        "make_tours": {"with": {"n": 5}},
+    }
+
+
+def test_a_setting_that_steps_takes_out_is_taken_out_again_by_an_undo(tmp_path):
+    root = copy_city(tmp_path / "city")
+    (root / "project.yaml").write_text((root / "project.yaml").read_text() + "steps:\n  make_tours: {with: {n: 1}}\n")
+    project = tmp_path / "child" / "project.yaml"
+    project.parent.mkdir()
+    project.write_text("extends: ../city\nsteps:\n  make_tours: {with: {n: null, b: 2}}\n")
+    ws = Workspace(project.parent)
+    ws.edit("travel.make_tours", None, "set_setting", {"key": "n", "value": "5"})
+    ws.edit(ACCESS, None, "set_setting", {"key": "a", "value": "1"})
+    ws.undo({"items": [made_here(ws)["make_tours"]["id"]], "made_here": True})
+    assert load_yaml(project.read_text())["steps"]["make_tours"] == {"with": {"n": None, "b": 2}}
+
+
 def test_an_undo_answers_with_the_step_the_page_shows_as_it_now_reads(ws):
     (item,) = set_number(ws, "b_cost", "-9")["changes"]["groups"][0]["items"]
     got = ws.undo({"items": [item["id"]], "open": {"step": MODE, "file": None}})
     rows = got["step"]["model"]["rows"]
     assert [r["values"]["value"] for r in rows if r["name"] == "b_cost"] == ["-0.35"]
     assert not got["step"]["checked"]  # before lint has looked
+
+
+BOTH_AFTER = """\
+steps:
+  accessibility: {after: make_tours}   # late
+  # the mode
+  tour_mode: {after: make_tours}
+"""
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_a_move_that_only_changes_the_order_of_steps_is_a_change_and_no_other_steps_revert_takes_it(tmp_path, ws, own):
+    if own:
+        ws = Workspace(copy_city(tmp_path / "own"))
+    project = ws.root / "project.yaml"
+    was = project.read_text() + BOTH_AFTER
+    project.write_text(was)
+    run = [s["label"] for s in ws.steps()["steps"]][:3]
+    assert run == ["make_tours", "tour_mode", "accessibility"]
+    ws.edit(ACCESS, None, "move_step", {"to": 1})
+    now, moved = project.read_text(), ["make_tours", "accessibility", "tour_mode"]
+    assert load_yaml(now) == load_yaml(was) and [s["label"] for s in ws.steps()["steps"]][:3] == moved
+
+    set_number(ws, "b_cost", "-9")
+    ws.undo({"step": MODE, "made_here": True})  # the place of tour_mode is older than the app
+    assert project.read_text() == now and value_of(ws, "b_cost") == "-0.35"
+
+    (item,) = [c for c in items_of(ws) if c["here"]]
+    assert (item["steps"], item["name"]) == ([ACCESS], "place in the run")
+    assert item["now"] == "after make_tours, before tour_mode"
+    assert item["held" if not own else "was"] == "after make_tours"
+    for what in ({"items": [item["id"]]}, {"step": ACCESS}, {"all": True}):
+        ws.undo({**what, "made_here": True})
+        assert project.read_text() == was and not made_here(ws)
+        ws.undo({"bring_back": True})
+
+    # the move is undone alone, on a line changed since (an owned step's setting goes to its package.yaml)
+    ws.edit(ACCESS, None, "set_setting", {"key": "q", "value": "5"})
+    (item,) = [c for c in items_of(ws) if c["here"] and c["kind"] == "place"]
+    ws.undo({"items": [item["id"]], "made_here": True})
+    assert [s["label"] for s in ws.steps()["steps"]][:3] == run
+    assert list(load_yaml(project.read_text())["steps"]) == ["accessibility", "tour_mode"]
+    assert [c["name"] for c in items_of(ws) if c["here"]] == ["accessibility" if own else "q"]
+
+
+def test_entries_of_steps_go_back_beside_the_ones_that_have_not_moved():
+    then = "steps:\n  a: 1\n  b: 2   # two\n  c: 3\n"
+    now = "steps:\n  c: 3\n  b: 2   # mine\n  a: 1\n"
+    assert moved(["a", "b", "c"], ["a", "c", "b"]) == {"b"} and moved(["a", "b"], ["b", "x"]) == set()
+    assert moved(list("abcde"), list("acebd")) == {"b", "d"} and moved(list("abcd"), list("dabc")) == {"d"}
+    out = where_it_stood(then, now, ("steps", "b"))
+    assert out == "steps:\n  b: 2   # mine\n  c: 3\n  a: 1\n"
+    assert where_it_stood(then, out, ("steps", "a")) == then.replace("two", "mine")
+
+
+@pytest.mark.parametrize("label, settings", [("tour_mode", {}), ("make_tours", {"with": {"n": 1}})])
+def test_a_step_is_put_back_without_the_step_that_it_ran_after(ws, label, settings):
+    project, run = ws.root / "project.yaml", [s["label"] for s in ws.steps()["steps"]]
+    entry = "{after: accessibility, with: {n: 1}}" if settings else "{after: accessibility}"
+    project.write_text(project.read_text() + f"steps:\n  accessibility: {{with: {{q: 5}}}}\n  {label}: {entry}\n")
+    ws.edit(f"travel.{label}", None, "take_out_step", {})
+    ws.edit(ACCESS, None, "take_out_step", {})
+    ws.edit(f"travel.{label}", None, "put_back_step", {})  # at the starter's place
+    assert [s["label"] for s in ws.steps()["steps"]] == [s for s in run if s != "accessibility"]
+    steps = {"accessibility": None, **({label: settings} if settings else {})}
+    assert load_yaml(project.read_text())["steps"] == steps
+    ws.edit(ACCESS, None, "put_back_step", {})
+    assert load_yaml(project.read_text())["steps"]["accessibility"] == {"with": {"q": 5}}
+    assert [s["label"] for s in ws.steps()["steps"]] == run
+
+
+def test_a_move_goes_back_in_steps_that_were_written_on_one_line(tmp_path):
+    project = copy_city(tmp_path / "own") / "project.yaml"
+    was = project.read_text() + "steps: {accessibility: {after: make_tours}, tour_mode: {after: make_tours}}\n"
+    project.write_text(was)
+    ws = Workspace(project.parent)
+    run = [s["id"] for s in ws.steps()["steps"]]
+    ws.edit(ACCESS, None, "move_step", {"to": 1})
+    ws.edit(MODE, None, "take_out_step", {})
+    (out,) = [c for c in items_of(ws) if c["name"] == "in the run"]
+    ws.undo({"items": [out["id"]]})
+    (place,) = items_of(ws)
+    project.write_text(project.read_text() + "# by hand\n")
+    ws.undo({"items": [place["id"]]})
+    assert [s["id"] for s in ws.steps()["steps"]] == run and items_of(ws) == []
+
+
+def test_a_step_is_put_back_after_one_that_is_added_further_down(ws):
+    project = ws.root / "project.yaml"
+    count = "  travel.count: {python: steps.count, after: make_tours, reads: [tours], writes: [tours.n]}\n"
+    project.write_text(project.read_text() + "steps:\n" + count + "  accessibility: {after: count}\n")
+    ws.edit(ACCESS, None, "take_out_step", {})
+    project.write_text(project.read_text().replace(count, "") + count)  # by hand
+    ws.edit(ACCESS, None, "put_back_step", {})
+    assert [s["label"] for s in ws.steps()["steps"]][:3] == ["make_tours", "count", "accessibility"]
+    assert list(load_yaml(project.read_text())["steps"]) == ["travel.count", "accessibility"]
 
 
 # ---------------------------------------------------------------------- a random walk

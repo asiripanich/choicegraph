@@ -9,7 +9,8 @@ changes were made since a text in between, and which before it.
 
 The terms of two texts are matched in order, the same term with the same term (of two that are the same, the one
 written the same way), then a changed one with the one that has a coefficient of it, and what is left between two
-matches in pairs: term 3 of one became term 3 of the other.
+matches in pairs: term 3 of one became term 3 of the other. The order of the terms does not change the utility, so one
+that reads as a term of the other text in another place is that term, moved, and is no change.
 """
 
 from __future__ import annotations
@@ -46,10 +47,9 @@ class Difference:
 
 
 class _Slot(NamedTuple):
-    """One term's places: in the text compared with, in the one in between (the same when there is none), and now."""
+    """One term's places: in the text compared with, and now."""
 
     base: int | None
-    through: int | None
     now: int | None
 
 
@@ -102,18 +102,27 @@ def origins(
             out[c.id] = (part, any(_same_place(s, c) for s in before), _held(original, c, suffix))
     slots = [c for c in found if isinstance(c.where, _Slot)]
     if slots:
-        then = {s.base: s.now for s in _slots(base, original, None) if s.base is not None}
-        came = {c.where.through for c in slots if c.where.now is not None}
+        mine, theirs = ([s for s in side if isinstance(s.where, _Slot)] for side in (since, before))
+        then = {s.base: s.now for s in _slots(base, original, None) if s.now is not None}
+        came = {s.now: s.base for s in _slots(original, now, None) if s.base is not None}
+        parts = {c.id: [s for s in mine if _part_of(s, c, then.get(c.where.base))] for c in slots}
+        free = [s for s in mine if not any(s in part for part in parts.values())]
         for c in slots:
-            h, i, j = c.where
-            gone = then.get(h) if then.get(h) not in {i, *came} else None  # another term stands for it now
-            places = {(i, j), (gone, None)} - {(None, None)}
-            part = [s for s in since if isinstance(s.where, _Slot) and s.where[1:] in places]
-            at = [s.where for s in before if isinstance(s.where, _Slot)]
-            old = any(h is not None and s.base == h or i is not None and s.now == i for s in at)
-            stood = i if i is not None else gone
-            out[c.id] = (part, old, None if stood is None else _entries(original).terms[stood].value)
+            h, i = c.where.base, came.get(c.where.now)
+            old = any(h is not None and s.where.base == h or i is not None and s.where.now == i for s in theirs)
+            part = parts[c.id]
+            if not part and not old:  # of several that read the same, the two lists can name one each
+                part = [s for s in free if s.was is not None and s.was == c.was or s.now is not None and s.now == c.now]
+            out[c.id] = (part, old, next((s.was for s in part if s.was is not None), None))
     return out
+
+
+def _part_of(s: Difference, c: Difference, stood: int | None) -> bool:
+    """Whether a change of a term since a text in between is part of one from before it. stood: where the term that
+    changed stood in that text."""
+    if s.where.now is not None and s.where.now == c.where.now:
+        return True
+    return stood is not None and s.where.base == stood and (s.where.now is None or s.was == c.was)
 
 
 def _held(text: str, c: Difference, suffix: str) -> str | None:
@@ -379,7 +388,7 @@ def _yaml_changes(base: str, now: str, through: str | None) -> list[Difference]:
 def _slots(base: str, now: str, through: str | None) -> list[_Slot]:
     """The terms of base and now side by side, in the order they have with every one that is gone put back
     (`_terms_without`). One that reads the same in both is the same term, whatever it was in between; a changed one is
-    followed from one to the other through the text between."""
+    followed from one to the other through the text between. What moved is followed last (`_follow_moved`)."""
     a, b = _entries(base).terms, _entries(now).terms
     between = a if through is None else _entries(through).terms
     of_through = {i: h for h, i in _matched(a, between) if h is not None and i is not None}
@@ -399,20 +408,36 @@ def _slots(base: str, now: str, through: str | None) -> list[_Slot]:
             if x is not None and y is not None:
                 links[came[y]] = went[x]
         top, first = h + 1, j + 1
-    kept = set(links.values())
-    gone = [_Slot(h, of_base.get(h), None) for h in range(len(a)) if h not in kept]
-    out: list[_Slot] = []
-
-    def go_up_to(h: int) -> None:  # one that is gone stands right after the last one before it that is not
-        while gone and (gone[0].base or 0) < h:
-            out.append(gone.pop(0))
-
-    go_up_to(min(kept, default=len(a)))
+    _follow_moved(a, b, links)
+    under: dict[int, list[_Slot]] = {}  # one that is gone stands right after the last one before it that is not
+    of_b, last = {h: j for j, h in links.items()}, -1
+    for h in range(len(a)):
+        if h in of_b:
+            last = of_b[h]
+        else:
+            under.setdefault(last, []).append(_Slot(h, None))
+    out = under.get(-1, [])
     for j in range(len(b)):
-        out.append(_Slot(links.get(j), of_now.get(j), j))
-        if j in links:
-            go_up_to(min((k for k in kept if k > links[j]), default=len(a)))
+        out += [_Slot(links.get(j), j), *under.get(j, [])]
     return out
+
+
+def _follow_moved(a: list[_Entry], b: list[_Entry], links: dict[int, int]) -> None:
+    """Link each changed term of b to one of a that reads the same and is changed or gone, wherever it stands. The two
+    that these were linked to are then one changed term."""
+    while True:
+        same = {j: h for j, h in links.items() if a[h].value == b[j].value}
+        left = {a[h].value: h for h in reversed(range(len(a))) if h not in same.values()}
+        moved = next((j for j in range(len(b)) if j not in same and b[j].value in left), None)
+        if moved is None:
+            return
+        h = left[b[moved].value]
+        was, now = links.pop(moved, None), next((j for j, k in links.items() if k == h), None)
+        links[moved] = h
+        if now is not None:
+            del links[now]
+            if was is not None:
+                links[now] = was
 
 
 SAME, KNOWN, WRITTEN, READS = 10**12, 10**9, 10**6, 10**3  # one more of a kind outweighs all of the next
@@ -536,13 +561,13 @@ def _indented(block: list[str], like: str) -> list[str]:
     return [" " * want + s[had:] if s.strip() else s for s in block]
 
 
-def _entry_without(base: str, now: str, path: Path_) -> str:
+def _entry_without(base: str, now: str, path: Path_, written: list[str] | None = None) -> str:
     """The text with the entry at path as base has it, or taken out when base has none, with the mappings above it
-    that hold nothing else."""
+    that hold nothing else. written: the entry's lines, when they are not to be those of base."""
     a, b = _entries(base).entries, _entries(now).entries
     theirs, lines = base.splitlines(keepends=True), now.splitlines(keepends=True)
     was, new = a.get(path), b.get(path)
-    block = theirs[was.first : was.last] if was is not None else []
+    block = written or (theirs[was.first : was.last] if was is not None else [])
     if new is not None and was is not None:
         return _applied(lines, [(new.first, new.last, _indented(block, lines[new.first]))])
     if new is not None:
@@ -559,7 +584,8 @@ def _entry_without(base: str, now: str, path: Path_) -> str:
         depth -= 1
     parent, top = path[:depth], path[: depth + 1]
     beside = _inside(a, parent)
-    above = next((p for p in reversed(beside[: beside.index(top)]) if p in b), None)
+    late = moved(beside, _inside(b, parent))
+    above = next((p for p in reversed(beside[: beside.index(top)]) if p in b and p not in late), None)
     if above is not None:
         at, start = b[above].last, a[above].last
     else:
@@ -568,6 +594,37 @@ def _entry_without(base: str, now: str, path: Path_) -> str:
     at = _under(theirs, a[top].first, start, gone, lines, at)
     mine = _inside(b, parent)
     return _applied(lines, [(at, at, _indented(block, lines[b[mine[0]].first]) if mine else block)])
+
+
+def as_it_stood(base: str, now: str, path: Path_, other: str) -> str:
+    """`now` with the entry at path as base writes it, and where it stands there when now lacks it; `other`, which has
+    the entry too, when that does not come out saying the same."""
+    try:
+        text = _entry_without(base, now, path)
+        return text if load_yaml(text) == load_yaml(other) else other
+    except (yaml.YAMLError, LookupError, ValueError, _Unlike):
+        return other
+
+
+def where_it_stood(base: str, now: str, path: Path_) -> str:
+    """`now` with the entry at path, as it is written there, in the place that it has in base."""
+    try:
+        lines, e = now.splitlines(keepends=True), _entries(now).entries[path]
+        return _entry_without(base, _applied(lines, [(e.first, e.last, [])]), path, lines[e.first : e.last])
+    except (yaml.YAMLError, LookupError, ValueError, _Unlike):
+        raise EditError(f"{path[-1]} could not be put back where it was; put it right in the file by hand") from None
+
+
+def moved(then: list, now: list) -> set:
+    """What stands in another order now, of what is in both: all but the most that kept their order. Of two that changed
+    places it is the last, where the app writes the entry of a step that it moves."""
+    place = {x: k for k, x in enumerate(then) if x in now}
+    rows: list[list] = [[]]  # for each, the longest row that is still in order and ends with it
+    for x in (x for x in now if x in place):
+        above = max((r for r in rows if not r or place[r[-1]] < place[x]), key=len)
+        rows.append([*above, x])
+    kept = max(rows, key=len)
+    return place.keys() - set(kept)
 
 
 def _inside(entries: dict[Path_, _Entry], parent: Path_) -> list[Path_]:

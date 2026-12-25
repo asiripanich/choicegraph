@@ -14,8 +14,8 @@ import os
 import re
 import threading
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from dataclasses import dataclass
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -53,6 +53,7 @@ class _Loaded:
     _names: "dict[str, Names] | None" = None
     _files: dict[Path, list[str]] | None = None
     _writers: dict[str, list[str]] | None = None
+    _listed: dict[str, set[str]] = field(default_factory=dict)  # a package -> Workspace.lists' answer for it
 
     def files(self, ws: "Workspace") -> dict[Path, list[str]]:
         """The files of each step's model and settings -> the steps that read them."""
@@ -199,7 +200,7 @@ class Workspace:
             return
         if _run_of(old.declarations) != _run_of(declarations):
             return
-        loaded = _Loaded(decl, declarations, old.graph, old.ids, old.words)
+        loaded = _Loaded(decl, declarations, old.graph, old.ids, old.words, _listed=old._listed)
         self._state = _State(self.signature(), loaded=loaded, checked=False)
 
     @contextmanager
@@ -842,15 +843,20 @@ class Workspace:
     ) -> list[tuple[str, str]] | None:
         """The package's steps, (label, stage) in order, were the project's own steps: entry `name` set to change
         (_GONE: no entry), where it stands or after the others (last); None when that does not read."""
-        from ..core import step_changes
-        from ..core.decl import load_package
-        from ..core.extensions import package_roots
-
         own = dict(self._own_changes(loaded))
         if change is _GONE or last:
             own.pop(name, None)
         if change is not _GONE:
             own[name] = change
+        return self._arranged(loaded, package, own)
+
+    def _arranged(self, loaded: _Loaded, package: str, own: dict) -> list[tuple[str, str]] | None:
+        """The package's steps, (label, stage) in order, were the project's own steps: these; None when that does not
+        read."""
+        from ..core import step_changes
+        from ..core.decl import load_package
+        from ..core.extensions import package_roots
+
         try:
             mine = step_changes.parse(own, loaded.decl.packages).get(package, {})
             changes = step_changes.combine(self._parent_changes(loaded, package), mine)
@@ -858,6 +864,14 @@ class Workspace:
         except SpecError:
             return None
         return [(s.label, s.stage) for s in pkg.steps]
+
+    def lists(self, loaded: _Loaded, step_id: str) -> bool:
+        """Whether the package has the step in its order without the project's own steps:."""
+        package = step_id.partition(".")[0]
+        if package not in loaded._listed:
+            order = self._arranged(loaded, package, {}) if package in loaded.decl.packages else None
+            loaded._listed[package] = {f"{package}.{label}" for label, _ in order or ()}
+        return step_id in loaded._listed[package]
 
     def _place_change(
         self, loaded: _Loaded, package: str, index: int, step: "StepDecl", op: str, args: dict
@@ -907,7 +921,11 @@ class Workspace:
         with self._at_once():  # from reading the files to writing them, so two edits at once are both kept
             made = self._put_back(step_id) if op == "put_back_step" else self._plan_step_edit(step_id, op, args)
             self._write_if_it_loads([made], self.session.write)
-            if op == "take_out_step" and made.path.name == "package.yaml" and made.before is not None:
+            if made.path.name == "project.yaml":
+                self.session.nulled.pop(step_id, None)
+                if op == "take_out_step":
+                    self.session.nulled[step_id] = made
+            elif op == "take_out_step" and made.before is not None:
                 self.session.taken_out[step_id] = plain(made.before)
         loaded = self.state().loaded
         there = op != "take_out_step" and (loaded is None or step_id in loaded.ids)
@@ -1021,8 +1039,14 @@ class Workspace:
         return entry
 
     def _put_back(self, step_id: str) -> Change:
-        """Drop the project's own `null` of a step in steps:, so the step runs again where its files put it; or name
-        it again in the project's own package.yaml."""
+        """Put what the project's own steps: said of a step back in place of its `null` there (nothing, for one that
+        was null when the app started: the step runs where its files put it); or name it again in the project's own
+        package.yaml. When its place cannot be had there, such as after a step that is out of the run too, the entry
+        goes after the others, or says its settings alone."""
+        from ..core.step_changes import PLACES
+        from .changes import as_it_stood
+        from .files import put_back
+        from .history import entries_of
         from .left_out import left_out
         from .step_edits import set_step_change
 
@@ -1035,8 +1059,27 @@ class Workspace:
             return change(*missing[step_id])
         if step_id not in own or own[step_id] is not None:
             raise EditError(f"this project's steps: does not take {step_id} out")
-        key = self._key(loaded, step_id)
-        return change(self.root / "project.yaml", lambda text: set_step_change(text, key, None))
+        key, project = self._key(loaded, step_id), self.root / "project.yaml"
+        out = self.session.nulled.get(step_id)
+        before = plain((out and out.before) or self.session.original(project) or "")
+        held = entries_of(self, loaded, before).get(step_id)
+        settings = {k: v for k, v in (held or {}).items() if k not in PLACES}
+        ways = [(held, False), (held, True), (settings, False)]
+        package = step_id.partition(".")[0]
+        reads = (w for w in ways if self._order(loaded, package, step_id, w[0] or _GONE, w[1]) is not None)
+        entry, last = next(reads, ways[0])
+
+        def put(text: str) -> str:
+            back = set_step_change(set_step_change(text, key, None) if last else text, key, entry)
+            if last or entry != held:
+                return back
+            whole = put_back(before, plain(out.after or ""), text, apart=False) if out else None  # comments and all
+            with suppress(yaml.YAMLError):  # the lines beside it are others now
+                if whole is not None and load_yaml(whole) == load_yaml(back):
+                    return whole
+            return as_it_stood(before, set_step_change(text, key, None), ("steps", key), back)
+
+        return change(project, put)
 
     # ------------------------------------------------------------------ runs
     def of_flow(self, flow: str) -> dict:
@@ -1091,18 +1134,10 @@ class Workspace:
             if args.get("bring_back"):
                 self._write_if_it_loads(self.session.brought_back(), self.session.bring_back)
             else:
-                ids = args.get("items")
-                if ids is None:
-                    found = history.changes(self)
-                    step = args.get("step")
-                    if step is None and not args.get("all"):
-                        raise EditError("say which changes to take back")
-                    ids = [
-                        i.id
-                        for i in found
-                        if (args.get("all") or step in i.steps) and (i.here or not args.get("made_here"))
-                    ]
-                changes = history.take_back(self, ids, made_here=bool(args.get("made_here")))
+                ids, step = args.get("items"), None if args.get("all") else args.get("step")
+                if ids is None and step is None and not args.get("all"):
+                    raise EditError("say which changes to take back")
+                changes = history.take_back(self, ids, step, made_here=bool(args.get("made_here")))
                 self._write_if_it_loads(changes, self.session.revert)
             out: dict = {"changes": self.changes()}
             shown = args.get("open")

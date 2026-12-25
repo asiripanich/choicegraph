@@ -78,6 +78,7 @@ class Session:
     reverted: list[tuple[Path, str, str | None]] = field(default_factory=list)  # (file, before, after)
     known_then: dict[Path, _File] = field(default_factory=dict)  # what was known of the files before that revert
     taken_out: dict[str, str] = field(default_factory=dict)  # a step -> its package.yaml just before it was taken out
+    nulled: dict[str, Change] = field(default_factory=dict)  # a step -> the edit of project.yaml that took it out
 
     def original(self, path: Path) -> str | None:
         """The file as it was before the app's edits, with the changes made outside the app since; None for a file
@@ -148,14 +149,14 @@ class Session:
         """Inside the block these changes are written; when it fails, the files and what is known of them are as
         they were."""
         known = {path: replace(held) for path, held in self.files.items()}
-        reverted = self.reverted
+        reverted, known_then = self.reverted, self.known_then
         try:
             yield
         except BaseException:
             for c in changes:
                 if c.before is None or (files.read(c.path) if c.path.exists() else None) == c.after:
                     _store(c.path, c.before)
-            self.files, self.reverted = known, reverted
+            self.files, self.reverted, self.known_then = known, reverted, known_then
             raise
 
     def _put(self, changes: list[Change]) -> None:
