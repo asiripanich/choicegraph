@@ -26,6 +26,9 @@ changes how people weigh time, cost or walking, so a dearer fare or a new line s
 
 ## Before and after
 
+As shipped is [the run of the whole region](bay-area-counts.md). Fitted is a run of 50,000 of its households, each standing for 57. The
+models were fitted on the same 50,000.
+
 ```{image} _static/bay-area/fit-trips-by-mode.svg
 :alt: Three bars for each way to travel, its share of a weekday's trips observed, in the model as shipped, and in the fitted model.
 :width: 100%
