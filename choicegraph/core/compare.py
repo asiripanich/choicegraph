@@ -78,14 +78,17 @@ class Comparison:
     left_out: dict[str, int] = field(default_factory=dict)  # households each run skipped, left out of both
     only_one: list[str] = field(default_factory=list)  # summaries that only one run wrote
     told: list[str] = field(default_factory=list)  # what the two runs were told differently, one line each
+    models: dict[str, pl.DataFrame] = field(default_factory=dict)  # model -> its shares (core.compare_many)
+    segment: dict | None = None  # the part of the population it is of, for compare.json (core.compare_many)
 
     def write(self, folder: Path) -> Path:
-        """Write the tables to folder (what was there goes first)."""
-        if folder.exists():
-            shutil.rmtree(folder)
-        (folder / "summaries").mkdir(parents=True)
-        for name, df in self.summaries.items():
-            df.write_csv(folder / "summaries" / f"{name}.csv")
+        """Write the tables to folder (those that were there go first)."""
+        clear(folder)
+        for kind, tables in (("summaries", self.summaries), ("models", self.models)):
+            if tables or kind == "summaries":
+                (folder / kind).mkdir(parents=True)
+            for name, df in tables.items():
+                df.write_csv(folder / kind / f"{name}.csv")
         for name, table in (
             ("trips", self.trips),
             ("roads", self.roads),
@@ -103,6 +106,7 @@ class Comparison:
             "left_out_households": self.left_out,
             "told_differently": self.told,
             **({"seeds": list(self.by_seed)} if self.by_seed else {}),
+            **({"segment": self.segment} if self.segment is not None else {}),
         }
         (folder / "compare.json").write_text(json.dumps(about, indent=1))
         return folder
@@ -198,6 +202,15 @@ class Comparison:
         return float(self.summaries[name][f"{value}_base"].abs().sum() or 0) or 1.0
 
 
+def clear(folder: Path) -> None:
+    """Take away what `Comparison.write` put in a folder. What it holds besides, the folders of segments, stays."""
+    for kind in ("summaries", "models"):
+        if (folder / kind).exists():
+            shutil.rmtree(folder / kind)
+    for path in [*folder.glob("*.csv"), folder / "compare.json"]:
+        path.unlink(missing_ok=True)
+
+
 def edited_since(first: Results, run: Results) -> list[str]:
     """What a run of a study read that is not what the study's first run read and that its own scenario file does not
     change: `edited_between`, and what `compare` has lines of its own for."""
@@ -260,20 +273,24 @@ def _one(scenario: Path, base: Path, anyway: bool) -> Comparison:
         out.summaries[name] = side_by_side(tables[0][name], tables[1][name], keys, zero=kind != "python")
         out.kinds[name] = kind
         out.values[name] = None if summary is None or kind == "python" else (summary.stat or "share")
-    out.trips = _trips(a, b)
-    out.roads = _roads(a, b)
-    out.transit = _transit(a, b)
-    out.costs = _side_by_side(a.costs, b.costs)
-    out.totals = _totals(out)
+    read_region(out)
+    out.totals = totals(out)
     return out
 
 
-def _totals(c: Comparison) -> pl.DataFrame:
+def read_region(c: Comparison) -> None:
+    """Put in what a run says of the whole region and not of its households: the trip matrices, the roads, transit, and
+    what the run cost."""
+    c.trips, c.roads, c.transit = (table(c.base, c.scenario) for table in (_trips, _roads, _transit))
+    c.costs = _side_by_side(c.base.costs, c.scenario.costs)
+
+
+def totals(c: Comparison) -> pl.DataFrame:
     """measure, base, scenario, change: what each run cost, the roads' and the transit lines' totals, the trips in
-    the matrices, and each summary of one row."""
-    parts = [_side_by_side(c.base.totals(), c.scenario.totals())]
+    the matrices, and each summary of one row. Of a segment those summaries alone."""
+    parts = [_side_by_side(c.base.totals(), c.scenario.totals()) if c.segment is None else _side_by_side({}, {})]
     for name, df in c.summaries.items():
-        if df.height == 1:
+        if df.height == 1 and (c.segment is None or not keys_of(df)):  # a segment may keep one row of a long table
             v = value_of(df, c.values.get(name))
             ends = [pl.col(f"{v}_{e}").alias(e) for e in ("base", "scenario", "change")]
             parts.append(df.select(pl.lit(name).alias("measure"), *ends))
@@ -295,17 +312,23 @@ def _over_seeds(scenario: Path, base: Path, anyway: bool) -> Comparison:
     """The runs of two folders of seeds, paired seed by seed: the mean of each value, and the range of its change."""
     both, left = seeds.pairs(scenario, base)
     each = {k: _one(ours, theirs, anyway) for k, (ours, theirs) in both.items()}
-    first = next(iter(each.values()))
     a, b = (Results(folder, {"name": folder.name}) for folder in (base, scenario))
-    out = Comparison(a, b, kinds=first.kinds, values=first.values, only_one=first.only_one)
     told = [line.replace(f"/{seeds.PREFIX}{k}", "") for k, c in each.items() for line in c.told]
-    out.told = [*left, *dict.fromkeys(told)]
+    out = together(a, b, each, [*left, *dict.fromkeys(told)])
     for c in each.values():
         for side, name in ((c.base, base.name), (c.scenario, scenario.name)):
             out.left_out[name] = out.left_out.get(name, 0) + c.left_out[side.name]
-    for name, kind in first.kinds.items():
-        frames = [c.summaries[name] for c in each.values() if name in c.summaries]
-        out.summaries[name] = mean_of(frames, zero=kind != "python")
+    return out
+
+
+def together(base: Results, scenario: Results, each: dict[int, Comparison], told: list[str]) -> Comparison:
+    """The comparisons of each seed as one: the mean of every value, and the range of its change."""
+    first = next(iter(each.values()))
+    out = Comparison(base, scenario, kinds=first.kinds, values=first.values, only_one=first.only_one, told=told)
+    for part in ("summaries", "models"):
+        for name in getattr(first, part):
+            frames = [tables[name] for c in each.values() if name in (tables := getattr(c, part))]
+            getattr(out, part)[name] = mean_of(frames, zero=first.kinds.get(name) != "python")
 
     def table(part: Callable[[Comparison], pl.DataFrame | None]) -> pl.DataFrame | None:
         frames = [df for c in each.values() if (df := part(c)) is not None]
@@ -317,6 +340,7 @@ def _over_seeds(scenario: Path, base: Path, anyway: bool) -> Comparison:
     out.costs = table(lambda c: c.costs)
     out.totals = table(lambda c: c.totals)
     out.by_seed = {k: c.totals for k, c in each.items() if c.totals is not None}
+    out.segment = first.segment
     return out
 
 

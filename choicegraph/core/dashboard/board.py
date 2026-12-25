@@ -45,7 +45,7 @@ from ..world.layout import Layout
 from .index import Index, Table
 from .levels import Level, above
 from .panels import Panel, Panels, panels
-from .rows import FEW, Column, Shown, alike, counted, keys_for, made, usable
+from .rows import FEW, Column, Shown, alike, keys_for, made, one_row, usable
 
 OPEN = 24  # runs that stay open for the next question
 KEPT = 96  # answers of single runs (their tables under some filters) kept for the next question
@@ -81,11 +81,6 @@ class _Seen:
     tree: dict[str, Level] = field(default_factory=dict)
     rows: Counts = field(default_factory=dict)  # {}: not known
 
-    def whole(self, panel: Panel) -> pl.DataFrame | None:
-        """The table for everyone of one of the project's summaries, as the run wrote it."""
-        path = Layout(self.folder).summaries(panel.package) / f"{panel.summary.name}.csv"
-        return pl.read_csv(path, infer_schema_length=None) if panel.step is None and path.is_file() else None
-
 
 @dataclass
 class Beside:
@@ -105,7 +100,11 @@ class View:
     base: Run
     beside: dict[str, Beside]
     without: frozenset[int]  # the households left out of every run
+    notes: dict[str, list[str]]  # run -> what to know of it (said["warned"], one by one)
     shown: list[Shown]
+    panels: dict[
+        str, dict
+    ]  # each of `shown` as said["heads"] and said["panels"] have it, and those that they leave out
 
 
 class _Refused(SpecError):
@@ -179,7 +178,8 @@ class Board:
         ours = [r for r in first.each.values() if str(r.folder) in used] or list(first.each.values())
         own = {str(r.folder): self._see(r, asked, without) for r in ours}
         warned = {n: notes for n, b in beside.items() if (notes := self._notes(first, b, without, len(ours)))}
-        if not next(iter(own.values())).rows:
+        top = own[str(ours[0].folder)]
+        if not top.rows:
             warned[base] = [f"{base} keeps no tables (save: {{state: false}}), so the rows of each table are not known"]
         columns, sides = self._columns(beside, own, asked, without)
         shown, left_out, unlike = _panels(base, list(own.values()), sides)
@@ -188,7 +188,8 @@ class Board:
 
         have = segments.read(extends.chain_of(self.root)[0])
         named = next((n for n, s in have.items() if segments.same(s.filters, asked)), None) if asked else None
-        heads, panels_ = _rows(shown, list(own.values()), asked, left_out)
+        rows = _rows(shown, top, asked, left_out)
+        heads, others = _heads(rows, shown, top.tree)
         said = {
             "base": base,
             "columns": columns,
@@ -200,11 +201,11 @@ class Board:
             "segments": [{"name": n, "description": s.description, "filters": s.filters} for n, s in have.items()],
             "levels": _levels(list(own.values()), sides, asked),
             "heads": heads,
-            "panels": panels_,
+            "panels": others,
             "left_out": left_out,
             "command": _command(base, beside, asked, named),
         }
-        return View(said, first, beside, without, shown)
+        return View(said, first, beside, without, warned, shown, rows)
 
     def columns(self, run: str, table: str) -> list[dict]:
         """What a filter on this table can be on, as the run has it: `Index.columns`."""
@@ -442,7 +443,9 @@ class _Side:
     run: str  # the name it was asked for
     panels: Panels
     decl: Declarations
-    pairs: list[tuple[Mapping[str, Table], Mapping[str, Table]]]  # what the change is from, and its own: name -> table
+    pairs: Sequence[
+        tuple[Mapping[str, Table], Mapping[str, Table]]
+    ]  # what the change is from, and its own: name -> table
     rows: Sequence[tuple[Counts, Counts]]  # table -> its rows, as _Seen has them
     ranges: Mapping[str, pl.DataFrame] = field(default_factory=dict)  # of a study, also of a model's nests
     of_change: bool = False
@@ -471,21 +474,20 @@ def _panels(
         for side in sides:
             theirs = side.panels.shown.get(name)
             pairs = [(usable(a.get(name), narrowed), usable(b.get(name), narrowed)) for a, b in side.pairs]
-            both = [(a, b) for a, b in pairs if b is not None]
-            if theirs is None or not both:
+            if theirs is None or all(b is None for _, b in pairs):
                 continue
-            same = _same_columns([*base, *(t for pair in both for t in pair if t is not None)])
+            same = _same_columns([*base, *(t for pair in pairs for t in pair if t is not None)])
             if same and alike(panel, theirs):
                 nests = side.ranges.get(f"{name}/groups")
-                columns.append(Column(side.name, both, side.ranges.get(name), nests, side.of_change))
+                columns.append(Column(side.name, pairs, side.ranges.get(name), nests, side.of_change))
             elif name not in unlike.setdefault(side.run, []):
                 unlike[side.run].append(name)
-        tables = base or [b for c in columns for _, b in c.pairs]
+        tables = base or [b for c in columns for _, b in c.pairs if b is not None]
         if not tables:
             left_out.setdefault(name, "it can't be worked out for the rows that the filters keep")
             continue
         left_out.pop(name, None)
-        whole = top.whole(panel) if panel.summary.kind == "python" else None
+        whole = written(top.folder, panel) if panel.summary.kind == "python" else None
         shown.append(Shown(panel, decl, keys_for(panel, tables, whole), base, columns))
     notes = {}
     for run, names in unlike.items():
@@ -495,29 +497,31 @@ def _panels(
     return shown, left_out, notes
 
 
-def _rows(
-    shown: list[Shown], own: list[_Seen], asked: Mapping[str, str], left_out: dict[str, str]
-) -> tuple[list[dict], list[dict]]:
-    """The panels of one number, and the others, as JSON. How many rows a table of households has is not among them unless
-    there is nothing else: the levels say that."""
-    heads: list[dict] = []
-    panels: list[dict] = []
-    plain = set()
+def _rows(shown: list[Shown], top: _Seen, asked: Mapping[str, str], left_out: dict[str, str]) -> dict[str, dict]:
+    """name -> the panel as JSON has it."""
+    out = {}
     for s in shown:
         rows = made(s)
         if isinstance(rows, str):
             left_out[s.panel.name] = rows
-            continue
-        (heads if rows.pop("one") else panels).append({**_what(s, own[0], asked), **rows})
-        if _counts_a_level(s.panel, own[0].tree):
-            plain.add(s.panel.name)
-    return [h for h in heads if h["name"] not in plain] or heads, panels
+        else:
+            out[s.panel.name] = {**_what(s, top, asked), **rows}
+    return out
+
+
+def _heads(rows: Mapping[str, dict], shown: list[Shown], tree: Mapping[str, Level]) -> tuple[list[dict], list[dict]]:
+    """The panels of one number, and the others. How many rows a table of households has is not among them unless there is
+    nothing else: the levels say that."""
+    plain = {s.panel.name for s in shown if _counts_a_level(s.panel, tree)}
+    one = {s.panel.name for s in shown if s.panel.name in rows and rows[s.panel.name].pop("one")}
+    heads = [p for name, p in rows.items() if name in one]
+    return [h for h in heads if h["name"] not in plain] or heads, [p for name, p in rows.items() if name not in one]
 
 
 def _what(shown: Shown, top: _Seen, asked: Mapping[str, str]) -> dict:
     """What a panel is: its name, what it counts, and how many rows are behind it."""
     panel = shown.panel
-    s, tables = panel.summary, shown.base or [b for c in shown.columns for _, b in c.pairs]
+    s, tables = panel.summary, shown.base or [b for c in shown.columns for _, b in c.pairs if b is not None]
     counts = [t.rows for t in tables if t.rows is not None]
     rows = round(sum(counts) / len(counts)) if counts else None
     return {
@@ -582,7 +586,7 @@ def _levels(own: list[_Seen], sides: list[_Side], asked: Mapping[str, str]) -> l
                 "rows": round(sum(seen.rows[table][1] for seen in own) / len(own)),
                 "filter": asked.get(table),
                 "narrowed_by": [t for t in above(top.tree, table)[1:] if t in asked],
-                **counted(kept, each),
+                **one_row(kept, each),
             }
         )
     return out
@@ -597,6 +601,12 @@ def _command(base: str, beside: Mapping[str, Beside], asked: Mapping[str, str], 
 
 
 # --------------------------------------------------------------------------- small things
+def written(folder: Path, panel: Panel) -> pl.DataFrame | None:
+    """The table for everyone of one of the project's summaries, as the run in `folder` wrote it. None for a model."""
+    path = Layout(folder).summaries(panel.package) / f"{panel.summary.name}.csv"
+    return pl.read_csv(path, infer_schema_length=None) if panel.step is None and path.is_file() else None
+
+
 def _keep(held: "OrderedDict[tuple, T]", key: tuple, most: int, make: Callable[[], T]) -> T:
     """What was made for this key before, or made now. The `most` asked for last are held."""
     if key not in held:
