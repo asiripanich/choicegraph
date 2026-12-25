@@ -66,7 +66,7 @@ from .world.log import ChoiceLog
 from .steps.loop import LoopState
 from .tables.matrices import OdMatrices
 from ..machine.memory import memory
-from .reporting.progress import Progress
+from .reporting.progress import Progress, saved_steps
 from .packages.runplan import PlanLoop, Ref, RunPlan, make_run_plan
 from .choices.skip import OPTION as SKIP_OPTION, Skipper, parse_skip_limit
 from .world.links import end_households, households_of, link_path
@@ -938,7 +938,7 @@ class Project:
                 "state": saved_state.write(self, folder, part=not final),
             },
         )
-        if (steps := self.progress.frame()).height:  # none in a run that was loaded
+        if (steps := self.progress.frame()).height:  # none when no step ran
             steps.write_csv(where.steps)
         if self._carried is not None and self._carried.shadow.exists():  # of the steps before the checkpoint
             shutil.copytree(self._carried.shadow, where.shadow, dirs_exist_ok=True)
@@ -1057,7 +1057,6 @@ class Project:
         project._carried = Layout.of(folder)
         if carried is None:  # a run of its own from here on: what the steps before the checkpoint left is its own too
             checkpoints.copy_outputs(folder, into)
-            project.progress.carry_on(project._carried.steps)
             project.warm, _ = warm.find(project, project._mode, ran=meta)
         return project
 
@@ -1135,6 +1134,7 @@ class Project:
             versions = None if carried is None else carried.versions
             saved_state.read(project, folder, saved, project.world._share, only, versions)
         if carried is None:
+            project.progress.before = saved_steps(here.steps)
             project._skip.read(here, meta["skipped"])
         else:
             project._loop = carried.loop

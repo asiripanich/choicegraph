@@ -72,6 +72,11 @@ SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
 }
 
 
+def saved_steps(file: Path) -> pl.DataFrame:
+    """The rows of a saved run's steps.csv, as `Progress.frame` had them; none when it has no such file."""
+    return pl.read_csv(file, schema_overrides=SCHEMA) if file.exists() else pl.DataFrame(schema=SCHEMA)
+
+
 HEARTBEAT = 120.0  # seconds between the lines a run in blocks says how far it is (heartbeat:, --heartbeat; 0: none)
 
 
@@ -242,12 +247,7 @@ class Progress:
 
     def __init__(self) -> None:
         self.rows: list[dict] = []
-        self._before: pl.DataFrame | None = None  # the rows of the checkpoint this run carries on from
-
-    def carry_on(self, file: Path) -> None:
-        """The run goes on from a checkpoint, whose steps.csv this is: `frame` starts with its rows."""
-        if file.exists():
-            self._before = pl.read_csv(file, schema_overrides=SCHEMA)
+        self.before = pl.DataFrame(schema=SCHEMA)  # the rows of the saved run that the project was opened from
 
     def package(self, pkg: "PackageDecl") -> None:
         """Head the rows of a package's steps."""
@@ -329,8 +329,7 @@ class Progress:
             lines.ended(pkg, name, seconds, row["memory_gb"], chunks)
 
     def frame(self) -> pl.DataFrame:
-        rows = pl.DataFrame(self.rows, schema=SCHEMA)
-        return rows if self._before is None else pl.concat([self._before, rows])
+        return pl.concat([self.before, pl.DataFrame(self.rows, schema=SCHEMA)])
 
     def slowest(self, n: int = 3) -> str:
         """The steps that took longest, each over all its passes."""

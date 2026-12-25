@@ -143,8 +143,8 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
             meta["state"]["upto"] = None  # the blocks stopped before the steps after the loop; the run did not
             meta["state"]["skim_versions"] = state.rebase(carried.versions, folder, folder)
         write_skipped(skipped, folder)
-        if rows := [f for f in steps if f is not None]:
-            pl.concat(rows, how="diagonal_relaxed").write_csv(Layout(folder).steps)
+        if (rows := pl.concat(steps)).height:
+            rows.write_csv(Layout(folder).steps)
         meta["skipped"] = skipped_share(len(carried.skipped), carried.skip_total)
         meta["project"] = runs.project_ref(decl.root, folder)  # the first block's was written for its own folder
         if not (folder / runs.CONFIG).exists():

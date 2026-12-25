@@ -51,7 +51,7 @@ class Looped:
     rows: list[dict] = field(default_factory=list)  # a row of log.loops per pass
     averages: dict[str, OdMatrices] = field(default_factory=dict)
     made: dict[str, Made] = field(default_factory=dict)  # what the last pass's once-steps were made of
-    steps: list[pl.DataFrame | None] = field(default_factory=list)  # the rows of steps.csv
+    steps: list[pl.DataFrame] = field(default_factory=list)  # the rows of steps.csv
     skipped: list[pl.DataFrame] = field(default_factory=list)  # the records of the households skipped
 
     def take(self, saves: list[Path]) -> None:

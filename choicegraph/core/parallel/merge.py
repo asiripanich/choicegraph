@@ -25,6 +25,7 @@ from pathlib import Path
 import polars as pl
 
 from ..packages.decl import Declarations
+from ..reporting.progress import saved_steps
 from ..saved import runs, state
 from ..world.layout import Layout
 from ..world.log import ChoiceLog
@@ -99,15 +100,11 @@ def write_skipped(frames: list[pl.DataFrame], out: Path) -> None:
         pl.concat(frames).write_parquet(where.skipped)
 
 
-def read_steps(saves: list[Path]) -> pl.DataFrame | None:
+def read_steps(saves: list[Path]) -> pl.DataFrame:
     """The rows of the blocks' steps.csv as one: a row for each step, as the slowest block took it. The time is the
-    longest, the rows and the memory add up (a block's memory is its own, plus the shared skims it maps).
-    None when no block ran a step."""
-    counts = {"rows": pl.Int64, "chunks": pl.Int64}  # read as such when a run left all of it blank
-    files = [f for p in saves if (f := Layout(p).steps).exists()]
-    frames = [pl.read_csv(f, try_parse_dates=True, schema_overrides=counts) for f in files]
-    if not frames:
-        return None
+    longest, the rows and the memory add up (a block's memory is its own, plus the shared skims it maps)."""
+    every = [saved_steps(Layout(p).steps) for p in saves]
+    frames = [f for f in every if f.height] or every[:1]  # a block that ran no step says nothing
     base = frames[0]
     if any(f.height != base.height for f in frames):
         return base  # the blocks ran different steps: say block 0's

@@ -234,8 +234,7 @@ def test_a_run_read_back_and_saved_where_it_is_stays_as_it_was(loop, tmp_path):
     assert files_of(tmp_path / "run") == was and "config/project.yaml" in was
     back.save(tmp_path / "copy")
     back.save()
-    assert files_of(tmp_path / "run") == was
-    assert was.keys() - files_of(tmp_path / "copy").keys() == {"steps.csv"}  # the run's own, which was not run again
+    assert files_of(tmp_path / "run") == files_of(tmp_path / "copy") == was
 
 
 @pytest.mark.parametrize("own", [False, True])
