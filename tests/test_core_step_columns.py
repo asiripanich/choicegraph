@@ -232,10 +232,12 @@ def test_a_step_that_names_columns_as_it_reads_gets_those_of_the_ones_it_is_give
 
 def test_a_column_kept_for_some_rows_leaves_the_others_what_they_had(tmp_path):
     cg = project(tmp_path, ["senior"])
-    cg._held.fill("persons", pl.DataFrame({"person_id": [1, 2], "start": [8, 9]}))
-    cg._held.fill("persons", pl.DataFrame({"person_id": [2, 3], "start": [10, 7], "end": [17, 18]}))  # one more column
+    cg.attach("persons", pl.DataFrame({"person_id": [1, 2], "start": [8, 9]}))
+    cg.attach("persons", pl.DataFrame({"person_id": [2, 3], "start": [10, 7], "end": [17, 18]}))  # one more column
     persons = cg.view("persons")
     assert persons["start"].to_list() == [8, 10, 7, None] and persons["end"].to_list() == [None, 17, 18, None]
+    cg.attach("persons", pl.DataFrame({"person_id": [1, 4], "start": [None, 6]}))
+    assert cg.view("persons")["start"].to_list() == [None, 10, 7, 6]
 
 
 def test_a_step_runs_another_with_draws_of_its_own_and_logs_it_itself(tmp_path):
