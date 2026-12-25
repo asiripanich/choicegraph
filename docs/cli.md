@@ -453,7 +453,8 @@ with how far demand moved.
   mostly [skims](skims.md) that runs on one machine share, so it is close to what each
   further run adds.
 - `peak` is the most the run has held so far. It counts those files.
-- Both are shown on macOS and Linux. On macOS, `memory` and `peak` can be several times too
+- On Windows both are the memory the run has asked for ("Commit size" in Task Manager), and neither counts
+  those files. On macOS, `memory` and `peak` can be several times too
   high, because the system keeps memory that the run has freed and still counts it. Start
   the run with `MallocLargeCache=0` in front to see what it really uses.
 - `steps.csv` also has `kernel_pairs` and `numpy_pairs`, the rows each engine computed (NumPy

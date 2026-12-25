@@ -54,10 +54,15 @@ region with the road assignment loop.
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
 
+- **Linux, macOS and Windows.** Every change is tested on Linux and Windows, with every model of the MTC starter, runs
+  in blocks and the road assignment. On ActivitySim's 5,000 example households a run on Windows chooses the same as on
+  Linux. macOS is used, but has no automatic tests. [What differs on Windows](install.md#on-windows).
+
 ## Not yet
 
 - **Full region with the loop.** The road assignment loop has run on 50,000 households, not on the whole
   region.
+- **A whole region on Windows.** The largest run there had 5,000 households.
 - **Targets.** Designed, not built.
 - **The rest of the ActivitySim import.**
   - prototype_mtc_extended: school escorting and disaggregate accessibility run here, but the import does not add

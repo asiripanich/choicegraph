@@ -1,6 +1,7 @@
 # Install
 
-choicegraph needs Python 3.11 or newer (it is tested on 3.11 to 3.14). It depends on Polars, NumPy, Numba, PyYAML,
+choicegraph runs on Linux, macOS and [Windows](#on-windows), and needs Python 3.11 or newer (it is tested on 3.11 to
+3.14). It depends on Polars, NumPy, Numba, PyYAML,
 h5py and Rich, and it doesn't use pandas.
 
 ```console
@@ -22,6 +23,22 @@ $ pip install "choicegraph[aequilibrae]"
 AequilibraE has no macOS wheels, so on a Mac it is compiled while installing: first run
 `brew install libomp` ([details](extensions/aequilibrae.md)).
 
+## On Windows
+
+The commands of these docs are the same in PowerShell, and a run chooses the same as on Linux with the same seed. In the
+older Windows PowerShell 5.1, write `curl.exe` where the docs say `curl`. Four things differ:
+
+- **Close a run before you run it again.** Windows does not move a file that a program has open. When a notebook or a
+  spreadsheet has a file of `runs/base` open, the next run of that name stops before it starts and says so. Close the
+  file, or give the new run another `--name`.
+- **Keep a project's path short.** Windows takes paths of about 250 characters, and a run of the MTC starter adds about 95 to
+  the path of the project. A longer one stops the run with a message. An administrator can turn on
+  [long paths](https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation), and then they work.
+- **A run holds more memory.** The MTC starter on 5,000 households peaked at 0.78 GB, and at 0.37 GB on Linux; four
+  blocks at once took 1.8 GB, and 1.2 GB on Linux. A [memory budget](workers-memory-chunks.md) is worked out from what
+  Windows has free, but its estimates were measured on Linux. The largest run tried on Windows has these 5,000 households.
+- **At most 60 blocks at once** on Python 3.11 and 3.12. Newer ones have no such limit.
+
 ## Make a project
 
 ```console
@@ -37,7 +54,8 @@ The first call of a Numba kernel compiles it, which takes a few seconds (about 4
 the mode choice of a large region). The compiled code is cached on disk for later runs, in
 one folder for all of choicegraph's kernels: `~/.cache/choicegraph`, or the folder
 `CHOICEGRAPH_CACHE` names. Only you can use the folder: it is made with mode 0700, and
-choicegraph refuses one that belongs to another user.
+choicegraph refuses one that belongs to another user. Windows has no such mode: there the folder is private because it
+is in your user folder, so set `CHOICEGRAPH_CACHE` only to a folder that nobody else can write to.
 
 <details>
 <summary>More on the cache</summary>

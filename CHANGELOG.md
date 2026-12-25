@@ -3,6 +3,21 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+### Windows
+
+- choicegraph runs on Windows, and every test runs there for each change. With the same seed a run chooses the same as on Linux: compared
+  on the MTC starter and ActivitySim's 5,000 households, in one process and in four blocks. The install page says
+  [what differs](docs/install.md#on-windows): a run cannot replace one that another program has open, paths of over about 250 characters
+  need long paths turned on, a run holds more memory, and Python 3.11 and 3.12 take at most 60 blocks at once.
+- `list`, `status` and a new run no longer stop their own process, which was how Python on Windows answered whether an earlier run is alive.
+- The memory columns, the `memory:` line, `--memory` and `--workers auto` work on Windows.
+- Ctrl-C stops a run in blocks, several scenarios at once and a run with `--cores` on Windows, with every process they started.
+- Every text file is read and written as UTF-8, whatever the machine's own encoding, and what a run prints is UTF-8 in each of its processes.
+- A project on another drive than its parent, or than the current folder, works. Messages and run.json write a path within a project with `/`.
+- `status` and a resume take a file for unchanged when only its line ends differ, as git changes them on Windows.
+
 ## 0.1.1 (2026-12-25)
 
 A review of the whole code: bugs put right, faster start and lookups, and modules in folders. Models choose as they did in 0.1.0,

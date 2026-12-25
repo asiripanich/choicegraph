@@ -30,15 +30,14 @@ households) in 31 min on one core and 6.3 min on eight. On the whole region with
 
 ## Try it in five minutes
 
-You need Python 3.11 or newer. This runs ActivitySim's prototype_mtc example (25 zones of
+You need Python 3.11 or newer, on Linux, macOS or Windows. This runs ActivitySim's prototype_mtc example (25 zones of
 San Francisco, 1,000 of its 5,000 households) on choicegraph's models.
 
 ```
 pip install choicegraph
 choicegraph new myregion --from mtc
 cd myregion/inputs
-B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
-curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx
+curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
 cd ..
 choicegraph run . --sample 1000
 ```
