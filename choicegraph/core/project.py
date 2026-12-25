@@ -904,7 +904,8 @@ class Project:
                 shutil.rmtree(where.world)
             self.log._save_record(where.log, record=where.record)
         if not where.flat:  # a checkpoint saved here before, which the folder would be read as (Layout.of)
-            for old in (Layout(folder, flat=True).world, Layout(folder, flat=True).log):
+            flat = Layout(folder, flat=True)
+            for old in (flat.world, flat.log, flat.shadow):
                 shutil.rmtree(old, ignore_errors=True)
         self._skip.flush(where)  # skipped_households.parquet
         runs.write(
@@ -940,12 +941,7 @@ class Project:
         )
         if (steps := self.progress.frame()).height:  # none when no step ran
             steps.write_csv(where.steps)
-        if self._carried is not None and self._carried.shadow.exists():  # of the steps before the checkpoint
-            shutil.copytree(self._carried.shadow, where.shadow, dirs_exist_ok=True)
-        for model, result in self.results.items():
-            if result.shadow is not None:
-                where.shadow.mkdir(parents=True, exist_ok=True)
-                result.shadow.write_parquet(where.shadow / f"{model}.parquet")
+        self._save_shadow_prices(where.shadow)
         if self._upto is not None or not final:  # a checkpoint: summaries need a finished run
             return folder
         if self.config_kept is None or self.config_kept.resolve() != folder.resolve():
@@ -953,6 +949,18 @@ class Project:
             self.config_kept = folder
         self._write_results(folder)
         return folder
+
+    def _save_shadow_prices(self, folder: Path) -> None:
+        """What each model's prices ended on: in the run this project was read from, then in the steps run since."""
+        before = self._saved_from
+        if before is None or before.resolve() != folder.resolve():
+            shutil.rmtree(folder, ignore_errors=True)  # an earlier save's
+            if before is not None and before.exists():
+                shutil.copytree(before, folder)
+        for model, result in self.results.items():
+            if result.shadow is not None:
+                folder.mkdir(parents=True, exist_ok=True)
+                result.shadow.write_parquet(folder / f"{model}.parquet")
 
     def _write_results(self, folder: Path, merged: dict[str, dict[str, pl.DataFrame]] | None = None) -> None:
         """The summaries (in outputs/<package>/summaries/) and graph.html (the run's step graph, at the top, to open beside what

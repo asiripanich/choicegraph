@@ -6,7 +6,9 @@ import json
 
 import numpy as np
 import polars as pl
+from polars.testing import assert_frame_equal
 
+import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.choices.shadow_targets import ShadowTargets
 from choicegraph.shadow import same_targets
@@ -83,6 +85,13 @@ def test_a_scenario_starts_from_the_base_runs_prices(tmp_path, capsys, monkeypat
     assert "shadow prices: start afresh (--cold)" in capsys.readouterr().out
     assert json.loads((proj / "runs" / "c" / "run.json").read_text())["warm_prices"] is None
     assert base.height == 10
+
+
+def test_a_run_read_back_and_saved_elsewhere_takes_its_prices_along(tmp_path):
+    proj = core(tmp_path / "p")
+    assert main(["run", str(proj), *QUIET]) == 0
+    choicegraph.load(proj / "runs" / "base").save(proj / "runs" / "copy")
+    assert_frame_equal(saved(proj, "copy"), saved(proj, "base"))
 
 
 def test_a_scenario_that_moves_jobs_starts_those_zones_afresh(tmp_path, monkeypatch):
