@@ -302,8 +302,9 @@ def test_a_revert_the_project_does_not_load_with_is_refused_and_changes_nothing(
     package = root / "packages" / "travel" / "package.yaml"
     ws = Workspace(root)
     ws.edit("travel.accessibility", None, "take_out_step", {})
-    by_hand = "steps:\n  - python: steps.accessibility\n    reads: [zones]\n    writes: [travel.logsum]\n"
-    package.write_text(package.read_text().replace("steps:\n", by_hand))
+    said = {"python": "steps.accessibility", "after": "make_tours", "reads": ["zones"], "writes": ["travel.logsum"]}
+    project = root / "project.yaml"  # where a person puts the step in again
+    project.write_text(project.read_text() + f"steps:\n  travel.accessibility: {said}\n")
     held = package.read_text()
     (item,) = ws.changes()["groups"][0]["items"]
     with pytest.raises(EditError, match="would not load, so nothing was taken back: .*accessibility"):

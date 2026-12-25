@@ -36,7 +36,7 @@ from .changes import (
 )
 from .edits import Change, EditError
 from .files import as_was, plain, read
-from .step_edits import TAKE_OUT, _steps_as_block, flow, label_of, set_step_change
+from .step_edits import TAKE_OUT, _steps_as_block, flow, set_step_change
 
 if TYPE_CHECKING:
     from .workspace import Workspace, _Loaded
@@ -192,11 +192,12 @@ def changes(ws: "Workspace") -> list[Item]:
         for c in found:
             part, older, held = when[c.id]
             here = bool(part) and c.id in made
-            name, was, is_ = _said(c, shares, steps[0] == ORDER)
+            name = _name(c, shares)
+            of = [_step_of(loaded, path.parent.name, name)] if c.kind == "setting" else steps
             out.append(
                 Item(
-                    id=_id(shown, c.id), steps=steps, kind=c.kind, name=name, at=_place(loaded, c.kind, c.at, path.stem),
-                    was=was, now=is_, file=shown, here=here, older=older or not here, path=path, of=c.id,
+                    id=_id(shown, c.id), steps=of, kind=c.kind, name=name, at=_place(loaded, c.kind, c.at, path.stem),
+                    was=c.was, now=c.now, file=shown, here=here, older=older or not here, path=path, of=c.id,
                     held=held if here and older else None, since=[p.id for p in part] if here else [],
                     cell=(c.name, *c.at) if c.kind in ("number", "row") else (),
                 )
@@ -210,23 +211,6 @@ def _plain(text: str | None) -> str | None:
     return None if text is None else plain(text)
 
 
-def _said(c: Difference, shares: bool, order: bool) -> tuple[str, str | None, str | None]:
-    """(name, was, now) of a change as the page says it. order: it is of a package's list of steps."""
-    lists = [load_yaml(v or "[]") for v in (c.was, c.now)] if order and c.at[:1] == ("steps",) else []
-    if not lists or not all(isinstance(v, list) for v in lists):
-        return _name(c, shares), c.was, c.now
-    stage = " ".join(c.at[1:])
-    was, now = ([label_of(step) for step in v] for v in lists)
-    if was == now:  # what a step written out there says
-        other = [(a, b) for a, b in zip(*lists) if a != b]
-        names = ", ".join(label_of(a) for a, _ in other)
-        return names, ", ".join(flow(a) for a, _ in other), ", ".join(flow(b) for _, b in other)
-    gone, new = [s for s in was if s not in now], [s for s in now if s not in was]
-    if gone and not new and [s for s in was if s in now] == now:
-        return ", ".join(gone), f"runs in {stage}" if stage else "runs", "taken out"
-    return f"order of {stage}" if stage else "order of the steps", ", ".join(was), ", ".join(now)
-
-
 def _name(c: Difference, shares: bool) -> str:
     """An entry of a spec, named as the page names it."""
     if c.kind != "entry":
@@ -237,6 +221,12 @@ def _name(c: Difference, shares: bool) -> str:
     if top in ("attributes", "availability") and rest:
         return f"{'attribute' if top == 'attributes' else 'availability of'} {'.'.join(rest)}"
     return c.name
+
+
+def _step_of(loaded: "_Loaded", package: str, name: str) -> str:
+    """The step that a package.yaml lists by this name (label_of)."""
+    its = (sid for sid in loaded.ids if sid.partition(".")[0] == package)
+    return next((sid for sid in its if sid.rpartition(".")[2] == name), f"{package}.{name}")
 
 
 def _id(*words: str) -> str:

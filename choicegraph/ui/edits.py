@@ -163,7 +163,7 @@ class Session:
 
     def _put(self, changes: list[Change], back: bool) -> None:
         """back: the changes are a revert."""
-        from .changes import sent_back, sent_last
+        from .changes import in_their_places, sent_back, sent_last
 
         changes = [c for c in changes if c.after != c.before]
         with self.all_or_nothing(changes):
@@ -175,6 +175,7 @@ class Session:
                 _store(c.path, c.after)
                 if c.after is not None and c.before is not None:
                     moves = partial(sent_back, held.original) if back else sent_last
+                    moves = in_their_places if c.path.name == "package.yaml" else moves
                     mine = _carried(c.path, held.mine, c.before, c.after, moves)[0]
                     held.mine = mine if _reads(c.path, mine) else held.mine
                 if c.after is not None and (c.before is None or c.after == held.original):
@@ -187,7 +188,7 @@ def _carried(path: Path, other: str, after: str, now: str, moves: Callable | Non
     they differ in (`files.carried`, and `steps_carried` for the entries of steps:)."""
     from .changes import steps_carried
 
-    if path.name == "project.yaml":
+    if path.name in ("project.yaml", "package.yaml"):
         return steps_carried(other, after, now, moves)
     return files.carried(other, after, now, path.suffix != ".csv")
 

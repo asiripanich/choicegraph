@@ -3,14 +3,24 @@
 import csv
 import random
 from collections import Counter
+import re
 from pathlib import Path
 
 import pytest
 
 from choicegraph._yaml import load_yaml
-from choicegraph.ui.changes import changes_between, moved, moved_since, same, steps_carried, where_it_stood, without
+from choicegraph.ui.changes import (
+    changes_between,
+    in_their_places,
+    moved,
+    moved_since,
+    same,
+    steps_carried,
+    where_it_stood,
+    without,
+)
 from choicegraph.ui.edits import EditError, edit_terms
-from choicegraph.ui.step_edits import reorder, reorder_stage
+from choicegraph.ui.step_edits import add_to_stage, apart, reorder, reorder_stage, set_step_with, together
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
@@ -952,6 +962,299 @@ def test_a_step_moved_by_hand_in_an_owned_package_after_the_app_moved_one_is_the
     assert item["was"].endswith("a, b, c, d") and item["now"].endswith("c, a, d, b")
     ws.undo({"all": True})
     assert listed.read_text() == was and items_of(ws) == []
+
+
+WRITTEN = {c: f"  - python: steps.{c}\n    reads: [tours]\n    writes: [tours.n_{c}]\n" for c in "abcx"}
+
+
+def with_written_steps(root: Path, end: str = "\n") -> tuple[Workspace, Path]:
+    """The city with steps a, b and c written out at the end of its package.yaml."""
+    listed = copy_city(root) / "packages/travel/package.yaml"
+    code = listed.parent / "steps.py"
+    code.write_text(code.read_text() + "".join(f"\n\ndef {c}(step):\n    pass\n" for c in WRITTEN))
+    listed.write_text(listed.read_text() + "".join(WRITTEN[c] for c in "abc").rstrip("\n") + end)
+    return Workspace(root), listed
+
+
+@pytest.mark.parametrize("first", ["set", "move"])
+@pytest.mark.parametrize("name", ["b", "c"])  # one that stays, and the one that moves
+def test_a_setting_of_a_step_is_a_change_beside_the_order_of_the_steps(tmp_path, first, name):
+    ws, listed = with_written_steps(tmp_path / "city")
+    was = listed.read_text()
+    edits = [("move_step", "c", {"to": 4}), ("set_setting", name, {"key": "q", "value": "4"})]
+    for op, step, args in edits if first == "move" else reversed(edits):
+        ws.edit(f"travel.{step}", None, op, args)
+    comment = "  # checked with Ana\n"
+    listed.write_text(both := listed.read_text().replace(WRITTEN["b"], comment + WRITTEN["b"]))
+    setting, order = (next(c for c in items_of(ws) if c["kind"] == kind) for kind in ("setting", "place"))
+    assert len(items_of(ws)) == 2 and setting["here"] and order["here"]
+    assert (setting["steps"], setting["name"]) == ([f"travel.{name}"], name) and "with: {q: 4}" in setting["now"]
+    assert order["name"] == "order of the steps" and order["now"].endswith("a, c, b")
+
+    ws.undo({"items": [order["id"]]})  # places alone: the setting stays, and so does what a person wrote
+    with_q = {c: WRITTEN[c] + ("    with: {q: 4}\n" if c == name else "") for c in "abc"}
+    top = was[: was.index(WRITTEN["a"])]
+    assert listed.read_text() == top + with_q["a"] + comment + with_q["b"] + with_q["c"]
+    assert [c["id"] for c in items_of(ws)] == [setting["id"]]
+    ws.undo({"bring_back": True})
+    assert listed.read_text() == both
+    ws.undo({"step": ""})  # Revert the order
+    assert [c["id"] for c in items_of(ws)] == [setting["id"]]
+    ws.undo({"bring_back": True})
+    ws.undo({"step": f"travel.{name}"})
+    assert listed.read_text() == both.replace("    with: {q: 4}\n", "") and [c["id"] for c in items_of(ws)] == [
+        order["id"]
+    ]
+
+
+def test_each_change_of_a_list_of_steps_is_taken_back_alone():
+    base = "steps:\n  - stage: s\n    # a: Bo\n    use: x.a\n  - use: x.b\n\n  # c: Ana\n  - use: x.c\n  - x.d\n"
+    now = reorder(reorder(set_step_with(base, 1, {"q": 4}), 0, 2), 3, None)  # b, c, a: d is out
+    found = {c.name: c for c in changes_between(base, now, ".yaml")}
+    assert [(c.kind, c.was, c.now) for n, c in found.items() if n != "b"] == [
+        ("place", "runs", "taken out"),
+        ("place", "a, b, c", "b, c, a"),
+    ]
+    for name in found:
+        left = without(base, now, ".yaml", [found[name].id])
+        assert {c.name for c in changes_between(base, left, ".yaml")} == found.keys() - {name}
+        assert left.count("#") == 2 and ("q: 4" in left) == (name != "b")
+    assert without(base, now, ".yaml", [c.id for c in found.values()]) == base
+
+
+def test_the_last_step_of_a_package_yaml_that_ends_without_a_line_break_takes_a_setting(tmp_path):
+    ws, listed = with_written_steps(tmp_path / "city", end="")
+    was = listed.read_text()
+    ws.edit("travel.c", None, "set_setting", {"key": "q", "value": "4"})
+    assert listed.read_text() == was + "\n    with: {q: 4}\n"
+    ws.undo({"all": True})
+    assert listed.read_text() == was
+
+
+@pytest.mark.parametrize("op", ["move_step", "take_out_step"])
+@pytest.mark.parametrize("comment", ["", "    # c: agreed with Ana\n"])
+def test_a_step_added_by_hand_after_the_app_moved_the_last_one_stays_when_that_is_undone(tmp_path, op, comment):
+    ws, listed = with_written_steps(tmp_path / "city", end="\n" + comment)
+    was, added = listed.read_text(), "  # x: mine\n" + WRITTEN["x"]
+    ws.edit("travel.c", None, op, {"to": 4})
+    listed.write_text(listed.read_text() + added)
+    (item,) = items_of(ws)
+    assert item["here"] and not item["older"]
+    ws.undo({"all": True, "made_here": True})
+    assert listed.read_text() == was + added and items_of(ws) == []
+
+
+def on_stage(text: str, step: str) -> str:
+    """The text with `- stage: late` typed on a step."""
+    return text.replace(f"  - python: steps.{step}\n", f"  - stage: late\n    python: steps.{step}\n")
+
+
+@pytest.mark.parametrize("step, to, now", [("c", 4, "acb"), ("c", 3, "cab"), ("b", 5, "acb")])
+@pytest.mark.parametrize("staged", [False, True])
+def test_a_step_moved_in_the_app_goes_back_above_one_added_by_hand_at_the_end(tmp_path, step, to, now, staged):
+    ws, listed = with_written_steps(tmp_path / "city")
+    was, added = listed.read_text(), on_stage(WRITTEN["x"], "x") if staged else WRITTEN["x"]
+    ws.edit(f"travel.{step}", None, "move_step", {"to": to})
+    listed.write_text(listed.read_text() + added)
+    assert labels_of(ws)[3:] == [*now, "x"] and [c["here"] for c in items_of(ws)] == [True]
+    ws.undo({"all": True, "made_here": True})
+    assert listed.read_text() == was + added
+
+
+LATE = ("  - stage: late\n    python: steps.c", "  - python: steps.c")
+
+
+@pytest.mark.parametrize(
+    "staged, step, to, by_hand",
+    [
+        (False, "c", 4, lambda t: on_stage(t, "b")),  # typed on the step that the app's passed
+        (False, "c", 4, lambda t: on_stage(t, "c")),  # on the one that it moved
+        (False, "a", 5, lambda t: on_stage(t, "b")),  # on what stood below the one that it moved
+        (True, "a", 4, lambda t: on_stage(t.replace(*LATE), "a")),  # the line put on another step
+        (True, "a", 4, lambda t: t.replace(*LATE)),
+        (True, "a", 4, lambda t: t.replace("stage: late", "stage: night")),
+    ],
+)
+def test_stages_that_a_person_changed_beside_the_apps_move_are_one_change_with_the_order(
+    tmp_path, staged, step, to, by_hand
+):
+    ws, listed = with_written_steps(tmp_path / "city")
+    was = on_stage(listed.read_text(), "c") if staged else listed.read_text()
+    listed.write_text(was)
+    ws = Workspace(ws.root)
+    ws.edit(f"travel.{step}", None, "move_step", {"to": to})
+    listed.write_text(now := by_hand(listed.read_text()))
+    [row] = items_of(ws)
+    assert (row["name"], row["here"], row["older"]) == ("order of the steps", False, True)  # a revert asks first
+    assert row["was"] != row["now"] and "late:" in row["was"] + row["now"]
+    with pytest.raises(EditError, match="not there any more"):
+        ws.undo({"all": True, "made_here": True})
+    assert listed.read_text() == now
+    ws.undo({"step": ""})
+    assert listed.read_text() == was and items_of(ws) == []
+
+
+@pytest.mark.parametrize("out", ["c", "d"])
+def test_a_step_goes_back_to_its_stage_by_the_name_that_a_person_gave_it_since(tmp_path, out):
+    ws, listed = with_written_steps(tmp_path / "city")
+    listed.write_text(was := on_stage(listed.read_text(), "c") + WRITTEN["x"].replace("x", "d"))
+    code = ws.root / "packages/travel/steps.py"
+    code.write_text(code.read_text() + "\n\ndef d(step):\n    pass\n")
+    for back in ("put back", "undo"):
+        listed.write_text(was)
+        ws = Workspace(ws.root)
+        ws.edit(f"travel.{out}", None, "take_out_step", {})
+        listed.write_text(listed.read_text().replace("late", "night"))
+        ws.edit(f"travel.{out}", None, "put_back_step", {}) if back == "put back" else ws.undo(
+            {"all": True, "made_here": True}
+        )
+        assert listed.read_text() == was.replace("late", "night")
+
+
+@pytest.mark.parametrize(
+    "stage, step, to, late", [(None, "c", 4, "b"), ("c", "b", 3, "b"), ("b", "c", 4, "c"), ("c", "a", 4, "a")]
+)
+def test_comments_stay_on_their_steps_when_a_stage_typed_beside_the_apps_move_goes_back(
+    tmp_path, stage, step, to, late
+):
+    ws, listed = with_written_steps(tmp_path / "city")
+    was = listed.read_text()
+    for x in "abc":
+        was = was.replace(WRITTEN[x], f"  # {x}: agreed with Ana\n{WRITTEN[x]}")
+    listed.write_text(was := on_stage(was, stage) if stage else was)
+    ws = Workspace(ws.root)
+    ws.edit(f"travel.{step}", None, "move_step", {"to": to})
+    now = listed.read_text().replace(f"  - stage: late\n    python: steps.{stage}\n", f"  - python: steps.{stage}\n")
+    listed.write_text(on_stage(now, late))
+    ws.undo({"items": [c["id"] for c in items_of(ws)]})
+    out = listed.read_text()
+    for x in "abc":
+        assert re.findall(rf"  # {x}: agreed with Ana\n(?:  - stage: late\n  )?.*steps\.{x}\n", out), out
+    assert out.count("agreed with Ana") == 3
+
+
+def test_what_a_person_took_out_stays_theirs_after_the_next_edit_in_the_app(tmp_path):
+    ws, listed = with_written_steps(tmp_path / "city")
+    ws.edit("travel.b", None, "set_setting", {"key": "q", "value": "4"})
+    text = listed.read_text()
+    listed.write_text(text[: text.index(WRITTEN["b"])] + text[text.index(WRITTEN["c"]) :])
+    for _ in range(2):
+        [gone] = [c for c in items_of(ws) if c["name"] == "b"]
+        assert (gone["now"], gone["here"], gone["older"]) == ("taken out", False, True)
+        ws.edit("travel.c", None, "set_setting", {"key": "q", "value": "5"})
+    ws.undo({"all": True, "made_here": True})
+    assert labels_of(ws)[3:] == ["a", "c"]
+
+
+def test_a_step_goes_back_beside_its_neighbours_when_a_person_took_its_stage_line_out(tmp_path):
+    ws, listed = with_written_steps(tmp_path / "city")
+    was = listed.read_text()
+    for way in ("put back", "undo"):
+        listed.write_text(on_stage(was, "b"))
+        ws = Workspace(ws.root)
+        ws.edit("travel.b", None, "take_out_step", {})
+        listed.write_text(listed.read_text().replace(*LATE))
+        [out] = [c["id"] for c in items_of(ws) if c["name"] == "b"]
+        ws.edit("travel.b", None, "put_back_step", {}) if way == "put back" else ws.undo({"items": [out]})
+        assert listed.read_text() == was
+
+
+BY_STAGE = {
+    "one line": "steps:\n  day: [m, n]\n  eve: [a, b, c, d]\n",
+    "block": "steps:\n  day: [m, n]\n  eve:\n    - a  # a: Ana\n    - b\n    - c\n    - d\n",
+}
+
+
+@pytest.mark.parametrize("form", BY_STAGE)
+@pytest.mark.parametrize(
+    "by_hand",
+    [
+        {"day": ["m", "n"], "eve": ["b", "a"], "night": ["c", "d"]},
+        {"day": ["m", "n"], "late": ["b", "a", "c", "d"]},
+        {"day": ["m", "n", "b", "a", "c", "d"]},
+        {"day": ["m", "c", "n"], "eve": ["b", "a", "d"]},
+    ],
+)
+def test_stages_of_a_list_by_stage_that_a_person_changed_are_one_change_and_go_back(form, by_hand):
+    was = BY_STAGE[form]
+    app = reorder_stage(was, "eve", 1, 0)
+    rows = [f"  {stage}: [{', '.join(steps)}]\n" for stage, steps in by_hand.items()]
+    now = "steps:\n" + "".join(rows)
+    [c] = changes_between(was, now, ".yaml")
+    assert (c.kind, c.name) == ("place", "order of the steps") and c.now == "; ".join(
+        f"{stage}: {', '.join(steps)}" for stage, steps in by_hand.items()
+    )
+    assert without(was, now, ".yaml", [c.id]) == was
+    for text in steps_carried(was, app, now):  # each step once, whatever was carried
+        assert sorted(x for steps in load_yaml(text)["steps"].values() for x in steps) == list("abcdmn")
+    out, _ = steps_carried(was, app, now, in_their_places)  # and the app's own edits go on
+    assert load_yaml(out)["steps"]
+
+
+def test_the_only_step_of_a_stage_goes_back_in_the_place_of_another():
+    was = "steps:\n  day: [m, n]\n  eve: [a]\n"
+    now = was.replace("[a]", "[c]")
+    assert without(was, now, ".yaml", [c.id for c in changes_between(was, now, ".yaml")]) == was
+
+
+def test_a_stage_that_a_person_added_or_took_out_is_said_in_words():
+    was = BY_STAGE["one line"]
+    new, gone = was + "  late: [x]\n", was.replace("  day: [m, n]\n", "")
+    [came], [went] = changes_between(was, new, ".yaml"), changes_between(was, gone, ".yaml")
+    assert (came.name, came.was, came.now) == ("stage late", "not there", "runs x")
+    assert (went.name, went.was, went.now) == ("stage day", "runs m, n", "taken out")
+    assert without(was, new, ".yaml", [came.id]) == without(was, gone, ".yaml", [went.id]) == was
+
+
+@pytest.mark.parametrize(
+    "end", ["    - python: steps.d\n      writes: [tours.nd]\n", "    - d\npublishes:\n  logsum: {key: zones}\n"]
+)
+def test_a_step_is_added_as_the_others_are_indented_whatever_the_file_ends_with(end):
+    text = "steps:\n  eve:\n    - a\n" + end
+    assert load_yaml(add_to_stage(text, "eve", "c", ["a", "d"]))["steps"]["eve"][-1] == "c"
+
+
+def test_a_stage_that_would_be_left_without_a_step_is_not_carried_so_a_revert_loads(tmp_path):
+    ws, listed = with_written_steps(tmp_path / "city")
+    was = listed.read_text()
+    # a step moved by hand under a new stage: that stage is the person's alone
+    ws.edit("travel.b", None, "move_step", {"to": 3})
+    listed.write_text(listed.read_text().replace(WRITTEN["a"], "") + on_stage(WRITTEN["a"], "a"))
+    assert labels_of(ws)[3:] == list("bca")
+    ws.undo({"all": True})
+    assert listed.read_text() == was
+    # the only step of a stage deleted by hand, and the stage's line typed on the one above
+    listed.write_text(was := on_stage(was, "c"))
+    ws = Workspace(ws.root)
+    ws.edit("travel.b", None, "move_step", {"to": 3})
+    listed.write_text(on_stage(listed.read_text()[: listed.read_text().index("  - stage: late")], "a"))
+    assert labels_of(ws)[3:] == list("ba") and not any(c["here"] for c in items_of(ws))
+    ws.undo({"all": True})
+    assert listed.read_text() == was
+    with pytest.raises(EditError, match="stage late would have no step left"):
+        together(apart(was).replace(WRITTEN["c"], ""))
+
+
+def test_a_step_that_the_app_took_out_and_a_person_put_in_elsewhere_is_there_once_after_a_revert(tmp_path):
+    ws, listed = with_written_steps(tmp_path / "city")
+    ws.edit("travel.c", None, "take_out_step", {})
+    listed.write_text(
+        listed.read_text().replace("steps:\n", "steps:\n" + WRITTEN["c"].replace("tours]", "tours, zones]", 1))
+    )
+    (item,) = items_of(ws)
+    assert (item["kind"], item["name"], item["here"]) == ("setting", "c", False)
+    ws.undo({"items": [item["id"]]})
+    assert labels_of(ws).count("c") == 1 and WRITTEN["c"] in listed.read_text()
+
+
+def test_a_step_added_by_hand_to_a_stage_stays_when_the_apps_move_is_undone():
+    was = "steps:\n  day:\n    - a\n    - b\n    # c: Ana\n    - c\n  night: [d, e]\n"
+    app, added = reorder_stage(was, "day", 2, 1), "    - x\n  night: [d, e]\n"
+    out, clear = steps_carried(was, app, now := app.replace("  night: [d, e]\n", added))
+    assert (out, clear) == (was.replace("  night: [d, e]\n", added), now)
+    # a step that a person moves to another stage is there once
+    out, _ = steps_carried(was, app, app.replace("    - a\n", "").replace("[d, e]", "[a, d, e]"))
+    assert out == was
 
 
 def labels_of(ws: Workspace) -> list[str]:
