@@ -148,8 +148,17 @@ def gather_od(m: "np.ndarray | CodedMatrix", o: np.ndarray, d: np.ndarray, rows:
         gather(np.asarray(m), o, d, rows, out)
 
 
+def key_text(value: object) -> str:
+    """A value as the text that rows are looked up by. A whole number has no .0: NumPy reads a column of codes with an
+    empty cell as floats, and its 1.0 is still the code 1."""
+    text = str(value)
+    whole = text.removesuffix(".0")
+    return whole if whole.removeprefix("-").isdecimal() else text
+
+
 def factorise(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(the distinct values as text, in the order of the numbers or of the text; the position in them of each value)."""
+    """(the distinct values as text, floats as `key_text` writes them, in the order of the numbers or of the text; the
+    position in them of each value)."""
     if values.dtype.kind == "O":  # a text column: Polars finds the few distinct texts and sorts only those
         try:
             text = pl.Series(values)
@@ -159,9 +168,11 @@ def factorise(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
             distinct = text.unique().sort()
             coded = text.cast(pl.Enum(distinct)).to_physical().to_numpy()
             return distinct.to_numpy().astype(str), coded.astype(np.int64)
-    if values.dtype.kind not in "iub":
+    if values.dtype.kind not in "iubf":
         values = values.astype(str)
     labels, codes = np.unique(values, return_inverse=True)
+    if values.dtype.kind == "f":  # + 0.0 as -0.0 is the number 0 too
+        labels = np.array([key_text(v) for v in (labels + 0.0).astype(str).tolist()], dtype=str)
     return labels.astype(str), codes.ravel()
 
 

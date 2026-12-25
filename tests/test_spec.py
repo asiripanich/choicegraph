@@ -5,6 +5,7 @@ import polars as pl
 import pytest
 
 from choicegraph import SpecError
+from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.expressions import FUNCTIONS
 from choicegraph.spec import parse_spec
@@ -172,6 +173,41 @@ def test_most_specific_index_wins(ctx, mode7):
     group = ctx.related(b.choosers, "hh", "income_group")
     assert np.allclose(b.beta[group == "low", k], 0.1)  # asc,train|low
     assert np.allclose(b.beta[group != "low", k], -0.2)  # asc,train|*
+
+
+@pytest.mark.parametrize(("one", "two"), [("1", "2"), ("1.0", "2.0")])
+@pytest.mark.parametrize(
+    "codes",
+    [
+        pl.Series([1, 2, 1, 2]),
+        pl.Series([1, 2, 1, None]),  # NumPy reads the column as floats
+        pl.Series([1.0, 2.0, 1.0, 2.0]),
+        pl.Series(["1.0", "2.0", "1.0", None]),
+    ],
+    ids=["whole numbers", "an empty cell", "floats", "text"],
+)
+def test_a_code_finds_its_row_however_the_column_and_the_csv_hold_it(codes, one, two):
+    raw = {"model": "m", "unit": "persons", "alternatives": ["car", "bus"], "attributes": {"car": {"is_car": 1}}}
+    raw["utilities"] = ["p.t[chooser.k, alt]", "is_car * p.b[chooser.k]"]
+    table = pl.DataFrame(
+        [("t", one, 3.0, "car"), ("t", two, -3.0, "car"), ("t", "*", 0.0, "car"), ("t", "*", 0.0, "bus")]
+        + [("b", one, 0.1, ""), ("b", two, 0.2, ""), ("b", "*", 0.0, "")],
+        schema=["name", "index", "value", "alt"],
+        orient="row",
+    )
+    persons = pl.DataFrame({"person_id": [1, 2, 3, 4], "k": codes})
+    ctx = DataContext({"persons": persons}, {"persons": "person_id"})
+    last = 0.0 if codes[3] is None else -2.8  # a person with no code has the row with *
+    bound = compile_model(parse_spec(raw), table).bind(ctx)
+    assert bound.utilities()[:, 0].tolist() == pytest.approx([3.1, -2.8, 3.1, last])
+
+
+def test_two_rows_for_one_code_are_refused():
+    raw = {"model": "m", "unit": "persons", "alternatives": ["car", "bus"], "attributes": {"car": {"is_car": 1}}}
+    raw["utilities"] = ["is_car * p.b[chooser.k]"]
+    table = pl.DataFrame({"name": ["b", "b"], "index": ["1", "1.0"], "value": [0.1, 0.2]})
+    with pytest.raises(SpecError, match=r"rows b,1 and b,1\.0 both give b\[1\]"):
+        compile_model(parse_spec(raw), table)
 
 
 def test_missing_index_value_is_reported(ctx, mode7):

@@ -31,7 +31,7 @@ import numpy as np
 import polars as pl
 
 from . import no_alternative
-from .data import DataContext
+from .data import DataContext, key_text
 from .errors import DataError, SpecError
 from .evaluator import Evaluator
 from .kernels.plan import NotPlanned, TextValue
@@ -313,7 +313,7 @@ class CompiledModel:
         seen: dict[tuple, str] = {}
         for n, idx, v, column in itertools.chain(self.coefficients.iter_rows(), self.constants.iter_rows()):
             for keys in index_patterns(idx, f"{where}: {n}"):
-                pattern = (*keys, column) if column else keys  # the alternative is the last key
+                pattern = tuple(map(key_text, (*keys, column) if column else keys))  # the alternative is the last key
                 if (n, pattern) in seen:
                     raise SpecError(
                         f"{where}: rows {n},{seen[(n, pattern)]} and {n},{idx} both give {n}[{KEY_SEP.join(pattern)}]"
@@ -345,9 +345,10 @@ class CompiledModel:
         memo_key = (name, tuple(key))
         if memo_key in self._memo:
             return self._memo[memo_key]
-        if memo_key in self._exact:  # no wildcard: the most specific match
-            self._memo[memo_key] = self._exact[memo_key]
-            return self._exact[memo_key]
+        key = tuple(map(key_text, key))
+        if (name, key) in self._exact:  # no wildcard: the most specific match
+            self._memo[memo_key] = self._exact[name, key]
+            return self._exact[name, key]
         first = key[0] if key else None
         candidates = (
             self._by_first.get((name, first), [])
@@ -357,16 +358,16 @@ class CompiledModel:
         best, best_wild = None, None
         for pattern, value in candidates:
             wild = _wildness(pattern, len(key))
-            if wild is None or not _covers(pattern, tuple(map(str, key))):
+            if wild is None or not _covers(pattern, key):
                 continue
             if best_wild is None or wild < best_wild:
                 best, best_wild = value, wild
         if best is None:
-            shown = f"{name}[{', '.join(map(str, key))}]" if key else name
-            row = f"{name},{KEY_SEP.join(map(str, key))}" if key else name
+            shown = f"{name}[{', '.join(key)}]" if key else name
+            row = f"{name},{KEY_SEP.join(key)}" if key else name
             if is_constant_name(name):
                 raise SpecError(
-                    f"{self.spec.name}: constants.yaml has no value for {shown}; add {', '.join(map(str, key))}: "
+                    f"{self.spec.name}: constants.yaml has no value for {shown}; add {', '.join(key)}: "
                     f"<value> to {name[len(CONSTANT_PREFIX) :]}"
                 )
             raise SpecError(
@@ -380,8 +381,9 @@ class CompiledModel:
         """What one index of a parameter can be before data is read: the constant, the
         values its key declares, or (None,) for a value only the data knows."""
         if not isinstance(index, Ref):
-            return (str(index),)
-        return next((k.values for k in self.spec.keys.values() if k.ref == index and k.values), (None,))
+            return (key_text(index),)
+        declared = next((k.values for k in self.spec.keys.values() if k.ref == index and k.values), None)
+        return (None,) if declared is None else tuple(map(key_text, declared))
 
     def _check_resolves(self) -> None:
         """Every parameter the spec indexes by alternatives only has a row for each

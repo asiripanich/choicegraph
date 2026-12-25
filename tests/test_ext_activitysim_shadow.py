@@ -41,12 +41,16 @@ def test_simulation_moves_choosers_out_of_zones_over_their_share(tmp_path):
     assert got[:, 4].sum() < plain[:, 4].sum() / 2
 
 
-@pytest.mark.parametrize("method", ["ctramp", "daysim", "simulation"])
-def test_no_choosers_is_not_an_error(tmp_path, method):
+@pytest.mark.parametrize("segmented", [True, False])
+@pytest.mark.parametrize("method", ["ctramp", "daysim", "simulation", "expected"])
+def test_no_choosers_is_not_an_error(tmp_path, method, segmented):
     """A small sample can have no one to choose (no workers), so no segments either."""
     proj = make(tmp_path, f"method: {method}")
     spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
-    spec.write_text(spec.read_text().replace("unit: persons\n", "unit: persons\nfilter: chooser.seg > 2\n"))
+    text = spec.read_text().replace("unit: persons\n", "unit: persons\nfilter: chooser.seg > 2\n")
+    if not segmented:
+        text = text.replace("  segment: chooser.seg\n", "").replace(TARGET, "dest.jobs1")
+    spec.write_text(text)
     cg = choicegraph.open(proj)
     cg.simulate()
     assert cg.view("persons")["workplace_zone_id"].null_count() == 1000
