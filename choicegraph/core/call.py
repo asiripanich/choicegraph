@@ -284,7 +284,7 @@ class ModelCall:
     def design(self, rows: pl.DataFrame, observed: np.ndarray) -> Iterator[BoundModel]:
         """The model on these of its chooser rows, bound with every term, a chunk at a time, for core.estimation: a
         chunk fits the step's chunk_mb with its design array (`BoundModel.X`) and the table made of it. A chooser with
-        no available alternative or a blank utility does not stop it (`BoundModel.stranded_error` says why).
+        no available alternative or a blank utility does not stop it (`BoundModel.blank`, `stranded_error`).
 
         observed: the place in `alternatives` of what each of them chose. A call with a sample of zones has it in each
         chooser's sample (`BoundModel._with_observed`). The sample is not the one a run draws: choices made

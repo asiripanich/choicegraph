@@ -159,6 +159,25 @@ def test_a_blank_value_in_the_sample_model_stops_and_names_the_term(skims, colum
         assert f"reads tours.{column}, empty for" in str(e.value)
 
 
+@pytest.mark.parametrize("term", [*DIST[1:2], SIZE[0], "chooser.low > 0", "dest.jobs >= 0 and chooser.low > 0"])
+def test_a_sample_to_fit_to_leaves_out_who_has_a_blank_value(skims, term):
+    """In a term or in the availability, by large zone or by small zone: the others draw what they would have drawn."""
+    rule = {} if term in (*DIST, *SIZE) else {"availability": {"zone": term}}
+    model = place(sampler=spec("place_sample", [*SIZE, *DIST], **rule))
+    draws, observed = RandomStreams(4).step("place.sample"), np.full(80, 3)
+    column = "want_jobs" if term in SIZE else "low"
+    for level in skims:
+        whole = make(level)
+        blank = pl.col("tour_id").is_in([2, 5, 70])
+        tours = whole.table("tours").with_columns(pl.when(~blank).then(pl.col(column)).alias(column))
+        bind = {"draws": draws, "observed": observed}
+        full = model.bind(whole, **bind)
+        some = model.bind(whole.with_table("tours", tours), skip_stranded=True, **bind)
+        assert isinstance(some.stranded_error, BlankUtilities) and some.stranded_error.ids.tolist() == [2, 5, 70]
+        assert some.ids[some.blank].tolist() == [2, 5, 70] and not some.picks[some.blank].any()
+        assert np.array_equal(spread(some, some.picks)[~some.blank], spread(full, full.picks)[~some.blank])
+
+
 def test_a_sample_to_fit_coefficients_to(skims):
     """Draws with replacement whatever the spec says, and the zone each chooser chose once more."""
     chosen = np.random.default_rng(1).integers(0, 24, 80)

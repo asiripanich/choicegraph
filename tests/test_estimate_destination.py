@@ -549,6 +549,27 @@ def test_a_zone_the_sample_model_never_draws(city, capsys):
     assert not pl.concat(b.parts())["alternative"].is_in(out["observed"].cast(pl.Int64).unique().implode()).any()
 
 
+@pytest.mark.parametrize("why", ["blank", "closed"])
+def test_choosers_the_sample_model_cannot_serve_are_left_out(people, city, why, capsys):
+    """And the first two of the table, which measure a chunk, may be among them."""
+    sampled(city)
+    tours = people[1].with_columns(x=pl.when(pl.int_range(0, pl.len()) % 40 > 0).then(1.0))
+    tours.write_parquet(city.parent / "survey/inputs/tours.parquet")
+    declared = city.parent / "survey/packages/travel/entities.yaml"
+    declared.write_text(declared.read_text().replace(", said, went", ", said, went, x"))
+    sampler = city / "packages/travel/models/tour_destination_sample.yaml"
+    if why == "blank":
+        sampler.write_text(SAMPLER.replace("utilities:\n", "utilities:\n  - p.b_cbd * chooser.x * dest.is_cbd\n"))
+    else:
+        sampler.write_text(SAMPLER + "availability: {zone: isnull(chooser.x) == 0}\n")
+    alone = body("tour_destination").replace("  - {rows: {tour_mode: b_cost}}\n", "")
+    ask(city, alone.replace("tours.went}", "tours.went, sample: 6}"))
+    assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0, capsys.readouterr()
+    left = pl.read_parquet(city / "runs/modes/estimation/tour_destination/left_out.parquet")
+    assert left["tour_id"].to_list() == tours.filter(pl.col("x").is_null())["tour_id"].to_list()
+    assert left["reason"].unique().to_list() == [bundle.BLANK if why == "blank" else bundle.NONE_AVAILABLE]
+
+
 def test_a_size_whose_unit_is_not_held(city, capsys):
     sizes = "  - {rows: {tour_destination: size_jobs}, group: each}\n"
     alone = body("tour_destination").replace("  - {rows: {tour_mode: b_cost}}\n", "")

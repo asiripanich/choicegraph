@@ -211,6 +211,7 @@ def test_switched_off_and_blank(ran):
         n = 4
         drawn = None
         avail = np.ones((4, 3), bool)
+        blank = np.zeros(4, bool)
 
         @staticmethod
         def utilities():
@@ -222,6 +223,23 @@ def test_switched_off_and_blank(ran):
     assert found[bundle.BLANK].tolist() == [False, False, True, False]
     assert found[bundle.NONE_AVAILABLE].tolist() == [False, False, False, True]
     assert list(zip(r.tolist(), c.tolist())) == [(1, 0), (1, 1)]
+
+
+def test_a_blank_value_that_decides_an_availability_leaves_the_chooser_out(ran, tours, tmp_path, capsys):
+    """The other alternatives alone would be a choice set nobody had."""
+    city = make_city(tmp_path / "city")
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    assert "  walk: od.dist <= 3\n" in spec.read_text()
+    spec.write_text(spec.read_text().replace("walk: od.dist <= 3", "walk: chooser.x >= 0"))
+    x = [None if i % 50 == 0 else 1.0 for i in range(tours.height)]
+    make_survey(tmp_path / "survey", ran[1], tours.with_columns(said="tour_mode", x=pl.Series(x)), ", said, x")
+    ask(city, BODY + "  tour_mode: {observed: tours.said}\n")
+    assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0
+    b = Bundle(city / "runs/modes/estimation/tour_mode")
+    left = pl.read_parquet(b.folder / "left_out.parquet")
+    assert left["tour_id"].to_list() == tours["tour_id"].gather_every(50).to_list()
+    assert left["reason"].unique().to_list() == [bundle.BLANK]
+    assert "choosers have an availability that a blank value decides" in capsys.readouterr().out
 
 
 def test_observed_choices_are_matched_by_label_number_and_yes_or_no():

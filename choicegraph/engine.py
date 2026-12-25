@@ -1088,6 +1088,7 @@ class BoundModel:
         self._skip_stranded = skip_stranded
         self._observed = observed
         self.stranded_error: NoAlternative | None = None  # the stop a skip_stranded bind went on past
+        self.blank = np.zeros(self.n, bool)  # the choosers of it whom a missing value keeps from choosing
         self.kept: pl.DataFrame | None = None  # core.choice.model_chunks: columns of the chunk's rows before the filter
         self.variant = 0  # core.choice.model_chunks: which of the kind's variants of the chunk this is
         self.shadow: ShadowPrices | None = None
@@ -1149,6 +1150,8 @@ class BoundModel:
         if not self._skip_stranded:
             raise error
         self.stranded_error = self.stranded_error or error
+        if isinstance(error, BlankUtilities):
+            self.blank = self.blank | np.isin(self.ids, error.ids)
 
     def _stop_stranded(self, top: np.ndarray, why: Callable[[np.ndarray], NoAlternative]) -> None:
         """Stop when a chooser's largest utility is -inf; compiled.allow_stranded keeps such choosers
@@ -1292,14 +1295,15 @@ class BoundModel:
                     terms=False,
                     skip_stranded=self._skip_stranded,  # they get an empty sample, and this model's bind says so
                 )
-                if isinstance(sb.stranded_error, BlankUtilities):
-                    raise sb.stranded_error
+                if sb.blank.any():
+                    self._blank_in_sample(sampler, np.flatnonzero(np.isin(group, lo + new[sb.blank])))
                 if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
                     raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
                 if prices is not None and seg is not None:  # the model's prices, by its own segments
                     sb.utilities()
                     sb._sp_term = prices[seg[one[new]]]
                 Q[new] = sb.probabilities()
+                Q[new[sb.blank]] = 0.0
                 count = sb.avail.sum(axis=1) if cap else np.full(len(new), self.J)
                 k[new] = np.clip(count, 1, self.spec.sample.size)  # nothing available: one draw, of nothing
             if shared:
@@ -1334,14 +1338,24 @@ class BoundModel:
         self._hold_sample(sampler, at, picks, prob)
 
     def _blank_in_sample(self, sampler: CompiledModel, rows: np.ndarray) -> None:
-        """Stop: the sample model has a blank utility for the choosers at `rows`. NumPy computes it for the first of
+        """The sample model has a blank utility for the choosers at `rows`: stop, or go on past them when the sample is
+        to fit coefficients to, and the caller gives them an empty one. NumPy computes the utilities of the first of
         them, which names the term."""
         first = self.choosers[rows[:BLANK_PAIRS_SHOWN]]
         try:
             sampler.bind(self.ctx, first, apply_filter=False, unit=self.unit)
         except BlankUtilities as exc:
-            raise type(exc)(exc.model, exc.unit, self.ids[rows], exc.rows) from None
-        raise DataError(f"{sampler.spec.name}: {len(rows)} choosers have blank utilities (NaN)")
+            error = type(exc)(exc.model, exc.unit, self.ids[rows], exc.rows)
+        else:
+            raise DataError(f"{sampler.spec.name}: {len(rows)} choosers have blank utilities (NaN)")
+        if not self._past_blanks:
+            raise error
+        self._stop(error)
+
+    @property
+    def _past_blanks(self) -> bool:
+        """Whether a blank utility in the sample model does not stop this bind."""
+        return self._observed is not None and self._skip_stranded
 
     def _hold_sample(self, sampler: CompiledModel, at: np.ndarray, picks: np.ndarray, prob: np.ndarray) -> None:
         """Keep only the alternatives of the sample: rows `at` of the table, how many times each was drawn and its
@@ -1411,7 +1425,15 @@ class BoundModel:
         blocks: list[tuple[np.ndarray, ...]] = []
         for lo in range(0, len(first), SAMPLE_FUSED_ROWS):
             reps = first[lo : lo + SAMPLE_FUSED_ROWS]
-            sb = BoundModel(sampler, self.ctx, self.choosers[reps], unit=unit, terms=False, build=False)
+            sb = BoundModel(
+                sampler,
+                self.ctx,
+                self.choosers[reps],
+                unit=unit,
+                terms=False,
+                build=False,
+                skip_stranded=self._past_blanks,
+            )
             if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
                 raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
             sb._warm_skims()
@@ -1431,10 +1453,11 @@ class BoundModel:
                 self.spec.sample.size,
                 None if prices is None else (prices[0], prices[1][lo : lo + len(reps)]),
             )
-            blank = navail < 0  # the kernel counts -1 for a chooser with a blank or infinite utility
-            if BLANK_STOPS and blank.any():  # NumPy computes the first of them, and names the term
-                sampler.bind(self.ctx, self.choosers[reps[blank][:BLANK_PAIRS_SHOWN]], apply_filter=False, unit=unit)
-                raise DataError(f"{sampler.spec.name}: {int(blank.sum())} choosers have blank utilities (NaN)")
+            blank = (navail < 0) | sb.blank  # the kernel counts -1 for a chooser with a blank or infinite utility
+            if BLANK_STOPS and blank.any():
+                theirs = np.repeat(blank, np.diff(ends[lo : lo + len(reps) + 1]))
+                self._blank_in_sample(sampler, np.sort(rows[theirs]))
+                prob[theirs] = 0.0
             stranded = navail == 0  # nothing available, or nothing with a utility above -inf
             if stranded.any() and not (self._skip_stranded or getattr(sampler, "allow_stranded", False)):
                 why = self.choosers[reps[stranded]]

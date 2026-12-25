@@ -106,15 +106,16 @@ def draw(parts: Split, sampler: CompiledModel, main: BoundModel, uniform, cap: b
     out = [np.empty((main.n, size), t) for t in (np.int64, np.int64, np.float64)]
     for lo in range(0, main.n, step):
         rows = slice(lo, min(lo + step, main.n))
-        A, B, group, open_large, seats = _utilities(parts, sampler, main, rows, first, order, prices, segment)
+        A, B, group, open_large, seats, blank = _utilities(parts, sampler, main, rows, first, order, prices, segment)
         room = np.add.reduceat(seats, starts[:-1], axis=1)
         if not (A.max() < np.inf and B.max() < np.inf):  # NaN or +inf: blank for those who can go there
             blank_large, blank_small = ~(A < np.inf), ~(B < np.inf)
-            blank = (blank_large & (room > 0)[group]).any(axis=1)
+            blank |= (blank_large & (room > 0)[group]).any(axis=1)
             blank |= (np.logical_or.reduceat(blank_small, starts[:-1], axis=1)[group] & open_large).any(axis=1)
-            if blank.any():
-                main._blank_in_sample(sampler, lo + np.flatnonzero(blank))
             A[blank_large], B[blank_small] = -np.inf, -np.inf
+        if blank.any():
+            main._blank_in_sample(sampler, lo + np.flatnonzero(blank))
+            A[blank], open_large[blank] = -np.inf, False
         count = np.einsum("nt,nt->n", open_large, room[group], dtype=np.int64)
         # a bind that goes on past them (skip_stranded) gives them no zone, and says so itself
         if not count.all() and not (sampler.allow_stranded or main._skip_stranded):
@@ -131,7 +132,8 @@ def draw(parts: Split, sampler: CompiledModel, main: BoundModel, uniform, cap: b
 
 def _utilities(parts: Split, sampler, main, rows, first, order, prices, segment):
     """(A by chooser and large zone, B by group and small zone in `order`, each chooser's
-    group, the large zones available to each chooser, the small ones to each group); -inf
+    group, the large zones available to each chooser, the small ones to each group, the choosers
+    for whom a missing value decides availability:, when that does not stop the bind); -inf
     where unavailable."""
     from .engine import BoundModel
 
@@ -150,7 +152,8 @@ def _utilities(parts: Split, sampler, main, rows, first, order, prices, segment)
         return np.where(ok, U, -np.inf), ok
 
     choosers = main.choosers[rows]
-    by_large = BoundModel(sampler, main.ctx, choosers, build=False, unit=main.unit)
+    going_on = {"build": False, "unit": main.unit, "skip_stranded": main._past_blanks}
+    by_large = BoundModel(sampler, main.ctx, choosers, **going_on)
     by_large.alt_ids, by_large.J = main.alt_ids[first], len(first)
     with np.errstate(invalid="ignore", divide="ignore"):
         A, open_large = total(by_large, parts.large, parts.large_available, len(first))
@@ -164,12 +167,13 @@ def _utilities(parts: Split, sampler, main, rows, first, order, prices, segment)
         codes.append(segment[rows])
     codes.append(np.zeros(choosers.height, np.int64))
     _, one, group = np.unique(np.stack(codes, axis=1), axis=0, return_index=True, return_inverse=True)
-    by_small = BoundModel(sampler, main.ctx, choosers[one], build=False, unit=main.unit)
+    by_small = BoundModel(sampler, main.ctx, choosers[one], **going_on)
     with np.errstate(invalid="ignore", divide="ignore"):
         B, seats = (a[:, order] for a in total(by_small, parts.small, parts.small_available, main.J))
     if prices is not None:
         B = B + prices[segment[rows][one]]
-    return A, B, group.ravel(), open_large, seats
+    group = group.ravel()
+    return A, B, group, open_large, seats, by_large.blank | by_small.blank[group]
 
 
 def _first_above(c: np.ndarray, row: np.ndarray, lo: np.ndarray, hi: np.ndarray, x: np.ndarray) -> np.ndarray:

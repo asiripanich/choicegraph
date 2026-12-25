@@ -333,7 +333,7 @@ def _alternatives(bound: BoundModel, at: np.ndarray) -> tuple[np.ndarray, np.nda
     can = finite & (U > best[:, None] - OFF)
     me = np.arange(bound.n)
     found = {
-        BLANK: (np.isnan(U) | (U == np.inf)).any(axis=1),
+        BLANK: (np.isnan(U) | (U == np.inf)).any(axis=1) | bound.blank,
         NONE_AVAILABLE: ~finite.any(axis=1),
         NEVER_DRAWN: never,
         NOT_AVAILABLE: ~bound.avail[me, at],
