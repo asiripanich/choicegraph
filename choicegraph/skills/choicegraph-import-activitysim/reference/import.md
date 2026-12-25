@@ -186,6 +186,7 @@ the columns that the step changed. So no difference is chance, and one in an ear
 after it. It needs neither ActivitySim nor pandas.
 
 
+
 Run ActivitySim 1.6 once with these lines in the `settings.yaml` of its first configs folder. A few thousand households
 are enough for most models:
 

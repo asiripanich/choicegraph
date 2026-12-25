@@ -10,6 +10,8 @@ under a second. Two markers hold the rest back:
   the same numbers (tests/test_logsum_kernel.py).
 - ``benchmark``: needs data from outside the repository, such as the ActivitySim
   parity check. Run with ``--runbenchmark``.
+- ``browser``: opens `choicegraph ui` in a real browser and clicks. Run with ``--browser chromium`` (or firefox, webkit,
+  chrome, msedge), after ``uv sync --group browser``; CI does in a workflow of its own, browser.yml.
 
 An unmarked test whose setup and call together use more than ``QUICK_LIMIT`` seconds of
 CPU time (this process and the child processes it waited for, not wall-clock time, so a
@@ -69,6 +71,12 @@ def pytest_addoption(parser):
         default=False,
         help="also run tests marked benchmark (need external data)",
     )
+    parser.addoption(
+        "--browser",
+        metavar="NAME",
+        choices=["chromium", "firefox", "webkit", "chrome", "msedge"],
+        help="also run tests marked browser, in chromium, firefox, webkit, chrome or msedge (needs uv sync --group browser)",
+    )
 
 
 def pytest_configure(config):
@@ -76,6 +84,7 @@ def pytest_configure(config):
         "markers", "slow: takes seconds (Numba compilation, large examples); skipped unless --runslow"
     )
     config.addinivalue_line("markers", "benchmark: needs external data; skipped unless --runbenchmark")
+    config.addinivalue_line("markers", "browser: opens the app in a real browser; skipped unless --browser NAME")
 
 
 def pytest_collection_modifyitems(config, items):
@@ -84,6 +93,7 @@ def pytest_collection_modifyitems(config, items):
         "benchmark": None
         if config.getoption("--runbenchmark")
         else pytest.mark.skip(reason="benchmark: use --runbenchmark"),
+        "browser": None if config.getoption("--browser") else pytest.mark.skip(reason="browser: use --browser NAME"),
     }
     for item in items:
         for name, skip in skips.items():
@@ -188,7 +198,7 @@ def pytest_runtest_teardown(item, nextitem):
 def pytest_runtest_makereport(item, call):
     outcome = yield
     report = outcome.get_result()
-    if call.when == "call" and report.passed and "slow" not in item.keywords and "benchmark" not in item.keywords:
+    if call.when == "call" and report.passed and not {"slow", "benchmark", "browser"} & set(item.keywords):
         took = getattr(item, "stash_cpu_setup", 0.0) + getattr(item, "stash_cpu_call", 0.0)
         if took > _quick_limit(item.config):
             report.outcome = "failed"
