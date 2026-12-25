@@ -25,9 +25,8 @@ can change between releases, and no compatibility shims are kept.
   ([how](docs/import-activitysim.md#6-check-that-it-chooses-the-same)).
 - The children that one car picks up at school are ordered by the evening's car times, as in ActivitySim, not by the morning's.
   `activitysim.school_escort_tours` takes `with: {drop_off_order: ..., pick_up_order: ...}` instead of `with: {order: ...}`.
-
-- It ends with 0 when nothing differs but by rounding or by a fault of ActivitySim's own that it recognises, so a script can check an
-  import after each change.
+- `choicegraph compare activitysim` ends with 0 when nothing differs but by rounding or by a fault of ActivitySim's own that it
+  recognises, so a script can check an import after each change.
 
 ### Shadow prices
 
@@ -65,15 +64,17 @@ Import a folder again to get the changes below: a project that an earlier versio
 
 ### Windows
 
-- choicegraph runs on Windows, and every test runs there for each change. With the same seed a run chooses the same as on Linux: compared
-  on the MTC starter and ActivitySim's 5,000 households, in one process and in four blocks. The install page says
-  [what differs](docs/install.md#on-windows): a run cannot replace one that another program has open, paths of over about 250 characters
-  need long paths turned on, a run holds more memory, and Python 3.11 and 3.12 take at most 60 blocks at once.
+- choicegraph runs on Windows, and the tests run there for each change, but for about 20 of some 3,000: they test what only Unix has, such as
+  the owner of a file or a bash script. With the same seed a run chooses the same as on Linux: compared on the MTC starter and
+  ActivitySim's 5,000 households, in one process and in four blocks. The install page says [what differs](docs/install.md#on-windows): a run
+  cannot replace one that another program has open, paths of over about 250 characters need long paths turned on, a run holds more memory,
+  and with Python 3.11 and 3.12 a larger `--workers` is cut to 60 blocks at once.
 - `list`, `status` and a new run no longer stop their own process, which was how Python on Windows answered whether an earlier run is alive.
 - The memory columns, the `memory:` line, `--memory` and `--workers auto` work on Windows.
 - Ctrl-C stops a run in blocks, several scenarios at once and a run with `--cores` on Windows, with every process they started.
 - Every text file is read and written as UTF-8, whatever the machine's own encoding, and what a run prints is UTF-8 in each of its processes.
-- A project on another drive than its parent, or than the current folder, works. Messages and run.json write a path within a project with `/`.
+- A project on another drive than its parent, or than the current folder, works. run.json and the messages about a file of a project (a spec,
+  a coefficients file) write its path with `/`; the folder of a run is printed as Windows writes it, `myregion\runs\base`.
 - `status` and a resume take a file for unchanged when only its line ends differ, as git changes them on Windows.
 - Skims that a run still reads can't be made again on Windows: choicegraph stops with a message before it changes them, so the run can go
   on. On every system, small zones made again leave the old ones to a run that reads them; before, its skims changed under it.
