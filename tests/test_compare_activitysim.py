@@ -40,7 +40,7 @@ def test_a_project_that_chooses_the_same_ends_with_0(tmp_path, capsys):
     said = capsys.readouterr().out
     assert said.startswith(
         f"All 2 models choose what ActivitySim chose, for {N} households.\n"
-        "All 10 columns that both sides work out hold the same values.\n"
+        "All 10 columns that both sides have hold the same values.\n"
     )
     assert "All differences" not in said
     assert pl.read_csv(tmp_path / "out/differences.csv").height == 0

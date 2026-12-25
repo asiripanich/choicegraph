@@ -387,6 +387,51 @@ def test_choosers_of_one_side_alone_are_counted(tmp_path, capsys):
     assert rows["choicegraph"].null_count() == rows["activitysim"].null_count() == 30
 
 
+def test_a_chooser_that_the_project_drops_is_missed_though_activitysim_chose_what_the_table_holds_for_none(
+    tmp_path, capsys
+):
+    """One who pays looks in ActivitySim's table like one who had no parking to choose. The log says how many had."""
+    run = write_run(tmp_path / "run")
+    persons = pl.read_parquet(run / "pipeline.parquetpipeline/persons/free_parking.parquet")
+    pays = persons.filter(~pl.col("pass"))["person_id"][0]
+    filtered = ("unit: persons", f"unit: persons\nfilter: chooser.person_id != {pays}")
+    project = _change(make(tmp_path / "p"), (TRAVEL + "models/free_parking.yaml", *filtered))
+    assert main(["compare", "activitysim", str(run), str(project), "-o", str(tmp_path / "out")]) == 1
+    said = capsys.readouterr().out
+    assert said.startswith("1 of 2 models choose what ActivitySim chose")
+    assert (
+        "240 persons had this choice to make in ActivitySim, as its log says, and 239 here: look at the model's "
+        in said
+    )
+    assert "Differ: free_parking (the number of its choosers)\n" in said
+
+
+def test_a_chooser_that_activitysim_did_not_ask_is_not_said_to_have_chosen_there(tmp_path):
+    """The project asks everybody, ActivitySim asked the first 200 persons: the others pay nothing in its table."""
+    run = write_run(tmp_path / "run")
+    persons = pl.read_parquet(run / "pipeline.parquetpipeline/persons/free_parking.parquet")
+    persons = persons.with_columns(pl.col("pass") & (pl.col("person_id") <= 200))
+    asked = {"auto_ownership_simulate": N, "free_parking": 200}
+    run = write_run(tmp_path / "run", steps={"free_parking": {"persons": persons}}, choosers=asked)
+    _, parking = compare(run, make(tmp_path / "p")).models
+    assert [(u.table, u.there, u.here) for u in parking.uneven] == [("persons", 200, 2 * N)]
+    assert parking.differ["id"].min() > 200 and set(parking.differ["activitysim"]) == {"pay or no choice"}
+
+
+def test_who_chooses_is_compared_in_a_model_whose_choices_cannot_be(tmp_path, capsys):
+    """Four choose here and two chose in ActivitySim: too few to tell the numbers behind the choices, and wrong."""
+    run, project = _mode_choices(tmp_path, ("tour_mode_choice_simulate", 2))
+    _change(project, (TRAVEL + "models/tour_mode_choice.yaml", "chooser.person_id <= 2", "chooser.person_id <= 4"))
+    assert main(["compare", "activitysim", str(run), str(project), "-o", str(tmp_path / "out")]) == 1
+    said = capsys.readouterr().out
+    assert said.startswith("All 2 models choose what ActivitySim chose")
+    assert "\n1 of ActivitySim's 3 models was not compared, for the reasons below.\n" in said
+    assert re.search(r"\ntour_mode_choice_simulate +2 +only who chooses is compared, not what they choose\n", said)
+    assert "2 of these had a choice here and none in ActivitySim" in said
+    assert "Differ: tour_mode_choice_simulate (2 of its choosers, the number of its choosers)\n" in said
+    assert pl.read_csv(tmp_path / "out/differences.csv")["id"].to_list() == [3, 4]
+
+
 # ---------------------------------------------------------------- the log of the run
 def test_what_only_the_log_can_say_is_said_to_be_unknown_without_it(tmp_path, monkeypatch):
     monkeypatch.setattr(comparison, "_without_shadow_prices", lambda project: ["workplace_location"])
@@ -443,7 +488,7 @@ def test_a_column_that_differs_after_two_steps_is_counted_once():
     differ = pl.DataFrame({"person_id": [1], "activitysim": [1], "choicegraph": [2], "known_fault": [None]})
     twice = [ColumnFound(step, "persons", "area", 9, differ) for step in ("free_parking", "cdap_simulate")]
     said = report.lines(Comparison(10, 0, columns=twice, columns_compared=5), report.Path("out"))
-    assert said[0] == "4 of the 5 columns that both sides work out hold the same values."
+    assert said[0] == "4 of the 5 columns that both sides have hold the same values."
     assert said[1] == "There is something to look into, named below."
 
 

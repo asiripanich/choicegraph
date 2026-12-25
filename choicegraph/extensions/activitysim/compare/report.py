@@ -5,7 +5,7 @@ compare-activitysim/
                     both choices, the probability our model gives each, the draw, how far the draw lies from the
                     edge of ActivitySim's choice, whether that is rounding, and the known fault of ActivitySim's it
                     comes from; and a row for each tour, trip or other row that one side alone made
-  columns.csv       a row for each value that differs in a column that both sides work out, with the known fault of
+  columns.csv       a row for each value that differs in a column that both sides have, with the known fault of
                     ActivitySim's it comes from
 """
 
@@ -81,7 +81,7 @@ def write(found: Comparison, folder: Path) -> None:
 
 
 def _answer(found: Comparison) -> list[str]:
-    choosing = [m for m in found.models if m.choices or m.rows_alone]
+    choosing = [m for m in found.models if m.compared and (m.choices or m.rows_alone or m.uneven)]
     names = [*(m.step for m in choosing), *found.failed]
     same = sum(not m.differs for m in choosing)
     out = []
@@ -97,7 +97,7 @@ def _answer(found: Comparison) -> list[str]:
         )
     wrong, every = len({(c.table, c.column) for c in found.columns}), found.columns_compared
     which = f"{every - wrong} of the {every}" if wrong else f"All {every}"
-    out.append(f"{which} columns that both sides work out hold the same values.")
+    out.append(f"{which} columns that both sides have hold the same values.")
     if found.unexplained:
         out.append("There is something to look into, named below.")
     elif found.differs:
@@ -115,8 +115,9 @@ def _table(models: list[ModelFound]) -> list[str]:
     for m in models:
         off = "" if m.logsum is None else f"{m.logsum:.0e}" if m.logsum else "0"
         notes = _notes(m) or [""]
-        chose = m.choices or m.rows_alone
-        rows.append((m.step, f"{m.choices:,}" if chose else "", f"{m.faults:,}" if chose else "", off, notes[0]))
+        chose = m.choices or m.rows_alone or m.uneven or not m.compared
+        made = f"{m.choices:,}" if m.compared and chose else ""
+        rows.append((m.step, made, f"{m.faults:,}" if chose else "", off, notes[0]))
         rows += [("", "", "", "", note) for note in notes[1:]]
     wide = [max(len(r[c]) for r in rows) for c in range(4)]
     return [
@@ -126,8 +127,16 @@ def _table(models: list[ModelFound]) -> list[str]:
 
 def _notes(m: ModelFound) -> list[str]:
     out = []
-    if not m.choices and m.columns:
+    if not m.compared:
+        out.append("only who chooses is compared, not what they choose")
+    elif not m.choices and m.columns:
         out.append(f"{m.columns} columns")
+    for u in m.uneven:
+        who = u.table if len(m.models) == 1 else f"{u.table} of {u.model}"
+        out.append(
+            f"{u.there:,} {who} had this choice to make in ActivitySim, as its log says, and {u.here:,} here: look at "
+            f"the model's filter:"
+        )
     if m.faults:
         r = m.differ.filter(~pl.col("rounding")).row(0, named=True)
         p = r["p_activitysim"]
@@ -179,7 +188,8 @@ def _differ(models: list[ModelFound]) -> list[str]:
 
 
 def _how_many(m: ModelFound) -> str:
-    said = [f"{m.faults:,} of {m.choices:,}"] if m.faults else []
+    said = [f"{m.faults:,} of {m.choices:,}" if m.compared else f"{m.faults:,} of its choosers"] if m.faults else []
+    said += ["the number of its choosers"] if m.uneven else []
     said += ["its logsums"] if m.logsums_differ or m.logsums_alone else []
     return ", ".join([*said, *(f"rows of {table}" for table in m.rows_alone)])
 

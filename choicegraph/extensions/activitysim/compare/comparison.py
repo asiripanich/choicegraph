@@ -140,13 +140,13 @@ def _hold(found: Comparison, checker: Checker, columns: Columns, name: str, step
         found.lost.setdefault(model.untold, []).append(name)
     elif model.limit:
         found.left_out.setdefault(model.limit, []).append(name)
-    elif not (model.choices or model.rows_alone or model.columns):
+    elif not (model.choices or model.rows_alone or model.columns or model.uneven):
         if checker.tables.run.changed(at):
             found.lost.setdefault("the project has none of the columns that it wrote", []).append(name)
         else:
             found.left_out.setdefault("nobody had this choice to make in the run", []).append(name)
         return
-    if model.differs or not (model.untold or model.limit):
+    if model.differs or model.compared:
         found.models.append(model)
 
 

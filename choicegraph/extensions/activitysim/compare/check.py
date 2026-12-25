@@ -27,7 +27,7 @@ from choicegraph.timetable import I_EMPTY, I_END, I_MIDDLE, I_START, I_START_END
 from .choices import Theirs, columns_of, empty
 from .columns import Columns, differing
 from .draws import AHEAD, Draws
-from .found import CHOICE_SCHEMA, ModelFound
+from .found import CHOICE_SCHEMA, ModelFound, Uneven
 from .known import CHOICES, Fault
 from .run import AsimRun
 from .tables import WINDOWS, Tables, column_of
@@ -106,6 +106,17 @@ class Alone:
 
     step: StepDecl
     writes: Names
+
+
+@dataclass
+class Asked:
+    """Who made one choice in the project's steps, several of which may make it for some choosers each."""
+
+    step: ModelStep
+    model: Any
+    ids: list[np.ndarray] = field(default_factory=list)
+    hidden: list[np.ndarray] = field(default_factory=list)  # those of them whose choice could not be compared
+    differ: list[pl.DataFrame] = field(default_factory=list)  # of the others, the rows that are not ActivitySim's
 
 
 class Matched:
@@ -247,7 +258,7 @@ class Checker:
             draws = Draws(self.base_seed, found.step, lambda stream: table, id_of)
         project.streams = draws
         chosen = Chosen(special.fills)
-        asked: dict[tuple, tuple[ModelStep, Any, list[np.ndarray]]] = {}  # the columns of a choice -> who made it here
+        asked: dict[tuple, Asked] = {}  # the columns of a choice -> who made it here
         windows = self._set_windows(steps)
         for n, (pkg, step) in enumerate(steps):
             if not isinstance(step, ModelStep):
@@ -279,7 +290,9 @@ class Checker:
             if waits_of and (count := watch.shows) is not None and watch.choices() is not None:
                 self._waits[waits_of] = count
             columns = {(model.choosers, c) for c in columns_of(step, model)}
-            who = [*(ids for ids, _ in watch.logsums), np.empty(0, np.int64) if result is None else result.keys]
+            who = asked.setdefault((model.choosers, *sorted(columns)), Asked(step, model))
+            ids = [*(ids for ids, _ in watch.logsums), np.empty(0, np.int64) if result is None else result.keys]
+            who.ids += ids
             seen = watch.choices()
             if seen is None and result is not None:
                 seen = self.theirs.of_result(step, model, result, special.stay, after)
@@ -289,14 +302,15 @@ class Checker:
                     f"compare more households"
                 )
                 chosen.follows |= bool(watch.limit)
+                who.hidden += ids
             elif seen is not None:
-                who.append(seen.ids)
+                who.ids.append(seen.ids)
                 found.gain += watch.gain
                 over = self._taken_over(step, model, steps[n + 1 :])
                 part, compared = self._differences(found.step, step, model, seen, over, after)
                 found.choices += compared
                 found.replaced += len(seen.ids) - compared
-                found.differ = pl.concat([found.differ, part])
+                who.differ.append(part)
                 chosen.follows |= part.height > 0 and not watch.took_theirs
                 # those that hold ActivitySim's choice agree by themselves
                 told = part["id"] if watch.took_theirs else pl.Series(seen.ids)
@@ -306,17 +320,13 @@ class Checker:
                 found.untold = f"ActivitySim's tables have no column of the name that its choice has here ({written})"
             else:
                 chosen.unseen |= {w for w in self.written.by(step) if w[1] != ALL}
-            _, _, so_far = asked.setdefault((model.choosers, *sorted(columns)), (step, model, []))
-            so_far += who
             if not watch.limit:
                 self._hold_logsums(found, model, watch, after)
-        for step, model, those in asked.values():
-            missed = self._missed(step, model, np.concatenate(those), special, after)
-            found.choices += missed.height
-            found.differ = pl.concat([found.differ, missed])
-            for column in columns_of(step, model):
-                at = (model.choosers, column)
-                chosen.told[at] = pl.concat([missed["id"], chosen.told.get(at, missed["id"].clear())])
+        for who in asked.values():
+            alone = self._choosers_alone(found, who, special, after)
+            for column in columns_of(who.step, who.model):
+                at = (who.model.choosers, column)
+                chosen.told[at] = pl.concat([alone["id"], chosen.told.get(at, alone["id"].clear())])
         if windows and not chosen.follows:
             self._hold_windows(found, windows, after)
         return chosen
@@ -412,6 +422,36 @@ class Checker:
             told = differ.select(pl.col("id").alias("key")).join(said, on="key", how="left", maintain_order="left")
             differ = differ.with_columns(pl.coalesce("activitysim", told["said"]).alias("activitysim"))
         return differ, len(seen.ids) - int(replaced.sum())
+
+    def _choosers_alone(self, found: ModelFound, who: Asked, special: Special, after: int) -> pl.DataFrame:
+        """Note in `found` the differences of one choice, with those who had it to make on one side alone: by the tables,
+        and by the number in ActivitySim's log, as one who chose what its table holds for none (to pay, no tours) looks
+        there like one who had no choice. Returns the rows of those who had it in ActivitySim alone."""
+        step, model = who.step, who.model
+        ids = np.unique(np.concatenate(who.ids))
+        missed = self._missed(step, model, ids, special, after)
+        made = self.theirs.said(step, model, special.fills, after, made=True)
+        differ = [*who.differ, missed]
+        if not who.hidden:
+            found.choices += missed.height
+        elif made is not None:
+            here = np.unique(np.concatenate(who.hidden))
+            here = here[~np.isin(here, made["key"].to_numpy())]
+            only = pl.DataFrame({"id": here, "household": self.tables.household(model.choosers, here, after)})
+            alone = {"table": pl.lit(model.choosers), "choicegraph": pl.lit("a choice"), "rounding": pl.lit(False)}
+            differ.append(only.with_columns(**alone))
+        rows = pl.concat(differ, how="diagonal_relaxed").cast(CHOICE_SCHEMA)  # type: ignore[arg-type]
+        # a model that writes in columns of its own (vehicle_allocation) shows its choosers only by them
+        columns = columns_of(step, model)
+        there = self.tables.run.choosers(found.step, min(columns)) if columns else None
+        if there is not None and there != len(ids):
+            found.uneven.append(Uneven(model.name, model.choosers, there, len(ids)))
+            if there < len(ids) and made is not None:
+                unsure = ~pl.col("id").is_in(made["key"].implode())
+                words = pl.when(unsure).then(pl.format("{} or no choice", "activitysim")).otherwise("activitysim")
+                rows = rows.with_columns(words.alias("activitysim"))
+        found.differ = pl.concat([found.differ, rows.select(*CHOICE_SCHEMA)])
+        return missed
 
     def _missed(self, step: ModelStep, model: Any, asked: np.ndarray, special: Special, after: int) -> pl.DataFrame:
         """The choosers for whom ActivitySim's step made this choice and none of the project's steps did: rows of its
