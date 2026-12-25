@@ -23,6 +23,31 @@ people mind time in the vehicle 1.4 times as much as the project says. The fit s
 Before the fit the project has too many people walking and too few sharing a car. After it, each share is within half a
 percentage point of the survey's, and every purpose's 95% range has the 1.4 in it.
 
+And here is the survey of ActivitySim's own estimation example, fitted by both tools. Each dot is a coefficient, and on the
+dashed line the two agree:
+
+```{raw} html
+:file: estimation_output/activitysim.html
+```
+
+You can run it: [`examples/mtc_estimation`](examples.md#mtc_estimation) fetches the survey and fits 12 models in about half
+a minute.
+
+<details>
+<summary>What was compared, and what is left out of the chart</summary>
+
+- **The utilities are ActivitySim's**: for every tour and trip by every mode, and every zone its destination models sample,
+  the largest difference is 0.000004.
+- **Cars and free parking**: 49 of 55 coefficients are within a tenth of a standard error. The other six are not shown.
+  They are the constants and two terms of four cars, where the published answer runs off (one is 568, ours is 10) as
+  nobody's choice says how far to go. We hold the coefficients that [too few choices tell](#what-is-held).
+- **Where people go**: all 39 are within 1.1 standard errors. They need not be equal, as ActivitySim fits to a sample of zones.
+- **Tour and trip modes** are not in the chart. ActivitySim's tool fits them a little differently from how ActivitySim runs them.
+  With the same model and the same coefficients the two agree within 0.005 standard errors. The example's `README.md` says what differs.
+- ActivitySim made this survey with a model run. It checks the tool, not how San Francisco travels.
+
+</details>
+
 ## Estimate a model
 
 **1. Make a project of the survey.** It [extends](concepts/packages.md#extending-another-project) yours and has the

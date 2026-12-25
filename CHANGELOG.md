@@ -83,7 +83,8 @@ The first run after the update compiles the kernels once more.
   writes the data and fits nothing. `choicegraph lint --estimation NAME` checks the files without data. Models are fitted
   in the order listed, a destination with the logsum of the tour mode values fitted before it. Destinations are fitted over
   every zone, in memory that does not grow with the survey, or to a sample of zones for each chooser (`sample: 200`),
-  corrected for the draws, for regions with tens of thousands of zones.
+  corrected for the draws, for regions with tens of thousands of zones. `examples/mtc_estimation` fits 12 models to the
+  survey of ActivitySim's estimation example and compares the answers with ActivitySim's.
 - `choicegraph schema` writes schemas for `estimation.yaml` and `<spec>.parameters.yaml` too.
 - `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
   same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.

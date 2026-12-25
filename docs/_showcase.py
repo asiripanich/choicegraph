@@ -9,7 +9,7 @@ conf.py calls `build()`. It writes into docs/_generated/showcase/:
 Output that needs a run of examples/mtc_region (its data and a download, about ten minutes) is
 kept in docs/mtc_loop_output/ and made again with docs/capture_mtc_loop.py. The pictures of the explain page are drawn from
 the answers kept there (docs/_explain_figures.py). The fit that docs/estimation.md shows is in docs/estimation_output/, made
-with docs/capture_estimation.py.
+with docs/capture_estimation.py and docs/capture_estimation_example.py.
 
 A diagram takes its colours from CSS variables set in docs/_static/showcase.css, so it
 follows furo's light and dark themes. A page takes one in with `{raw} html` and `:file:`,

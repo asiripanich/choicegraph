@@ -1,0 +1,3 @@
+package: activitysim
+steps:                           # what the models read and the survey does not have
+  accessibility: [accessibility]
