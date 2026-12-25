@@ -595,6 +595,16 @@ def _entry_without(base: str, now: str, path: Path_) -> str:
     return _applied(lines, [(at, at, _indented(block, lines[b[mine[0]].first]) if mine else block)])
 
 
+def as_it_stood(base: str, now: str, path: Path_, other: str) -> str:
+    """`now`, which lacks the entry at path, with the entry as base writes it and where it stands there; `other`, which
+    has it elsewhere, when that does not come out saying the same."""
+    try:
+        text = _entry_without(base, now, path)
+        return text if load_yaml(text) == load_yaml(other) else other
+    except (yaml.YAMLError, LookupError, ValueError, _Unlike):
+        return other
+
+
 def _inside(entries: dict[Path_, _Entry], parent: Path_) -> list[Path_]:
     """The entries right inside a mapping, in order."""
     return [p for p in entries if len(p) == len(parent) + 1 and p[: len(parent)] == parent]

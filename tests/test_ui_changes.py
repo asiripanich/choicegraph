@@ -528,6 +528,104 @@ def test_a_revert_that_is_refused_leaves_the_one_before_it_to_be_brought_back(tm
     assert value_of(ws, "b_cost") == "-9" and ws.changes()["groups"] == before
 
 
+ADDED = """\
+steps:
+  # for the planners
+  travel.write_tables: {use: activitysim.write_tables, after: accessibility, with: {tables: tables.yaml, format: csv}}
+  travel.count:
+    python: steps.count
+    after: accessibility
+    reads: [tours]   # a memo
+    writes: [tours.n]
+  make_tours: {with: {z: 0}}
+"""
+
+
+@pytest.fixture(params=["extends", "owned"])
+def adding(request, tmp_path) -> Workspace:
+    """A project whose steps: adds two steps to the run and changes one."""
+    root = copy_city(tmp_path / "city")
+    if request.param == "extends":
+        root = tmp_path / "child"
+        root.mkdir()
+        (root / "project.yaml").write_text("name: child\nextends: ../city\n")
+    (root / "packages/travel").mkdir(parents=True, exist_ok=True)
+    (root / "packages/travel/tables.yaml").write_text("tours: all\n")
+    (root / "project.yaml").write_text((root / "project.yaml").read_text() + ADDED)
+    return Workspace(root)
+
+
+def made_here(ws: Workspace) -> dict[str, dict]:
+    return {c["steps"][0].partition(".")[2]: c for c in items_of(ws) if c["here"]}
+
+
+def test_what_the_app_changes_on_a_step_that_the_project_adds_is_a_change_of_its_own(adding):
+    ws, project = adding, adding.root / "project.yaml"
+    was, tables = project.read_text(), "travel.write_tables"
+    assert "write_tables" not in ws.changes()["counts"] and not made_here(ws)  # that it is there is no change
+    ws.edit(tables, None, "set_setting", {"key": "format", "value": "parquet"})
+    ws.edit("travel.make_tours", None, "set_setting", {"key": "z", "value": "1"})
+    changed = made_here(ws)
+    said_of = {name: (c["name"], c["was"], c["now"], c["older"]) for name, c in changed.items()}
+    assert said_of["write_tables"] == ("format", "csv", "parquet", False)
+    ws.undo({"items": [changed["make_tours"]["id"]], "made_here": True})
+    assert list(made_here(ws)) == ["write_tables"] and "format: parquet" in project.read_text()
+    ws.undo({"items": [made_here(ws)["write_tables"]["id"]]})
+    assert project.read_text() == was and not made_here(ws)
+    ws.edit(tables, None, "unset_setting", {"key": "format"})
+    assert (made_here(ws)["write_tables"]["was"], made_here(ws)["write_tables"]["now"]) == ("csv", None)
+    ws.undo({"all": True, "made_here": True})
+    assert project.read_text() == was
+
+
+def test_a_step_that_the_project_adds_goes_back_in_the_run_where_it_was(adding):
+    ws, project = adding, adding.root / "project.yaml"
+    was, run = project.read_text(), [s["id"] for s in ws.steps()["steps"]]
+    ws.edit("travel.write_tables", None, "take_out_step", {})
+    ws.edit("travel.count", None, "move_step", {"to": 0})
+    ws.edit("travel.make_tours", None, "set_setting", {"key": "z", "value": "1"})
+    changed = made_here(ws)
+    out = changed["write_tables"]
+    assert (out["name"], out["was"], out["now"], out["older"]) == ("in the run", "runs", "taken out", False)
+    assert (changed["count"]["was"], changed["count"]["now"]) == ("after accessibility", "first in travel")
+    ws.undo({"items": [changed["make_tours"]["id"]], "made_here": True})
+    assert set(made_here(ws)) == {"write_tables", "count"}
+    ws.undo({"bring_back": True})
+    ws.undo({"items": [changed["count"]["id"]]})
+    ws.undo({"items": [out["id"]]})  # both go after accessibility, in the order steps: has them
+    assert [s["id"] for s in ws.steps()["steps"]] == run and list(made_here(ws)) == ["make_tours"]
+    assert project.read_text().startswith(was[: was.index("  make_tours")])
+    ws.undo({"items": [made_here(ws)["make_tours"]["id"]], "made_here": True})
+    assert project.read_text() == was
+
+
+def test_the_only_setting_of_an_entry_goes_back_while_another_step_keeps_its_change(tmp_path):
+    project = copy_city(tmp_path / "own") / "project.yaml"
+    was = project.read_text() + "steps:\n  accessibility: {with: {n: 1}}\n  make_tours: {with: {n: 1}}\n"
+    project.write_text(was)
+    ws = Workspace(project.parent)
+    ws.edit(ACCESS, None, "restore_setting", {"key": "n"})
+    ws.edit("travel.make_tours", None, "set_setting", {"key": "n", "value": "5"})
+    ws.undo({"items": [made_here(ws)["accessibility"]["id"]]})
+    assert load_yaml(project.read_text())["steps"] == {
+        "accessibility": {"with": {"n": 1}},
+        "make_tours": {"with": {"n": 5}},
+    }
+
+
+def test_a_setting_that_steps_takes_out_is_taken_out_again_by_an_undo(tmp_path):
+    root = copy_city(tmp_path / "city")
+    (root / "project.yaml").write_text((root / "project.yaml").read_text() + "steps:\n  make_tours: {with: {n: 1}}\n")
+    project = tmp_path / "child" / "project.yaml"
+    project.parent.mkdir()
+    project.write_text("extends: ../city\nsteps:\n  make_tours: {with: {n: null, b: 2}}\n")
+    ws = Workspace(project.parent)
+    ws.edit("travel.make_tours", None, "set_setting", {"key": "n", "value": "5"})
+    ws.edit(ACCESS, None, "set_setting", {"key": "a", "value": "1"})
+    ws.undo({"items": [made_here(ws)["make_tours"]["id"]], "made_here": True})
+    assert load_yaml(project.read_text())["steps"]["make_tours"] == {"with": {"n": None, "b": 2}}
+
+
 def test_an_undo_answers_with_the_step_the_page_shows_as_it_now_reads(ws):
     (item,) = set_number(ws, "b_cost", "-9")["changes"]["groups"][0]["items"]
     got = ws.undo({"items": [item["id"]], "open": {"step": MODE, "file": None}})
