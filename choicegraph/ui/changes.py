@@ -91,20 +91,42 @@ def without(base: str, now: str, suffix: str, ids: Iterable[str], through: str |
 
 def origins(
     found: list[Difference], base: str, original: str, now: str, suffix: str
-) -> dict[str, tuple[list[Difference], bool]]:
+) -> dict[str, tuple[list[Difference], bool, str | None]]:
     """For each change from base to now (found through `original`): the changes from `original` to now that are part
-    of it, and whether `original` had it already, whatever its value then."""
+    of it, whether `original` had it already, whatever its value then, and that value (None: it was not there)."""
     since, before = changes_between(original, now, suffix), changes_between(base, original, suffix)
     out = {}
     for c in found:
-        if isinstance(c.where, _Slot):
-            _, i, j = c.where
-            part = [s for s in since if isinstance(s.where, _Slot) and s.where[1:] == (i, j)]
-            old = any(isinstance(s.where, _Slot) and (s.where.base, s.where.now) == c.where[:2] for s in before)
-        else:
-            part, old = [s for s in since if _same_place(s, c)], any(_same_place(s, c) for s in before)
-        out[c.id] = (part, old)
+        if not isinstance(c.where, _Slot):
+            part = [s for s in since if _same_place(s, c)]
+            out[c.id] = (part, any(_same_place(s, c) for s in before), _held(original, c, suffix))
+    slots = [c for c in found if isinstance(c.where, _Slot)]
+    if slots:
+        then = {s.base: s.now for s in _slots(base, original, None) if s.base is not None}
+        came = {c.where.through for c in slots if c.where.now is not None}
+        for c in slots:
+            h, i, j = c.where
+            gone = then.get(h) if then.get(h) not in {i, *came} else None  # another term stands for it now
+            places = {(i, j), (gone, None)} - {(None, None)}
+            part = [s for s in since if isinstance(s.where, _Slot) and s.where[1:] in places]
+            at = [s.where for s in before if isinstance(s.where, _Slot)]
+            old = any(h is not None and s.base == h or i is not None and s.now == i for s in at)
+            stood = i if i is not None else gone
+            out[c.id] = (part, old, None if stood is None else _entries(original).terms[stood].value)
     return out
+
+
+def _held(text: str, c: Difference, suffix: str) -> str | None:
+    """What a text holds in the place of a change that is no term's."""
+    if suffix == ".csv":
+        row = _csv_rows(text).rows.get(c.where[0])
+        if row is None:
+            return None if c.kind == "row" else "not there"
+        return _said(row) if c.kind == "row" else row.cells.get(c.where[1], "")
+    value: Any = _entries(text).raw
+    for key in c.where:
+        value = _by_name(value).get(key) if isinstance(value, dict) else None
+    return None if value is None else _flow(_Entry(c.where, 0, 0, value))
 
 
 def _same_place(a: Difference, b: Difference) -> bool:
@@ -356,13 +378,28 @@ def _yaml_changes(base: str, now: str, through: str | None) -> list[Difference]:
 
 def _slots(base: str, now: str, through: str | None) -> list[_Slot]:
     """The terms of base and now side by side, in the order they have with every one that is gone put back
-    (`_terms_without`), each followed from one to the other through the text between."""
+    (`_terms_without`). One that reads the same in both is the same term, whatever it was in between; a changed one is
+    followed from one to the other through the text between."""
     a, b = _entries(base).terms, _entries(now).terms
     between = a if through is None else _entries(through).terms
     of_through = {i: h for h, i in _matched(a, between) if h is not None and i is not None}
     of_now = {j: i for i, j in _matched(between, b) if i is not None and j is not None}
     of_base = {h: i for i, h in of_through.items()}
-    kept = {of_through[i] for i in of_now.values() if i in of_through}
+    followed = {(of_through[i], j) for j, i in of_now.items() if i in of_through}
+    pairs = _matched(a, b, followed)
+    links = {j: h for h, j in pairs if h is not None and j is not None and a[h].value == b[j].value}
+    for h, j in sorted(followed):
+        if all((h < h2) == (j < j2) and h != h2 and j != j2 for j2, h2 in links.items()):
+            links[j] = h
+    top, first = 0, 0
+    for j, h in [*sorted(links.items()), (len(b), len(a))]:  # gone and new since the text between, in one place
+        went = [k for k in range(top, h) if k in of_base]
+        came = [k for k in range(first, j) if of_now.get(k) is None or of_now[k] in of_through]
+        for x, y in _matched([a[k] for k in went], [b[k] for k in came]):
+            if x is not None and y is not None:
+                links[came[y]] = went[x]
+        top, first = h + 1, j + 1
+    kept = set(links.values())
     gone = [_Slot(h, of_base.get(h), None) for h in range(len(a)) if h not in kept]
     out: list[_Slot] = []
 
@@ -372,32 +409,32 @@ def _slots(base: str, now: str, through: str | None) -> list[_Slot]:
 
     go_up_to(min(kept, default=len(a)))
     for j in range(len(b)):
-        i = of_now.get(j)
-        h = of_through.get(i) if i is not None else None
-        out.append(_Slot(h, i, j))
-        if h is not None:
-            go_up_to(min((k for k in kept if k > h), default=len(a)))
+        out.append(_Slot(links.get(j), of_now.get(j), j))
+        if j in links:
+            go_up_to(min((k for k in kept if k > links[j]), default=len(a)))
     return out
 
 
-WRITTEN_THE_SAME = 1_000_000
+SAME, KNOWN, WRITTEN, READS = 10**12, 10**9, 10**6, 10**3  # one more of a kind outweighs all of the next
 
 
-def _matched(a: list[_Entry], b: list[_Entry]) -> list[tuple[int | None, int | None]]:
-    """Pairs of the terms of two texts, in order: as many of the same as can be, of those as many written the same way
-    as can be, then as many with a coefficient in common as can be; between them the first with the first, the second
-    with the second."""
+def _matched(
+    a: list[_Entry], b: list[_Entry], known: set[tuple[int, int]] | None = None
+) -> list[tuple[int | None, int | None]]:
+    """Pairs of the terms of two texts, in order: as many of the same as can be, of those as many as can be of the pairs
+    that are known, then of those written the same way, then as many with a coefficient in common as can be, and as many
+    others as can be: the first with the first, the second with the second."""
     reads_a, reads_b = ([set(re.findall(r"\bp\.\w+", e.value)) for e in side] for side in (a, b))
 
-    def alike(i: int, j: int) -> int:  # one more of a kind is worth more than any number of the next
+    def alike(i: int, j: int) -> int:
         if a[i].value == b[j].value:
-            return WRITTEN_THE_SAME if a[i].lines == b[j].lines else WRITTEN_THE_SAME - 1000
-        return 1 if reads_a[i] & reads_b[j] else 0
+            return SAME + KNOWN * (known is None or (i, j) in known) + WRITTEN * (a[i].lines == b[j].lines)
+        return READS if reads_a[i] & reads_b[j] else 1
 
-    top, end = 0, 0
-    while top < min(len(a), len(b)) and alike(top, top) == WRITTEN_THE_SAME:
+    top, end, most = 0, 0, SAME + KNOWN + WRITTEN
+    while top < min(len(a), len(b)) and alike(top, top) == most:
         top += 1
-    while end < min(len(a), len(b)) - top and alike(len(a) - 1 - end, len(b) - 1 - end) == WRITTEN_THE_SAME:
+    while end < min(len(a), len(b)) - top and alike(len(a) - 1 - end, len(b) - 1 - end) == most:
         end += 1
     n, m = len(a) - end, len(b) - end
     best = [[0] * (m - top + 1) for _ in range(n - top + 1)]  # the most that terms i and j and those after give
@@ -405,12 +442,12 @@ def _matched(a: list[_Entry], b: list[_Entry]) -> list[tuple[int | None, int | N
         row, below = best[i], best[i + 1]
         for j in range(m - top - 1, -1, -1):
             pair = alike(top + i, top + j)
-            row[j] = max(below[j], row[j + 1], below[j + 1] + pair if pair else 0)
+            row[j] = max(below[j], row[j + 1], below[j + 1] + pair)
     same = [(k, k) for k in range(top)]
     i, j = 0, 0
     while i < n - top and j < m - top:
         pair = alike(top + i, top + j)
-        if pair and best[i][j] == best[i + 1][j + 1] + pair:
+        if best[i][j] == best[i + 1][j + 1] + pair:
             same.append((top + i, top + j))
             i, j = i + 1, j + 1
         elif best[i][j] == best[i + 1][j]:
@@ -421,9 +458,7 @@ def _matched(a: list[_Entry], b: list[_Entry]) -> list[tuple[int | None, int | N
     out: list[tuple[int | None, int | None]] = []
     i, j = 0, 0
     for x, y in [*same, (len(a), len(b))]:
-        for k in range(max(x - i, y - j)):
-            out.append((i + k if i + k < x else None, j + k if j + k < y else None))
-        out.append((x, y))
+        out += [*((k, None) for k in range(i, x)), *((None, k) for k in range(j, y)), (x, y)]
         i, j = x + 1, y + 1
     return out[:-1]
 

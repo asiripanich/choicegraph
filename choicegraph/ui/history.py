@@ -11,7 +11,7 @@ before the app started and again since is both, and then goes back to what it wa
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -31,6 +31,7 @@ if TYPE_CHECKING:
 PROJECT = "project.yaml"
 PACKAGE = "package.yaml"  # a package's list of its steps
 ORDER = ""  # where a change of that list is listed: under no step, as "Run order"
+PLACE = "place"  # the key of a step's place in the run, whichever word steps: says it with
 
 
 @dataclass
@@ -48,6 +49,7 @@ class Item:
     here: bool  # made in the app since it started
     older: bool  # some of it was there before, or made by hand
     held: str | None = None  # what it was when the app started, for one that is both
+    held_changed: bool = False  # it is a step taken out, which ran then with changes of its own
     cell: tuple[str, ...] = ()  # a number's coefficient, row index and column
     path: Path = field(repr=False, default=Path())
     of: str = field(repr=False, default="")  # its id among the changes of its file
@@ -173,14 +175,14 @@ def changes(ws: "Workspace") -> list[Item]:
             continue
         shown, shares = ws._shown(path), "\nprobabilities:" in now
         for c in found:
-            part, older = when[c.id]
+            part, older, held = when[c.id]
             here = bool(part) and c.id in made
             name, was, is_ = _said(c, shares, steps[0] == ORDER)
             out.append(
                 Item(
                     id=_id(shown, c.id), steps=steps, kind=c.kind, name=name, at=_place(loaded, c.kind, c.at, path.stem),
                     was=was, now=is_, file=shown, here=here, older=older or not here, path=path, of=c.id,
-                    held=part[0].was if here and older else None, since=[p.id for p in part] if here else [],
+                    held=held if here and older else None, since=[p.id for p in part] if here else [],
                     cell=(c.name, *c.at) if c.kind in ("number", "row") else (),
                 )
             )  # fmt: skip
@@ -266,86 +268,129 @@ def listing(ws: "Workspace") -> dict:
 def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
     """Settings changed, steps moved and steps taken out in `steps:` of the project's own project.yaml."""
     path = ws.root / PROJECT
-    own, extends = ws._own_changes(loaded), len(loaded.decl.chain) > 1
-
-    def parts(text: str | None) -> dict[str, dict[str, tuple]]:
-        if text is None:
-            entries = own
-        else:
-            raw = load_yaml(plain(text)) or {}
-            entries = ws._full_names(loaded, raw.get("steps") or {} if isinstance(raw, dict) else {})
-        return {sid: dict(_entry_parts(ws, loaded, sid, entry)) for sid, entry in entries.items()}
-
-    old, mine = parts(ws.session.original(path)), parts(ws.session.mine(path))
+    extends, original = len(loaded.decl.chain) > 1, ws.session.original(path)
+    text = read(path)
+    old = _parts(ws, loaded, original if original is not None else text)
+    mine, now_ = (_parts(ws, loaded, t, old) for t in (ws.session.mine(path) or text, text))
+    entries = _entries_of(ws, loaded, original if original is not None else text)
     out: list[Item] = []
-    for sid, held in parts(None).items():
+    for sid, said in now_.items():
         theirs = old.get(sid, {})
-        for key, (kind, name, was, now) in held.items():
-            before = next((theirs[k] for k in theirs if _nested(k, key)), None)
+        for key, (kind, name, was, now) in said.items():
             changed = key not in theirs or theirs[key][3] != now
             here = changed and mine.get(sid, {}).get(key, ("", "", "", object()))[3] == now
-            older = not here or extends and before is not None
-            if changed or extends:
-                was_then = before[3] if here and before is not None and extends else None
-                out.append(
-                    Item(
-                        _id(PROJECT, sid, key, str(now)), [sid], kind, name, "", was, now, PROJECT, here, older,
-                        was_then, path=path, of=key, since=[key] if here else [],
-                    )
-                )  # fmt: skip
+            before = [
+                k for k in theirs if _nested(key, k)
+            ]  # not that the step was out of the run: it has been put back
+            older = not here or extends and bool(before)
+            if not (changed or extends):
+                continue
+            held = None
+            if here and older:
+                whole = dict(_entry_parts(ws, loaded, sid, entries[sid], {key}))
+                held = whole[key][3] if key in whole else None
+            elif not extends and key in theirs:
+                was = theirs[key][3]
+            out.append(
+                Item(
+                    _id(PROJECT, sid, key, str(now)), [sid], kind, name, "", was, now, PROJECT, here, older,
+                    held, held_changed=here and older and not key, path=path, of=key, since=[key] if here else [],
+                )
+            )  # fmt: skip
+    for sid, theirs in old.items() if not extends else ():  # what it says no more; next to a starter that is no change
+        for key, (kind, name, was, now) in theirs.items():
+            if any(_nested(k, key) or _nested(key, k) for k in now_.get(sid, {})):
+                continue
+            here = key not in mine.get(sid, {})
+            out.append(
+                Item(
+                    _id(PROJECT, sid, key, "gone"), [sid], kind, name, "", now, was, PROJECT, here, not here,
+                    path=path, of=key, since=[key] if here else [],
+                )
+            )  # fmt: skip
     return out
 
 
+def _entries_of(ws: "Workspace", loaded: "_Loaded", text: str) -> dict[str, Any]:
+    """steps: of a text of the project's project.yaml, each step by its full name."""
+    raw = load_yaml(plain(text)) or {}
+    return ws._full_names(loaded, raw.get("steps") or {} if isinstance(raw, dict) else {})
+
+
+Parts = dict[str, dict[str, tuple]]  # a step -> the key of each thing its entry says -> (kind, name, was, now)
+
+
+def _parts(ws: "Workspace", loaded: "_Loaded", text: str, other: Parts | None = None) -> Parts:
+    """What steps: says in a text of project.yaml. other: what it says in another, to compare with: a mapping that
+    stands where the other has one value is one thing here too."""
+    entries = _entries_of(ws, loaded, text)
+    return {
+        sid: dict(_entry_parts(ws, loaded, sid, entry, (other or {}).get(sid, {}).keys()))
+        for sid, entry in entries.items()
+    }
+
+
 def _nested(a: str, b: str) -> bool:
-    """Whether one key of a step's entry (`with\0n`; "" for the whole) is the other, or holds it."""
+    """Whether one key of a step's entry (`with\0n`; "" for the whole) is the other, or holds it (a holds b)."""
     x, y = (tuple(k.split("\0")) if k else () for k in (a, b))
-    n = min(len(x), len(y))
-    return x[:n] == y[:n]
+    return x == y[: len(x)]
 
 
-def _entry_parts(ws: "Workspace", loaded: "_Loaded", sid: str, entry: Any) -> Iterator[tuple[str, tuple]]:
-    """(key, (kind, name, was, now)) of each thing a step's entry says; a step the project adds is not a change."""
-    from ..core.step_changes import PLACES
+def _entry_parts(
+    ws: "Workspace", loaded: "_Loaded", sid: str, entry: Any, whole: Collection[str] = ()
+) -> Iterator[tuple[str, tuple]]:
+    """(key, (kind, name, was, now)) of each thing a step's entry says; a step the project adds is not a change.
+    whole: the keys to give as one thing when what they hold is a mapping."""
+    from ..core.step_changes import PLACES, merge
 
     if entry is None:
         yield "", ("place", "in the run", "runs", "taken out")
         return
     if not isinstance(entry, dict) or "use" in entry:
         return
-    for word in PLACES:
-        if word in entry:
-            yield word, ("place", "place in the run", "the starter's", f"{word.replace('_', ' ')} {entry[word]}")
+    placed = ", ".join(f"{word.replace('_', ' ')} {entry[word]}" for word in PLACES if word in entry)
+    if placed:
+        yield PLACE, ("place", "place in the run", "the starter's", placed)
     base, prices = ws.starter_settings(loaded, sid)
     starts: list[tuple[str, dict]] = [("with", base), ("shadow_pricing", prices)]
     for word, start in starts:
         if word not in entry:
             continue
-        if not isinstance(entry[word], dict):
-            yield word, ("setting", word, flow(start) if start else None, None)
+        if not isinstance(entry[word], dict) or word in whole:
+            held = merge(start, entry[word]) if isinstance(entry[word], dict) else None
+            yield word, ("setting", word, flow(start) if start else None, flow(held) if held else None)
             continue
-        for path, value in _leaves(entry[word]):
+        for path, value in _leaves(entry[word], whole, (word,)):
             was: Any = start
-            for k in path:
+            for k in path[1:]:
                 was = was.get(k) if isinstance(was, dict) else None
-            name = ".".join(path if word == "with" else (word, *path))
+            name = ".".join(path[1:] if word == "with" else path)
+            if isinstance(value, dict):
+                value = merge(was if isinstance(was, dict) else {}, value)
             now = None if value is None else flow(value)
-            yield "\0".join((word, *path)), ("setting", name, None if was is None else flow(was), now)
+            yield "\0".join(path), ("setting", name, None if was is None else flow(was), now)
 
 
-def _leaves(value: dict, path: tuple[str, ...] = ()) -> Iterator[tuple[tuple[str, ...], Any]]:
+def _leaves(value: dict, whole: Collection[str], path: tuple[str, ...]) -> Iterator[tuple[tuple[str, ...], Any]]:
     for k, v in value.items():
-        if isinstance(v, dict) and v:
-            yield from _leaves(v, (*path, str(k)))
+        if isinstance(v, dict) and v and "\0".join((*path, str(k))) not in whole:
+            yield from _leaves(v, whole, (*path, str(k)))
         else:
             yield (*path, str(k)), v
 
 
-def _dropped(entry: Any, old: Any, keys: Iterable[str]) -> Any:
+def _dropped(entry: Any, old: Any, keys: Collection[str]) -> Any:
     """A step's entry with some of its parts as they were before the app (none, in a project that extends another)."""
-    if entry is None:
+    from ..core.step_changes import PLACES
+
+    if entry is None or "" in keys:
         return old
     out: Any = entry
     for key in keys:
+        if key == PLACE:
+            out = {k: v for k, v in out.items() if k not in PLACES}
+            out = {**{k: v for k, v in (old or {}).items() if k in PLACES}, **out}
+            continue
         path = tuple(key.split("\0"))
         was: Any = old
         for k in path:
@@ -389,9 +434,14 @@ def take_back(ws: "Workspace", ids: Iterable[str], made_here: bool = False) -> l
         there = [i for i in found if i.path == path]
         text, original = read(path), ws.session.original(path)
         # with everything the app changed goes the file as it was before, byte for byte, unless someone else changed
-        # it on or beside the same lines
+        # it on or beside the same lines, or something is back as the starter has it: that is in no list, and stays
         whole = original is not None and ws.session.mine(path) == text and all(i in mine for i in there if i.here)
-        if original is not None and whole and (made_here or not any(i.older for i in mine)):
+        if made_here:
+            as_it_was = whole and _all_since(ws, loaded, path, mine)
+        else:
+            as_it_was = whole and not any(i.older for i in mine)
+            as_it_was = as_it_was and _held_only(ws, loaded, path, bases, [i for i in there if i not in mine])
+        if original is not None and as_it_was:
             left = original
         elif path == ws.root / PROJECT:
             left = as_was(text, _project_without(ws, loaded, plain(text), mine, made_here))
@@ -412,6 +462,33 @@ def take_back(ws: "Workspace", ids: Iterable[str], made_here: bool = False) -> l
     return made
 
 
+def _all_since(ws: "Workspace", loaded: "_Loaded", path: Path, items: list[Item]) -> bool:
+    """Whether these are all that the file says otherwise than before the app changed it."""
+    then, now = ws.session.original(path) or "", read(path)
+    if path != ws.root / PROJECT:
+        since = {k for i in items for k in i.since}
+        return {c.id for c in changes_between(plain(then), plain(now), path.suffix)} <= since
+    old = _parts(ws, loaded, then)
+    new = _parts(ws, loaded, now, old)
+    return all(
+        any(i.steps[0] == sid and _nested(i.of, key) for i in items)
+        for sid in old.keys() | new.keys()
+        for key in old.get(sid, {}).keys() | new.get(sid, {}).keys()
+        if old.get(sid, {}).get(key) != new.get(sid, {}).get(key)
+    )
+
+
+def _held_only(ws: "Workspace", loaded: "_Loaded", path: Path, bases: dict, stay: list[Item]) -> bool:
+    """Whether these changes are all that the file had, before the app changed it, from what it is compared with."""
+    then = ws.session.original(path) or ""
+    if path != ws.root / PROJECT:
+        return {c.id for c in changes_between(bases[path][0], plain(then), path.suffix)} == {i.of for i in stay}
+    if len(loaded.decl.chain) < 2:  # compared with what it was then
+        return True
+    had = {(sid, key, said[3]) for sid, parts in _parts(ws, loaded, then).items() for key, said in parts.items()}
+    return had == {(i.steps[0], i.of, i.now) for i in stay}
+
+
 def _project_without(ws: "Workspace", loaded: "_Loaded", text: str, items: list[Item], made_here: bool) -> str:
     own = ws._own_changes(loaded)
     original = ws.session.original(ws.root / PROJECT)
@@ -419,7 +496,7 @@ def _project_without(ws: "Workspace", loaded: "_Loaded", text: str, items: list[
     if original is not None and (made_here or len(loaded.decl.chain) < 2):
         old = ws._full_names(loaded, (load_yaml(plain(original)) or {}).get("steps") or {})
     for sid in dict.fromkeys(i.steps[0] for i in items):
-        entry = _dropped(own[sid], old.get(sid), [i.of for i in items if i.steps[0] == sid])
+        entry = _dropped(own.get(sid, {}), old.get(sid), [i.of for i in items if i.steps[0] == sid])
         if entry is None and sid in old and old[sid] is None:
             entry = TAKE_OUT
         text = set_step_change(text, ws._key(loaded, sid), entry)

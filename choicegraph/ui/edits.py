@@ -76,6 +76,7 @@ class Session:
 
     files: dict[Path, _File] = field(default_factory=dict)
     reverted: list[tuple[Path, str, str | None]] = field(default_factory=list)  # (file, before, after)
+    known_then: dict[Path, _File] = field(default_factory=dict)  # what was known of the files before that revert
     taken_out: dict[str, str] = field(default_factory=dict)  # a step -> its package.yaml just before it was taken out
 
     def original(self, path: Path) -> str | None:
@@ -118,7 +119,11 @@ class Session:
 
     def revert(self, changes: list[Change]) -> None:
         """Write a revert, and keep what it took away."""
+        for c in changes:
+            self._look(c.path)
+        known = {c.path: replace(self.files[c.path]) for c in changes if c.path in self.files}
         self._put(changes)
+        self.known_then = known
         self.reverted = [(c.path, c.before, c.after) for c in changes if c.before is not None]
 
     def brought_back(self) -> list[Change]:
@@ -127,6 +132,16 @@ class Session:
             if (files.read(path) if path.exists() else None) != after:
                 raise EditError(f"{path.name} was changed since the revert; nothing was brought back")
         return [Change(path, after, before) for path, before, after in self.reverted]
+
+    def bring_back(self, changes: list[Change]) -> None:
+        """Write what the last revert took away. Which of it the app made, and which a person, is as it was before."""
+        known = self.known_then
+        self.write(changes)
+        for c in changes:
+            if c.path in known:
+                self.files[c.path] = replace(known[c.path])
+            else:
+                self.files.pop(c.path, None)
 
     @contextmanager
     def all_or_nothing(self, changes: list[Change]) -> Iterator[None]:
@@ -166,6 +181,7 @@ def _store(path: Path, text: str | None) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         files.write(path, text)
         return
+    files.may_write(path)
     path.unlink(missing_ok=True)
     for folder in path.parents:
         if not _emptied(folder) or folder.name == "packages":

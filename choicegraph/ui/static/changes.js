@@ -1,6 +1,6 @@
 // The bar at the bottom: what the project changes, each change with its Undo, "Revert this model" and "Revert all".
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { fmt, focusOn, plural } from "./common.js";
+import { fmt, focusOn, labelOf, plural } from "./common.js";
 
 const shown = (c, v) => {
   if (v === null || v === undefined) return c.kind === "term" || c.kind === "row" ? "not there" : "the standard value";
@@ -17,9 +17,15 @@ function wordFor(items) {
 // some of the changes are older than the app, or made by hand beside its own; one can be both, changed before and again since
 function askingWords({ items, older, made }) {
   const [c] = items;
+  if (items.length === 1 && c.held_changed) return `${labelOf(c.steps[0])} had changes from before the app started too.`;
   if (items.length === 1) return made ? `${c.name} was changed before the app started too: it was ${shown(c, c.held)} then.` : "This was changed before the app started, or by hand.";
   return `${older === items.length ? "All" : older} of these ${items.length} ${older === 1 ? "was" : "were"} changed before the app started, or by hand.`;
 }
+
+// the two ways back of the first of them: to what it was when the app started, and to what it was before any change
+const backTo = (words) => words === "not there" ? "Take it out again" : `Back to ${words}`;
+const back = ([c, ...more]) => more.length ? ["Revert only what changed since", `Revert all ${more.length + 1}`] :
+  c.held_changed ? ["Put it back with them", "Put it back without them"] : [backTo(shown(c, c.held)), c.here ? backTo(shown(c, c.was)) : "Revert it"];
 
 export function ChangeBar({ changes, step, saving, idle, undo }) {
   const [show, setShow] = useState(false);
@@ -29,17 +35,18 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
   const all = groups.flatMap((g) => g.items);
   const here = step && counts[step] || 0;
   const asked = useRef(null);
+  const nameOf = (button) => button.dataset.of || button.textContent;  // the list has many a button that says Undo
   const revert = (what, items) => {
     const older = items.filter((c) => c.older).length;
     if (!older) { undo(what); return; }
     const from = document.activeElement;
-    setAsking({ what, items, older, made: items.filter((c) => c.here).length, from: from && from.textContent });
+    setAsking({ what, items, older, made: items.filter((c) => c.here).length, from: from && nameOf(from) });
     focusOn(() => asked.current && asked.current.querySelector("button:last-child"));
   };
   const keep = () => {  // back to the button that asked, which is drawn again
     const { from } = asking;
     setAsking(null);
-    focusOn(() => [...document.querySelectorAll(".savebar button, .chlist button")].find((b) => b.textContent === from));
+    focusOn(() => [...document.querySelectorAll(".savebar button, .chlist button")].find((b) => nameOf(b) === from));
   };
   const go = (more) => { const a = asking; setAsking(null); undo({ ...a.what, ...more }); };
   if (!total) return html`<div class="savebar"><span class="mut">${saving ? "Saving…" : changes.back ? "Everything is back as it was." : idle}</span>
@@ -47,17 +54,17 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
   const models = groups.filter((g) => g.step).length;
   return html`${show ? html`<div class="chlist" role="region" aria-label="Changes">${groups.map((g) => {
       const mine = all.filter((c) => c.steps.includes(g.step));
-      return html`<div class="chg"><b>${g.name}</b><button class="link" onClick=${() => revert({ step: g.step }, mine)}>${g.step ? "Revert this model" : "Revert the order"}</button>
+      return html`<div class="chg"><b>${g.name}</b><button class="link" data-of=${`step ${g.step}`} aria-label=${g.step ? `Revert this model: ${g.name}` : null} onClick=${() => revert({ step: g.step }, mine)}>${g.step ? "Revert this model" : "Revert the order"}</button>
           <span class="mut mono sm files">${g.files.join(", ")}</span></div>
         ${g.items.map((c) => html`<div class=${`chl${c.kind === "number" ? "" : " t"}`} key=${c.id}>
           <span title=${`${c.name} ${c.at}`}>${c.name} <span class="mut">${c.at}</span></span>
           <span class="old">${shown(c, c.was)}</span><span class="new">${gone(c, c.now)}</span>
-          <button class="link" aria-label=${`Undo ${c.name} ${c.at}`} onClick=${() => c.here ? revert({ items: [c.id] }, [c]) : undo({ items: [c.id] })}>Undo</button></div>`)}`;
+          <button class="link" data-of=${c.id} aria-label=${`Undo ${c.name} ${c.at}`} onClick=${() => c.here ? revert({ items: [c.id] }, [c]) : undo({ items: [c.id] })}>Undo</button></div>`)}`;
     })}</div>` : null}
   ${asking ? html`<div class="savebar dirty" role="alertdialog" aria-label="Revert changes" aria-describedby="revert-asks" ref=${asked} onKeyDown=${(e) => { if (e.key === "Escape") keep(); }}>
     <span id="revert-asks"><b>Revert ${asking.items.length === 1 ? "this change" : `all ${asking.items.length} changes`}?</b> ${askingWords(asking)}</span>
-    <span class="right row-gap">${asking.made ? html`<button class="btn" onClick=${() => go({ made_here: true })}>${asking.items.length === 1 ? `Back to ${shown(asking.items[0], asking.items[0].held)}` : "Revert only what changed since"}</button>` : null}
-      <button class="btn strong" onClick=${() => go({})}>${asking.items.length > 1 ? `Revert all ${asking.items.length}` : asking.made ? `Back to ${shown(asking.items[0], asking.items[0].was)}` : "Revert it"}</button>
+    <span class="right row-gap">${asking.made ? html`<button class="btn" onClick=${() => go({ made_here: true })}>${back(asking.items)[0]}</button>` : null}
+      <button class="btn strong" onClick=${() => go({})}>${back(asking.items)[1]}</button>
       <button class="btn" onClick=${keep}>${asking.items.length > 1 ? "Keep them" : "Keep it"}</button></span></div>` :
   html`<div class="savebar dirty"><b>${plural(total, wordFor(all))} changed</b><span class="mut">${models ? `in ${plural(models, "model")}` : "in the run order"}${saving ? ", saving…" : ""}</span>
     <button class="link" aria-expanded=${show ? "true" : "false"} onClick=${() => setShow(!show)}>${show ? "Hide changes" : "Show changes"}</button>
