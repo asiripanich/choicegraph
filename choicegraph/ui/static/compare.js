@@ -92,7 +92,7 @@ export function CompareScreen({ hash, signature }) {
       <${Title} state=${state} view=${fresh ? view : null} columns=${columns} here=${here} some=${some} askSave=${() => setSaving(true)} />
       ${fresh && Object.keys(view.warned).length ? html`<div class="cwarned" role="note">${Object.entries(view.warned).map(([name, why]) => html`<p key=${name}><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${ticked(sentence(why, [...known]))}
         ${name === state.base ? null : html` <button class="link" onClick=${() => go({ places: take(state.places, name) })} aria-label=${`Leave ${name} out`}>Leave it out</button>`}</p>`)}</div>` : null}
-      ${view ? html`<${Who} run=${state.base} levels=${view.levels} filters=${state.filters} segments=${view.segments} fresh=${fresh}
+      ${view ? html`<${Who} run=${state.base} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} fresh=${fresh}
         setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} />` : null}
       ${!ready ? html`<section class="ccard cstate"><h2>${state.base} is gone</h2><p class="mut">There is no saved run of this name any more. Pick another base on the left.</p></section>` : null}
       ${failed ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed, [...known])}</p>

@@ -10,6 +10,7 @@ wait for their turn only the newest is worked out; the others are answered with 
 
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import math
@@ -19,7 +20,7 @@ from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from ..errors import DataError, SpecError
-from ..yaml_lines import key_lines
+from . import files
 from .edits import EditError
 from .words import Words, plain_name
 
@@ -131,27 +132,30 @@ class Dashboard:
         dry: bool = False,
         seen: str | None = None,
     ) -> dict:
-        """The lines a segment adds to segments.yaml; without `dry`, written there too. seen: what an answer said of the file, so that
-        lines are only written to the file they were shown for."""
+        """The lines that a segment adds to segments.yaml (and takes out, when it takes the place of one of its name); without `dry`,
+        written there too. seen: what an answer said of the file, so that lines go only into the file they were shown for."""
         from ..core.settings import segments
 
         segment = segments.parse(name, {**filters, segments.DESCRIPTION: description})
         wrong = segments.problems(segment, self._declarations())
         if wrong:
             raise EditError(wrong[0])
-        root = self.workspace.root
+        path = self.workspace.root / segments.FILE
         with self.workspace.writing():
-            path = root / segments.FILE
-            was = path.read_bytes() if path.is_file() else b""
-            taken = (name,) in key_lines(was.decode("utf-8", "replace"))
-            lines = segments.write(root, segment, replace=taken, dry=True)
-            now = hashlib.sha1(was).hexdigest()
-            out = {"name": name, "file": segments.FILE, "lines": lines, "taken": taken, "seen": now}
+            was = files.read(path) if path.is_file() else ""
+            before, now = files.plain(was), hashlib.sha1(was.encode()).hexdigest()
+            taken = segments.has(before, name)
+            after = segments.put(before, segment, replace=taken)
+            out = {"name": name, "file": segments.FILE, "lines": _changed(before, after), "taken": taken, "seen": now}
             if dry:
                 return out
             if seen != now:
                 raise EditError(f"{segments.FILE} changed since these lines were shown; look at them again")
-            segments.write(root, segment, replace=replace)
+            if taken and not replace:
+                raise EditError(
+                    f"{segments.FILE} has a segment {name!r} already; give this one another name, or replace it"
+                )
+            files.write(path, files.as_was(was, after))
         return out
 
     def save(self, base: str, runs: Sequence[str], segment: str | None, anyway: Collection[str] = ()) -> dict:
@@ -183,13 +187,18 @@ class Dashboard:
         words = self._words()
         for panel in [*view["heads"], *view["panels"]]:
             step = panel["step"] or ""
-            panel["by"] = [k for k in panel["by"] if panel["kind"] != "bins" or k not in ("lo", "hi")]
             panel["said"] = words.steps.get(step) or words.tables.get(panel["name"], "")
             for row in [*panel["alternatives"], *panel["groups"]]:
                 row["said"] = _row(words, row, panel["by"], step)
         for head in view["heads"]:
             head["said"] = head["said"] or plain_name(head["name"])
         return view
+
+
+def _changed(before: str, after: str) -> list[str]:
+    """The lines an edit takes out of a file (`- `) and puts into it (`+ `)."""
+    lines = difflib.ndiff(before.splitlines(), after.splitlines())
+    return [line for line in lines if line[:2] in ("- ", "+ ") and line[2:].strip()]
 
 
 def _row(words: Words, row: dict, by: Sequence[str], step: str) -> str:

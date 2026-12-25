@@ -2,7 +2,7 @@
 // that writes a filter, and the lines a named segment adds to segments.yaml.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, soft } from "./common.js";
-import { between, chips, chipText, joined, levelName, line, oneOf, rowsOf, sameFilters, whole } from "./compare-numbers.js";
+import { between, chips, chipText, delta, joined, levelName, line, Mark, oneOf, rowsOf, sameFilters, whole, words } from "./compare-numbers.js";
 
 const q = encodeURIComponent;
 const REACH = {
@@ -32,7 +32,7 @@ function learn(run, table, column, v) {
 }
 
 // ---------------------------------------------------------------------- the segment and its levels
-export function Who({ run, levels, filters, segments, fresh, setFilters, saving, setSaving, onSaved }) {
+export function Who({ run, levels, columns, filters, segments, fresh, setFilters, saving, setSaving, onSaved }) {
   const [edit, setEdit] = useState(null);  // {table, at}: the filter being written; at -1 for a new one
   const [more, setMore] = useState(false);
   const back = useRef(null);  // where the focus goes when the editor closes
@@ -56,7 +56,7 @@ export function Who({ run, levels, filters, segments, fresh, setFilters, saving,
   const hidden = others.filter((l) => !filters[l.table]);
   const rest = more ? others : others.filter((l) => filters[l.table]);
   const longest = Math.max(...main.map((l) => levelName(l.table).length + 2 * whole(l.rows).length + 4));  // a head's letters
-  const box = (l, i) => html`<${Level} key=${l.table} level=${l} run=${run} filters=${filters} arrow=${i > 0} fresh=${fresh}
+  const box = (l, i) => html`<${Level} key=${l.table} level=${l} columns=${columns} run=${run} filters=${filters} arrow=${i > 0} fresh=${fresh}
     open=${edit && edit.table === l.table ? edit : null} start=${start} drop=${(at) => set(l.table, chips(filters[l.table]).filter((_, k) => k !== at))} />`;
   return html`<section class="ccard cwho" aria-label="Who and what to count">
     <div class="cwho-head">
@@ -77,11 +77,13 @@ export function Who({ run, levels, filters, segments, fresh, setFilters, saving,
   </section>`;
 }
 
-function Level({ level, run, filters, arrow, fresh, open, start, drop }) {
+function Level({ level, columns, run, filters, arrow, fresh, open, start, drop }) {
   const { table, kept, rows } = level;
   const own = chips(filters[table]);
   const above = fresh && level.narrowed_by.length > 0;
   const name = levelName(table);
+  // the runs that keep another number of rows than the base: a model made them, or the column of the filter
+  const differ = columns.filter((c) => level.changes[c.name] && level.changes[c.name].change).map((c) => ({ c, w: words(delta(level, level, c.name), c) }));
   const reach = own.length && above ? "Filtered here and before" : own.length ? "Filtered here" : above ? "Narrowed by the filters before"
     : fresh && kept < rows ? "Without what a run left out" : `All ${name.toLowerCase()} kept`;
   return html`<div class=${`clevel${open ? " open" : ""}`} role="group" aria-label=${name}>
@@ -90,6 +92,7 @@ function Level({ level, run, filters, arrow, fresh, open, start, drop }) {
     <div class="ctrack" aria-hidden="true"><i style=${{ width: `${kept ? Math.max(0.5, 100 * kept / rows) : 0}%` }}></i></div>
     ${own.map((c, i) => html`<${Chip} key=${c.text} chip=${c} run=${run} table=${table} edit=${start(table, i)} drop=${() => drop(i)} open=${open && open.at === i} />`)}
     <p class="mut csmall">${reach}</p>
+    ${fresh && differ.length ? html`<p class="clevel-runs">${differ.map(({ c, w }) => html`<span key=${c.name} class=${w.note === "clear" ? "clear" : ""} title=${`${c.name}: ${whole(level.values[c.name])} ${name.toLowerCase()} kept, ${w.text}${w.note === "clear" ? ", clear" : ""}`}><${Mark} slot=${c.slot} /><span class="sr-only">${c.name} </span>${w.text}</span>`)}</p>` : null}
     <button class="btn small" aria-expanded=${!!open && open.at < 0} aria-label=${`Add a filter on ${name.toLowerCase()}`} onClick=${start(table, -1)}>+ Filter</button>
   </div>`;
 }
@@ -271,7 +274,7 @@ function SaveSegment({ filters, close, onSaved }) {
       <button class="btn strong" disabled=${!ready} onClick=${save}>${plan && plan.taken ? "Replace the segment" : "Save segment"}</button>
     </div>
     ${error ? html`<p class="error sm" role="alert">${error}</p>` : null}
-    ${plan ? html`<div><p class="mut sm" role="status">${plan.taken ? html`<span class="mono">${plan.file}</span> has a segment of this name. These lines take its place:` : html`Adds to <span class="mono">${plan.file}</span>:`}</p>
-      <pre class="clines">${plan.lines.map((l) => `+ ${l}`).join("\n")}</pre></div>` : html`<p class="mut sm">Give it a name to see the lines it adds to <span class="mono">segments.yaml</span>.</p>`}
+    ${plan ? html`<div><p class="mut sm" role="status">${plan.taken ? html`<span class="mono">${plan.file}</span> has a segment of this name. These lines change:` : html`Adds to <span class="mono">${plan.file}</span>:`}</p>
+      <pre class="clines">${plan.lines.map((l) => html`<span class=${l[0] === "-" ? "gone" : ""}>${l}${"\n"}</span>`)}</pre></div>` : html`<p class="mut sm">Give it a name to see the lines it adds to <span class="mono">segments.yaml</span>.</p>`}
   </div>`;
 }

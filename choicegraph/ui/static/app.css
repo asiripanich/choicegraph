@@ -441,6 +441,9 @@ details.summary summary { cursor: pointer; }
 .clevel-head h3 { flex: 1; font-size: 14px; }
 .clevel-head strong { font-size: 15.5px; }
 .clevel-head .mut { font-size: 12px; }
+.clevel-runs { display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; }
+.clevel-runs > span { display: inline-flex; align-items: center; gap: 4px; }
+.clevel-runs .clear { color: var(--ink); font-weight: 600; }
 .ctrack { height: 4px; border-radius: 2px; background: var(--thin); overflow: hidden; }
 .ctrack i { display: block; height: 4px; border-radius: 2px; background: #1f5fb0; }
 .ctrack .going { width: 30%; animation: cgoing 1.4s ease-in-out infinite alternate; }
@@ -493,6 +496,7 @@ details.summary summary { cursor: pointer; }
 .txt.cplain { font-family: var(--sans); font-size: 13px; }
 .clines, .ccode { margin: 5px 0 0; padding: 7px 10px; border-radius: 8px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; font-variant-ligatures: none; }
 .clines { background: var(--good-bg); color: var(--good); }
+.clines .gone { display: block; margin: 0 -10px; padding: 0 10px; background: var(--bad-bg); color: var(--bad); }
 .ccode { background: var(--soft); border: 1px solid var(--line); margin: 8px 0; }
 
 /* its headline figures */

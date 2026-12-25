@@ -7,7 +7,8 @@
     warned                run -> what to know of one that is there all the same
     filters, segment      the filters it is under, table -> expression, and the saved segment they are, if they are one
     segments              the saved ones
-    levels                a table of households each, from the top: its rows, how many the filters keep in the base, its own filter
+    levels                a table of households each, from the top: its rows, how many the filters keep in the base, its own
+                          filter, and how many they keep in each column (values and changes, as a panel's row has them)
     heads, panels         the tables of one number, and the others: `_what` here, and their rows in core.dashboard.rows
     left_out              model or summary -> why it has no panel
     command               the command that prints the same; None when the filters have no name yet
@@ -44,7 +45,7 @@ from ..world.layout import Layout
 from .index import Index, Table
 from .levels import Level, above
 from .panels import Panel, Panels, panels
-from .rows import FEW, Column, Shown, alike, keys_for, made, usable
+from .rows import FEW, Column, Shown, alike, counted, keys_for, made, usable
 
 OPEN = 24  # runs that stay open for the next question
 KEPT = 96  # answers of single runs (their tables under some filters) kept for the next question
@@ -52,6 +53,7 @@ RUN, SEEDS, STUDY = "run", "seeds", "study"  # the kinds
 WRONG = (SpecError, DataError, OSError, pl.exceptions.PolarsError)  # what reading a run that is not whole raises
 
 T = TypeVar("T")
+Counts = Mapping[str, tuple[int, int]]  # table -> how many of its rows the filters keep, and all
 
 
 @dataclass(frozen=True)
@@ -77,7 +79,7 @@ class _Seen:
     tables: dict[str, Table]
     folder: Path
     tree: dict[str, Level] = field(default_factory=dict)
-    rows: dict[str, tuple[int, int]] = field(default_factory=dict)  # table -> its rows kept, and all; {}: not known
+    rows: Counts = field(default_factory=dict)  # {}: not known
 
     def whole(self, panel: Panel) -> pl.DataFrame | None:
         """The table for everyone of one of the project's summaries, as the run wrote it."""
@@ -118,7 +120,7 @@ class Board:
 
     def __init__(self, root: str | Path, folders: Mapping[str, Path] | None = None) -> None:
         self.root = Path(root)
-        self.folders = dict(folders or {})
+        self._elsewhere = dict(folders or {})
         self.reading: Path | None = None  # the run whose tables are being worked out, for a page that waits to say so
         self._lock = threading.RLock()  # one thread at a time reads runs: an open run is not made to be shared
         self._open: OrderedDict[tuple, Index] = OrderedDict()
@@ -196,7 +198,7 @@ class Board:
             "filters": asked,
             "segment": named,
             "segments": [{"name": n, "description": s.description, "filters": s.filters} for n, s in have.items()],
-            "levels": _levels(list(own.values()), asked),
+            "levels": _levels(list(own.values()), sides, asked),
             "heads": heads,
             "panels": panels_,
             "left_out": left_out,
@@ -232,8 +234,8 @@ class Board:
     def _run(self, name: str) -> Run:
         """The finished run or runs of this name: runs/NAME, or runs/NAME/seed_K for one seed."""
         head, _, seed = name.partition("/")
-        folder = self.folders.get(name) or saved_runs.run_folder(self.root, head)
-        if seed and name not in self.folders:
+        folder = self._elsewhere.get(name) or saved_runs.run_folder(self.root, head)
+        if seed and name not in self._elsewhere:
             saved_runs.check_name(seed)
             folder = study_runs.run_folder(folder, seed) if study_runs.is_study(folder) else folder / seed
         if study_runs.is_study(folder):
@@ -419,9 +421,8 @@ class Board:
             if b.run.kind != STUDY:
                 seen = [(own[str(a.folder)], self._see(r, asked, without)) for a, r in b.pairs]
                 columns.append({"name": name, **said, "n": len(b.pairs)})
-                sides.append(
-                    _Side(name, name, seen[0][1].panels, seen[0][1].decl, [(a.tables, r.tables) for a, r in seen])
-                )
+                tables, rows = [(a.tables, r.tables) for a, r in seen], [(a.rows, r.rows) for a, r in seen]
+                sides.append(_Side(name, name, seen[0][1].panels, seen[0][1].decl, tables, rows))
                 continue
             shown, decl = _declared(b.run.first)
             found = self._sides(b.run, asked)
@@ -429,7 +430,7 @@ class Board:
                 columns.append({"name": side.name, **said, "scenario": side.scenario, "n": side.draws})
                 before = own[str(b.pairs[0][0].folder)].tables if side is found[0] else found[0].tables
                 pair = [(before, side.tables)]
-                sides.append(_Side(side.name, name, shown, decl, pair, side.ranges, side is not found[0]))
+                sides.append(_Side(side.name, name, shown, decl, pair, [], side.ranges, side is not found[0]))
         return columns, sides
 
 
@@ -442,6 +443,7 @@ class _Side:
     panels: Panels
     decl: Declarations
     pairs: list[tuple[Mapping[str, Table], Mapping[str, Table]]]  # what the change is from, and its own: name -> table
+    rows: Sequence[tuple[Counts, Counts]]  # table -> its rows, as _Seen has them
     ranges: Mapping[str, pl.DataFrame] = field(default_factory=dict)  # of a study, also of a model's nests
     of_change: bool = False
 
@@ -525,7 +527,7 @@ def _what(shown: Shown, top: _Seen, asked: Mapping[str, str]) -> dict:
         "stage": panel.stage,
         "table": s.table,
         "kind": s.kind,
-        "by": shown.keys,
+        "by": [*s.by, *([s.share_of] if s.share_of else [])],
         "rows": rows,
         "few": rows is not None and rows < FEW,
         "narrowed": all(t.narrowed for t in tables),
@@ -559,26 +561,31 @@ def _counts_a_level(panel: Panel, tree: Mapping[str, Level]) -> bool:
     return s.kind == "stat" and s.stat == "count" and s.where is None and not s.by and s.table in tree
 
 
-def _levels(own: list[_Seen], asked: Mapping[str, str]) -> list[dict]:
+def _levels(own: list[_Seen], sides: list[_Side], asked: Mapping[str, str]) -> list[dict]:
     """The tables that belong to households, and how many of their rows the filters keep: the mean over the base's seeds."""
     top = own[0]
     if not top.rows:
         return []
-
-    def mean(table: str, k: int) -> int:
-        return round(sum(seen.rows[table][k] for seen in own) / len(own))
-
-    return [
-        {
-            "table": table,
-            "parent": level.parent,
-            "kept": mean(table, 0),
-            "rows": mean(table, 1),
-            "filter": asked.get(table),
-            "narrowed_by": [t for t in above(top.tree, table)[1:] if t in asked],
+    out = []
+    for table, level in top.tree.items():
+        each = {
+            side.name: [(a[table][0], b[table][0]) for a, b in side.rows]
+            for side in sides
+            if side.rows and all(table in rows for pair in side.rows for rows in pair)
         }
-        for table, level in top.tree.items()
-    ]
+        kept = [seen.rows[table][0] for seen in own]
+        out.append(
+            {
+                "table": table,
+                "parent": level.parent,
+                "kept": round(sum(kept) / len(own)),
+                "rows": round(sum(seen.rows[table][1] for seen in own) / len(own)),
+                "filter": asked.get(table),
+                "narrowed_by": [t for t in above(top.tree, table)[1:] if t in asked],
+                **counted(kept, each),
+            }
+        )
+    return out
 
 
 def _command(base: str, beside: Mapping[str, Beside], asked: Mapping[str, str], segment: str | None) -> str | None:
