@@ -463,7 +463,10 @@ draws the choice. The sections below take them in turn.</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">probabilities</span></code></p></td>
 <td><p>draw from a table of probabilities in place of <code class="docutils literal notranslate"><span class="pre">utilities:</span></code> (see below)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reasons</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">labels</span></code></p></td>
+<td><p>what <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> calls the parts of the utility (<a class="reference internal" href="#labels">below</a>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">reasons</span></code></p></td>
 <td><p>whose reasons this model's choice log keeps, over <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">reasons:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>: <code class="docutils literal notranslate"><span class="pre">all</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>, a percent such as <code class="docutils literal notranslate"><span class="pre">1%</span></code>, or <code class="docutils literal notranslate"><span class="pre">{households:</span> <span class="pre">[1001]}</span></code> (see <a class="reference internal" href="../concepts/choice-log.html#whose-reasons-are-kept"><span class="std std-ref">the choice log</span></a>)</p></td>
 </tr>
 </tbody>
@@ -712,9 +715,25 @@ above a few hundredths of a percent says the spec needs fixing, not a bigger lim
 by each alternative's coefficient. Explain output names a term at each alternative as
 <code class="docutils literal notranslate"><span class="pre">term</span> <span class="pre">&#64;</span> <span class="pre">alternative</span></code>, and each line traces to its CSV row:</p>
 <ul class="simple">
-<li><p>the choice log's reasons, which <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> lists, by coefficient: <code class="docutils literal notranslate"><span class="pre">b_workers[alt]</span> <span class="pre">&#64;</span> <span class="pre">two</span></code></p></li>
+<li><p>the choice log's reasons, by coefficient: <code class="docutils literal notranslate"><span class="pre">b_workers[alt]</span> <span class="pre">&#64;</span> <span class="pre">two</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">BoundModel.explain</span></code> by whole term: <code class="docutils literal notranslate"><span class="pre">b_workers[alt]</span> <span class="pre">*</span> <span class="pre">hh.workers</span> <span class="pre">&#64;</span> <span class="pre">two</span></code></p></li>
 </ul>
+</section>
+<section id="labels">
+<h3>Labels<a class="headerlink" href="#labels" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> names a part of the utility by its coefficient, such as <code class="docutils literal notranslate"><span class="pre">coef_ivt</span></code>. <code class="docutils literal notranslate"><span class="pre">labels:</span></code> gives it plain words:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">labels</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">parking</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">daily_parking_cost</span><span class="p p-Indicator">]</span><span class="w">                    </span><span class="c1"># a column</span>
+<span class="w">  </span><span class="nt">fare</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">FAR</span><span class="p p-Indicator">]</span><span class="w">                                      </span><span class="c1"># a skim, or the end of its name: WLK_LRF_WLK_FAR</span>
+<span class="w">  </span><span class="nt">cars owned</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">ASC_no_auto</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">ASC_auto_deficient</span><span class="p p-Indicator">]</span><span class="w">    </span><span class="c1"># coefficients</span>
+<span class="w">  </span><span class="nt">travel time</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">coef_ivt</span><span class="p p-Indicator">]</span><span class="w">                          </span><span class="c1"># what is left of coef_ivt</span>
+</pre></div>
+</div>
+<p>A label takes every part that reads one of its names: a coefficient, an attribute, a column, a constant or a skim. Where
+one term adds up several things, as a generalised cost adds time, fare and parking, each of them finds its own label, so
+<code class="docutils literal notranslate"><span class="pre">explain</span></code> can tell parking from time although both share <code class="docutils literal notranslate"><span class="pre">coef_ivt</span></code>. The first label that fits wins, so put the
+special ones first. Labels are read only by <code class="docutils literal notranslate"><span class="pre">explain</span></code>: they change no utility and cost a run nothing.
+A name the utilities do not read is an error.</p>
 </section>
 </section>
 <section id="names-in-expressions">
@@ -1314,6 +1333,7 @@ names it with <code class="docutils literal notranslate"><span class="pre">alter
 <li><a class="reference internal" href="#writing-terms">Writing terms</a></li>
 <li><a class="reference internal" href="#when-a-chooser-can-t-choose">When a chooser can't choose</a></li>
 <li><a class="reference internal" href="#explain">Explain</a></li>
+<li><a class="reference internal" href="#labels">Labels</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#names-in-expressions">Names in expressions</a></li>

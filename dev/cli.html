@@ -1109,29 +1109,84 @@ error that names the closest one. The order is project.yaml, then local.yaml, th
 </section>
 <section id="explain">
 <h2>explain<a class="headerlink" href="#explain" title="Link to this heading">¶</a></h2>
-<p>The choices of one household, each with its probability:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">household</span><span class="o">=</span><span class="m">332073</span><span class="w"> </span>--top<span class="w"> </span><span class="m">3</span>
-<span class="go">4 tours made the tour_mode_choice choice; top reasons: coef_ivt[chooser.tour_purpose] -0.34, ASC_auto_sufficient[chooser.tour_purpose,alt] @ WALK_LOC -0.2, transit_CBD_ASC[chooser.tour_purpose,alt] @ WALK_LOC +0.2</span>
-<span class="go">  tour_id 480412317 chose DRIVEALONEFREE (p 0.703, ahead by 1.73)</span>
-<span class="go">  tour_id 480413001 chose WALK_LOC (p 0.0237, ahead by 0.0705)</span>
-<span class="go">  tour_id 480414317 chose DRIVEALONEFREE (p 0.734, ahead by 0.297)</span>
-<span class="go">  tour_id 480414333 chose SHARED2FREE (p 0.219, ahead by 1.45)</span>
-</pre></div>
-</div>
-<p>One tour, by its key:</p>
+<p>Why one tour took its mode, and not the likeliest of the others:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">key</span><span class="o">=</span><span class="m">480412317</span>
-<span class="go">tour_id 480412317 chose DRIVEALONEFREE (p 0.703, ahead by 1.73); top reasons: coef_age16p_sr_multiplier[chooser.tour_purpose,alt] @ SHARED2FREE +0.19, coef_age16p_sr_multiplier[chooser.tour_purpose,alt] @ SHARED3FREE +0.13</span>
+<span class="go">Tour 480412317 took DRIVEALONEFREE, as the model expected.</span>
+<span class="go">The model gave it 70%. Next was SHARED2FREE, at 14%.</span>
+
+<span class="go">Compared with SHARED2FREE:</span>
+<span class="go">  For it       age and household size</span>
+<span class="go">  Against it   cars owned</span>
 </pre></div>
 </div>
-<p>Why the choosers of one option chose it (<code class="docutils literal notranslate"><span class="pre">--where</span> <span class="pre">option=WALK</span></code>). This run kept no reasons for them, so <code class="docutils literal notranslate"><span class="pre">explain</span></code>
-<a class="reference internal" href="concepts/choice-log.html#reasons-of-a-run-that-kept-none"><span class="std std-ref">works them out from the saved run</span></a> and says so:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>runs/base<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">option</span><span class="o">=</span>WALK<span class="w"> </span>--top<span class="w"> </span><span class="m">3</span>
-<span class="go">4,095 tours chose WALK; top reasons: ASC_no_auto[chooser.tour_purpose,alt] @ WALK +0.82, ASC_no_auto[chooser.tour_purpose,alt] @ WALK_LOC -0.27, ASC_no_auto[chooser.tour_purpose,alt] @ TNC_SINGLE -0.24 (from the 1,365 of 4,095 choices)</span>
-<span class="go">note: reasons worked out now, from the run's saved tables</span>
-<span class="go">note: tour_mode_choice has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: tours.destination (written by activitysim.atwork_subtour_destination); tours.duration (written by activitysim.atwork_subtour_scheduling); tours.end (written by activitysim.atwork_subtour_scheduling); tours.start (written by activitysim.atwork_subtour_scheduling); tours.tour_mode (written by activitysim:school_escort_tour_modes, activitysim.atwork_subtour_mode_choice)</span>
+<p>The same with every number, side by side (<code class="docutils literal notranslate"><span class="pre">--detail</span></code>):</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">key</span><span class="o">=</span><span class="m">480412317</span><span class="w"> </span>--detail
+<span class="go">Tour 480412317 took DRIVEALONEFREE, as the model expected.</span>
+<span class="go">The model gave it 70%. Next was SHARED2FREE, at 14%.</span>
+
+<span class="go">                                   taken          next         third</span>
+<span class="go">                          DRIVEALONEFREE   SHARED2FREE   SHARED3FREE</span>
+
+<span class="go">age and household size                 -         -1.37         -1.37</span>
+<span class="go">cars owned                             -         +0.20         -0.08</span>
+<span class="go">tolls                              -0.01         -0.01             -</span>
+<span class="go">running cost                       -0.15         -0.15         -0.15</span>
+<span class="go">walking and access                 -0.22         -0.22         -0.22</span>
+<span class="go">travel time                        -0.19         -0.19         -0.19</span>
+
+<span class="go">utility                            -0.57         -1.73         -2.00</span>
+<span class="go">random draw                        +1.30         +0.74         +0.67</span>
+<span class="go">total, the highest wins            +0.73         -1.00         -1.33</span>
+<span class="go">probability                          70%           14%          9.6%</span>
+
+<span class="go">9 more options were less likely and 9 were not available.</span>
 </pre></div>
 </div>
-<p>Shares instead of reasons:</p>
+<p>Each row is a part of the utility, named by the model's <a class="reference internal" href="models/spec.html#labels"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">labels:</span></code></span></a> or else by its coefficient,
+and the parts add up to the utility. The random draw is the one the run made.</p>
+<p>What sets the choosers of one option apart from those that could have taken it and did not (<code class="docutils literal notranslate"><span class="pre">--where</span> <span class="pre">option=WALK</span></code>,
+also with <code class="docutils literal notranslate"><span class="pre">--detail</span></code>):</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">option</span><span class="o">=</span>WALK
+<span class="go">12,062 tours took WALK. The model expected 12,108.</span>
+<span class="go">Another 65,263 tours could have taken it and did not.</span>
+
+<span class="go">  The difference   walking and access. It counts 4 times as much against it for the others.</span>
+<span class="go">  Next             cars owned, a fifth as much</span>
+<span class="go">  Chance           decided 5,528 of the 12,062: the model's favourite for them was another, mostly DRIVEALONEFREE</span>
+</pre></div>
+</div>
+<p>The choices of one household, a line each:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">household</span><span class="o">=</span><span class="m">332073</span>
+<span class="go">4 tours</span>
+<span class="go">  tour 480412317 took DRIVEALONEFREE (70%); next SHARED2FREE (14%)</span>
+<span class="go">  tour 480413001 took WALK_LOC (2.4%); its favourite was DRIVEALONEFREE (61%)</span>
+<span class="go">  tour 480414317 took DRIVEALONEFREE (73%); next SHARED2FREE (15%)</span>
+<span class="go">  tour 480414333 took SHARED2FREE (22%); its favourite was DRIVEALONEFREE (60%)</span>
+</pre></div>
+</div>
+<p>With no <code class="docutils literal notranslate"><span class="pre">--where</span></code>, every option with how many took it and how many the model expected:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice
+<span class="go">176,155 tours chose. 58% of them took the model's favourite.</span>
+
+<span class="go">                   took it   share   expected</span>
+
+<span class="go">  DRIVEALONEFREE    56,701     32%     56,764</span>
+<span class="go">  SHARED3FREE       41,325     23%     41,542</span>
+<span class="go">  SHARED2FREE       40,226     23%     40,009</span>
+<span class="go">  WALK              12,062    6.8%     12,108</span>
+<span class="go">  WALK_LOC           5,884    3.3%      5,906</span>
+<span class="go">  TNC_SINGLE         4,985    2.8%      5,051</span>
+<span class="go">  WALK_LRF           3,048    1.7%      3,035</span>
+<span class="go">  BIKE               2,647    1.5%      2,597</span>
+<span class="go">  DRIVE_HVY          2,641    1.5%      2,621</span>
+<span class="go">  WALK_HVY           2,409    1.4%      2,359</span>
+
+<span class="go">10 more options were taken less often.</span>
+
+<span class="go">To see why, ask about one option (option=DRIVEALONEFREE) or one chooser (key=...).</span>
+</pre></div>
+</div>
+<p>Weighted shares alone, one row for every option chosen:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--shares
 <span class="go">shape: (20, 4)</span>
 <span class="go">┌──────────────────┬────────────────┬─────────┬──────────┐</span>
@@ -1139,26 +1194,26 @@ error that names the closest one. The order is project.yaml, then local.yaml, th
 <span class="go">│ ---              ┆ ---            ┆ ---     ┆ ---      │</span>
 <span class="go">│ str              ┆ str            ┆ f64     ┆ f64      │</span>
 <span class="go">╞══════════════════╪════════════════╪═════════╪══════════╡</span>
-<span class="go">│ tour_mode_choice ┆ DRIVEALONEFREE ┆ 56704.0 ┆ 0.321884 │</span>
-<span class="go">│ tour_mode_choice ┆ SHARED3FREE    ┆ 41235.0 ┆ 0.234073 │</span>
-<span class="go">│ tour_mode_choice ┆ SHARED2FREE    ┆ 40231.0 ┆ 0.228374 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK           ┆ 12121.0 ┆ 0.068806 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_LOC       ┆ 5887.0  ┆ 0.033418 │</span>
-<span class="go">│ tour_mode_choice ┆ TNC_SINGLE     ┆ 5007.0  ┆ 0.028423 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_LRF       ┆ 3049.0  ┆ 0.017308 │</span>
-<span class="go">│ tour_mode_choice ┆ BIKE           ┆ 2646.0  ┆ 0.01502  │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVE_HVY      ┆ 2638.0  ┆ 0.014975 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_HVY       ┆ 2410.0  ┆ 0.013681 │</span>
-<span class="go">│ tour_mode_choice ┆ TNC_SHARED     ┆ 1258.0  ┆ 0.007141 │</span>
-<span class="go">│ tour_mode_choice ┆ TAXI           ┆ 671.0   ┆ 0.003809 │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVE_LRF      ┆ 651.0   ┆ 0.003695 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_EXP       ┆ 583.0   ┆ 0.003309 │</span>
+<span class="go">│ tour_mode_choice ┆ DRIVEALONEFREE ┆ 56701.0 ┆ 0.321881 │</span>
+<span class="go">│ tour_mode_choice ┆ SHARED3FREE    ┆ 41325.0 ┆ 0.234595 │</span>
+<span class="go">│ tour_mode_choice ┆ SHARED2FREE    ┆ 40226.0 ┆ 0.228356 │</span>
+<span class="go">│ tour_mode_choice ┆ WALK           ┆ 12062.0 ┆ 0.068474 │</span>
+<span class="go">│ tour_mode_choice ┆ WALK_LOC       ┆ 5884.0  ┆ 0.033402 │</span>
+<span class="go">│ tour_mode_choice ┆ TNC_SINGLE     ┆ 4985.0  ┆ 0.028299 │</span>
+<span class="go">│ tour_mode_choice ┆ WALK_LRF       ┆ 3048.0  ┆ 0.017303 │</span>
+<span class="go">│ tour_mode_choice ┆ BIKE           ┆ 2647.0  ┆ 0.015027 │</span>
+<span class="go">│ tour_mode_choice ┆ DRIVE_HVY      ┆ 2641.0  ┆ 0.014992 │</span>
+<span class="go">│ tour_mode_choice ┆ WALK_HVY       ┆ 2409.0  ┆ 0.013675 │</span>
+<span class="go">│ tour_mode_choice ┆ TNC_SHARED     ┆ 1259.0  ┆ 0.007147 │</span>
+<span class="go">│ tour_mode_choice ┆ TAXI           ┆ 661.0   ┆ 0.003752 │</span>
+<span class="go">│ tour_mode_choice ┆ DRIVE_LRF      ┆ 649.0   ┆ 0.003684 │</span>
+<span class="go">│ tour_mode_choice ┆ WALK_EXP       ┆ 583.0   ┆ 0.00331  │</span>
 <span class="go">│ tour_mode_choice ┆ DRIVEALONEPAY  ┆ 250.0   ┆ 0.001419 │</span>
 <span class="go">│ tour_mode_choice ┆ DRIVE_LOC      ┆ 214.0   ┆ 0.001215 │</span>
 <span class="go">│ tour_mode_choice ┆ DRIVE_COM      ┆ 174.0   ┆ 0.000988 │</span>
-<span class="go">│ tour_mode_choice ┆ SHARED2PAY     ┆ 172.0   ┆ 0.000976 │</span>
+<span class="go">│ tour_mode_choice ┆ SHARED2PAY     ┆ 174.0   ┆ 0.000988 │</span>
 <span class="go">│ tour_mode_choice ┆ DRIVE_EXP      ┆ 136.0   ┆ 0.000772 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_COM       ┆ 126.0   ┆ 0.000715 │</span>
+<span class="go">│ tour_mode_choice ┆ WALK_COM       ┆ 127.0   ┆ 0.000721 │</span>
 <span class="go">└──────────────────┴────────────────┴─────────┴──────────┘</span>
 </pre></div>
 </div>
@@ -1240,15 +1295,18 @@ error that names the closest one. The order is project.yaml, then local.yaml, th
 <td><p>a filter on the log, the chosen option's attributes, or an entity the choosers link to (<code class="docutils literal notranslate"><span class="pre">household=165</span></code>), repeatable</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--top</span></code></p></td>
-<td><p>how many reasons to list (default 2)</p></td>
+<td><p>how many reasons to name for and against (default 3)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--shares</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--detail</span></code></p></td>
+<td><p>a table of every part of the utility, beside the best rivals, in place of sentences</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--shares</span></code></p></td>
 <td><p>weighted shares by option instead of reasons, one row for every option chosen</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--analytic</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--analytic</span></code></p></td>
 <td><p>with <code class="docutils literal notranslate"><span class="pre">--shares</span></code>: the shares the model's probabilities give, next to the shares the run drew, and their <code class="docutils literal notranslate"><span class="pre">z</span></code> (see below)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--by</span> <span class="pre">column</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--by</span> <span class="pre">column</span></code></p></td>
 <td><p>with <code class="docutils literal notranslate"><span class="pre">--analytic</span></code>: group by a chooser column, repeatable</p></td>
 </tr>
 </tbody>
@@ -1258,19 +1316,19 @@ error that names the closest one. The order is project.yaml, then local.yaml, th
 model again on the tables the run saved (<a class="reference internal" href="models/call.html#checking-a-run"><span class="std std-ref">calling one model</span></a>)
 and compares, by group (<code class="docutils literal notranslate"><span class="pre">--by</span></code> names a chooser column; the first rows of its table):</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--shares<span class="w"> </span>--analytic<span class="w"> </span>--by<span class="w"> </span>tour_type
-<span class="go">note: tour_mode_choice has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: tours.destination (written by activitysim.atwork_subtour_destination); tours.duration (written by activitysim.atwork_subtour_scheduling); tours.end (written by activitysim.atwork_subtour_scheduling); tours.start (written by activitysim.atwork_subtour_scheduling); tours.tour_mode (written by activitysim:school_escort_tour_modes, activitysim.atwork_subtour_mode_choice)</span>
+<span class="go">note: tour_mode_choice has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: tours.destination (written by activitysim.atwork_subtour_destination); tours.duration (written by activitysim.atwork_subtour_scheduling); tours.end (written by activitysim.atwork_subtour_scheduling); tours.start (written by activitysim.atwork_subtour_scheduling); tours.tour_mode (written by activitysim.school_escort_tour_modes, activitysim.atwork_subtour_mode_choice)</span>
 <span class="go">shape: (158, 5)</span>
 <span class="go">┌───────────┬────────────────┬──────────┬───────────┬───────────┐</span>
 <span class="go">│ tour_type ┆ alternative    ┆ analytic ┆ simulated ┆ z         │</span>
 <span class="go">│ ---       ┆ ---            ┆ ---      ┆ ---       ┆ ---       │</span>
 <span class="go">│ str       ┆ str            ┆ f64      ┆ f64       ┆ f64       │</span>
 <span class="go">╞═══════════╪════════════════╪══════════╪═══════════╪═══════════╡</span>
-<span class="go">│ eatout    ┆ BIKE           ┆ 0.012409 ┆ 0.01208   ┆ -0.272826 │</span>
-<span class="go">│ eatout    ┆ DRIVEALONEFREE ┆ 0.310213 ┆ 0.312945  ┆ 0.59278   │</span>
-<span class="go">│ eatout    ┆ DRIVEALONEPAY  ┆ 0.000215 ┆ 0.000254  ┆ 0.271775  │</span>
-<span class="go">│ eatout    ┆ DRIVE_COM      ┆ 0.00026  ┆ 0.000509  ┆ 1.431825  │</span>
-<span class="go">│ eatout    ┆ DRIVE_EXP      ┆ 0.001024 ┆ 0.001272  ┆ 0.909027  │</span>
-<span class="go">│ eatout    ┆ DRIVE_HVY      ┆ 0.005428 ┆ 0.004196  ┆ -1.801329 │</span>
+<span class="go">│ eatout    ┆ BIKE           ┆ 0.012411 ┆ 0.01208   ┆ -0.274793 │</span>
+<span class="go">│ eatout    ┆ DRIVEALONEFREE ┆ 0.310198 ┆ 0.312945  ┆ 0.596136  │</span>
+<span class="go">│ eatout    ┆ DRIVEALONEPAY  ┆ 0.000216 ┆ 0.000254  ┆ 0.270005  │</span>
+<span class="go">│ eatout    ┆ DRIVE_COM      ┆ 0.00026  ┆ 0.000509  ┆ 1.435841  │</span>
+<span class="go">│ eatout    ┆ DRIVE_EXP      ┆ 0.001024 ┆ 0.001272  ┆ 0.905817  │</span>
+<span class="go">│ eatout    ┆ DRIVE_HVY      ┆ 0.005428 ┆ 0.004196  ┆ -1.800912 │</span>
 <span class="go">...</span>
 </pre></div>
 </div>
@@ -1278,7 +1336,7 @@ and compares, by group (<code class="docutils literal notranslate"><span class="
 choice per chooser. Beyond about 3 in many rows is something to look at. A fractional run
 has <code class="docutils literal notranslate"><span class="pre">z</span></code> 0, as it logs the probabilities themselves. <code class="docutils literal notranslate"><span class="pre">--where</span></code> does not go with it: the
 comparison covers every chooser the run logged, and <code class="docutils literal notranslate"><span class="pre">--by</span></code> makes the groups.</p>
-<p>A model the run does not have, or a filter that does not apply, is an error: <code class="docutils literal notranslate"><span class="pre">explain</span></code>
+<p>A model the run does not have, a filter that does not apply, or a key that made no choice is an error: <code class="docutils literal notranslate"><span class="pre">explain</span></code>
 says what it can use (the run's models, or the filters) and exits with 2. See
 <a class="reference internal" href="concepts/choice-log.html#explain"><span class="std std-ref">the choice log</span></a> for how to read the reasons.</p>
 </section>

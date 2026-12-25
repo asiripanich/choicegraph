@@ -314,7 +314,7 @@
 
 <span class="sd">    cg = choicegraph.open("examples/mtc_small")</span>
 <span class="sd">    cg.simulate()                      # the packages of run:, in order</span>
-<span class="sd">    cg.log.where(model="tour_mode_choice", option="WALK").explain()</span>
+<span class="sd">    cg.explain("tour_mode_choice", option="WALK")</span>
 
 <span class="sd">project.yaml says which packages run, in order, and which files fill the tables (core.world.inputs):</span>
 
@@ -676,11 +676,11 @@
 
 <div class="viewcode-block" id="Project.explain">
 <a class="viewcode-back" href="../../../api/run.html#choicegraph.Project.explain">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">explain</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">top</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span> <span class="o">**</span><span class="n">where</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Explanation"</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Why the choosers of a model chose what they chose: `project.explain("tour_mode_choice", option="BIKE")`.</span>
-<span class="sd">        where filters as `project.log.where` does. Reasons the run did not keep (`save: reasons:`) are worked out</span>
-<span class="sd">        now, from its tables (core.saved.why)."""</span>
-        <span class="k">return</span> <span class="n">explain</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span> <span class="o">**</span><span class="n">where</span><span class="p">),</span> <span class="n">top</span><span class="p">)</span></div>
+    <span class="k">def</span><span class="w"> </span><span class="nf">explain</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">top</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span> <span class="n">detail</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">where</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Explanation"</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Why the choosers of a model chose what they chose: `project.explain("tour_mode_choice", option="BIKE")`,</span>
+<span class="sd">        or `key=584` for one of them. where filters as `project.log.where` does; top: how many reasons to name for</span>
+<span class="sd">        and against; detail: a table of every term instead (core.saved.why)."""</span>
+        <span class="k">return</span> <span class="n">explain</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">top</span><span class="p">,</span> <span class="n">detail</span><span class="p">,</span> <span class="o">**</span><span class="n">where</span><span class="p">)</span></div>
 
 
     <span class="c1"># ---------------------------------------------------------------- running</span>

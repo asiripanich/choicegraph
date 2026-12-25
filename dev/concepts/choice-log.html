@@ -375,8 +375,8 @@ run, every choice goes to the log, and <code class="docutils literal notranslate
   <path class="cg-arrow" d="M565,215 L618,224" marker-end="url(#cg-clhead)"/>
 </svg>
 </div>
-<p>The choices are always kept. The reasons, which <code class="docutils literal notranslate"><span class="pre">explain</span></code> reads, are kept only for the
-choosers you ask for (<a class="reference internal" href="#whose-reasons-are-kept">below</a>).</p>
+<p>The choices are always kept, and <code class="docutils literal notranslate"><span class="pre">explain</span></code> computes the utilities behind them again from the saved run. Reasons kept as
+the run goes are only for the models it can't do that for (<a class="reference internal" href="#whose-reasons-are-kept">below</a>).</p>
 <section id="what-it-holds">
 <h2>What it holds<a class="headerlink" href="#what-it-holds" title="Link to this heading">¶</a></h2>
 <p>One row per choice in a micro run, or one row per chooser and option in a
@@ -421,13 +421,12 @@ fractional run:</p>
 </div>
 <p>A second table, the <strong>reasons</strong>, holds for each chosen option and utility term the
 term's value at the chosen option minus its probability-weighted mean over all
-options. A term that adds nothing to a choice has no row for it. That is what <code class="docutils literal notranslate"><span class="pre">explain</span></code>
-reads, and it counts a missing term as zero.</p>
+options. A term that adds nothing to a choice has no row for it. <code class="docutils literal notranslate"><span class="pre">explain</span></code> needs them only for the few models it
+<a class="reference internal" href="#what-explain-cannot-say">can't compute again</a>.</p>
 </section>
 <section id="whose-reasons-are-kept">
 <h2>Whose reasons are kept<a class="headerlink" href="#whose-reasons-are-kept" title="Link to this heading">¶</a></h2>
-<p>A run keeps no reasons unless it asks for them, and <code class="docutils literal notranslate"><span class="pre">explain</span></code> then
-<a class="reference internal" href="#reasons-of-a-run-that-kept-none">works them out from the saved run</a>. They come to about five rows per
+<p>A run keeps no reasons unless it asks for them, and <code class="docutils literal notranslate"><span class="pre">explain</span></code> needs none for most models. They come to about five rows per
 choice, so a run with 20 million trips would keep about 600 million, and working them
 out costs time and memory. <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">reasons:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> chooses whose reasons are
 kept; choices and probabilities are logged for everyone either way.</p>
@@ -447,32 +446,9 @@ sampled on its own key; a list of households keeps none of them.</p>
 <p>A model's spec can set its own <code class="docutils literal notranslate"><span class="pre">reasons:</span></code> with the same values, which wins for that
 model. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--option</span> <span class="pre">save.reasons=all</span></code> sets it for one run, over both
 (<code class="docutils literal notranslate"><span class="pre">=1%</span></code>, <code class="docutils literal notranslate"><span class="pre">=none</span></code>, or <code class="docutils literal notranslate"><span class="pre">=&quot;{households:</span> <span class="pre">[1001]}&quot;</span></code> work too).</p>
-<p>When reasons cover only some of the choices asked about, <code class="docutils literal notranslate"><span class="pre">explain</span></code> says so: &quot;(from
-the 33 of 163 choices whose reasons were kept)&quot;.</p>
 <p>Some models record no reasons whatever the setting: joint choices (<code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">activitysim.joint</span></code>, such
 as <code class="docutils literal notranslate"><span class="pre">cdap</span></code>) and the activitysim extension's trip scheduling, vehicle allocation and
-origin-destination kinds. <code class="docutils literal notranslate"><span class="pre">explain</span></code> says &quot;(cdap does not record reasons)&quot; for them.</p>
-</section>
-<section id="reasons-of-a-run-that-kept-none">
-<h2>Reasons of a run that kept none<a class="headerlink" href="#reasons-of-a-run-that-kept-none" title="Link to this heading">¶</a></h2>
-<p>A saved run has its tables, its coefficients and every choice, so <code class="docutils literal notranslate"><span class="pre">explain</span></code> computes the utilities of the choosers
-asked about again and gives the same reasons, with no rerun:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>dearer/seed_1<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">key</span><span class="o">=</span><span class="m">26599317</span>
-<span class="go">tour_id 26599317 chose BIKE (p 0.0664); top reasons: ...</span>
-<span class="go">note: reasons worked out now, from the run's saved tables</span>
-<span class="go">note: tour_mode_choice has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: tours.destination (written by activitysim.atwork_subtour_destination); ...</span>
-</pre></div>
-</div>
-<p>The second note matters when it appears: a later step wrote a column that the model reads, so for some choosers the
-reasons may not be the ones the model had. For the others they are the same as those a run keeps. Some choices can't be
-worked out this way, and <code class="docutils literal notranslate"><span class="pre">explain</span></code> says so and names the option to rerun with, such as
-<code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.reasons=&quot;{households:</span> <span class="pre">[1001]}&quot;</span></code>:</p>
-<ul class="simple">
-<li><p>steps that can't be <a class="reference internal" href="../models/call.html"><span class="std std-doc">called on their own</span></a>: joint tour participation and trip destination (and <code class="docutils literal notranslate"><span class="pre">cdap</span></code>,
-which records no reasons in a rerun either);</p></li>
-<li><p>a run saved with <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code>, which has no tables.</p></li>
-</ul>
-<p>Above 2,000 choices, the mean is over an even sample of them. In Python it is <code class="docutils literal notranslate"><span class="pre">project.explain(&quot;tour_mode_choice&quot;,</span> <span class="pre">option=&quot;BIKE&quot;)</span></code>.</p>
+origin-destination kinds.</p>
 </section>
 <section id="views">
 <h2>Views<a class="headerlink" href="#views" title="Link to this heading">¶</a></h2>
@@ -484,68 +460,120 @@ number when the spec names its alternatives by whole numbers (<code class="docut
 </section>
 <section id="explain">
 <h2>Explain<a class="headerlink" href="#explain" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">explain</span></code> answers &quot;why did these choosers choose this&quot;:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">project</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"workplace_location"</span><span class="p">,</span> <span class="n">chosen_zone_id</span><span class="o">=</span><span class="mi">13</span><span class="p">)</span><span class="o">.</span><span class="n">explain</span><span class="p">()</span>
-<span class="c1"># 58 persons chose zone_id 13; top reasons: ...</span>
-</pre></div>
-</div>
-<p>A filter on an attribute of the chosen option, such as <code class="docutils literal notranslate"><span class="pre">chosen_zone_id</span></code>, is read from
-the world as it stands. The same works from the command line, here on the
-<a class="reference internal" href="../extensions/activitysim/index.html"><span class="std std-doc">MTC starter project</span></a>:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>runs/base<span class="w"> </span>workplace_location<span class="w"> </span>--where<span class="w"> </span><span class="nv">chosen_zone_id</span><span class="o">=</span><span class="m">13</span>
-<span class="go">58 persons chose zone_id 13; top reasons: log(1 + p.size_RETEMPN[chooser.income_segment] * dest.RET... +0.065, sample_correction -0.065</span>
-</pre></div>
-</div>
-<p>A filter named after an entity the choosers link to, such as <code class="docutils literal notranslate"><span class="pre">household=1</span></code> (the
-link's name) or <code class="docutils literal notranslate"><span class="pre">households=[1,</span> <span class="pre">2]</span></code> (the entity's), keeps the choices of that
-household, its persons and their tours, through the links.
-When a query covers ten choices or fewer, <code class="docutils literal notranslate"><span class="pre">explain</span></code> lists each one with the option it
-chose and its probability, and for one choice it says so in the first line:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">household</span><span class="o">=</span><span class="m">332073</span><span class="w"> </span>--top<span class="w"> </span><span class="m">3</span>
-<span class="go">4 tours made the tour_mode_choice choice; top reasons: coef_ivt[chooser.tour_purpose] -0.34, ASC_auto_sufficient[chooser.tour_purpose,alt] @ WALK_LOC -0.2, transit_CBD_ASC[chooser.tour_purpose,alt] @ WALK_LOC +0.2</span>
-<span class="go">  tour_id 480412317 chose DRIVEALONEFREE (p 0.703, ahead by 1.73)</span>
-<span class="go">  tour_id 480413001 chose WALK_LOC (p 0.0237, ahead by 0.0705)</span>
-<span class="go">  tour_id 480414317 chose DRIVEALONEFREE (p 0.734, ahead by 0.297)</span>
-<span class="go">  tour_id 480414333 chose SHARED2FREE (p 0.219, ahead by 1.45)</span>
-</pre></div>
-</div>
-<p>For a single tour the line reads, for example:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>runs/base<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">key</span><span class="o">=</span><span class="m">480412317</span>
-<span class="go">tour_id 480412317 chose DRIVEALONEFREE (p 0.703, ahead by 1.73); top reasons: ...</span>
-</pre></div>
-</div>
-<p>A choice made with error terms (<code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, the default) also says how far ahead of the
-runner-up it came: <code class="docutils literal notranslate"><span class="pre">ahead</span> <span class="pre">by</span> <span class="pre">1.73</span></code> above. A small margin
-marks a chooser who a small change to the utilities would move. The engine can show the
-error terms themselves. On a model bound to its choosers (<code class="docutils literal notranslate"><span class="pre">compile_model(...).bind(...)</span></code>),
-<code class="docutils literal notranslate"><span class="pre">bound.explain(584,</span> <span class="pre">errors=stream)</span></code> adds each alternative's error term and its utility
-plus error, which is highest for the alternative chosen. <code class="docutils literal notranslate"><span class="pre">stream</span></code> is the one the choice
-drew from: for a project step, <code class="docutils literal notranslate"><span class="pre">project.streams.step(&quot;tour_mode&quot;)</span></code>, the model's name.</p>
-<p>Reasons of 1 or more print with one decimal and smaller ones with two significant
-digits. Each is named after its coefficient, apart from:</p>
+<p><code class="docutils literal notranslate"><span class="pre">explain</span></code> answers &quot;why did they choose this&quot; for any saved run, with nothing set up before the run. What it says depends
+on what you ask about:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>reason</p></th>
-<th class="head"><p>what it is</p></th>
+<tr class="row-odd"><th class="head"><p>you ask about</p></th>
+<th class="head"><p>it says</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>an expression, such as <code class="docutils literal notranslate"><span class="pre">log(1</span> <span class="pre">+</span> <span class="pre">p.size</span> <span class="pre">*</span> <span class="pre">dest.jobs)</span></code></p></td>
-<td><p>the part of the utility without a coefficient in front, such as a zone size; <code class="docutils literal notranslate"><span class="pre">explain</span></code> prints the start of a long one</p></td>
+<tr class="row-even"><td><p>one choice: <code class="docutils literal notranslate"><span class="pre">--where</span> <span class="pre">key=1001</span></code></p></td>
+<td><p>what was taken, how likely that was, and what spoke for and against it beside its likeliest rival</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">terms</span> <span class="pre">without</span> <span class="pre">a</span> <span class="pre">coefficient</span></code></p></td>
-<td><p>the same, when the alternatives have different ones</p></td>
+<tr class="row-odd"><td><p>one option: <code class="docutils literal notranslate"><span class="pre">--where</span> <span class="pre">option=WALK</span></code></p></td>
+<td><p>how many took it, how many the model expected, and what sets them apart from those that could have taken it and did not</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sample_correction</span></code></p></td>
-<td><p>in a model with <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, the correction for how often a zone was drawn</p></td>
+<tr class="row-even"><td><p>a household or person: <code class="docutils literal notranslate"><span class="pre">--where</span> <span class="pre">household=332073</span></code></p></td>
+<td><p>its choices, a line each (one choice gets the full answer)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">shadow_price</span></code></p></td>
-<td><p>the shadow price of the chosen zone</p></td>
+<tr class="row-odd"><td><p>the whole model</p></td>
+<td><p>every option, with how many took it and how many the model expected</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">key</span><span class="o">=</span><span class="m">480412317</span>
+<span class="go">Tour 480412317 took DRIVEALONEFREE, as the model expected.</span>
+<span class="go">The model gave it 70%. Next was SHARED2FREE, at 14%.</span>
+
+<span class="go">Compared with SHARED2FREE:</span>
+<span class="go">  For it       age and household size</span>
+<span class="go">  Against it   cars owned</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--detail</span></code> gives the numbers behind the sentences, side by side:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">key</span><span class="o">=</span><span class="m">480412317</span><span class="w"> </span>--detail
+<span class="go">Tour 480412317 took DRIVEALONEFREE, as the model expected.</span>
+<span class="go">The model gave it 70%. Next was SHARED2FREE, at 14%.</span>
+
+<span class="go">                                   taken          next         third</span>
+<span class="go">                          DRIVEALONEFREE   SHARED2FREE   SHARED3FREE</span>
+
+<span class="go">age and household size                 -         -1.37         -1.37</span>
+<span class="go">cars owned                             -         +0.20         -0.08</span>
+<span class="go">tolls                              -0.01         -0.01             -</span>
+<span class="go">running cost                       -0.15         -0.15         -0.15</span>
+<span class="go">walking and access                 -0.22         -0.22         -0.22</span>
+<span class="go">travel time                        -0.19         -0.19         -0.19</span>
+
+<span class="go">utility                            -0.57         -1.73         -2.00</span>
+<span class="go">random draw                        +1.30         +0.74         +0.67</span>
+<span class="go">total, the highest wins            +0.73         -1.00         -1.33</span>
+<span class="go">probability                          70%           14%          9.6%</span>
+
+<span class="go">9 more options were less likely and 9 were not available.</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>The rows</strong> are the parts of the utility. A model's <a class="reference internal" href="../models/spec.html#labels"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">labels:</span></code></span></a> names them; the MTC starter's
+mode, destination and car ownership models have labels. A part without one goes by its coefficient.</p></li>
+<li><p><strong>For and against</strong> compare the option taken with its likeliest rival, not with an average: a part that is the same for
+both says nothing about the choice, so it is not named.</p></li>
+<li><p><strong>Chance</strong> is the random draw every choice has. The model gives probabilities, so some choosers take
+an option it finds less likely. <code class="docutils literal notranslate"><span class="pre">explain</span></code> says when the draw decided. With <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code> it makes the run's own draws again and shows them.</p></li>
+</ul>
+<p>In Python the same is <code class="docutils literal notranslate"><span class="pre">project.explain(&quot;tour_mode_choice&quot;,</span> <span class="pre">key=1001)</span></code>, whose <code class="docutils literal notranslate"><span class="pre">terms</span></code> is the table behind the words:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">why</span> <span class="o">=</span> <span class="n">project</span><span class="o">.</span><span class="n">explain</span><span class="p">(</span><span class="s2">"tour_mode_choice"</span><span class="p">,</span> <span class="n">option</span><span class="o">=</span><span class="s2">"BIKE"</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">why</span><span class="p">)</span>
+<span class="n">why</span><span class="o">.</span><span class="n">terms</span>  <span class="c1"># label, took, others, difference</span>
+</pre></div>
+</div>
+<p>A filter named after an entity the choosers link to, such as <code class="docutils literal notranslate"><span class="pre">household=1</span></code> (the
+link's name) or <code class="docutils literal notranslate"><span class="pre">households=[1,</span> <span class="pre">2]</span></code> (the entity's), keeps the choices of that
+household, its persons and their tours, through the links. A filter on an attribute of the chosen option, such as
+<code class="docutils literal notranslate"><span class="pre">chosen_zone_id=13</span></code>, is read from the world as it stands.</p>
+<p>Above 200,000 choices, the utilities are computed for an even sample of them, and the answer says so.</p>
+<section id="when-the-chance-is-not-the-run-s">
+<span id="when-the-chance-is-not-the-runs"></span><h3>When the chance is not the run's<a class="headerlink" href="#when-the-chance-is-not-the-run-s" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">explain</span></code> reads the tables as the run ended. It checks the probabilities it computes against those the run logged, and
+adds a note when some differ, or when a choice can't be made again:</p>
+<ul class="simple">
+<li><p><strong>A later step changed a column the model reads.</strong> The note counts the choices this touches. For
+the others the answer is exact. <code class="docutils literal notranslate"><span class="pre">--detail</span></code> names the columns and the steps that wrote them.</p></li>
+<li><p><strong>Shadow prices of the <code class="docutils literal notranslate"><span class="pre">simulation</span></code> method</strong>, which closes zones as they fill up. A run keeps only the prices it ended
+with, so such a model is explained without them.</p></li>
+</ul>
+</section>
+<section id="what-explain-cannot-say">
+<h3>What explain cannot say<a class="headerlink" href="#what-explain-cannot-say" title="Link to this heading">¶</a></h3>
+<p>A few steps choose inside a step of their own and can't be <a class="reference internal" href="../models/call.html"><span class="std std-doc">called on their own</span></a>. For them <code class="docutils literal notranslate"><span class="pre">explain</span></code>
+gives what was taken, and says why the reasons are missing:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>model</p></th>
+<th class="head"><p>what to do</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>joint tour participation, trip destination, a choice among entities (firms among buildings)</p></td>
+<td><p>run with <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.reasons=all</span></code>, or a <a class="reference internal" href="#whose-reasons-are-kept">household's</a></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cdap</span></code>, trip scheduling, vehicle allocation, origin-destination choices</p></td>
+<td><p>these keep no reasons</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>It needs the run's tables too, so a run saved with <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code> can't be explained. For a model explained from
+the reasons a run kept, the terms compare the option taken with the average option.</p>
+<p>The engine can show one chooser's terms for every alternative. On a model bound to its choosers
+(<code class="docutils literal notranslate"><span class="pre">compile_model(...).bind(...)</span></code>), <code class="docutils literal notranslate"><span class="pre">bound.explain(584,</span> <span class="pre">errors=stream)</span></code> adds each alternative's error term and its utility
+plus error, which is highest for the alternative chosen. <code class="docutils literal notranslate"><span class="pre">stream</span></code> is the one the choice
+drew from: for a project step, <code class="docutils literal notranslate"><span class="pre">project.streams.step(&quot;tour_mode&quot;)</span></code>, the model's name.</p>
 <p><code class="docutils literal notranslate"><span class="pre">shares()</span></code> gives weighted shares by option, so micro and fractional runs give the
 same table.</p>
 <p><code class="docutils literal notranslate"><span class="pre">log.skims</span></code> says which skims each model read in each run: the
@@ -563,6 +591,7 @@ ran in (0 outside a loop), <code class="docutils literal notranslate"><span clas
 target than the tolerance), <code class="docutils literal notranslate"><span class="pre">worst_gap</span></code> (the largest gap, as the method measures it) and
 <code class="docutils literal notranslate"><span class="pre">converged</span></code>. It is saved as <code class="docutils literal notranslate"><span class="pre">shadow_rounds.parquet</span></code> in <code class="docutils literal notranslate"><span class="pre">state/log/</span></code>, so you can see whether
 the prices settled or ran out of rounds.</p>
+</section>
 </section>
 <section id="on-disk">
 <h2>On disk<a class="headerlink" href="#on-disk" title="Link to this heading">¶</a></h2>
@@ -659,9 +688,12 @@ its own name.</p></li>
 <li><a class="reference internal" href="#">The choice log</a><ul>
 <li><a class="reference internal" href="#what-it-holds">What it holds</a></li>
 <li><a class="reference internal" href="#whose-reasons-are-kept">Whose reasons are kept</a></li>
-<li><a class="reference internal" href="#reasons-of-a-run-that-kept-none">Reasons of a run that kept none</a></li>
 <li><a class="reference internal" href="#views">Views</a></li>
-<li><a class="reference internal" href="#explain">Explain</a></li>
+<li><a class="reference internal" href="#explain">Explain</a><ul>
+<li><a class="reference internal" href="#when-the-chance-is-not-the-run-s">When the chance is not the run's</a></li>
+<li><a class="reference internal" href="#what-explain-cannot-say">What explain cannot say</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#on-disk">On disk</a></li>
 <li><a class="reference internal" href="#planned">Planned</a></li>
 </ul>

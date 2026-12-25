@@ -360,6 +360,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">key_text</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">SpecError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.labels</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_labels</span><span class="p">,</span> <span class="n">parse_labels</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.spec_tree</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ALT</span><span class="p">,</span>
     <span class="n">ALT_LEGS</span><span class="p">,</span>
@@ -599,6 +600,7 @@
     <span class="n">logsums</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>  <span class="c1"># logsum.&lt;name&gt; -&gt; spec file of that model</span>
     <span class="n">prepare</span><span class="p">:</span> <span class="n">Prepare</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># columns this model makes on its choosers</span>
     <span class="n">sample</span><span class="p">:</span> <span class="n">Sample</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># destination models: choose among a sample of zones</span>
+    <span class="n">labels</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>  <span class="c1"># what explain calls the terms: {label: the names it takes}</span>
     <span class="n">reasons</span><span class="p">:</span> <span class="n">Reasons</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># whose reasons the log keeps for this model (None: the project's setting)</span>
     <span class="c1"># files: tables this model reads that come from files kept beside its spec, {table: path};</span>
     <span class="c1"># the run reads each file into its table before the first step (an alternatives file)</span>
@@ -1035,10 +1037,12 @@
         <span class="n">keys</span><span class="o">=</span><span class="n">keys</span><span class="p">,</span>
         <span class="n">sample</span><span class="o">=</span><span class="n">_parse_sample</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sample"</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">.sample"</span><span class="p">),</span>
         <span class="n">allow_zero_probs</span><span class="o">=</span><span class="n">_parse_flag</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"allow_zero_probs"</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">.allow_zero_probs"</span><span class="p">),</span>
+        <span class="n">labels</span><span class="o">=</span><span class="n">parse_labels</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">.labels"</span><span class="p">),</span>
         <span class="n">reasons</span><span class="o">=</span><span class="n">_parse_model_reasons</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reasons"</span><span class="p">),</span> <span class="n">where</span><span class="p">),</span>
         <span class="n">files</span><span class="o">=</span><span class="n">_parse_files</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"files"</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">.files"</span><span class="p">),</span>
     <span class="p">)</span>
     <span class="n">_check_via</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">where</span><span class="p">)</span>
+    <span class="n">check_labels</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">attributes</span><span class="o">.</span><span class="n">names</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">model</span>
 
 

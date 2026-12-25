@@ -448,7 +448,7 @@ differently&quot;.</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">trace_hh_id</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{reasons:</span> <span class="pre">...}</span></code> and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code>, after the run</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span> <span class="pre">RUN</span> <span class="pre">MODEL</span> <span class="pre">--where</span> <span class="pre">household=ID</span> <span class="pre">--detail</span></code>, after any run</p></td>
 <td><p><a class="reference internal" href="concepts/choice-log.html"><span class="std std-doc">The choice log</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables</span></code> (the <code class="docutils literal notranslate"><span class="pre">final_*</span></code> tables)</p></td>
@@ -504,7 +504,7 @@ so the difference between two runs is the policy, not noise. <code class="docuti
 does, and the starters set it so that their runs compare with ActivitySim's.</p></li>
 <li><p><strong>Every choice goes into one log.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> tells you why a chooser chose what they chose,
 term by term, from a saved run, for most models without tracing set up in advance
-(<a class="reference internal" href="concepts/choice-log.html#whose-reasons-are-kept"><span class="std std-ref">which need it</span></a>).</p></li>
+(<a class="reference internal" href="concepts/choice-log.html#what-explain-cannot-say"><span class="std std-ref">which need it</span></a>).</p></li>
 <li><p><strong>Your project holds only what you change.</strong> It <code class="docutils literal notranslate"><span class="pre">extends:</span></code> a starter, and changes one step or a few
 coefficient rows in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>. You don't copy a whole configs folder to change one number.</p></li>
 <li><p><strong>The demand and supply loop is part of a run.</strong> <code class="docutils literal notranslate"><span class="pre">run:</span></code> can repeat the models and a road assignment until

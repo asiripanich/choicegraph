@@ -1074,26 +1074,26 @@ summaries, under its names:</p>
 <span class="go">│ ---              ┆ ---            ┆ ---     ┆ ---      │</span>
 <span class="go">│ str              ┆ str            ┆ f64     ┆ f64      │</span>
 <span class="go">╞══════════════════╪════════════════╪═════════╪══════════╡</span>
-<span class="go">│ tour_mode_choice ┆ DRIVEALONEFREE ┆ 56704.0 ┆ 0.321884 │</span>
-<span class="go">│ tour_mode_choice ┆ SHARED3FREE    ┆ 41235.0 ┆ 0.234073 │</span>
-<span class="go">│ tour_mode_choice ┆ SHARED2FREE    ┆ 40231.0 ┆ 0.228374 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK           ┆ 12121.0 ┆ 0.068806 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_LOC       ┆ 5887.0  ┆ 0.033418 │</span>
-<span class="go">│ tour_mode_choice ┆ TNC_SINGLE     ┆ 5007.0  ┆ 0.028423 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_LRF       ┆ 3049.0  ┆ 0.017308 │</span>
-<span class="go">│ tour_mode_choice ┆ BIKE           ┆ 2646.0  ┆ 0.01502  │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVE_HVY      ┆ 2638.0  ┆ 0.014975 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_HVY       ┆ 2410.0  ┆ 0.013681 │</span>
-<span class="go">│ tour_mode_choice ┆ TNC_SHARED     ┆ 1258.0  ┆ 0.007141 │</span>
-<span class="go">│ tour_mode_choice ┆ TAXI           ┆ 671.0   ┆ 0.003809 │</span>
-<span class="go">│ tour_mode_choice ┆ DRIVE_LRF      ┆ 651.0   ┆ 0.003695 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_EXP       ┆ 583.0   ┆ 0.003309 │</span>
+<span class="go">│ tour_mode_choice ┆ DRIVEALONEFREE ┆ 56701.0 ┆ 0.321881 │</span>
+<span class="go">│ tour_mode_choice ┆ SHARED3FREE    ┆ 41325.0 ┆ 0.234595 │</span>
+<span class="go">│ tour_mode_choice ┆ SHARED2FREE    ┆ 40226.0 ┆ 0.228356 │</span>
+<span class="go">│ tour_mode_choice ┆ WALK           ┆ 12062.0 ┆ 0.068474 │</span>
+<span class="go">│ tour_mode_choice ┆ WALK_LOC       ┆ 5884.0  ┆ 0.033402 │</span>
+<span class="go">│ tour_mode_choice ┆ TNC_SINGLE     ┆ 4985.0  ┆ 0.028299 │</span>
+<span class="go">│ tour_mode_choice ┆ WALK_LRF       ┆ 3048.0  ┆ 0.017303 │</span>
+<span class="go">│ tour_mode_choice ┆ BIKE           ┆ 2647.0  ┆ 0.015027 │</span>
+<span class="go">│ tour_mode_choice ┆ DRIVE_HVY      ┆ 2641.0  ┆ 0.014992 │</span>
+<span class="go">│ tour_mode_choice ┆ WALK_HVY       ┆ 2409.0  ┆ 0.013675 │</span>
+<span class="go">│ tour_mode_choice ┆ TNC_SHARED     ┆ 1259.0  ┆ 0.007147 │</span>
+<span class="go">│ tour_mode_choice ┆ TAXI           ┆ 661.0   ┆ 0.003752 │</span>
+<span class="go">│ tour_mode_choice ┆ DRIVE_LRF      ┆ 649.0   ┆ 0.003684 │</span>
+<span class="go">│ tour_mode_choice ┆ WALK_EXP       ┆ 583.0   ┆ 0.00331  │</span>
 <span class="go">│ tour_mode_choice ┆ DRIVEALONEPAY  ┆ 250.0   ┆ 0.001419 │</span>
 <span class="go">│ tour_mode_choice ┆ DRIVE_LOC      ┆ 214.0   ┆ 0.001215 │</span>
 <span class="go">│ tour_mode_choice ┆ DRIVE_COM      ┆ 174.0   ┆ 0.000988 │</span>
-<span class="go">│ tour_mode_choice ┆ SHARED2PAY     ┆ 172.0   ┆ 0.000976 │</span>
+<span class="go">│ tour_mode_choice ┆ SHARED2PAY     ┆ 174.0   ┆ 0.000988 │</span>
 <span class="go">│ tour_mode_choice ┆ DRIVE_EXP      ┆ 136.0   ┆ 0.000772 │</span>
-<span class="go">│ tour_mode_choice ┆ WALK_COM       ┆ 126.0   ┆ 0.000715 │</span>
+<span class="go">│ tour_mode_choice ┆ WALK_COM       ┆ 127.0   ┆ 0.000721 │</span>
 <span class="go">└──────────────────┴────────────────┴─────────┴──────────┘</span>
 </pre></div>
 </div>
@@ -1166,19 +1166,27 @@ summaries, under its names:</p>
 </section>
 <section id="ask-why">
 <span id="8-ask-why"></span><h2>8. Ask why<a class="headerlink" href="#ask-why" title="Link to this heading">¶</a></h2>
-<p>Every choice is in the log. The project keeps the reasons of one household (a run keeps
-none by default, see <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">reasons:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>), so <code class="docutils literal notranslate"><span class="pre">explain</span></code> lists each of its
-choices with its probability, and the terms of the utility that pulled hardest:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">household</span><span class="o">=</span><span class="m">332073</span><span class="w"> </span>--top<span class="w"> </span><span class="m">3</span>
-<span class="go">4 tours made the tour_mode_choice choice; top reasons: coef_ivt[chooser.tour_purpose] -0.34, ASC_auto_sufficient[chooser.tour_purpose,alt] @ WALK_LOC -0.2, transit_CBD_ASC[chooser.tour_purpose,alt] @ WALK_LOC +0.2</span>
-<span class="go">  tour_id 480412317 chose DRIVEALONEFREE (p 0.703, ahead by 1.73)</span>
-<span class="go">  tour_id 480413001 chose WALK_LOC (p 0.0237, ahead by 0.0705)</span>
-<span class="go">  tour_id 480414317 chose DRIVEALONEFREE (p 0.734, ahead by 0.297)</span>
-<span class="go">  tour_id 480414333 chose SHARED2FREE (p 0.219, ahead by 1.45)</span>
+<p>Every choice is in the log, so <code class="docutils literal notranslate"><span class="pre">explain</span></code> can say why any of them was made. The choices of one household:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">household</span><span class="o">=</span><span class="m">332073</span>
+<span class="go">4 tours</span>
+<span class="go">  tour 480412317 took DRIVEALONEFREE (70%); next SHARED2FREE (14%)</span>
+<span class="go">  tour 480413001 took WALK_LOC (2.4%); its favourite was DRIVEALONEFREE (61%)</span>
+<span class="go">  tour 480414317 took DRIVEALONEFREE (73%); next SHARED2FREE (15%)</span>
+<span class="go">  tour 480414333 took SHARED2FREE (22%); its favourite was DRIVEALONEFREE (60%)</span>
 </pre></div>
 </div>
-<p>Another household can be asked about too: <code class="docutils literal notranslate"><span class="pre">explain</span></code> then works its reasons out from the saved run and says so.
-<a class="reference internal" href="concepts/choice-log.html#explain"><span class="std std-ref">The choice log</span></a> says how to read the reasons.</p>
+<p>And why one of its tours went the way it did:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>explain<span class="w"> </span>WORK/run<span class="w"> </span>tour_mode_choice<span class="w"> </span>--where<span class="w"> </span><span class="nv">key</span><span class="o">=</span><span class="m">480412317</span>
+<span class="go">Tour 480412317 took DRIVEALONEFREE, as the model expected.</span>
+<span class="go">The model gave it 70%. Next was SHARED2FREE, at 14%.</span>
+
+<span class="go">Compared with SHARED2FREE:</span>
+<span class="go">  For it       age and household size</span>
+<span class="go">  Against it   cars owned</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--detail</span></code> shows the numbers, and <code class="docutils literal notranslate"><span class="pre">--where</span> <span class="pre">option=WALK</span></code> asks about everyone who walked.
+<a class="reference internal" href="concepts/choice-log.html#explain"><span class="std std-ref">The choice log</span></a> says how to read the answers.</p>
 </section>
 <section id="the-same-in-python">
 <h2>The same in Python<a class="headerlink" href="#the-same-in-python" title="Link to this heading">¶</a></h2>
