@@ -4,7 +4,7 @@ A run's folder holds `run.json`, `steps.csv`, `run.log` (core.reporting.runlog),
 made from, core.saved.runs) at the top, and two folders by who reads them:
 
     outputs/    files you open in other tools, always kept, one folder for each package that writes some:
-                outputs/<package>/final_*.parquet, *.omx, summaries/*.csv (flat: no tables/ or matrices/),
+                outputs/<package>/final_*.parquet, *.omx, summaries/*.csv, targets/*.csv (flat: no tables/ or matrices/),
                 and the run's own files at the top: loop.parquet (only when the run has a loop) and
                 skipped_households.parquet (only when households were skipped)
     state/      files only choicegraph reads back (explain, Project.load, cg.model, resume):
@@ -12,7 +12,8 @@ made from, core.saved.runs) at the top, and two folders by who reads them:
                 timetables.npz, skims/iter_NN/ (the loop's last road times), shadow_prices/ (a later run
                 starts from them), checkpoints/NNN_package_step/
 
-Deleting `state/` keeps every output. A checkpoint, and each part of a run in blocks, is a small saved
+Deleting `state/` keeps every output, and a finished run with `save: {state: false}` has only the shadow prices in it
+(core.saved.state `drop`). A checkpoint, and each part of a run in blocks, is a small saved
 run with the inner layout it always had: world/, log/, state/ (extra, chains, matrices, skims), shadow_prices/ at its own
 top (`flat`), and outputs/ with what the steps before it wrote; a run holds its checkpoints in state/checkpoints.
 """
@@ -90,6 +91,10 @@ class Layout:
 
     def summaries(self, package: str) -> Path:
         return self.of_package(package) / "summaries"
+
+    def targets(self, package: str) -> Path:
+        """Where each summary that has a target is written beside it (core.tables.targets)."""
+        return self.of_package(package) / "targets"
 
     def tables(self) -> Iterator[Path]:
         """The tables the packages wrote (parquet or csv files), not their matrices or summaries."""

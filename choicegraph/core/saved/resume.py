@@ -28,14 +28,19 @@ which every step may depend on. So an edit to a constant marks only the steps th
     run.json state.declared {"<entities.yaml>": "<sha256>"}  (not checked on resume; read by status)
     run.json state.constants {"steps": {"<package>.<step label>": {"<name>": "<sha256>"}}, "declared": {"<name>": "<sha256>"}}
     run.json state.plan     the run plan: the step ids (package.label) in order, and each loop's first and last step
+
+Two more are read by `compare` and `study` alone, which put two runs side by side:
+
+    run.json state.changed    ["<package>/<coefficients file>"]: those whose rows the run's scenario changes
+    run.json state.summaries  "<sha256>" of what the summaries say, and of the Python of those that are functions
 """
 
 from __future__ import annotations
 
 import hashlib
 import warnings
-from collections.abc import Collection
-from dataclasses import asdict
+from collections.abc import Collection, Iterable
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -50,6 +55,7 @@ from ..world.catalog import INPUTS_OPTION, SKIMS_OPTION
 
 if TYPE_CHECKING:
     from ..choices.models import Models
+    from ..packages.decl import PackageDecl
     from ..project import Project
     from ..settings.project_decl import ProjectDecl
 
@@ -87,6 +93,7 @@ def settings_of(decl: ProjectDecl, given: Collection[str] = ()) -> dict[str, str
         path = decl.adapter_root(code) / code.partition(":")[0]
         if path.is_file():
             out[path.name] = f"{HASH}{sha256_of(path)}"
+    out |= {"skims: times:": str(decl.scaling)} if decl.scaling is not None else {}
     return {**out, "skims:": _hash(str(decl.skims).encode())}
 
 
@@ -199,7 +206,34 @@ def record(project: Project) -> dict:
             "declared": declared_constants(project._models),
         },
         "plan": runplan.saved(project.declarations, project.plan),
+        "changed": _changed_by_scenario(project),
+        "summaries": summaries_digest(project.declarations.packages.values()),
     }
+
+
+def _changed_by_scenario(project: Project) -> list[str]:
+    """The coefficients files whose rows the scenario changes, one of another model too when it changes its logsum."""
+    decl = project.decl
+    if decl.scenario is None or not decl.scenario.coefficients:
+        return []
+    out = []
+    for name, pkg in project.declarations.packages.items():
+        own = replace(decl, scenario=None).load_package(name).changed
+        out += [f"{name}/{rel.as_posix()}" for rel, file in pkg.changed.items() if own.get(rel) != file]
+    return out
+
+
+def summaries_digest(packages: Iterable[PackageDecl]) -> str:
+    """What the packages' summaries say, and the Python files of those that are functions: `choicegraph status` tells what
+    changes a choice, and a summary changes none."""
+    said = hashlib.sha256()
+    for pkg in packages:
+        for summary in pkg.summaries.values():
+            said.update(repr(summary).encode())
+            if summary.function is not None:
+                file = pkg.find(f"{summary.function.rpartition('.')[0]}.py")
+                said.update(b"" if file is None else file.read_bytes())
+    return said.hexdigest()[:12]
 
 
 def shown_as(models: Models, path: Path) -> str:
@@ -258,7 +292,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
             problems.setdefault(f"constants.yaml {changed}", []).append((step_key, CHANGED))
         if not what and saved.get("settings", {}).get(step_key, now.settings) != now.settings:
             problems.setdefault(f"steps: {step.label} (its settings)", []).append((step_key, CHANGED))
-    scenario = project.decl.scenario.name if project.decl.scenario else None
+    scenario = project.decl.scenario.ref if project.decl.scenario else None
     now_decl = type(project.decl).load(project.decl.root, project.decl.config, project.decl.flow, scenario)
     settings = settings_changed(saved.get("project"), now_decl)  # (project.decl has the checkpoint's own seed)
     if problems or settings:

@@ -19,7 +19,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, ClassVar, cast
@@ -31,6 +31,7 @@ from ...yaml_lines import shown
 from ..tables import expr as cexpr
 from ..tables.matrices import OD_MATRICES
 from ..tables.summaries import Summary
+from ..tables.targets import Target
 from .columns import CheckDecl, ColumnDecl, merge
 from .contract import Contract, parse
 from .own_code import load_file
@@ -231,9 +232,28 @@ class PackageDecl:
     publishes: dict[str, MeasureDecl] = field(default_factory=dict)
     description: str = ""
     summaries: dict[str, Summary] = field(default_factory=dict)  # models/summaries.yaml, by name
+    targets: dict[str, Target] = field(
+        default_factory=dict
+    )  # its targets:, by the summary's name (core.tables.targets)
+    # of those, the ones a project takes from the projects it extends, unchanged (summaries, targets), and its own
+    # summaries that replace one of theirs of the same name (core.lint.graph leaves out a parent's it cannot work out)
+    inherited: frozenset[str] = frozenset()
+    inherited_targets: frozenset[str] = frozenset()
+    redefined: frozenset[str] = frozenset()
     # a coefficients file, by its path in the package -> the file read in its place (core.settings.coefficient_rows)
     changed: dict[Path, Path] = field(default_factory=dict)
     modules: dict[str, ModuleType] = field(default_factory=dict, repr=False)  # its Python files read so far, by name
+
+    def without(self, names) -> PackageDecl:
+        """The package without these summaries and their targets (core.lint.graph finds the ones a run cannot work
+        out)."""
+        if not names or not set(names) & set(self.summaries):
+            return self
+        return replace(
+            self,
+            summaries={n: s for n, s in self.summaries.items() if n not in names},
+            targets={n: t for n, t in self.targets.items() if n not in names},
+        )
 
     @property
     def models(self) -> list[ModelStep]:

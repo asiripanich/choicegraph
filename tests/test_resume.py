@@ -18,6 +18,8 @@ from choicegraph.core.world.log import ChoiceLog
 from choicegraph.errors import SpecError
 from citydata import assert_same
 
+ONE_RUN = [m for m in runs.MARKERS if m != runs.STUDY]  # a study's folder has a note of its own (tests/test_study.py)
+
 
 def test_a_resumed_run_equals_one_that_never_stopped(city, tmp_path):
     whole = choicegraph.open(city, options={"households": 60})
@@ -255,7 +257,7 @@ def test_a_folder_with_files_that_are_no_run_is_refused(city, tmp_path):
     assert (tmp_path / "mine" / "notes.txt").read_text() == "mine"
 
 
-@pytest.mark.parametrize("marker", runs.MARKERS)
+@pytest.mark.parametrize("marker", ONE_RUN)
 @pytest.mark.parametrize("pid, host", [(os.getppid, socket.gethostname), (os.getpid, lambda: "another")])
 def test_a_folder_that_another_process_writes_a_run_to_is_refused(city, tmp_path, pid, host, marker):
     """Also one with this process's id: in two containers that share a folder both may be process 1."""
@@ -267,7 +269,7 @@ def test_a_folder_that_another_process_writes_a_run_to_is_refused(city, tmp_path
         choicegraph.open(city, run_dir=tmp_path / "run")
 
 
-@pytest.mark.parametrize("marker", runs.MARKERS)
+@pytest.mark.parametrize("marker", ONE_RUN)
 def test_a_container_that_starts_again_replaces_the_run_it_was_killed_in(city, tmp_path, marker):
     """Its script is process 1 both times, so its own dead run has the id of a process that goes."""
     run = tmp_path / "run"

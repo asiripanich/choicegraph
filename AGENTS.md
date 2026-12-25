@@ -25,6 +25,7 @@ uv run choicegraph config PROJECT                                  # print what 
 uv run choicegraph list PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
 uv run choicegraph compare RUN PROJECT                             # a scenario's run beside its base run: summaries, trips, roads, time and memory
 uv run choicegraph compare activitysim OUTPUT PROJECT              # whether each model of a project chooses what ActivitySim chose, from its output folder
+uv run choicegraph calibrate CALIBRATION PROJECT                   # move coefficients until summaries meet their targets: calibrate NAME reads calibrations/NAME/calibration.yaml
 uv run choicegraph new NAME                                        # make a project folder that extends a starter and holds only your changes (--copy: all its files)
 uv run choicegraph copy STEPS                                      # copy one step's files (its spec, coefficients) from the project's parent into it, to edit them
 uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
@@ -32,6 +33,7 @@ uv run choicegraph trace COLUMN PROJECT                            # where a col
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded
 uv run choicegraph compile PROJECT                                 # build the kernels the project's models need, so that runs start warm; no data is loaded
 uv run choicegraph run PROJECT                                     # run the project in its run order
+uv run choicegraph study STUDY PROJECT                             # run the project many times with uncertain numbers drawn, and say how far its results can move and why
 uv run choicegraph explain RUN MODEL                               # why choosers chose what they chose, from a saved run
 uv run choicegraph coefficients SPEC NAMES                         # print a spec's coefficients: by key and alternative for p.name[..., alt]
 uv run choicegraph spec WHAT                                       # show how a model spec reads: spec show SPEC prints its terms and attributes
@@ -46,7 +48,7 @@ uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build;
 Linux Docker containers or, without Docker, directly on the machine; when GitHub Actions can't run, run it once the PR is ready to
 merge and record the results in the PR.
 
-`.github/workflows/tests.yml` and `docs-check.yml` run on GitHub's own runners (`ubuntu-latest`, and `windows-latest` for the tests), never on a
+`.github/workflows/tests.yml` and `docs-check.yml` run on GitHub's own runners (`ubuntu-latest`), never on a
 self-hosted one, because a PR from a fork runs them. The kernel cache comes from `actions/cache`.
 Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, main and a run started by hand on 3.11 to 3.14. Locally, run only the quick relevant tests.
 
@@ -117,20 +119,21 @@ compiled kernels) or a fixture of `tests/conftest.py`.
 benchmarks/                                          # activitysim, aequilibrae and skims comparisons, and kernels (step timing, parity), with results
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
 choicegraph/core/                                    # A project and its run: what its files declare, the tables, the steps, and what a run leaves.
+choicegraph/core/calibration/                        # A calibration: passes of a run from a checkpoint, the solve that moves the shifts, and its report.
 choicegraph/core/choices/                            # Running a choice model on rows of choosers: in chunks, in rounds, among entities, with shadow prices.
 choicegraph/core/lint/                               # The model system as a graph, without its data: its problems (`choicegraph lint`), its drawings and its traces.
 choicegraph/core/lint/graph_page/                    # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
 choicegraph/core/packages/                           # What a package of a project declares, and the checks of it: tables, links, steps, extensions and the run order.
 choicegraph/core/parallel/                           # One run in blocks of households, on several processes: the plan, the phases, the processes and the memory budget.
 choicegraph/core/reporting/                          # What a run says while it goes: the lines and the screen, run.log, the time and memory of each step, and its
-choicegraph/core/saved/                              # Runs on disk: run.json, seeds, the saved state and checkpoints, and carrying on from them.
-choicegraph/core/settings/                           # What a project's own files set: project.yaml along `extends:`, local.yaml, scenarios and the options of a run.
+choicegraph/core/saved/                              # Runs on disk: run.json, seeds, studies, the saved state and checkpoints, and carrying on from them.
+choicegraph/core/settings/                           # What a project's own files set: project.yaml along `extends:`, local.yaml, scenarios, studies, calibrations and the
 choicegraph/core/steps/                              # The types of step, a package's files read into them, what a step sees (`StepContext`), and a model called alone.
-choicegraph/core/tables/                             # What is worked out from tables alone, with no knowledge of a project: formulas, named numbers, summaries, trip
+choicegraph/core/tables/                             # What is worked out from tables alone, with no knowledge of a project: formulas, named numbers, summaries and
 choicegraph/core/world/                              # What a run holds: its tables, its skims and its choice log, how the inputs fill them, and where each lies on disk.
 choicegraph/extensions/                              # extensions that ship with choicegraph, one folder each
 choicegraph/extensions/activitysim/                  # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
-choicegraph/extensions/activitysim/compare/          # `choicegraph compare activitysim`: a project's steps held against an ActivitySim run; check.py is what is special about each step, known.py ActivitySim's own faults
+choicegraph/extensions/activitysim/compare/          # (describe this folder)
 choicegraph/extensions/activitysim/importer/         # `choicegraph import activitysim`: spec.py converts one spec, model.py one model, project.py a whole configs folder, wiring.yaml
 choicegraph/extensions/activitysim/projects/mtc/     # starter project on prototype_mtc data: a demo and parity check
 choicegraph/extensions/activitysim/projects/mwcog/   # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
@@ -159,6 +162,7 @@ ones below (`core/packages/entity_files.py`: keys agree, columns, derived column
 `packages/activitysim/entities.yaml` (the starters do) or a road network's in `packages/aequilibrae/entities.yaml` without copying the extension's file. Never make a
 package only to carry columns. A project changes one step's settings with `steps: {<package>.<label>: {...}}` in project.yaml
 (`core/packages/step_changes.py`, merged into the step as JSON merge patch, null deletes), never by copying a `package.yaml`.
+A calibration is `calibrations/<name>/calibration.yaml` with its target CSVs beside it (`core/settings/calibration.py` reads it, `core/calibration/calibrate.py` runs it, `docs/calibration.md` is the guide).
 Named numbers are `constants.yaml` at a project's root (`core/tables/constants.py`), merged along `extends:` (nearest wins per name), read as `c.name` / `c.name[code or alt]` in specs and entity expressions.
 `c.x` is rewritten to a parameter leaf `p.c.x` so constants ride the parameter-slot path (changing one never recompiles a kernel); they are not coefficients (`CompiledModel.constants`, never calibrated). Call `with_constants`, not `with_coefficients`.
 
@@ -250,10 +254,6 @@ These were decided by the project owner. Don't change them without being asked.
 - The lines of `lint --verbose` are worked out when first read: add them with `graph.make_details.append(...)`.
 - A message never follows the order of a set, which differs from one process to the next: sort the names, or keep the file's order with
   `dict.fromkeys`.
-- choicegraph runs on Windows too. Give every text file and every subprocess that you read or write `encoding="utf-8"` (a test fails on
-  Linux when the package does not), and write a path in a message or a file with `yaml_lines.shown` or `.as_posix()`. Windows refuses to move
-  or delete a file that is open or mapped: rename and delete run folders and skim stores with `machine.files.insist` and `discard`. What only
-  one system has (a process's memory, a lock) is one function in `machine/`; `uv run mypy --platform win32` finds what Windows lacks.
 - To find the rows of ids use `data.RowIndex` (extensions: `extend.positions`), not another argsort and searchsorted. For sparse keys in random
   order a Polars join can be faster, so measure.
 - A value becomes the text it is looked up by (a coefficient's index, a segment, a period, a mode) through `data.key_text`, a column through

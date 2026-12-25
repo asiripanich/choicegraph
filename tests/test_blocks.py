@@ -929,6 +929,18 @@ def test_a_scenario_in_blocks_starts_its_first_loop_and_its_prices_from_the_base
     one, many = (json.loads((runs / name / "run.json").read_text()) for name in ("one", "many"))
     for start in ("warm_start", "warm_prices"):
         assert many[start] == one[start] is not None, start
+    (runs / "base").rename(runs / "first")
+    lean = ["--base", "first", "--name", "lean", "--option", "save.state=false"]  # keeps its results only
+    assert main(["run", str(project), "--scenario", "dear", *lean, "--blocks", "2", *quiet]) == 0
+    whole, results = (
+        {p.relative_to(runs / name): p.read_bytes() for p in runs.glob(f"{name}/outputs/*/**/*") if p.is_file()}
+        for name in ("many", "lean")
+    )
+    assert whole and whole == results  # but for loop.parquet, which has the run's name
+    assert [p.name for p in (runs / "lean" / "state").iterdir()] == ["shadow_prices"]
+    assert json.loads((runs / "lean" / "run.json").read_text())["state"]["skim_versions"] == []
+    assert json.loads((runs / "lean" / "run.json").read_text())["base_run"] == "runs/first"
+    assert load(runs / "first").world.skim_catalog.versions()  # which lent its files, and has them still
 
 
 @pytest.mark.slow

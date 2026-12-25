@@ -39,6 +39,7 @@ from ..choices.capacity import Solve
 from ..choices.choice import reasons_of
 from ..choices.chunks import chunk_rows, cut, opened
 from ..choices.entity_choice import EntityChoice
+from ..choices.switch import Switches, switches
 from ..choices.weigh import Weighed, weigh
 from ..packages.decl import STREAM_CHUNK_MB, PackageDecl
 from ..packages.extensions import find_kind
@@ -90,9 +91,10 @@ class ModelCall:
     @functools.cached_property
     def _logged(self) -> pl.DataFrame | None:
         """The model's choices of this run when the run is over, else None. A finished
-        run holds the tables as the run ended; the log says which rows chose and which skims they read."""
+        run holds the tables as the run ended; the log says which rows chose and which skims they read.
+        A model that chooses in rounds has them once its step has run, also in a run stopped after it."""
         p = self.project
-        if p._upto is not None or self.spec.name not in p.log.models:
+        if (p._upto is not None and not self._replayed) or self.spec.name not in p.log.models:
             return None
         keys = p.log.choices(self.spec.name, run=p.run_id, columns=["key"])["key"]
         if self.only is not None and not self._replayed:  # the rounds need every chooser
@@ -132,6 +134,8 @@ class ModelCall:
         from ..packages.depends import later_writes, node_id
 
         p = self.project
+        if p._upto is not None:  # a run stopped just after a model that chooses in rounds: what is later has not run
+            return
         g = p.graph
         at = next(
             (
@@ -534,6 +538,15 @@ class ModelCall:
         keys = choices["key"].implode()
         return Weighed.together(self._each(lambda b: weigh(b, choices, inside, rivals, stream), keys))
 
+    def switches(self, choices: pl.DataFrame, change: dict[str, float] | None = None, turns: bool = False) -> Switches:
+        """These choices of the log (key, option, margin) made again with the run's own random draws and parts of the
+        utility that count for more or less (core.choices.switch)."""
+        if self.entity is not None:
+            raise SpecError(f"{self.spec.name}: a choice among entities cannot be made again")
+        stream = self.project.streams.step(self.spec.name)
+        keys = choices["key"].implode()
+        return Switches.together(self._each(lambda b: switches(b, choices, stream, change, turns), keys))
+
     def with_coefficients(self, changes) -> ModelCall:
         """The same call with other coefficients, with utilities computed again without reading the tables or
         skims again: `m.with_coefficients({"asc[work/walk]": 0.3, "b_cost": -0.2})`.
@@ -566,6 +579,9 @@ class ModelCall:
         """This call with `new` in place of its compiled model, and what it computed kept where it does not
         read a parameter in `changed`."""
         out = ModelCall(self.project, self.package, self.step, self.spec, new, self.entity, self.shadow)
+        for kept in ("_logged", "_prepared", "_extra"):  # the rows, tables and prices this call read, not read again
+            if kept in self.__dict__:
+                out.__dict__[kept] = self.__dict__[kept]
         if self._streamed or self._replayed:  # bound in chunks or rounds: computed afresh, with nothing kept
             return out
         old, now = self._bound, None

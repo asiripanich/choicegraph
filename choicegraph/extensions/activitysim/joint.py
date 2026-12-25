@@ -36,7 +36,7 @@ joint_spec.py describes the spec (YAML, `type: activitysim.joint`), which the `a
 from __future__ import annotations
 
 import itertools
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -230,6 +230,37 @@ class CompiledJoint:
     def bind(self, ctx: DataContext, members: pl.DataFrame) -> "BoundJoint":
         check_bind(self.spec.name)
         return BoundJoint(self, ctx, members)
+
+    # what a calibration reads and changes (core.calibration.calibrate, core.project.with_rows)
+    @property
+    def coefficient_table(self) -> pl.DataFrame:
+        """The cells a calibration may move: the member model's coefficients (its file holds the interactions too)."""
+        return self.member.coefficients
+
+    @property
+    def coefficients_path(self) -> str | None:
+        return self.member.spec.coefficients
+
+    def models(self) -> list[CompiledModel]:
+        """The member, overflow and group option models."""
+        return [m for m in (self.member, self.overflow, self.option) if m is not None]
+
+    def with_rows(self, model_rows, file_rows) -> "CompiledJoint":
+        """This model with coefficient rows changed: model_rows(model) is each part model with its file's rows
+        changed, file_rows(path) the changed rows of a file (name, index, value) or None; an interaction's
+        or the group option's coefficient takes its plain row."""
+        member = model_rows(self.member)
+        overflow = model_rows(self.overflow) if self.overflow is not None else None
+        option = model_rows(self.option) if self.option is not None else None
+        values = dict(self.coefficients)
+        for path in {p for p in (self.spec.coefficients, *(m.spec.coefficients for m in self.models())) if p}:
+            hit = file_rows(path)
+            if hit is None:
+                continue
+            for name, index, value in hit.select("name", "index", "value").iter_rows():
+                if name in values and (index or "") in ("", "*"):  # a plain row: no keys, no alternative
+                    values[name] = float(value)
+        return replace(self, coefficients=values, member=member, overflow=overflow, option=option)
 
 
 def compile_joint(

@@ -21,8 +21,7 @@ right, inputs on the left), so drawing needs no Graphviz and no network. The HTM
 from __future__ import annotations
 
 import functools
-import json
-from collections.abc import Callable, Collection, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -58,7 +57,8 @@ from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code,
 from ..tables import expr as cexpr
 from ..tables.constants import Constants
 from ..tables.matrices import OD_MATRICES
-from ..world.catalog import store_folders
+from ..tables.summaries import Summary
+from ..world.catalog import held_skims, store_folders
 from ..world.inputs import InputDecl, input_problems, need_notes, need_problems
 from ..world.model_files import model_files
 from .problems import Problem
@@ -104,6 +104,9 @@ class SystemGraph:
     problems: list[Problem] = field(default_factory=list)  # each is its text, and says its step, file and line
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents
+    made: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns its steps make ("*": any table's)
+    # a parent's summaries this run cannot work out, left out of it: {package: {summary: why}} (_check_summaries)
+    dropped: dict[str, dict[str, str]] = field(default_factory=dict)
     constants_read: set[str] = field(default_factory=set)  # names of the constants (c.name) something reads
     spec_files: dict[str, list[Path]] = field(default_factory=dict)  # model step's id -> the spec files it reads
     not_loaded: list[str] = field(default_factory=list)  # model steps whose spec does not load
@@ -188,9 +191,9 @@ def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) 
             ("entities.yaml", "entities"),
             ("models/summaries.yaml", "summaries"),
         ):
-            # entities.yaml of every folder (each adds to the one below); any other file, the first
+            # entities.yaml and summaries.yaml of every folder (each adds to the one below); package.yaml, the first
             found = [r / fname for r in roots if (r / fname).exists()]
-            files += [(f, kind) for f in (found if kind == "entities" else found[:1])]
+            files += [(f, kind) for f in (found[:1] if kind == "package" else found)]
     for pkg in decl.packages.values():
         files += [(f, "model") for st in pkg.models for f in st.spec_files()]
         # a step listed by name keeps its settings in its own file, which may hold something else than a spec
@@ -210,12 +213,12 @@ def describe(
     options: dict | None = None,
     config: str | Path | None = None,
     flow: str | None = None,
-    scenario: str | None = None,
+    scenario: str | Path | None = None,
 ) -> SystemGraph:
     """Read project.yaml, the packages and their models into a graph. Problems
     that need no data are collected in .problems rather than raised, so a broken
     project still draws. flow: which of project.yaml's flows of run: to draw (None: the first).
-    scenario: a file of scenarios/ to apply (core.settings.scenarios); its coefficient changes are checked too."""
+    scenario: a scenario to apply, by name or path (core.settings.scenarios); its coefficient changes are checked too."""
     with reuse_loaded_specs(), no_garbage_collection():  # it keeps nearly all it makes: the specs' trees
         return _describe(root, packages, options, config, flow, scenario)
 
@@ -248,7 +251,7 @@ def _describe(
     options: dict | None,
     config: str | Path | None = None,
     flow: str | None = None,
-    scenario: str | None = None,
+    scenario: str | Path | None = None,
 ) -> SystemGraph:
     pdecl = ProjectDecl.load(root, config, flow, scenario)
     names = packages or pdecl.packages
@@ -274,6 +277,7 @@ def _describe(
     checks, made = _describe_steps(g, decl)
     for pkg in decl.packages.values():
         _check_summaries(g, decl, pkg, made)
+        _check_targets(g, pkg)
     if whole:
         _check_settings(checks)
     for m in decl.measures.values():
@@ -317,6 +321,7 @@ def _load(g: SystemGraph, pdecl: ProjectDecl, names: list[str]) -> tuple[Declara
     if set(decl.packages) == set(pdecl.packages):
         g.report(*coefficient_rows.unknown(pdecl.coefficient_rows, decl.packages))
     wrong = _schema_problems(pdecl.folders, decl, names)
+    wrong += check(pdecl.scenario.file, "scenario") if pdecl.scenario is not None else []
     for name, why in failed.items():  # the schema and the loader find the same slip: keep the one that says more
         file = Problem(why).located().file
         same = [p for p in wrong if file and p.startswith(f"{file}:")]
@@ -366,7 +371,7 @@ def _describe_steps(g: SystemGraph, decl: Declarations) -> tuple[dict[str, StepC
     """Draw every step, and report what does not fit in it and in its package's reads:. What each step was checked
     with, by its node's id, and the columns that steps make, by table."""
     aliases = {e.alias: e.name for e in decl.entities.values() if e.alias}
-    made: dict[str, set[str]] = {}  # columns that steps make: table -> names (as:, attach)
+    made = g.made  # columns that steps make: table -> names (as:, attach)
     checks: dict[str, StepChecks] = {}  # in the packages' order
     for pkg in decl.packages.values():
         for i, step in enumerate(pkg.steps):
@@ -460,13 +465,17 @@ def _once(problems: list[Problem]) -> list[Problem]:
 
 
 def _skim_problems(g: SystemGraph, options: dict, pdecl, checks: Collection[StepChecks]) -> list[Problem]:
-    """Skims that steps read and no store holds. Only the stores' manifests are read,
-    and only when every store project.yaml names is there."""
-    manifests = [store / "manifest.json" for store in store_folders(pdecl.skims, pdecl.root, options)]
-    if not manifests or not all(m.exists() for m in manifests):
-        return []
-    have = {e["name"] for m in manifests for e in json.loads(m.read_bytes())["matrices"]}
-    have |= {name for c in checks for where, name in c.touched.writes if where == "skims"}
+    """Skims that steps read, or that times: names, and no store holds, and skims of times: that a step of the run
+    writes. Only the stores' manifests are read, and only when every store project.yaml names is there."""
+    out: list[Problem] = []
+    written = {c.sid: {name for where, name in c.touched.writes if where == "skims"} for c in checks}
+    for sid in (node_id(*step) for step in g.plan.steps) if pdecl.scaling is not None else ():
+        out += [Problem(p, step=sid) for p in pdecl.scaling.written(written.get(sid, ()), g.nodes[sid].label)]
+    stores = store_folders(pdecl.skims, pdecl.root, options)
+    if not stores or not all((s / "manifest.json").exists() for s in stores):
+        return out
+    have = held_skims(stores).union(*written.values())
+    out += [Problem(p) for p in pdecl.scaling.problems(have)] if pdecl.scaling is not None else []
     readers: dict[str, list[StepChecks]] = {}  # skim -> the steps that read it
     for c in checks:
         for where, name in c.touched.reads:
@@ -484,7 +493,7 @@ def _skim_problems(g: SystemGraph, options: dict, pdecl, checks: Collection[Step
             places.setdefault(place, []).append(g.nodes[c.sid].label)
         for (at, step), labels in places.items():
             found.setdefault((at, step, tuple(labels)), []).append(name)
-    return [
+    return out + [
         Problem(
             f"{at}: reads skims that no store holds: {', '.join(names)}"
             f"{near(names[0], have) if len(names) == 1 else ''} (read by {these('step', labels)})",
@@ -509,32 +518,106 @@ def _at_step(problem: Problem, checks: dict[str, StepChecks]) -> Problem:
 
 def _check_summaries(g: SystemGraph, decl: Declarations, pkg: PackageDecl, made: dict[str, set[str]]) -> None:
     """models/summaries.yaml: its tables are declared, its columns are there after the run
-    and its Python functions exist."""
-
-    def check_columns(where: str, table: str, columns: Iterable[str]) -> None:
-        have = known(decl, made, table)
-        for col in columns:
-            if col not in have:
-                g.report(f"{where}: reads {table}.{col}, which {table} does not declare and no step makes")
-
+    and its Python functions exist. A summary the project takes from a project it extends, which this run cannot
+    work out (it reads a column no step of the run makes, say, as a project that runs fewer steps), is left out
+    of the run with a note (g.dropped) instead of stopping it."""
+    file = f"{pkg.name}/models/summaries.yaml"
+    unmade: dict[str, list[str]] = {}  # summary -> what it reads that the run does not have
     for s in pkg.summaries.values():
-        where = f"{pkg.name}/models/summaries.yaml: summaries.{s.name}"
         for table in s.tables() if s.kind == "python" else [s.table]:
             if table not in decl.entities:
-                g.report(f"{where}: {table!r} is not a declared table")
+                unmade.setdefault(s.name, []).append(f"{table!r} is not a declared table")
         for table in s.tables():  # a python summary that names columns (trips.auto_distance)
             if table in decl.entities:
-                check_columns(where, table, sorted(s.wanted(table) or ()))
+                have = known(decl, made, table)
+                for col in sorted(s.wanted(table) or ()):
+                    if col not in have:
+                        unmade.setdefault(s.name, []).append(
+                            f"reads {table}.{col}, which {table} does not declare and no step makes"
+                        )
+        if s.function is None and s.table in decl.entities:
+            have = known(decl, made, str(s.table))
+            for col in s.columns():
+                if col not in have:
+                    unmade.setdefault(s.name, []).append(
+                        f"reads {s.table}.{col}, which {s.table} does not declare and no step makes"
+                    )
+    dropped = {
+        n: why[0] if why[0].startswith("reads") else f"reads {why[0].replace(' is ', ', which is ', 1)}"
+        for n, why in unmade.items()
+        if n in pkg.inherited
+    }
+    for n, why in unmade.items():
+        if n not in dropped:
+            g.report(*(f"{file}: summaries.{n}: {w}" for w in why))
+    more = True
+    while more:  # a parent's python summary that takes one left out goes with it
+        more = False
+        for s in pkg.summaries.values():
+            gone = [o for o in s.summaries if o in dropped]
+            if gone and s.name in pkg.inherited and s.name not in dropped:
+                dropped[s.name] = f"takes summary {gone[0]}, which is left out too"
+                more = True
+    for s in pkg.summaries.values():
+        where = f"{file}: summaries.{s.name}"
+        if s.name in dropped:
+            continue
         for other in s.summaries:
-            if other not in pkg.summaries:
+            if other in dropped:
+                g.report(
+                    f"{where}: summaries: names {other}, a summary of the project this one extends that this run "
+                    f"cannot work out: it {dropped[other]}"
+                )
+            elif other not in pkg.summaries:
                 g.report(f"{where}: summaries: names {other!r}, which {pkg.name}'s summaries.yaml does not have")
             elif s.name in _summaries_under(pkg, other):
                 g.report(f"{where}: summaries: {other} takes {s.name}, so neither can be worked out first")
-        if s.function is not None:
-            if not read_code(pkg, s.function).found:
-                g.report(f"{where}: python function {s.function!r} not found in the package folder")
-        elif s.table in decl.entities:
-            check_columns(where, s.table, s.columns())
+            elif other in pkg.redefined and s.name in pkg.inherited:
+                g.notes.append(
+                    f"{where}: this summary, from the project this one extends, takes {other}, which this project's "
+                    f"summaries.yaml writes again in its own way; check that {s.name} still means what it should"
+                )
+        if s.function is not None and not read_code(pkg, s.function).found:
+            g.report(f"{where}: python function {s.function!r} not found in the package folder")
+    for n in sorted(dropped):
+        if n in pkg.targets and n not in pkg.inherited_targets:
+            g.report(
+                f"{file}: targets.{n}: its summary, from the project this one extends, cannot be worked out by this "
+                f"run: it {dropped[n]}"
+            )
+    if dropped:
+        g.dropped[pkg.name] = dropped
+        g.notes += [
+            f"{file}: summaries.{n}, from the project this one extends, is left out of this run: it {why}"
+            for n, why in dropped.items()
+        ]
+        g.notes.append(
+            f"{file}: to leave {'these' if len(dropped) > 1 else 'it'} out without a note, write NAME: null under "
+            "summaries: in this project's summaries.yaml, or summaries: {} to take none of the parent's"
+        )
+
+
+def columns_missing(decl: Declarations, s: Summary, made: dict[str, set[str]], where: str) -> list[str]:
+    """The columns a YAML summary reads that its table does not have after the run, a problem each."""
+    have = known(decl, made, str(s.table))
+    return [
+        f"{where}: reads {s.table}.{col}, which {s.table} does not declare and no step makes"
+        for col in s.columns()
+        if col not in have
+    ]
+
+
+def _check_targets(g: SystemGraph, pkg: PackageDecl) -> None:
+    """targets: of models/summaries.yaml: each CSV has its summary's group columns, a target on every row and
+    shares that fit in their group."""
+    for name, target in pkg.targets.items():
+        if name in g.dropped.get(pkg.name, {}):
+            continue
+        try:
+            target.column(pkg.summaries[name])
+            target.rows(pkg.summaries[name])
+        except SpecError as exc:
+            g.report(str(exc))
 
 
 def _summaries_under(pkg: PackageDecl, name: str) -> set[str]:

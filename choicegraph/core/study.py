@@ -1,0 +1,516 @@
+"""`choicegraph study NAME`: the runs of studies/NAME.yaml, and what they say (core.study_results).
+
+    study file ──> Plan (core.study_plan): what varies, the draws, every run of the study
+                     │
+                base_000 the project as it is, by itself: the others start from its road times and prices
+                     │
+         free_transit_000, then base_001, free_transit_001, base_002, ...   as many at once as fit
+                     │  each: its numbers are read, then its folder is thinned
+                ranges/, effects.csv, report.html
+
+Every run is `choicegraph run` with a scenario file of its own (core.settings.drawn), so all have the same households and
+the same luck, and differ by what was drawn. The draws of a study with N runs are the first N of those with more, so
+`--runs` adds runs to the ones there.
+
+runs/NAME/ keeps the runs that finished (core.saved.study_runs), and the command given again makes the others. Runs of two
+different projects never mix: it carries on only while the kept runs are what the study and the project say now
+(`_changed`), and a run that read another file than base_000, as the project was edited meanwhile, stops the study
+(`_use`). One command at a time writes a study (`_alone`); the runs that a killed one left behind end first (`_going`).
+"""
+
+from __future__ import annotations
+
+import contextlib
+import sys
+import time
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+from ..errors import SpecError
+from ..machine import interrupt
+from ..machine.files import insist
+from ..machine.locks import lock_file
+from . import side_by_side, study_results
+from .compare import edited_since
+from .launch import NotRun, option_pairs
+from .saved import runs, study_runs
+from .saved.results import Results
+from .settings import scenarios, studies
+from .settings.options import STATE_OPTION
+from .settings.project_decl import ProjectDecl
+from .settings.ranges import Value
+from .settings.studies import BASE
+from .status import status
+from .study_plan import FIRST, Plan, Planned, folder_of
+from .study_results import Found, Grid, beside, changes, numbers, ranges
+
+FAILED_FIRST = 3  # when this many drawn runs end and none ever finished, the others would fail too
+SAID_EVERY = 30.0  # seconds between two lines that say how far the study is
+
+
+# --------------------------------------------------------------------------- the command
+def run_study(args) -> int:
+    """Make the runs of the study that are still to make, and print what they all say. The exit code is 1 when a run
+    failed, or the study stopped before it had them all."""
+    given = option_pairs(args.option, "--option")
+    plan = Plan.of(args.project, args.study, args.flow, given, args.runs, make_skims=not args.plan)
+    for line in plan.lines():
+        print(line, flush=True)
+    if args.plan:
+        for note in plan.lint():
+            print(f"note: {note}")
+        if any(plan.skims[s] is None and c.skims for s, c in plan.changes.items()):
+            print("note: the skim store is not made yet, so the names under skims: are not checked; the study makes it")
+        done = len(_finished(plan, _kept(plan, args.again)))
+        print(f"nothing was run (--plan); {done} of {len(plan.runs)} runs are there")
+        return 0
+    try:
+        with _alone(plan.folder), interrupt.when_ended():
+            return _go(plan, args)
+    except OSError as exc:  # a full disk
+        print(f"the study stopped: {exc}. {_carries_on(args)} carries on from the runs that finished", file=sys.stderr)
+        return 1
+
+
+def _go(plan: Plan, args) -> int:
+    _put_back(plan)
+    kept = _kept(plan, args.again)
+    if kept is not None and kept["keep"] != plan.study.keep:
+        print(f"note: the runs that are there were made with keep: {kept['keep']}, and stay as they are", flush=True)
+    if len(_finished(plan, kept)) < len(plan.runs):
+        for note in plan.lint():
+            print(f"note: {note}")
+        replaced = runs.prepare(plan.folder, study=True) if kept is None else None
+        if replaced is not None:
+            print(replaced.note, flush=True)
+        record = study_runs.Record(plan.folder, plan.decl.root, plan.settings, kept)
+        ended = "stopped"
+        try:
+            ended = _make(plan, record, args)
+        finally:
+            with contextlib.suppress(OSError):
+                record.end(ended)
+            _settle(plan, record)
+        kept = record.meta
+    assert kept is not None
+    return _tell(plan, kept, args)
+
+
+def _carries_on(args) -> str:
+    return "the same command without --again" if args.again else "the same command"
+
+
+@contextlib.contextmanager
+def _alone(folder: Path) -> Iterator[None]:
+    """Hold the study's folder: another command that writes it is refused, and one that was killed holds it no more."""
+
+    def taken() -> None:
+        raise NotRun(f"{folder} is being written by another `choicegraph study {folder.name}`: wait for it")
+
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    with lock_file(folder.with_name(f".{folder.name}.lock"), waiting=taken):
+        if going := _going(folder):
+            some = ", ".join(f"{name} (process {pid})" for name, pid in going.items())
+            raise NotRun(
+                f"runs of a study that was killed are still going in {folder}: {some}; wait for them, or stop them"
+            )
+        yield
+
+
+def _going(folder: Path) -> dict[str, int]:
+    """The runs in a study's folder that a process of this machine still writes, and which one."""
+    out = {}
+    for name, run in (study_runs.read(folder)["runs"] if study_runs.is_study(folder) else {}).items():
+        where = study_runs.run_folder(folder, name)
+        if run["status"] == "running" and runs.is_run(where):
+            meta = runs.read(where)
+            if runs.status(meta) == "running" and meta.get("host") == runs.process()["host"]:
+                out[name] = meta["pid"]
+    return out
+
+
+def _put_back(plan: Plan) -> None:
+    """The study that --again was replacing when it was killed, before a run of the new one had finished."""
+    before = runs.beside(plan.folder)
+    if not study_runs.is_study(before) or not study_runs.finished(study_runs.read(before)):
+        return
+    if plan.folder.exists():
+        if not study_runs.is_study(plan.folder):
+            return
+        there = study_runs.read(plan.folder)
+        if "status" not in there or _ended(plan.folder, there):  # one that can't be read may have runs too
+            return
+        runs.clear(plan.folder)
+    insist(lambda: before.rename(plan.folder), before)
+    print(f"no run of the study that was to replace it had finished, so {plan.folder} is as it was", flush=True)
+
+
+def _ended(folder: Path, meta: dict) -> list[str]:
+    """The runs that finished, also those that did when the study itself was gone already."""
+    return [
+        name
+        for name, run in meta["runs"].items()
+        if run["status"] == "finished"
+        or (run["status"] == "running" and runs.is_run(at := study_runs.run_folder(folder, name)))
+        and runs.read(at).get("status") == "finished"
+    ]
+
+
+def _settle(plan: Plan, record: study_runs.Record) -> None:
+    """The study that --again replaced goes once this one has all its runs, and comes back when this one has none."""
+    before = runs.beside(plan.folder)
+    if not study_runs.is_study(before):
+        return
+    if len(_finished(plan, record.meta)) == len(plan.runs) or not study_runs.finished(study_runs.read(before)):
+        runs.clear(before)
+    elif _ended(plan.folder, record.meta):
+        print(f"the study it replaces is kept in {before} until this one has all its runs")
+    else:
+        runs.clear(plan.folder)
+        insist(lambda: before.rename(plan.folder), before)
+        print(f"no run finished, so {plan.folder} is left as it was")
+
+
+def _kept(plan: Plan, again: bool) -> dict | None:
+    """study.json of the runs to carry on from; None to start afresh, over what is in the folder."""
+    if not study_runs.is_study(plan.folder):
+        runs.replaceable(plan.folder, study=True)  # says what is in the way
+        return None
+    if again:
+        return None
+    kept = study_runs.read(plan.folder)
+    if "status" not in kept:
+        raise NotRun(
+            f"{plan.folder / study_runs.FILE} cannot be read, so its runs are not known: put it right, or run "
+            "the study with --again to make them all again"
+        )
+    if not _ended(plan.folder, kept):
+        return None
+    changed = _changed(plan, kept)
+    if changed:
+        before = runs.beside(plan.folder)
+        if study_runs.is_study(before) and (have := len(study_runs.finished(study_runs.read(before)))):
+            changed.append(f"the study that these runs were to replace is still in {before}, with {have} runs")
+        raise NotRun(
+            f"the {len(_ended(plan.folder, kept))} runs in {plan.folder} are not what this study would run now. Run it "
+            "with --again to replace them all, or copy the study's file under another name to keep both. What changed:",
+            changed,
+        )
+    return kept
+
+
+def _finished(plan: Plan, kept: dict | None, same: bool = True) -> list[Planned]:
+    """The runs of the plan that are there with their numbers. same: only those that are still what the plan says."""
+    out = []
+    for run in plan.runs:
+        one = (kept or {"runs": {}})["runs"].get(run.name)
+        if one is None or one["status"] != "finished" or (same and one["digest"] != run.digest):
+            continue
+        if study_runs.has_numbers(study_runs.run_folder(plan.folder, run.name)):
+            out.append(run)
+    return out
+
+
+def _changed(plan: Plan, kept: dict) -> list[str]:
+    """Why the runs that are there are not those of the plan, in words; empty when they are."""
+    now, out = plan.settings, []
+    if kept["choicegraph"] != runs.version():
+        return [f"choicegraph {kept['choicegraph']}, now {runs.version()}"]  # which may write study.json otherwise
+    for key in ("seed", "flow"):
+        if kept[key] != now[key]:
+            out.append(f"{key}: {kept[key]}, now {now[key]}")
+    for what, key in (("", "vary"), ("option ", "options")):
+        was, is_ = kept[key], now[key]
+        for name in {**was, **is_}:
+            if was.get(name) != is_.get(name):
+                out.append(f"{what}{name}: {was.get(name, 'not set')}, now {is_.get(name, 'not set')}")
+    for scenario in [s for s in kept["skims"] if s in now["skims"]]:
+        if kept["skims"][scenario] != now["skims"][scenario]:
+            out.append(f"the skims of {scenario}")
+    if kept["summaries"] != now["summaries"]:
+        out.append("the project's summaries, or the Python of one")
+    folders = [study_runs.run_folder(plan.folder, name) for name in _ended(plan.folder, kept)]
+    one = next((f for f in folders if runs.is_run(f)), None)  # base_000, as it is the first
+    if one is not None:
+        project = status(one, plan.decl.root)
+        out += list(dict.fromkeys(f"the project: {s.reason}" for s in project.stale if s.own))
+        out += [f"the project: {step} is no longer a step of it" for step in project.gone]
+    if out:
+        return out
+    same = {run.name for run in _finished(plan, kept)}
+    other = {run.scenario for run in _finished(plan, kept, same=False) if run.name not in same}
+    return [plan.study.label if s == BASE else scenarios.shown(s) for s in sorted(other)]
+
+
+# --------------------------------------------------------------------------- making the runs
+class _Stop(Exception):
+    """The study stops: going on would only fail again."""
+
+
+class _Edited(SpecError):
+    """A run read another project than the first one did."""
+
+
+@dataclass
+class _Making:
+    """The runs being made: study.json kept up to date, each finished run read and thinned, and how far it is said."""
+
+    plan: Plan
+    record: study_runs.Record
+    todo: int
+    good: int  # drawn runs that finished, also before
+    planned: dict[str, Planned] = field(default_factory=dict)
+    done: int = 0  # by this command
+    seconds: float = 0.0
+    going: int = 0
+    most: int = 1  # runs at once
+    said: float = 0.0
+
+    def began(self, run: side_by_side.Run) -> None:
+        self.going += 1
+        self.most = max(self.most, self.going)
+        self.record.set(run.what, self.planned[run.what].digest, "running")
+
+    def ended(self, run: side_by_side.Run) -> None:
+        assert run.folder is not None
+        self.going, self.done, self.seconds = self.going - 1, self.done + 1, self.seconds + run.seconds
+        about = {"seconds": round(run.seconds, 1), "peak_gb": run.peak_gb}
+        if run.code == 0:
+            try:
+                self.good += _use(self.plan, self.record, self.planned[run.what], **about)
+            except _Edited as exc:
+                raise _Stop(
+                    f"{run.what}: {exc}, so the study stops here. Undo the edit and give the same command to carry on, "
+                    "or make every run again with --again"
+                ) from None
+        else:
+            self.record.set(run.what, self.planned[run.what].digest, "failed", **about, message=_message(run))
+        if self.done >= FAILED_FIRST and not self.good:
+            raise _Stop(f"the first {self.done} drawn runs all failed, so the study stops here")
+        now, left = time.perf_counter(), self.todo - self.done
+        if left and (self.done == 1 or now - self.said >= SAID_EVERY):
+            wait = self.seconds / self.done * left / min(self.most, left)
+            print(f"{self.done} of {self.todo} runs done, about {_time(wait)} left", flush=True)
+            self.said = now
+
+
+def _message(run: side_by_side.Run) -> str:
+    """What stopped a run, as its run.json says, or its console for a run that was refused."""
+    assert run.folder is not None
+    return str(runs.read(run.folder).get("message") or run.said) if runs.is_run(run.folder) else run.said
+
+
+def _use(plan: Plan, record: study_runs.Record, run: Planned, **about: object) -> bool:
+    """Keep the numbers of a run that finished, drop what takes room in its folder, and say in study.json whether it can
+    be used. _Edited: the run did not read what the first one did, so the two can't be put together."""
+    folder, first = (study_runs.run_folder(plan.folder, name) for name in (run.name, FIRST))
+    whole = plan.study.keep == studies.RUNS or run.name == FIRST
+    try:
+        of = Results.of(folder, "a study")
+        other = plan.edited(of) if run.name == FIRST else edited_since(Results.of(first, "a study"), of)
+        if other:
+            raise _Edited(f"the project was edited while the study ran ({', '.join(dict.fromkeys(other))})")
+        if not study_runs.has_numbers(folder):  # there when a study was killed before the folder was thinned
+            before = first / study_runs.NUMBERS
+            new = folder / f"{study_runs.NUMBERS}.new"
+            numbers(folder, pl.read_parquet(before) if before.is_file() else None).write_parquet(new)
+            new.replace(folder / study_runs.NUMBERS)
+        if not whole:
+            study_runs.thin(folder)
+    except _Edited as exc:
+        record.set(run.name, run.digest, "failed", **about, message=str(exc))
+        raise
+    except (SpecError, OSError, ValueError, KeyError, pl.exceptions.PolarsError) as exc:
+        record.set(run.name, run.digest, "failed", **about, message=f"its results cannot be read: {exc}")
+        return False
+    record.set(run.name, run.digest, "finished", **about)
+    return True
+
+
+def _make(plan: Plan, record: study_runs.Record, args) -> str:
+    """Make the runs that are not there yet: base_000 first, by itself, then the others at once. Returns how the study
+    ended."""
+    try:
+        _take_up(plan, record)
+        there = {run.name for run in _finished(plan, record.meta)}
+        todo = [run for run in plan.runs if run.name not in there]
+        if there:
+            print(f"{len(there)} of {len(plan.runs)} runs are there already; {len(todo)} to go", flush=True)
+        for run in plan.runs:
+            run.write(plan.folder / study_runs.CHANGES)
+        machine = side_by_side.machine_for([plan.decl], plan.given, args.memory, args.at_once)
+        argv = _argv(plan, args)
+        if todo and todo[0].name == FIRST:
+            first = todo.pop(0)
+            log = study_runs.run_folder(plan.folder, FIRST) / "run.log"
+            print(f"{FIRST}, the project as it is; how far it is: {log}", flush=True)
+            _run(plan, record, [first], argv, replace(machine, at_once=1))
+            one = record.meta["runs"][FIRST]
+            if one["status"] != "finished":
+                raise _Stop(f"{FIRST}, the project as it is, failed, so the study stops here")
+            print(f"{FIRST}: finished in {_time(one['seconds'])}, {one['peak_gb'] or 0:.1f} GB", flush=True)
+        peaks = [run.get("peak_gb") or 0 for run in record.meta["runs"].values()]
+        machine.estimate_gb = max(peaks) or machine.estimate_gb
+        failed = {name for name, run in record.meta["runs"].items() if run["status"] == "failed"}
+        todo.sort(key=lambda run: run.name in failed)  # the others first: they may well do better
+        _run(plan, record, todo, argv, machine)
+    except _Stop as why:
+        print(why, flush=True)
+        return "failed"
+    except KeyboardInterrupt:
+        done = len(_finished(plan, record.meta))
+        print(f"\nstopped; {done} of {len(plan.runs)} runs are kept, and {_carries_on(args)} carries on from them")
+        raise
+    return "failed" if any(run["status"] == "failed" for run in record.meta["runs"].values()) else "finished"
+
+
+def _take_up(plan: Plan, record: study_runs.Record) -> None:
+    """Runs that had finished when the study before was killed, or stopped, and were not read yet."""
+    for run in plan.runs:
+        folder = study_runs.run_folder(plan.folder, run.name)
+        one = record.meta["runs"].get(run.name)
+        if one is None or one["status"] != "running" or one["digest"] != run.digest or not runs.is_run(folder):
+            continue
+        meta = runs.read(folder)
+        if meta.get("status") == "finished":
+            with contextlib.suppress(_Edited):  # it is made again
+                _use(plan, record, run, seconds=meta.get("seconds", 0.0), peak_gb=meta.get("peak_gb"))
+
+
+def _argv(plan: Plan, args) -> Callable[[Planned], list[str]]:
+    """The command line of a run."""
+    always = ["run", str(plan.decl.root), "--flow", plan.decl.flow, "--quiet", "--checkpoint", "none"]
+    for flag, value in (("--memory", args.memory), ("--cores", args.cores)):
+        always += [flag, str(value)] if value is not None else []
+    for item in args.option or []:
+        always += ["--option", item]
+    base = study_runs.run_folder(plan.folder, FIRST).absolute()
+
+    def argv(run: Planned) -> list[str]:
+        whole = run.name == FIRST or plan.study.keep == studies.RUNS
+        out = [*always, "--out", str(study_runs.run_folder(plan.folder, run.name).absolute())]
+        out += ["--option", f"{STATE_OPTION}={'true' if whole else 'false'}"]
+        if run.files:  # base_000 compiled what the project's models need
+            file = (plan.folder / study_runs.CHANGES / f"{run.name}.yaml").absolute()
+            out += ["--scenario", str(file), "--base", str(base), "--no-compile"]
+        return out
+
+    return argv
+
+
+def _run(
+    plan: Plan,
+    record: study_runs.Record,
+    todo: list[Planned],
+    argv: Callable[[Planned], list[str]],
+    machine: side_by_side.Machine,
+) -> None:
+    good = sum(run.name != FIRST for run in _finished(plan, record.meta))
+    making = _Making(plan, record, len(todo), good, {run.name: run for run in todo})
+    each = [side_by_side.Run(r.name, argv(r), study_runs.run_folder(plan.folder, r.name)) for r in todo]
+    side_by_side.run_all(each, machine, began=making.began, ended=making.ended, brief=True)
+
+
+def _time(seconds: float) -> str:
+    """40 s, 8 min, 1 h 20 min."""
+    if seconds < 90:
+        return f"{seconds:.0f} s"
+    minutes = round(seconds / 60)
+    return f"{minutes} min" if minutes < 90 else f"{minutes // 60} h {minutes % 60} min"
+
+
+# --------------------------------------------------------------------------- what they say
+def _tell(plan: Plan, kept: dict, args) -> int:
+    """Put the runs together, write what they say to the study's folder and print the main of it."""
+    there = _finished(plan, kept)
+    failed = [run for run in plan.runs if (kept["runs"].get(run.name) or {}).get("status") == "failed"]
+    if any(run.draw for run in there):
+        found = results(plan, there)
+        print()
+        for line in study_results.lines(found):
+            print(line)
+        print()
+        print(f"the results as a page: {plan.folder / study_results.REPORT}")
+    if failed:
+        print(f"{len(failed)} of {len(plan.runs)} runs failed and are left out; {_carries_on(args)} tries them again:")
+        for run in failed[:5]:
+            said = (kept["runs"][run.name].get("message") or "see its run.log").splitlines()[0]
+            print(f"  {run.name}: {said}")
+    return 1 if failed or len(there) < len(plan.runs) else 0
+
+
+def results(plan: Plan, there: list[Planned]) -> dict[str, Found]:
+    """The ranges of the base, of each scenario and of its changes beside the base, written to the study's folder."""
+    files: dict[str, dict[int, Path]] = {BASE: {}}
+    for run in there:  # base_again, when there is one, comes after base_000 and is draw 0 in its place
+        path = study_runs.run_folder(plan.folder, run.name) / study_runs.NUMBERS
+        files.setdefault(run.scenario, {})[run.draw] = path
+    each = {scenario: Grid.of(of) for scenario, of in files.items()}
+    base = plan.changes[BASE]
+    seen = [{i: base.seen(i, drawn) for i, drawn in draw.items()} for draw in plan.draws]
+
+    def inputs(of: Grid) -> dict[str, np.ndarray]:
+        return {i: np.asarray([seen[k - 1][i] for k in of.runs if k]) for i in plan.study.inputs}
+
+    found = {BASE: ranges(each[BASE], inputs(each[BASE]))}
+    for scenario in plan.study.scenarios:
+        if scenario in each:
+            found[scenario] = ranges(each[scenario], inputs(each[scenario]))
+            both = changes(each[scenario], each[BASE])
+            found[beside(scenario)] = ranges(both, inputs(both))
+    study_results.write(found, plan.folder)
+    own = {i: base.own(i) for i in plan.study.inputs}
+    about: study_results.About = {
+        "name": plan.study.name,
+        "description": plan.study.description,
+        "project": plan.decl.name,
+        "varies": {i: r.said for i, r in plan.study.inputs.items()},
+        "own": {i: _own(v) for i, v in own.items() if v is not None},
+    }
+    study_results.report(found, inputs(each[BASE]), about, plan.folder)
+    _write_inputs(plan, seen, own)
+    every = [
+        pl.scan_parquet(path).select(pl.lit(scenario).alias("scenario"), pl.lit(draw).alias("draw"), pl.all())
+        for scenario, of in files.items()
+        for draw, path in of.items()
+    ]
+    pl.concat(every).sink_parquet(plan.folder / study_runs.VALUES)
+    return found
+
+
+def _own(value: object) -> float | str:
+    return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else str(value)
+
+
+def _write_inputs(plan: Plan, seen: list[dict[str, Value]], own: dict[str, Value | None]) -> None:
+    """inputs.csv: what every input is in each draw, and in draw 0, the project as it is: 1 where the input is how many
+    times as large its numbers are."""
+    as_it_is = {
+        i: v if v is not None else 1.0 if r.percent else None
+        for (i, r), v in zip(plan.study.inputs.items(), own.values())
+    }
+    rows = [{"draw": 0, **as_it_is}, *({"draw": k, **draw} for k, draw in enumerate(seen, 1))]
+    pl.DataFrame(rows, infer_schema_length=None, strict=False).write_csv(plan.folder / study_runs.INPUTS)
+
+
+def format_studies(project: str, flow: str | None) -> list[str]:
+    """What `choicegraph study` prints without a name: the project's studies."""
+    decl = ProjectDecl.load(project, flow=flow)
+    names = studies.names(decl.chain)
+    if not names:
+        return [f"{project} has no studies: write studies/NAME.yaml, which says what numbers vary and by how much"]
+    rows = []
+    for name in names:
+        study = studies.read(decl.chain, name)
+        folder = folder_of(decl, name)
+        there = (
+            study_runs.summary(folder)["status"].removeprefix("study, ") if study_runs.is_study(folder) else "not run"
+        )
+        inputs = f"{study.runs} draws of {', '.join(study.inputs)}"
+        rows.append((name, inputs, there, study.description))
+    width = [max(len(row[i]) for row in rows) for i in range(3)]
+    return ["  ".join(c.ljust(w) for c, w in zip(row, [*width, 0])).rstrip() for row in rows]

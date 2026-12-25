@@ -270,7 +270,8 @@ labels:
 A label takes every part that reads one of its names: a coefficient, an attribute, a column, a constant or a skim. Where
 one term adds up several things, as a generalised cost adds time, fare and parking, each of them finds its own label, so
 `explain` can tell parking from time although both share `coef_ivt`. The first label that fits wins, so put the
-special ones first. Labels are read only by `explain`: they change no utility and cost a run nothing.
+special ones first. They are also the names that
+`explain --what-if parking=2` takes. Labels are read only by `explain`: they change no utility and cost a run nothing.
 A name the utilities do not read is an error.
 
 ## Names in expressions

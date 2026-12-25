@@ -168,12 +168,102 @@ def test_run_scenario_saves_to_runs_name_and_reads_back_with_its_changes(city):
     assert main(["list", str(city)]) == 0
 
 
+# ------------------------------------------------------------------ a scenario file given by its path
+def study_file(folder: Path) -> str:
+    """studies/made/dear_007.yaml and its CSV under `folder`, as a path from there."""
+    made = folder / "studies" / "made"
+    made.mkdir(parents=True)
+    (made / "dear_007.yaml").write_text("coefficients: {tour_mode: rows/dear_007.csv}\nconstants: {walk_limit: 2}\n")
+    (made / "rows").mkdir()
+    (made / "rows" / "dear_007.csv").write_text("name,index,value\nb_cost,,-0.7\n")
+    return "studies/made/dear_007.yaml"
+
+
+def test_a_scenario_file_outside_the_project_runs_and_reads_back(city, tmp_path, monkeypatch, capsys):
+    folder = tmp_path / "mine, or yours"  # a path may hold the comma that parts two scenarios
+    monkeypatch.chdir(folder.parent)
+    given = f"{folder.name}/{study_file(folder)}"
+    file = tmp_path / given
+    assert main(["config", str(city), "--scenario", given]) == 0
+    assert f"with {given}" in (out := capsys.readouterr().out) and "scenarios/" not in out
+    assert main(["run", str(city), *OPT]) == main(["run", str(city), "--scenario", given, *OPT]) == 0
+    folder = city / "runs" / "dear_007"
+    meta = json.loads((folder / "run.json").read_text())
+    assert (meta["scenario"], meta["scenario_file"]) == ("dear_007", str(file))
+    kept = folder / "config" / "scenarios"
+    assert (kept / "dear_007.yaml").is_file() and (kept / "rows" / "dear_007.csv").is_file()
+    back = choicegraph.load(folder)
+    assert back.decl.constants.values["walk_limit"] == 2 and back.model("tour_mode").probabilities().height
+    assert main(["compare", "dear_007", str(city)]) == 0 and "edited between" not in capsys.readouterr().out
+    monkeypatch.chdir(city)  # its path was from the folder of the command
+    assert not status(folder).stale
+    file.write_text(file.read_text().replace("2", "1"))
+    assert status(folder).stale[0].reason == "constant changed: c.walk_limit"
+    file.unlink()
+    assert not status(folder).stale  # the run's own copy stands in for a file that is gone
+
+
+def test_a_scenario_file_in_the_project_moves_with_it_and_carries_on_from_a_checkpoint(city, tmp_path, monkeypatch):
+    monkeypatch.chdir(city)
+    given = study_file(city)
+    choicegraph.run(city, scenario=Path(given), name="x", quiet=True, compile=False, options={"households": 30})
+    assert json.loads((city / "runs" / "x" / "run.json").read_text())["scenario_file"] == given
+    opened = choicegraph.open(city, scenario=given, options={"households": 30})
+    opened.run_until("tour_mode", save=city / "runs" / "part")
+    monkeypatch.chdir(tmp_path)
+    assert not opened.graph.problems  # made now, from another folder
+    moved = city.rename(tmp_path / "moved")
+    assert not status(moved / "runs" / "x").stale
+    assert main(["run", "--from", str(moved / "runs" / "part"), "--name", "rest", "-q"]) == 0
+    whole, rest = (choicegraph.load(moved / "runs" / n) for n in ("x", "rest"))
+    assert whole.log.frame.drop("run").equals(rest.log.frame.drop("run"))
+    assert json.loads((moved / "runs" / "rest" / "run.json").read_text())["scenario_file"] == given
+
+
+@pytest.mark.parametrize(
+    "given, problem",
+    [
+        ("studies/made/dear_7.yaml", "--scenario studies/made/dear_7.yaml: there is no such file; closest: dear_007"),
+        ("short_walks.yaml", "no such file; the project's own scenarios/short_walks.yaml is --scenario short_walks"),
+        ("studies/made/dear 7.yml", "or give the path of a scenario file, which ends in .yaml"),
+        ("studies/made/.yaml.yaml", "a scenario is called as its file is"),
+        ("studies/made/out.yaml", "studies/made/out.yaml: coefficients.tour_mode: keep ../a.csv in studies/made/"),
+        ("studies/made/odd.yaml", "studies/made/odd.yaml: no key 'constant'"),
+        ("studies/made/base.yaml", "would be saved to runs/base, which is the project's own run: give it a --name"),
+        (
+            "short_walks,studies/made/dear_007.yaml",
+            "a list names files of scenarios/; run a scenario given by its path",
+        ),
+    ],
+)
+def test_a_wrong_path_says_so_and_names_the_file_as_given(city, tmp_path, monkeypatch, capsys, given, problem):
+    monkeypatch.chdir(tmp_path)
+    made = (tmp_path / study_file(tmp_path)).parent
+    (made / ".yaml.yaml").write_text("constants: {walk_limit: 2}\n")
+    (made / "out.yaml").write_text("coefficients: {tour_mode: ../a.csv}\n")
+    (made / "odd.yaml").write_text("constant: {walk_limit: 2}\n")
+    (made / "base.yaml").write_text("constants: {walk_limit: 2}\n")
+    assert main(["run", str(city), "--scenario", given, *OPT]) == 2
+    assert problem in capsys.readouterr().err and not (city / "runs").exists()
+
+
+def test_the_seeds_of_a_scenario_file_are_named_after_it(city, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    given, ran = study_file(tmp_path), []
+    monkeypatch.setattr(side_by_side, "start", lambda argv, console: ran.append(argv) or Ended(0))
+    assert main(["run", str(city), "--scenario", given, "--seeds", "1", "--at-once", "1", "-q"]) == 0
+    assert ran[0][ran[0].index("--scenario") + 1] == given and ran[0][-1].endswith("runs/dear_007/seed_42")
+    assert json.loads((city / "runs" / "dear_007" / "seeds.json").read_text())["scenario"] == "dear_007"
+
+
 @pytest.mark.slow
-def test_a_scenario_runs_in_blocks_as_in_one_piece(tmp_path):
+def test_a_scenario_runs_in_blocks_as_in_one_piece(tmp_path, monkeypatch):
     loop = copy_loop(tmp_path / "loop")
     write(loop, "dear", {"coefficients": {"tour_mode": "dear.csv"}}, "name,index,value\nb_cost,,-0.7\n")
+    monkeypatch.chdir(loop.parent)
     assert main(["run", str(loop), "--scenario", "dear", *OPT]) == 0
-    assert main(["run", str(loop), "--scenario", "dear", "--workers", "2", "--name", "w", *OPT]) == 0
+    by_path = ["--scenario", "loop/scenarios/dear.yaml"]
+    assert main(["run", str(loop), *by_path, "--workers", "2", "--name", "w", *OPT]) == 0
     assert main(["run", str(loop), *OPT]) == 0
     one, two, base = (choicegraph.load(loop / "runs" / n).log.frame for n in ("dear", "w", "base"))
     assert json.loads((loop / "runs" / "w" / "run.json").read_text())["scenario"] == "dear"
@@ -234,6 +324,66 @@ def test_a_scenario_starts_cold_when_the_base_ran_otherwise(loop, capsys):
     assert "runs/base ran with households=30, this run with households=20" in capsys.readouterr().out
     assert main(["run", str(loop), "--scenario", "dear", "--name", "base", *OPT]) == 0
     assert "this run is saved over the base run, runs/base" in capsys.readouterr().out
+
+
+def test_runs_that_keep_their_results_only_start_from_a_base_that_has_its_road_times(loop, capsys):
+    lean = [*OPT, "--option", "save.state=false"]
+    assert main(["run", str(loop), *lean]) == 0
+    assert main(["run", str(loop), "--scenario", "dear", *lean]) == 0
+    said = capsys.readouterr().out
+    assert "runs/base was run with save: {state: false}, so it kept no road times; run it again with --option" in said
+    assert main(["run", str(loop), *OPT]) == 0
+    for _ in range(2):  # the first takes away what it was lent, and the base has it still
+        assert main(["run", str(loop), "--scenario", "dear", *lean]) == 0
+        assert "starts from the final road times of runs/base (its skim version 3)" in capsys.readouterr().out
+        assert not (loop / "runs" / "dear" / "state").exists()
+
+
+def test_base_gives_the_run_that_a_scenario_starts_from(loop, capsys):
+    """By its folder or its name, one run or several seeds; compare and a run that carries on use the same one."""
+    runs = loop / "runs"
+    at, dear = runs / "study" / "run_0", ["run", str(loop), "--scenario", "dear", *OPT]
+    record = lambda name: json.loads((runs / name / "run.json").read_text())
+    said = "starts from the final road times of runs/study/run_0 (its skim version 3)"
+    assert main(["run", str(loop), "--out", str(at), *OPT]) == 0
+    assert main([*dear, "--base", str(at), "--checkpoint", "make_tours"]) == 0
+    assert said in capsys.readouterr().out
+    assert record("dear")["warm_start"]["base"] == record("dear")["base_run"] == "runs/study/run_0"
+    assert passes(runs / "dear") < passes(at)
+    checkpoint = runs / "dear" / "state" / "checkpoints" / "001_travel_make_tours"
+    assert main(["run", "--from", str(checkpoint), "--name", "rest", "-q"]) == 0
+    assert said in capsys.readouterr().out and record("rest")["base_run"] == "runs/study/run_0"
+    assert main(["compare", str(runs / "rest")]) == 0
+    assert "rest beside run_0" in capsys.readouterr().out
+    (runs / "many").mkdir()
+    at.rename(runs / "many" / "seed_42")
+    (runs / "many" / "seeds.json").write_text('{"status": "finished", "seeds": [42]}')
+    for options, start in [
+        ({"households": 30}, "starts from the final road times of runs/many/seed_42 "),
+        ({"households": 20}, "skims: runs/many/seed_42 ran with households=30, this run with households=20"),
+    ]:
+        choicegraph.run(loop, scenario="dear", base="many", options=options, compile=False, quiet=True)
+        assert start in capsys.readouterr().out and record("dear")["base_run"] == "runs/many"
+
+
+def test_a_base_that_cannot_be_used_is_refused_before_anything_runs(loop, capsys, monkeypatch):
+    monkeypatch.setattr(side_by_side, "start", lambda argv, console: pytest.fail("a run started"))
+    ours = loop / "runs" / "dear" / "run.json"
+    ours.parent.mkdir(parents=True)
+    ours.write_text('{"status": "finished"}')
+    dear = ["--scenario", "dear"]
+    for args, why in [
+        (["--base", "dear"], "--base gives the run that a scenario starts from, so it goes with --scenario"),
+        ([*dear, "--base", "dear", "--cold"], "--cold starts from none, so give one of them"),
+        ([*dear, "--base", "bass"], "--base bass: bass is no folder, and"),
+        ([*dear, "--base", str(loop)], "is a project, not a saved run"),
+        (["--scenario", "dear,cheap", "--base", "bass"], "has no run named bass (runs: dear)"),
+    ]:
+        assert main(["run", str(loop), *args, *OPT]) == 2
+        assert why in capsys.readouterr().err
+    assert main(["run", "--from", str(ours.parent), "--name", "x", "--base", "dear"]) == 2
+    assert "--base cannot go with --from" in capsys.readouterr().err
+    assert ours.read_text() == '{"status": "finished"}' and len(list(ours.parent.parent.iterdir())) == 1
 
 
 def test_several_scenarios_run_each_in_a_process(loop, capsys, monkeypatch):

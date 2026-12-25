@@ -790,6 +790,9 @@ class SkimVersionWriter:
     def add(self, name: str, period: str | None, array) -> None:
         if self._ctx.contract is not None:
             self._ctx.contract.write_skim(name)
+        scaling = self._ctx.project.decl.scaling
+        if scaling is not None and (problems := scaling.written([name], self._ctx.step.label)):
+            raise SpecError(problems[0])  # lint says so before a run; a project opened in Python is not linted
         state = self._ctx.project._loop
         if state is not None and period is not None:  # how far this skim moved, for the loop's summary
             skims = self._ctx.project.world.current_skims()

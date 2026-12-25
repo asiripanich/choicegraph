@@ -22,10 +22,10 @@ import numpy as np
 
 from ._near import near
 from .errors import SpecError
-from .spec_tree import AT, attribute_key, names_read
+from .spec_tree import AT, attribute_key, is_param_leaf, names_read
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Iterator
 
     from .engine import BoundModel
     from .spec import ChoiceModel
@@ -145,3 +145,46 @@ def labelled(bound: BoundModel, cols: np.ndarray) -> dict[str, np.ndarray]:
         if bound._sp_term is not None:
             add(SHADOW_PRICE, bound._sp_term[rows, cols], some)
     return {label: v for label, v in out.items() if np.any(v)}
+
+
+def _yes_or_no(node: ast.AST) -> bool:
+    """Whether data only switches a term on and off, or is the same for everyone: comparisons, numbers and coefficients,
+    also multiplied, added up or picked by `where`."""
+    if isinstance(node, ast.Constant | ast.Compare | ast.BoolOp) or is_param_leaf(node):
+        return True
+    if isinstance(node, ast.UnaryOp):
+        return isinstance(node.op, ast.Not) or _yes_or_no(node.operand)
+    if isinstance(node, ast.BinOp):
+        return _yes_or_no(node.left) and _yes_or_no(node.right)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "where":
+        return all(_yes_or_no(arg) for arg in node.args[1:])
+    return False
+
+
+def amounts(bound: BoundModel) -> Iterator[tuple[str, np.ndarray]]:
+    """What the amounts under each label add to the utilities, (choosers, alternatives), one label at a time. An amount is
+    a time, a cost or a count: there can be more or less of it. A yes or no (`chooser.cars == 0`) and a constant are not
+    amounts, and nor are shadow prices and the correction for a sample."""
+    model, template = bound.spec, bool(bound.spec.alternatives_from)
+    parts: dict[str, list[tuple[int, Term, Part]]] = {label: [] for label in model.labels}
+    for j, alternative in enumerate(model.alternatives):
+        for term in alternative.terms:
+            for part in parts_of(model, term):
+                if not _yes_or_no(part.data):
+                    parts.setdefault(part.label, []).append((j, term, part))
+    for label, found in parts.items():
+        out = None
+        with np.errstate(all="ignore"):  # as in labelled
+            for j, term, part in found:
+                x = np.asarray(bound.eval(part.data, template))
+                if x.dtype == bool:  # a column of yes and no
+                    continue
+                x = x.astype(float, copy=False)
+                out = np.zeros((bound.n, bound.J)) if out is None else out
+                by = part.sign * (np.ones(bound.n) if term.coef is None else bound.coef(term.coef))
+                if template:
+                    out += by[:, None] * x
+                else:
+                    out[:, j] += by * x
+        if out is not None:
+            yield label, out

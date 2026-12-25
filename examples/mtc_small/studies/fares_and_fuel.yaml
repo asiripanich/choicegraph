@@ -1,0 +1,13 @@
+# Fares, the cost of driving and how much people mind a minute of travel are uncertain. How far can the results move?
+#   choicegraph study fares_and_fuel examples/mtc_small --plan     what it would run
+#   choicegraph study fares_and_fuel examples/mtc_small            runs/fares_and_fuel/report.html
+# Every run is a whole loop of demand and supply, minutes each: `--runs 20` is a first look.
+description: how far could transit demand be from our forecast?
+runs: 100
+vary:
+  constants:
+    costPerMile: {from: -20%, to: +50%}      # of the project's own 18.29 cents
+  skims:
+    "*_FAR": {from: -20%, to: +20%, name: fares}
+  coefficients:
+    tour_mode_choice: {coef_ivt: {sd: 10%}}  # utility of a minute in a vehicle, all purposes together

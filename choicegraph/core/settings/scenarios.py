@@ -8,12 +8,16 @@
       tour_mode_choice: dearer_driving.csv  # only the changed rows (name, index, value), beside this file
     inputs:
       land_use: {file: land_use_2030.csv}   # an inputs: entry, replaced whole
-    skims: skims_2030.omx                   # the skims:, replaced whole
+    skims: skims_2030.omx                   # the skims:, replaced whole; or, of the project's own skims,
+    # skims: {times: {"*_FAR": 1.2}}        # some of them read times a number (core.world.catalog.Scaling)
     options:
       parking_cost: high                         # a data option
 
 `choicegraph run . --scenario dearer_driving` runs the base project with these changes and saves the run
 to `runs/dearer_driving/`. A scenario holds only what changes; everything else is the base project's.
+`--scenario studies/made/dearer_07.yaml` runs a file that is not in `scenarios/`: a path, which ends in .yaml. The
+scenario is then called dearer_07, its coefficient CSVs are beside the file, and the files that `inputs:` and `skims:`
+name are found as the project's are.
 
 A scenario never changes how the run is made: its seed, method, run order, packages, steps, specs or the
 household sample. The seed and the sample stay the base's, so the scenario's households draw the same random
@@ -38,6 +42,7 @@ from ..._near import closest, near
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
+from ..world.catalog import Scaling, take_scaling
 from . import extends
 from .options import refuse_settings
 
@@ -46,6 +51,7 @@ if TYPE_CHECKING:
     from .extends import Layer
 
 FOLDER = "scenarios"
+SUFFIX = ".yaml"
 KEYS = ("description", "constants", "coefficients", "inputs", "skims", "options")
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 _STRUCTURE = "a change of structure is a project of its own that extends: this one"
@@ -67,19 +73,26 @@ FIXED = {
 class Scenario:
     """One scenario file, read and checked."""
 
-    name: str
-    file: Path
+    name: str  # its file's name, without .yaml
+    file: Path  # whole
+    given: str  # as --scenario had it: the name, or the path of a file, which ends in .yaml
     description: str | None = None
     constants: dict = field(default_factory=dict)
     coefficients: dict[str, Path] = field(default_factory=dict)  # model -> the CSV of its changed rows
     inputs: dict = field(default_factory=dict)  # table -> an inputs: entry, replacing the base's whole
-    skims: object = None  # the skims: block, replacing the base's whole (None: the base's)
+    skims: object = None  # the skims: block but its times:, replacing the base's whole (None: the base's)
+    scaling: Scaling | None = None  # times: of skims:, which goes with its store, or alone with the base's
     options: dict = field(default_factory=dict)
 
     @property
     def label(self) -> str:
         """How messages and `choicegraph config` name the file."""
-        return f"{FOLDER}/{self.name}.yaml"
+        return shown(self.given)
+
+    @property
+    def ref(self) -> str:
+        """What reads this scenario again from any folder: its name, or the whole path of a file given by its path."""
+        return str(self.file) if is_path(self.given) else self.name
 
     @property
     def rows(self) -> dict[str, tuple[Path, str]]:
@@ -92,24 +105,60 @@ class Scenario:
         return read_coefficients(self.coefficients[model], f"{self.label}: coefficients.{model}")
 
 
+def is_path(scenario: str) -> bool:
+    """Whether --scenario gives the path of a file, and not the name of one of scenarios/."""
+    return scenario.endswith(SUFFIX)
+
+
+def shown(scenario: str) -> str:
+    """The file of a scenario in a message: scenarios/<name>.yaml, or the path as given."""
+    return scenario if is_path(scenario) else f"{FOLDER}/{scenario}{SUFFIX}"
+
+
 def names(chain: list[Layer]) -> list[str]:
     """The scenarios a project has, its own and the projects' it extends."""
     return sorted({p.stem for layer in chain for p in (layer.folder / FOLDER).glob("*.yaml")})
 
 
-def read(chain: list[Layer], name: str) -> Scenario:
-    """The scenario called `name`, from the first project of the chain that has scenarios/<name>.yaml."""
-    if not _NAME.fullmatch(name) or name.endswith((".yaml", ".yml")):
+def _named(chain: list[Layer], name: str) -> Path:
+    """scenarios/<name>.yaml, from the first project of the chain that has it."""
+    if not _NAME.fullmatch(name) or name.endswith(".yml"):
         raise SpecError(
-            f"--scenario {name!r}: name a file of scenarios/ without .yaml (letters, digits, '-', '_' and '.')"
+            f"--scenario {name!r}: name a file of scenarios/ without .yaml (letters, digits, '-', '_' and '.'), or give "
+            "the path of a scenario file, which ends in .yaml"
         )
-    where = f"{FOLDER}/{name}.yaml"
-    path = extends.find(chain, Path(where))
+    path = extends.find(chain, shown(name))
     if path is None:
         have = names(chain)
         others = f"; it has {', '.join(have)}" if have else "; write the file, listing only what the scenario changes"
-        raise SpecError(f"--scenario {name}: the project has no {where}{closest(name, have, others)}")
-    raw = read_yaml(path)
+        raise SpecError(f"--scenario {name}: the project has no {shown(name)}{closest(name, have, others)}")
+    return path
+
+
+def _at(chain: list[Layer], given: str) -> Path:
+    """The scenario file at a path, from the current folder."""
+    path = Path(given)
+    if not path.is_file():
+        if path.stem in names(chain):
+            other = f"; the project's own {shown(path.stem)} is --scenario {path.stem}"
+        else:
+            other = closest(path.name, [p.name for p in path.parent.glob(f"*{SUFFIX}")])
+        raise SpecError(f"--scenario {given}: there is no such file{other}")
+    if not _NAME.fullmatch(path.stem):
+        raise SpecError(
+            f"--scenario {given}: a scenario is called as its file is, so the file's name is letters, digits, '-', '_' "
+            "and '.', and does not start with '-' or a dot"
+        )
+    return path
+
+
+def read(chain: list[Layer], scenario: str | Path) -> Scenario:
+    """The scenario that --scenario gives: the name of a file of scenarios/, or the path of a file, which ends in
+    .yaml."""
+    given = str(scenario)
+    path = _at(chain, given) if is_path(given) else _named(chain, given)
+    where, name = shown(given), path.stem
+    raw = read_yaml(path, kind="scenario")
     if not isinstance(raw, dict) or not raw:
         raise SpecError(f"{where}: a scenario is a mapping of what it changes: {', '.join(KEYS[1:])}")
     for key in raw:
@@ -132,18 +181,24 @@ def read(chain: list[Layer], name: str) -> Scenario:
             )
         csv = (path.parent / file).resolve()
         if not csv.is_relative_to(path.parent.resolve()):
-            raise SpecError(f"{where}: coefficients.{model}: keep {file} in {FOLDER}/, beside the scenario file")
+            raise SpecError(
+                f"{where}: coefficients.{model}: keep {file} in {Path(where).parent.as_posix()}/, beside the scenario file"
+            )
         if not csv.is_file():
             raise SpecError(f"{where}: coefficients.{model}: no file {file} beside {where}")
         coefficients[str(model)] = csv
+    line = key_lines(path.read_text(encoding="utf-8")).get(("skims", "times"), 1)
+    skims, scaling = take_scaling(raw.get("skims"), f"{where}:{line}")
     return Scenario(
         name,
-        path,
+        path.absolute(),  # the current folder may change
+        given,
         description,
         dict(raw.get("constants") or {}),
         coefficients,
         dict(raw.get("inputs") or {}),
-        raw.get("skims"),
+        skims,
+        scaling,
         dict(raw.get("options") or {}),
     )
 

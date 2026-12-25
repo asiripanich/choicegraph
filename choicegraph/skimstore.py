@@ -47,7 +47,7 @@ import os
 import shutil
 import tempfile
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -70,6 +70,19 @@ ALL = "ALL"
 
 
 # ------------------------------------------------------------------ reading
+def scaled(values: np.ndarray, factor: float) -> np.ndarray:
+    """values times factor in float32, read-only as a store's own arrays are. Each product is worked out in double
+    precision and rounded once, a few cells at a time: 1.0 gives the same bits, and no float64 copy is held. inf, which
+    is no way at all, stays inf also times 0."""
+    out = np.empty(values.shape, np.float32)
+    with np.errstate(invalid="ignore"):  # inf times 0
+        np.multiply(values, factor, out=out, dtype=np.float64, casting="same_kind")
+    if not factor:
+        out[np.isinf(values)] = np.inf
+    out.flags.writeable = False
+    return out
+
+
 class SkimStore(Skims):
     """Lazy, read-only, shareable skims. Drop-in for ``Skims`` in a DataContext.
 
@@ -77,13 +90,18 @@ class SkimStore(Skims):
     time it is asked for; ``lookup()`` then touches only the pages holding the
     requested OD pairs. Every process that opens the same store shares one copy
     in the operating system's page cache.
+
+    ``times`` ({skim: number}) reads every period of a skim times a number. The store's files stay as
+    they are. A coded matrix keeps the shared codes and gets a table of values of its own; a float32
+    matrix becomes a copy in this process's own memory, made when it is first asked for.
     """
 
-    def __init__(self, folder: str | Path, *, prefetch: str = "declared"):
+    def __init__(self, folder: str | Path, *, prefetch: str = "declared", times: Mapping[str, float] | None = None):
         if prefetch not in ("declared", "off"):
             raise DataError(f"prefetch must be 'declared' or 'off', not {prefetch!r}")
         self.folder = Path(folder)
         self.prefetch_mode = prefetch
+        self._times = times or {}
         self._warm: set[tuple[str, str]] = set()
         mf = self.folder / "manifest.json"
         if not mf.exists():
@@ -130,17 +148,29 @@ class SkimStore(Skims):
         key = (name, period) if (name, period) in self._entries else (name, ALL)
         m = self._open.get(key)
         if m is None:
-            e = self._entries.get(key)
-            if e is None:
-                have = sorted(p for n, p in self._entries if n == name)
-                raise DataError(
-                    f"skim {name!r} has no period {period!r}" + (f" (has {have})" if have else " (no such skim)")
-                )
-            m = self._view(e["offset"], np.dtype(e["dtype"]), self.shape)
+            cells = self._cells(name, period)
+            e = self._entries[key]
             if "codes" in e:
-                m = CodedMatrix(m, self._view(e["values_offset"], np.dtype(np.float32), (e["distinct"],)))
+                values = self._view(e["values_offset"], np.dtype(np.float32), (e["distinct"],))
+                m = CodedMatrix(cells, self._as_read(name, values))
+            else:
+                m = self._as_read(name, cells)
             self._open[key] = m
         return m
+
+    def _cells(self, name: str, period: str) -> np.ndarray:
+        """What the data file holds for each cell of a matrix: its float32 value, or its code."""
+        e = self._entries.get((name, period)) or self._entries.get((name, ALL))
+        if e is None:
+            have = sorted(p for n, p in self._entries if n == name)
+            raise DataError(
+                f"skim {name!r} has no period {period!r}" + (f" (has {have})" if have else " (no such skim)")
+            )
+        return self._view(e["offset"], np.dtype(e["dtype"]), self.shape)
+
+    def _as_read(self, name: str, values: np.ndarray) -> np.ndarray:
+        """Values of a skim as the store holds them, times the number the skim is read with."""
+        return scaled(values, self._times[name]) if name in self._times else values
 
     def _view(self, offset: int, dtype: np.dtype, shape: tuple[int, ...]) -> np.ndarray:
         """A read-only array over the data file's map: no read, no copy, no new file handle."""
@@ -170,8 +200,7 @@ class SkimStore(Skims):
         key = (name, period) if (name, period) in self._entries else (name, ALL)
         held = self._transposed
         if key not in held:
-            matrix = self.matrix(*key)  # the error of a skim the store lacks
-            source = matrix.codes if isinstance(matrix, CodedMatrix) else matrix
+            source = self._cells(name, period)  # not times its number: every run on the store shares the file
             path = self.folder / "transposed" / f"{key[0]}__{key[1]}.npy"
             try:
                 if not _newer(path, self._data_path):
@@ -183,7 +212,10 @@ class SkimStore(Skims):
             except OSError:
                 found = np.ascontiguousarray(source.T)
                 found.flags.writeable = False
-            held[key] = CodedMatrix(found, matrix.values) if isinstance(matrix, CodedMatrix) else found
+            whole = self.matrix(*key) if "codes" in self._entries[key] else None  # for its table of values
+            held[key] = (
+                CodedMatrix(found, whole.values) if isinstance(whole, CodedMatrix) else self._as_read(name, found)
+            )
         return held[key]
 
     # -- run planning -----------------------------------------------------
@@ -238,6 +270,8 @@ class SkimStore(Skims):
         ranges = []
         if keys:
             self._data()  # a released store's file is gone
+        if not self._data_path.exists():
+            return 0.0  # deleted since it was opened, by the save of a run that keeps its results only: the map has it still
         for key in keys:
             e = self._entries[key]
             ranges.append((e["offset"], e["offset"] + int(np.prod(self.shape)) * np.dtype(e["dtype"]).itemsize))

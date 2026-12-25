@@ -294,17 +294,9 @@ class ChoiceLog:
         choices, loop.parquet in `record` (default: record_to, else beside the choices) and demand.parquet beside the
         choices; the last two only when there is a loop."""
         self.skims.write_parquet(folder / "skims.parquet")
-        record = record or self._record_to or folder
-        for frame, where, name in (
-            (self.loops, record, "loop.parquet"),
-            (self.demand, folder, "demand.parquet"),
-            (self.shadow_rounds, folder, "shadow_rounds.parquet"),
-        ):
-            if frame.height:
-                where.mkdir(parents=True, exist_ok=True)
-                frame.write_parquet(where / name)
-            else:
-                (where / name).unlink(missing_ok=True)  # an earlier run's, which this one replaces
+        self._save_record(record or self._record_to or folder)
+        _write_or_remove(self.demand, folder / "demand.parquet")
+        _write_or_remove(self.shadow_rounds, folder / "shadow_rounds.parquet")
 
     def _write_all(self, folder: Path) -> None:
         """Write what is held in memory to folder, in the streamed layout."""
@@ -506,13 +498,10 @@ class ChoiceLog:
         )
         self._write_small(folder, record)
 
-    def _save_record(self, folder: str | Path, record: str | Path | None = None) -> None:
-        """Only the small tables: the skims read, the loops' iterations and their final
-        matrices, and the shadow pricing rounds. An earlier run's choices and reasons in folder are removed."""
-        folder = Path(folder)
-        drop_choices(folder)
-        folder.mkdir(parents=True, exist_ok=True)
-        self._write_small(folder, Path(record) if record is not None else None)
+    def _save_record(self, record: Path) -> None:
+        """Only the loops' iterations, loop.parquet in the folder `record`: what a run that keeps its results only has
+        of its log."""
+        _write_or_remove(self.loops, record / "loop.parquet")
 
     @classmethod
     def _begin_stream(cls, whole: str | Path, folder: str | Path, record: str | Path | None = None) -> "ChoiceLog":
@@ -596,6 +585,15 @@ def drop_choices(folder: Path) -> None:
         if (folder / kind).exists():
             shutil.rmtree(folder / kind)
     (folder / "models.json").unlink(missing_ok=True)
+
+
+def _write_or_remove(frame: pl.DataFrame, path: Path) -> None:
+    """Write a small table. One with no rows has no file, and that of an earlier run, which this one replaces, goes."""
+    if frame.height:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        frame.write_parquet(path)
+    else:
+        path.unlink(missing_ok=True)
 
 
 def _whole(labels) -> bool:

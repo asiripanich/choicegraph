@@ -32,8 +32,10 @@ region with the road assignment loop.
 - **Scenarios.** [`run --scenario NAME`](scenarios.md) runs `scenarios/NAME.yaml` (constants, coefficient rows,
   inputs, skims, options) with the base's seed. Several run at once when they fit in memory, and a loop starts
   from the base run's road times. `compare NAME` puts its summaries, trips, VMT, VHT, time and memory beside
-  the base's. `--seeds N` runs each with N seeds, and `compare` gives the range of each change. Draws of the
-  coefficients themselves come later.
+  the base's. `--seeds N` runs each with N seeds, and `compare` gives the range of each change.
+- **Studies of uncertainty.** [`choicegraph study`](studies.md) runs a project many times with uncertain constants, skims,
+  coefficients and options drawn, and says how far each result can move and what moves it most. Each input is drawn by
+  itself: draws from the covariance of estimated coefficients come later.
 - **Changed coefficients.** `coefficients:` in project.yaml or a scenario changes rows of a model's CSV without
   copying it ([how](concepts/packages.md#changing-a-few-coefficients)).
 - **`inputs:` in project.yaml.** Which file fills which table, with Python only as a per-table adapter
@@ -42,7 +44,8 @@ region with the road assignment loop.
   never in a kernel ([constants](models/inputs.md#constants)). The importer keeps an ActivitySim model yaml's
   numbers named, and the starters read theirs as `c.name`.
 - **Ask why.** [`explain`](concepts/choice-log.md#explain) says in plain sentences why a choice of any saved run was made, beside its
-  best rival, or in a table with `--detail`. Joint tour participation and trip destination need reasons kept
+  best rival, or in a table with `--detail`, and [`--what-if`](concepts/choice-log.md#what-would-have-changed-it) what would
+  have changed it. Joint tour participation and trip destination need reasons kept
   during the run, and CDAP [keeps none](concepts/choice-log.md#what-explain-cannot-say).
 - **Start a run from Python.** [`choicegraph.run(folder)`](mtc-loop.md#the-same-in-python) does what
   `choicegraph run` does.
@@ -56,6 +59,11 @@ region with the road assignment loop.
   prototype_mwcog, and placeholder_psrc and production_semcog (two zones). Each project runs every step as
   imported, SEMCOG's without its four university models
   ([which examples import](import-activitysim.md#which-activitysim-examples-import)).
+- **Targets.** The values a [summary](models/summaries.md#targets) should have. Every run says how many are
+  inside their tolerance.
+- **Calibration.** [`choicegraph calibrate NAME`](calibration.md) moves coefficients of several models together
+  until the targets are met, and keeps the result as a scenario. No calibration to counts or vehicle distance
+  yet.
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
 
@@ -68,7 +76,6 @@ region with the road assignment loop.
 - **Full region with the loop.** The road assignment loop has run on 50,000 households, not on the whole
   region.
 - **A whole region on Windows.** The largest run there had 5,000 households.
-- **Targets.** Designed, not built.
 - **The rest of the ActivitySim import.**
   - production_semcog's four university models are left out on purpose.
   - `recode_columns` is not applied: zone ids are read as they are in the file.
