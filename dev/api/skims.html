@@ -209,6 +209,7 @@
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../examples.html">Examples</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
@@ -440,6 +441,23 @@ Returns seconds taken.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>tuple[str, str] | None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.skimstore.SkimStore.has">
+<span class="sig-name descname"><span class="pre">has</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">period</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore.has"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore.has" title="Link to this definition">¶</a></dt>
+<dd><p>Whether matrix() answers for a skim and period; with period &quot;&quot;, whether the skim has one matrix for every period.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<em>str</em>)</p></li>
+<li><p><strong>period</strong> (<em>str</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>bool</p>
 </dd>
 </dl>
 </dd></dl>
@@ -690,6 +708,23 @@ between large zones (twozone.TwoZoneSkims).</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.twozone.TwoZoneSkims.has">
+<span class="sig-name descname"><span class="pre">has</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">period</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/twozone.html#TwoZoneSkims.has"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.twozone.TwoZoneSkims.has" title="Link to this definition">¶</a></dt>
+<dd><p>Whether matrix() answers for a skim and period; with period &quot;&quot;, whether the skim has one matrix for every period.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<em>str</em>)</p></li>
+<li><p><strong>period</strong> (<em>str</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>bool</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.twozone.TwoZoneSkims.gather">
 <span class="sig-name descname"><span class="pre">gather</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">o</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">d</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">period</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/twozone.html#TwoZoneSkims.gather"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.twozone.TwoZoneSkims.gather" title="Link to this definition">¶</a></dt>
 <dd><p>lookup() for zones given as positions.</p>
@@ -825,6 +860,7 @@ order. A NaN is a pair that skim lacks.</p>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.prefetch"><code class="docutils literal notranslate"><span class="pre">SkimStore.prefetch()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.warm"><code class="docutils literal notranslate"><span class="pre">SkimStore.warm()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.serves"><code class="docutils literal notranslate"><span class="pre">SkimStore.serves()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.has"><code class="docutils literal notranslate"><span class="pre">SkimStore.has()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.warm_keys"><code class="docutils literal notranslate"><span class="pre">SkimStore.warm_keys()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.release"><code class="docutils literal notranslate"><span class="pre">SkimStore.release()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.open"><code class="docutils literal notranslate"><span class="pre">SkimStore.open()</span></code></a></li>
@@ -842,6 +878,7 @@ order. A NaN is a pair that skim lacks.</p>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims</span></code></a><ul>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.whole"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.whole</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.over"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.over()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.has"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.has()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.gather"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.gather()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.block"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.block()</span></code></a></li>
 </ul>

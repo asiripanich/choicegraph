@@ -209,6 +209,7 @@
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
@@ -328,8 +329,8 @@
 <p>In v0.1.0 every ActivitySim 1.6 model of prototype_mtc runs, matches ActivitySim
 statistically, and runs about 7 times faster than ActivitySim with sharrow (6.7 times on 1 core and 6.9 on 4 cores, on 100,000 households). The models alone have run on the whole MTC
 region (2.9 million households) in 6 minutes on 8 cores, and inside 12 GB when run in blocks. Several scenarios
-run side by side on one machine when they fit in memory. What is left before the platform meets its goal is the whole
-region with the road assignment loop.</p>
+run side by side on one machine when they fit in memory. The whole region with the road assignment loop takes 76 minutes and 6.5 GB on
+4 cores, and <a class="reference internal" href="bay-area-counts.html"><span class="std std-doc">a page</span></a> sets its roads beside the traffic counts of 2015.</p>
 <section id="works">
 <h2>Works<a class="headerlink" href="#works" title="Link to this heading">¶</a></h2>
 <ul class="simple">
@@ -347,6 +348,10 @@ builds them ahead of a run.</p></li>
 the lines each pass (buses on the congested roads), and transit riders are assigned to the lines after the
 loop. Fares and drive to transit skims stay the input ones.</p></li>
 <li><p><strong>Full region, models only.</strong> 2.9 million households, measured on a Mac (below).</p></li>
+<li><p><strong>Full region with the loop.</strong> 2.9 million households until the car trips settle, in three passes, on a cloud machine with 4 cores
+and 16 GB (<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region">figures</a>).</p></li>
+<li><p><strong>Beside real traffic.</strong> Trucks, traffic from outside the region and ride hail join the roads, and
+<a class="reference internal" href="bay-area-counts.html"><span class="std std-doc">the Bay Area page</span></a> puts the run beside 953 counted road links. The models are not fitted to the region yet.</p></li>
 <li><p><strong>A run in a fixed amount of memory.</strong> <code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code> runs households in blocks, and <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N at
 once (<a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">workers, memory and chunks</span></a>).</p></li>
 <li><p><strong>Skims shared across runs.</strong> The <a class="reference internal" href="skims.html"><span class="std std-doc">skim store</span></a> keeps one copy in RAM for every run on a machine.</p></li>
@@ -391,8 +396,6 @@ specs use it in place of -999 terms, and <code class="docutils literal notransla
 <section id="not-yet">
 <h2>Not yet<a class="headerlink" href="#not-yet" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>Full region with the loop.</strong> The road assignment loop has run on 50,000 households, not on the whole
-region.</p></li>
 <li><p><strong>The rest of the ActivitySim import.</strong></p>
 <ul>
 <li><p>prototype_mtc_extended: school escorting and disaggregate accessibility run here, but the import does not add

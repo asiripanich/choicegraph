@@ -209,6 +209,7 @@
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
@@ -454,7 +455,8 @@ the step would write over it.</p></li>
 as <a class="reference internal" href="skims.html#design-rules"><span class="std std-ref">codes</span></a>, as it does most, costs no memory. One it keeps as float32 is copied by each process that
 reads it, 4 bytes a cell: 9 MB a matrix for the MTC region.</p></li>
 </ul>
-<p><code class="docutils literal notranslate"><span class="pre">times:</span></code> beside <code class="docutils literal notranslate"><span class="pre">store:</span></code> scales the store named there. <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> may hold it too, beside its <code class="docutils literal notranslate"><span class="pre">store:</span></code>; the
+<p><code class="docutils literal notranslate"><span class="pre">times:</span></code> beside <code class="docutils literal notranslate"><span class="pre">store:</span></code> scales the store named there. Beside a list of stores it is the last entry, for the skims of them all:
+<code class="docutils literal notranslate"><span class="pre">skims:</span> <span class="pre">[skims.omx,</span> <span class="pre">new_line.omx,</span> <span class="pre">{times:</span> <span class="pre">{&quot;*_FAR&quot;:</span> <span class="pre">1.2}}]</span></code>. <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> may hold it too, beside its <code class="docutils literal notranslate"><span class="pre">store:</span></code>; the
 scenario's <code class="docutils literal notranslate"><span class="pre">skims:</span></code> then replaces it. <code class="docutils literal notranslate"><span class="pre">run.json</span></code> and the choice log keep the numbers beside the store's digest, so a scaled run is
 never taken for one that is not.</p>
 <p>Settings are read in this order, each over the one before: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, the scenario file,

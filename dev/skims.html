@@ -209,6 +209,7 @@
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
@@ -462,7 +463,7 @@ small zones over the store: see <a class="reference internal" href="two-zone.htm
 </section>
 <section id="the-skims-catalog">
 <h2>The skims catalog<a class="headerlink" href="#the-skims-catalog" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">skims:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> names the store the run reads. A run holds one state, so there is one:</p>
+<p><code class="docutils literal notranslate"><span class="pre">skims:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> names the store the run reads. A run is one year, so there is no store per year:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">skims</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">skims.omx</span><span class="w">     </span><span class="c1"># inputs/skims.omx, converted on first use to the store inputs/skims/</span>
 </pre></div>
 </div>
@@ -486,7 +487,10 @@ small zones over the store: see <a class="reference internal" href="two-zone.htm
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">{store:</span> <span class="pre">large,</span> <span class="pre">small_zones:</span> <span class="pre">small}</span></code></p></td>
 <td><p><a class="reference internal" href="two-zone.html"><span class="std std-doc">two zone levels</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">{store:</span> <span class="pre">base,</span> <span class="pre">times:</span> <span class="pre">{&quot;*_FAR&quot;:</span> <span class="pre">1.2}}</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">[skims.omx,</span> <span class="pre">trucks.omx]</span></code></p></td>
+<td><p>several stores laid over one another: each matrix comes from the last one that has it</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">{store:</span> <span class="pre">base,</span> <span class="pre">times:</span> <span class="pre">{&quot;*_FAR&quot;:</span> <span class="pre">1.2}}</span></code></p></td>
 <td><p>the store, with <a class="reference internal" href="scenarios.html#scale-skims"><span class="std std-ref">some skims times a number</span></a>; mostly for a scenario</p></td>
 </tr>
 </tbody>
@@ -503,12 +507,72 @@ or processes need a store that is not made yet, one makes it and the others wait
 <li><p>An input adapter that builds skims in memory adds them with
 <code class="docutils literal notranslate"><span class="pre">world.use_skims(skims)</span></code>; a store named by <code class="docutils literal notranslate"><span class="pre">skims:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> wins.</p></li>
 <li><p>The choice log records, for each run and model, the
-store and its digest, so any result traces back to the exact skims it read:</p></li>
+store and its digest (joined by <code class="docutils literal notranslate"><span class="pre">+</span></code> when there are several), so any result traces back to the exact skims it read:</p></li>
 </ul>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">project</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">skims</span>  <span class="c1"># run, model, store, digest, version, version_digest, iteration</span>
 </pre></div>
 </div>
 <p>A <a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a> can give its own <code class="docutils literal notranslate"><span class="pre">skims:</span></code> block, which replaces the base's whole.</p>
+<section id="several-files-as-one">
+<h3>Several files as one<a class="headerlink" href="#several-files-as-one" title="Link to this heading">¶</a></h3>
+<p>A list keeps what differs in a small file of its own. Here a new bus line changes one skim, and trucks add a matrix:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">skims</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">skims.omx</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">new_line.omx</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">trucks.omx</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">times</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="s">"*_FARE"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="nv">1.2</span><span class="p p-Indicator">}}]</span>
+</pre></div>
+</div>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 392" role="img" aria-label="A list of skim files is read as one. The run looks for each skim in the last file first. CAR_TIME and BUS_FARE come from skims.omx, BUS_TIME from new_line.omx, which replaces the one in skims.omx, and TRUCKS from trucks.omx. times: multiplies BUS_FARE by 1.2 as it is read.">
+  <defs><marker id="cg-slhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="16" y="16" width="728" height="56" rx="10"/>
+  <text class="cg-mono" x="32" y="41" text-anchor="start">skims.omx</text>
+  <text class="cg-sub" x="32" y="59" text-anchor="start">the region's skims</text>
+  <rect class="cg-box" x="16" y="84" width="728" height="56" rx="10"/>
+  <text class="cg-mono" x="32" y="109" text-anchor="start">new_line.omx</text>
+  <text class="cg-sub" x="32" y="127" text-anchor="start">a new bus line</text>
+  <rect class="cg-box" x="16" y="152" width="728" height="56" rx="10"/>
+  <text class="cg-mono" x="32" y="177" text-anchor="start">trucks.omx</text>
+  <text class="cg-sub" x="32" y="195" text-anchor="start">trips of trucks</text>
+  <rect class="cg-box" x="16" y="284" width="728" height="64" rx="10"/>
+  <path class="cg-arrow" d="M278,62 L278,298" marker-end="url(#cg-slhead)"/>
+  <path class="cg-arrow" d="M410,130 L410,298" marker-end="url(#cg-slhead)"/>
+  <path class="cg-arrow" d="M542,62 L542,228"/>
+  <path class="cg-arrow" d="M542,260 L542,298" marker-end="url(#cg-slhead)"/>
+  <path class="cg-arrow" d="M674,198 L674,298" marker-end="url(#cg-slhead)"/>
+  <rect class="cg-cmd" x="224" y="26" width="108" height="36" rx="6"/>
+  <text class="cg-sub" x="278" y="48" text-anchor="middle">CAR_TIME</text>
+  <rect class="cg-cmd" x="488" y="26" width="108" height="36" rx="6"/>
+  <text class="cg-sub" x="542" y="48" text-anchor="middle">BUS_FARE</text>
+  <rect class="cg-cmd" x="620" y="162" width="108" height="36" rx="6"/>
+  <text class="cg-sub" x="674" y="184" text-anchor="middle">TRUCKS</text>
+  <rect class="cg-cmd" x="356" y="94" width="108" height="36" rx="6"/>
+  <text class="cg-sub" x="410" y="116" text-anchor="middle">BUS_TIME</text>
+  <rect class="cg-box" x="356" y="26" width="108" height="36" rx="6" stroke-dasharray="4 4"/>
+  <text class="cg-sub" x="410" y="41" text-anchor="middle" text-decoration="line-through">BUS_TIME</text>
+  <text class="cg-sub" x="410" y="55" text-anchor="middle">not read</text>
+  <text class="cg-mono" x="32" y="241" text-anchor="start">times:</text>
+  <text class="cg-sub" x="32" y="259" text-anchor="start">{"*_FARE": 1.2}</text>
+  <rect class="cg-cmd" x="510" y="228" width="64" height="32" rx="16"/>
+  <text class="cg-name" x="542" y="249" text-anchor="middle">× 1.2</text>
+  <text class="cg-name" x="32" y="313" text-anchor="start">What the run reads</text>
+  <text class="cg-sub" x="32" y="331" text-anchor="start">one of each skim</text>
+  <rect class="cg-cmd" x="224" y="298" width="108" height="36" rx="6"/>
+  <text class="cg-sub" x="278" y="320" text-anchor="middle">CAR_TIME</text>
+  <rect class="cg-cmd" x="356" y="298" width="108" height="36" rx="6"/>
+  <text class="cg-sub" x="410" y="320" text-anchor="middle">BUS_TIME</text>
+  <rect class="cg-cmd" x="488" y="298" width="108" height="36" rx="6"/>
+  <text class="cg-sub" x="542" y="320" text-anchor="middle">BUS_FARE</text>
+  <rect class="cg-cmd" x="620" y="298" width="108" height="36" rx="6"/>
+  <text class="cg-sub" x="674" y="320" text-anchor="middle">TRUCKS</text>
+  <text class="cg-sub" x="380.0" y="376" text-anchor="middle">Each file stays as it is, and is shared by every run that lists it.</text>
+</svg>
+</div>
+<ul class="simple">
+<li><p>For each skim, the last file that has it wins. The files need the same zones.</p></li>
+<li><p>A scenario with this list shares <code class="docutils literal notranslate"><span class="pre">skims.omx</span></code>, in memory too, with every other run that reads it.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">times:</span></code> comes last, and scales the skims of all the files as they are read.</p></li>
+<li><p>A matrix need not be a skim. The trips of trucks that a <a class="reference internal" href="extensions/aequilibrae.html#traffic-the-models-don-t-make"><span class="std std-ref">road assignment</span></a>
+adds to its own fit in such a file too.</p></li>
+</ul>
+</section>
 </section>
 <section id="skim-versions">
 <h2>Skim versions<a class="headerlink" href="#skim-versions" title="Link to this heading">¶</a></h2>
@@ -553,7 +617,7 @@ writes them into a <strong>skim version</strong>:</p>
 <li><p>A version is an ordinary store holding only the matrices the step wrote, under
 <code class="docutils literal notranslate"><span class="pre">&lt;run</span> <span class="pre">folder&gt;/state/skims/iter_01/</span></code>, <code class="docutils literal notranslate"><span class="pre">iter_02/</span></code> and so on. The run folder is
 <code class="docutils literal notranslate"><span class="pre">runs/&lt;name&gt;</span></code> in the project folder (<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--name</span></code>), or <code class="docutils literal notranslate"><span class="pre">--out</span></code>'s folder; with <code class="docutils literal notranslate"><span class="pre">--no-save</span></code>, a temporary one.</p></li>
-<li><p>Models after the step read the newest version laid over the store: a
+<li><p>Models after the step read the newest version laid over the store, or over the stores of a list: a
 matrix the version holds comes from it, any other from the store. Both must
 have the same zone ids.</p></li>
 <li><p>Each store prefetches the matrices it serves, so the first model after a new
@@ -631,7 +695,10 @@ iteration.</p></li>
 <li><a class="reference internal" href="#converting-and-opening">Converting and opening</a></li>
 <li><a class="reference internal" href="#why-not-omx-at-run-time">Why not OMX at run time</a></li>
 <li><a class="reference internal" href="#design-rules">Design rules</a></li>
-<li><a class="reference internal" href="#the-skims-catalog">The skims catalog</a></li>
+<li><a class="reference internal" href="#the-skims-catalog">The skims catalog</a><ul>
+<li><a class="reference internal" href="#several-files-as-one">Several files as one</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#skim-versions">Skim versions</a></li>
 </ul>
 </li>

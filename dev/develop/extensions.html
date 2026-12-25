@@ -209,6 +209,7 @@
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../examples.html">Examples</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
@@ -520,6 +521,7 @@ road assignment. It runs as a Python step:</p>
         <span class="n">_writes</span><span class="p">,</span>
         <span class="s2">"assign the road trips the loop summed to the roads and write the congested times as skims "</span>
         <span class="s2">"(and, with transit:, the transit skims on those roads)"</span><span class="p">,</span>
+        <span class="n">skims</span><span class="o">=</span><span class="n">_given_trips</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="s2">"free_flow"</span><span class="p">:</span> <span class="n">ExtensionStep</span><span class="p">(</span>
         <span class="n">roads</span><span class="o">.</span><span class="n">assign_roads</span><span class="p">,</span>

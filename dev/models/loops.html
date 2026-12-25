@@ -209,6 +209,7 @@
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../examples.html">Examples</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
@@ -599,6 +600,7 @@ file beside it (<code class="docutils literal notranslate"><span class="pre">cla
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">classes</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">car</span><span class="p">:</span><span class="w">   </span><span class="p p-Indicator">{</span><span class="nt">modes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">drive_alone</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">shared_ride</span><span class="p p-Indicator">],</span><span class="nt"> occupancy</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">shared_ride</span><span class="p">:</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">},</span><span class="nt"> pce</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="nt">truck</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="nv">trucks</span><span class="p p-Indicator">,</span><span class="nt"> pce</span><span class="p">:</span><span class="w"> </span><span class="nv">2.5</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># summed by an od_matrices step with from: trucks</span>
+<span class="w">  </span><span class="nt">outside</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">trips</span><span class="p">:</span><span class="w"> </span><span class="nv">OUTSIDE_CARS</span><span class="p p-Indicator">}</span><span class="w">       </span><span class="c1"># not summed: the assignment reads them from a file</span>
 </pre></div>
 </div>
 <ul class="simple">
@@ -608,7 +610,8 @@ people where it isn't. Keys other than <code class="docutils literal notranslate
 the assignment step.</p></li>
 <li><p>A class with no <code class="docutils literal notranslate"><span class="pre">modes:</span></code> counts every row of its table by its <code class="docutils literal notranslate"><span class="pre">weight</span></code> column
 (or 1). A class with <code class="docutils literal notranslate"><span class="pre">from:</span></code> belongs to the <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> step that reads that
-table.</p></li>
+table, and one with only <code class="docutils literal notranslate"><span class="pre">trips:</span></code> to the assignment, which
+<a class="reference internal" href="../extensions/aequilibrae.html#traffic-the-models-don-t-make"><span class="std std-ref">reads them from a file</span></a>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">mode:</span></code> names a model run before the step. Its choices give each row's mode: in
 a micro run, the drawn mode with the row's weight; in a fractional run, every
 mode with the row's weight times its probability.</p></li>
