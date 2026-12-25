@@ -160,12 +160,15 @@ class Block:
     saves: list[Path]
     stop: int | None = None  # the position in the plan to stop before; None: the end of the run
     keep_log: bool = False  # its log goes on from the save's, for steps that read the choices made before
+    # the saves of the phases before the one it goes on from, whose choices neither log has (a table's logsum column reads them)
+    earlier: tuple[list[Path], ...] = ()
     sums: bool = True  # leave its share of the summaries that the combine phase adds up
 
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
         where = block_saves(job.base, size)[rank]
-        save = self.saves[rank // (size // len(self.saves))]
-        project = Project._resume(save, where, team=team, keep_log=self.keep_log, carried=job.carried)
+        mine = lambda saves: saves[rank // (size // len(saves))]
+        project = Project._resume(mine(self.saves), where, team=team, keep_log=self.keep_log, carried=job.carried)
+        project._earlier_saves = [mine(saves) for saves in self.earlier]
         project.graph = job.plan.graph
         logged = project.log.count()
         project._run_to(len(project.plan) if self.stop is None else self.stop, loops=False)
