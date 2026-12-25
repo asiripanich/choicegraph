@@ -14,8 +14,11 @@ can change between releases, and no compatibility shims are kept.
 
 ### Results that change
 
-Found by comparing the imports of ActivitySim's examples with ActivitySim. Import your configs again to have them.
+Found by comparing the MTC starter and the imports of ActivitySim's examples with ActivitySim. Import your configs again to
+have the changes of the import.
 
+- The children that one car picks up at school are ordered by the evening's car times, as in ActivitySim, not by the morning's.
+  `activitysim.school_escort_tours` takes `with: {drop_off_order: ..., pick_up_order: ...}` instead of `with: {order: ...}`.
 - University students' tours are scheduled with the spec that `TOUR_SPEC_SEGMENTS` gives them (ARC, MWCOG, SEMCOG). They took the
   school tours' spec, and every mandatory tour's logsum had the mode choice coefficients of an at-work subtour.
 - The mode choice logsum of a destination is that of a person and a zone, not of a tour with a type and hours (ARC, SEMCOG).

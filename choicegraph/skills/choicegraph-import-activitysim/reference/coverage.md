@@ -10,7 +10,7 @@ results are in `benchmarks/activitysim/results/mtc_full_parity.json`).
 Your own project can be checked choice by choice: `choicegraph compare activitysim` runs its models with a finished
 ActivitySim run's tables and random numbers
 ([how](import.md#6-check-that-it-chooses-the-same)). The MTC starter was, on 10,000 households of the
-whole region, and every choice that differed was one of the faults of ActivitySim's below.
+whole region: every choice and column that differed came from one of ActivitySim's faults that the Gaps below name.
 
 | ActivitySim step | Here | Checked against ActivitySim |
 | --- | --- | --- |
@@ -68,12 +68,11 @@ whole region, and every choice that differed was one of the faults of ActivitySi
 - ARC's trip timing ignores escort trips.
 - School escorting differs on purpose: tour duration is recomputed, an escortee
   dropped off only on the way back starts at school, a trip's num_escortees is a
-  true count (ActivitySim gives 1 to every trip), a pick-up tour of several children
+  true count (ActivitySim gives 1 to every trip), the trips of an escorted university student
+  keep the purpose univ (ActivitySim writes school), a pick-up tour of several children
   has the first school as its destination so its trips join up (ActivitySim uses the
   last), and the trip mode copy goes from the chauffeur to the child (ActivitySim's
   runs backwards, so a driver can take a child's mode).
-- The children of a pick-up are ordered by the morning's car time, as those of a drop-off are; ActivitySim takes the
-  evening's. One pick-up of 156 with several children came out in the other order on 10,000 households of the MTC region.
 - ActivitySim's own faults, which the starters do not repeat: a tour that school escorting moved still takes up its old
   hours in the models that read a person's free hours, and a count of tours times an hour is worked out in 8 bits, where
   8 times 16 is -128 (`non_mandatory_tour_scheduling`, for a person with six or more escort tours).

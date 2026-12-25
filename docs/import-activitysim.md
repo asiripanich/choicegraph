@@ -163,7 +163,7 @@ small difference in a utility. `columns.csv` has the values that differ in a col
 where the command recognises one.
 
 A comparison takes far less than the ActivitySim run it reads. With 10,000 households of the whole MTC region (1,454
-zones) the MTC starter's 28 models took 43 seconds and 3.6 GB on four cores, against ActivitySim's 5.9 minutes and 8.4
+zones) the MTC starter's 28 models took 45 seconds and 3.6 GB on four cores, against ActivitySim's 5.9 minutes and 8.4
 GB. The first one also compiles the project's kernels and converts its skims.
 
 ### Find the cause of a difference

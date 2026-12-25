@@ -7,7 +7,8 @@ and writes, steps.py):
     school_escort_participants   # after mandatory tour scheduling
     (the three school_escorting choices)
     school_escort_tours          # after school_escorting_outbound_cond; its file, models/school_escort_tours.yaml, has
-                                 # with: {order: time_home_to_school}, persons' car time from home to school
+                                 # with: {drop_off_order: time_home_to_school, pick_up_order: time_home_to_school_pm},
+                                 # persons' car times from home to school
     renumber_tours               # after non_mandatory_tour_frequency
     school_escort_trips          # after stop_frequency
     school_escort_tour_modes     # after tour_mode_choice
@@ -25,8 +26,8 @@ Only households with a child to escort get links. The links last for the run. Th
 project's: is_student, age, cdap_activity, ptype and sex.
 
 school_escort_tours (tours) makes the escort_bundles rows from the outbound_cond and inbound choices: the
-children a chauffeur takes together, in drop-off order (nearest school first, by the
-`order` column) or pick-up order (farthest first), with each child's first school tour.
+children a chauffeur takes together, in drop-off order (nearest school first, by the `drop_off_order` column)
+or pick-up order (farthest first, by the `pick_up_order` column), with each child's first school tour.
 A ride share bundle rides on the chauffeur's first mandatory tour; a pure escort bundle
 gets a non-mandatory escort tour of its own, starting (outbound) or ending (inbound) at
 the school hours, its other end left to non-mandatory tour scheduling. A drop-off tour's
@@ -93,11 +94,14 @@ TRIPS_READS = (  # what trips reads
 )
 
 
+ORDERS = {"outbound": "drop_off_order", "inbound": "pick_up_order"}  # direction -> the setting that names its column
+
+
 def tours_reads(options: dict) -> list[str]:
-    """What tours reads: the persons column its with: order: names, the two choices, the tours' columns and the two
+    """What tours reads: the two persons columns its with: names, the two choices, the tours' columns and the two
     alternatives tables."""
     return [
-        f"persons.{options['order']}",
+        *(f"persons.{options[k]}" for k in ORDERS.values()),
         "households.school_escorting_outbound_cond",
         "households.school_escorting_inbound",
         *(f"tours.{c}" for c in ("tour_type", "tour_num", "tour_category", "start", "end", "num_escortees")),
@@ -156,15 +160,19 @@ def _keys(ctx, *names: str) -> list[str]:
 def tours(ctx) -> None:
     """ActivitySim's school_escorting after its three choices: the bundles, the pure escort
     tours, and the school and chauffeur tours' times moved to the bundles' (module doc)."""
-    order = ctx.options["order"]  # checked by the step's options (steps.py)
+    orders = {direction: ctx.options[k] for direction, k in ORDERS.items()}  # checked by the step's options (steps.py)
     pkey, tkey = _keys(ctx, "persons", "tours")
     persons = ctx.table("persons")
-    if order not in persons.columns:
-        raise SpecError(
-            f"{ctx.package.name}.{ctx.step.label}: with: order names persons.{order}, which is not a column"
-        )
+    for direction, column in orders.items():
+        if column not in persons.columns:
+            raise SpecError(
+                f"{ctx.package.name}.{ctx.step.label}: with: {ORDERS[direction]} names persons.{column}, which is not a column"
+            )
     tours_now = ctx.table("tours")
-    b = _bundles(ctx, persons.select(pl.col(pkey).alias("child"), pl.col(order).alias("_time")), tours_now)
+    times = persons.select(
+        pl.col(pkey).alias("child"), *(pl.col(c).alias(direction) for direction, c in orders.items())
+    )
+    b = _bundles(ctx, times, tours_now)
     if not b.height:
         return
     pe = _pure_escort_tours(ctx, b)
@@ -189,7 +197,7 @@ def tours(ctx) -> None:
     _fill_windows(ctx, tkey)
 
 
-def _bundles(ctx, order: pl.DataFrame, tours_now: pl.DataFrame) -> pl.DataFrame:
+def _bundles(ctx, times: pl.DataFrame, tours_now: pl.DataFrame) -> pl.DataFrame:
     """One row per bundle: its household, direction, chauffeur and the children's lists in
     drop-off (pick-up) order; bundle_id as ActivitySim numbers them."""
     hkey, tkey, akey = _keys(ctx, "households", "tours", "escort_alts")
@@ -220,8 +228,8 @@ def _bundles(ctx, order: pl.DataFrame, tours_now: pl.DataFrame) -> pl.DataFrame:
         "start",
         "end",
     )
-    kids = kids.join(school, on="child", how="inner").join(order, on="child", how="left")
-    by_time = pl.when(pl.col("direction") == "outbound").then(pl.col("_time")).otherwise(-pl.col("_time"))
+    kids = kids.join(school, on="child", how="inner").join(times, on="child", how="left")
+    by_time = pl.when(pl.col("direction") == "outbound").then(pl.col("outbound")).otherwise(-pl.col("inbound"))
     kids = kids.with_columns(_k=by_time).sort(
         ["household", "direction", "bundle_num", "_k", "child_num"], nulls_last=True
     )

@@ -4,7 +4,7 @@ A package lists one by name, with its settings under `with:` in models/<step>.ya
 says them, from its settings (core.packages.extensions, "Extension steps"). Lint checks the settings before a run:
 
     # models/school_escort_tours.yaml
-    with: {order: time_home_to_school}
+    with: {drop_off_order: time_home_to_school, pick_up_order: time_home_to_school_pm}
 
 | step | ActivitySim's | module |
 | --- | --- | --- |
@@ -157,7 +157,10 @@ STEPS = {
     "school_escort_tours": ExtensionStep(
         escorting.tours,
         _settings(
-            "school_escort_tours", ("order",), ("order",), "order:, the persons column that orders a bundle's children"
+            "school_escort_tours",
+            tuple(escorting.ORDERS.values()),
+            tuple(escorting.ORDERS.values()),
+            "drop_off_order: and pick_up_order:, the persons columns that order the children in a car",
         ),
         escorting.tours_reads,
         lambda options: ["escort_bundles", "tours"],

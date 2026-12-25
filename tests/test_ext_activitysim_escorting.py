@@ -70,7 +70,8 @@ def test_a_chauffeur_is_over_18():
 
 
 def test_children_are_dropped_off_nearest_school_first_and_picked_up_farthest_first():
-    """One chauffeur takes three children both ways, 5, 20 and 10 minutes from home to school."""
+    """One chauffeur takes three children both ways, 5, 20 and 10 minutes from home to school in the morning; the first
+    one's school is 15 minutes away in the evening, which orders the pick-ups."""
     tables = {
         "households": pl.DataFrame({"hh": [1], "chauf1": [6], "chauf2": [7]}).with_columns(
             pl.Series(f"child{i}", [i]) for i in (1, 2, 3)
@@ -85,9 +86,9 @@ def test_children_are_dropped_off_nearest_school_first_and_picked_up_farthest_fi
     tours = pl.DataFrame({"tour": [11, 12, 13], "person": [1, 2, 3], "destination": [21, 22, 23]}).with_columns(
         tour_type=pl.lit("school"), tour_category=pl.lit("mandatory"), tour_num=1, start=8, end=15
     )
-    time = pl.DataFrame({"child": [1, 2, 3], "_time": [5.0, 20.0, 10.0]})
-    b = escorting._bundles(ctx, time, tours)
-    assert dict(b.select("direction", "escortees").iter_rows()) == {"outbound": [1, 3, 2], "inbound": [2, 3, 1]}
+    times = pl.DataFrame({"child": [1, 2, 3], "outbound": [5.0, 20.0, 10.0], "inbound": [15.0, 20.0, 10.0]})
+    b = escorting._bundles(ctx, times, tours)
+    assert dict(b.select("direction", "escortees").iter_rows()) == {"outbound": [1, 3, 2], "inbound": [2, 1, 3]}
 
 
 def test_missing_person_columns_are_named():
