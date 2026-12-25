@@ -64,16 +64,27 @@ export function delta(panel, row, name) {
   };
 }
 
+// the digits that a change and its range are said with: enough to tell the ends apart, and a clear one from zero
+function digits(d) {
+  const ends = [d.x, d.lo, d.hi];
+  const said = (k) => ends.map((v) => group(v, k).replace(/^-(?=[0.]+$)/, ""));
+  let k = Math.max(...ends.map(Math.abs)) >= 100 ? 0 : 1;
+  for (; k < 2; k++) {
+    const [x, lo, hi] = said(k);
+    if (!(lo === hi && d.lo !== d.hi) && !(d.clear && [x, lo, hi].some((v) => Number(v) === 0))) break;
+  }
+  return k;
+}
+
 // what is said of a change: the number, its range, and whether it is clear
 export function words(d, column) {
   if (!d) return { text: "none", range: "", note: "not in both runs" };
   const none = column.kind === "study" ? "no range" : column.n === 1 ? "1 seed" : `${column.n} seeds`;
-  if (d.x === null) return { text: `${d.plain > 0 ? "+" : MINUS}${shown(Math.abs(d.plain))}`, range: "from 0", note: d.clear ? "clear" : d.ranged ? "could be chance" : "no range" };
-  return {
-    text: signed(d.x) + d.unit,
-    range: d.ranged && d.lo !== null ? `${signed(d.lo)} to ${signed(d.hi)}` : none,
-    note: d.clear ? "clear" : d.ranged ? "could be chance" : "no range",
-  };
+  const note = d.clear ? "clear" : d.ranged ? "could be chance" : "no range";
+  if (d.x === null) return { text: `${d.plain > 0 ? "+" : MINUS}${shown(Math.abs(d.plain))}`, range: "from 0", note };
+  if (d.lo === null) return { text: signed(d.x) + d.unit, range: none, note };
+  const k = digits(d);
+  return { text: signed(d.x, k) + d.unit, range: `${signed(d.lo, k)} to ${signed(d.hi, k)}`, note };
 }
 
 // how far a panel moved, for the order "biggest clear change": points of a share, and a count's change as a share of the
@@ -134,7 +145,7 @@ export const ordered = (panel) => panel.kind === "bins" || panel.alternatives.le
 
 export const empty = (row) => Object.values(row.values).every((v) => !v);
 
-const size = (row) => Math.max(0, ...Object.values(row.changes).map((c) => Math.abs(c.change || 0)));
+export const size = (row) => Math.max(0, ...Object.values(row.changes).map((c) => Math.abs(c.change || 0)));
 
 // the n rows that changed most (by their value when nothing is beside the base), the ordered ones in their own order
 export function most(panel, rows, n) {

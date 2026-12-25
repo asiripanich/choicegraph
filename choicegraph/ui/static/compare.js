@@ -20,7 +20,8 @@ export function CompareScreen({ hash, signature }) {
   const [again, setAgain] = useState(0);  // a question asked again, after a segment was saved
   const [saving, setSaving] = useState(false);
   const asked = useRef(0);
-  const bar = useRef(null);
+  const charts = useRef(null);  // where the charts start, above the bar that stays in view
+  const was = useRef("");
   const go = (what) => { location.hash = writeHash({ ...state, ...what }); };
   const list = () => api("dashboard/runs").then((d) => setRuns(d.runs), (e) => { setRuns((r) => r || []); setError({ key: null, text: String(e.message || e) }); });
 
@@ -55,6 +56,16 @@ export function CompareScreen({ hash, signature }) {
     });
   }, [ready, key, again, signature]);
 
+  useEffect(() => {  // a decision that opens is shown from its top; closing it goes back to where it stands among the others
+    const before = was.current;
+    was.current = state.open;
+    if (before === state.open || !charts.current) return;
+    const to = state.open ? charts.current : document.getElementById(`panel-${before}`) || charts.current;
+    const main = charts.current.closest(".main");
+    const under = state.open ? 0 : charts.current.nextElementSibling.offsetHeight + 12;
+    main.scrollTop += to.getBoundingClientRect().top - main.getBoundingClientRect().top - under;
+  }, [state.open]);
+
   if (!runs) return html`<div class="cols compare"><main class="main" aria-busy="true"><p class="mut">Looking for saved runs…</p></main></div>`;
   if (!runs.length) return html`<div class="cols compare"><main class="main"><${NoRuns} error=${error} /></main></div>`;
 
@@ -68,10 +79,7 @@ export function CompareScreen({ hash, signature }) {
     const places = take(state.places, name);
     go({ base: name, places: state.places.includes(name) && known.has(state.base) ? put(places, state.base, taken) : places, open: state.open });
   };
-  const open = (name) => {
-    go({ open: name });
-    requestAnimationFrame(() => { if (bar.current) bar.current.scrollIntoView({ block: "start" }); });
-  };
+  const open = (name) => go({ open: name });
   const some = Object.keys(state.filters).length > 0;
   const wait = !fresh && !failed && ready;
   return html`<div class="cols compare">
@@ -91,7 +99,7 @@ export function CompareScreen({ hash, signature }) {
         <div class="row-gap">${some ? html`<button class="btn" onClick=${() => go({ filters: {} })}>Clear filters</button>` : null}<button class="btn" onClick=${() => { setError(null); setAgain((n) => n + 1); }}>Try again</button></div></section>` : null}
       ${wait ? html`<${Waiting} first=${!view} />` : null}
       ${view && !failed && ready ? html`<div class=${fresh ? "cresult" : "cresult old"} inert=${!fresh}>
-        <${Results} view=${view} columns=${columns} state=${state} go=${go} open=${open} bar=${bar} runs=${runs} />
+        <${Results} view=${view} columns=${columns} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} />
         ${columns.length ? html`<${Beside} key=${state.base} base=${state.base} columns=${columns} anyway=${state.anyway} filtered=${some} />` : null}</div>` : null}
     </main>
     <${Tip} />
@@ -176,7 +184,7 @@ function Decisions({ panels, columns, current, open, faded }) {
 }
 
 // ---------------------------------------------------------------------- the numbers
-function Results({ view, columns, state, go, open, bar, runs }) {
+function Results({ view, columns, state, go, open, charts, runs }) {
   const alone = !columns.length;
   const top = view.levels.find((l) => !l.parent);
   const nobody = view.levels.length > 0 && view.levels.every((l) => l.kept === 0) || top && top.kept === 0;
@@ -189,7 +197,8 @@ function Results({ view, columns, state, go, open, bar, runs }) {
   const left = Object.entries(view.left_out);
   return html`${alone ? html`<section class="ccard cstate"><${Alone} base=${view.base} runs=${runs} refused=${refused} /></section>` : null}
     <${Heads} heads=${view.heads} columns=${columns} base=${view.base} />
-    <div class="cbarrow" ref=${bar}>
+    <div ref=${charts}></div>
+    <div class="cbarrow">
       <div class="cviews" role="group" aria-label="What the charts show">${Object.entries(VIEWS).map(([k, name]) => html`<button aria-pressed=${shows === k} disabled=${alone && k === "change"} onClick=${() => go({ view: k })}>${name}</button>`)}</div>
       ${one ? html`<button class="btn" onClick=${() => go({ open: "" })}>Every decision</button>` : html`<label class="mut sm">Order <select value=${state.order} disabled=${alone} onChange=${(e) => go({ order: e.target.value })}>
         <option value="run">Run order</option><option value="moved">Biggest clear change</option></select></label>`}

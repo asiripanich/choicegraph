@@ -327,7 +327,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .chlist .old { text-decoration: line-through; }
 
 /* the Run and Results screens */
-.main { flex: 1; min-width: 0; overflow: auto; padding: 18px 20px 40px; }
+.main { flex: 1; min-width: 0; overflow: auto; padding: 18px 20px 40px; position: relative; }
 .main h1 { font-size: 19px; margin-bottom: 6px; }
 .main > div > p, .facts { margin-bottom: 14px; }
 .facts .chip:first-child { margin-left: 0; }
@@ -510,7 +510,7 @@ details.summary summary { cursor: pointer; }
 .csame { margin-top: 10px; }
 
 /* its bar of views and marks */
-.cbarrow { position: sticky; top: -18px; z-index: 3; margin: 0 -22px; padding: 10px 22px; background: var(--soft); border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; scroll-margin-top: -18px; }
+.cbarrow { position: sticky; top: -18px; z-index: 3; margin: 0 -22px; padding: 10px 22px; background: var(--soft); border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
 .cviews { display: inline-flex; border: 1px solid var(--edge); border-radius: 8px; padding: 2px; background: #fff; }
 .cviews button { border: 0; background: transparent; border-radius: 6px; padding: 4px 12px; font-size: 13px; }
 .cviews button:hover:not(:disabled) { background: var(--hover); }

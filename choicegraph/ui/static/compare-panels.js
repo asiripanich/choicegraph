@@ -3,12 +3,13 @@
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { soft } from "./common.js";
 import {
-  axis, BASE, colorOf, delta, empty, isShare, Mark, moved, most, rowName, rowsOf, shown, signed, whole, words,
+  axis, BASE, colorOf, delta, empty, isShare, Mark, moved, most, rowName, rowsOf, shown, signed, size, whole, words,
 } from "./compare-numbers.js";
 
 const LONG = 12;  // a panel with more rows than this shows those that changed most
 const FIRST = 8;
 const MORE = 20;  // the rows that "Show more" adds
+const NAMED = 12;  // the empty rows that are named
 
 // ---------------------------------------------------------------------- the headline figures
 export function Heads({ heads, columns, base }) {
@@ -90,7 +91,9 @@ function useRows(panel, open) {
   const long = !open && there.length > LONG;
   const picked = long ? most(panel, there, n) : there;
   const left = there.length - picked.length;
-  const more = html`${long && (left || n > FIRST) ? html`<span class="mut">${left ? `The ${picked.length} that changed most, of ${whole(there.length + (panel.more || 0))}.` : ""} </span>
+  const total = whole(there.length + (panel.more || 0));
+  const which = there.some(size) ? `The ${picked.length} that changed most, of ${total}.` : there.some((r) => Object.keys(r.changes).length) ? `None of the ${total} changed.` : `The ${picked.length} largest, of ${total}.`;
+  const more = html`${long && (left || n > FIRST) ? html`<span class="mut">${left ? which : ""} </span>
       ${left ? html`<button class="link" onClick=${() => setN(n + MORE)}>Show ${Math.min(MORE, left)} more</button> ` : null}
       ${n > FIRST ? html`<button class="link" onClick=${() => setN(FIRST)}>Show fewer</button>` : null}` : null}
     ${panel.more && !left ? html`<span class="mut">These ${there.length} changed most. The other ${whole(panel.more)} are in the tables that Save these tables writes.</span>` : null}`;
@@ -104,7 +107,7 @@ export function Panel({ panel, columns, base, view, open, onOpen }) {
     panel.rows === null ? "" : panel.rows === 0 ? "" : `${whole(panel.rows)} ${rowsOf(panel.table)} in ${base}.`].filter(Boolean).join(" ");
   const none = panel.rows === 0 || !rows.length;
   const Body = view === "change" ? Changes : view === "values" ? Values : Numbers;
-  return html`<article class=${`ccard cpanel${open ? " open" : ""}`} aria-label=${panel.name}>
+  return html`<article id=${`panel-${panel.name}`} class=${`ccard cpanel${open ? " open" : ""}`} aria-label=${panel.name}>
     <div class="cpanel-head"><div>
       <h2 class="mono">${soft(panel.name)}</h2>
       <p class="mut sm">${says}</p></div>
@@ -113,7 +116,7 @@ export function Panel({ panel, columns, base, view, open, onOpen }) {
     ${panel.not_narrowed_by.length ? html`<p class="sm mut">${notNarrowed(panel)}</p>` : null}
     ${none ? html`<p class="mut cnone">No rows of this kind pass the filters.</p>` : html`<${Body} panel=${panel} rows=${rows} columns=${columns} base=${base} open=${open} />`}
     ${!none && more ? html`<p class="sm cmore">${more}</p>` : null}
-    ${!none && gone.length ? html`<p class="mut csmall">Not shown, as no run has any: ${gone.map((r) => rowName(panel, r)).join(", ")}.</p>` : null}
+    ${!none && gone.length ? html`<p class="mut csmall">Not shown, as no run has any: ${gone.slice(0, NAMED).map((r) => rowName(panel, r)).join(", ")}${gone.length > NAMED ? ` and ${whole(gone.length - NAMED)} more` : ""}.</p>` : null}
   </article>`;
 }
 
