@@ -68,6 +68,7 @@ from .spec_tree import (
     is_constant_name,
     param_reads_in,
 )
+from .yaml_lines import at_file
 from .zonesample import Drawn, draw, keeping_sample_rows
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
@@ -202,13 +203,17 @@ def _not_numbers(df: pl.DataFrame, cells: list[str]) -> str:
     return f"{', '.join(bad[:3])}{more}; every value and alternative cell is a number or blank" if bad else ""
 
 
-def as_coef_table(coefficients) -> pl.DataFrame:
+def as_coef_table(coefficients, model: str) -> pl.DataFrame:
+    """The coefficients of a spec as a table: given as one, as {name: value}, or as the CSV that its `coefficients:` names.
+    model: the spec's name, for the error when there is no such file."""
     if isinstance(coefficients, pl.DataFrame):
         return _normalise_coefs(coefficients)
     if isinstance(coefficients, dict):
         return _normalise_coefs(
             pl.DataFrame({"name": list(coefficients), "value": [float(v) for v in coefficients.values()]})
         )
+    if not Path(coefficients).is_file():
+        raise SpecError(f"{model}.coefficients: {coefficients} not found")
     return load_coefficients(coefficients)
 
 
@@ -781,17 +786,17 @@ def compile_model(
 ) -> CompiledModel:
     """The spec with its coefficients (and the project's constants it reads, `spec.constants`). A spec read from a
     file is compiled once for each content of its files and constants; every call gets its own copy, with its own
-    sub-models."""
-    parsed = getattr(spec, "_parsed", None)
-    if parsed is None or coefficients is not None or not spec.coefficients:
-        return _compile_model(spec, coefficients, submodels)
-    source, files = parsed
-    constants = getattr(spec.constants, "fingerprint", None)
-    compiled = kept(
-        ("model", source, spec.coefficients, constants),
-        lambda: _compile_model(spec),
-        lambda _: [*files, spec.coefficients],
-    )
+    sub-models. An error names that file, also when another spec reads this one."""
+    source, files = getattr(spec, "_parsed", (None, ()))
+    with at_file(*files[:1]):  # the spec's own; the others are the tables it reads
+        if source is None or coefficients is not None or not spec.coefficients:
+            return _compile_model(spec, coefficients, submodels)
+        constants = getattr(spec.constants, "fingerprint", None)
+        compiled = kept(
+            ("model", source, spec.coefficients, constants),
+            lambda: _compile_model(spec),
+            lambda _: [*files, spec.coefficients],
+        )
     model = copy.copy(compiled)
     model.submodels, model.warnings = dict(submodels or {}), list(model.warnings)
     return model
@@ -807,10 +812,8 @@ def _compile_model(
     if coefficients is None:
         if not spec.coefficients:
             raise SpecError(f"{spec.name}: no coefficients given and none named in the spec")
-        if not Path(spec.coefficients).is_file():
-            raise SpecError(f"{spec.name}.coefficients: {spec.coefficients} not found")
         coefficients = spec.coefficients
-    table = as_coef_table(coefficients)
+    table = as_coef_table(coefficients, spec.name)
     have = set(table["name"].to_list())
     missing = sorted(needed - have)
     if missing:
@@ -877,13 +880,19 @@ def _constant_table(spec: ChoiceModel, wanted: set[str]) -> pl.DataFrame:
 
 
 def _read_by_alt(spec: ChoiceModel, names: set[str]) -> dict[str, bool]:
-    """Whether the spec reads each of these parameters with [alt]."""
-    out: dict[str, bool] = {}
+    """Whether the spec reads each of these parameters with [alt]. A constant has one value for each key, so one read with
+    the key written out (c.speed['bus'], as c.speed[alt] is in an attribute) goes with either way."""
+    ways: dict[str, set[bool]] = {}
     for read in spec.param_reads:
-        if read.name in names and out.setdefault(read.name, read.by_alt) != read.by_alt:
-            shown = read.name if is_constant_name(read.name) else f"p.{read.name}"
+        if read.name in names:
+            fixed = bool(read.index) and not any(isinstance(key, Ref) for key in read.index)
+            either = is_constant_name(read.name) and fixed and not read.by_alt
+            ways.setdefault(read.name, set()).update(() if either else (read.by_alt,))
+    for name, found in ways.items():
+        if len(found) > 1:
+            shown = name if is_constant_name(name) else f"p.{name}"
             raise SpecError(f"{spec.name}: {shown} is read both with [alt] and without; use two names")
-    return out
+    return {name: True in found for name, found in ways.items()}
 
 
 def _blank_cells(spec: ChoiceModel, table: pl.DataFrame, needed: set[str]) -> set[tuple[str, str]]:

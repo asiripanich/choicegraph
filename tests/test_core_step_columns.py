@@ -145,6 +145,11 @@ LACKS = {  # what a step does, what it says it reads, and what the error then sa
         "[persons.age]",
         "persons.income is a column the step is not given, because reads: names persons.age and not persons.income",
     ),
+    "a table it makes from another": (
+        "step.world.add('trips', step.table('tours').select(trip_id='tour_id'))",
+        "[tours.mode]",
+        None,
+    ),
     "a link, which it is given": ("step.table('tours').select('mode').select('person')", "[tours.mode]", None),
 }
 
@@ -155,12 +160,12 @@ def test_the_error_of_a_step_that_lacks_a_column_names_each_table_it_may_be_of(t
     step = "  - model: models/m.yaml\n    then: steps.act\n" if hook else "  - python: steps.act\n"
     models = {"m.yaml": MODEL.format(name="m", column="age > 0"), "coef.csv": "name,value\nasc,0\n"}
     code = f"def act(step, result=None):\n    {does}\n"
-    steps = f"{step}    reads: {reads}\n    writes: [persons]\n"
+    steps = f"{step}    reads: {reads}\n    writes: [persons, trips]\n"
     root = write_project(tmp_path, DISTANCES, DISTANCES_ENTITIES, steps, models, code=code)
     with pytest.raises((DataError, pl.exceptions.ColumnNotFoundError)) as e:
         choicegraph.open(root).run_package("travel")
     if says is None:
-        assert isinstance(e.value, pl.exceptions.ColumnNotFoundError)
+        assert "is a column the step is not given" not in str(e.value)
     else:
         where = "m then steps.act" if hook else "act"
         assert str(e.value).startswith(f"travel.steps[0] {where}: {says}; add ")

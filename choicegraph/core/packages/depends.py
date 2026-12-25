@@ -253,18 +253,22 @@ class StepReads:
         )
 
 
-# the words that say a column is not there: `unable to find column "x"` and `"x" not found` are Polars', the others ours
-_NOT_THERE = re.compile(r"\b(?:find|no) (?:column|attribute)s? [^;\n]*|^.* (?:not found|missing)$", re.MULTILINE)
+# the words that say a column is not there: `unable to find column "x"` and `"x" not found` are Polars', the others ours.
+# `trips: declared attributes ['x'] missing` is about what a step hands over, so it names the table.
+_NOT_THERE = re.compile(r"\b(?:find|no) (?:column|attribute)s? [^;\n]*|^.* not found$", re.MULTILINE)
+_NOT_HANDED_OVER = re.compile(r"^(\w+): (.*) missing$", re.MULTILINE)
 
 
 def lacking(exc: Exception, tables: Mapping[str, Iterable[str]]) -> list[str]:
     """The table.column that an error says is missing, out of `tables`: table -> columns. An error seldom says which
     table it looked in, so there is one for each table that has such a column. It may name columns that are there
     (Polars lists the table's and shows the formula or the query it was in), or a skim of the same name."""
-    text = "\n".join(_NOT_THERE.findall(str(exc)))
+    said = str(exc)
+    text = "\n".join(_NOT_THERE.findall(said))
     lost = []
     for table, columns in tables.items():
-        column = next((c for c in columns if re.search(rf"[\"']{re.escape(c)}[\"']", text)), None)
+        its = "\n".join([text, *(line for of, line in _NOT_HANDED_OVER.findall(said) if of == table)])
+        column = next((c for c in columns if re.search(rf"[\"']{re.escape(c)}[\"']", its)), None)
         if column is not None:
             lost.append(f"{table}.{column}")
     return lost

@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 import pytest
 import yaml
@@ -270,6 +271,29 @@ def test_a_constant_read_with_and_without_alt_is_an_error():
     )
     with pytest.raises(SpecError, match="both with"):
         compiled(spec, Constants({"f": {"a": 1, "z": 2}}))
+
+
+@pytest.mark.parametrize("alternatives", [["a", "z"], ["z", "a"]])
+@pytest.mark.parametrize(
+    ("extra", "utilities"),
+    [
+        ({"attributes": {"for alt in modes": {"time": "chooser.x / c.f[alt]"}}}, [1 + 3, 2 + 1.5]),
+        ({"attributes": {"a": {"time": "chooser.x / c.f['a']"}}}, [1 + 3, 2]),
+        ({"availability": {"for alt in modes": "chooser.x < 2 * c.f[alt]"}}, [-np.inf, 2]),
+        ({"filter": "chooser.x > c.f['z']"}, [1, 2]),
+        ({"utilities": ["p.b * (c.f[alt] - c.f['a'])"]}, [0, 1]),
+    ],
+    ids=["for alt in", "one alternative", "availability", "filter", "beside [alt]"],
+)
+def test_a_constant_read_by_alternative_may_be_read_with_its_key_written_out(alternatives, extra, utilities):
+    """c.f[alt] in an attribute is c.f['a'] and c.f['z'], one for each alternative."""
+    time = ["p.b * time"] if "attributes" in extra else []
+    spec = {"model": "m", "unit": "tours", "sets": {"modes": alternatives}, "alternatives": alternatives}
+    spec = {**spec, "utilities": ["p.b * c.f[alt]", *time], **extra}
+    model = compiled(parse_spec(spec), Constants({"f": {"a": 1, "z": 2}}), {"b": 1.0})
+    ctx = DataContext({"tours": pl.DataFrame({"tour_id": [1], "x": [3.0]})}, {"tours": "tour_id"})
+    got = dict(zip(alternatives, model.bind(ctx).utilities()[0]))
+    assert [got["a"], got["z"]] == utilities
 
 
 def test_c_is_the_constants_namespace_and_names_nothing_else():

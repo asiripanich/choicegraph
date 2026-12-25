@@ -56,6 +56,17 @@ def test_member_model_must_be_a_file(tmp_path):
         choicegraph.open(make(tmp_path, CDAP.replace("cdap_indiv.yaml", "cdap_indiv"))).simulate()
 
 
+@pytest.mark.parametrize("file", ["cdap", "cdap_indiv", "cdap_extra"])
+def test_a_coefficients_file_that_is_not_there_is_named_with_the_spec_that_names_it(tmp_path, file):
+    root = make(tmp_path)
+    spec = root / "packages" / "travel" / "models" / f"{file}.yaml"
+    text = spec.read_text().replace("coefficients: cdap.csv", "coefficients: gone.csv")
+    spec.write_text(text)
+    line = 1 + text[: text.index("coefficients:")].count("\n")
+    with pytest.raises(SpecError, match=rf"{file}\.yaml:{line}: {file}\.coefficients: .*gone\.csv not found"):
+        choicegraph.open(root).simulate()
+
+
 def test_a_step_without_the_kind_is_refused_and_lint_says_so(tmp_path):
     root = make(tmp_path, step_extra="    as: cdap_activity\n")
     assert any("run by a model kind" in p for p in describe(root).problems)

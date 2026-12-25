@@ -265,7 +265,7 @@ def compile_joint(
         src = coefficients if coefficients is not None else spec.coefficients
         if src is None:
             raise SpecError(f"{spec.name}: interactions and group_option terms need a coefficients file")
-        table = as_coef_table(src)
+        table = as_coef_table(src, spec.name)
         have = _plain_values(table)
         missing = sorted(needed - set(have))
         if missing:
