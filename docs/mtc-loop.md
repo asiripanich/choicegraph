@@ -6,6 +6,10 @@ the congested times go back to the models, until under 1% of the car trips move.
 households and settled in four passes: **4 minutes 14 seconds, with a peak of 3.5 GB** for the run itself, on a
 laptop in Docker.
 
+```{raw} html
+:file: _generated/showcase/video-loop.html
+```
+
 `examples/mtc_region` is ActivitySim's prototype_mtc_full example (1,454 zones) on choicegraph's models. Where
 people work and study and how many cars they own are chosen again in every pass, on the latest skims. The
 50,000 households (131,787 people) are a random 1.7% of the region's 2.88 million.

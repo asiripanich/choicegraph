@@ -7,6 +7,7 @@ and run it. About five minutes, and about a minute and a half of that is the fir
 compiling the models' kernels.
 
 
+
 You need Python 3.11 or newer (see [Install](https://cg.amarin.dev/stable/install.html)).
 
 ## 1. Install and make a project

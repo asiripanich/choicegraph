@@ -4,6 +4,10 @@
 specs, the coefficients, the annotate files and the preprocessors, and writes a report of anything it could
 not convert. Most of the work after that is reading the report.
 
+```{raw} html
+:file: _generated/showcase/video-import.html
+```
+
 ```console
 $ choicegraph import activitysim configs myproject
 made myproject: 31 steps; 0 rows not converted, 0 models not imported; see myproject/import_report.md
