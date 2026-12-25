@@ -33,6 +33,7 @@ import re
 import secrets
 import shutil
 import socket
+import stat
 import subprocess
 import time
 from collections.abc import Callable
@@ -145,7 +146,14 @@ def called(folder: Path) -> str:
 
 
 def _disk(folder: Path) -> int:
-    return sum(f.stat().st_size for f in folder.rglob("*") if f.is_file() and not f.is_symlink())
+    """What the files in it take, but for links and for those that go away while they are counted."""
+    out = 0
+    for here, _, names in os.walk(folder):
+        for name in names:
+            with contextlib.suppress(OSError):
+                at = os.lstat(os.path.join(here, name))
+                out += at.st_size if stat.S_ISREG(at.st_mode) else 0
+    return out
 
 
 def list_runs(root: str | Path) -> list[dict]:

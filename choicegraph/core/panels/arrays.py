@@ -36,6 +36,10 @@ FOLDER = "dashboard"  # in the run's state/
 INDEX, TABLES, LOCK, COLUMN = "index.json", "tables.parquet", ".lock", ".column"
 
 
+class Gone(SpecError):
+    """A file of the index was deleted, or is no longer whole: opening the run again makes it again."""
+
+
 class Arrays(Protocol):
     """Arrays by name, and the columns that are made of them."""
 
@@ -93,10 +97,13 @@ class InFolder:
         of twenty runs would hold more files open than a system allows."""
         if name in self._spare.names:
             return self._spare.get(name)
+        path = self.folder / f"{name}.npy"
         try:
-            return np.asarray(np.load(self.folder / f"{name}.npy", mmap_mode="r"))
-        except FileNotFoundError:
-            raise SpecError(f"{self.run} is no longer the run that was opened: open it again") from None
+            return np.asarray(np.load(path, mmap_mode="r"))
+        except (FileNotFoundError, ValueError, EOFError):
+            with contextlib.suppress(OSError):  # what is no array is made again when the run is opened again
+                path.unlink()
+            raise Gone(f"{self.run} is no longer the run that was opened: open it again") from None
 
     def column(self, table: str, name: str) -> Column | None:
         path = self._column(table, name)
@@ -126,48 +133,47 @@ class InFolder:
         path = self.folder / f"{name}.npy"
         if _holds(path, array):
             return name
-        self.folder.mkdir(parents=True, exist_ok=True)
+        self.folder.mkdir(exist_ok=True)  # not its parents: a run that was deleted since does not come back
         if self._beside is None:
             self._beside = {p.name: p for p in _beside(self.run)}
-        new = self._new(path)
         same = self._beside.get(path.name)
         if same is not None and _holds(same, array):
-            try:
-                os.link(same, new)
-                new.replace(path)
+            with contextlib.suppress(OSError):  # a disk without links, or the run beside went away
+                with self._new(path) as new:
+                    os.link(same, new)
                 return name
-            except OSError:  # a disk without links, or the run beside went away
-                new.unlink(missing_ok=True)
-        try:
-            with open(new, "wb") as f:
-                np.save(f, array)
-            new.replace(path)
-        finally:
-            new.unlink(missing_ok=True)
+        with self._new(path) as new, open(new, "wb") as f:
+            np.save(f, array)
         return name
 
     def keep(self, table: str, name: str, column: Column) -> None:
         arrays = [column.array, *([] if column.empty is None else [column.empty])]
         if any(a in self._spare.names for a in arrays):
             return
-        sizes = [(self.folder / f"{a}.npy").stat().st_size for a in arrays]
         said = {"table": table, "name": name, "coded": column.values is not None, "wide": column.wide}
         values = pl.Series("values", [column.values if column.values is not None else pl.Series([None])])
-        path = self._column(table, name)
         with contextlib.suppress(OSError):  # it is worked out again the next time
-            new = self._new(path)
-            pl.DataFrame({**said, "arrays": [arrays], "sizes": [sizes]}).with_columns(values).write_parquet(new)
-            new.replace(path)
+            sizes = [(self.folder / f"{a}.npy").stat().st_size for a in arrays]
+            with self._new(self._column(table, name)) as new:
+                pl.DataFrame({**said, "arrays": [arrays], "sizes": [sizes]}).with_columns(values).write_parquet(new)
             self._columns[table, name] = arrays
 
-    def _new(self, path: Path) -> Path:
-        """Where the file is written before it takes its name, whole."""
-        return path.with_name(f"{path.name}.{secrets.token_hex(4)}.new")
+    @contextlib.contextmanager
+    def _new(self, path: Path) -> Iterator[Path]:
+        """Where to write the file: it takes its name once it is whole, and nothing stays of one that could not be written."""
+        new = path.with_name(f"{path.name}.{secrets.token_hex(4)}.new")
+        try:
+            yield new
+            new.replace(path)
+        except pl.exceptions.PolarsError as exc:  # what Polars makes of a full disk
+            raise OSError(str(exc)) from exc
+        finally:
+            new.unlink(missing_ok=True)
 
     @contextlib.contextmanager
     def alone(self) -> Iterator[None]:
         """While this process makes the index, another that opens the run waits, and then reads what this one made."""
-        self.folder.mkdir(parents=True, exist_ok=True)
+        self.folder.mkdir(exist_ok=True)
         with lock_file(self.folder / LOCK):
             yield
 
@@ -177,16 +183,14 @@ class InFolder:
         """Write what the arrays are for, and take out every other file: those of an index before this one, and of the
         columns (table, name) that need no place of their own. arrays: the names of those that `said` tells of."""
         columns = {f"{table}/{c}": [df[c]] for table, df in tables.items() for c in df.columns}
-        new = self._new(self.folder / TABLES)
-        pl.DataFrame(columns).write_parquet(new)
-        new.replace(self.folder / TABLES)
+        with self._new(self.folder / TABLES) as new:
+            pl.DataFrame(columns).write_parquet(new)
         used = arrays.union(*(its for at, its in self._columns.items() if at not in but))
         kept = {at: its for at, its in self._columns.items() if used.issuperset(its)}
         names = {f"{a}.npy" for a in used} | {self._column(*at).name for at in kept}
         files = {name: (self.folder / name).stat().st_size for name in sorted({*names, TABLES})}
-        new = self._new(self.folder / INDEX)
-        new.write_text(json.dumps({**said, "tables": {t: df.columns for t, df in tables.items()}, "files": files}))
-        new.replace(self.folder / INDEX)
+        with self._new(self.folder / INDEX) as new:
+            new.write_text(json.dumps({**said, "tables": {t: df.columns for t, df in tables.items()}, "files": files}))
         for path in self.folder.iterdir():
             if path.name not in files and path.name not in (INDEX, LOCK):
                 with contextlib.suppress(OSError):  # another process still reads it, on Windows
@@ -199,7 +203,7 @@ class InFolder:
             if said["of"] != of or any((self.folder / f).stat().st_size != size for f, size in said["files"].items()):
                 return None
             held = pl.read_parquet(self.folder / TABLES)
-        except (OSError, ValueError, KeyError, pl.exceptions.PolarsError):
+        except (OSError, ValueError, KeyError, TypeError, pl.exceptions.PolarsError):
             return None
         return said, {t: pl.DataFrame({c: held[f"{t}/{c}"][0] for c in names}) for t, names in said["tables"].items()}
 
@@ -225,7 +229,7 @@ def _holds(path: Path, array: np.ndarray) -> bool:
     """Whether the file, called by the hash of this array, is there and whole."""
     try:
         there = np.load(path, mmap_mode="r")
-    except (OSError, ValueError):
+    except (OSError, ValueError, EOFError):  # EOFError: an empty file
         return False
     return there.dtype == array.dtype and there.shape == array.shape
 
