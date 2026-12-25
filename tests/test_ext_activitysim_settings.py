@@ -132,6 +132,29 @@ def test_a_wrong_setting_under_steps_is_placed_there(tmp_path):
         choicegraph.open(root).simulate()
 
 
+@pytest.mark.parametrize(
+    "above, both",
+    [("{description: mine}", False), ("{chunk_mb: 64}", False), ("{with: {set: {tour_category: x}}}", True)],
+)
+def test_a_wrong_setting_of_a_parent_is_not_placed_in_a_child_that_is_right(tmp_path, above, both):
+    base = generation.make(tmp_path / "base")
+    with (base / "project.yaml").open("a") as f:
+        f.write("steps:\n  mtf: {with: {add: -1}}\n")
+    child = tmp_path / "child"
+    child.mkdir()
+    (child / "project.yaml").write_text(f"extends: ../base\nsteps:\n  mtf: {above}\n")
+    at, package = f"{base / 'project.yaml'}:5", f"{base / 'packages' / 'travel' / 'package.yaml'}:3"
+    end = f"({package} gives it settings too)"  # the step has a with: there as well
+    if both:
+        at, end = f"{child / 'project.yaml'}:3", f"({at} and {package} give it settings too)"
+    (problem,) = describe(child).problems
+    with pytest.raises(SpecError) as error:
+        choicegraph.open(child).simulate()
+    for said in (problem, str(error.value)):
+        assert said.startswith(f"{at}: ") and said.endswith(f"more than its count {end}")
+    assert f"{problem.file}:{problem.line}" == at
+
+
 def _reports(root, says: str) -> None:
     problems = describe(root).problems
     assert len(problems) == 1, problems

@@ -39,12 +39,14 @@ opens.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..._near import closest
 from ...errors import SpecError
+from ...yaml_lines import key_lines, shown
 
 if TYPE_CHECKING:
     from .decl import StepDecl
@@ -99,6 +101,38 @@ class Names:
 
     listed: list[str]
     ready: Callable[[str], bool]
+
+
+@dataclass(frozen=True)
+class Place:
+    """Where settings of a step are written: the file, such as a project.yaml, the line of the step in it, and the
+    keys it gives."""
+
+    file: str
+    line: int | None
+    keys: frozenset[str]
+
+    def __str__(self) -> str:
+        return f"{shown(self.file)}:{self.line}" if self.line else shown(self.file)
+
+
+def places(file: Path, raw: dict, full: dict, below: dict[str, list[Place]]) -> dict[str, list[Place]]:
+    """The places of `below`, a parent's, with those of the project that extends it: by the full name of a step, the
+    nearest project first. raw: its `steps:`; full: the same with full names."""
+    lines = key_lines(file.read_text())
+    out = dict(below)
+    for written, (name, change) in zip(raw, full.items()):
+        keys = frozenset(change) if isinstance(change, dict) else frozenset()
+        here = Place(str(file), lines.get((KEY, str(written))), keys)
+        out[name] = [here, *(below.get(name, []) if keys else [])]  # null drops what the parents change (combine)
+    return out
+
+
+def also(at: Sequence[Place]) -> str:
+    """The end of a message about a step with settings in several places: it starts with the nearest, and this is the
+    others."""
+    others = " and ".join(str(place) for place in at[1:])
+    return f" ({others} give{'s' if len(at) == 2 else ''} it settings too)" if others else ""
 
 
 def full_names(raw: dict, names: Callable[[], dict[str, Names]]) -> dict:

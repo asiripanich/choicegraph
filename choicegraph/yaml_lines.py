@@ -106,10 +106,10 @@ def located(error: SpecError, files: list[Path]) -> SpecError:
     return placed(error, files[0], None) if found is None else placed(error, found[0], found[1][1])
 
 
-def placed(error: SpecError, file: str | Path, line: int | None) -> SpecError:
-    """The error with this file and line in front of its message."""
+def placed(error: SpecError, file: str | Path, line: int | None, end: str = "") -> SpecError:
+    """The error with this file and line in front of its message, and `end` after it."""
     where = f"{shown(file)}:{line}" if line else shown(file)
-    message = str(error).removeprefix(f"{Path(file).name}: ")  # project.yaml: ... names its file already
+    message = str(error).removeprefix(f"{Path(file).name}: ") + end  # project.yaml: ... names its file already
     try:
         new = type(error)(f"{where}: {message}")  # a subclass stays itself, so its catchers still match
     except TypeError:

@@ -64,6 +64,22 @@ def test_a_mistake_in_a_change_is_placed_at_its_line_of_project_yaml(tmp_path, p
         assert (problem.file, problem.line) == (str(child / "project.yaml"), 5)
 
 
+@pytest.mark.parametrize(
+    "above, both", [({"description": "mine"}, False), ({"after": "make_tours"}, False), ({"reads": []}, True)]
+)
+def test_a_mistake_in_a_parents_change_is_placed_in_the_parents_project_yaml(tmp_path, parent, above, both):
+    mid = child_of(parent, tmp_path / "mid", steps={"travel.tour_mode": {"chunk_mb": "lots"}})
+    top = child_of(mid, tmp_path / "top", name="top", steps={"tour_mode": above})  # its step is a line further down
+    at, other = f"{mid / 'project.yaml'}:3", f"{top / 'project.yaml'}:4"
+    with pytest.raises(SpecError, match="chunk_mb: is a memory budget") as error:
+        ProjectDecl.load(top).declarations()
+    said = str(error.value)
+    if both:  # either can be at fault
+        assert said.startswith(f"{other}: ") and said.endswith(f"({at} gives it settings too)")
+    else:
+        assert said.startswith(f"{at}: ") and str(top) not in said
+
+
 def test_a_change_that_names_no_step_is_an_error_lint_reports(tmp_path, parent):
     child = child_of(parent, tmp_path / "c", steps={"travel.tour_mod": {"chunk_mb": 64}})
     with pytest.raises(
@@ -214,6 +230,9 @@ def test_a_name_that_is_no_step_adds_one_where_it_says(tmp_path, parent):
     assert (
         extends.report(decl.chain, ["travel"], decl.step_changes)[-1] == "packages/travel: steps: adds tour_mode_again"
     )
+    # a project that extends this one and changes the step does not write it
+    top = child_of(child, tmp_path / "top", name="top", steps={"travel.tour_mode_again": {"description": "again"}})
+    assert steps_of(top)["tour_mode_again"].file == str(child / "project.yaml")
 
 
 def test_an_added_step_goes_by_its_own_label(tmp_path, parent):

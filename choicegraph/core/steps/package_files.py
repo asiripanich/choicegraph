@@ -63,13 +63,13 @@ _AS_WRITTEN = object()  # project.yaml's steps: says nothing of the step's shado
 def load_package(
     roots: str | Path | list,
     changes: dict[str, dict | None] | None = None,
-    change_lines: dict[str, tuple[str, int | None]] | None = None,
+    places: dict[str, list[step_changes.Place]] | None = None,
 ) -> PackageDecl:
     """A package from one folder, or from several where the first folder that
     has a file wins (a project's files over an installed extension). A spec error
     names the file and line it points at. changes: {step label: change} from project.yaml's
     steps: (core.packages.step_changes), which take steps out, move and add them and change their settings
-    before they are read. change_lines: {step label: (file, line)} of each change in its project.yaml."""
+    before they are read. places: {step label: where each project.yaml changes it, nearest first}."""
     roots = [Path(r) for r in (roots if isinstance(roots, (list, tuple)) else [roots])]
     path = next((r / "package.yaml" for r in roots if (r / "package.yaml").exists()), None)
     if path is None:
@@ -78,7 +78,7 @@ def load_package(
     # (core/packages/entity_files.py), so a project adds its region's columns without repeating the extension's file
     entity_files = [r / "entities.yaml" for r in roots if (r / "entities.yaml").exists()]
     with at_file(path, *entity_files):
-        return _load_package(roots, path, entity_files, dict(changes or {}), change_lines or {})
+        return _load_package(roots, path, entity_files, dict(changes or {}), places or {})
 
 
 def _load_package(
@@ -86,13 +86,13 @@ def _load_package(
     path: Path,
     entity_files: list[Path],
     changes: dict[str, dict | None],
-    change_lines: dict[str, tuple[str, int | None]],
+    places: dict[str, list[step_changes.Place]],
 ) -> PackageDecl:
     text = path.read_text()
     raw = read_yaml(path, text, "package") or {}
     name = raw.get("package") or path.parent.name
     pkg = PackageDecl(name, roots, *read_entities(raw, entity_files, name), steps=[])
-    pkg.steps = _steps(pkg, raw.get("steps"), key_lines(text), changes, change_lines)
+    pkg.steps = _steps(pkg, raw.get("steps"), key_lines(text), changes, places)
     for m, body in (raw.get("publishes") or {}).items():
         pkg.publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))
     stray = pkg.find("summaries.yaml")
@@ -114,7 +114,7 @@ def _steps(
     raw: object,
     lines: dict[tuple, int],
     changes: dict[str, dict | None],
-    change_lines: dict[str, tuple[str, int | None]],
+    places: dict[str, list[step_changes.Place]],
 ) -> list[StepDecl]:
     """The package's steps in the order they run: those its package.yaml lists (raw), with project.yaml's steps:
     (changes) taking steps out, moving and adding them, then changing their settings."""
@@ -137,16 +137,21 @@ def _steps(
     items, settings = step_changes.arrange(pkg.name, items, changes, ready)
     steps = []
     for item in items:
-        change, (at, on) = settings.get(item.label), change_lines.get(item.label, (None, None))
+        at = places.get(item.label, [])
         try:
-            st = _step(pkg, item, change)
-        except SpecError as exc:  # the package's own steps have been read already, so the change is at fault
-            if at is None or getattr(exc, "file", None):
+            st = _step(pkg, item, settings.get(item.label))
+        except SpecError as exc:  # the package's own steps have been read already, so a change is at fault
+            at = [place for place in at if place.keys - {*step_changes.PLACES, "description"}] or at
+            if not at or getattr(exc, "file", None):
                 raise
-            raise placed(exc, at, on) from exc
-        if at and on and change and {"with", "shadow_pricing"} & set(change):
-            st.changed = f"{shown(at)}:{on}"
-        st.file, st.line = (item.file, item.line) if item.file else (at, on)
+            raise placed(exc, at[0].file, at[0].line, step_changes.also(at)) from exc
+        st.changed = tuple(place for place in at if place.keys & {"with", "shadow_pricing"})
+        if st.changed and item.file and isinstance(item.raw, dict) and "with" in item.raw:  # or the package's is wrong
+            st.changed += (step_changes.Place(item.file, item.line, frozenset(item.raw)),)
+        st.file, st.line = item.file, item.line
+        if item.file is None:  # steps: writes it out
+            wrote = next((place for place in at if place.keys & set(step_changes.KINDS)), None)
+            st.file, st.line = (wrote.file, wrote.line) if wrote else (None, None)
         st.stage = item.stage
         steps.append(st)
     _check_read(pkg, steps)
