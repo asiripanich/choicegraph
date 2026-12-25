@@ -184,12 +184,12 @@ squares in place of dots.
 **Who and what to count** has a box for each level: households, people, tours and trips. A filter keeps the rows
 you ask for on its own level and what belongs to them on the levels after it, never what they belong to: a filter on
 trips leaves the households whole. **+ Filter** lists the columns of that table: from the inputs, of the areas (the
-columns of a zone, such as the county a household lives in), and those that a model made, where each run uses its own. Tick
+columns of a zone, such as the county a household lives in), and those that a model made, where each run uses its own. **Show more** also lists the ones a person seldom needs. Tick
 values, give a from and a to, or write the expression yourself, as in the `where:` of a summary.
 
-**Save as segment** gives the filters a name. It shows the lines it adds to `segments.yaml`, and writes them when you press
+**Save as segment** gives the filters a [name](segments.md). It shows the lines it adds to `segments.yaml`, and writes them when you press
 **Save segment**. A named segment also works on the command line: the line under the title prints the same numbers
-with `choicegraph compare`, and **Save these tables** writes the tables that the command writes. A study (`choicegraph study`)
+with `choicegraph compare`, and **Save these tables** writes the tables that the command writes. A [study](studies.md)
 can show everyone, and the segments that were saved before its runs.
 
 Below stand the headline figures and a panel for each decision, in run order, and for each summary of the project:
