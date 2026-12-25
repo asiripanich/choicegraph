@@ -358,4 +358,5 @@ in the roads, and the loop settled under 1% at the fourth pass where one draw wa
   `state/log/demand.parquet` in the run folder (`loop.parquet` holds `log.loops`).
 - **Skim versions:** the newest `keep_versions`. The loop starts from the catalog's skims.
 
-Matrices summed outside a loop last the run and are not saved.
+Matrices summed outside a loop last the run: a finished run does not keep them, and a
+[checkpoint](https://cg.amarin.dev/stable/models/call.html#carrying-on-from-a-checkpoint) does, for the steps still to run.

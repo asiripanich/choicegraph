@@ -119,12 +119,12 @@ choicegraph/core/                                    # A project and its run: wh
 choicegraph/core/choices/                            # Running a choice model on rows of choosers: in chunks, in rounds, among entities, with shadow prices.
 choicegraph/core/lint/                               # The model system as a graph, without its data: its problems (`choicegraph lint`), its drawings and its traces.
 choicegraph/core/lint/graph_page/                    # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
-choicegraph/core/packages/                           # What a package of a project declares, read and checked: tables, links, steps, extensions and the run order.
+choicegraph/core/packages/                           # What a package of a project declares, and the checks of it: tables, links, steps, extensions and the run order.
 choicegraph/core/parallel/                           # One run in blocks of households, on several processes: the plan, the phases, the processes and the memory budget.
 choicegraph/core/reporting/                          # What a run says while it goes: the lines and the screen, run.log, the time and memory of each step, and its
 choicegraph/core/saved/                              # Runs on disk: run.json, seeds, the saved state and checkpoints, and carrying on from them.
 choicegraph/core/settings/                           # What a project's own files set: project.yaml along `extends:`, local.yaml, scenarios and the options of a run.
-choicegraph/core/steps/                              # The types of step a package lists, what a step is given (`StepContext`), and the call of a model on its own.
+choicegraph/core/steps/                              # The types of step, a package's files read into them, what a step sees (`StepContext`), and a model called alone.
 choicegraph/core/tables/                             # What is worked out from tables alone, with no knowledge of a project: formulas, named numbers, summaries, trip
 choicegraph/core/world/                              # What a run holds: its tables, its skims and its choice log, how the inputs fill them, and where each lies on disk.
 choicegraph/extensions/                              # extensions that ship with choicegraph, one folder each
