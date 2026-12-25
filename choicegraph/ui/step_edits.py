@@ -312,13 +312,18 @@ def _as_meant(out: str, text: str, want: dict[str, Any]) -> str:
 
 
 def joined(order: list, others: list, loose: Collection = ()) -> list:
-    """The order with what only `others` has put in, each after what it follows there. loose: those of the others that
-    say nothing of a place, as they have moved."""
+    """The order with what only `others` has put in, each after what it follows there, and a stage's line above the step
+    it stands on there. loose: those of the others that say nothing of a place, as they have moved."""
     out = list(order)
     for k, x in enumerate(others):
         if x not in order:
             above = next((y for y in reversed(others[:k]) if y in out and y not in loose), None)
-            out.insert(0 if above is None else out.index(above) + 1, x)
+            at = 0 if above is None else out.index(above) + 1
+            while at < len(out) and out[at] in others[:k]:  # as what moved up from right here
+                at += 1
+            if x.endswith(":") and others[k + 1 : k + 2] and others[k + 1] in out:
+                at = min(at, out.index(others[k + 1]))
+            out.insert(at, x)
     return out
 
 
@@ -654,10 +659,14 @@ def apart(text: str) -> str:
 
 
 def together(text: str) -> str:
-    """What `apart` took apart, with each stage named on the step that is its first now."""
+    """What `apart` took apart, with each stage named on the step that is its first now; refused when it has none."""
     if not isinstance((load_yaml(text) or {}).get("steps"), list):
         return text
     held, lines = read_steps(text), _ended(text)
+    names = list(held.things)
+    empty = next((x for x, step in zip(names, [*names[1:], ":"]) if x.endswith(":") and step.endswith(":")), None)
+    if empty:
+        raise EditError(f"stage {empty[:-1]} would have no step left; change its - stage: line in package.yaml by hand")
     for (name, (_, head)), (first, last) in reversed(list(zip(held.at.items(), [*held.at.values()][1:]))):
         if not name.endswith(":"):
             continue

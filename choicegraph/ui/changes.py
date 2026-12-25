@@ -717,7 +717,8 @@ def steps_carried(
     """`files.carried` for a project.yaml or package.yaml: what each thing in steps: says is carried on its own, wherever
     it stands, and so is the order of them, so that one that moved is never half gone. The order that a person gave them
     is carried when the two texts have them in one order; else it stays in `now` alone, as does (aside) an entry of
-    project.yaml that is new below one that moved, or while `other` has none, and a step that `other` has by another name.
+    project.yaml that is new below one that moved, or while `other` has none, a step that `other` has by another name, and a
+    new stage's line on such a step or on one that a person moved.
     moves: the order of `other` when the app wrote `now`, from the orders of the three. Nothing is carried when what comes
     out does not read, or has not each thing in its place."""
     if other == after:
@@ -737,13 +738,14 @@ def steps_carried(
         aside = set(new[first:]).difference(was) if not had or not lists[2].in_place else set()
         gone = {_label(x) for x in had if x not in was}  # what the app took out, a person may put in by another name
         aside |= {x for x in new if x not in was and x not in had and _label(x) in gone}
+    by_hand = shifted(was, new, late) if late else set()
+    aside |= {x for x, step in zip(new, new[1:]) if x.endswith(":") and x not in was and step in by_hand | aside}
     try:
         order = [x for x in joined(joined(new, had), was) if x not in aside]
         out, clear = _things_carried([in_order(t, order, aside) for t in ended], order)
         if moves is not None:
             out = in_order(out, moves(had, was, new))
         elif late:
-            by_hand = shifted(was, new, late)
             out, clear = in_order(out, joined(had, new, late | by_hand)), in_order(clear, joined(was, new, by_hand))
         out, clear = together(out), together(clear)
     except (EditError, yaml.YAMLError):
@@ -803,7 +805,9 @@ def sent_back(original: str, had: list, was: list, new: list) -> list:
     then = step_names(plain(original))
     apps = moved(then, had)
     back = shifted(was, new, apps)
-    return joined(joined([x for x in had if x not in back], [x for x in then if x in new], apps - back), new)
+    return joined(
+        joined([x for x in had if x not in back], [x for x in then if x in new and x not in apps - back]), new
+    )
 
 
 def _inside(entries: dict[Path_, _Entry], parent: Path_) -> list[Path_]:

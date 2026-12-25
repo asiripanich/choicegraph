@@ -10,7 +10,7 @@ import pytest
 from choicegraph._yaml import load_yaml
 from choicegraph.ui.changes import changes_between, moved, moved_since, same, steps_carried, where_it_stood, without
 from choicegraph.ui.edits import EditError, edit_terms
-from choicegraph.ui.step_edits import reorder, reorder_stage, set_step_with
+from choicegraph.ui.step_edits import apart, reorder, reorder_stage, set_step_with, together
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
@@ -1032,6 +1032,56 @@ def test_a_step_added_by_hand_after_the_app_moved_the_last_one_stays_when_that_i
     assert item["here"] and not item["older"]
     ws.undo({"all": True, "made_here": True})
     assert listed.read_text() == was + added and items_of(ws) == []
+
+
+def on_stage(text: str, step: str) -> str:
+    """The text with `- stage: late` typed on a step."""
+    return text.replace(f"  - python: steps.{step}\n", f"  - stage: late\n    python: steps.{step}\n")
+
+
+@pytest.mark.parametrize("step, to, now", [("c", 4, "acb"), ("c", 3, "cab"), ("b", 5, "acb")])
+@pytest.mark.parametrize("staged", [False, True])
+def test_a_step_moved_in_the_app_goes_back_above_one_added_by_hand_at_the_end(tmp_path, step, to, now, staged):
+    ws, listed = with_written_steps(tmp_path / "city")
+    was, added = listed.read_text(), on_stage(WRITTEN["x"], "x") if staged else WRITTEN["x"]
+    ws.edit(f"travel.{step}", None, "move_step", {"to": to})
+    listed.write_text(listed.read_text() + added)
+    assert labels_of(ws)[3:] == [*now, "x"] and [c["here"] for c in items_of(ws)] == [True]
+    ws.undo({"all": True, "made_here": True})
+    assert listed.read_text() == was + added
+
+
+@pytest.mark.parametrize("undo", [{"all": True}, {"all": True, "made_here": True}, {"step": ""}])
+@pytest.mark.parametrize("comment", ["", "  # b: ask Ana\n"])
+def test_a_stage_typed_on_a_step_beside_the_apps_move_stays_on_it_when_that_is_undone(tmp_path, undo, comment):
+    ws, listed = with_written_steps(tmp_path / "city")
+    listed.write_text(was := listed.read_text().replace(WRITTEN["b"], comment + WRITTEN["b"]))
+    ws.edit("travel.c", None, "move_step", {"to": 4})
+    listed.write_text(on_stage(listed.read_text(), "b"))
+    assert [(c["name"], c["here"]) for c in items_of(ws)] == [("order of the steps", True)]
+    ws.undo(undo)
+    assert listed.read_text() == on_stage(was, "b") and items_of(ws) == []
+
+
+def test_a_stage_that_would_be_left_without_a_step_is_not_carried_so_a_revert_loads(tmp_path):
+    ws, listed = with_written_steps(tmp_path / "city")
+    was = listed.read_text()
+    # a step moved by hand under a new stage: that stage is the person's alone
+    ws.edit("travel.b", None, "move_step", {"to": 3})
+    listed.write_text(listed.read_text().replace(WRITTEN["a"], "") + on_stage(WRITTEN["a"], "a"))
+    assert labels_of(ws)[3:] == list("bca")
+    ws.undo({"all": True})
+    assert listed.read_text() == was
+    # the only step of a stage deleted by hand, and the stage's line typed on the one above
+    listed.write_text(was := on_stage(was, "c"))
+    ws = Workspace(ws.root)
+    ws.edit("travel.b", None, "move_step", {"to": 3})
+    listed.write_text(on_stage(listed.read_text()[: listed.read_text().index("  - stage: late")], "a"))
+    assert labels_of(ws)[3:] == list("ba") and not any(c["here"] for c in items_of(ws))
+    ws.undo({"all": True})
+    assert listed.read_text() == was
+    with pytest.raises(EditError, match="stage late would have no step left"):
+        together(apart(was).replace(WRITTEN["c"], ""))
 
 
 def test_a_step_that_the_app_took_out_and_a_person_put_in_elsewhere_is_there_once_after_a_revert(tmp_path):
