@@ -98,7 +98,7 @@ def extension_yaml(name: str) -> dict:
 def expression_rows(csv: str | Path) -> list[tuple[str, str]]:
     """The (target, expression) of each row of a Description, Target, Expression file, in order, without the rows that
     are commented out (#). A target may be written with spaces (ARC: "home is urban"), which become underscores."""
-    df = pl.read_csv(csv, infer_schema=False, truncate_ragged_lines=True)
+    df = pl.read_csv(csv, infer_schema=False, truncate_ragged_lines=True, comment_prefix="#")
     df = df.rename({c: c.strip() for c in df.columns})
     out = []
     for r in df.iter_rows(named=True):

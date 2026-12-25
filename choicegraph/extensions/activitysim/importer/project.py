@@ -21,7 +21,7 @@ from choicegraph._yaml import load_yaml
 from choicegraph.core.packages.extensions import find_step
 from choicegraph.errors import SpecError
 
-from . import escorting, unread, vehicles
+from . import disaggregate, escorting, unread, vehicles
 from .configs import Configs, extension_yaml
 from .folder import ModelsFolder
 from .model import Import, Model, Planned, parts_of
@@ -93,7 +93,8 @@ def _plan(settings: dict, run: Import) -> list[Planned]:
         elif asim in wiring["split"]:
             plan += _split(asim, cfgs.yaml(asim), known, run)
         elif asim in shipped:
-            plan.append(Planned(asim, cfgs.yaml(asim), shipped[asim]))
+            step = dict(shipped[asim])
+            plan.append(Planned(asim, cfgs.yaml(step.pop("yaml", asim)), step))
         elif model not in known:
             run.report.models.append(ModelLine(asim, "", 0, 0, "no choicegraph step for this model yet"))
         else:
@@ -156,6 +157,12 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
         tries = planned.yml.get("MAX_ITERATIONS")
         if tries is not None and "max_iterations" in (step.get("with") or {}):
             step["with"] = {**step["with"], "max_iterations": int(tries)}
+        if step["use"] == disaggregate.STEP:
+            try:
+                step["with"] = disaggregate.settings(planned.yml, run.cfgs, run.tables, models)
+            except UNREADABLE as exc:
+                report.models.append(ModelLine(asim, "", 0, 0, f"not imported: {exc}"))
+                return []
         found = find_step(step["use"])
         assert found is not None, step["use"]  # wiring.yaml names the extension's own steps
         report.models.append(ModelLine(asim, step["use"], 0, 0, "a step the extension ships: " + found.description))
@@ -209,6 +216,10 @@ def _write_project(out: Path, name: str, steps: list[dict], run: Import) -> dict
     names = run.folder.complete(run.tables, steps)
     entities = run.tables.entities(run.report)
     add_trip_columns(entities, run.cfgs)
+    if any(step["use"] == disaggregate.STEP for step in steps):
+        given = run.cfgs.yaml("disaggregate_accessibility")
+        for file, rows in disaggregate.templates(given, run.cfgs, run.tables, entities, run.report).items():
+            run.folder.add_file(file, rows)
     package = out / "packages" / "activitysim"
     run.folder.write(package / "models")
     _write(

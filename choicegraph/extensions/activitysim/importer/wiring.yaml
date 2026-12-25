@@ -15,6 +15,7 @@ covered:
   input_checker: "a run checks the input tables before its first step: that the files, the columns and the ids that link them are there. What input_checks.py asks beyond that, such as a range of values, can be written on the column in entities.yaml or under its checks:"
   initialize_landuse: "the input tables (inputs: in project.yaml, annotate_landuse in the package's entities.yaml)"
   initialize_households: "the input tables (inputs: in project.yaml, annotate_households and annotate_persons in the package's entities.yaml)"
+  initialize_proto_population: "the step of compute_disaggregate_accessibility, which copies the made-up households into the zones itself"
   write_data_dictionary: "nothing to run (choicegraph tables describes every table)"
   track_skim_usage: "nothing to run"
 
@@ -52,6 +53,9 @@ split:
 
 # Models that are a step the extension ships whole (steps.py), not a spec: the step as the package lists it
 extension_steps:
+  compute_disaggregate_accessibility:   # yaml: the name of its settings; importer/disaggregate.py reads them
+    use: activitysim.disaggregate_accessibility
+    yaml: disaggregate_accessibility
   trip_purpose_and_destination:
     use: activitysim.trip_purpose_and_destination
     with: {max_iterations: 5}

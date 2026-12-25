@@ -16,7 +16,7 @@ from .report import ModelLine, Report
 from .vehicles import Fleet
 
 TABLES = {"land_use": "zones"}  # ActivitySim's table name -> choicegraph's
-KEYS = {"zones": "zone_id", "households": "household_id", "persons": "person_id"}
+KEYS = {"zones": "zone_id", "households": "household_id", "persons": "person_id", "tours": "tour_id"}
 PERSONS_MERGED = ("persons", "households")  # the tables of ActivitySim's persons_merged that models add columns to
 CHOOSER_PARENTS = {  # a chooser's table -> the tables it reads through links: LINKS, and the home zone's columns
     "households": {"zones": "home_zone_id"},
@@ -56,7 +56,7 @@ class Tables:
     def all_columns(self, table: str) -> set[str]:
         """Every column that the table is known to have by now, wherever it comes from. One that is only `discovered` is
         not: a spec may read a parent's column by its plain name."""
-        entity = _entity(table)
+        entity = entity_of(table)
         return set().union(
             *(entity.get(part) or () for part in ("attrs", "links", "derived")),
             *(have.get(table, ()) for have in (self.known, self.columns, self.done, self.needed, self.stored)),
@@ -69,7 +69,7 @@ class Tables:
         def have(table: str) -> set[str]:  # with what the models before this one wrote to it
             made = (self.columns, self.stored, self.done)
             return {
-                *(_entity(table).get("attrs") or ()),
+                *(entity_of(table).get("attrs") or ()),
                 *(column for names in made for column in names.get(table, ())),
             }
 
@@ -275,7 +275,7 @@ class Tables:
                         f"add a column {column} of {start} to it"
                     )
         for table in dict.fromkeys([*self.columns, *self.stored]):
-            columns, entity = self.columns.get(table, []), _entity(table)
+            columns, entity = self.columns.get(table, []), entity_of(table)
             links = set(entity.get("links") or ())
             links |= {f"{link}_id" for link in links} - {entity.get("key")}
             links |= set((self.inputs.get(table) or {}).get("links", {}).values())
@@ -290,12 +290,12 @@ class Tables:
             if self.derived.get(table):
                 out[table]["derived"] = dict(self.derived[table])
         for table in sorted(self.needed, key=lambda t: t.endswith("_alts")):  # the alternatives' tables last
-            entry = out.setdefault(table, {"key": _entity(table).get("key")})
+            entry = out.setdefault(table, {"key": entity_of(table).get("key")})
             entry.setdefault("derived", {}).update(self.needed[table])
         return out
 
 
-def _entity(table: str) -> dict:
+def entity_of(table: str) -> dict:
     """The table in the extension's entities.yaml."""
     return extension_yaml("entities.yaml")["entities"].get(table) or {}
 
