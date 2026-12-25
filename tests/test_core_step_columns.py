@@ -266,6 +266,10 @@ def test_a_row_that_left_the_table_does_not_hold_its_columns_to_one_sort_of_valu
     cg.world.remove("persons", [4])
     cg.attach("persons", pl.DataFrame({"person_id": [1, 2, 3], "start": ["a", "b", "c"]}))
     assert cg.view("persons")["start"].to_list() == ["a", "b", "c"]
+    cg.attach("persons", pl.DataFrame({"person_id": [1, 2, 3], "end": [3, 4, 5]}))
+    cg.world.remove("persons", [1, 2, 3])
+    cg.attach("persons", pl.DataFrame({"person_id": [], "end": []}, schema={"person_id": int, "end": str}))
+    assert cg._held._frames["persons"].filter(pl.col("end").is_not_null()).is_empty()  # as in a block with no row left
 
 
 def test_labels_that_are_whole_numbers_go_with_another_models_labels(tmp_path):
@@ -276,6 +280,18 @@ def test_labels_that_are_whole_numbers_go_with_another_models_labels(tmp_path):
     assert cg.view("persons")["cars"].to_list() == ["0", "1", "2", "3plus"]
     with pytest.raises(DataError, match="persons.cars holds text and these rows are numbers"):  # not a label
         cg.attach("persons", pl.DataFrame({"person_id": [1], "cars": [4]}))
+
+
+@pytest.mark.parametrize("first", ["whole numbers", "text"])
+def test_a_block_without_choosers_for_the_text_labels_holds_text_too(tmp_path, first):
+    cg = project(tmp_path, ["senior"])
+    made = [
+        pl.DataFrame({"person_id": [1, 2], "cars": [0, 1]}),
+        pl.DataFrame({"person_id": [], "cars": []}, schema={"person_id": int, "cars": str}),
+    ]
+    for frame in made if first == "whole numbers" else reversed(made):
+        cg._held.attach_choice("persons", "cars", frame, "own", None, cg._keys)
+    assert cg.view("persons")["cars"].to_list() == ["0", "1", None, None]
 
 
 def test_text_can_take_the_place_of_a_flag_that_a_model_made(tmp_path):

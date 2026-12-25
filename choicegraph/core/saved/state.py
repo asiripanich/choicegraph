@@ -84,7 +84,8 @@ class Held:
     def attach(self, entity: str, df: pl.DataFrame, keys: Keys, labels: bool = False) -> None:
         """The key and columns of df. The rows that df does not have keep what these columns held, as those of a stored
         column do, so several steps can each make a part of one. keys: gives the keys of the rows the table has now.
-        labels: the column holds the labels of models' choices, before and now, some of which may be numbers."""
+        labels: the column holds the labels of models' choices, before and now. Whole-number labels are text beside
+        other labels, also in a block where one of the models has no chooser."""
         key = self._key(entity)
         if key not in df.columns:
             raise DataError(f"attach {entity}: needs the key column {key!r}")
@@ -92,10 +93,15 @@ class Held:
         if have is not None:
             again = [c for c in have.columns if c in df.columns and c != key]
             if again:
+                if labels:
+                    text = [
+                        c for c in again if {_sort_of(part.schema[c]) for part in (have, df)} == {"numbers", "text"}
+                    ]
+                    have, df = (part.with_columns(pl.col(text).cast(pl.String)) for part in (have, df))
                 others = have.select(key, *again).join(df, on=key, how="anti")
-                if _clash(df, others, labels):  # perhaps only with rows that have left the table since
-                    others = self._rows(entity, others, keys(entity))
-                if clash := _clash(df, others, labels):
+                if any(_sort_of(df.schema[c]) != _sort_of(others.schema[c]) for c in again):
+                    others = self._rows(entity, others, keys(entity))  # not those that have left the table since
+                if clash := _clash(df, others):
                     raise DataError(f"{entity}.{clash}; give one of them another name")
                 if others.height:
                     df = _stacked(df, others)
@@ -222,13 +228,12 @@ class Held:
             self.chains[choosers, previous_by, alternatives] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
 
 
-def _clash(df: pl.DataFrame, others: pl.DataFrame, labels: bool) -> str:
+def _clash(df: pl.DataFrame, others: pl.DataFrame) -> str:
     """Which column of the new rows df and of the rows `others`, which hold it already, would mix two sorts of values,
-    or ''. Numbers and true/false make numbers, and labels that are whole numbers are text beside other labels."""
-    fit = [{"numbers", "true/false"}, {"numbers", "text"}] if labels else [{"numbers", "true/false"}]
+    or ''. Numbers and true/false make numbers."""
     for c in others.columns[1:]:
         held, new = _sort_of(others.schema[c]), _sort_of(df.schema[c])
-        if held != new and {held, new} not in fit and not _empty(df[c]) and not _empty(others[c]):
+        if held != new and {held, new} != {"numbers", "true/false"} and not _empty(df[c]) and not _empty(others[c]):
             return f"{c} holds {held} and these rows are {new}"
     return ""
 
@@ -239,8 +244,8 @@ def _empty(column: pl.Series) -> bool:
 
 
 def _stacked(df: pl.DataFrame, others: pl.DataFrame) -> pl.DataFrame:
-    """The new rows df of some columns with the rows `others`, which hold the key and columns of df already. Labels are
-    stacked as text, as two models' labels have no type in common."""
+    """The new rows df of some columns with the rows `others`, which hold the key and columns of df already. Text
+    columns are stacked as plain text, as two models' labels have no type in common."""
     for c in others.columns[1:]:
         if _empty(others[c]):
             others = others.with_columns(pl.lit(None, df.schema[c]).alias(c))

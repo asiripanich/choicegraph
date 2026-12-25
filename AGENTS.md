@@ -274,7 +274,8 @@ work. What the phases already over leave to the next is `Carried` (`core/steps/t
   `ExtensionStep.meets`, or `shadow_pricing:` on a choice among entities), and the steps at the start that touch no household table. With `--workers N` it is a team of N
   processes (`processes.run_team`): each holds a keyed share, the hub adds up `team.sum`/`gather`/`once` and the zone counts of shadow prices, and
   each saves to `shared/<rank>/`, of which a block loads the one that holds its households, so N divides the blocks (`Plan.shared_processes`).
-  It stays one process (`Plan.shared_alone`) when a step in it does not say `summed=True`: that `step.team` adds up what households meet over.
+  It stays one process (`Plan.shared_alone` says why) when households meet in a step that does not say `summed=True` (its `step.team` adds up
+  what they meet over), or when a step in it writes skims or cannot run on a share of the households.
 - **blocks** (`phase_work.Block`) starts B blocks, K at a time. Each loads only its share of the save (`core/world/share.py`), runs the rest,
   streams its log, saves its own files and exits. Its `BlockTeam.sum` writes its share to `<save>/sums/`, and `team.once` does nothing.
 - **combine** (`combine.finish`) stacks the blocks' saves file by file (`stack.stack_files`), adds up what blocks left for the whole

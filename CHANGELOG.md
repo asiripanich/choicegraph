@@ -135,7 +135,9 @@ except where a fix below says otherwise. The first run after the update compiles
   `Declarations`, `OdMatrices`, `ShadowTargets`, `key_text`, `key_texts`, `positions` and `softmax`; `expr` and `same_targets` are gone.
   `as_coef_table` takes the model's name second.
 - `load_spec` is in `choicegraph.spec_files`, the parts of an expression in `choicegraph.spec_tree`, and what moves OMX files in
-  `choicegraph.omx`. Modules that only choicegraph uses moved into `kernels/`, `machine/` and the folders of `core/`.
+  `choicegraph.omx`. Other modules moved into `kernels/`, `machine/` and the folders of `core/`. A project copied
+  from the MWCOG starter (`choicegraph new --from mwcog --copy`) imports `input_file` and `read_input` in its `adapters.py`: from
+  `choicegraph.core.world.inputs` now, not `choicegraph.core.inputs`.
 - `run_dir=` of `choicegraph.open`, and `into=` of `choicegraph.resume`, is the run's own folder, as `--out` is of the command's: a run that
   is there is set aside as NAME.before until the new one is saved, a folder with other files is refused, and so is saving the run to a
   folder that holds it. An earlier run's files stayed among the new ones. Of two projects opened with one `run_dir`, the first stops
@@ -145,7 +147,7 @@ except where a fix below says otherwise. The first run after the update compiles
 - `Snapshot.path_values` takes all the link paths at once and returns `{path: values}`.
 - `choicegraph.spec_files.forget()` drops the specs, compiled models and expressions that a session keeps for the files it read.
 - `log.choices(model, run=..., columns=[...])` reads only the run and the columns named.
-- Removed, as nothing used them: `access=`, `gather` and `memory_plan` of `SkimStore`; `dtype=` of `SkimStoreWriter`; `dtype=`, `sep=` and
+- Removed, as nothing used them: `access=` and `memory_plan` of `SkimStore`; `dtype=` of `SkimStoreWriter`; `dtype=`, `sep=` and
   `check_precision=` of `convert_omx`; `sep=`, `compression=` and `dtype=` of `export_omx`; `compression=` of `write_omx`; `IndexedSkims`;
   `ShadowPrices.max_relative_error`; `Timetable.copy`; and `schedule_rounds`.
 
