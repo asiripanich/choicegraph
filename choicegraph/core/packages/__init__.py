@@ -1,1 +1,1 @@
-"""What a package of a project declares, read and checked: tables, links, steps, extensions and the run order."""
+"""What a package of a project declares, and the checks of it: tables, links, steps, extensions and the run order."""
