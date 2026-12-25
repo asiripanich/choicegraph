@@ -33,7 +33,7 @@ left_out:
     why: it adds a stop at the parking lot to the tours that drive to a university
 
 # A model that is several steps here: three choices (importer/escorting.py), and the steps that the extension ships for
-# what ActivitySim's python does around them. then: what it does in a later model, if the setting is not off
+# what ActivitySim's python does around them. then: what it does in a later model, if that model's setting is not off
 split:
   school_escorting:
     before: [{use: activitysim.school_escort_participants}]

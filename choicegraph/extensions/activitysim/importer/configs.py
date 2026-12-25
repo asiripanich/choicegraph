@@ -13,6 +13,7 @@ import re
 from functools import cache, cached_property
 from importlib import resources
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 import yaml
@@ -31,6 +32,35 @@ _FILLED = re.compile(r"\b([A-Za-z_]\w*)\.(?:isna|isnull|notna|notnull|fillna)\("
 _COMPARED = re.compile(r"\b([A-Za-z_]\w*)\s*(?:[=!]=|[<>]=?)\s*(-?[\w.]+)")  # persons.age >= 18
 
 
+class Settings(dict):
+    """What a yaml sets. It keeps the keys that the import asks for, and unread.py names the others in the report."""
+
+    def __init__(self, given: dict, asked: set[str] | None = None):
+        super().__init__({k: v if k == "CONSTANTS" else as_settings(v) for k, v in given.items()})
+        self.asked: set[str] = set() if asked is None else asked
+
+    def __getitem__(self, key: str) -> Any:
+        self.asked.add(key)
+        return super().__getitem__(key)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        self.asked.add(key)
+        return super().get(key, default)
+
+    def plus(self, more: dict) -> Settings:
+        """These settings and more. What is asked of them is asked of both."""
+        if isinstance(more, Settings):
+            more.asked = self.asked
+        return Settings({**self, **more}, self.asked)
+
+
+def as_settings(value: Any) -> Any:
+    """A yaml's value whose maps, in lists too, are Settings."""
+    if isinstance(value, list):
+        return [as_settings(v) for v in value]
+    return Settings(value) if isinstance(value, dict) and not isinstance(value, Settings) else value
+
+
 class Configs:
     def __init__(self, dirs: list[str | Path]):
         self.dirs = [Path(d).expanduser().resolve() for d in dirs]
@@ -39,6 +69,7 @@ class Configs:
             raise FileNotFoundError(f"no configs folder: {', '.join(missing)}")
         self.constants = Book.of(self._model_constants())  # the numbers that become c.name
         self.read: dict[str, Path] = {}  # the files that the import asked for and found, by name
+        self._yamls: dict[str, Settings] = {}
 
     def _model_constants(self) -> dict[str, dict]:
         """The CONSTANTS of each model's yaml, by the yaml's name."""
@@ -128,14 +159,19 @@ class Configs:
         got.pop("inherit_settings", None)
         return got
 
-    def yaml(self, name: str) -> dict:
+    def yaml(self, name: str) -> Settings:
         """A model's yaml, `{}` when no folder has it."""
+        if name not in self._yamls:
+            self._yamls[name] = Settings(self._read_yaml(name))
+        return self._yamls[name]
+
+    def _read_yaml(self, name: str) -> dict:
         got = self.merged(name)
         if isinstance(got.get("CONSTANTS"), dict):
             got["CONSTANTS"] = self.constants.wrap(name, got["CONSTANTS"])
         base = got.pop("include_settings", None)  # another model's yaml, which this one adds to
         if base and Path(base).stem != name:
-            got = {**self.yaml(Path(base).stem), **got}
+            got = {**self._read_yaml(Path(base).stem), **got}
         return got
 
 

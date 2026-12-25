@@ -22,7 +22,7 @@ from choicegraph.core.packages.extensions import find_step
 from choicegraph.errors import SpecError
 
 from . import disaggregate, escorting, scheduling, unread, vehicles
-from .configs import Configs, extension_yaml, header
+from .configs import Configs, Settings, extension_yaml, header
 from .folder import ModelsFolder
 from .model import Import, Model, Planned
 from .outputs import STEPS as OUTPUTS, add_outputs, add_trip_columns
@@ -105,7 +105,7 @@ def _plan(settings: dict, run: Import) -> list[Planned]:
     return plan
 
 
-def _split(asim: str, yml: dict, known: dict, run: Import) -> list[Planned]:
+def _split(asim: str, yml: Settings, known: dict, run: Import) -> list[Planned]:
     """School escorting: the steps of the one model."""
     wired = run.wiring["split"][asim]
     choices = [
@@ -116,8 +116,7 @@ def _split(asim: str, yml: dict, known: dict, run: Import) -> list[Planned]:
     if who := escorting.participants(yml):
         before[0].shipped = {**wired["before"][0], "with": who}
     for model, steps in (wired.get("then") or {}).items():
-        if yml.get(steps.get("setting"), True):
-            run.then.setdefault(model, []).extend(steps["steps"])
+        run.then.setdefault(model, []).append(steps)
     for model, more in wired["models"].items():  # what the escort tours change in the wiring of a later model
         over = run.wiring["models"][model]
         spec = {**over["spec"], "sequence": {**over["spec"]["sequence"], **more["sequence"]}}
@@ -214,7 +213,8 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
         if line.with_:
             step["with"] = {**line.with_, **step.get("with", {})}
         steps.append(step)
-    return [*steps, *map(dict, run.then.get(model, []))]
+    then = (more for more in run.then.get(model, []) if planned.yml.get(more.get("setting", ""), True))
+    return [*steps, *(dict(step) for more in then for step in more["steps"])]
 
 
 def _wiring_text(cfgs: Configs) -> str:
@@ -282,7 +282,7 @@ def _skims(out: Path, run: Import) -> str | dict | None:
     system = int(los.get("zone_system") or 1)
     if system == 2:
         (out / "adapters.py").write_text(TWO_ZONE_ADAPTER, encoding="utf-8")
-        return _two_zones(los.get("maz_to_maz") or {}, [omx] if isinstance(omx, str) else list(omx or []), data, run)
+        return _two_zones(los, [omx] if isinstance(omx, str) else list(omx or []), data, run)
     if system != 1:
         report.notes.append(
             f"network_los.yaml has `zone_system: {los['zone_system']}`, which choicegraph does not have: the project "
@@ -313,10 +313,10 @@ def write_skims(world, table, *, inputs_dir, skims_dir, zone_skims, ignore_skims
 '''
 
 
-def _two_zones(maz: dict, taz_files: list[str], data: Path, run: Import) -> dict:
+def _two_zones(los: Settings, taz_files: list[str], data: Path, run: Import) -> dict:
     """The skims: of a two zone system: the zones table writes both skim stores on the first run (adapters.py), and the
     skims are read by ActivitySim's rule for two zones (the pair's own value, else the large zones')."""
-    report = run.report
+    report, maz = run.report, los.get("maz_to_maz") or Settings({})
     pairs: dict[str, list[str]] = {}
     for name in maz.get("tables") or []:
         columns = header(data / name) if (data / name).is_file() else []
@@ -332,7 +332,7 @@ def _two_zones(maz: dict, taz_files: list[str], data: Path, run: Import) -> dict
         args={"zone_skims": taz_files, "ignore_skims": [], "pair_skims": pairs},
     )
     report.notes.append(
-        "two zone system: the zones' TAZ column says each small zone's large zone; the first run writes both skim "
-        "stores from the skims files and the maz_to_maz tables (adapters.py)"
+        f"two zone system: the zones' TAZ column says each small zone's large zone, as {los.get('maz')} does for "
+        "ActivitySim; the first run writes both skim stores from the skims files and the maz_to_maz tables (adapters.py)"
     )
     return {"store": "skims/large", "small_zones": "skims/small"}

@@ -447,7 +447,7 @@ output_tables:
     - checkpoints
     - land_use
     - tablename: households
-      decode_columns: {home_zone_id: land_use.zone_id}
+      decode_columns: {home_zone_id: nonnegative | land_use.zone_id, income: land_use.county}
 """
 MATRICES_YAML = """
 CONSTANTS:
@@ -486,7 +486,7 @@ def _with_matrices(folder: Path) -> Path:
 
 def test_output_tables_become_the_write_tables_step(tmp_path):
     configs = make_configs(tmp_path / "configs")
-    (configs / "settings.yaml").write_text(SETTINGS + OUTPUT_TABLES)
+    (configs / "settings.yaml").write_text(SETTINGS + OUTPUT_TABLES + "recode_pipeline_columns: True\n")
     out = tmp_path / "out"
     report = import_project([configs], out)
     package = out / "packages/activitysim"
@@ -506,6 +506,7 @@ def test_output_tables_become_the_write_tables_step(tmp_path):
         "income_k",
     ]
     assert any("checkpoints is not written" in line for line in report.outputs)
+    assert any("`decode_columns` (income: land_use.county) is not read" in line for line in report.outputs)
     assert "## What a run writes" in (out / "import_report.md").read_text()
 
 

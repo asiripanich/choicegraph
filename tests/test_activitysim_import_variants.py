@@ -122,7 +122,7 @@ def test_a_setting_is_read_under_its_older_name_and_a_preprocessor_may_be_a_list
     made = []
     for folder, changed in ((tmp_path / "plain", {}), (tmp_path / "other", files)):
         folder.mkdir()
-        assert not variant(folder, ("prototype_mtc",), models, changed).rows
+        assert not variant(folder, MTC, models, changed).rows
         made.append([model(folder, name) for name in (*models, "trip_destination_sample")])
     assert made[0] == made[1]
 
@@ -135,7 +135,7 @@ def test_a_setting_that_the_step_does_otherwise_is_in_the_report(tmp_path):
             "work: workplace_zone_id", "work: home_zone_id"
         ),
     }
-    report = variant(tmp_path, ("prototype_mtc",), ["mandatory_tour_scheduling", "tour_mode_choice_simulate"], files)
+    report = variant(tmp_path, MTC, ["mandatory_tour_scheduling", "tour_mode_choice_simulate"], files)
     assert [(row.model, row.label) for row in report.rows] == [("tour_mode_choice_simulate", "nontour_preprocessor")]
     assert any("nontour_preprocessor" in problem for problem in describe(tmp_path / "out").problems)
     assert any("`DESTINATION_FOR_TOUR_PURPOSE: {'work': 'home_zone_id'" in note for note in report.notes)
@@ -150,7 +150,7 @@ def test_tours_are_made_and_numbered_as_the_alternatives_file_has_them(tmp_path)
         alts[0]: "alt," + joint.replace("shopping,othmaint", "othmaint,shopping"),
         alts[1]: "\n".join([f"alt,{rows[0]},gym", *(f"{row},0" for row in rows[1:])]) + "\n",
     }
-    report = variant(tmp_path, ("prototype_mtc",), ["joint_tour_frequency", "atwork_subtour_frequency"], files)
+    report = variant(tmp_path, MTC, ["joint_tour_frequency", "atwork_subtour_frequency"], files)
     assert model(tmp_path, "joint_tour_frequency")["with"] == {
         "order": ["othmaint", "shopping", "eatout", "social", "othdiscr"]
     }
@@ -163,7 +163,7 @@ def test_a_count_of_all_the_tours_so_far_is_left_while_later_models_make_more(tm
     count = "tours.groupby('person_id').size().reindex(persons.index).fillna(0)"
     models = ["mandatory_tour_frequency", "atwork_subtour_frequency"]
     files = {"annotate_persons_mtf.csv": f'{annotate},num_all,"{count}"\n'}
-    report = variant(tmp_path, ("prototype_mtc",), models, files)
+    report = variant(tmp_path, MTC, models, files)
     (row,) = (row for row in report.rows if row.model == "annotate_persons_mtf")
     assert row.label == "num_all" and "atwork_subtour_frequency makes more: test tour_category" in row.reason
 
@@ -171,7 +171,7 @@ def test_a_count_of_all_the_tours_so_far_is_left_while_later_models_make_more(tm
 def test_the_columns_that_pick_a_row_of_the_shares_are_the_yamls(tmp_path):
     more = "probs_join_cols: [primary_purpose, outbound]\nuse_depart_time: False\n"
     files = {"trip_purpose.yaml": theirs("prototype_mtc", "trip_purpose.yaml") + more}
-    variant(tmp_path, ("prototype_mtc",), ["trip_purpose"], files)
+    variant(tmp_path, MTC, ["trip_purpose"], files)
     assert model(tmp_path, "trip_purpose")["probabilities"] == {
         "table": "trip_purpose_probs.csv",
         "match": ["primary_purpose", "outbound"],
@@ -189,7 +189,7 @@ def test_the_segments_of_a_location_model_are_those_with_an_id(tmp_path):
     ids = {"school_location.yaml": yml.replace("  gradeschool: 1", "  middle: 4\n  gradeschool: 1")}
     for folder, files in ((tmp_path / "size", more), (tmp_path / "id", ids)):
         folder.mkdir()
-        report = variant(folder, ("prototype_mtc",), ["school_location"], files)
+        report = variant(folder, MTC, ["school_location"], files)
     keys = model(tmp_path / "size", "school_location")["keys"]
     assert sorted(keys["school_segment"]["values"]) == [1, 2, 3]
     assert "has nothing for the segment middle" in next(m.note for m in report.models if m.model == "school_location")
@@ -216,6 +216,50 @@ def test_a_row_is_reported_under_the_file_that_it_is_in(tmp_path):
     report = variant(tmp_path, MTC, ["stop_frequency"], files)
     assert sorted((row.file, row.label) for row in report.rows) == [(name, "left") for name in sorted(names)]
     assert all(any(note.startswith(f"{name}, empty: it has a coefficient") for note in report.notes) for name in names)
+
+
+def test_a_setting_that_the_import_does_not_ask_for_is_in_the_report(tmp_path):
+    """One rule for every yaml, and for the settings inside a setting."""
+    auto = theirs("prototype_mtc", "auto_ownership.yaml")
+    files = {
+        "auto_ownership.yaml": auto + "preprocessor: {SPEC: pre, DF: households, SUFFIX: far}\nMY_OWN: 3\nNOTHING:\n",
+        "pre.csv": "Description,Target,Expression\n,poor,df.income < 1000\n",
+        "initialize_households.yaml": "annotate_tables: [{tablename: households, annotate: {SPEC: pre, ROOTS: [x]}}]\n",
+        "school_location.yaml": theirs("prototype_mtc", "school_location.yaml").replace(
+            "LOGSUM_PREPROCESSOR: nontour_preprocessor", "LOGSUM_PREPROCESSOR: preprocessor"
+        ),
+    }
+    report = variant(tmp_path, MTC, ["auto_ownership_simulate", "school_location"], files)
+    assert [note for note in report.notes if "the import does not read" in note] == [
+        "auto_ownership_simulate: the import does not read `preprocessor.SUFFIX: far`, `MY_OWN: 3`",
+        "school_location: the import does not read `LOGSUM_PREPROCESSOR: preprocessor`",
+        "initialize_households: the import does not read `annotate_tables.annotate.ROOTS: ['x']`",
+    ]
+
+
+def test_columns_that_a_yaml_renames_are_not_left_without_a_word(tmp_path):
+    given = "{tablename: persons, column_map: {AGEP: age}, annotate: {SPEC: annotate_persons, DF: persons}}"
+    files = {"initialize_households.yaml": f"annotate_tables: [{given}]\n"}
+    variant(tmp_path, MTC, ["initialize_households", "free_parking"], files)
+    assert any("column_map: it renames AGEP to age" in problem for problem in describe(tmp_path / "out").problems)
+
+
+def test_an_interaction_of_cdap_keeps_its_number_where_a_term_has_its_name(tmp_path):
+    """The three specs of cdap read one file of coefficients."""
+    spec = "cdap_indiv_and_hhsize1.csv"
+    name = theirs("prototype_mtc", "cdap_interaction_coefficients.csv").splitlines()[5].split(",")[-1].strip()
+    row = f"{name},age,-7,-8,\n"  # a term for two of the three patterns, so its name has a number for each
+    variant(tmp_path, MTC, ["cdap"], {spec: theirs("prototype_mtc", spec).rstrip("\n") + "\n" + row})
+    read = {one["coef"] for one in model(tmp_path, "cdap")["interactions"]}
+    assert f"{name}_interaction" in read and name not in read
+
+
+def test_the_modes_of_a_chauffeur_and_an_escortee_match_unless_the_mode_choice_says_not(tmp_path):
+    yml = theirs("prototype_mtc_extended", "tour_mode_choice.yaml") + "FORCE_ESCORTEE_CHAUFFEUR_MODE_MATCH: False\n"
+    models = ["school_escorting", "tour_mode_choice_simulate", "trip_mode_choice"]
+    variant(tmp_path, EXTENDED, models, {"tour_mode_choice.yaml": yml})
+    steps = (tmp_path / "out/packages/activitysim/package.yaml").read_text(encoding="utf-8")
+    assert "school_escort_trip_modes" in steps and "school_escort_tour_modes" not in steps
 
 
 def test_a_preprocessors_rows_read_the_table_as_it_is_before_their_file(tmp_path):

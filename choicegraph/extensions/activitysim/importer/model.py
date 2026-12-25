@@ -17,7 +17,7 @@ import polars as pl
 
 from . import accessibility, cdap, escorting, location, scheduling, segments, spec as imp, vehicles
 from .coefficients import Coefficients
-from .configs import NOT_FOUND, Configs, csv_text, header, read_table
+from .configs import NOT_FOUND, Configs, Settings, as_settings, csv_text, header, read_table
 from .folder import ModelsFolder
 from .periods import Periods
 from .report import ModelLine, Report
@@ -39,7 +39,7 @@ class Planned:
     models, whose spec is imported."""
 
     asim: str  # ActivitySim's name
-    yml: dict  # its yaml, whose name may be wiring.yaml's, ActivitySim's or the extension's
+    yml: Settings  # its yaml, whose name may be wiring.yaml's, ActivitySim's or the extension's
     shipped: dict | None = None  # the step that the extension ships for it; the fields below are then empty
     model: str = ""  # the extension's name
     entry: dict = field(default_factory=dict)  # what models.yaml says of it
@@ -61,7 +61,7 @@ class Import:
     report: Report
     wiring: dict  # wiring.yaml
     folder: ModelsFolder
-    then: dict[str, list[dict]] = field(default_factory=dict)  # a model -> the steps that another model adds after it
+    then: dict[str, list[dict]] = field(default_factory=dict)  # a model -> wiring.yaml's then: of the models before it
 
 
 class Model:
@@ -73,7 +73,7 @@ class Model:
     # what _find_files finds
     csv: Path  # the spec's sheet, or the first segment's
     coefs: Coefficients
-    segments: list[dict]  # those that have a spec or a column of a spec each: their SPEC, COEFFICIENTS and NAME
+    segments: list[Settings]  # those that have a spec or a column of a spec each: their SPEC, COEFFICIENTS and NAME
     segment_column: str | None  # the chooser's column that holds a segment
 
     def __init__(
@@ -92,13 +92,14 @@ class Model:
         self.unit: str = planned.entry["choosers"]
         self.usual: dict = planned.entry.get("with") or {}  # the extension's own with: of its step
         over, yml = planned.over, planned.yml
-        yml = {**{new: yml[old] for old, new in OLD_NAMES.items() if old in yml}, **yml}
+        older = {new: yml[old] for old, new in OLD_NAMES.items() if old in yml}
+        yml = yml.plus({new: value for new, value in older.items() if new not in yml})
         if part:
             over = {**over, "spec": {**(over.get("spec") or {}), "filter": part.filter}}
-            yml = {**yml, **yml["SPEC_SEGMENTS"][part.spec]}  # this part's SPEC and COEFFICIENTS
+            yml = yml.plus(yml["SPEC_SEGMENTS"][part.spec])  # this part's SPEC and COEFFICIENTS
         self.folder.later[self.label] = {column for table in PERSONS_MERGED for column in self.tables.later(table)}
         self.over: dict = over  # what wiring.yaml says of it
-        self.yml: dict = yml
+        self.yml: Settings = yml
         self.constants: dict = {**self.cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
         self.names: dict[str, str] = {}  # a column that the spec names and its chooser does not hold -> ns.column
         self.prepare: dict = {}  # the columns that the spec's prepare: makes
@@ -267,7 +268,7 @@ class Model:
         name = yml.get("SPEC")
         if listed and cfgs.path(name) is None:  # a file per segment: the first names the model's rows in the report
             name = listed[0].get("SPEC")
-        self.segments = [{**e, "SPEC": e.get("SPEC") or name} for e in listed]
+        self.segments = [e.plus({"SPEC": e.get("SPEC") or name}) for e in map(as_settings, listed)]
         csv = cfgs.file(name)
         if csv is None:
             raise ImportError_("its yaml names no SPEC")
@@ -474,6 +475,11 @@ class Model:
         self, csv: Path, coefs: Coefficients, sheet: pl.DataFrame | None = None, column: str | None = None
     ) -> imp.Imported:
         """A spec's file. sheet: its rows, if they are not as the file has them; column: the only one to read."""
+        nests, kind = self.yml.get("NESTS"), self.yml.get("LOGIT_TYPE", "MNL")
+        if (kind == "NL") != bool(nests):
+            raise ImportError_(
+                f"LOGIT_TYPE is {kind} and there are {'' if nests else 'no '}NESTS: ActivitySim stops on it"
+            )
         return imp.import_spec(
             read_table(csv, "Expression") if sheet is None else sheet,
             coefs,
@@ -482,7 +488,7 @@ class Model:
             unit=self.unit,
             constants=self.constants,
             names=self.names,
-            nests=self.yml.get("NESTS"),
+            nests=nests,
             header=f"from ActivitySim's {csv.name}",
             derived=self.attributes,
             flags={**self._columns_there(), **self.flags},
@@ -595,6 +601,12 @@ class Model:
         selector = yml.get("SIZE_TERM_SELECTOR") or yml.get("MODEL_SELECTOR") or at_work
         top = location.top_keys(yml, cfgs, unit=self.unit, model=self.model)
         corrected = location.destination(got, yml, cfgs, selector=selector)
+        listed = yml.get("SEGMENTS")
+        if listed and (others := [n for n in location.size_terms(cfgs, selector or "") if n not in listed]):
+            self.report.notes.append(
+                f"{self.asim}: SEGMENTS leaves out {', '.join(others)}, which the size terms have: ActivitySim would "
+                "give a tour of that type no destination, and here it chooses one"
+            )
         got.insert(top)
         block, inputs = self._logsum_chooser(self.over["destination"])
         self.prepare = {**block, **self.prepare}

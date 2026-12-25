@@ -17,7 +17,7 @@ from collections import Counter
 
 from choicegraph.extensions.activitysim.escorting import WHO as WHO_IS_ESCORTED
 
-from .configs import Configs, header
+from .configs import Configs, Settings, header
 from .tables import Tables
 from .translator import ImportError_, inlined
 
@@ -28,7 +28,7 @@ ORDERED_BY = {"school_escorting_outbound": "time_home_to_school", "school_escort
 _IS_NAME = re.compile(r"[A-Za-z_]\w*")
 
 
-def stages(yml: dict, cfgs: Configs, wired: dict) -> list[tuple[str, dict, dict]]:
+def stages(yml: Settings, cfgs: Configs, wired: dict) -> list[tuple[str, Settings, dict]]:
     """(the extension's model, its yaml, what wiring.yaml says of it) for each choice. wired: wiring.yaml's
     school_escorting:."""
     alts = str(yml.get("ALTS"))
@@ -39,7 +39,7 @@ def stages(yml: dict, cfgs: Configs, wired: dict) -> list[tuple[str, dict, dict]
     before: dict[str, str] = {}
     for stage in STAGES:
         given = {
-            **{k: v for k, v in yml.items() if k in ("CONSTANTS", "LOGIT_TYPE")},
+            **{k: yml[k] for k in ("CONSTANTS", "LOGIT_TYPE") if k in yml},
             "SPEC": yml.get(f"{stage.upper()}_SPEC", f"school_escorting_{stage}.csv"),  # ActivitySim's default names
             "COEFFICIENTS": yml.get(f"{stage.upper()}_COEFFICIENTS", f"school_escorting_coefficients_{stage}.csv"),
             "preprocessor": yml.get(f"preprocessor_{stage}"),
@@ -51,7 +51,7 @@ def stages(yml: dict, cfgs: Configs, wired: dict) -> list[tuple[str, dict, dict]
             "spec": {"alternatives_from": "escort_alts", "files": {"escort_alts": alts}},
             **(wired.get(stage) or {}),
         }
-        out.append((f"school_escorting_{stage}", given, over))
+        out.append((f"school_escorting_{stage}", Settings(given), over))
         # ActivitySim puts the alternative chosen at a stage on the households, for the stages after it
         before |= {f"{column}_{stage}": f"school_escorting_{stage}.{column}" for column in columns}
     return out

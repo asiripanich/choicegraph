@@ -499,6 +499,10 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
         for entry in cfgs.yaml(init).get("annotate_tables") or []:
             spec = entry.get("annotate") or {}
             table = TABLES.get(entry.get("tablename"), entry.get("tablename"))
+            if renamed := entry.get("column_map"):
+                names = ", ".join(f"{old} to {new}" for old, new in renamed.items())
+                why = f"it renames {names}: do it in settings.yaml, in the table's rename_columns, where the import reads it"
+                out.leave_out(table, f"{init}.yaml column_map", ImportError_(why), report)
             out.assigned |= out.add_annotate(table, spec.get("SPEC"), cfgs, report)
     acc = cfgs.path(cfgs.yaml("accessibility").get("SPEC", "accessibility"))
     if acc is not None:
