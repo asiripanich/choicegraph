@@ -458,6 +458,11 @@ class Annotator(Translator):
             return None, None
         there = self if rows == self.table else self._in(rows)
         said = [settled(there.visit(test), self.state.blanks, test=True) for test in (*tests, cond) if test is not None]
+        typed = re.search(r"\btour_(type|category)\b", " ".join(map(ast.unparse, said)))
+        if rows == "tours" and self.state.maker and not typed:
+            raise ImportError_(
+                f"it is of all the tours that a person has by then, and {self.state.maker} makes more: test tour_category"
+            )
         if rows == self.table:  # a column of the household or the person: no column of this file in it
             said = [self.written_out(test) for test in said]
         return rows, None if not said else said[0] if len(said) == 1 else ast.BoolOp(ast.And(), said)
@@ -754,6 +759,8 @@ class State:
     assigned: set[tuple[str, str]] = field(default_factory=set)
     implied: dict[str, dict[str, str]] = field(default_factory=dict)  # columns the expressions needed that are derived
     target: str = ""
+    maker: str = ""  # a model after the file that makes more tours
+    given: set[str] = field(default_factory=set)  # the table's columns that the models before the file read
     aliases: dict[tuple[str, str], str] = field(default_factory=dict)  # (table, column) that is another column as is
     open: set[str] = field(default_factory=set)  # input tables whose settings list no keep_columns: the file has more
     discovered: dict[str, list[str]] = field(default_factory=dict)  # the columns read from those: table -> names
@@ -844,7 +851,7 @@ def _slug(text: str) -> str:
     return re.sub(r"_+", "_", re.sub(r"\W+", "_", text)).strip("_")[:40]
 
 
-def _write_out(name: str, old: ast.expr, table: str, state: State, result: Annotated) -> None:
+def write_out(name: str, old: ast.expr, table: str, state: State, result: Annotated) -> None:
     """The rows that read `name` before the file gives it again, with what it was then written out."""
 
     def reads(tree: ast.AST) -> bool:
@@ -918,9 +925,13 @@ def translate_rows(rows: list[tuple[str, str]], table: str, state: State, into: 
         if target.startswith("_"):
             state.temps[target] = tree
             continue
-        if again:  # the rows so far read the earlier definition
-            _write_out(target, ast.parse(result.derived[target], mode="eval").body, table, state, result)
         tree = settled(tree, None if state.settle else state.blanks)
+        if target in state.given and ast.unparse(tree) not in (target, result.derived.get(target)):
+            why = f"{target} has a value before this file, and the models that run before it would read this one"
+            result.skipped.append((target, expr, f"{why}: give it another name here and in the specs after it"))
+            continue
+        if again:  # the rows so far read the earlier definition
+            write_out(target, ast.parse(result.derived[target], mode="eval").body, table, state, result)
         (state.blanks.add if may_be_blank(tree, state.blanks) else state.blanks.discard)(target)
         text = ast.unparse(tree)
         if isinstance(tree, ast.Name) and tree.id.endswith("_zone_id"):

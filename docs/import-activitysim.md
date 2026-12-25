@@ -113,6 +113,12 @@ Some of ActivitySim's ways to write a row need care:
   that leaves out cells, and a row with a note in quotes that starts with `#` counts.
 - **A keyword or an argument that the import does not read**, such as `case=False`, leaves the row out: the
   report's reason names it.
+- **A count of all of a person's tours** in an annotate file is left out while a later model makes more tours,
+  because the project's column would count those too. Test `tour_category` or `tour_type` in the row.
+- **A column that a later annotate file gives again** is left out there, because the models that run before
+  that file would read its value too. Give it another name in that file and in the specs after it.
+- **A type of tour that ActivitySim's examples do not have**, in the alternatives file of a tour frequency model,
+  is reported and not made: the step that makes the tours knows the examples' types only.
 
 The import reads ActivitySim 1.6 only ([which examples import](#which-activitysim-examples-import)).
 [Coverage](extensions/activitysim/coverage.md) lists every ActivitySim step and how it runs here.

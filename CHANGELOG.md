@@ -74,6 +74,17 @@ Import a folder again to get the changes below: a project that an earlier versio
 - ARC's and MWCOG's projects run as they are imported, without the edit that each needed. A column that annotate starts at a number and
   a model writes later (ARC's `auto_ownership` of 0) is `auto_ownership_input` for the models before it, and a new name that
   `rename_columns` has for a column that the data file beside the configs lacks is left out, as ActivitySim does.
+- A region's configs that say a thing in another way than the examples now convert, or the report says what is left out. The import
+  took the examples' values before, without a word. This holds for the older names of settings (`hours:`, `SPECIFICATION`,
+  `DESTINATION_SPEC`), a list of preprocessors, a `nontour_preprocessor` of its own, the columns that pick a row of a shares file, the
+  segments of a location model, a spec sheet with its columns in another order, and cells such as `NA` and `-coef_x`.
+- Tours are made and numbered in the order of the columns of the alternatives file. A type of tour that the step does not make is in
+  the report, and lint fails for it.
+- An annotate row reads and gives each column as it is when the row runs. A column that a later model writes has its earlier value
+  under another name. A count of all of a person's tours while later models make more, and a column that a later file gives again, are
+  left out with a reason.
+- Settings of `settings.yaml` that a project does another way (`hh_ids`, `disable_destination_sampling`) are in the report, and so is a
+  trip matrix whose name the file uses twice.
 
 ### Windows
 

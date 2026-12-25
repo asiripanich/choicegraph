@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .annotate import LINKS, MAY_BE_BLANK, Annotated, Annotator, State, translate_file, translate_rows
+from .annotate import LINKS, MAY_BE_BLANK, Annotated, Annotator, State, translate_file, translate_rows, write_out
 from .configs import Configs, expression_rows, extension_yaml, header
 from .report import ModelLine, Report
 from .translator import ImportError_
@@ -25,6 +25,14 @@ CHOOSER_PARENTS = {  # a chooser's table -> the tables it reads through links: L
 }
 
 
+@dataclass(frozen=True)
+class After:
+    """What the models do that run after an annotate file."""
+
+    writes: dict[str, list[str]]  # table -> the columns they write
+    maker: str = ""  # the first of them that makes tours
+
+
 @dataclass
 class Tables:
     """What the import knows of every table's columns so far. read_tables starts it from the settings, the annotate files
@@ -37,6 +45,7 @@ class Tables:
     discovered: dict[str, list[str]] = field(default_factory=dict)  # table -> columns an expression read from those
     attached: dict[str, set[str]] = field(default_factory=dict)  # columns a step attaches (accessibility), no attrs
     annotate: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # table -> [(csv name, its path)]
+    after: dict[str, After] = field(default_factory=dict)  # such a path -> the models after it; without: all models
     assigned: set[tuple[str, str]] = field(default_factory=set)  # (table, column) of the annotate files run so far
     derived: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> what the annotate files make of it
     draws: dict[str, str] = field(default_factory=dict)  # households column -> the name of its standard normal draw
@@ -103,11 +112,11 @@ class Tables:
         """The column's name for a model that runs now: <column>_input, until a model has written it."""
         return self._before(table).get(column, column)
 
-    def _before(self, table: str) -> dict[str, str]:
+    def _before(self, table: str, writes: dict[str, list[str]] | None = None) -> dict[str, str]:
         """The columns that a model after this one writes -> what holds the values from before: the input file's column, or
-        the number that annotate starts it at."""
+        the number that annotate starts it at. writes: what the models after an annotate file write."""
         have = {*self.columns.get(table, ()), *self.needed.get(table, ())}
-        later = set(self.written.get(table, ())) - set(self.done.get(table, ()))
+        later = set((self.written if writes is None else writes).get(table, ())) - set(self.done.get(table, ()))
         return {column: f"{column}_input" for column in sorted(later) if f"{column}_input" in have}
 
     def later(self, table: str) -> set[str]:
@@ -122,7 +131,9 @@ class Tables:
         report.add_rows(what, what, [("all of it", "", why)])
         self.unconverted.setdefault(table, []).append(f"{what}: {why}")
 
-    def add_annotate(self, table: str, name: str | None, cfgs: Configs, report: Report) -> set[tuple[str, str]]:
+    def add_annotate(
+        self, table: str, name: str | None, cfgs: Configs, report: Report, after: After | None = None
+    ) -> set[tuple[str, str]]:
         """Another annotate file for a table, `name` in a yaml. Returns what it assigns: `assigned`, once it ran."""
         try:
             csv = cfgs.file(name)
@@ -133,6 +144,8 @@ class Tables:
         if csv is None:
             return set()
         self.annotate.setdefault(table, []).append((str(name), str(csv)))
+        if after:
+            self.after[str(csv)] = after
         have = self.columns.setdefault(table, [])
         have += [t for t in made if t not in have]
         return {(table, t) for t in made}
@@ -193,6 +206,10 @@ class Tables:
             result = Annotated()
             for csv_name, path in csvs:
                 rows, skipped = result.rows, len(result.skipped)
+                after = self.after.get(path, After(self.written))
+                state.maker = after.maker
+                state.given = {*self.input_columns.get(table, ()), *result.derived} if path in self.after else set()
+                state.renames = {t: {**self.renames.get(t, {}), **self._before(t, after.writes)} for t in self.known}
                 translate_file(path, table, state, into=result)
                 bad = result.skipped[skipped:]
                 report.models.append(ModelLine(csv_name, "", result.rows - rows, len(bad), f"annotate of {table}"))
@@ -200,20 +217,33 @@ class Tables:
                 self.unconverted.setdefault(table, []).extend(reasons(bad, csv_name))
                 report.remark(csv_name, result.remarks)
                 result.remarks = []
+                for column in after.writes.get(table, ()):
+                    if column in result.derived:
+                        self._starts_as(column, table, state, result)
             if self.fleet is not None and table == "tours":
                 self.fleet.learn(state.defs)
             self.derived[table] = result.columns
-            for column in self.written.get(
-                table, ()
-            ):  # annotate starts it at a number, which the models before it read
-                if re.fullmatch(r"'?-?\d+(?:\.\d+)?'?", str(result.columns.get(column))):
-                    self.need(table, {f"{column}_input": self.derived[table].pop(column)})
-                    self.known[table].add(f"{column}_input")
             for parent, aggs in result.aggregates.items():
                 self.derived.setdefault(parent, {}).update(aggs)
             for column, stream in result.draws.items():
                 self.draws[column] = stream
                 self.columns.setdefault("households", []).append(column)
+
+    def _starts_as(self, column: str, table: str, state: State, result: Annotated) -> None:
+        """An annotate file gives a column that a model writes later: what it gives is <column>_input until then."""
+        start, own = f"{column}_input", f"{column}_data"
+        state.assigned.discard((table, column))
+        if result.derived[column] == start:  # x = households.x
+            del result.derived[column]
+            return
+        if start in self.columns.get(table, ()):  # the data file has the column too, for the rows before that one
+            write_out(start, ast.Name(own), table, state, result)
+            self.columns[table] = [own if c == start else c for c in self.columns[table]]
+            given = self.inputs[table]["rename"]
+            given |= {file: own for file, name in given.items() if name == start}
+        write_out(column, ast.Name(start), table, state, result)
+        self.need(table, {start: result.derived.pop(column)})
+        self.known[table] |= {start, own}
 
     def _annotated(self, table: str) -> set[str]:
         """Columns the annotate files make (not read from the input file)."""

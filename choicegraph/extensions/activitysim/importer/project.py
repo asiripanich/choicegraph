@@ -28,7 +28,7 @@ from .model import Import, Model, Planned
 from .outputs import STEPS as OUTPUTS, add_outputs, add_trip_columns
 from .periods import MTC, Periods
 from .report import ModelLine, Report
-from .tables import read_tables
+from .tables import After, read_tables
 from .translator import UNREADABLE
 
 
@@ -50,13 +50,9 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     plan = _plan(settings, run)
     models = [p for p in plan if p.shipped is None]
 
-    written: dict[str, list[str]] = {}  # table -> the columns models write
-    for p in models:
-        columns = written.setdefault(p.entry["choosers"], [])
-        columns += [c for c in p.writes if c not in columns]
-    tables.models_write(written)
+    tables.models_write(_written(models))
     _add_vehicles(plan, run)
-    assigns = {p.asim: _add_annotate_files(p, run) for p in models}
+    assigns = {p.asim: _add_annotate_files(p, run, models[i + 1 :]) for i, p in enumerate(models)}
     tables.run_annotate_files(cfgs, settings, report)
 
     steps: list[dict] = []
@@ -139,15 +135,27 @@ def _add_vehicles(plan: list[Planned], run: Import) -> None:
         run.tables.stored |= run.tables.fleet.columns
 
 
-def _add_annotate_files(planned: Planned, run: Import) -> set[tuple[str, str]]:
-    """The annotate files that a model's own yaml names. Returns the (table, column) pairs that they assign."""
+def _written(models: list[Planned]) -> dict[str, list[str]]:
+    """Table -> the columns that these models write."""
+    written: dict[str, list[str]] = {}
+    for p in models:
+        columns = written.setdefault(p.entry["choosers"], [])
+        columns += [c for c in p.writes if c not in columns]
+    return written
+
+
+def _add_annotate_files(planned: Planned, run: Import, later: list[Planned]) -> set[tuple[str, str]]:
+    """The annotate files that a model's own yaml names. Returns the (table, column) pairs that they assign. later: the
+    models after it."""
+    makers = [m.asim for m in later if (m.entry.get("with") or {}).get("makes") == "tours"]
+    after = After(_written(later), makers[0] if makers else "")
     made: set[tuple[str, str]] = set()
     for key, table in (
         ("annotate_persons", "persons"),
         ("annotate_households", "households"),
         ("annotate_tours", "tours"),
     ):
-        made |= run.tables.add_annotate(table, (planned.yml.get(key) or {}).get("SPEC"), run.cfgs, run.report)
+        made |= run.tables.add_annotate(table, (planned.yml.get(key) or {}).get("SPEC"), run.cfgs, run.report, after)
     return made
 
 
@@ -196,10 +204,10 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
             line.note = f"not imported: {exc}"
         report.models.append(line)
         run.tables.done.setdefault(unit, set()).update(planned.writes)
-        step = {"use": f"activitysim.{model}", "spec": f"models/{label}.yaml"}
+        step = {"use": f"activitysim.{model}", "spec": f"models/{label}.yaml", **(over.get("step") or {})}
         if line.with_:
-            step["with"] = line.with_
-        steps.append({**step, **(over.get("step") or {})})
+            step["with"] = {**line.with_, **step.get("with", {})}
+        steps.append(step)
     return [*steps, *map(dict, run.then.get(model, []))]
 
 

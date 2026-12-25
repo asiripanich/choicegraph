@@ -323,6 +323,28 @@ def test_a_model_reads_a_later_models_column_as_annotate_starts_it(tmp_path):
     assert "p.coef_age[alt] * (household.auto_ownership_input == 0)" in free["utilities"]
 
 
+def test_an_annotate_row_reads_a_later_models_column_as_it_is_when_the_row_runs(tmp_path):
+    """The data file's cars, then the file's own, and neither the ones that auto ownership chooses later."""
+    configs = make_configs(tmp_path / "configs")
+    cars = "households.auto_ownership"
+    rows = f',had_car,{cars} > 0\n,auto_ownership,"{cars}.clip(0, 4)"\n,no_car,{cars} == 0\n'
+    (configs / "annotate_households.csv").write_text(ANNOTATE + rows)
+    import_project([configs], tmp_path / "out")
+    inputs = yaml.safe_load((tmp_path / "out/project.yaml").read_text())["inputs"]
+    assert inputs["households"]["rename"]["VEHICL"] == "auto_ownership_data"
+    households = yaml.safe_load((tmp_path / "out/packages/activitysim/entities.yaml").read_text())["entities"][
+        "households"
+    ]
+    assert {
+        c: households["derived"].get(c) for c in ("had_car", "auto_ownership_input", "no_car", "auto_ownership")
+    } == {
+        "had_car": "auto_ownership_data > 0",
+        "auto_ownership_input": "min(max(auto_ownership_data, 0), 4)",
+        "no_car": "auto_ownership_input == 0",
+        "auto_ownership": None,  # the model's
+    }
+
+
 def test_a_column_that_a_second_annotate_file_changes_is_the_input_files_under_another_name(tmp_path):
     """The first file only copies it, which changes nothing."""
     configs = make_configs(tmp_path / "configs")
@@ -339,6 +361,18 @@ def test_a_column_that_a_second_annotate_file_changes_is_the_input_files_under_a
     households = yaml.safe_load((out / "packages/activitysim/entities.yaml").read_text())["entities"]["households"]
     assert "income_input" in households["attrs"]
     assert households["derived"]["income"] == "where(income_input < 0, 0, income_input)"
+
+
+def test_a_column_given_again_after_a_model_is_left_since_the_models_before_read_it(tmp_path):
+    """income_k is annotate_households.csv's, and the data file has income."""
+    configs = make_configs(tmp_path / "configs")
+    (configs / "auto_ownership.yaml").write_text(AUTO_YAML + "annotate_households: {SPEC: annotate_late}\n")
+    rows = ",income_k,households.income_k * 2\n,income,0\n,cars_k,households.auto_ownership * 1000\n"
+    (configs / "annotate_late.csv").write_text("Description,Target,Expression\n" + rows)
+    report = import_project([configs], tmp_path / "out")
+    left = {row.label: row.reason for row in report.rows if row.file == "annotate_late"}
+    assert set(left) == {"income_k", "income"}
+    assert "the models that run before it would read this one" in left["income"]
 
 
 def test_a_column_that_a_persons_and_a_households_model_read_is_the_households(tmp_path):

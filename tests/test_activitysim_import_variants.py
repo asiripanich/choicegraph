@@ -140,6 +140,33 @@ def test_a_setting_that_the_step_does_otherwise_is_in_the_report(tmp_path):
     assert any("`DESTINATION_FOR_TOUR_PURPOSE: {'work': 'home_zone_id'" in note for note in report.notes)
 
 
+def test_tours_are_made_and_numbered_as_the_alternatives_file_has_them(tmp_path):
+    """Its columns in another order, and at-work subtours of one type more."""
+    alts = ["joint_tour_frequency_alternatives.csv", "atwork_subtour_frequency_alternatives.csv"]
+    joint, subtours = (theirs("prototype_mtc", name).partition("alt,")[2] for name in alts)
+    rows = subtours.splitlines()
+    files = {
+        alts[0]: "alt," + joint.replace("shopping,othmaint", "othmaint,shopping"),
+        alts[1]: "\n".join([f"alt,{rows[0]},gym", *(f"{row},0" for row in rows[1:])]) + "\n",
+    }
+    report = variant(tmp_path, ("prototype_mtc",), ["joint_tour_frequency", "atwork_subtour_frequency"], files)
+    assert model(tmp_path, "joint_tour_frequency")["with"] == {
+        "order": ["othmaint", "shopping", "eatout", "social", "othdiscr"]
+    }
+    why = "the project's step makes no tours of this type, only eat, business, maint"
+    assert ("gym", why) in [(row.label, row.reason) for row in report.rows]
+
+
+def test_a_count_of_all_the_tours_so_far_is_left_while_later_models_make_more(tmp_path):
+    annotate = theirs("prototype_mtc", "annotate_persons_mtf.csv").rstrip("\n") + "\n"
+    count = "tours.groupby('person_id').size().reindex(persons.index).fillna(0)"
+    models = ["mandatory_tour_frequency", "atwork_subtour_frequency"]
+    files = {"annotate_persons_mtf.csv": f'{annotate},num_all,"{count}"\n'}
+    report = variant(tmp_path, ("prototype_mtc",), models, files)
+    (row,) = (row for row in report.rows if row.model == "annotate_persons_mtf")
+    assert row.label == "num_all" and "atwork_subtour_frequency makes more: test tour_category" in row.reason
+
+
 def test_the_columns_that_pick_a_row_of_the_shares_are_the_yamls(tmp_path):
     more = "probs_join_cols: [primary_purpose, outbound]\nuse_depart_time: False\n"
     files = {"trip_purpose.yaml": theirs("prototype_mtc", "trip_purpose.yaml") + more}

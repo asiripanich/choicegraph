@@ -90,6 +90,7 @@ class Model:
         self.line = line  # its line of the report, where its rows are counted
         self.label = line.step
         self.unit: str = planned.entry["choosers"]
+        self.usual: dict = planned.entry.get("with") or {}  # the extension's own with: of its step
         over, yml = planned.over, planned.yml
         yml = {**{new: yml[old] for old, new in OLD_NAMES.items() if old in yml}, **yml}
         if part:
@@ -121,6 +122,7 @@ class Model:
                 raise ImportError_("it chooses among the vehicles that vehicle_type_choice makes")
             self.line.with_ = {"levels": self.tables.fleet.levels, "keep": self.tables.fleet.kept}  # kept: filled later
         self._find_files()
+        self._tour_types()
         self._name_columns()
         if self.over.get("mode"):
             self._read_mode_preprocessor()
@@ -228,6 +230,20 @@ class Model:
         self.tables.need("vehicle_types", derived)
         for name in wired["spec"]["files"].values():
             self.folder.add_file(name, types)
+
+    def _tour_types(self) -> None:
+        """The types of the tours that the model makes, which are the columns of its alternatives file: ActivitySim
+        numbers a person's tours in their order."""
+        path = self.cfgs.path(f"{self.model}_alternatives.csv")
+        if path is None or "types" not in self.usual or self.usual["makes"] != "tours":
+            return
+        types, known = [c for c in header(path) if c not in ("alt", "tot_tours")], self.usual["types"]
+        if sorted(types) == sorted(known) and types != known:
+            self.line.with_ = {"order": types}
+        why = f"the project's step makes no tours of this type, only {', '.join(known)}"
+        lost = [(tour, "", why) for tour in types if tour not in known]
+        self._count(path.name, len(lost), lost)
+        self.skipped += lost
 
     # ---- a spec: what it reads
     def _find_files(self) -> None:
