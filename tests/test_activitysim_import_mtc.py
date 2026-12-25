@@ -359,6 +359,21 @@ def test_the_import_and_the_starter_make_the_same_choices(imported, tmp_path):
     assert _differ(starter / "runs/same", imported / "runs/same") == []
 
 
+def test_a_logsum_of_a_zone_is_of_a_chooser_that_is_no_tour(tmp_path):
+    """ARC's mode choice asks whether its chooser is a tour (`df.tour_type == 'work' if _DF_IS_TOUR else False`), and
+    the choosers that ActivitySim gives it for a zone's logsum are not; a tour's hours are then its periods'."""
+    import_project([_configs("prototype_arc")], tmp_path / "arc")
+    models = tmp_path / "arc" / "packages" / "activitysim" / "models"
+    given = {
+        name: yaml.safe_load((models / f"{name}.yaml").read_text())["logsum_inputs"]["tour_mode_choice"]
+        for name in ("workplace_location", "non_mandatory_tour_destination", "mandatory_tour_scheduling_univ")
+    }
+    assert given["workplace_location"]["tour_type"] == ""
+    assert given["non_mandatory_tour_destination"].items() >= {"tour_type": "", "start": 28, "end": 28}.items()
+    a_tour = given["mandatory_tour_scheduling_univ"]
+    assert (a_tour["start"], a_tour["end"]) == ("alt.ls_start", "alt.ls_end") and "tour_type" not in a_tour
+
+
 def test_arc_imports_whole_and_lints_clean(tmp_path):
     """ARC's stop frequency specs do not all list the same alternatives (a segment lacks 1out_2in): the merged
     spec has 0 for the segments that lack it. Its configs have no representative hours for the tour scheduling
