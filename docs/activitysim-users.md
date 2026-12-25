@@ -57,7 +57,7 @@ configs folder into a project and lists what it could not convert.
 
 - **The models.** Every ActivitySim 1.6 model of prototype_mtc runs. On its 5,000 households, 336 of 377
   summaries are within two standard errors of ActivitySim's over 40 seeds
-  ([parity](performance.md#parity-with-activitysim)). The MTC, SANDAG and MWCOG starters
+  ([parity](performance.md#parity-with-activitysim)). The MTC and SANDAG starters
   use ActivitySim's own specs and coefficients.
 - **The choices, which you can check.** `choicegraph compare activitysim` runs each model of your project from an
   ActivitySim run's own tables, with ActivitySim's random numbers, and lists every choice that differs
@@ -98,7 +98,7 @@ choicegraph has a few names of its own. Each is close to something you know.
 | Word | What it is | Closest thing in ActivitySim |
 | --- | --- | --- |
 | project | a folder with `project.yaml`, its inputs and its packages | a configs folder plus its data folder |
-| starter | a ready project to start from: `mtc`, `sandag` or `mwcog` | an example such as prototype_mtc |
+| starter | a ready project to start from: `mtc` or `sandag` | an example such as prototype_mtc |
 | package | a part of the model system: its steps, models and tables | (none: ActivitySim has one list of models) |
 | step | one thing a run does: a model, or a piece of Python | a model in the `models:` list |
 | stage | a named group of steps in a package, such as `long_term` or `trips` | (none) |

@@ -88,7 +88,8 @@ KINDS = {"target_share": Kind(run=target_share, options=options, plain=True, mee
   rows through `step.rederive(table, columns, changed, where)`, which works out again the derived columns that read it.
 - **Store what comes with the choice** (a logsum) with `step.keep_columns(model, keys, values)`, and put the rounds of
   shadow prices in the run log with `step.record_shadow(model, method, rounds)`. Inside a loop
-  `step.iteration_before(model)` is what the model chose in the pass before, or `None`, for prices to start from.
+  `step.iteration_before(model)` is what the model chose in the pass before, or `None`, for prices to start from; anything else
+  the next pass can start from goes through [`step.keep` and `step.kept`](https://cg.amarin.dev/stable/models/loops.html#a-python-step-in-a-loop).
 - **Say what meets.** A kind that adds up over all households (`step.team.sum`, a share, capacity) gives a `meets` that returns the reason, and `summed=True` when `step.team` does all the adding up. Leaving `meets` out is an error, because a run in blocks would choose wrongly.
 - **Refuse a bad setting in `options`**, with a `SpecError` that starts at the setting (`target: is a share from 0 to 1, not
   10`): lint reports it, and a run stops with it before the step does anything. choicegraph puts the model and the kind in front.

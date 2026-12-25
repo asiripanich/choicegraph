@@ -57,7 +57,7 @@ def test_an_extension_uses_the_step_and_no_private_name(path):
     for node in ast.walk(ast.parse(path.read_text())):
         if not isinstance(node, ast.Attribute):
             continue
-        own = isinstance(node.value, ast.Name) and node.value.id in ("self", "cls")
+        own = ast.unparse(node.value) in ("self", "cls", "super()")
         if node.attr.startswith("_") and not node.attr.startswith("__") and not own:
             private.append(f"{node.lineno}: {ast.unparse(node)}")
         reached = isinstance(node.value, ast.Attribute) and node.value.attr == "project"

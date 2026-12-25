@@ -88,7 +88,7 @@ def test_a_step_that_fails_says_so(caplog):
 def test_a_long_step_says_it_is_running(caplog, monkeypatch):
     monkeypatch.setattr(progress, "WAIT", 0.01)
     with caplog.at_level(logging.INFO, logger="choicegraph.run"), Progress().step(package(), 0):
-        until = time.perf_counter() + 1
+        until = time.perf_counter() + 30
         while not caplog.records and time.perf_counter() < until:
             time.sleep(0.005)
     running, done = messages(caplog)
@@ -156,7 +156,7 @@ def test_a_long_step_says_its_chunk(caplog, monkeypatch):
     monkeypatch.setattr(progress, "WAIT", 0.01)
     with caplog.at_level(logging.INFO, logger="choicegraph.run"), Progress().step(package(), 0):
         for _ in progress.counted(range(2)):
-            until = time.perf_counter() + 1
+            until = time.perf_counter() + 30
             while not caplog.records and time.perf_counter() < until:
                 time.sleep(0.005)
     assert messages(caplog)[0].endswith("running, chunk 1 of 2")

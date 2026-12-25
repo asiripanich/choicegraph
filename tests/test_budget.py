@@ -259,7 +259,7 @@ def test_workers_are_blocks_at_once_in_blocks_even_when_one_piece_fits(tmp_path,
     project = shadow_with_tours(tmp_path / "project", "ctramp")
     asked = fake_blocks(monkeypatch)
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 3_000)
-    assert main(["run", str(project), "--workers", "3", "--no-compile", "-q"]) == 0
+    assert main(["run", str(project), "--workers", "3", "--memory", "16", "--no-compile", "-q"]) == 0
     said = capsys.readouterr().out
     assert asked == [(3, 3)] and "in 3 blocks of about 1,000 households, 3 at once" in said
     assert "so the run is in" not in said  # one piece would have fitted: the user asked for the cores

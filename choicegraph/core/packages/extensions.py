@@ -499,10 +499,10 @@ def package_roots(project_folders: str | Path | Sequence[str | Path], name: str)
         roots.append(ext)
     if not roots:
         moved = (
-            f"; the mtc, sandag and mwcog starters' region columns are now in the activitysim package "
+            f"; the mtc and sandag starters' region columns are now in the activitysim package "
             f"(packages/activitysim/entities.yaml): take {name!r} out of run:, and move a copy of your own "
             f"packages/{name}/entities.yaml to packages/activitysim/entities.yaml"
-            if name in ("mtc", "sandag", "mwcog")
+            if name in ("mtc", "sandag")
             else ""
         )
         known = {*installed(), *(p.name for f in folders for p in (Path(f) / "packages").glob("*/"))}

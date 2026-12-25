@@ -121,7 +121,7 @@ compiled kernels) or a fixture of `tests/conftest.py`.
 
 <!-- BEGIN GENERATED: map -->
 ```
-benchmarks/                                          # activitysim, aequilibrae and skims comparisons, and kernels (step timing, parity), with results
+benchmarks/                                          # activitysim and aequilibrae comparisons, and kernels (step timing, parity), with results
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
 choicegraph/core/                                    # A project and its run: what its files declare, the tables, the steps, and what a run leaves.
 choicegraph/core/calibration/                        # A calibration: passes of a run from a checkpoint, the solve that moves the shifts, and its report.
@@ -144,7 +144,6 @@ choicegraph/extensions/activitysim/                  # the activitysim extension
 choicegraph/extensions/activitysim/compare/          # `choicegraph compare activitysim`: a project's steps held against an ActivitySim run; check.py is what is special about each step, known.py ActivitySim's own faults
 choicegraph/extensions/activitysim/importer/         # `choicegraph import activitysim`: spec.py converts one spec, model.py one model, project.py a whole configs folder, wiring.yaml
 choicegraph/extensions/activitysim/projects/mtc/     # starter project on prototype_mtc data: a demo and parity check
-choicegraph/extensions/activitysim/projects/mwcog/   # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
 choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)
 choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
 choicegraph/kernels/                                 # Compiled kernels: the plan of a spec, the Numba source written from it, and the cache folder of what was compiled.
@@ -330,7 +329,7 @@ pass is a shared phase (`phase_work.SharedPass`, loop steps up to the last meeti
 once-step, and a child for the once-steps (`phase_work.OncePass`: adds the blocks' `sums/` shares, Msa average, `supply.assign`, returns the skim
 version records). `LoopState.row` (`core/steps/loop.py`) decides whether the demand has settled. Carried between passes: skim versions
 (`SkimCatalog.set_versions`, children never delete them), averaged matrices, the shared phase's shadow prices (`iteration_before` raises in a
-block), skipped households. After the last pass the steps after the loop run in blocks again and `combine.finish(looped=)` writes `log.loops`,
+block), what steps keep (`step.keep`: the once-a-pass steps' only), skipped households. After the last pass the steps after the loop run in blocks again and `combine.finish(looped=)` writes `log.loops`,
 demand, the merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` (the run in blocks equals the run of one
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
 

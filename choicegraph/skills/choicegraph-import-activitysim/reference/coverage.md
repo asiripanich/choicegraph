@@ -16,13 +16,13 @@ one logsum was 0.007 off.
 | ActivitySim step | Here | Checked against ActivitySim |
 | --- | --- | --- |
 | input_checker | the project's `inputs:` and entity checks | not compared |
-| initialize_landuse, initialize_households | `inputs:` and derived columns in the project's entities | every column on MTC and MWCOG |
+| initialize_landuse, initialize_households | `inputs:` and derived columns in the project's entities | every column on MTC, and on the examples that [import](import.md#what-is-left-in-activitysims-examples) |
 | compute_accessibility | `accessibility` (accessibility kind) | all 10 columns on MTC |
 | initialize_proto_population, compute_disaggregate_accessibility | step `activitysim.disaggregate_accessibility` | MTC (prototype_mtc_extended) |
 | school_location, workplace_location | `school_location`, `workplace_location` (location kind, shadow pricing) | 40 seeds |
-| work_from_home, transit_pass_subsidy, transit_pass_ownership, telecommute_frequency | plain models | MWCOG, 5 seeds |
-| telecommute_status | plain model | MWCOG with SANDAG ABM3's spec, 3 seeds |
-| auto_ownership_simulate, free_parking | `auto_ownership`, `free_parking` | 40 seeds; also MWCOG |
+| work_from_home, transit_pass_subsidy, transit_pass_ownership, telecommute_frequency | plain models | choice by choice on MWCOG's example, all the same |
+| telecommute_status | plain model | MWCOG's data with SANDAG ABM3's spec, 3 seeds |
+| auto_ownership_simulate, free_parking | `auto_ownership`, `free_parking` | 40 seeds |
 | vehicle_type_choice, vehicle_allocation | plain and allocation kind | 40 seeds (allocation through tour mode) |
 | cdap_simulate | `cdap` (cdap kind) | 40 seeds |
 | mandatory_tour_frequency, mandatory_tour_scheduling | generation kind, round runner | 40 seeds |
@@ -39,7 +39,7 @@ one logsum was 0.007 off.
 | trip_scheduling | departures kind | 40 seeds |
 | trip_scheduling_choice, trip_departure_choice | plain, leg_departures kind | same utilities to 3e-14 on MTC with ARC's specs |
 | trip_mode_choice | plain model | 40 seeds |
-| parking_location | plain model through the parking zone | probabilities on prototype_arc to 8.6e-8 |
+| parking_location | plain model through the parking zone | choice by choice on prototype_arc with parking switched on: all 1,703 the same |
 | tour_od_choice, tour_scheduling_probabilistic, initialize_tours | od and start_end kinds; the project makes the tours | small project only |
 | summarize | the core's `models/summaries.yaml`, and `summaries.*` python for distances, ratios and quantiles | ActivitySim's own expressions on the same MTC trips: all 24 outputs identical |
 | write_trip_matrices | the core's `od_matrices` step and step `activitysim.write_trip_matrices` | ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical. SANDAG ABM3's: its 205 tables over 25 files, with `tables:` naming them as ABM3 does, equal ABM3's expressions on the same trips |

@@ -96,6 +96,16 @@ VIDEOS = (
         "Recorded on a cloud machine with 4 cores, December 2026, so it takes longer there than in the figures on this page",
     ),
     Video(
+        "faster-loop",
+        "A faster loop",
+        "1:12",
+        "extensions/aequilibrae",
+        "Roads go on from the last pass, and transit is worked out again only where buses changed.",
+        "Measured on a cloud machine with 4 cores, December 2026",
+        commit="2fed5e93e7cc3b87091437f7b24f10c6746f064f",
+        section="#in-a-loop",
+    ),
+    Video(
         "own-step",
         "Write your own step",
         "1:48",

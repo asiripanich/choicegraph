@@ -194,29 +194,6 @@ def test_a_missing_option_or_file_or_column_says_so(tmp_path):
         choicegraph.open(tmp_path)
 
 
-def test_mwcog_adds_where_persons_work_when_given_a_file(tmp_path):
-    import importlib.util
-    from pathlib import Path
-
-    import choicegraph as cg
-
-    path = Path(cg.__file__).parent / "extensions/activitysim/projects/mwcog/adapters.py"
-    spec = importlib.util.spec_from_file_location("mwcog_adapters", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    persons = pl.DataFrame({"person_id": [1, 2, 3]})
-    assert mod.add_workplaces(None, persons, None, tmp_path) is persons
-    pl.DataFrame(
-        {"person_id": [1, 2], "workplace_zone_id": [7, -1], "workplace_location_logsum": [0.5, 0.0], "x": [0, 0]}
-    ).write_csv(tmp_path / "w.csv")
-    out = mod.add_workplaces(None, persons, "w.csv", tmp_path)
-    assert out["workplace_zone_id"].to_list() == [7, None, None] and out["workplace_location_logsum"].to_list() == [
-        0.5,
-        0.0,
-        None,
-    ]
-
-
 def test_what_steps_read_before_writing_is_what_inputs_must_fill(tmp_path):
     g = describe(project(tmp_path))
     wanted = {"persons.age", "persons.work_zone", "households.income", "zones.area"}

@@ -65,9 +65,10 @@ class WarmStart:
 
     def copy_to(self, folder: Path) -> Path:
         """The version again in `folder` (under the scenario's own run folder): links to its files, which take no disk and
-        stay when the base goes, or copies where the disk cannot link. It is checked against the digest the base recorded,
-        so a base run again since then is not read half way."""
-        from ...skimstore import store_digest
+        stay when the base goes, or copies where the disk cannot link. What a step put beside the skims for its own next
+        pass stays behind: a scenario starts from the base's times, not from what the base's steps remember. The version is
+        checked against the digest the base recorded, so a base run again since then is not read half way."""
+        from ...skimstore import FILES, store_digest
 
         assert self.folder is not None, "a run that is only read back runs no loop"
         if not (self.folder / "manifest.json").exists() or store_digest(self.folder) != self.digest:
@@ -78,7 +79,9 @@ class WarmStart:
         if folder.exists():
             insist(lambda: shutil.rmtree(folder), folder)
         folder.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(self.folder, folder, copy_function=link_file)
+        beside = {f.name for f in self.folder.iterdir()} - FILES
+        top = str(self.folder)
+        shutil.copytree(top, folder, copy_function=link_file, ignore=lambda at, _: beside if at == top else ())
         return folder
 
 

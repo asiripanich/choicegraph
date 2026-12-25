@@ -8,8 +8,7 @@ then picks among the project's `vehicle_types` table, one vehicle number per rou
 the vehicles row, so household counts such as `count(vehicles, body_type == 'Van')`
 see the vehicles picked in earlier rounds, as ActivitySim's preprocessor does. Over 10
 runs of 5,000 MTC households, the body, fuel and age shares and the mean age and
-operating cost all match ActivitySim within 2 standard errors
-(`benchmarks/activitysim/scripts/mtc_vehicle_parity.py`).
+operating cost all match ActivitySim within 2 standard errors.
 
 `activitysim.scale_operating_cost` can follow it, as in SANDAG's ABM3. It multiplies every
 vehicle's `auto_operating_cost` by one number, so that their mean is the step's

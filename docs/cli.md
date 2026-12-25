@@ -144,7 +144,7 @@ Makes the folder `my_city`, a project that [extends](concepts/packages.md#extend
 project.yaml holds only `extends: activitysim/mtc` (a project folder is extended by path), so it keeps what you change
 and gets every fix to the starter. It also gets `inputs/` (its README.md says which files go there), `runs/`, `README.md` and a
 `.gitignore` for `inputs/`, `runs/`, `local.yaml`. The folder must not exist or be empty. `new` also prints the line to run `choicegraph skills install` for the agents that write specs. `--from` is a
-starter (`mtc`, `mwcog`, `sandag`, or `extension/starter`) or a project folder.
+starter (`mtc`, `sandag`, or `extension/starter`) or a project folder.
 
 With `--copy` the folder gets every file of the starter instead, yours to edit: `project.yaml`, its adapters and its
 packages, with every spec and coefficients file under `packages/<name>/models/`, resolved as a run's `config/` is. Later
