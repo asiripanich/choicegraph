@@ -109,6 +109,11 @@ _SKIM_KEYS = {
     },
 }
 _SKIM_ENTRY = {"anyOf": [described(STR, "the skim store folder"), obj(_SKIM_KEYS, ("store",))]}
+_SKIM_LIST = {
+    "type": "array",
+    "items": {"anyOf": [*_SKIM_ENTRY["anyOf"], obj({"times": _SKIM_KEYS["times"]}, ("times",))]},
+    "minItems": 1,
+}
 _DRAW = obj(
     {
         "normal": described(STR, "standard normal draws, from keyed uniform draws of this name"),
@@ -222,8 +227,9 @@ PROJECT = obj(
             "how micro choices are drawn: eet, explicit error terms (the default), or monte_carlo, one draw against the probabilities",
         ),
         "skims": {
-            **_SKIM_ENTRY,
-            "description": "the run's skims, in the inputs folder: an OMX file, a store folder, or store: and omx: (and small_zones:, times:)",
+            "anyOf": [*_SKIM_ENTRY["anyOf"], _SKIM_LIST],
+            "description": "the run's skims, in the inputs folder: an OMX file, a store folder, or store: and omx: (and small_zones:, times:); "
+            "a list lays each over the ones before it",
         },
         "save": obj(
             {
@@ -673,7 +679,7 @@ SCENARIO = obj(
             {"type": "object", "additionalProperties": _INPUT}, "entries of inputs:, each replacing the project's whole"
         ),
         "skims": {
-            "anyOf": [described(STR, "the skim store folder"), obj(_SKIM_KEYS)],
+            "anyOf": [described(STR, "the skim store folder"), obj(_SKIM_KEYS), _SKIM_LIST],
             "description": "the skims, replacing the project's whole; times: alone scales some of the project's own",
         },
         "options": described(ANY_MAP, "options of the project"),

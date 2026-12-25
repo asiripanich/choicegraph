@@ -368,7 +368,7 @@ def _inputs_used(decl: ProjectDecl, own: list[Layer], graph: SystemGraph) -> dic
     """inputs: without the entries that only our runs need (a road network): inherited, with no file of the survey, of
     tables that nothing in the estimation reads and no other table links to."""
     labels = {layer.label for layer in own}
-    gone = {t for t, d in decl.inputs.items() if missing_files({t: d}, None, decl.root, decl.options)}
+    gone = {t for t, d in decl.inputs.items() if missing_files({t: d}, [], decl.root, decl.options)}
     spare = {t for t in gone if own and decl.origins.get(f"inputs.{t}") not in labels}
     spare -= {table for t in graph.touched for table, _ in t.reads | t.writes} | {n.entity for n in graph.needs}
     links = [(e.src, e.dst) for e in graph.edges if e.kind == "link"]

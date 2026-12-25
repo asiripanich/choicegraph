@@ -61,6 +61,11 @@ def _writes(opts: dict[str, Any]) -> list[str]:
     return [f"skims.{skim}" for skim in by_road + roads.transit_skim_names(opts)]
 
 
+def _given_trips(opts: dict[str, Any]) -> list[str]:
+    """The matrices of the skims whose vehicles the classes add, each once."""
+    return list(dict.fromkeys(t for c in opts["classes"].values() for t in c["trips"]))
+
+
 def _transit_reads(opts: dict[str, Any]) -> list[str]:
     return ["transit_segments", "walk_links", f"od_matrices.{opts['matrices']}"]
 
@@ -73,6 +78,7 @@ STEPS = {
         _writes,
         "assign the road trips the loop summed to the roads and write the congested times as skims "
         "(and, with transit:, the transit skims on those roads)",
+        skims=_given_trips,
     ),
     "free_flow": ExtensionStep(
         roads.assign_roads,

@@ -8,7 +8,8 @@
       tour_mode_choice: dearer_driving.csv  # only the changed rows (name, index, value), beside this file
     inputs:
       land_use: {file: land_use_2030.csv}   # an inputs: entry, replaced whole
-    skims: skims_2030.omx                   # the skims:, replaced whole; or, of the project's own skims,
+    skims: skims_2030.omx                   # the skims:, replaced whole; or a list, each file laid over the ones before it:
+    # skims: [skims.omx, new_line.omx]      # here the base's, and a few new matrices over them; or, of the project's own,
     # skims: {times: {"*_FAR": 1.2}}        # some of them read times a number (core.world.catalog.Scaling)
     options:
       parking_cost: high                         # a data option

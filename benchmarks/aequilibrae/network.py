@@ -7,7 +7,8 @@ github.com/BayAreaMetro/TM1_2015_Base_Network into CACHE_DIR, unless they are th
 stops if a file isn't the one recorded here. The files are read only as data. That
 repository states no licence, so they are never copied into this one.
 
-The columns and rules come from MTC's own assignment scripts (BayAreaMetro/travel-model-one).
+The columns and rules come from MTC's own assignment scripts (BayAreaMetro/travel-model-one, HwyAssign.job), and the
+costs a mile and values of time from the network itself (AUTOOPC, SMTROPC, LRTROPC, VOT, TRUCKVOT).
 """
 
 import hashlib
@@ -33,6 +34,8 @@ CONNECTOR = 6  # facility type
 CARPOOL = {"DA": (2, 3), "S2": (3,), "S3": ()}  # USE codes each class may not drive on
 COST_SHARE = {"DA": 1.0, "S2": 1.75, "S3": 2.5}  # people who share a toll
 CENTS_PER_MILE, DOLLARS_PER_HOUR = 13.73, 15.0
+TRUCKS = {"SML": (27.46, (2, 3)), "LRG": (41.19, (2, 3, 4))}  # cents a mile, and the USE codes closed to each
+TRUCK_DOLLARS_PER_HOUR = 30.0
 EXPRESS_LANE = 31  # toll classes from here on are lanes a driver chooses to pay for
 
 
@@ -132,6 +135,16 @@ def links_table(raw: pl.DataFrame) -> pl.DataFrame:
             carpool = pl.col("USE").cast(pl.Int64).is_in(barred) if period in HOV_PERIODS else pl.lit(False)
             columns[f"closed_{cls}_PAY_{period}"] = carpool
             columns[f"closed_{cls}_FREE_{period}"] = carpool | ((pl.col("TOLLCLASS") >= EXPRESS_LANE) & (toll > 0))
+        for cls, (cents_per_mile, barred) in TRUCKS.items():  # small (2 and 3 axles) and large (4 or more)
+            toll = pl.col(f"TOLL{period}_{cls}")
+            cents = pl.col("DISTANCE") * cents_per_mile + toll
+            columns[f"cost_{cls}_{period}"] = cents / 100 / TRUCK_DOLLARS_PER_HOUR * 60
+            closed = [use for use in barred if period in HOV_PERIODS or use == 4]  # 4: no large trucks, at any time
+            express = (pl.col("TOLLCLASS") >= EXPRESS_LANE) & (toll > 0)  # which trucks are taken not to pay for
+            # the carpool lane of a toll plaza has no toll for large trucks because they may not use it: outside the hours of
+            # carpool lanes too, or they would all cross the bridges there, for nothing
+            no_toll = pl.col("TOLLCLASS").is_between(1, EXPRESS_LANE - 1) & (toll == 0)
+            columns[f"closed_{cls}_{period}"] = express | no_toll | pl.col("USE").cast(pl.Int64).is_in(closed)
     return raw.select(pl.int_range(1, pl.len() + 1).alias("link_id"), **columns)
 
 

@@ -167,17 +167,16 @@ def store_coding(project: Project) -> tuple[dict[str, str], list[str]]:
     """(which skims the project's stores keep as codes, and the stores not built yet). A kernel
     is compiled for the types of its skims, so it is built for the coded ones as the run will
     read them; the manifest is read, no matrix. A skim the stores disagree on is left out."""
-    coding: dict[str, str] = {}
-    odd: set[str] = set()
+    kinds: dict[str, set[str | None]] = {}  # skim -> how each store with it keeps it (None: as float32)
     missing: list[str] = []
     for folder in project.world.skim_catalog.stores():
         if not (folder / "manifest.json").exists():
             missing.append(str(folder))
             continue
-        for name, kind in SkimStore(folder).coding.items():
-            if coding.setdefault(name, kind) != kind:
-                odd.add(name)
-    return {n: k for n, k in coding.items() if n not in odd}, missing
+        store = SkimStore(folder)
+        for name in store.names():
+            kinds.setdefault(name, set()).add(store.coding.get(name))
+    return {n: kind for n, (kind, *others) in kinds.items() if kind is not None and not others}, missing
 
 
 def built_coding(project: Project) -> tuple[dict[str, str], list[str]]:

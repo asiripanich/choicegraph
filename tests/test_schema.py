@@ -121,7 +121,7 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
         (
             {"skims": {"times": {"FAR": 2}}},
             "project",
-            "an OMX file, a store folder, or store: and omx: (and small_zones:, times:), got a mapping",
+            "an OMX file, a store folder, or store: and omx: (and small_zones:, times:); a list lays each over the ones before it, got a mapping",
         ),
     ],
 )

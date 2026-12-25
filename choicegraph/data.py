@@ -226,6 +226,10 @@ class Skims:
     def periods(self) -> list[str]:
         return sorted({p for _, p in self._m})
 
+    def has(self, name: str, period: str) -> bool:
+        """Whether matrix() answers for a skim and period; with period "", whether the skim has one matrix for every period."""
+        return (name, period) in self._m
+
     def matrix(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         try:
             return self._m[(name, period)]
@@ -281,10 +285,9 @@ class Skims:
         return out.reshape(o.shape)
 
 
-def _has_period(skims: "Skims", period: str) -> bool:
-    """Whether skims answer for a fixed period: they have it, or have only matrices with no period."""
-    periods = skims.periods()
-    return period in periods or periods == ["ALL"]
+def _has_period(skims: "Skims", name: str, period: str) -> bool:
+    """Whether a skim answers for a fixed period: it has it, or the skims have only matrices with no period."""
+    return skims.has(name, period) or skims.periods() == ["ALL"]
 
 
 # ---------------------------------------------------------------- context
@@ -377,8 +380,14 @@ class DataContext:
                 problems.append(f"{r}: no column {r.name!r} on {self.zones}")
             elif r.ns in SKIM_NS and r.skim not in skims:
                 problems.append(f"{r}: no skim named {r.skim!r}")
-            elif r.ns in SKIM_NS and r.pinned and self.skims is not None and not _has_period(self.skims, r.pinned):
-                problems.append(f"{r}: the skims have no period {r.pinned!r} (they have {self.skims.periods()})")
+            elif (
+                r.ns in SKIM_NS
+                and r.pinned
+                and self.skims is not None
+                and not _has_period(self.skims, r.skim, r.pinned)
+            ):
+                has = [p for p in self.skims.periods() if self.skims.has(r.skim, p)]
+                problems.append(f"{r}: skim {r.skim!r} has no period {r.pinned!r} (it has {has})")
             elif r.ns in self.timetables:  # timetable features
                 from .timetable import FEATURES
 

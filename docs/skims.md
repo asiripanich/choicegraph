@@ -107,7 +107,7 @@ what models read, and the operating system can drop those pages under pressure.
 
 ## The skims catalog
 
-`skims:` in `project.yaml` names the store the run reads. A run holds one state, so there is one:
+`skims:` in `project.yaml` names the store the run reads. A run is one year, so there is no store per year:
 
 ```yaml
 skims: skims.omx     # inputs/skims.omx, converted on first use to the store inputs/skims/
@@ -119,6 +119,7 @@ skims: skims.omx     # inputs/skims.omx, converted on first use to the store inp
 | `base` | a store that is there already; a missing one is an error |
 | `{store: base, omx: [am.omx, md.omx]}` | several OMX files made into one store |
 | `{store: large, small_zones: small}` | [two zone levels](two-zone.md) |
+| `[skims.omx, trucks.omx]` | several stores laid over one another: each matrix comes from the last one that has it |
 | `{store: base, times: {"*_FAR": 1.2}}` | the store, with [some skims times a number](scenarios.md#scale-skims); mostly for a scenario |
 
 - OMX files and stores are in the project's `inputs/` folder. `inputs_dir:` in [local.yaml](cli.md#local-yaml),
@@ -131,13 +132,31 @@ skims: skims.omx     # inputs/skims.omx, converted on first use to the store inp
 - An input adapter that builds skims in memory adds them with
   `world.use_skims(skims)`; a store named by `skims:` in `project.yaml` wins.
 - The choice log records, for each run and model, the
-  store and its digest, so any result traces back to the exact skims it read:
+  store and its digest (joined by `+` when there are several), so any result traces back to the exact skims it read:
 
 ```python
 project.log.skims  # run, model, store, digest, version, version_digest, iteration
 ```
 
 A [scenario](scenarios.md) can give its own `skims:` block, which replaces the base's whole.
+
+### Several files as one
+
+A list keeps what differs in a small file of its own. Here a new bus line changes one skim, and trucks add a matrix:
+
+```yaml
+skims: [skims.omx, new_line.omx, trucks.omx, {times: {"*_FARE": 1.2}}]
+```
+
+```{raw} html
+:file: _generated/showcase/skims-list.html
+```
+
+- For each skim, the last file that has it wins. The files need the same zones.
+- A scenario with this list shares `skims.omx`, in memory too, with every other run that reads it.
+- `times:` comes last, and scales the skims of all the files as they are read.
+- A matrix need not be a skim. The trips of trucks that a [road assignment](extensions/aequilibrae.md#traffic-the-models-dont-make)
+  adds to its own fit in such a file too.
 
 ## Skim versions
 
@@ -166,7 +185,7 @@ def roads(step):
 - A version is an ordinary store holding only the matrices the step wrote, under
   `<run folder>/state/skims/iter_01/`, `iter_02/` and so on. The run folder is
   `runs/<name>` in the project folder (`choicegraph run --name`), or `--out`'s folder; with `--no-save`, a temporary one.
-- Models after the step read the newest version laid over the store: a
+- Models after the step read the newest version laid over the store, or over the stores of a list: a
   matrix the version holds comes from it, any other from the store. Both must
   have the same zone ids.
 - Each store prefetches the matrices it serves, so the first model after a new

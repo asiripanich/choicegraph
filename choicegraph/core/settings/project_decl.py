@@ -45,7 +45,7 @@ class ProjectDecl:
         default_factory=dict
     )  # options:, and sample, inputs_dir and skims_dir (core.settings.options)
     run: list[RunEntry] | None = None  # the chosen flow: packages, stages and loops, in order
-    skims: Entry | None = None  # the run's skim store, as parse_catalog reads skims:
+    skims: list[Entry] = field(default_factory=list)  # the run's skim stores, as parse_catalog reads skims:
     scaling: Scaling | None = None  # times: of skims:, the skims read times a number
     method: str = "eet"  # how micro choices are drawn: eet (explicit error terms) or monte_carlo
     save: Save = field(default_factory=Save)  # save: what a run keeps on disk beside its results (core.settings.save)
@@ -166,8 +166,8 @@ class ProjectDecl:
                 if chosen.skims is not None or chosen.scaling is not None:  # its own store is read as it is
                     scaling = chosen.scaling
                 constants = scenarios.apply_constants(constants, chosen)
-            entry = parse_catalog(skims, chosen.label if chosen and chosen.skims is not None else "project.yaml")
-            if scaling is not None and entry is None:
+            stores = parse_catalog(skims, chosen.label if chosen and chosen.skims is not None else "project.yaml")
+            if scaling is not None and not stores:
                 raise SpecError(
                     f"{scaling.where}: skims: times: goes with a store, and skims: of project.yaml names none"
                 )
@@ -179,7 +179,7 @@ class ProjectDecl:
                 raw.get("data"),
                 options,
                 run,
-                entry,
+                stores,
                 scaling,
                 _parse_method(raw.get("method"), "project.yaml"),
                 parse_save(raw.get(SAVE), "project.yaml"),
