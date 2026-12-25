@@ -438,8 +438,8 @@ MISTAKES = {  # what is changed in the project -> (file of its package, old, new
     "a column that reads a later choice": (
         (
             "entities.yaml",
-            "zone_id.area_type < 2\n",
-            "zone_id.area_type < 2 and where(free_parking_at_work, False, True)\n",
+            "zone_id.area_type < 2, True, False)\n",
+            "zone_id.area_type < 2 and where(free_parking_at_work, False, True), True, False)\n",
         ),
         r"\n  persons.workplace_in_cbd \(\d+ of 322, after free_parking\): ",
     ),
