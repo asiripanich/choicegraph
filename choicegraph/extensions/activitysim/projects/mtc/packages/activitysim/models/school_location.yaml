@@ -52,6 +52,10 @@ utilities:
       + p.size_COLLFTE[school_segment] * dest.COLLFTE
       + p.size_COLLPTE[school_segment] * dest.COLLPTE)
   - p.mode_logsum * logsum.tour_mode_choice
+labels:
+  distance: [DIST]
+  school places: [AGE0519, HSENROLL, COLLFTE, COLLPTE]
+  ease of travel: [mode_logsum]
 availability:
   zone: >
     where(chooser.school_segment == 3, dest.COLLFTE + dest.COLLPTE,

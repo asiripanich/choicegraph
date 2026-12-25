@@ -85,11 +85,13 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
         (out / "run.txt").unlink()
         shell("loops", f">>> import choicegraph as cg\n>>> {LOOPS}", [sys.executable, "-c", f"import choicegraph as cg; print({LOOPS.replace('WORK/run', 'run')})"])  # fmt: skip
         command("explain-shares", "explain", "WORK/run", "tour_mode_choice", "--shares")
-        command("explain-household", "explain", "WORK/run", "tour_mode_choice", "--where", f"household={household}", "--top", "3")  # fmt: skip
+        command("explain-household", "explain", "WORK/run", "tour_mode_choice", "--where", f"household={household}")  # fmt: skip
         saved = cg.load(Path(tmp) / "run")
         tour = min(saved.log.where(model="tour_mode_choice").where(household=household).frame["key"].to_list())
         command("explain-tour", "explain", "WORK/run", "tour_mode_choice", "--where", f"key={tour}")
-        command("explain-option", "explain", "WORK/run", "tour_mode_choice", "--where", "option=WALK", "--top", "3")
+        command("explain-detail", "explain", "WORK/run", "tour_mode_choice", "--where", f"key={tour}", "--detail")
+        command("explain-model", "explain", "WORK/run", "tour_mode_choice")
+        command("explain-option", "explain", "WORK/run", "tour_mode_choice", "--where", "option=WALK")
         command("explain-analytic", "explain", "WORK/run", "tour_mode_choice", "--shares", "--analytic", "--by", "tour_type")  # fmt: skip
         rows = (out / "explain-analytic.txt").read_text().splitlines()
         (out / "explain-analytic.txt").write_text(

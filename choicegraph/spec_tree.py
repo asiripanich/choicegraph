@@ -775,6 +775,18 @@ def _refs(node: ast.AST):
     return iter(_walk_cached(node, "_ref_cache", _ref_leaf))
 
 
+def names_read(tree: ast.AST) -> set[str]:
+    """The names an expression reads, also inside the attributes in it: attributes, columns, skims, coefficients and
+    constants, each without its namespace. A skim is read by the ends of its name too: FAR for od.WLK_LRF_WLK_FAR."""
+    out = {name.removeprefix(CONSTANT_PREFIX) for name in _param_names(tree)}
+    for ref in _refs(tree):
+        out.add(ref.name)
+        if ref.ns in SKIM_NS:
+            parts = ref.skim.split("_")
+            out |= {"_".join(parts[i:]) for i in range(1, len(parts))}
+    return out | _walk_cached(tree, "_name_cache", lambda n: (attribute_key(n) or (None,))[0])
+
+
 def _walk_cached(node, attr, leaf_fn):
     """ast.walk that reuses results stored on shared local trees (_local_key)."""
     out: set = set()

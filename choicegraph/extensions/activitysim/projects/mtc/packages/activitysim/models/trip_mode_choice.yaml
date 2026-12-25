@@ -188,6 +188,22 @@ utilities:
 - p.drive_transit_ASC_ferry[primary_purpose, alt] * ((is_indiv and tour_mode_is_drive_transit) and drive_ferry_available)
 - p.joint_drive_transit_ASC_lightrail[primary_purpose, alt] * ((is_joint and tour_mode_is_drive_transit) and (not drive_ferry_available))
 - p.joint_drive_transit_ASC_ferry[primary_purpose, alt] * ((is_joint and tour_mode_is_drive_transit) and drive_ferry_available)
+# what choicegraph explain calls the terms: the first label that names something a part of a term reads
+labels:
+  parking: [total_parking_cost]
+  fare: [FAR]
+  tolls: [BTOLL, VTOLL]
+  running cost: [costPerMile]
+  taxi or ride-hail fare: [ivot]
+  walking and access: [DISTWALK, total_terminal_time, origin_walk_time, destination_walk_time, WAUX, DTIM]
+  cycling: [DISTBIKE]
+  waiting: [IWAIT, XWAIT, origTaxiWaitTime, origSingleTNCWaitTime, origSharedTNCWaitTime]
+  transfers: [BOARDS]
+  density and terrain: [density_index, origin_density_index, trip_topology]
+  travel time: [coef_ivt]
+  light rail or ferry: [walk_transit_ASC_lightrail, walk_transit_ASC_ferry, joint_walk_transit_ASC_lightrail, joint_walk_transit_ASC_ferry, drive_transit_ASC_lightrail, drive_transit_ASC_ferry, joint_drive_transit_ASC_lightrail, joint_drive_transit_ASC_ferry]
+  age and household size: [coef_age1619_da, coef_hhsize1_sr, coef_hhsize2_sr, coef_age16p_sr, coef_age010_trn]
+  the tour's mode: [i_tour_mode]
 availability:
   # school escorting: no driving alone with children in the car, no shared ride for two with two
   DRIVEALONEFREE: |-

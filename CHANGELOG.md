@@ -5,8 +5,23 @@ can change between releases, and no compatibility shims are kept.
 
 ## 0.2.0 (unreleased)
 
-Calibration, and a review of the whole code: bugs put right, faster start and lookups, and modules in folders. Models choose as
-they did in 0.1.0, except where a fix below says otherwise. The first run after the update compiles the kernels once more.
+Calibration, `explain` in plain sentences, and a review of the whole code: bugs put right, faster start and lookups,
+and modules in folders. Models choose as they did in 0.1.0, except where a fix below says otherwise. The first run
+after the update compiles the kernels once more.
+
+### Explain
+
+- `choicegraph explain` answers in plain sentences. For one choice it says what was taken, how likely that was, and what spoke for and
+  against it beside the likeliest other option, and whether the random draw decided it. For one option it says how many took it, how
+  many the model expected, and what sets them apart from those that could have taken it and did not. For a whole model it lists every
+  option beside what the model expected. `--detail` prints every part of the utility side by side. `Project.explain` returns the same.
+- `labels:` in a spec gives the parts of a utility plain names for `explain`, such as parking or fare, also where one coefficient
+  multiplies a sum of several things. The MTC starter's mode, destination and car ownership models have them.
+- `explain` works for nearly every workplace and school location choice, and for the school escorting models, without reasons kept in the run.
+  Where the saved tables do not give the probabilities the run logged it counts those choices, and it says plainly which models it
+  can't explain.
+- `explain --where key=...` with a key that made no choice is an error; it said that 0 choosers chose.
+- `explain --top` lists 3 reasons for and 3 against (it listed 2 in all).
 
 ### Added
 

@@ -2,7 +2,7 @@
 
     cg = choicegraph.open("examples/mtc_small")
     cg.simulate()                      # the packages of run:, in order
-    cg.log.where(model="tour_mode_choice", option="WALK").explain()
+    cg.explain("tour_mode_choice", option="WALK")
 
 project.yaml says which packages run, in order, and which files fill the tables (core.world.inputs):
 
@@ -449,11 +449,11 @@ class Project:
         self._still_there()
         return open_call(self, name, sample, shadow)
 
-    def explain(self, model: str, top: int = 2, **where) -> "Explanation":
-        """Why the choosers of a model chose what they chose: `project.explain("tour_mode_choice", option="BIKE")`.
-        where filters as `project.log.where` does. Reasons the run did not keep (`save: reasons:`) are worked out
-        now, from its tables (core.saved.why)."""
-        return explain(self, self.log.where(model=model, **where), top)
+    def explain(self, model: str, top: int = 3, detail: bool = False, **where) -> "Explanation":
+        """Why the choosers of a model chose what they chose: `project.explain("tour_mode_choice", option="BIKE")`,
+        or `key=584` for one of them. where filters as `project.log.where` does; top: how many reasons to name for
+        and against; detail: a table of every term instead (core.saved.why)."""
+        return explain(self, model, top, detail, **where)
 
     # ---------------------------------------------------------------- running
     def _write_to_scratch(self, folder: Path) -> None:

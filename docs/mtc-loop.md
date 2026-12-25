@@ -322,16 +322,20 @@ The shares of the tours' modes come from the log:
 
 ## 8. Ask why
 
-Every choice is in the log. The project keeps the reasons of one household (a run keeps
-none by default, see `save: reasons:` in `project.yaml`), so `explain` lists each of its
-choices with its probability, and the terms of the utility that pulled hardest:
+Every choice is in the log, so `explain` can say why any of them was made. The choices of one household:
 
 ```{literalinclude} mtc_loop_output/explain-household.txt
 :language: console
 ```
 
-Another household can be asked about too: `explain` then works its reasons out from the saved run and says so.
-[The choice log](concepts/choice-log.md#explain) says how to read the reasons.
+And why one of its tours went the way it did:
+
+```{literalinclude} mtc_loop_output/explain-tour.txt
+:language: console
+```
+
+`--detail` shows the numbers, and `--where option=WALK` asks about everyone who walked.
+[The choice log](concepts/choice-log.md#explain) says how to read the answers.
 
 ## The same in Python
 
