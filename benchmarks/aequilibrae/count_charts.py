@@ -2,10 +2,12 @@
 
     python benchmarks/aequilibrae/count_charts.py counts.parquet RUN OUT_DIR
 
-counts.parquet comes from counts.py and RUN is a run's folder with trucks on its roads. Two SVG files: counts-by-time.svg, the vehicle
-miles counted and modelled by time of day, and counts-by-road.svg, one dot a counted link.
+counts.parquet comes from counts.py and RUN is a run's folder with trucks on its roads. Three SVG files: counts-by-time.svg, the
+vehicle miles counted and modelled by time of day, counts-by-road.svg, one dot a counted link, and counts-map.svg, one dot a mile of
+road where it is.
 """
 
+import math
 import sys
 from pathlib import Path
 
@@ -14,6 +16,11 @@ from compare_counts import PERIODS, rmse, with_volumes
 
 COUNTED, CARS, TRUCKS = "#9a9a9a", "#6a4ce2", "#b5a6f0"
 INK, SOFT, GRID = "#191919", "#666666", "#e6e6e6"
+# the model over the count, up to each limit: too few in reds, near in grey, too many in blues
+SHADES = [(0.75, "#c23b22", "under 0.75"), (0.9, "#ee9f86", "0.75 to 0.90"), (1.1, "#bdbdbd", "0.90 to 1.10")]
+SHADES += [(1.25, "#86b0ea", "1.10 to 1.25"), (math.inf, "#2457b5", "over 1.25")]
+CITIES = {"San Francisco": (37.75, -122.66), "Oakland": (37.83, -122.08), "San Jose": (37.3, -121.83)}
+CITIES |= {"Santa Rosa": (38.44, -122.68), "Vallejo": (38.12, -122.2), "Livermore": (37.66, -121.77)}
 HEAD = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{label}" '
     'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="' + SOFT + '">\n'
@@ -121,6 +128,49 @@ def by_road(points: pl.DataFrame) -> str:
     return "\n".join([*out, "</svg>\n"])
 
 
+def by_place(points: pl.DataFrame) -> str:
+    """A dot a mile of counted road, in its place, coloured by the model's vehicles a day over the counted ones, both directions
+    together."""
+    mile = pl.col("abs_pm").round(0)
+    spots = (
+        points.group_by("road", "county", mile.alias("mile"))
+        .agg(pl.col("latitude", "longitude").mean(), ratio=pl.col("run").sum() / pl.col("count").sum())
+        .sort("road", "county", "mile")
+    )
+    north, south = spots["latitude"].max() + 0.03, spots["latitude"].min() - 0.03
+    west, east = spots["longitude"].min() - 0.05, spots["longitude"].max() + 0.05
+    left, top, tall = 16, 44, 560
+    up = tall / (north - south)  # a degree of longitude is shorter than one of latitude
+    along = up * math.cos(math.radians((north + south) / 2))
+    x, y = lambda lon: left + (lon - west) * along, lambda lat: top + (north - lat) * up
+    wide = x(east)
+    out = [
+        HEAD.format(
+            w=round(wide + 170),
+            h=top + tall + 16,
+            title="The model's vehicles over the counted ones, by mile of road",
+            label="A map of the counted roads, coloured by the model over the count",
+        )
+    ]
+    for lat, lon, ratio in spots.select("latitude", "longitude", "ratio").iter_rows():
+        colour = next(c for limit, c, _ in SHADES if ratio < limit)
+        out.append(
+            f'<circle cx="{x(lon):.1f}" cy="{y(lat):.1f}" r="4" fill="{colour}" stroke="#fff" stroke-width="0.5"/>'
+        )
+    out += [
+        f'<text x="{x(lon):.1f}" y="{y(lat):.1f}" text-anchor="middle" fill="{INK}" stroke="#fff" stroke-width="3" paint-order="stroke">{city}</text>'
+        for city, (lat, lon) in CITIES.items()
+    ]
+    below = -math.inf
+    for i, (limit, colour, name) in enumerate(SHADES):
+        share = spots.select(((pl.col("ratio") >= below) & (pl.col("ratio") < limit)).mean()).item()
+        out.append(
+            f'<circle cx="{wide + 12:.1f}" cy="{top + 40 + 24 * i}" r="5" fill="{colour}"/><text x="{wide + 24:.1f}" y="{top + 44 + 24 * i}">{name}: {share:.0%}</text>'
+        )
+        below = limit
+    return "\n".join([*out, "</svg>\n"])
+
+
 def main(counts: Path, run: Path, out: Path) -> None:
     links = run / "outputs" / "aequilibrae" / "links.parquet"
     points = with_volumes(pl.read_parquet(counts), {"run": links})
@@ -130,6 +180,7 @@ def main(counts: Path, run: Path, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     (out / "counts-by-time.svg").write_text(by_time(points))
     (out / "counts-by-road.svg").write_text(by_road(points))
+    (out / "counts-map.svg").write_text(by_place(points))
 
 
 if __name__ == "__main__":

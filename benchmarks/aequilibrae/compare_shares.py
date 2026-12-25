@@ -5,8 +5,8 @@
 RUN is a run's folder. The first table has its trips by mode (outputs/activitysim/final_trips.parquet) beside the targets that MTC
 calibrated Travel Model One to, made from the 2012 California Household Travel Survey and the operators' on-board surveys. The second,
 for a run that put riders on the lines (`examples/mtc_region/build.py --transit`), has the boardings of a weekday by operator beside
-the operators' own counts of 2015, as MTC gathered them to weigh its on-board surveys. Both files are downloaded from fixed commits
-and checked. Those repositories state no licence, so nothing of them is copied into this one.
+the operators' own counts of 2015, as MTC gathered them to weigh its on-board surveys. The last has where people work beside the
+American Community Survey of 2011 to 2015, from MTC's workbook. The files are downloaded from fixed commits and checked. Those repositories state no licence, so nothing of them is copied into this one.
 """
 
 import sys
@@ -19,6 +19,7 @@ MTC = (
     "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities"
 )
 MTC_SHA256 = {
+    "calibration/workbook_templates/01_UsualWorkAndSchoolLocation_blank.xlsx": "e6494eb03a5ef7c424ce93c12e814a270f0b733a137efb1f8c5cc3ded6d64509",
     "calibration/workbook_templates/15_TripModeChoice_blank.xlsx": "687865b28b452c0b3fb2fdf32ca909cb0d3f57ec552e4f0e5e8824bf486bab17",
     "prepare-validation-data/TransitMode_OperatorGroups.csv": "3a6ca1af96341e5f2b8c309a9b56f10e3d435e183d21d4e6e0627549b982f722",
 }
@@ -41,6 +42,19 @@ MODES = {
     "Taxi and ride hail": (["Taxi", "TNC-Single", "TNC-Shared"], ["TAXI", "TNC_SINGLE", "TNC_SHARED"]),
 }
 SMALL = "Smaller Operators"
+# MTC's numbers of the counties, by where people live and work, in either direction; a pair belongs to the first row that has it
+SAN_FRANCISCO, SAN_MATEO, SANTA_CLARA, EAST_BAY, NORTH = {1}, {2}, {3}, {4, 5}, {6, 7, 8, 9}
+COMMUTES = {
+    "San Francisco and San Mateo or Santa Clara": (SAN_FRANCISCO, SAN_MATEO | SANTA_CLARA),
+    "San Mateo and Santa Clara": (SAN_MATEO, SANTA_CLARA),
+    "Alameda and Contra Costa": ({4}, {5}),
+    "East Bay and San Francisco": (EAST_BAY, SAN_FRANCISCO),
+    "East Bay and San Mateo": (EAST_BAY, SAN_MATEO),
+    "East Bay and Santa Clara": (EAST_BAY, SANTA_CLARA),
+    "North Bay and San Francisco": (NORTH, SAN_FRANCISCO),
+    "North Bay and the rest": (NORTH, SAN_MATEO | SANTA_CLARA | EAST_BAY),
+    "Between North Bay counties": (NORTH, NORTH),
+}
 
 
 def read_sheet(path: Path, sheet: str) -> list[tuple]:
@@ -124,9 +138,47 @@ def riders(counted: dict[str, float], operators: pl.DataFrame, runs: dict[str, p
     return out
 
 
+def workers_by_county(rows: list[tuple]) -> dict[tuple[int, int], float]:
+    """Workers by the county they live in and the one they work in, for the region's nine counties: the sheet has a table a survey."""
+    title = next(i for i, row in enumerate(rows) if str(row[0]).startswith("ACS 2011-2015"))
+    head = next(i for i, row in enumerate(rows) if i > title and row[1] == "Residence")
+    if [str(c)[:2] for c in rows[head][2:11]] != [f"{c:02d}" for c in range(1, 10)]:
+        raise SystemExit("MTC's workers by county have another layout than this script expects")
+    return {(h, w): float(rows[head + h][1 + w]) for h in range(1, 10) for w in range(1, 10)}
+
+
+def commutes(observed: dict[tuple[int, int], float], runs: dict[str, dict[tuple[int, int], float]]) -> list[str]:
+    """One row a pair of places: the share of the region's workers who live in one and work in the other, observed and in each run."""
+
+    def kind(pair: tuple[int, int]) -> str:
+        home, work = pair
+        if home == work:
+            return "Home and work in one county"
+        return next(n for n, (a, b) in COMMUTES.items() if home in a and work in b or home in b and work in a)
+
+    out = ["| | Observed | " + " | ".join(runs) + " |", "| --- |" + " ---: |" * (1 + len(runs))]
+    for name in ("Home and work in one county", *COMMUTES):
+        found = [
+            sum(n for pair, n in w.items() if kind(pair) == name) / sum(w.values()) for w in (observed, *runs.values())
+        ]
+        out.append(f"| {name} | " + " | ".join(f"{share:.1%}" for share in found) + " |")
+    return out
+
+
+def workers(run: Path) -> dict[tuple[int, int], float]:
+    """A run's workers by the counties of their home and usual workplace."""
+    made = run / "outputs" / "activitysim"
+    county = pl.read_parquet(made / "final_land_use.parquet", columns=["zone_id", "county_id"])
+    people = pl.scan_parquet(made / "final_persons.parquet").filter(pl.col("workplace_zone_id") > 0)
+    for place in ("home", "workplace"):
+        named = county.lazy().rename({"zone_id": f"{place}_zone_id", "county_id": place})
+        people = people.join(named, on=f"{place}_zone_id", how="left")
+    return {(h, w): n for h, w, n in people.group_by("home", "workplace").len().collect().iter_rows()}
+
+
 def main(cache: Path, folders: list[Path]) -> None:
     files = fetch(cache, MTC, MTC_SHA256) | fetch(cache, SURVEYS, SURVEYS_SHA256)
-    workbook, operators, surveys = files.values()
+    places, workbook, operators, surveys = files.values()
     trips = {
         f.name: pl.read_parquet(
             f / "outputs" / "activitysim" / "final_trips.parquet", columns=["trip_mode", "number_of_participants"]
@@ -142,6 +194,10 @@ def main(cache: Path, folders: list[Path]) -> None:
         print("\n### Boardings by operator\n")
         counted = boardings_by_operator(read_sheet(surveys, "Summary"))
         print("\n".join(riders(counted, pl.read_csv(operators, null_values="NA"), lines)))
+    print("\n### Where people live and work\n")
+    print(
+        "\n".join(commutes(workers_by_county(read_sheet(places, "CountyFlows")), {f.name: workers(f) for f in folders}))
+    )
 
 
 if __name__ == "__main__":

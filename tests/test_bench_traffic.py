@@ -170,3 +170,16 @@ def test_a_runs_trips_and_riders_beside_the_observed_ones():
     lines = pl.DataFrame({"line": ["120_RED", "120_BLUE", "110_J"], "boardings": [60.0, 20.0, 75.0]})
     said = compare.riders(counted, operators, {"run": lines})
     assert said[2:] == ["| BART | 0 | 0.80 |", "| SF Muni | 0 | 1.50 |", "| **All** | 0 | 1.03 |"]
+
+    sheet = [("ACS 2009-2013",), (None, "Residence"), ("ACS 2011-2015 B08301",)]
+    sheet += [(None, "Residence", *(f"{c:02d} A county" for c in range(1, 10)))]
+    sheet += [
+        (None, f"{h:02d}", *(10.0 if (h, w) in {(1, 1), (4, 1), (1, 2), (9, 8)} else 0.0 for w in range(1, 10)))
+        for h in range(1, 10)
+    ]
+    observed = compare.workers_by_county(sheet)
+    assert sum(observed.values()) == 40 and observed[4, 1] == 10
+    said = compare.commutes(observed, {"run": {(1, 5): 3, (5, 5): 1}})
+    assert "| Home and work in one county | 25.0% | 25.0% |" in said
+    assert "| East Bay and San Francisco | 25.0% | 75.0% |" in said
+    assert "| Between North Bay counties | 25.0% | 0.0% |" in said
