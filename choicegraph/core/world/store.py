@@ -314,16 +314,20 @@ class World:
             if any(read in written or (read[0], ALL) in written for read in self._reads[at]):
                 del self._derived[at]
 
-    def _kept(self, name: str, d: str) -> pl.Series | None:
-        """Derived column d of an entity as an earlier snapshot worked it out, if nothing it reads has changed."""
+    def _kept(self, name: str, d: str, by: Snapshot) -> pl.Series | None:
+        """Derived column d of an entity as an earlier snapshot worked it out, if nothing it reads has changed. None for
+        a snapshot from before the last write: what is kept holds for the tables as they are now."""
+        if by is not self._snapshot:
+            return None
         skims, values = self._derived.get((name, d), (None, None))
         return values if skims is self.current_skims() else None
 
     def _keep(self, name: str, values: pl.Series, by: Snapshot) -> None:
-        """Keep a derived column for the snapshots after the one it was worked out by."""
+        """Keep a derived column for the snapshots after the one it was worked out by, unless that one is from before
+        the last write."""
         at = (name, values.name)
         if by is not self._snapshot or not (self._wanted is None or at in self._wanted):
-            return  # a snapshot from before the last write may hold older columns
+            return
         if at not in self._reads:
             self._reads[at] = stored(self.decl, {at})
         self._derived[at] = (self.current_skims(), values)
@@ -586,6 +590,7 @@ class World:
 
     # ---------------------------------------------------------------- reads
     def snapshot(self) -> Snapshot:
+        """The tables as they stand: the same snapshot until a table is written."""
         if self._snapshot is None:
             self._snapshot = Snapshot(self)
         return self._snapshot

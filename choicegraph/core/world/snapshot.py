@@ -2,8 +2,8 @@
 
 A `Snapshot` hides from its callers how a derived column comes about: which columns it needs first, the rows of other
 tables it counts or adds up (each table joined and grouped once for all the columns that read it), the values at the
-end of its link paths, and what an earlier snapshot worked out that still holds. `World.snapshot()` makes one, and it
-stands until the world changes.
+end of its link paths, and what an earlier snapshot worked out that still holds. `World.snapshot()` gives the one of
+the world as it stands.
 
     snap = world.snapshot()
     snap.table("buildings")     # attrs + links as columns + derived attrs
@@ -44,9 +44,14 @@ def _plain_inner(inner: str, have: set[str]) -> bool:
 
 @dataclass
 class Snapshot:
+    """The tables as they stood when the snapshot was made. One held across a write goes on giving the rows and links
+    of before the write, also for what it is first asked for afterwards; `World.snapshot()` gives the new ones."""
+
     world: World
 
     def __post_init__(self) -> None:
+        # the frames, not copies of them: a write makes a new frame (see World)
+        self._rows, self._links = dict(self.world._rows), dict(self.world._links)
         self._tables: dict[str, pl.DataFrame] = {}
         self._partial: dict[str, pl.DataFrame] = {}  # derived columns worked out so far
         self._counted: dict[tuple[str, str], pl.Series] = {}  # (entity, aggregate's text): worked out together
@@ -59,9 +64,9 @@ class Snapshot:
         if link is None:
             raise DataError(f"link {name!r} is not declared")
         if link.many:
-            pairs = self.world._links.get(name)
+            pairs = self._links.get(name)
             return pairs if pairs is not None else pl.DataFrame(schema={"source": pl.Int64, "target": pl.Int64})
-        rows = self.world._rows.get(link.source)
+        rows = self._rows.get(link.source)
         if rows is None:
             return pl.DataFrame(schema={"source": pl.Int64, "target": pl.Int64})
         key = self.world._entity(link.source).key
@@ -71,11 +76,11 @@ class Snapshot:
         """The entity's stored frame as it is: key, attributes, weight and its links as columns.
         Before any row is added, its columns have no type yet, so formulas over them
         (count(vehicles, body == 'Van')) work on strings and numbers alike."""
-        if name not in self.world._rows:
+        if name not in self._rows:
             e = self.world._entity(name)
             links = {c: pl.Int64 for c in self.world._link_columns(name)}
             return pl.DataFrame(schema={e.key: pl.Int64, **{a: pl.Null for a in e.attrs}, **links})
-        return self.world._rows[name]
+        return self._rows[name]
 
     def raw(self, name: str) -> pl.DataFrame:
         """The entity's rows: its key, attributes and weight, without the link columns. A weight of 1.0
@@ -108,7 +113,7 @@ class Snapshot:
                 self._partial[name] = self._stored(name)  # as stored: no filter, no join, no copy
             have = set(self._partial[name].columns)
             wanted = sorted(set(need) & set(derived) - have)
-            kept = [k for d in wanted if (k := self.world._kept(name, d)) is not None]
+            kept = [k for d in wanted if (k := self.world._kept(name, d, by=self)) is not None]
             if kept:
                 self._partial[name] = self._partial[name].with_columns(kept)
             before = self._partial[name].columns
@@ -129,7 +134,7 @@ class Snapshot:
             d = stack.pop(0)
             if d in todo or d in self._partial[name].columns:
                 continue
-            kept = world._kept(name, d)
+            kept = world._kept(name, d, by=self)
             if kept is not None:
                 self._partial[name] = self._partial[name].with_columns(kept)
                 continue

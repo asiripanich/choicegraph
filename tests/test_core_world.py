@@ -412,6 +412,46 @@ def test_a_snapshot_from_before_a_write_keeps_nothing_for_those_after_it(world):
     assert world.snapshot().table("buildings")["big"].to_list() == [True, True, True]
 
 
+WRITES = {
+    "update": lambda w: w.update("zones", pl.DataFrame({"zone_id": [1, 2], "rent": [90.0, 90.0]})),
+    "link": lambda w: w.link("buildings.zone", [1], [2]),
+    "unlink": lambda w: w.unlink("firms.building", [1]),
+    "remove": lambda w: w.remove("buildings", [1]),  # the rows after it move up
+    "add": lambda w: w.add("zones", pl.DataFrame({"zone_id": [3, 1], "rent": [30.0, 90.0]})),
+}
+
+
+@pytest.mark.parametrize("seen", ["", "zones", "firms buildings zones"])
+@pytest.mark.parametrize("write", WRITES)
+def test_a_snapshot_held_across_a_write_goes_on_giving_the_tables_of_before(tmp_path, write, seen):
+    world = _derived_from(
+        tmp_path,
+        zones="{n: count(buildings), space: 'sum(buildings, floorspace)', dear: rent > 15}",
+        buildings="{big: floorspace > 100, rent: zone.rent}",
+        firms="{space: building.floorspace, rent: building.zone.rent}",
+    )
+
+    def read(snap) -> dict:
+        return {
+            "table": [snap.table(name).to_dict(as_series=False) for name in ("firms", "buildings", "zones")],
+            "raw": snap.raw("buildings").to_dict(as_series=False),
+            "links": snap.links("buildings.zone").rows(),
+            "formula": snap.formula("firms", "building.zone.rent + 1").to_list(),
+        }
+
+    before = read(world.snapshot())
+    world._snapshot, world._derived = None, {}
+    held = world.snapshot()
+    for name in seen.split():  # what it had read when the tables changed
+        held.columns(name, set())
+    WRITES[write](world)
+    after = read(world.snapshot())
+    assert after != before
+    assert read(held) == before
+    world._snapshot = None
+    assert read(world.snapshot()) == after  # nothing the held one worked out is kept for the tables of now
+
+
 def test_a_part_of_the_world_has_its_own_derived_columns(world):
     world.link("firms.sites", [1, 2, 2], [1, 2, 3])
     whole = world.snapshot().table("buildings")
