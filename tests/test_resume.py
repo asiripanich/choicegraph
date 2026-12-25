@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import warnings
 
 import polars as pl
 import pytest
@@ -394,6 +395,30 @@ def test_the_command_says_what_cannot_go_together(city, tmp_path, capsys):
     coefficients.write_text(coefficients.read_text().replace("b_cost,,-0.35", "b_cost,,-0.55"))
     assert run_cli("--from", tmp_path / "ck2", "-q", "--no-save") == 1
     assert "tour_mode.csv changed, read by travel.tour_mode" in capsys.readouterr().err
+
+
+def test_a_scenario_carried_on_says_when_the_base_run_it_started_from_is_gone(loop, tmp_path, capsys):
+    """Its loop starts elsewhere then; a loop that is over at the checkpoint keeps the record of where it started."""
+    folder, options = loop_between_steps(loop) / "scenarios", ["--option", "households=30", "-q", "--no-compile"]
+    folder.mkdir()
+    (folder / "dear.yaml").write_text("coefficients: {tour_mode: dear.csv}\n")
+    (folder / "dear.csv").write_text("name,index,value\nb_cost,,-0.7\n")
+    assert run_cli(loop, *options) == 0
+    assert run_cli(loop, "--scenario", "dear", "--checkpoint", "make_tours,count_tours", *options) == 0
+    before, after = sorted((loop / "runs" / "dear" / "state" / "checkpoints").iterdir())
+    started = json.loads((after / "run.json").read_text())["warm_start"]
+    shutil.rmtree(loop / "runs" / "base")
+    capsys.readouterr()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert run_cli("--from", after, "--out", tmp_path / "rest", "-q") == 0
+        assert run_cli("--from", before, "--cold", "--no-save", "-q") == 0  # as it was asked to
+    (said,) = [line for line in capsys.readouterr().out.splitlines() if line.startswith("loop:")]
+    assert said == "loop: starts from the project's skims (--cold)"
+    assert json.loads((tmp_path / "rest" / "run.json").read_text())["warm_start"] == started
+    assert choicegraph.load(tmp_path / "rest").warm.record()["warm_start"] == started is not None
+    with pytest.warns(UserWarning, match="was run again since or cannot be read.*\n.*no base run at runs/base"):
+        assert choicegraph.resume(before).warm.times is None
 
 
 def test_a_finished_run_records_the_files_every_step_read(city, tmp_path):

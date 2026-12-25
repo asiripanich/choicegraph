@@ -3,9 +3,12 @@ is the same in the scenario (core.saved.warm.find, shadow.same_targets); a choic
 the prices of its iteration before."""
 
 import json
+import shutil
+import warnings
 
 import numpy as np
 import polars as pl
+import pytest
 from polars.testing import assert_frame_equal
 
 import choicegraph
@@ -85,6 +88,25 @@ def test_a_scenario_starts_from_the_base_runs_prices(tmp_path, capsys, monkeypat
     assert "shadow prices: start afresh (--cold)" in capsys.readouterr().out
     assert json.loads((proj / "runs" / "c" / "run.json").read_text())["warm_prices"] is None
     assert base.height == 10
+
+
+def test_a_scenario_carried_on_says_when_the_prices_it_started_from_are_of_another_run(tmp_path):
+    proj, base = core(tmp_path / "p"), tmp_path / "p" / "runs" / "base" / "run.json"
+    scenario(proj, "pull", "coefficients:\n  workplace_location: pull.csv\n")
+    (proj / "scenarios" / "pull.csv").write_text("name,index,value\npull,,1.6\n")
+    assert main(["run", str(proj), *QUIET]) == 0
+    ck = ["--scenario", "pull", "--until", "workplace_location", "--out", str(tmp_path / "ck")]
+    assert main(["run", str(proj), *ck, *QUIET]) == 0
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        started = choicegraph.resume(tmp_path / "ck").warm.prices
+    assert started is not None
+    base.write_text(json.dumps({**json.loads(base.read_text()), "started": "2999-01-01T00:00:00+00:00"}))
+    with pytest.warns(UserWarning, match="was run again since.*\n.*shadow prices: start from those of runs/base"):
+        assert choicegraph.resume(tmp_path / "ck").warm.prices == started
+    shutil.rmtree(base.parent)
+    with pytest.warns(UserWarning, match="shadow prices: start afresh: there is no base run at runs/base"):
+        assert choicegraph.resume(tmp_path / "ck").warm.prices is None
 
 
 def test_a_run_read_back_and_saved_elsewhere_takes_its_prices_along(tmp_path):

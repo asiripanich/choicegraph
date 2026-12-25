@@ -248,8 +248,9 @@ last are in the choice log, `cg.log.demand`).
 
 A checkpoint can also be run on: the run that results equals one that never stopped, bit
 for bit (the tests compare every file). It has the outputs the steps before the checkpoint
-wrote, their rows in `steps.csv` and the households they skipped, and a scenario's loop
-starts where its first run's would have.
+wrote, their rows in `steps.csv` and the households they skipped. A scenario's loop
+starts where its first run's would have, from the [base run's road times](../scenarios.md); a warning says
+when those are gone or of another run.
 
 ```python
 cg.run_until("accessibility", save="runs/ck")

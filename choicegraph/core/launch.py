@@ -285,7 +285,8 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
         print(f"running {decl.name} ({mode})", flush=True)
         flows = f"flow {decl.flow} of {', '.join(decl.flows)}: " if len(decl.flows) > 1 else ""
         print(f"run order: {flows}{project.plan.order(project.declarations)}", flush=True)
-        project.warm = warm_start(request, project, mode, saved.folder)
+        project.warm = warm.find(project, mode, cold=request.cold, into=saved.folder)
+        _say_start(project.warm)
         if request.until:
             return _walk(request, project, saved, partial(project.run_until, request.until, mode=mode))
         return _walk(request, project, saved, partial(project.simulate, mode=mode))
@@ -293,10 +294,10 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
 
 def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, checkpoint: Path) -> _Done:
     """The rest of a run, from a checkpoint of it."""
-    project = Project.resume(checkpoint, saved.folder)
+    project = Project._resume(checkpoint, saved.folder, cold=request.cold)
     try:
         print(f"resuming {project.decl.name} from {checkpoint}", flush=True)
-        project.warm = warm_start(request, project, project._mode, saved.folder, runs.read(checkpoint))
+        _say_start(project.warm)
         return _walk(request, project, saved, project.finish)
     finally:
         if saved.folder is None:  # it made a temporary folder: gone when this ends
@@ -555,7 +556,8 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
         print(f"every step of every block: {saved.folder / runlog.FILE}", flush=True)
     probe = Project(decl, request.packages, request.options, build=False)
     probe.world.skim_catalog.build_stores()  # here, once, and not by the first block that needs it
-    warm = warm_start(request, probe, mode, saved.folder)
+    start = warm.find(probe, mode, cold=request.cold, into=saved.folder)
+    _say_start(start)
     if decl.save.checkpoints.on:
         print("project.yaml asks for checkpoints, which a run in blocks does not make")
     board = saved.board(
@@ -571,7 +573,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
             split.at_once,
             out=saved.folder,
             name=saved.name,
-            warm=warm,
+            warm=start,
             board=board,
         )
     print(f"done in {saved.seconds():.1f} s: {blocks.describe(outcome)}")
@@ -586,14 +588,10 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
 
 
 # ----------------------------------------------------------------------------------------- shared pieces
-def warm_start(
-    request: RunRequest, project: Project, mode: str, into: Path | None, ran: dict | None = None
-) -> warm.Warm:
-    """Where a scenario's loop and its shadow prices start (core.saved.warm.find). Says so on the run's first lines."""
-    found, lines = warm.find(project, mode, cold=request.cold, into=into, ran=ran)
-    for line in lines:
+def _say_start(start: warm.Warm) -> None:
+    """Where a scenario's loop and its shadow prices start, on the run's first lines."""
+    for line in start.lines:
         print(line, flush=True)
-    return found
 
 
 def parse_workers(value) -> int | str | None:

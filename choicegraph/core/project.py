@@ -1024,8 +1024,11 @@ class Project:
         shared: bool = False,
         keep_log: bool = False,
         carried: Carried | None = None,
+        cold: bool = False,
     ) -> "Project":
-        """resume, for a run in blocks.
+        """resume, for a run in blocks and for `choicegraph run --from`.
+
+        cold: a scenario's loop and shadow prices start afresh, wherever the checkpoint's run started them (--cold).
 
         team: a block of a run in blocks (core.steps.team.BlockTeam): the project then holds the block's share of the
         households only, and its log starts empty (the choices before the checkpoint stay in the checkpoint's log).
@@ -1065,7 +1068,7 @@ class Project:
         project._carried = Layout.of(folder)
         if carried is None:  # a run of its own from here on: what the steps before the checkpoint left is its own too
             checkpoints.copy_outputs(folder, into)
-            project.warm, _ = warm.find(project, project._mode, ran=meta)
+            project.warm = warm.find(project, project._mode, cold=cold, into=into, ran=meta)
         return project
 
     @classmethod
@@ -1142,6 +1145,7 @@ class Project:
             versions = None if carried is None else carried.versions
             saved_state.read(project, folder, saved, project.world._share, only, versions)
         if carried is None:
+            project.warm = warm.Warm.recorded(meta)
             project.progress.before = saved_steps(here.steps)
             project._skip.read(here, meta["skipped"])
         else:
