@@ -142,13 +142,15 @@ class _Prepare:
         return found
 
     def context(self, choosers: pl.DataFrame):
-        """The data context of one chunk of prepared choosers."""
+        """The data context of one chunk of prepared choosers. Its skims are those of now, as the prepare: formulas read
+        them, not those of when the rows were prepared: a step may write a skim version between two runs."""
         return self.snap.context(
             self.model.choosers,
             choosers=choosers,
             table=self.table,
             positions=self.positions,
             also=self.model.alternatives_entity,
+            skims=self.project.world.current_skims(),
         )
 
     def chunk(self, rows: pl.DataFrame) -> pl.DataFrame:

@@ -100,6 +100,38 @@ def test_a_step_writes_a_version_the_next_model_reads(tmp_path):
     assert cg.log.skims.filter(model="tour_mode")["iteration"].to_list() == [2]
 
 
+REPEAT = """
+
+def settle(step):
+    other, model, compiled = step.other_step("tour_mode")
+    ready = other.prepare(model)
+    out = {"before": ready.run(compiled).logsum}
+    for minutes in (60, 120):
+        with step.write_skims() as w:
+            for period in ("AM", "IP"):
+                w.add("car_time", period, np.full((25, 25), float(minutes)))
+        again, new = ready.run(compiled), other.prepare(model).run(compiled)
+        out |= {f"again_{minutes}": again.logsum, f"new_{minutes}": new.logsum}
+        step.attach("tours", ready.columns(["mins"]).rename({"mins": f"mins_{minutes}"}))
+    step.attach("tours", pl.DataFrame({"tour_id": again.keys, **out}))
+"""
+
+
+def test_a_prepared_handle_run_again_reads_the_skims_written_since(tmp_path):
+    step = "  - python: steps.settle\n    reads: [tours]\n    writes: [skims.car_time, tours]\n"
+    proj = add_step(copy_city(tmp_path / "proj"), step, REPEAT)
+    spec = proj / "packages" / "travel" / "models" / "tour_mode.yaml"
+    mins = "prepare:\n  derived:\n    mins: skim('car_time', 'AM', home_zone, dest_zone)\n\nkeys:\n"
+    spec.write_text(spec.read_text().replace("keys:\n", mins, 1))
+    cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 100})
+    cg.run_until("tour_mode")
+    tours = cg.view("tours")
+    assert tours["again_60"].equals(tours["new_60"], check_names=False)  # as a handle made after the write
+    assert tours["again_120"].equals(tours["new_120"], check_names=False)
+    assert tours["before"].mean() > tours["again_60"].mean() > tours["again_120"].mean()
+    assert (tours["mins_60"] == 60).all() and (tours["mins_120"] == 120).all()  # and the prepare: formulas agree
+
+
 def test_a_skim_not_under_writes_is_refused(tmp_path):
     cg = choicegraph.open(project(tmp_path, name="bus_ivt"), run_dir=tmp_path / "run", options={"households": 50})
     with pytest.raises(SpecError, match="add skims.bus_ivt under writes"):

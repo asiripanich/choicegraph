@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, cast
 
 import polars as pl
 
-from ...data import DataContext, RowIndex
+from ...data import DataContext, RowIndex, Skims
 from ...errors import DataError
 from ...narrow import WEIGHT, narrow, narrowable, weighted
 from ..packages.decl import LinkDecl
@@ -45,7 +45,8 @@ def _plain_inner(inner: str, have: set[str]) -> bool:
 @dataclass
 class Snapshot:
     """The tables as they stood when the snapshot was made. One held across a write goes on giving the rows, links and
-    skims of before the write, also for what it is first asked for afterwards; `World.snapshot()` gives the new ones."""
+    skims of before the write, also for what it is first asked for afterwards; `World.snapshot()` gives the new ones.
+    Its skims are there for as long as the run keeps their version (`keep_versions:` of a loop)."""
 
     world: World
 
@@ -373,6 +374,7 @@ class Snapshot:
         table=None,
         positions: dict | None = None,
         also: str | None = None,
+        skims: Skims | None = None,
     ) -> DataContext:
         """A DataContext for the engine, with namespaces from the declared links.
 
@@ -383,7 +385,9 @@ class Snapshot:
         `positions`: a dict the context keeps the row positions of its tables' keys in; contexts that
         share one (the chunks of a step) work out the positions in a related table once.
 
-        `also`: a table that no link reaches, whose rows a model's alternatives are (vehicle_types)."""
+        `also`: a table that no link reaches, whose rows a model's alternatives are (vehicle_types).
+
+        `skims`: the skims the model reads, instead of the snapshot's own."""
         table = table or self.table
         decl = self.world.decl
         rel = self.relations(chooser)
@@ -399,7 +403,7 @@ class Snapshot:
             tables,
             ids,
             cast("dict[str, tuple[str, str] | str]", rel),
-            self._skims.current(),
+            skims or self._skims.current(),
             zones,
             _pos_cache={} if positions is None else positions,
             links=frozenset(link.name for entity in decl.entities for link in decl.one_links(entity)),
