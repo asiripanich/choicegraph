@@ -47,6 +47,7 @@ from .saved import runs, seeds
 from .saved.results import MANY, SKIPPED, ZERO_WHEN_MISSING, Results, key_columns, value_shown
 from .settings import scenarios
 from .settings.extends import Layer
+from .tables import constants as constants_file
 
 if TYPE_CHECKING:
     from .settings.scenarios import Scenario
@@ -252,7 +253,6 @@ def edited_between(a: Results, b: Results) -> list[str]:
     if "project" not in was or "project" not in now:
         return []  # a run from before these were kept
     own = [s for s in (_scenario(a), _scenario(b)) if s is not None]
-    rows = {model for s in own for model in s.coefficients}
     out: list[str] = []
     # by name: the scenario's project may read its own copy of a file
     read = {
@@ -260,22 +260,67 @@ def edited_between(a: Results, b: Results) -> list[str]:
         for step in was["reads"]
         if step in now["reads"]
     }
-    # the coefficients that a scenario changes, which a model that takes a logsum of its model reads too
-    changed = {f for step, files in read.items() if step.partition(".")[2] in rows for f in files if f.endswith(".csv")}
+    # the coefficients files that a scenario changes rows of, which every model that reads one reads changed
+    changed = list(dict.fromkeys(f for side in (was, now) for f in side.get("changed", ())))
+    out += [Path(f).name for f in changed if _differ(_copy(a, f), _copy(b, f))]
     for step, files in read.items():
-        out += [f for f in files if f not in changed]
+        out += [f for f in files if f not in {Path(c).name for c in changed}]
         if was["settings"].get(step) != now["settings"].get(step):
             out.append(f"the settings of {step}")
     out += ["/".join(Path(f).parts[-2:]) for f in _unlike(was["declared"], now["declared"])]
     mine = {name for s in own for name in s.constants}
     x, y = (_constants(side) for side in (was, now))
     out += [f"c.{n}" for n in _unlike(x, y) if n in x and n in y and n not in mine]
+    out += [f"c.{n}" for n in sorted(mine & x.keys() & y.keys()) if _differ(_own_keys(a, n, own), _own_keys(b, n, own))]
     # an option, the sample and the seed have a line of their own
     said = {"seed", *(k for s in (a, b) for k in s.meta.get("options") or {})}
     said |= {f"inputs: {table}" for s in own for table in s.inputs} | {"skims:" for s in own if s.skims is not None}
     said |= {"skims: times:" for s in own if s.skims is not None or s.scaling is not None}
     out += [k for k in _unlike(was["project"], now["project"]) if k not in said]
     return list(dict.fromkeys(out))
+
+
+def edited_since(first: Results, run: Results) -> list[str]:
+    """What a run of a study read that is not what the study's first run read and that its own scenario file does not
+    change: `edited_between`, and what `compare` has lines of its own for."""
+    was, now = (s.meta["state"] for s in (first, run))
+    own = _scenario(run)
+    given = {"seed", *(k for s in (first, run) for k in s.meta.get("options") or {})} - set(own.options if own else ())
+    out = edited_between(first, run)
+    out += [k for k in _unlike(was["project"], now["project"]) if k in given]
+    if _steps(was) != _steps(now):
+        out.append("the steps of the run")
+    if was["summaries"] != now["summaries"]:
+        out.append("the summaries")
+    return out
+
+
+def _steps(state: dict) -> tuple:
+    """The steps of a run in order, and its loops; how many versions a loop keeps on disk changes no result."""
+    loops = {name: {**loop, "keep_versions": None} for name, loop in state["plan"]["loops"].items()}
+    return state["plan"]["steps"], state["plan"]["stages"], loops
+
+
+def _copy(side: Results, file: str) -> bytes | None:
+    """A package's file as the run's own config/ has it, which is without the rows that a scenario changes; None for a
+    package that comes with choicegraph, and for a run that keeps no config/."""
+    path = side.folder / runs.CONFIG / "packages" / file
+    return path.read_bytes() if path.is_file() else None
+
+
+def _own_keys(side: Results, name: str, by: list[Scenario]) -> dict | None:
+    """What a run had for the keys that no scenario gives, of a constant that one changes: a table. None for a number,
+    and for a run that keeps no config/."""
+    value = constants_file.read(side.folder / runs.CONFIG).get(name) if (side.folder / runs.CONFIG).is_dir() else None
+    given = [s.constants[name] for s in by if name in s.constants]
+    if not isinstance(value, dict) or not all(isinstance(g, dict) for g in given):
+        return None
+    return {k: v for k, v in value.items() if k not in {str(key) for g in given for key in g}}
+
+
+def _differ(x: object, y: object) -> bool:
+    """Whether two runs had something else, as far as both keep it."""
+    return x is not None and y is not None and x != y
 
 
 def _unlike(x: dict, y: dict) -> list:

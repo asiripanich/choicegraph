@@ -149,6 +149,16 @@ def test_a_study_names_its_inputs(city):
             "only entries that change by a percent",
         ),
         ({"runs": 3, "vary": {"constants": {"a": {"as": "b", "to": 1}, "b": HALF}}}, "as: stands alone"),
+        (
+            {
+                "runs": 3,
+                "vary": {
+                    "constants": {"a": {**HALF, "name": "x"}, "b": {"as": "a"}},
+                    "skims": {"a": {**HALF, "name": "y"}},
+                },
+            },
+            "b: as: 'a' is an entry of two headings: name its input, x or y",
+        ),
         ({"runs": 3, "vary": {"skims": {"a": {"from": 1, "to": 2}}}}, "a skim changes by a percent"),
         ({"runs": 3, "vary": {"constants": {"a": {"values": ["x", "y"]}}}}, "only an option takes names"),
         ({"runs": 3, "vary": {"options": {"a": {"from": 1, "to": 2}}}}, "an option takes values:"),
@@ -316,6 +326,22 @@ def test_what_a_scenario_sets_to_0_or_switches_off_does_not_vary_in_it(city):
         f"{what}: free has it at 0 or switched off, so it does not vary there"
         for what in ("walk_limit", "b_cost", "mu[pt]")
     ]
+
+
+def test_a_range_in_the_numbers_own_unit_beside_what_a_scenario_sets_to_0(city):
+    (city / "scenarios" / "free.yaml").write_text("constants: {walk_limit: 0}\ncoefficients: {tour_mode: free.csv}\n")
+    (city / "scenarios" / "free.csv").write_text("name,index,value\nb_cost,,0\n")
+    sd = {"sd": 0.5}
+    vary = {"constants": {"walk_limit": sd, "free": sd}, "coefficients": {"tour_mode": {"b_cost": sd}}}
+    draws = {"walk_limit": 0.5, "free": 0.5, "b_cost": 0.5}
+    _, decl, rows = drawn(city, vary, draws, "free")
+    assert decl.constants.values["walk_limit"] == 0 and rows["tour_mode.csv"]["b_cost", ""] == {"value": 0}
+    assert decl.constants.values["free"] == 0.5  # the project's own 0 varies
+
+
+def test_an_option_that_is_a_number_in_the_project_and_a_word_in_a_draw(city):
+    of = Changes.of(study(city, {"options": {"firms": {"values": ["all", 500]}}}), ProjectDecl.load(city), None)
+    assert of.notes([{"firms": "all"}, {"firms": 500}]) == []
 
 
 def test_a_scenario_that_changes_the_same_number_in_other_words(city):

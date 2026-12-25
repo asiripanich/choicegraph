@@ -179,8 +179,10 @@ def study_file(folder: Path) -> str:
 
 
 def test_a_scenario_file_outside_the_project_runs_and_reads_back(city, tmp_path, monkeypatch, capsys):
-    monkeypatch.chdir(tmp_path)
-    given, file = study_file(tmp_path), tmp_path / "studies" / "made" / "dear_007.yaml"
+    folder = tmp_path / "mine, or yours"  # a path may hold the comma that parts two scenarios
+    monkeypatch.chdir(folder.parent)
+    given = f"{folder.name}/{study_file(folder)}"
+    file = tmp_path / given
     assert main(["config", str(city), "--scenario", given]) == 0
     assert f"with {given}" in (out := capsys.readouterr().out) and "scenarios/" not in out
     assert main(["run", str(city), *OPT]) == main(["run", str(city), "--scenario", given, *OPT]) == 0

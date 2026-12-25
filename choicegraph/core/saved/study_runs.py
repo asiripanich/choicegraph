@@ -88,13 +88,13 @@ def has_numbers(run: Path) -> bool:
 def summary(folder: str | Path) -> dict:
     """What `choicegraph list` shows of a study as one row, in the shape of a run.json."""
     meta = read(folder)
-    wanted = meta["wanted"]
+    wanted = meta.get("wanted") or []
     done = [meta["runs"][name] for name in finished(meta) if name in wanted]
     whole = f"{len(done)} runs finished" if len(done) == len(wanted) else f"{len(done)} of {len(wanted)} runs"
     return {
         **meta,
         "status": f"study running, {whole}" if runs.status(meta) == "running" else f"study, {whole}",
-        "scenario": ",".join(meta["scenarios"]) or None,
+        "scenario": ",".join(meta.get("scenarios") or []) or None,
         "seconds": round(sum(run["seconds"] for run in done), 1) if done else None,
         "peak_gb": max((run["peak_gb"] or 0 for run in done), default=None),
     }

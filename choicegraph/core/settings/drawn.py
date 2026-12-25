@@ -156,7 +156,7 @@ class Changes:
             mine = [n for n in self.numbers if n.entry.input == input_ and _is_number(n.own) and n.own]
             turned = 0
             for draw in draws:
-                turned += any(float(n.value(draw)) * float(n.own) < 0 for n in mine)
+                turned += any(_sign(n.value(draw)) * _sign(n.own) < 0 for n in mine)
             if turned:
                 out.append(f"{input_}: changes its sign in {turned} of {len(draws)} draws")
             below = sum(float(d[input_]) < -1 for d in draws) if any(e.input == input_ for e, _ in self.skims) else 0
@@ -289,6 +289,12 @@ def _is_number(value: object) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool)
 
 
+def _sign(value: Value) -> int:
+    """-1, 0 or 1; 0 for what is no number, as an option may be."""
+    x = float(value) if _is_number(value) else 0.0
+    return (x > 0) - (x < 0)
+
+
 def _by_code(constant: object) -> object:
     """A constant as a scenario gives it, a table keyed by text: 1 and '1' are one code."""
     return {str(k): v for k, v in constant.items()} if isinstance(constant, dict) else constant
@@ -336,10 +342,12 @@ def _constants(entry: Varied, decl: ProjectDecl) -> list[Number]:
     else:
         found = [Number(entry, name, value)]
     scenario = decl.scenario
-    if scenario is not None and not (entry.range.percent or entry.range.around) and name in scenario.constants:
+    if scenario is not None and name in scenario.constants:
         given = scenario.constants[name]
-        if not isinstance(given, dict) or {n.key for n in found} & {str(k) for k in given}:
+        by_it = [n for n in found if not isinstance(given, dict) or n.key in {str(k) for k in given}]
+        if by_it and not (entry.range.percent or entry.range.around):
             raise _set_by(entry, decl, ("constants", name), name)
+        found = [n for n in found if n.own != 0 or n not in by_it]  # what a scenario sets to 0 stays 0
     return _checked(entry, found, decl)
 
 
@@ -386,7 +394,11 @@ def _coefficients(entry: Varied, cells: list[Cell], before: set[Cell], decl: Pro
         if given is not None:
             assert entry.model is not None
             raise _set_by(entry, decl, (COEFFICIENTS, entry.model), given.shown)
-    on = [Number(entry, c.name, c.value, cell=c) for c in found if abs(c.value) < OFF]
+    on = [
+        Number(entry, c.name, c.value, cell=c)
+        for c in found
+        if abs(c.value) < OFF and (c.value != 0 or c in before)  # what a scenario sets to 0 stays 0
+    ]
     if not on and decl.scenario is None:
         raise SpecError(f"{entry.where}: is at {found[0].value:g}, which switches an alternative off")
     return _checked(entry, on, decl)

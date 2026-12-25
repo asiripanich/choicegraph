@@ -114,7 +114,7 @@ def _ticks(low: float, high: float) -> list[float]:
 def percent(x: float, step: float = 0.0) -> str:
     """+4%, −0.5%, 0%: with the decimals that a step of the axis needs, or else two figures."""
     if step:
-        decimals = next(d for d in range(12) if math.isclose(round(step, d), step))
+        decimals = next((d for d in range(12) if math.isclose(round(step, d), step)), 12)
     else:
         decimals = max(1 - math.floor(math.log10(abs(x) or 1)), 0)
     said = f"{abs(x):.{decimals}f}%"

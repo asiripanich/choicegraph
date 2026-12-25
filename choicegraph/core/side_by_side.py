@@ -189,7 +189,9 @@ def run_each(args) -> int:
     """`run --scenario a,b` and `run --seeds N`: each scenario with each seed in a process of its own, as many at
     once as fit the memory budget, else one after another (core.side_by_side). A run that fails is reported and the
     others still run; the exit code is 1 when any failed. NotRun, before any starts, when one of them is refused."""
-    names: list[str | None] = [n.strip() for n in args.scenario.split(",")] if args.scenario else [None]
+    names: list[str | None] = [args.scenario or None]
+    if args.scenario and not Path(args.scenario).is_file():  # a path may hold a comma
+        names = [n.strip() for n in args.scenario.split(",")]
     _refuse(args, names)
     base = None if args.base is None else base_folder(args.base, args.project)
     several = [_scenario(args, n) for n in names]  # a misspelt name stops the lot before anything runs

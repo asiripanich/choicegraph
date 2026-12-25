@@ -227,9 +227,30 @@ def test_coefficients_that_the_scenario_changes_are_no_edit_in_any_step_that_rea
         reads = meta["state"]["reads"]
         for step in ("travel.tour_mode", next(s for s in reads if s != "travel.tour_mode")):
             reads[step]["packages/travel/models/tour_mode.csv"] = digest
+        meta["state"]["changed"] = ["travel/models/tour_mode.csv"] if folder == run else []
         (folder / "run.json").write_text(json.dumps(meta))
     base, other = (Results.of(city / "runs" / name, "compare") for name in ("base", "short_walks"))
     assert edited_between(base, other) == []
+    table = run / "config" / "packages" / "travel" / "models" / "tour_mode.csv"  # without the scenario's rows
+    table.write_text(table.read_text().replace("-0.35", "-0.3"))
+    assert edited_between(base, other) == ["tour_mode.csv"]
+
+
+def test_an_edit_to_a_key_of_a_table_that_the_scenario_does_not_change(city):
+    base, run = (city / "runs" / name for name in ("base", "short_walks"))
+    scenario = run / "config" / "scenarios" / "short_walks.yaml"
+    says = yaml.safe_load(scenario.read_text())
+    scenario.write_text(yaml.safe_dump({**says, "constants": {**says.get("constants", {}), "fare": {"bus": 2}}}))
+    for folder, fare in ((base, {"bus": 1, "rail": 3}), (run, {"bus": 2, "rail": 3})):
+        meta = json.loads((folder / "run.json").read_text())
+        meta["state"]["constants"]["declared"]["fare"] = str(fare)  # the run read it
+        (folder / "run.json").write_text(json.dumps(meta))
+        file = folder / "config" / "constants.yaml"
+        file.write_text(yaml.safe_dump({**(yaml.safe_load(file.read_text()) if file.exists() else {}), "fare": fare}))
+    two = [Results.of(folder, "compare") for folder in (base, run)]
+    assert edited_between(*two) == []
+    file.write_text(file.read_text().replace("rail: 3", "rail: 4"))
+    assert edited_between(*two) == ["c.fare"]
 
 
 def test_compare_does_not_name_an_option_the_scenario_sets(city):

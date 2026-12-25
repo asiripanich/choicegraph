@@ -13,7 +13,8 @@ import yaml
 
 from choicegraph.cli import main
 from choicegraph.core import side_by_side, study_plan
-from choicegraph.core.saved import runs, study_runs
+from choicegraph.core.saved import resume, runs, study_runs
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.machine.locks import lock_file
 from citydata import Ended, copy_city
 
@@ -51,6 +52,17 @@ def ran(tmp_path_factory):
     return city, made
 
 
+def as_it_is(meta, out, decl):
+    """What a run keeps of the project that it read, from the project as it is now."""
+    state, own = meta["state"], [*decl.load_package("travel").changed]
+    state["project"] |= {k: str(v) for k, v in {**decl.options, "seed": decl.seed}.items() if k != "sample"}
+    state["summaries"] = resume.summaries_digest([decl.load_package("travel")])
+    state["changed"] = [f"travel/{rel.as_posix()}" for rel in own]
+    meta["seed"] = decl.seed
+    shutil.rmtree(out / "config")
+    runs.write_config(decl, out)
+
+
 @pytest.fixture()
 def city(ran, tmp_path, monkeypatch):
     """A copy of the project, where a run takes no time: `started` keeps the command lines, and `fails` the names of the
@@ -64,6 +76,7 @@ def city(ran, tmp_path, monkeypatch):
         started: list = []
         fails: set = set()
         before: dict = {}  # name of a run -> what happens just before it starts
+        edited = False
 
         def study(self, *args):
             self.started.clear()
@@ -76,23 +89,24 @@ def city(ran, tmp_path, monkeypatch):
             path = self.root / file
             assert old in path.read_text()
             path.write_text(path.read_text().replace(old, new))
+            City.edited = True
 
     def start(argv, console):
         City.started.append(argv)
         out = Path(argv[argv.index("--out") + 1])
         City.before.get(out.name, lambda: None)()
+        file = argv[argv.index("--scenario") + 1] if "--scenario" in argv else None
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(made, out)
         meta, failed = json.loads((out / "run.json").read_text()), out.name in City.fails
+        if City.edited:
+            as_it_is(meta, out, ProjectDecl.load(City.root, scenario=file))
+        elif file is not None:
+            shutil.copytree(Path(file).parent, out / "config" / "scenarios")
         meta |= {"name": out.name, "peak_gb": 0.5} | ({"status": "failed", "message": "no luck"} if failed else {})
-        if "--scenario" in argv:
-            file = Path(argv[argv.index("--scenario") + 1])
-            says = yaml.safe_load(file.read_text()).get("constants", {})
-            walk = says.get("walk_limit", 3)
-            meta |= {"scenario": file.stem, "scenario_file": str(file)}
-            (out / "config" / "scenarios").mkdir()
-            for part in file.parent.glob(f"{file.stem}.*"):  # and its coefficients
-                shutil.copy(part, out / "config" / "scenarios")
+        if file is not None:
+            walk = yaml.safe_load(Path(file).read_text()).get("constants", {}).get("walk_limit", 3)
+            meta |= {"scenario": Path(file).stem, "scenario_file": file}
             (out / "outputs" / "travel" / "summaries" / "tour_count.csv").write_text(f"count\n{1000 + 100 * walk}\n")
         (out / "run.json").write_text(json.dumps(meta))
         return Ended(int(failed))
@@ -150,12 +164,12 @@ def test_the_same_command_carries_on(city, capsys):
 
 
 def test_more_or_fewer_draws(city, capsys):
-    assert city.study("--runs", "2") == 0
+    assert city.study("--runs", "1") == 0
     numbers = city.folder / "runs" / "short_001" / "numbers.parquet"
     numbers.write_bytes(numbers.read_bytes()[:-9])  # a damaged one is made again
-    assert city.study("--runs", "3") == 0 and city.names() == ["short_001", "base_003", "short_003"]
+    assert city.study("--runs", "2") == 0 and city.names() == ["short_001", "base_002", "short_002"]
     capsys.readouterr()
-    assert city.study("--runs", "1") == 0 and city.names() == []  # the first draw of the 3
+    assert city.study("--runs", "1") == 0 and city.names() == []  # the first draw of the 2
     assert "the one run gives" in capsys.readouterr().out
     assert city.study("--runs", "2", "--plan") == 0
     assert "nothing was run (--plan); 6 of 6 runs are there" in capsys.readouterr().out
@@ -183,6 +197,35 @@ def test_an_edit_while_the_study_runs_stops_it(city, capsys):
     made.write_text(now)
     city.before.clear()
     assert city.study("--runs", "1") == 0
+
+
+@pytest.mark.parametrize(
+    ("file", "old", "new", "said"),
+    [
+        ("project.yaml", "seed: 42", "seed: 43", "seed"),
+        ("project.yaml", "households: 3000", "households: 500", "households"),
+        ("packages/travel/models/summaries.yaml", "stat: count", "stat: count, where: period == 1", "the summaries"),
+    ],
+)
+def test_an_edit_that_compare_has_a_line_of_its_own_for_stops_it_too(city, capsys, file, old, new, said):
+    city.before["base_001"] = lambda: city.edit(file, old, new)
+    assert city.study("--runs", "1") == 1
+    assert f"base_001: the project was edited while the study ran ({said})" in capsys.readouterr().out
+    city.before.clear()
+    city.edit(file, new, old)
+    assert city.study("--runs", "1") == 0 and set(city.names()) == {"base_001", "short_001"}
+
+
+def test_a_step_that_is_gone_is_an_edit(city, capsys):
+    assert city.study("--runs", "1") == 0
+    made = city.folder / "runs" / "base_000" / "run.json"
+    now = json.loads(made.read_text())
+    now["state"]["reads"]["travel.parking"] = {}
+    now["state"]["plan"]["steps"].append("travel.parking")
+    made.write_text(json.dumps(now))
+    capsys.readouterr()
+    assert city.study("--runs", "2") == 2
+    assert "  - the project: travel.parking is no longer a step of it" in capsys.readouterr().err
 
 
 def test_a_run_starts_where_the_first_one_ended(city, capsys, monkeypatch):
@@ -226,6 +269,39 @@ def test_a_study_that_was_killed_reads_the_run_that_had_finished(city):
     left.mkdir()
     assert city.study("--runs", "2") == 0 and city.names() == ["base_002"]
     assert read.stat().st_mtime_ns == was and not left.exists()
+
+
+def test_a_study_that_was_killed_during_its_first_run_reads_that_run(city, capsys):
+    assert city.study("--runs", "1") == 0
+    meta = study_runs.read(city.folder)
+    first = {**meta["runs"]["base_000"], "status": "running"}
+    runs.put(city.folder / "study.json", meta | {"status": "running", "pid": 2**22 + 1, "runs": {"base_000": first}})
+    (city.folder / "runs" / "base_000" / "numbers.parquet").unlink()
+    assert city.study("--runs", "1") == 0 and city.names() == ["short_000", "base_001", "short_001"]
+
+
+def test_a_study_that_was_killed_before_the_new_one_had_a_run_comes_back(city, capsys):
+    assert city.study("--runs", "1") == 0
+    first = study_runs.read(city.folder)
+    city.folder.rename(city.root / "runs" / "limits.before")
+    city.folder.mkdir()
+    going = {"base_000": {**first["runs"]["base_000"], "status": "running"}}
+    runs.put(city.folder / "study.json", first | {"status": "running", "pid": 2**22 + 1, "runs": going})
+    capsys.readouterr()
+    assert city.study("--runs", "1") == 0 and city.names() == []
+    assert "limits is as it was" in capsys.readouterr().out and not (city.root / "runs" / "limits.before").exists()
+
+
+def test_a_study_json_that_cannot_be_read_is_not_replaced(city, capsys, monkeypatch):
+    assert city.study("--runs", "1") == 0
+    file = city.folder / "study.json"
+    file.write_text(file.read_text()[:200])
+    assert city.study("--runs", "1") == 2 and city.names() == []
+    assert "study.json cannot be read, so its runs are not known" in capsys.readouterr().err
+    file.write_text('{"status": "deleted"}')  # as one that was being removed
+    monkeypatch.chdir(city.root)
+    assert main(["study"]) == 0 and "0 runs finished" in capsys.readouterr().out
+    assert city.study("--runs", "1") == 0 and len(city.names()) == 4
 
 
 @pytest.mark.parametrize(
@@ -346,7 +422,7 @@ def test_the_other_commands_know_a_study(city, capsys):
 @pytest.mark.slow
 def test_a_whole_study_of_the_city(ran, tmp_path):
     """Real runs, each a process of its own, two at a time, of a project whose own runs keep checkpoints."""
-    city = tmp_path / "city"
+    city = tmp_path / "city, tested"
     shutil.copytree(ran[0], city)
     project = city / "project.yaml"
     project.write_text(project.read_text().replace("save:\n", "save:\n  checkpoints: all\n"))

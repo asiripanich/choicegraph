@@ -86,7 +86,7 @@ def test_the_shares_of_results_whose_shares_are_known():
     assert got["still"] == ([], [], {**got["still"][2], "share": None, "moved_by": None, "explained": None, "sd": 0.0})
 
 
-@pytest.mark.parametrize(("n", "mean", "largest"), [(12, 0.09, 0.56), (30, 0.034, 0.21), (100, 0.02, 0.09)])
+@pytest.mark.parametrize(("n", "mean", "largest"), [(12, 0.094, 0.56), (30, 0.034, 0.21), (100, 0.02, 0.09)])
 def test_the_share_that_chance_gives_an_input(n, mean, largest):
     """A result of noise alone gives each of 5 inputs 3.4% on average with 30 runs, and 2% with 100; the largest of the
     five is under 21% and 9% in 19 of 20 studies. `chance` is what one input stays under in 19 of 20, also when few
@@ -354,8 +354,9 @@ def test_the_page_draws_what_a_scenario_changes_even_when_the_base_has_none_of_i
     assert "tripsas it is -" in page and "all 12 runs lie between \u221222 to \u221211" in page
 
 
-def test_the_names_of_the_tables_and_the_rows_are_the_same_in_every_run(tmp_path):
-    def finished(name, **summaries):
+@pytest.fixture()
+def finished(tmp_path):
+    def make(name, **summaries):
         folder = tmp_path / name
         (folder / "outputs" / "p" / "summaries").mkdir(parents=True)
         (folder / "run.json").write_text('{"status": "finished", "seconds": 5}')
@@ -363,6 +364,60 @@ def test_the_names_of_the_tables_and_the_rows_are_the_same_in_every_run(tmp_path
             (folder / "outputs" / "p" / "summaries" / f"{summary}.csv").write_text(text)
         return folder
 
+    return make
+
+
+@pytest.mark.parametrize(
+    ("project", "drawn"),
+    [
+        ("1,100\n2,50\nunknown,1\n", "1,110\n2,55\n"),
+        ("1,100\n2,50\n", "1.0,110\n2.0,55\n2.5,1\n"),
+        ("true,100\nfalse,50\n", "true,110\nfalse,55\nmaybe,1\n"),
+        ("01,100\n02,50\nn/a,1\n", "01,110\n02,55\n"),
+    ],
+)
+def test_a_group_is_one_whatever_type_its_column_has_in_a_run(finished, project, drawn):
+    first = numbers(finished("a", sizes=f"size,count\n{project}"))
+    found = ranges({0: first, 1: numbers(finished("b", sizes=f"size,count\n{drawn}"), first)}, {}).ranges
+    rows = found.filter(pl.col("table") == "sizes").select("project", "low", "high").rows()
+    assert rows[:2] == [(100, 110, 110), (50, 55, 55)] and len(rows) == 3
+
+
+def test_a_group_column_called_row(finished, tmp_path):
+    first = numbers(finished("a", by="row,count\nA,100\nB,50\n"))
+    second = numbers(finished("b", by="row,count\nA,101\nB,51\n"), first)
+    files = write({"base": ranges({0: first, 1: second}, {})}, tmp_path)
+    by = pl.read_csv(next(p for p in files if p.name == "by.csv"))
+    assert by.select("row", "project", "low").rows() == [("A", 100, 101), ("B", 50, 51)]
+
+
+def test_a_share_is_at_most_all_of_it():
+    x = {"a": np.array([-0.9, -0.6, -0.2, 0.1, 0.3, 0.5, 0.8, 1.0])}
+    x["b"] = x["a"] + np.array([0.3, -0.3, 0.2, -0.2, 0.2, -0.3, 0.3, -0.2])
+    share = fitted(x, y=x["a"] - 0.3 * x["b"])["y"][0]
+    assert share == pytest.approx([1, 0]) and max(share) <= 1
+
+
+def test_the_page_of_results_that_differ_by_rounding_alone(tmp_path):
+    """Most runs give 0.3 or 0.1 + 0.2, and two of the hundred 0.31."""
+    x = draws(100, "a")
+    minutes = {k: 0.31 if k in (3, 70) else 0.3 if k % 2 else 0.1 + 0.2 for k in range(101)}
+    found = {"base": ranges({k: run(trips=100 + k, mean_trip={"car": m, "bus": m}) for k, m in minutes.items()}, x)}
+    page = report(found, x, {"name": "s"}, tmp_path).read_text()
+    assert "0.3000" in page and "0.30000" not in "\n".join([page, *lines(found)])
+
+
+def test_totals_that_only_seem_to_move_alike_are_rows_of_their_own(tmp_path):
+    """Those that move in fewer than 5 runs of 100 have the range 0 to 0, and those that a scenario takes to 0 one end."""
+    x = draws(100, "a")
+    base = {k: run(ferry=50, toll=20, moved=1000 + 5 * (k in (3, 50)), school=77 + (k == 9)) for k in range(101)}
+    free = {k: run(ferry=0, toll=0, moved=1000, school=77) for k in range(101)}
+    change = ranges(changes(Grid.of(free), Grid.of(base)), x)
+    page = report({"base": ranges(base, x), beside("free"): change}, x, {"name": "s"}, tmp_path).read_text()
+    assert "ferry, toll" not in page and "moved, school" not in page and "−20" in page and "77" in page
+
+
+def test_the_names_of_the_tables_and_the_rows_are_the_same_in_every_run(finished, tmp_path):
     odd = {
         "roads": "zone,count\n7,1\n8,2\n", "seconds": "count\n4\n", "totals": "zone,count\n1,2\n2,3\n",
         "totals_summary": "zone,count\n1,4\n2,5\n",

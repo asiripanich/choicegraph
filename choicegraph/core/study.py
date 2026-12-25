@@ -34,7 +34,7 @@ from ..errors import SpecError
 from ..machine import interrupt
 from ..machine.locks import lock_file
 from . import side_by_side, study_results
-from .compare import edited_between
+from .compare import edited_since
 from .launch import NotRun, option_pairs
 from .saved import runs, study_runs
 from .saved.results import Results
@@ -76,6 +76,7 @@ def run_study(args) -> int:
 
 
 def _go(plan: Plan, args) -> int:
+    _put_back(plan)
     kept = _kept(plan, args.again)
     if kept is not None and kept["keep"] != plan.study.keep:
         print(f"note: the runs that are there were made with keep: {kept['keep']}, and stay as they are", flush=True)
@@ -131,6 +132,30 @@ def _going(folder: Path) -> dict[str, int]:
     return out
 
 
+def _put_back(plan: Plan) -> None:
+    """The study that --again was replacing when it was killed, before a run of the new one had finished."""
+    before = runs.beside(plan.folder)
+    if not study_runs.is_study(before) or not study_runs.finished(study_runs.read(before)):
+        return
+    if plan.folder.exists():
+        if not study_runs.is_study(plan.folder) or _ended(plan.folder, study_runs.read(plan.folder)):
+            return
+        runs.clear(plan.folder)
+    before.rename(plan.folder)
+    print(f"no run of the study that was to replace it had finished, so {plan.folder} is as it was", flush=True)
+
+
+def _ended(folder: Path, meta: dict) -> list[str]:
+    """The runs that finished, also those that did when the study itself was gone already."""
+    return [
+        name
+        for name, run in meta["runs"].items()
+        if run["status"] == "finished"
+        or (run["status"] == "running" and runs.is_run(at := study_runs.run_folder(folder, name)))
+        and runs.read(at).get("status") == "finished"
+    ]
+
+
 def _settle(plan: Plan, record: study_runs.Record) -> None:
     """The study that --again replaced goes once this one has all its runs, and comes back when this one has none."""
     before = runs.beside(plan.folder)
@@ -138,7 +163,7 @@ def _settle(plan: Plan, record: study_runs.Record) -> None:
         return
     if len(_finished(plan, record.meta)) == len(plan.runs) or not study_runs.finished(study_runs.read(before)):
         runs.clear(before)
-    elif study_runs.finished(record.meta):
+    elif _ended(plan.folder, record.meta):
         print(f"the study it replaces is kept in {before} until this one has all its runs")
     else:
         runs.clear(plan.folder)
@@ -151,13 +176,23 @@ def _kept(plan: Plan, again: bool) -> dict | None:
     if not study_runs.is_study(plan.folder):
         runs.replaceable(plan.folder, study=True)  # says what is in the way
         return None
+    if again:
+        return None
     kept = study_runs.read(plan.folder)
-    if again or not study_runs.finished(kept):
+    if "status" not in kept:
+        raise NotRun(
+            f"{plan.folder / study_runs.FILE} cannot be read, so its runs are not known: put it right, or run "
+            "the study with --again to make them all again"
+        )
+    if not _ended(plan.folder, kept):
         return None
     changed = _changed(plan, kept)
     if changed:
+        before = runs.beside(plan.folder)
+        if study_runs.is_study(before) and (have := len(study_runs.finished(study_runs.read(before)))):
+            changed.append(f"the study that these runs were to replace is still in {before}, with {have} runs")
         raise NotRun(
-            f"the {len(study_runs.finished(kept))} runs in {plan.folder} are not what this study would run now. Run it "
+            f"the {len(_ended(plan.folder, kept))} runs in {plan.folder} are not what this study would run now. Run it "
             "with --again to replace them all, or copy the study's file under another name to keep both. What changed:",
             changed,
         )
@@ -194,10 +229,12 @@ def _changed(plan: Plan, kept: dict) -> list[str]:
             out.append(f"the skims of {scenario}")
     if kept["summaries"] != now["summaries"]:
         out.append("the project's summaries, or the Python of one")
-    folders = [study_runs.run_folder(plan.folder, name) for name in study_runs.finished(kept)]
+    folders = [study_runs.run_folder(plan.folder, name) for name in _ended(plan.folder, kept)]
     one = next((f for f in folders if runs.is_run(f)), None)  # base_000, as it is the first
     if one is not None:
-        out += list(dict.fromkeys(f"the project: {s.reason}" for s in status(one, plan.decl.root).stale if s.own))
+        project = status(one, plan.decl.root)
+        out += list(dict.fromkeys(f"the project: {s.reason}" for s in project.stale if s.own))
+        out += [f"the project: {step} is no longer a step of it" for step in project.gone]
     if out:
         return out
     same = {run.name for run in _finished(plan, kept)}
@@ -269,9 +306,8 @@ def _use(plan: Plan, record: study_runs.Record, run: Planned, **about: object) -
     folder, first = (study_runs.run_folder(plan.folder, name) for name in (run.name, FIRST))
     whole = plan.study.keep == studies.RUNS or run.name == FIRST
     try:
-        other = plan.edited()
-        if run.name != FIRST:
-            other += edited_between(Results.of(first, "a study"), Results.of(folder, "a study"))
+        of = Results.of(folder, "a study")
+        other = plan.edited(of) if run.name == FIRST else edited_since(Results.of(first, "a study"), of)
         if other:
             raise _Edited(f"the project was edited while the study ran ({', '.join(dict.fromkeys(other))})")
         if not study_runs.has_numbers(folder):  # there when a study was killed before the folder was thinned
@@ -429,7 +465,7 @@ def results(plan: Plan, there: list[Planned]) -> dict[str, Found]:
         "description": plan.study.description,
         "project": plan.decl.name,
         "varies": {i: r.said for i, r in plan.study.inputs.items()},
-        "own": {i: v if isinstance(v, str) else float(v) for i, v in own.items() if v is not None},
+        "own": {i: _own(v) for i, v in own.items() if v is not None},
     }
     study_results.report(found, inputs(each[BASE]), about, plan.folder)
     _write_inputs(plan, seen, own)
@@ -440,6 +476,10 @@ def results(plan: Plan, there: list[Planned]) -> dict[str, Found]:
     ]
     pl.concat(every).sink_parquet(plan.folder / study_runs.VALUES)
     return found
+
+
+def _own(value: object) -> float | str:
+    return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else str(value)
 
 
 def _write_inputs(plan: Plan, seen: list[dict[str, Value]], own: dict[str, Value | None]) -> None:

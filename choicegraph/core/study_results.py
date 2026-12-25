@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import shutil
 from collections import Counter
 from collections.abc import Container, Mapping, Sequence
@@ -70,6 +71,7 @@ NAMED = 0.05  # an input with a smaller share is not named
 SAME = 1e-9  # a difference this small beside the number itself is the rounding of a sum
 
 PASSES = "loop passes: "
+_NUMBER = re.compile(r"-?\d+(\.\d+)?")
 COST = pl.col("row").is_in([SECONDS, MEMORY, SKIPPED]) | pl.col("row").str.starts_with(PASSES)  # not results
 SUMS = [*ZERO_WHEN_MISSING, "vehicle_distance", "vehicle_hours", "boardings", "passenger_hours", "passenger_distance"]
 ORDER = ["project", "low", "middle", "high", "mean", "sd", "moved_by", "share", "explained", "runs"]
@@ -111,11 +113,14 @@ def numbers(folder: Path, first: pl.DataFrame | None = None) -> pl.DataFrame:
     taken = {TOTALS, *(df["table"][0] for df in tables if df.height), *run.summaries}
     before = _group_names(first)
     for name, df in run.summaries.items():
+        own = key_columns(run.declared.get(name), df)
+        if ROW in df.columns:  # a group column of that name, and not the number of a row
+            df, own = df.rename({ROW: f"{ROW}_"}), [f"{ROW}_" if c == ROW else c for c in own]
         table = name if name not in (TOTALS, "roads", "transit") else _free(name, taken)  # a file of ranges/ each
         taken.add(table)
         keys = before.get(table)
         if keys is None or not set(keys) <= set(df.columns):
-            keys = key_columns(run.declared.get(name), df)
+            keys = own
         values = [c for c in df.columns if c not in keys and df[c].dtype.is_numeric()]
         if not values:
             continue
@@ -153,12 +158,25 @@ def _row_names(df: pl.DataFrame, keys: list[str]) -> list[str]:
     """The group columns of each row as JSON, with the row's number among those that they don't tell apart."""
     out, seen = [], Counter[str]()
     for row in df.select(keys).iter_rows(named=True) if keys else [{}] * df.height:
+        row = {k: _code(v) for k, v in row.items()}
         name = json.dumps(row, ensure_ascii=False, default=str)
         seen[name] += 1
         if not keys or seen[name] > 1:
             name = json.dumps({**row, ROW: seen[name]}, ensure_ascii=False, default=str)
         out.append(name)
     return out
+
+
+def _code(value: object) -> object:
+    """A group's value whatever else its column has in this run: a CSV column of 1 and 2 is read as whole numbers, as
+    text beside "unknown" and as fractions beside 0.5, and 1 is one group in all of them."""
+    if isinstance(value, str):
+        if value in ("true", "false"):
+            return value == "true"
+        if not _NUMBER.fullmatch(value):
+            return value
+        value = float(value) if "." in value else int(value)
+    return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
 def _measures(name: str, df: pl.DataFrame) -> pl.DataFrame:
@@ -353,7 +371,9 @@ class Terms:
         across = y @ x
         slope = (across @ vectors[:, keep] / size[keep]) @ vectors[:, keep].T
         share = (slope * across) @ self.whose / (y * y).sum(1, keepdims=True)
-        left = (1 - share.sum(1)) * (n - 1) / (n - 1 - keep.sum())
+        together = share.sum(1)
+        share = share.clip(0, 1)  # of inputs that go together by chance, as in few runs, one can pass 1 and one 0
+        left = (1 - together) * (n - 1) / (n - 1 - keep.sum())
         explained = np.clip(1 - left, 0, 1)
         names = np.isnan(self.step)
         effect = (slope * np.where(names, 0, self.step)) @ self.whose
@@ -361,7 +381,7 @@ class Terms:
             level = slope[:, self.whose[:, j] == 1]  # beside the first name, which is 0
             effect[:, j] = level.max(1).clip(0) - level.min(1).clip(None, 0)
         free = n - 1 - int(keep.sum())
-        chance = (1 - share.sum(1)).clip(0)[:, None] * [_chance(int(k), free) for k in self.whose.sum(0)]
+        chance = (1 - together).clip(0)[:, None] * [_chance(int(k), free) for k in self.whose.sum(0)]
         return share, effect, chance, explained
 
 
@@ -531,6 +551,7 @@ def _numbers_said(r: Mapping, change: bool = False) -> tuple[str, str, str, str]
     some = [x for x in all_four if x is not None]
     size = abs(r["high"] - r["low"]) if r["low"] is not None else 0
     most = max(map(abs, some), default=0) or 1
+    size = size if size > SAME * most else 0
     decimals = 1 - math.floor(math.log10(size)) if size else max(3 - math.floor(math.log10(most)), 0)
     if all(r[c] is None or r[c] == round(r[c]) for c in ("project", "low", "high")):
         decimals = min(decimals, 0)
@@ -735,13 +756,15 @@ def report(found: dict[str, Found], inputs: dict[str, np.ndarray], about: About,
 
 def _main(base: Found, f: Found, order: list[str]) -> tuple[pl.DataFrame, pl.DataFrame, str]:
     """What the page draws of f, the base or a scenario's changes: the totals that move, those that move most first,
-    and the largest rows of the first small table by one column of names, with its title. Totals that move alike
-    (trips, and trips per household) are one row, with the names of the others in `alike`."""
+    and the largest rows of the first small table by one column of names, with its title. Totals that move alike in
+    every way (trips, and trips per household) are one row, with the names of the others in `alike`."""
     change = f is not base
     moved = _in_percent(_totals(f).moved(change), base, change)
-    same = [pl.col("by_low", "by_high").round(7), pl.when(pl.col("by_low").is_null()).then("label").alias("alone")]
-    alike = moved.group_by(*same, maintain_order=True)
-    moved = alike.agg(pl.exclude("by_low", "by_high").first(), alike=pl.col("label").slice(1)).drop("alone")
+    ends = ["by_low", "by_high", "by_mean", "by_sd"]
+    still = pl.col("by_low").is_null() | (pl.col("by_low") == pl.col("by_high"))  # which says nothing of how it moves
+    moved = moved.with_columns(alone=pl.when(still).then("label"))
+    alike = moved.group_by(*ends, "alone", maintain_order=True)
+    moved = alike.agg(pl.exclude(*ends, "alone").first(), alike=pl.col("label").slice(1)).drop("alone")
     totals = moved.sort("size", descending=True, nulls_last=True, maintain_order=True)
     small = next(iter(_small(f, change, order)), None)
     if small is None:
@@ -753,15 +776,17 @@ def _main(base: Found, f: Found, order: list[str]) -> tuple[pl.DataFrame, pl.Dat
 
 def _in_percent(rows: pl.DataFrame, base: Found, change: bool) -> pl.DataFrame:
     """rows with whole, the size of the base's own value (of its middle run when the project has none); by_own, by_low,
-    by_middle and by_high in percent of it, away from it or, for a change, from 0; and size, how far it moves. All
-    are null when the whole is 0."""
+    by_middle, by_high and by_mean in percent of it, away from it or, for a change, from 0; by_sd; and size, how far it
+    moves. All are null when the whole is 0."""
     own = base.ranges.select(*KEYS, whole=pl.coalesce("project", "middle").abs())
     less = 0.0 if change else pl.coalesce("project", "middle")
     whole = pl.when(pl.col("whole") > 0).then("whole")
     rows = rows.join(own, on=KEYS, how="left", maintain_order="left").with_columns(whole)
     rows = rows.with_columns(
-        (100 * (pl.col(c) - less) / pl.col("whole")).alias(f"by_{c if c != 'project' else 'own'}")
-        for c in ("project", "low", "middle", "high")
+        (100 * (pl.col(c) - (0.0 if c == "sd" else less)) / pl.col("whole"))
+        .round(7)
+        .alias(f"by_{c if c != 'project' else 'own'}")
+        for c in ("project", "low", "middle", "high", "mean", "sd")
     )
     return rows.with_columns(size=pl.col("by_middle").abs() if change else pl.col("by_high") - pl.col("by_low"))
 

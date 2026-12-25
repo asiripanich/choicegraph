@@ -777,7 +777,8 @@ def cmd_run(args) -> int:
         raise NotRun("--seeds cannot go with --from: a checkpoint carries on with the seed its run had")
     if args.project:
         _say_skills(args.project)
-    if args.seeds is not None or (args.scenario and "," in args.scenario):
+    several = args.scenario and "," in args.scenario and not Path(args.scenario).is_file()  # a path may hold a comma
+    if args.seeds is not None or several:
         return run_each(args)
     if args.at_once is not None:
         raise NotRun("--at-once goes with --seeds or several scenarios (--workers N runs one run on N processes)")

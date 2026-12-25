@@ -183,9 +183,10 @@ def _varied(raw: dict, where: str, lines: dict[tuple, int]) -> tuple[Varied, ...
             raise SpecError(f"{here}: values: of an option are the values themselves, not percents")
         called[input_] = (range_, f"{at}: {what}")
         whose.append(input_)
-    by_full = {
-        f"{model}.{what}" if model else what: input_ for (_, model, what, *_), input_ in zip(found, whose) if input_
-    }
+    by_full: dict[str, list[str]] = {}
+    for (_, model, what, *_), input_ in zip(found, whose):
+        if input_:
+            by_full.setdefault(f"{model}.{what}" if model else what, []).append(input_)
     out = []
     for (heading, model, what, entry, at), input_ in zip(found, whose):
         if not input_:
@@ -215,15 +216,17 @@ def _entries(raw: dict, where: str, lines: dict[tuple, int]) -> Iterator[tuple[s
                 yield heading, None if model is None else str(model), str(what), entry or {}, line
 
 
-def _moves_with(entry: dict, heading: str, where: str, called: dict, by_full: dict[str, str]) -> str:
+def _moves_with(entry: dict, heading: str, where: str, called: dict, by_full: dict[str, list[str]]) -> str:
     """The input that `as:` names: by what the results call it, or by its model and coefficient."""
     if set(entry) != {"as"}:
         raise SpecError(f"{where}: as: stands alone: the entry takes the range and the draws of the one it names")
     name = str(entry["as"])
-    input_ = name if name in called else by_full.get(name)
-    if input_ is None:
+    fits = [name] if name in called else by_full.get(name, [])
+    if len(fits) > 1:
+        raise SpecError(f"{where}: as: {name!r} is an entry of two headings: name its input, {' or '.join(fits)}")
+    if not fits:
         others = f"; the inputs are {', '.join(called)}" if called else "; one entry at least has a range of its own"
         raise SpecError(f"{where}: as: no input {name!r}{closest(name, [*called, *by_full], others)}")
-    if heading == OPTIONS or not called[input_][0].percent:
+    if heading == OPTIONS or not called[fits[0]][0].percent:
         raise SpecError(f"{where}: as: {name}: only entries that change by a percent can move together")
-    return input_
+    return fits[0]

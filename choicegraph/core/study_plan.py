@@ -12,7 +12,6 @@ Without it, how far a loop had still to go would look like the effect of a scena
 
 from __future__ import annotations
 
-import hashlib
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -25,7 +24,8 @@ from ..errors import SpecError
 from .launch import NotRun, has_loop
 from .lint.graph import describe
 from .saved import runs, study_runs
-from .saved.resume import sha256_of
+from .saved.results import Results
+from .saved.resume import sha256_of, summaries_digest
 from .settings import options, studies
 from .settings.drawn import Changes, Draws
 from .settings.project_decl import ProjectDecl
@@ -33,6 +33,7 @@ from .settings.ranges import uniforms
 from .settings.studies import BASE, Study
 from .steps.steps import ModelStep
 from .study_results import runs_needed
+from .tables import constants
 from .world.catalog import SKIMS_OPTION, SkimCatalog, build_catalog, held_skims, store_folders
 
 FIRST = study_runs.run_name(BASE, 0)
@@ -127,13 +128,18 @@ class Plan:
             "flow": self.decl.flow,
             "options": {k: str(v) for k, v in given.items() if k not in _NO_MATTER},
             "skims": self.skims,
-            "summaries": _summaries_digest(self.decl),
+            "summaries": summaries_digest(self.decl.load_package(name) for name in self.decl.packages),
         }
 
-    def edited(self) -> list[str]:
-        """The files of `tables` that were edited since. A drawn run says that its rows of them are others anyway, so its
-        record can't tell."""
-        return [f.name for f, digest in self.tables.items() if not f.is_file() or sha256_of(f) != digest]
+    def edited(self, first: Results) -> list[str]:
+        """What the study's first run read that is not what the draws were made from: the project was edited between."""
+        out = [f.name for f, digest in self.tables.items() if not f.is_file() or sha256_of(f) != digest]
+        read, said = first.meta["state"], self.settings
+        if constants.read(first.folder / runs.CONFIG) != self.decl.constants.values:
+            out.append(constants.FILE)
+        if first.meta["seed"] != said["seed"]:
+            out.append("seed")
+        return [*out, *(["the summaries"] if read["summaries"] != said["summaries"] else [])]
 
     def lint(self) -> list[str]:
         """Refuse the study when lint finds a problem in the project, or in a scenario with the first draw. Returns what
@@ -195,17 +201,3 @@ def _skims(decl: ProjectDecl, given: dict, make: bool) -> tuple[set[str] | None,
     if not folders or not all((f / "manifest.json").is_file() for f in folders):
         return None, None
     return held_skims(folders), catalog.digest()
-
-
-def _summaries_digest(decl: ProjectDecl) -> str:
-    """What the summaries of the project say, and the Python files of those that are functions: `choicegraph status` tells
-    what changes a choice, and a summary changes none."""
-    said = hashlib.sha256()
-    for name in decl.packages:
-        pkg = decl.load_package(name)
-        for summary in pkg.summaries.values():
-            said.update(repr(summary).encode())
-            if summary.function is not None:
-                file = pkg.find(f"{summary.function.rpartition('.')[0]}.py")
-                said.update(b"" if file is None else file.read_bytes())
-    return said.hexdigest()[:12]
