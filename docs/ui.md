@@ -112,6 +112,14 @@ utilities:
   - p.b_rain[alt] * dest.rain_days   # Rainy days at the destination
 ```
 
+The extension's words name no unit of distance, as skims may be in miles or kilometres; those of the MTC and SANDAG starters
+say miles. Say yours in `packages/activitysim/words.yaml` of the project, and the panels of the Compare tab name it too:
+
+```yaml
+data:
+  od.DIST: Kilometres to the zone
+```
+
 Nothing in a run reads these words.
 
 ## Editing a model
