@@ -6,8 +6,8 @@ them with no download and holds the result to the estimates that ActivitySim pub
 
 | File | What |
 | --- | --- |
-| `households.csv`, `persons.csv` | the survey: 2,000 households of San Francisco and their 4,405 people |
-| `land_use.csv` | its 190 zones |
+| `households.parquet`, `persons.parquet` | the survey: 2,000 households of San Francisco and their 4,405 people |
+| `land_use.parquet` | its 190 zones |
 | `published.csv` | the estimates that ActivitySim's own tests hold its estimation tool (Larch) to, those that it moved |
 
 The skims are not here. The two models take six numbers from them, which `make_data.py` works out and keeps as columns: the

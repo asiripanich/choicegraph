@@ -78,7 +78,7 @@ def test_the_estimates_are_those_that_activitysim_publishes(tmp_path, capsys) ->
     (survey / "packages" / "activitysim" / "entities.yaml").write_text(SHOPS, encoding="utf-8")
     (survey / "inputs").mkdir()
     for table in ("households", "persons", "land_use"):
-        shutil.copy2(data / f"{table}.csv", survey / "inputs")
+        pl.read_parquet(data / f"{table}.parquet").write_csv(survey / "inputs" / f"{table}.csv")
     with h5py.File(survey / "inputs" / "skims.omx", "w") as omx:
         omx.attrs["OMX_VERSION"] = np.bytes_("0.2")
         omx.attrs["SHAPE"] = np.array([190, 190], dtype=np.int32)

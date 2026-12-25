@@ -40,9 +40,13 @@ def main(work: Path) -> None:
         zones = survey.view("zones", derived=set()).select(pl.col("zone_id").alias("ZONE"), *SHOPS)
         saved = survey.view("households", derived={SAVED}).select("household_id", SAVED)
     households = pl.read_csv(inputs / "households.csv").select(HOUSEHOLDS)
-    households.join(saved, on="household_id", maintain_order="left").write_csv(OUT / "households.csv")
-    pl.read_csv(inputs / "persons.csv").select(PERSONS).write_csv(OUT / "persons.csv")
-    pl.read_csv(inputs / "land_use.csv").join(zones, on="ZONE", maintain_order="left").write_csv(OUT / "land_use.csv")
+    tables = {
+        "households": households.join(saved, on="household_id", maintain_order="left"),
+        "persons": pl.read_csv(inputs / "persons.csv").select(PERSONS),
+        "land_use": pl.read_csv(inputs / "land_use.csv").join(zones, on="ZONE", maintain_order="left"),
+    }
+    for name, table in tables.items():
+        table.write_parquet(OUT / f"{name}.parquet", compression_level=19)
     found = []
     with tarfile.open(work / "cache" / COMMIT) as tar:
         for model in ("auto_ownership", "free_parking"):
