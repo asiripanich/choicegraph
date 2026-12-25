@@ -35,6 +35,7 @@ import polars as pl
 
 from ..._near import near
 from ...errors import SpecError
+from ..reporting.colour import bare, mark
 from ..reporting.words import count, percent, rows_of, table
 from ..tables.matrices import DEMAND_SCHEMA
 from ..tables.stack import link_file
@@ -680,9 +681,13 @@ def _noun(key: str) -> str:
 
 @dataclass
 class Explanation:
-    text: str
+    marked: str  # the words, marked for colour (core.reporting.colour)
     terms: pl.DataFrame  # term, mean contribution toward the chosen options
     count: float
+
+    @property
+    def text(self) -> str:
+        return bare(self.marked)
 
     def __str__(self) -> str:
         return self.text
@@ -768,7 +773,7 @@ class LogQuery:
         )
         if not any(self.log.models[m].reasons for m in self.frame["model"].unique()):
             note = "this kind of model keeps no reasons"
-        return Explanation(f"{told.text}\n\nNote: {note}.", told.terms, told.count)
+        return Explanation(f"{told.marked}\n\n{mark('strong', 'Note:')} {note}.", told.terms, told.count)
 
     def how_to_keep(self) -> str:
         """The run option that keeps reasons for these choices: their households when the choosers are households, else
@@ -786,13 +791,13 @@ class LogQuery:
         if terms.height:
             pulls = [(t, v) for t, v in terms.iter_rows() if v]
             rows = [
-                ("For it", ", ".join([_short(t) for t, v in pulls if v > 0][:top])),
-                ("Against it", ", ".join([_short(t) for t, v in pulls if v < 0][:top])),
+                (mark(style, head), mark(style, ", ".join([_short(t) for t, v in pulls if v * sign > 0][:top])))
+                for style, head, sign in (("more", "For it", 1), ("less", "Against it", -1))
             ]
             rows = [row for row in rows if row[1]]
             text += f"\n\nCompared with the average option:\n{rows_of(rows)}" if rows else ""
             if explained < df.height:  # save: reasons: kept a sample or households
-                text += f"\n\nNote: from the {explained:,} of {df.height:,} choices whose reasons {'were kept' if reasons is None else 'are worked out'}."
+                text += f"\n\n{mark('strong', 'Note:')} from the {explained:,} of {df.height:,} choices whose reasons {'were kept' if reasons is None else 'are worked out'}."
         return Explanation(text, terms, n)
 
     def _terms(self, reasons: pl.DataFrame | None) -> tuple[pl.DataFrame, int]:
@@ -829,11 +834,11 @@ class LogQuery:
             models = [self.filters["model"]]
         names = self.log._names(models[0]) if len(models) == 1 else Names("choosers", "key", None, None)
         what = self._describe()
-        head = f"{names.many(n)} took {what}." if what else f"{names.many(n)} chose."
+        head = f"{names.many(n)} took {mark('taken', what)}." if what else f"{names.many(n)} chose."
         if 0 < df.height <= EACH:
             lines = [
                 f"{f'{model}: ' if len(models) > 1 else ''}{self.log._names(model).chooser(key)} took "
-                f"{self.log._names(model).option(option)} ({percent(prob)})"
+                f"{mark('taken', self.log._names(model).option(option))} ({percent(prob)})"
                 for model, key, option, prob in df.sort("model", "key")
                 .select("model", "key", "option", "prob")
                 .iter_rows()
