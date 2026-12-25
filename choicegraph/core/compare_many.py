@@ -1,7 +1,8 @@
-"""choicegraph compare A,B --segment NAME: several runs beside one base, or runs for a part of the population.
+"""choicegraph compare A,B --segment NAME: runs beside one base, for everyone or for a part of the population.
 
     runs/A/compare/                 the tables of A beside the base, as `choicegraph compare A` writes them, and
-      models/<model>.csv            the shares of each model's alternatives, or of its bins, side by side as a summary's are
+      models/<model>.csv            the shares of each model's alternatives, or of its bins, side by side as a summary's
+                                    are: of several runs or, with --models, of one
     runs/A/compare/<segment>/       the same tables, of the rows that the segment keeps: summaries/, models/, seeds.csv and
                                     compare.json, which says what the segment is and what it does not reach
 
@@ -24,7 +25,7 @@ import polars as pl
 
 from ..errors import SpecError
 from .compare import FOLDER, Comparison, clear, read_region, together, totals
-from .dashboard.board import SEEDS, STUDY, Beside, Board, View, written
+from .dashboard.board import SEEDS, STUDY, Beside, Board, Run, View, written
 from .dashboard.rows import Column, Shown
 from .saved import runs
 from .saved.beside import OtherPeople, side_by_side
@@ -67,6 +68,13 @@ def save(
     found = compare_many(board, base, names, segment, anyway)
     write(found)
     return found.folders
+
+
+def region(board: Board, base: str, name: str, anyway: bool = False) -> Comparison:
+    """What a run says of the whole region, beside the base: its roads, transit, trips in the matrices and what it cost."""
+    first, b = board.pair(base, name, anyway)
+    each = {k: Comparison(a, r) for k, (a, r) in enumerate(b.pairs)}
+    return _as_one(first, b, each, [*b.notes, *board.told(b)])
 
 
 def write(found: Compared) -> None:
@@ -112,16 +120,20 @@ def _tables(view: View, name: str, b: Beside, segment: Segment | None, out_of_re
                 (c.summaries if s.step is None else c.models)[s.name] = table
             elif s.step is None and (shown.base or column):
                 c.only_one.append(s.name)
-    told = view.notes.get(name, [])
+    return _as_one(view.base, b, each, view.notes.get(name, []))
+
+
+def _as_one(base: Run, b: Beside, each: Mapping[int, Comparison], told: Sequence[str]) -> Comparison:
+    """The comparison of a run, from those of its seeds: with what they say of the region, and their means and ranges."""
     for c in each.values():
         c.told = list(told)
         c.left_out = {side.name: len(side.skipped()) for side in (c.base, c.scenario)}
-        if segment is None:
+        if c.segment is None:
             read_region(c)
         c.totals = totals(c)
-    if not (view.base.kind == b.run.kind == SEEDS):
+    if not (base.kind == b.run.kind == SEEDS):
         return each[0]
-    first, last = (Results(run.folder, {"name": run.name}) for run in (view.base, b.run))
+    first, last = (Results(run.folder, {"name": run.name}) for run in (base, b.run))
     seeds = [int(r.meta.get("seed") or 0) for _, r in b.pairs]
     out = together(first, last, dict(zip(seeds, each.values(), strict=True)), list(told))
     out.left_out = {n: sum(c.left_out[n] for c in each.values()) for n in each[0].left_out}

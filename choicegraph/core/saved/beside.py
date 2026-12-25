@@ -1,7 +1,7 @@
 """Two saved runs beside each other: whether they are of the same people, what they were told differently, and any table of
 theirs side by side.
 
-`choicegraph compare` (core.compare) and the scenario dashboard (core.dashboard.board) put runs beside each other with this,
+`choicegraph compare` (core.compare_many) and the scenario dashboard (core.dashboard.board) put runs beside each other with this,
 and a study checks with it that no run of its own was made by another version of the project.
 """
 

@@ -18,7 +18,6 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ...errors import SpecError
 from . import runs
 
 FILE = "seeds.json"
@@ -152,26 +151,3 @@ class Record:
         for name in runs.process():
             self.meta.pop(name, None)
         self._write()
-
-
-def of_seed(folder: Path, seed: int) -> Path:
-    """The run of one seed; a SpecError that names the seeds there are when it is not among them."""
-    run = folder_of(folder, seed)
-    if not runs.is_run(run):
-        have = ", ".join(map(str, run_metas(folder))) or "none"
-        raise SpecError(f"{folder} has no run with seed {seed} (it has: {have})")
-    return run
-
-
-def pairs(scenario: Path, base: Path) -> tuple[dict[int, tuple[Path, Path]], list[str]]:
-    """seed -> (the scenario's run, the base's run) for the seeds both finished, and a line about the others."""
-    ours, theirs = finished(scenario), finished(base)
-    both = {k: (ours[k], theirs[k]) for k in ours if k in theirs}
-    if not both:
-        raise SpecError(
-            f"{scenario} and {base} have no seed that both finished, so there is nothing to compare: "
-            "run both with the same --seeds"
-        )
-    alone = sorted({*read(scenario)["seeds"], *read(base)["seeds"]} - set(both))
-    left = [f"seed {', '.join(map(str, alone))} left out: not finished in both {scenario.name} and {base.name}"]
-    return both, left if alone else []

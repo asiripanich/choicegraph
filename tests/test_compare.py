@@ -1,4 +1,4 @@
-"""choicegraph compare: a scenario's saved run beside its base run (core.compare)."""
+"""choicegraph compare: a scenario's saved run beside its base run (core.compare, core.compare_many)."""
 
 import json
 import shutil
@@ -10,13 +10,27 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
-from choicegraph.core.compare import compare, edited_between, mean_of, side_by_side
+from choicegraph.core.compare import Comparison
+from choicegraph.core.compare_many import Compared, compare_many
+from choicegraph.core.compare_table import lines
+from choicegraph.core.dashboard.board import Board
+from choicegraph.core.saved.beside import edited_between, mean_of, side_by_side
 from choicegraph.core.saved.results import Results, key_columns
 from choicegraph.errors import SpecError
 from choicegraph.omx import write_omx
 from citydata import Ended, copy_city
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
+
+
+def shown(city: Path, run: str = "short_walks", base: str = "base") -> Compared:
+    """What `choicegraph compare RUN --base BASE` has to print."""
+    return compare_many(Board(city, models=False), base, [run])
+
+
+def compare(city: Path, run: str = "short_walks", base: str = "base") -> Comparison:
+    """The tables it writes."""
+    return shown(city, run, base).each[run]
 
 
 @pytest.fixture(scope="module")
@@ -74,7 +88,8 @@ def test_households_either_run_skipped_are_left_out_of_both(city, capsys):
     skipped.write_parquet(scen / "outputs" / "skipped_households.parquet")
     capsys.readouterr()
     assert main(["compare", "short_walks", str(city)]) == 0
-    assert "households left out of both runs: those a run skipped (1 by short_walks)" in capsys.readouterr().out
+    said = " ".join(capsys.readouterr().out.split())
+    assert "the households that a run skipped are left out of all (1 by short_walks), but for the trips" in said
     income = pl.read_csv(scen / "compare" / "summaries" / "household_income.csv")
     assert income["count_base"].sum() == households["count"].sum() - 1  # the base's own summaries, without it
     assert income["count_scenario"].sum() == households["count"].sum() - 1
@@ -99,12 +114,11 @@ def test_trip_matrices_and_road_volumes_are_added_up(city):
         ("all", "vehicle_distance", 23.0),
         ("all", "vehicle_hours", 2.0),
     ]
-    result = compare(city / "runs" / "short_walks", city / "runs" / "base")
+    result = compare(city)
     assert result.trips.row(0) == ("roads/trips_am.omx", "car", 4.0, 8.0, 4.0)
     am = result.roads.filter(pl.col("period") == "AM")
     assert am["measure"].to_list() == ["vehicle_distance", "vehicle_hours"] and am["change"].to_list() == [15.0, 1.0]
-    lines = result.lines()
-    assert any(line.startswith("vehicle distance") and "+15 (+65.2%)" in line for line in lines)
+    assert any(line.startswith("vehicle distance") and "+15 (+65.2%)" in line for line in lines(shown(city)))
 
 
 def test_transit_riders_are_added_up(city):
@@ -129,11 +143,11 @@ def test_transit_riders_are_added_up(city):
         ("all", "all", "passenger_hours", 1.9),  # (10 x 6 + 10 x 3 + 4 x 6) / 60
         ("all", "all", "passenger_distance", 19.0),
     ]
-    result = compare(city / "runs" / "short_walks", city / "runs" / "base")
+    result = compare(city)
     am = result.transit.filter((pl.col("period") == "AM") & (pl.col("type") == "local"))
     assert am["measure"].to_list() == ["boardings", "passenger_hours", "passenger_distance"]
     assert am["change"].to_list() == pytest.approx([20.0, 3.0, 30.0])
-    assert any(line.startswith("transit boardings") and "+20 (+142.9%)" in line for line in result.lines())
+    assert any(line.startswith("transit boardings") and "+20 (+142.9%)" in line for line in lines(shown(city)))
 
 
 def test_rows_only_one_run_has_count_zero_and_rows_without_keys_match_in_order():
@@ -169,32 +183,32 @@ def test_a_run_given_as_a_folder_is_compared_from_anywhere(city, tmp_path, monke
             assert f"to compare two runs, use choicegraph compare {a} --base {b}" in capsys.readouterr().err
 
 
-def test_compare_needs_a_finished_base(city):
+def test_compare_needs_a_finished_base(city, capsys):
     meta = city / "runs" / "base" / "run.json"
     meta.write_text(meta.read_text().replace('"status": "finished"', '"status": "failed"'))
     with pytest.raises(SpecError, match="the run is failed; compare reads finished runs"):
-        compare(city / "runs" / "short_walks", city / "runs" / "base")
-    with pytest.raises(SpecError, match="give --base another run"):
-        compare(city / "runs" / "short_walks", city / "runs" / "short_walks")
+        compare(city)
+    assert main(["compare", "short_walks", str(city), "--base", "short_walks"]) == 2
+    assert "give --base another run" in capsys.readouterr().err
     (city / "runs" / "base" / "run.json").unlink()
     assert main(["compare", "short_walks", str(city)]) == 2  # no base run to compare with
 
 
 def test_compare_stops_when_the_runs_are_of_different_people(city, capsys):
-    base, scen = city / "runs" / "base", city / "runs" / "short_walks"
+    scen = city / "runs" / "short_walks"
     meta = scen / "run.json"
     was = json.loads(meta.read_text())
     meta.write_text(json.dumps({**was, "sample_rates": {"households": 0.2}}))
     with pytest.raises(SpecError, match="base ran all households and short_walks 20% of households, .*--anyway"):
-        compare(scen, base)
+        compare(city)
     meta.write_text(json.dumps({**was, "seed": 7, "options": {**was["options"], "households": 60, "sample": 9}}))
     assert main(["compare", "short_walks", str(city)]) == 2
     capsys.readouterr()
     assert main(["compare", "short_walks", str(city), "--anyway"]) == 0
     out = capsys.readouterr().out
-    assert "note: base ran with seed 42 and short_walks with seed 7" in out
-    assert "note: option households: base 30, short_walks 60" in out
-    assert "note: option sample: base has none, short_walks 9" in out
+    assert "note: short_walks: base ran with seed 42 and short_walks with seed 7" in out
+    assert "note: short_walks: option households: base 30, short_walks 60" in out
+    assert "note: short_walks: option sample: base has none, short_walks 9" in out
     assert len(json.loads((scen / "compare" / "compare.json").read_text())["told_differently"]) == 3
 
 
@@ -205,7 +219,7 @@ def test_compare_names_what_was_edited_between_the_two_runs(city, capsys):
     scenario.write_text("constants: {walk_limit: 0.5}\ncoefficients: {tour_mode: rows.csv}\n")
     assert main(["run", str(city), "--scenario", "short_walks", *OPT]) == 0
     base, scen = city / "runs" / "base", city / "runs" / "short_walks"
-    assert compare(scen, base).told == []
+    assert compare(city).told == []
     # nor of another step that reads the logsum of tour_mode, and its coefficients with it
     kept = {run: (run / "run.json").read_text() for run in (base, scen)}
     for run, text in kept.items():
@@ -213,7 +227,7 @@ def test_compare_names_what_was_edited_between_the_two_runs(city, capsys):
         reads = meta["state"]["reads"]
         reads["travel.make_tours"].update({f: d for f, d in reads["travel.tour_mode"].items() if f.endswith(".csv")})
         (run / "run.json").write_text(json.dumps(meta))
-    assert compare(scen, base).told == []
+    assert compare(city).told == []
     for run, text in kept.items():
         (run / "run.json").write_text(text)
     project, steps = city / "project.yaml", city / "packages" / "travel" / "steps.py"
@@ -222,7 +236,7 @@ def test_compare_names_what_was_edited_between_the_two_runs(city, capsys):
     assert main(["run", str(city), "--scenario", "short_walks", *OPT]) == 0
     meta = scen / "run.json"
     meta.write_text(json.dumps({**json.loads(meta.read_text()), "choicegraph": "0.0.9"}))
-    edits, version = compare(scen, base).told
+    edits, version = compare(city).told
     assert edits == "the project was edited between the two runs: steps.py, method"
     assert version.startswith("choicegraph: base ") and version.endswith(", short_walks 0.0.9")
 
@@ -268,13 +282,13 @@ def test_an_edit_to_a_key_of_a_table_that_the_scenario_does_not_change(city):
 
 
 def test_compare_does_not_name_an_option_the_scenario_sets(city):
-    base, scen = city / "runs" / "base", city / "runs" / "short_walks"
+    scen = city / "runs" / "short_walks"
     was = json.loads((scen / "run.json").read_text())
     source = {**was["option_sources"], "fare": "scenarios/short_walks.yaml"}
     (scen / "run.json").write_text(
         json.dumps({**was, "options": {**was["options"], "fare": 3}, "option_sources": source})
     )
-    assert compare(scen, base).told == []
+    assert compare(city).told == []
 
 
 # --------------------------------------------------------------------------- several seeds
@@ -323,7 +337,8 @@ def test_seeds_run_the_base_and_a_scenario_and_compare_gives_the_range(tmp_path,
     assert f"no step ran, so {base} is left as it was" in capsys.readouterr().out
     assert (base / "seeds.json").read_bytes() == made and not (proj / "runs" / "base.before").exists()
     assert main(["compare", "same/seed_43", str(proj)]) == 0  # one seed, beside the base's run of that seed
-    assert capsys.readouterr().out.startswith("same/seed_43 beside base/seed_43")
+    out = capsys.readouterr().out
+    assert out.startswith("same/seed_43 beside base\n") and "only seed 43 is in both" in out
     assert main(["status", "same", str(proj)]) == 2
     assert "holds a run for each of 3 seeds: name one of them" in capsys.readouterr().err
     more = ["--scenario", "same", "--base", "base", "--name", "more", "--seeds", "1"]
@@ -349,10 +364,9 @@ def test_the_mean_over_seeds_and_the_range_of_its_change():
     assert two["count_change"].to_list() == [-2.5] and two["count_low"].to_list() == [None]
 
 
-def test_a_seed_that_did_not_finish_is_left_out_and_one_run_does_not_pair_with_seeds(city, capsys):
+def test_a_seed_that_did_not_finish_is_left_out_and_one_run_pairs_with_its_own_seed(city):
     from choicegraph.core.saved import seeds
 
-    one = city / "runs" / "short_walks"
     many = city / "runs" / "many"
     record = seeds.Record(many, city, "many", None, [42, 43, 44])
     for k, status in ((42, "finished"), (43, "finished"), (44, "failed")):
@@ -360,40 +374,32 @@ def test_a_seed_that_did_not_finish_is_left_out_and_one_run_does_not_pair_with_s
         meta = json.loads((many / f"seed_{k}" / "run.json").read_text())
         (many / f"seed_{k}" / "run.json").write_text(json.dumps({**meta, "seed": k, "status": status}))
         record.add(k, status)
-    assert compare(one, many).base.folder == many / "seed_42"  # the base's run with the scenario's seed
-    with pytest.raises(SpecError, match="many holds 3 seeds and .*short_walks is one run: run the base with --seeds 3"):
-        compare(many, one)
-    other = shutil.copytree(many, city / "runs" / "other")
-    result = compare(other, many)
-    assert list(result.by_seed) == [42, 43] and result.told == ["seed 44 left out: not finished in both other and many"]
-    assert any("means over 2 seeds; 3 or more give the range" in line for line in result.lines())
+    beside = compare(city, "short_walks", "many")
+    assert beside.base.folder == many / "seed_42"  # the base's run with the scenario's seed
+    shutil.copytree(many, city / "runs" / "other")
+    result = compare(city, "other", "many")
+    assert list(result.by_seed) == [42, 43]
+    assert result.told == ["only seeds 42, 43 are in both many and other, so the change is of them alone"]
+    assert any("means over 2 seeds; 3 or more tell" in line for line in lines(shown(city, "other", "many")))
 
 
-def test_the_printed_table_leads_with_totals_and_modes_not_a_single_zone():
-    from choicegraph.core.compare import Comparison
-
-    def frame(keys, base, scenario):
-        n = len(base)
-        return pl.DataFrame(
-            {
-                **keys,
-                "sum_base": base,
-                "sum_scenario": scenario,
-                "sum_change": [scenario[i] - base[i] for i in range(n)],
-            }
-        )
-
+def test_a_table_by_zone_is_counted_and_not_printed(city):
+    """One zone holds few trips, and moves the most by chance."""
     zones = list(range(40))
-    c = Comparison(Results(Path("base"), {}), Results(Path("dearer"), {}))
-    c.summaries = {
-        "by_zone": frame({"zone": zones}, [1.0] * 40, [9.0] + [1.0] * 39),
-        "trips_by_mode": frame({"mode": ["bus", "car"]}, [10.0, 90.0], [15.0, 85.0]),
-        "by_two": frame({"a": ["x"] * 2, "b": ["y", "z"]}, [1.0, 1.0], [1.0, 2.0]),
-    }
-    lines = [line.split("  ")[0].strip() or line.strip().split("  ")[0] for line in c.lines()]
-    assert lines[1:5] == ["trips_by_mode (sum)", "car", "bus", "by_two [x, z] sum"]
-    assert "1 more summaries changed; every table is in summaries/" in c.lines()
-    assert not any(line.startswith("by_zone") for line in c.lines())
+    for name, first in (("base", 1.0), ("short_walks", 9.0)):
+        table = pl.DataFrame({"zone": zones, "trips": [first] + [1.0] * 39})
+        table.write_csv(city / "runs" / name / "outputs" / "travel" / "summaries" / "by_zone.csv")
+        config = city / "runs" / name / "config" / "packages" / "travel"
+        file = config / "models" / "summaries.yaml"
+        file.write_text(file.read_text() + "  by_zone: {python: steps.by_zone, reads: [tours.origin]}\n")
+        (config / "steps.py").write_text(
+            (config / "steps.py").read_text() + "\ndef by_zone(tours):\n    return tours\n"
+        )
+    found = shown(city)
+    assert found.each["short_walks"].summaries["by_zone"]["trips_change"].to_list() == [8.0, *[0.0] * 39]
+    printed = lines(found)
+    assert not any(line.startswith("by_zone") for line in printed)
+    assert any(line.startswith("1 more table changed") for line in printed)
 
 
 def test_seeds_goes_with_a_saved_run_and_a_known_project(city, capsys):

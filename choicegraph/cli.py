@@ -42,7 +42,7 @@ import polars as pl
 
 from . import __version__, schema
 from ._near import near
-from .core import agent_skills, compare, new, own_files, status
+from .core import agent_skills, new, own_files, status
 from .core.calibration import calibrate
 from .core.calibration.solve import reason_text
 from .core.choices.models import overlay_constants
@@ -214,27 +214,39 @@ def cmd_compare(args) -> int:
                 f"to compare two runs, use choicegraph compare {args.run} --base {args.project}; for two beside their "
                 f"base, choicegraph compare {args.run},{args.project}"
             )
-    if args.segment is not None or args.models or ("," in args.run and not Path(args.run).exists()):
-        return _compare_many(args)
-    scenario = runs.resolve_run(args.run, args.project)
-    if study_runs.is_study(scenario):  # several columns, with the ranges of its draws
-        return _compare_many(args)
-    base = runs.resolve_run(args.base, args.project) if args.base else _own_base(scenario)
-    result = compare.compare(scenario, base, anyway=args.anyway)
-    folder = result.write(scenario / compare.FOLDER)
-    print(f"{result.scenario.name} beside {result.base.name} ({result.base.folder}); the tables are in {folder}")
-    for line in result.told:
-        print(f"note: {line}")
-    if any(result.left_out.values()):
-        counts = ", ".join(f"{n} by {name}" for name, n in result.left_out.items() if n)
-        print(
-            f"households left out of both runs: those a run skipped ({counts}); the summaries are worked out "
-            "without them, and the trip matrices and road volumes are as the runs wrote them"
-        )
-    for line in result.lines():
+    from .core.compare_many import compare_many, write
+    from .core.compare_table import lines
+    from .core.dashboard.board import Board
+
+    folders: dict[Path, str] = {}
+    for text in [args.run] if Path(args.run).exists() else filter(None, (t.strip() for t in args.run.split(","))):
+        folders.setdefault(runs.resolve_run(text, args.project).resolve(), text)
+    if not folders:
+        raise SpecError("name the runs to compare, such as dearer_driving,fast_transit")
+    if args.base:
+        base = runs.resolve_run(args.base, args.project).resolve()
+    else:
+        bases = {_own_base(folder).resolve(): name for folder, name in folders.items()}
+        if len(bases) > 1:
+            each = ", ".join(f"{folder.name} of {name}" for folder, name in bases.items())
+            raise SpecError(f"these runs have different base runs ({each}): say which with --base")
+        base = next(iter(bases))
+    if base in folders:
+        raise SpecError(f"{base} is the run itself; give --base another run, or leave {folders[base]} out")
+    names = {folder: runs.called(folder) for folder in (base, *folders)}
+    if len(set(names.values())) < len(names):  # runs of two projects may have one name
+        names = {folder: str(folder) for folder in names}
+    first = next(iter(seeds.finished(base).values()), base) if seeds.is_seeds(base) else base
+    root = args.project or runs.project_of(first, runs.read(first))
+    models = args.models or args.segment is not None or len(folders) > 1 or any(map(study_runs.is_study, folders))
+    board = Board(root, {name: folder for folder, name in names.items()}, models)
+    found = compare_many(board, names[base], [names[f] for f in folders], args.segment, args.anyway)
+    write(found)
+    for line in lines(found):
         print(line)
-    print("\nwhat every model chose too: add --models")
-    return 0
+    if not models:
+        print("\nwhat every model chose too: add --models")
+    return 1 if found.view.said["refused"] or found.view.said["cannot"] else 0
 
 
 def add_compare_activitysim(commands: argparse._SubParsersAction) -> None:
@@ -298,40 +310,6 @@ def _own_base(scenario: Path) -> Path:
     if not any((base / marker).exists() for marker in runs.MARKERS):
         raise SpecError(f"there is no base run at {base} to compare {scenario.name} with: run it, or give --base")
     return base
-
-
-def _compare_many(args) -> int:
-    """Several runs, or a segment (core.compare_many). Returns 1 when one of the runs could not be shown."""
-    from .core.compare_many import compare_many, write
-    from .core.compare_table import lines
-    from .core.dashboard.board import Board
-
-    folders: dict[Path, str] = {}
-    for text in filter(None, (t.strip() for t in args.run.split(","))):
-        folders.setdefault(runs.resolve_run(text, args.project).resolve(), text)
-    if not folders:
-        raise SpecError("name the runs to compare, such as dearer_driving,fast_transit")
-    if args.base:
-        base = runs.resolve_run(args.base, args.project).resolve()
-    else:
-        bases = {_own_base(folder).resolve(): name for folder, name in folders.items()}
-        if len(bases) > 1:
-            each = ", ".join(f"{folder.name} of {name}" for folder, name in bases.items())
-            raise SpecError(f"these runs have different base runs ({each}): say which with --base")
-        base = next(iter(bases))
-    if base in folders:
-        raise SpecError(f"{base} is the run itself; give --base another run, or leave {folders[base]} out")
-    names = {folder: runs.called(folder) for folder in (base, *folders)}
-    if len(set(names.values())) < len(names):  # runs of two projects may have one name
-        names = {folder: str(folder) for folder in names}
-    first = next(iter(seeds.finished(base).values()), base) if seeds.is_seeds(base) else base
-    root = args.project or runs.project_of(first, runs.read(first))
-    board = Board(root, {name: folder for folder, name in names.items()})
-    found = compare_many(board, names[base], [names[f] for f in folders], args.segment, args.anyway)
-    write(found)
-    for line in lines(found):
-        print(line)
-    return 1 if found.view.said["refused"] or found.view.said["cannot"] else 0
 
 
 def add_list(commands: argparse._SubParsersAction) -> None:

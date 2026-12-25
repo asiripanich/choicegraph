@@ -133,22 +133,38 @@ $ choicegraph run . --scenario studies/made/high_fuel_007.yaml --out studies/run
 
 ```console
 $ choicegraph compare dearer_driving
-dearer_driving beside base (runs/base); the tables are in runs/dearer_driving/compare
-                                     base  dearer_driving              change
-seconds                             267.8           248.4       -19.4 (-7.2%)
-loop passes: demand_supply              3               4         +1 (+33.3%)
-vehicle distance                497,761.8       471,049.5   -26,712.2 (-5.4%)
-vehicle hours                    26,445.1        24,871.7    -1,573.4 (-5.9%)
-transit boardings                72,743.4        72,685.1      -58.29 (-0.1%)
-trips in the matrices            23,929.1        23,927.2      -1.901 (-0.0%)
-total_vmt                           962.6           936.0      -26.61 (-2.8%)
+dearer_driving beside base
+
+                               base  dearer_driving            change
+seconds                       305.5           220.7    -84.8 (-27.8%)
+peak memory (GB)               1.53            1.17   -0.368 (-24.0%)
+loop passes: demand_supply        3               4       +1 (+33.3%)
+vehicle distance            497,762         471,050   -26,712 (-5.4%)
+vehicle hours                26,445          24,872    -1,573 (-5.9%)
+transit boardings            72,743          72,685     -58.3 (-0.1%)
+trips in the matrices        23,929          23,927     -1.9 (-0.01%)
+person_trips                 24,516          24,511       -5 (-0.02%)
+total_vmt                     962.6           936.0     -26.6 (-2.8%)
+...
+
 trips_by_mode_count (sum)
-  WALK                             16,273          16,281          +8 (+0.0%)
-  WALK_LOC                          4,498           4,495          -3 (-0.1%)
-  DRIVEALONEFREE                      243             231         -12 (-4.9%)
+  DRIVEALONEFREE                243             231       -12 (-4.9%)
+  SHARED2FREE                   152             150        -2 (-1.3%)
+  SHARED3FREE                   107             104        -3 (-2.8%)
+  TNC_SHARED                     74              78        +4 (+5.4%)
+  WALK                       16,273          16,281       +8 (+0.05%)
   ...
-9 more summaries changed; every table is in summaries/
-6 of 29 summaries are the same in both runs
+  and 4 rows that changed less
+
+non_motorized_trip_distance_bins (share)
+  0 to 0.25                   14.8%           14.8%         +0.01 pts
+  1 to 1.25                   14.9%           14.9%         -0.03 pts
+  ...
+
+changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
+one seed each, so a small change may be chance: run them with --seeds 4 to see which are
+9 more tables changed, and 4 did not
+every table is in runs/dearer_driving/compare
 ```
 
 `compare` reads two saved runs and loads no model. The base is the run of the scenario's flow without a scenario
@@ -164,9 +180,9 @@ trips_by_mode_count (sum)
 | `seeds.csv` | with [several seeds](#is-the-change-real-or-chance): each seed's totals |
 
 The printed table starts with the totals: what each run cost, the roads, the transit lines, the trips, and each
-summary of one row. Then come the small tables by one column of names, such as trips by mode, and last the other
-summaries that changed most, each with the row that changed most. A table by zone is counted, not printed, because
-one zone holds few trips and moves the most by chance. A summary's rows are matched on its
+summary of one row. Then come the summaries that changed most, each with the rows that changed most. A share changes in
+points: from 12% to 13% is `+1.0 pts`. A table by zone is counted, not printed, because
+one zone holds few trips and moves the most by chance. `--models` adds what every model chose. A summary's rows are matched on its
 group columns (`by:`, `within:`, `share_of:`, or a histogram's `lo` and `hi`); a group only one run has counts 0
 in the other. Vehicle distance needs `distance:` among the [road assignment's](https://cg.amarin.dev/stable/extensions/aequilibrae.html)
 `links:` settings; it is in the unit of that column (miles on MTC's roads).
@@ -212,10 +228,9 @@ trip_mode_choice (share): 47,328 trips by trip_mode
   and 16 alternatives that changed less
 ```
 
-The other models and summaries follow. A `(share)` changes in points: from 12% to 13% is `+1.0 pts`. The models are here too, with every alternative in
+The other models and summaries follow. The models are here too, with every alternative in
 `runs/<scenario>/compare/models/<model>.csv` beside the files above. Households that any of the runs skipped are left out of all of
-them. A run that can't stand beside the base is named with the reason, and the command then ends with 1. `--models` prints one run this way,
-with what every model chose.
+them. A run that can't stand beside the base is named with the reason, and the command then ends with 1.
 
 `--segment low_income` compares the runs for a part of the population: see [Segments](segments.md). The
 [Compare screen](https://cg.amarin.dev/stable/ui.html#compare) of the browser app draws the same numbers.
@@ -233,16 +248,25 @@ $ choicegraph compare dearer_driving
 
 The runs are saved to `runs/base/seed_0` to `seed_4`, and the same under `runs/dearer_driving/`.
 
-This is the MTC starter on a made-up city of 200 households with driving twice as dear, over 4 seeds:
+This is the example above with 200 households instead of 5,000 (`--sample 200`), over 4 seeds, the runs named `base_seeds` and `dearer_seeds`:
 
 ```text
-                         base  dearer            change         95% range
-person_trips              954   953.5      -0.5 (-0.1%)  -0.4% to +0.3% ?
-total_vmt               41.95   41.08    -0.865 (-2.1%)  -9.6% to +5.4% ?
+                            base_seeds  dearer_seeds             change              range
+vehicle distance               493,103       477,470    -15,633 (-3.2%)     -9.1% to +2.8% ?
+transit boardings               76,095        76,011      -83.7 (-0.1%)     -0.5% to +0.2% ?
+person_trips                       980         979.8     -0.25 (-0.03%)     -0.1% to +0.1% ?
+total_vmt                         40.2          38.6      -1.61 (-4.0%)    -13.4% to +5.4% ?
+...
+
 trips_by_mode_count (sum)
-  WALK                    642   641.8     -0.25 (-0.0%)  -0.6% to +0.5% ?
-  DRIVEALONEFREE         10.5    9.25   -1.25 (-11.9%)  -31.0% to +7.2% ?
-means over 4 seeds; the range holds the change 95 times in 100, and ? marks one that may be zero
+  BIKE                            23.2          22.8       -0.5 (-2.2%)     -9.0% to +4.7% ?
+  DRIVEALONEFREE                   7.5          7.25      -0.25 (-3.3%)    -13.9% to +7.3% ?
+  SHARED2FREE                      6.5             6       -0.5 (-7.7%)   -32.2% to +16.8% ?
+  WALK                           646.5         647.8      +1.25 (+0.2%)     -0.5% to +0.8% ?
+  ...
+
+means over 4 seeds; ? marks a change that may be chance: the range that holds it 95 times in 100 has
+  0 in it
 ```
 
 Every line has a `?`: 200 households are too few to say that dearer driving cut driving at all. More households, or

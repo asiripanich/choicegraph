@@ -123,12 +123,12 @@ class Dashboard:
         """What no filter reaches, of one run beside the base: roads, transit, trips in the matrices, time and memory, and
         what else the two were told differently. edited: what was edited between the two, apart from the rest: a change that
         is most often the one to see."""
-        from ..core.compare import OtherPeople, compare
-        from ..core.saved.beside import EDITED
+        from ..core.compare_many import region
+        from ..core.saved.beside import EDITED, OtherPeople
         from .results import frame
 
         try:
-            found = compare(self.board.folder(run), self.board.folder(base), anyway=anyway)
+            found = region(self.board, base, run, anyway)
         except OtherPeople as exc:
             return {"base": base, "run": run, "refused": exc.why}
         tables = {"roads": found.roads, "transit": found.transit, "trips": found.trips, "runs": found.costs}

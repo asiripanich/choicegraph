@@ -21,7 +21,7 @@ from .compare_many import Compared
 from .dashboard.board import SEEDS, STUDY, counts_a_level
 from .dashboard.rows import BASE_SIDE, FEW
 from .saved import seeds
-from .saved.results import MANY
+from .saved.results import MANY, SKIPPED
 
 WIDTH = 100  # of a line
 ACROSS = 4  # runs in one table; more have a table for every four
@@ -147,11 +147,12 @@ def _reached(level: Mapping) -> bool:
 
 
 def _region(found: Compared) -> dict[str, dict]:
-    """measure -> a row of the vehicle distance, the boardings, the trips in the matrices: what no segment reaches."""
+    """measure -> a row of the vehicle distance, the boardings, the trips in the matrices: what no segment reaches. Of one
+    run what it cost too."""
     out: dict[str, dict] = {}
     for name, c in found.each.items():
         assert c.totals is not None and c.costs is not None
-        own = {*c.summaries, *c.costs["measure"]}
+        own = {*c.summaries, *(c.costs["measure"] if len(found.each) > 1 else [SKIPPED])}
         for r in c.totals.iter_rows(named=True):
             if r["measure"] in own:
                 continue
