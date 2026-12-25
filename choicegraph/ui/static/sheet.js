@@ -240,7 +240,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const longest = sheet.shape === "hours" ? Math.max(0, ...sheet.hours.parts.map((p) => p.hours.length)) : 0;
   const least = longest ? Math.max(1090, longest > 20 ? 274 + longest * 48 : 0) : minWidth;
   return html`<div class=${`sheet${least > 1100 || !longest && least > 900 ? " wide" : ""}`} tabindex="-1"><div style=${`min-width: ${least}px`}>
-    ${locked ? html`<p class="note">These numbers include the rows that coefficients: in project.yaml changes, so they are read only here. Edit them in the CSV that project.yaml names.</p>` : null}
+    ${locked ? html`<${ChangedRows} files=${model.coefficients_changed} />` : null}
     ${model.shared_with.length ? html`<p class="note">${model.shared_with.map(labelOf).join(" and ")} ${model.shared_with.length === 1 ? "uses" : "use"} the same numbers, so an edit here changes ${model.shared_with.length === 1 ? "both" : "them all"}.</p>` : null}
     ${tables}
     ${editing === "new" ? html`<div class="det new"><${TermEditor} model=${model} start="" title="A new term" edit=${edit}
@@ -355,6 +355,12 @@ function Hours({ sheet, picked, cellsOf, numbers, number, rowOf, matches, words 
           rowOf([t], { cols, body: html`<${Empty} />` }, null, refs.map((r) => html`<div class="tr sub" style=${`grid-template-columns: ${cols}`}><span></span><span class="subname" title=${r.name}>${r.label}</span>${cellFor(r)}</div>`))}</div>`;
       })}</section>` : null}
     ${words && !some && !others.length ? html`<p class="mut none">Nothing matches.</p>` : null}`;
+}
+
+// the note over a table with rows that project.yaml's coefficients: changes, as `choicegraph calibrate --accept` leaves it
+function ChangedRows({ files }) {
+  return html`<p class="note">${files.map((f, i) => html`${i ? " and " : ""}${f.rows} number${f.rows === 1 ? "" : "s"} of this model ${f.rows === 1 ? "comes" : "come"} from <span class="mono">${f.file}</span>`)},
+    which <span class="mono">coefficients:</span> in project.yaml names (a calibration you accept writes it). The app shows the numbers a run uses, but does not change them yet: edit ${files.length === 1 ? "that file" : "those files"}.</p>`;
 }
 
 function Unused({ model, rows, edit, locked }) {

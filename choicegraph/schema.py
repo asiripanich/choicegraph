@@ -624,7 +624,30 @@ SUMMARY = obj(
         "summaries": described(NAMES, "other summaries of this package that a python summary takes"),
     }
 )
-SUMMARIES = obj({"summaries": {"type": "object", "additionalProperties": SUMMARY}})
+TARGET = obj(
+    {
+        "file": described(STR, "a CSV beside summaries.yaml: the summary's group columns, then target"),
+        "tolerance": described(
+            {"anyOf": [NUM, STR]},
+            "how far the model may be from the target: a number in the value's unit (0.01 of a share is one "
+            "percentage point) or a share of the target (5%)",
+        ),
+        "source": described(STR, "where the numbers come from"),
+        "value": described(STR, "the summary's column the target is for, when it is not the usual one"),
+        "description": STR,
+    },
+    ("file", "tolerance"),
+)
+NAMED = {"type": "object", "additionalProperties": {"anyOf": [SUMMARY, {"type": "null"}]}}
+SUMMARIES = obj(
+    {
+        "summaries": described(NAMED, "by name; null takes away a summary of a project this one extends"),
+        "targets": described(
+            {"type": "object", "additionalProperties": {"anyOf": [TARGET, {"type": "null"}]}},
+            "what a summary of the same name should be (docs/calibration.md)",
+        ),
+    }
+)
 
 # constants.yaml: a name is a number, or a table of numbers keyed by code (core.tables.constants)
 CONSTANTS = {

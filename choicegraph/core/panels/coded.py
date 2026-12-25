@@ -24,7 +24,7 @@ import polars as pl
 from ...data import Skims
 from ..tables import expr as cexpr
 from ..tables.constants import Constants
-from ..tables.summaries import Summary, bin_of, counted_rows, equal_bins
+from ..tables.summaries import Summary, bin_index, counted_rows, equal_bins
 from .arrays import Arrays
 from .columns import Column, Columns, exact, numbered, smallest
 from .counting import BLOCK, Counted, in_blocks
@@ -78,7 +78,7 @@ def coded(
             if value is not None:
                 value[at] = v
             if bins is not None:
-                index = bin_of(s, v, where)
+                index = bin_index(s, v, where)
                 # a value just above an edge (by a billionth of the width) does not call for the equal bin it is in
                 bins[at] = 2 * index + (equal_bins(s, v) <= index if s.width else 0)
 

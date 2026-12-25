@@ -161,6 +161,7 @@ def test_rows_that_project_yaml_changes_are_shown_as_the_run_reads_them_and_not_
     project.write_text(project.read_text() + "coefficients: {tour_mode: rows.csv}\n")
     model = ws.step(STEP)["model"]
     assert [r["values"]["value"] for r in model["rows"] if r["name"] == "b_cost"] == ["-0.7"]
-    assert model["coefficients_changed"] and model["coefficients_shown"] == CSV and model["coefficients_owned"]
+    assert model["coefficients_changed"] == [{"file": "rows.csv", "rows": 1}]
+    assert model["coefficients_shown"] == CSV and model["coefficients_owned"]
     with pytest.raises(EditError, match="coefficients: in project.yaml"):
         set_cost(ws, "-9")

@@ -24,8 +24,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import polars as pl
+import yaml
 
 from ..._near import closest, near
+from ..._yaml import load_yaml
 from ...errors import SpecError
 from ...spec import ChoiceModel
 from ...spec_files import load_logsum_spec, load_sample_spec
@@ -94,6 +96,60 @@ def apply(rows: Rows, pkg: PackageDecl) -> dict[Path, Path]:
                         base = load_coefficients(_found(pkg, path))
                     tables[path] = _changed(spec, base, part, where)
     return {path: _write(table, path, pkg.name) for path, table in tables.items()}
+
+
+@dataclass(frozen=True)
+class Given:
+    """A row of `coefficients:`: the CSV that gives it, the name it has there and the project whose project.yaml
+    names the CSV."""
+
+    source: Path
+    written: str
+    layer: Path
+
+
+def given(rows: Rows, pkg: PackageDecl) -> dict[Path, dict[tuple[str, str], Given]]:
+    """The rows as `apply` puts them in place: {a coefficients file of the package, by its path in it:
+    {(name, index): where the row is given}}, the last to give it."""
+    out: dict[Path, dict[tuple[str, str], Given]] = {}
+    for step in pkg.models:
+        for source, at in rows.get(step.label, ()):
+            layer = Path(at.rpartition(":")[0]).parent.resolve()
+            for prefix, changes in _by_prefix(_read(source, KEY)).items():
+                for _, path, part in _parts(step.load(), step.target, prefix, changes, pkg, {}, KEY):
+                    for name, index in part.select("name", "index").iter_rows():
+                        full = f"{prefix}.{name}" if prefix else name
+                        out.setdefault(path, {})[name, index] = Given(source, full, layer)
+    return out
+
+
+def named(text: str, model: str, file: str) -> str:
+    """project.yaml's text with `coefficients:` naming a CSV of changed rows for a model it names none for, and every
+    other line as it is."""
+    have = load_yaml(text) or {}
+    want = {**(have.get(KEY) or {}), model: file}
+    lines, at = text.splitlines(), key_lines(text)
+    if not have.get(KEY):
+        if KEY in have:  # coefficients: with nothing under it
+            lines[at[(KEY,)] - 1] = f"{KEY}:"
+            lines.insert(at[(KEY,)], f"  {model}: {file}")
+        else:
+            lines += ["", f"{KEY}:", f"  {model}: {file}"]
+    else:
+        first = at[(KEY, str(next(iter(have[KEY]))))] - 1
+        if first == at[(KEY,)] - 1:  # {model: file} on one line
+            lines[first] = lines[first].replace("{", f"{{{model}: {file}, ", 1)
+        else:
+            margin = lines[first][: len(lines[first]) - len(lines[first].lstrip())]
+            lines.insert(first, f"{margin}{model}: {file}")
+    out = "\n".join(lines) + "\n"
+    try:
+        read = load_yaml(out)
+    except yaml.YAMLError:
+        read = None
+    if not isinstance(read, dict) or read != {**have, KEY: want} or (have.get(KEY) or {}).get(model, file) is None:
+        raise SpecError(f"project.yaml: name the changed rows yourself, under {KEY}:, as `{model}: {file}`")
+    return out
 
 
 def unknown(rows: Rows, packages: dict[str, PackageDecl]) -> list[str]:

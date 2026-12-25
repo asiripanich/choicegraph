@@ -57,6 +57,19 @@ def test_progress_lines_from_several_processes_become_one_row_per_step(tmp_path)
     assert summarise(tmp_path / "nothing.jsonl")["steps"] == []
 
 
+def test_the_steps_of_a_calibration_are_told_apart_by_its_passes(tmp_path):
+    lines = [
+        json.dumps(
+            {"event": event, "where": f"calibration pass {k}", "package": "p", "step": 1, "name": "s", "rows": 5}
+        )
+        for k, event in ((1, "start"), (1, "end"), (2, "start"))
+    ]
+    (tmp_path / "progress.jsonl").write_text("\n".join(lines))
+    first, second = summarise(tmp_path / "progress.jsonl")["steps"]
+    assert (first["part"], first["status"], first["rows"]) == ("pass 1", "done", 5)
+    assert (second["part"], second["status"], second["rows"]) == ("pass 2", "running", 0)
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="signals")
 @pytest.mark.parametrize("followed", [False, True], ids=["its own", "one it follows"])
 def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypatch, followed):

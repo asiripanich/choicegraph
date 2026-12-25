@@ -85,7 +85,7 @@ def test_explain_shares_analytic(tmp_path, capsys):
     capsys.readouterr()
     assert cli(["explain", str(out), "tour_mode", "--shares", "--analytic", "--by", "period"]) == 0
     printed = capsys.readouterr().out
-    assert "analytic" in printed and "simulated" in printed and "period" in printed and "walk" in printed
+    assert all(said in printed for said in ("period", "option", "expected", "took it", "walk", "Beyond 3 either way: "))
     for bad, says in [
         (["--analytic"], "go with --shares"),
         (["--shares", "--analytic", "--where", "weight=2"], "group them with --by"),

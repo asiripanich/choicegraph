@@ -56,6 +56,9 @@ The rows change the model's CSV itself, so every step that reads it gets them: w
 choice, the logsum that work location takes from tour mode choice changes too. They go over the rows that
 `coefficients:` in project.yaml changes.
 
+[`choicegraph calibrate`](calibration.md) keeps what it finds as a scenario of the calibration's name. Run and compare it
+like any other. `choicegraph calibrate NAME --accept` makes its rows the project's own and takes the scenario away.
+
 ### Scale skims
 
 `times:` reads some of the project's skims times a number. No new skim file is needed:

@@ -8,19 +8,25 @@ import numpy as np
 import polars as pl
 
 from ..choices.weigh import Weighed
-from ..reporting.words import count, percent, rows_of, table
+from ..reporting.colour import mark
+from ..reporting.words import count, percent, rows_of, signed, table
 from ..world.log import Names
 
 SMALL = 0.1  # a difference in utility below this is not worth a word
 CLOSE = 0.5  # an option with less than this share of the favourite's chance was taken against the odds
 CLEAR = 0.1  # a favourite with a smaller chance than this is one of many
 FRACTIONS = {2: "half", 3: "a third", 4: "a quarter", 5: "a fifth", 6: "a sixth", 7: "a seventh", 8: "an eighth"}
+NOTHING = mark("quiet", "-")
+FAR = 3  # a z beyond this is seldom chance
 LISTED = 10  # options listed when the question is about every option
 
 
-def _number(v: float | None) -> str:
-    """A utility to two decimals, a dash for nothing."""
-    return "-" if v is None or not np.isfinite(v) or abs(v) < 0.005 else f"{v:+,.2f}"
+def _number(v: float | None, style: str = "") -> str:
+    """A utility to two decimals, a dash for nothing: green where it adds, red where it takes away and dim where it is
+    small, or in `style`."""
+    if v is None or not np.isfinite(v) or abs(v) < 0.005:
+        return NOTHING
+    return mark(style, f"{v:+,.2f}") if style else signed(f"{v:+,.2f}", v if abs(v) >= SMALL else 0)
 
 
 def _rough(n: float) -> float:
@@ -30,7 +36,18 @@ def _rough(n: float) -> float:
 
 def _terms(rows: list[list[str]]) -> list[list[str]]:
     """The rows that have a number: a label that rounds to nothing everywhere is left out."""
-    return [row for row in rows if any(cell != "-" for cell in row[1:])]
+    return [row for row in rows if any(cell != NOTHING for cell in row[1:])]
+
+
+def titles(*names: str) -> list[str]:
+    """The head of a table: its columns after the first."""
+    return ["", *(mark("quiet", name) for name in names)]
+
+
+def _for_and_against(gaps: dict[str, float], top: int) -> list[tuple[str, str]]:
+    """What speaks for an option and against it, a line each, without one that has nothing."""
+    sides = [("more", "For it", gaps), ("less", "Against it", {k: -v for k, v in gaps.items()})]
+    return [(mark(style, head), mark(style, said)) for style, head, of in sides if (said := _ranked(of, top))]
 
 
 def _ranked(gaps: dict[str, float], top: int) -> str:
@@ -88,25 +105,27 @@ class Case:
 
     def head(self) -> str:
         """What was taken, and how likely that was."""
-        said = f"{self.chooser[0].upper()}{self.chooser[1:]} took {self.took}"
+        said = f"{self.chooser[0].upper()}{self.chooser[1:]} took {mark('taken', self.took)}"
         if self.options == 1:
             return f"{said}, the only option it had."
         if not self.rivals:
-            return f"{said}. The model gave it {percent(self.prob)}."
-        name, p = self.rivals[0]
+            return f"{said}. The model gave it {mark('taken', percent(self.prob))}."
+        (name, p), gave = self.rivals[0], f"The model gave it {mark('taken', percent(self.prob))}."
+        rival = f"{mark('other', name)}, at {mark('other', percent(p))}"
         if self.expected:
-            return f"{said}, as the model expected.\nThe model gave it {percent(self.prob)}. Next was {name}, at {percent(p)}."
+            return f"{said}, as the model expected.\n{gave} Next was {rival}."
         how = "" if p < CLEAR else ", against the odds" if self.prob < CLOSE * p else ", a close call"
-        return f"{said}{how}.\nThe model gave it {percent(self.prob)}. Its favourite was {name}, at {percent(p)}."
+        return f"{said}{how}.\n{gave} Its favourite was {rival}."
 
 
 def line(case: Case, top: int, detail: bool) -> str:
     """One of a few choices, on a line."""
+    took = f"  {case.chooser} took {mark('taken', case.took)} ({percent(case.prob)})"
     if not case.rivals:
-        return f"  {case.chooser} took {case.took} ({percent(case.prob)})"
+        return took
     name, p = case.rivals[0]
     other = "next" if case.expected else "its favourite was"
-    return f"  {case.chooser} took {case.took} ({percent(case.prob)}); {other} {name} ({percent(p)})"
+    return f"{took}; {other} {mark('other', name)} ({percent(p)})"
 
 
 def one(case: Case, top: int, detail: bool) -> str:
@@ -116,33 +135,41 @@ def one(case: Case, top: int, detail: bool) -> str:
     if detail:
         return f"{case.head()}\n\n{_one_table(case)}"
     gaps = {label: v[0] - v[1] for label, v in case.parts.items()}
-    rows = [("For it", _ranked(gaps, top)), ("Against it", _ranked({k: -v for k, v in gaps.items()}, top))]
-    if case.without != case.took:
-        rows.append(("Chance", f"decided it: without the random draw, {case.without} wins"))
-    rows = [(head, said) for head, said in rows if said]
+    rows = _for_and_against(gaps, top)
+    if case.without is not None and case.without != case.took:
+        rows.append(
+            (mark("chance", "Chance"), f"decided it: without the random draw, {mark('other', case.without)} wins")
+        )
     if not rows:
         return f"{case.head()}\n\nThe two came out nearly the same."
-    return f"{case.head()}\n\nCompared with {case.rivals[0][0]}:\n{rows_of(rows)}"
+    return f"{case.head()}\n\nCompared with {mark('other', case.rivals[0][0])}:\n{rows_of(rows)}"
 
 
 def _one_table(case: Case) -> str:
     """Every label for the option taken and its rivals, those that set the two apart first."""
     k = len(case.utility)
-    titles = ["taken", "next", "third"] if case.expected else ["taken", "favourite", "next"]
-    heads = [["", *titles[:k]], ["", case.took, *(name for name, _ in case.rivals)]]
+    places = ["taken", "next", "third"] if case.expected else ["taken", "favourite", "next"]
+    names = [mark("taken", case.took), *(mark("other", name) for name, _ in case.rivals)]
+    heads = [titles(*places[:k]), ["", *names]]
     ranked = sorted(case.parts, key=lambda label: -abs(case.parts[label][0] - case.parts[label][1]))
     rows = _terms([[label, *map(_number, case.parts[label])] for label in ranked])
     end = len(rows)
-    rows.append(["utility", *map(_number, case.utility)])
+    rows.append(["utility", *(_number(u, "strong") for u in case.utility)])
     if case.draws is not None:
-        rows.append(["random draw", *map(_number, case.draws)])
-        rows.append(["total, the highest wins", *(_number(u + e) for u, e in zip(case.utility, case.draws))])
-    rows.append(["probability", *(percent(p) for p in (case.prob, *(p for _, p in case.rivals)))])
+        totals = [u + e for u, e in zip(case.utility, case.draws)]
+        rows.append([mark("chance", "random draw"), *(_number(e, "chance") for e in case.draws)])
+        rows.append(
+            ["total, the highest wins", *(_number(t, "strong" if i else "taken") for i, t in enumerate(totals))]
+        )
+    odds = [
+        mark("other" if i else "taken", percent(p)) for i, p in enumerate((case.prob, *(p for _, p in case.rivals)))
+    ]
+    rows.append(["probability", *odds])
     out = table(heads, rows, rules=(end,))
     less, none = case.options - k, 0 if case.total is None else case.total - case.options
     more = [f"{less:,} more {_options(less)} less likely"] if less > 0 else []
     more += [f"{none:,} {'was' if none == 1 else 'were'} not available"] if none > 0 else []
-    return f"{out}\n\n{_sentence(more)}" if more else out
+    return f"{out}\n\n{mark('quiet', _sentence(more))}" if more else out
 
 
 def _options(n: int) -> str:
@@ -221,7 +248,7 @@ class Group:
         elif not self.exact:
             expected = f"about {count(_rough(self.expected))}"
             more = f"About {self.names.many(_rough(others))} could have taken it and did not."
-        return f"{self.names.many(self.took)} took {self.option}. The model expected {expected}.\n{more}"
+        return f"{self.names.many(self.took)} took {mark('taken', self.option)}. The model expected {expected}.\n{more}"
 
 
 def group(g: Group, top: int) -> str:
@@ -231,23 +258,26 @@ def group(g: Group, top: int) -> str:
     for i, (label, took, others, gap) in enumerate(apart.iter_rows()):
         if i == 0:
             stop = "" if label.endswith(".") else "."
-            rows.append(("The difference", f"{label}{stop} {_side(g.option, took, others)}"))
+            rows.append(
+                (mark("strong", "The difference"), f"{mark('more', label + stop)} {_side(g.option, took, others)}")
+            )
         else:
-            rows.append(("Next" if i == 1 else "Then", f"{label}, {_size(gap / apart['difference'][0])}"))
+            rows.append(("Next" if i == 1 else "Then", f"{mark('more', label)}, {_size(gap / apart['difference'][0])}"))
     if not rows and g.took and g.others:
-        rows.append(("The difference", "nothing in the utility stands out"))
+        rows.append((mark("strong", "The difference"), "nothing in the utility stands out"))
     elif not rows:  # everyone took it, or no one did
         gaps = {label: took if others is None else others for label, took, others, _ in g.terms.iter_rows()}
         gaps = {label: v for label, v in gaps.items() if v is not None}
-        rows += [("For it", _ranked(gaps, top)), ("Against it", _ranked({k: -v for k, v in gaps.items()}, top))]
-        rows = [(head, said) for head, said in rows if said]
+        rows += _for_and_against(gaps, top)
         title = "Compared with each one's best other option:\n" if rows else ""
     if g.chance:
         share = percent(g.chance / g.took)
         whole = f"{count(round(g.chance))} of the {count(g.took)}" if g.exact else f"about {share} of them"
         whole = "all of them" if share == "100%" else whole
-        said = f"decided {whole}: the model's favourite for them was another, mostly {g.favourite}"
-        rows.append(("Chance", f"decided it: the model's favourite was {g.favourite}" if g.took == 1 else said))
+        favourite = mark("other", g.favourite or "")
+        said = f"decided {whole}: the model's favourite for them was another, mostly {favourite}"
+        said = f"decided it: the model's favourite was {favourite}" if g.took == 1 else said
+        rows.append((mark("chance", "Chance"), said))
     return f"{g.head()}\n\n{title}{rows_of(rows)}" if rows else g.head()
 
 
@@ -280,10 +310,10 @@ def group_table(g: Group) -> str:
     took, others = g.utility
     gap = None if took is None or others is None else took - others
     end = len(rows)
-    rows.append(["utility", _number(g.utility[0]), _number(g.utility[1]), _number(gap)])
+    rows.append(["utility", *(_number(v, "strong") for v in (took, others, gap))])
     rows.append(["its probability", *("-" if p is None else percent(p) for p in g.prob), ""])
-    title = f"{g.option} less each one's best other option, averaged:"
-    return f"{g.head()}\n\n{title}\n\n{table([['', 'took it', 'did not', 'difference']], rows, rules=(end,))}"
+    title = f"{mark('taken', g.option)} less each one's best other option, averaged:"
+    return f"{g.head()}\n\n{title}\n\n{table([titles('took it', 'did not', 'difference')], rows, rules=(end,))}"
 
 
 # ---------------------------------------------------------------- every option
@@ -291,13 +321,45 @@ def overall(names: Names, choosers: float, options: pl.DataFrame, expected: floa
     """options: option, taken, expected, the most taken first; expected: the share that took the model's favourite."""
     shown = options.head(LISTED)
     rows = [
-        [f"  {names.option(o)}", count(taken), percent(taken / choosers), count(round(model))]
+        [
+            f"  {names.option(o)}",
+            mark("taken", count(taken)),
+            percent(taken / choosers),
+            mark("quiet", count(round(model))),
+        ]
         for o, taken, model in shown.select("option", "taken", "expected").iter_rows()
     ]
-    text = f"{names.many(choosers)} chose. {percent(expected)} of them took the model's favourite.\n\n"
-    text += table([["", "took it", "share", "expected"]], rows)
+    text = f"{names.many(choosers)} chose. {mark('strong', percent(expected))} of them took the model's favourite.\n\n"
+    text += table([titles("took it", "share", "expected")], rows)
     if options.height > shown.height:
-        text += f"\n\n{options.height - shown.height:,} more options were taken less often."
-    return (
-        f"{text}\n\nTo see why, ask about one option (option={names.raw(shown['option'][0])}) or one chooser (key=...)."
+        text += f"\n\n{mark('quiet', f'{options.height - shown.height:,} more options were taken less often.')}"
+    ask = f"To see why, ask about one option (option={names.raw(shown['option'][0])}) or one chooser (key=...)."
+    return f"{text}\n\n{mark('quiet', ask)}"
+
+
+def shares(names: Names, taken: pl.DataFrame) -> str:
+    """Every option taken with its share, for --shares. taken: label, weight, share, the most taken first."""
+    rows = [
+        [f"  {label}", mark("taken", count(weight)), percent(share)]
+        for label, weight, share in taken.select("label", "weight", "share").iter_rows()
+    ]
+    return f"{names.many(float(taken['weight'].sum()))} chose.\n\n{table([titles('took it', 'share')], rows)}"
+
+
+def against_the_model(checked: pl.DataFrame) -> str:
+    """The shares the run drew beside those the model's probabilities give, for --shares --analytic. checked: as
+    ModelCall.check gives it, group columns first."""
+    by = checked.columns[: checked.columns.index("alternative") + 1]
+    wide = [max(len(str(v)) for v in [name, *checked[name]]) for name in by]
+    first = lambda row: "  ".join(str(v).ljust(w) for v, w in zip(row, wide)).rstrip()
+    rows, far = [], 0
+    for *group, analytic, simulated, z in checked.select(*by, "analytic", "simulated", "z").iter_rows():
+        off = z is not None and abs(z) > FAR
+        far += off
+        shown = mark("quiet", "-") if z is None else mark("less" if off else "quiet", f"{z:+.1f}")
+        rows.append([f"  {first(group)}", percent(analytic), mark("taken", percent(simulated)), shown])
+    heads = [f"  {mark('quiet', first(['option' if name == 'alternative' else name for name in by]))}"]
+    said = (
+        f"z is how far the run's draws are from the model's chances. Beyond {FAR} either way: {far:,} of {len(rows):,}."
     )
+    return f"{table([[*heads, *titles('expected', 'took it', 'z')[1:]]], rows)}\n\n{mark('strong' if far else 'quiet', said)}"

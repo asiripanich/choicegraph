@@ -18,6 +18,7 @@ from typing import Any, TextIO
 from ..errors import DataError, SpecError
 from ..machine import cores as _cores, interrupt
 from ..machine.memory import memory, parse_memory
+from .calibration.calibrate import killed_trial
 from .lint.graph import SystemGraph, describe
 from .packages.runplan import LoopEntry
 from .panels.kept import left_to_combine, to_keep
@@ -29,11 +30,12 @@ from .reporting.board import Board
 from .reporting.progress import FILE as EVENTS, parse_heartbeat, rows_to, working
 from .reporting.screen import wanted
 from .saved import checkpoints, runs, seeds, warm
-from .settings import coefficient_rows, extends, local
+from .settings import calibration, coefficient_rows, extends, local
 from .settings.options import given as given_options
 from .settings.project_decl import ProjectDecl
 from .settings.save import Checkpoint, parse_checkpoints
 from .status import checkpoint_before_stale, format_text, status
+from .tables.targets import lines_of
 from .world.layout import Layout
 
 
@@ -102,11 +104,13 @@ class RunRequest:
     compile: bool = True
     quiet: bool = False
     verbose: bool = False
+    # what lint found the run cannot work out of the summaries of the projects it extends (core.lint.graph)
+    dropped: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @classmethod
     def from_args(cls, args) -> RunRequest:
         """The command line of `choicegraph run`."""
-        same = {f.name for f in fields(cls)} - {"packages", "options", "save", "compile"}
+        same = {f.name for f in fields(cls)} - {"packages", "options", "save", "compile", "dropped"}
         return cls(
             packages=package_list(args.packages),
             options=option_pairs(args.option, "--option"),
@@ -117,7 +121,8 @@ class RunRequest:
 
     def decl(self) -> ProjectDecl:
         assert self.project is not None
-        return ProjectDecl.load(self.project, flow=self.flow, scenario=self.scenario, seed=self.seed)
+        decl = ProjectDecl.load(self.project, flow=self.flow, scenario=self.scenario, seed=self.seed)
+        return replace(decl, dropped=self.dropped) if self.dropped else decl
 
     def given(self, *names: str) -> list[str]:
         """Which of these the request sets, as flags; --checkpoint none, against project.yaml's, asks for nothing."""
@@ -192,10 +197,10 @@ def execute(request: RunRequest) -> RunResult:
         request, checkpoint = found
         return _carry_out(request, partial(_resumed, checkpoint=checkpoint), (Path(source),))
     _check_segments(request)
-    split = _split(request, memory, workers)
+    request, graph = _lint(request)
+    split = _split(request, memory, workers, graph)
     if split is not None:
         return _carry_out(request, partial(_in_blocks, split=split))
-    graph = _lint(request)
     _check_steps(request, graph)
     return _carry_out(request, partial(_in_one_piece, graph=graph))
 
@@ -211,13 +216,25 @@ def base_folder(base: str | Path, project: str | Path | None) -> Path:
     return folder.absolute()
 
 
-def _lint(request: RunRequest) -> SystemGraph:
+def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
+    """The project checked before it runs, and the request with what lint left out of the parents' summaries,
+    which is said (it is in the run's log too)."""
     assert request.project is not None
     options = None if request.resume_from else request.options  # a checkpoint's were checked when it ran
     graph = describe(request.project, request.packages, options, flow=request.flow, scenario=request.scenario)
     if graph.problems:
         raise NotRun("lint found problems, so nothing was run:", graph.problems)
-    return graph
+    decl = request.decl() if request.scenario and not request.resume_from else None
+    if decl is not None and decl.scenario is not None and calibration.ours(decl.scenario.file):
+        # a calibration's scenario that a killed pass left as its trial
+        name = decl.scenario.name
+        said = killed_trial(decl.root, name, runs.run_folder(decl.root, calibration.run_of(decl.scenario.file) or name))
+        if said:
+            raise NotRun(f"--scenario {request.scenario}: {said}")
+    for package, names in graph.dropped.items():
+        for name, why in names.items():
+            runlog.say(f"summaries: {package}.{name}, from the project this one extends, is left out: it {why}")
+    return replace(request, dropped=graph.dropped), graph
 
 
 def _check_segments(request: RunRequest) -> None:
@@ -376,7 +393,14 @@ def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], 
             written = len(list(Layout(saved.folder).tables()))
             kept += [f"{written} tables"] if written else []
             print(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {saved.folder}")
+            _say_targets(saved.folder)
     return _Done("checkpoint" if request.until else "finished", None if peak is None else peak / 1e9)
+
+
+def _say_targets(folder: Path) -> None:
+    """How the run's summaries stand against their targets, a line each (core.tables.targets)."""
+    for text in lines_of(folder):
+        print(f"targets: {text}")
 
 
 def _say_skipped(n: dict, saved: Saved) -> None:
@@ -408,7 +432,7 @@ def _checkpoint(request: RunRequest) -> tuple[RunRequest, Path] | None:
         raise NotRun(str(exc)) from None
     scenario = runs.scenario_of(found, ran, project)
     request = replace(request, project=project, flow=ran.get("flow"), scenario=scenario, seed=ran.get("seed"))
-    _lint(request)
+    request, _ = _lint(request)
     return request, found
 
 
@@ -470,7 +494,7 @@ def _asked(request: RunRequest) -> tuple[float | None, int | str | None]:
 ONE_PIECE = ("until", "checkpoint", "checkpoint_keep")  # what only a run in one piece does
 
 
-def _split(request: RunRequest, memory: float | None, workers: int | str | None) -> _Split | None:
+def _split(request: RunRequest, memory: float | None, workers: int | str | None, graph: SystemGraph) -> _Split | None:
     """Whether the run goes in blocks, by the memory it may use (core.parallel.budget): None to run in one piece. A run
     in one piece that fits the budget is not announced unless the budget was asked for (`--memory`, `memory:`).
     `--workers N` runs N blocks at once, in blocks even when one piece would fit; `--blocks` overrides the number of
@@ -508,7 +532,7 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None)
                 f"(about {one_piece:.1f} GB)"
             )
             return None
-    return _divide(request, decl, workers, households, limit)
+    return _divide(request, decl, workers, households, limit, graph)
 
 
 def _divide(
@@ -517,12 +541,12 @@ def _divide(
     workers: int | str | None,
     households: int | None,
     limit: budget.Budget | None,
+    graph: SystemGraph,
 ) -> _Split | None:
     """How many blocks, and how many at once: as --workers or --blocks asks, else as the budget picks. None: blocks
     cannot split the plan, or would not help, so the run goes on in one piece."""
-    graph = _lint(request)
     try:
-        project = Project(decl, request.packages, request.options, build=False)
+        project = Project(decl, request.packages, request.options, build=False, graph=graph)
         plan = make_plan(project, graph)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         raise NotRun(str(exc)) from None
@@ -632,6 +656,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
         _say_skipped(outcome.skipped, saved)
     if saved.folder:
         print(f"saved the run to {saved.folder}")
+        _say_targets(saved.folder)
     return _Done("finished", max((v for v in outcome.phase_peaks_gb.values() if v is not None), default=None))
 
 

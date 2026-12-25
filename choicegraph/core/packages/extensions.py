@@ -177,7 +177,18 @@ class Kind:
     reason (a short text, "shadow pricing") or None. Every kind says it, with `meets=never`
     when they never do: a kind that left it out would run block by block, and choose wrongly if they did meet.
     `summed` says that `run` adds up what they meet over with `step.team`, so that several processes can run the step
-    together, each on its share of the households; without it the step, and those before it, run in one process."""
+    together, each on its share of the households; without it the step, and those before it, run in one process.
+
+    A plain kind that makes new rows from its choice (tours from a tour frequency) may say how, so that a calibration
+    can work out a summary of those rows from the choice's probabilities: `made(model, options)` gives the table the
+    rows go to, their link to the choosers, the columns the step gives them and a frame of the rows it can make
+    (or None), and `remake(step, model, choosers, options, labels)` adds the rows the step makes for these chooser
+    rows at these choices (as `run` logs them), random extras drawn as the run draws them, and returns their keys.
+
+    A kind whose choosers choose together (the members of a household) may give each chooser's own probabilities,
+    so that a calibration can work out a summary of the choosers' own choices: `marginals(step, model, compiled)`
+    returns (the choosers' keys, their probability of each alternative, the alternatives). Its compiled model then
+    says which coefficients it reads: `coefficient_table`, `coefficients_path`, `models()` and `with_rows`."""
 
     run: Callable[..., Any]
     options: Callable[[Any, dict[str, Any], Declarations], dict[str, Any]] | None = None
@@ -188,6 +199,9 @@ class Kind:
     call_inputs: Callable[..., dict[str, Any]] | None = None
     meets: WhyMeet | None = None
     summed: bool = False
+    made: Callable[..., tuple[str, str, set[str], Any]] | None = None
+    remake: Callable[..., Any] | None = None
+    marginals: Callable[..., tuple[Any, Any, list[str]]] | None = None
 
     def __post_init__(self) -> None:
         if self.meets is None:

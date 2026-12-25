@@ -63,7 +63,9 @@ Checks each YAML file against its [schema](#schema) (a key that no loader reads,
 such as a misspelt `nestz:`, is a problem, and so is a key written twice), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by `link:`, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
-finds any. `--packages activitysim` checks a subset, and `--flow NAME` one flow of `run:`. A note names the coefficients the specs use that are
+finds any. `--packages activitysim` checks a subset, and `--flow NAME` one flow of `run:`. `--calibration NAME`
+also checks `calibrations/NAME/calibration.yaml` against the project, prints what it will do and writes
+`calibrations/NAME/parameters.csv`, a row for every cell that may move ([calibration](calibration.md#2-check-it)). A note names the coefficients the specs use that are
 -999 or lower, which `availability:` says better (see [the spec](models/spec.md)).
 
 `--verbose` adds what is rarely needed: the files the project replaces and adds, how many columns the inputs must
@@ -491,6 +493,28 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 choices to disk as it goes, so memory holds one step's choices at a time (see
 [the choice log](concepts/choice-log.md#on-disk)).
 
+## calibrate
+
+```console
+$ choicegraph lint . --calibration work_modes      # what it will do, with no data loaded
+$ choicegraph calibrate work_modes                 # calibrations/work_modes/calibration.yaml of the project here
+$ choicegraph calibrate work_modes --accept        # make what it found the project's own
+```
+
+Moves the coefficients a calibration file names until its [targets](calibration.md#targets) are met, and keeps the
+result as the [scenario](scenarios.md) of the calibration's name. [Calibration](calibration.md) is the guide.
+
+| Option | What it does |
+| --- | --- |
+| `--sample`, `--inputs-dir`, `--skims-dir`, `--option` | as for [`run`](#run), for the passes and the saved run |
+| `--passes N` | reruns at most (the file's `passes:`, or 6) |
+| `--name RUN` | the saved run's name, when it is not the calibration's (`runs/<name>`) |
+| `--cores N` | the most cores to use |
+| `--accept` | run nothing: write the moved cells into the project's own coefficients CSV, or, when the CSV is a parent's or an extension's, the moved rows into `coefficients/<model>.csv`, which `coefficients:` in `project.yaml` then names. The scenario is deleted. Refused when a cell no longer holds the value the calibration started from |
+
+The saved run is a full run with the best pass's shifts. Its `calibration/` folder has the report
+([what it holds](calibration.md#4-look-at-what-it-did)).
+
 ## study
 
 ```console
@@ -543,60 +567,16 @@ error that names the closest one. The order is project.yaml, then local.yaml, th
 
 ## explain
 
-Why one tour took its mode, and not the likeliest of the others:
-
-```{literalinclude} mtc_loop_output/explain-tour.txt
-:language: console
-```
-
-The same with every number, side by side (`--detail`):
-
-```{literalinclude} mtc_loop_output/explain-detail.txt
-:language: console
-```
-
-Each row is a part of the utility, named by the model's [`labels:`](models/spec.md#labels) or else by its coefficient,
-and the parts add up to the utility. The random draw is the one the run made.
-
-What sets the choosers of one option apart from those that could have taken it and did not (`--where option=WALK`,
-also with `--detail`):
-
-```{literalinclude} mtc_loop_output/explain-option.txt
-:language: console
-```
-
-What would have changed the choice (`--what-if`), with the same random draw:
-
-```{literalinclude} mtc_loop_output/explain-what-if-tour.txt
-:language: console
-```
-
-And who switches when a part of the utility counts double ([how to read it](concepts/choice-log.md#what-would-have-changed-it)):
-
-```{literalinclude} mtc_loop_output/explain-parking.txt
-:language: console
-```
-
-The choices of one household, a line each:
-
-```{literalinclude} mtc_loop_output/explain-household.txt
-:language: console
-```
-
-With no `--where`, every option with how many took it and how many the model expected:
-
-```{literalinclude} mtc_loop_output/explain-model.txt
-:language: console
-```
-
-Weighted shares alone, one row for every option chosen:
-
-```{literalinclude} mtc_loop_output/explain-shares.txt
-:language: console
-```
+Says why choosers chose what they chose. [Explain a choice](explain.md) shows each answer with pictures.
 
 ```{raw} html
-:file: mtc_loop_output/mode-shares.html
+:file: mtc_loop_output/explain-tour.html
+```
+
+`--shares` gives the shares alone, one row for every option chosen:
+
+```{raw} html
+:file: mtc_loop_output/explain-shares.html
 ```
 
 | option | meaning |
@@ -614,8 +594,8 @@ Whether the draws agree with the probabilities is `--shares --analytic`, which c
 model again on the tables the run saved ([calling one model](models/call.md#checking-a-run))
 and compares, by group (`--by` names a chooser column; the first rows of its table):
 
-```{literalinclude} mtc_loop_output/explain-analytic.txt
-:language: console
+```{raw} html
+:file: mtc_loop_output/explain-analytic.html
 ```
 
 `z` is the difference in shares over the spread chance alone gives a run that draws one
@@ -625,7 +605,7 @@ comparison covers every chooser the run logged, and `--by` makes the groups.
 
 A model the run does not have, a filter that does not apply, or a key that made no choice is an error: `explain`
 says what it can use (the run's models, or the filters) and exits with 2. See
-[the choice log](concepts/choice-log.md#explain) for how to read the reasons.
+[Explain a choice](explain.md) for how to read the reasons.
 
 ## coefficients
 

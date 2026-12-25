@@ -23,6 +23,7 @@ function stepFromHash() {
 function idleWords(step) {
   if (!step || step.error) return "No changes.";
   if (!step.model) return step.settings && step.settings.groups.length ? "No changes. Click any setting to edit it." : "No changes.";
+  if (step.model.coefficients_changed) return "No changes made here.";
   return step.model.sheet && step.model.sheet.shape === "shares" ? "No changes. Click a Match by item to change it." : "No changes. Click any number to edit it.";
 }
 

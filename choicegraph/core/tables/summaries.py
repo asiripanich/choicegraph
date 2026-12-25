@@ -143,9 +143,44 @@ def whole_region(s: Summary, decl, partitioned: frozenset[str]) -> str | None:
     return None
 
 
+def merge_files(files: list, origins: dict | None = None) -> dict:
+    """A package's models/summaries.yaml files as one: {"summaries": ..., "targets": ...}. files: (path, what it
+    holds) of every folder of the package that has one, nearest first. Entries merge by name, the nearest file's
+    winning, and `name: null` takes away an entry of a file below (and a summary's target with it), so a project
+    adds a summary or a target without copying the file it extends. An empty mapping, `summaries: {}`, takes away
+    every summary of the files below (and their targets); `targets: {}` every target.
+    origins: filled with (key, name) -> the files that hold the entry, from the farthest to the one that wins."""
+    merged: dict = {"summaries": {}, "targets": {}}
+    found: dict = {} if origins is None else origins
+    for path, raw in reversed(files):
+        if not isinstance(raw, dict) or set(raw) - set(merged):
+            raise SpecError(f"{path}: holds summaries: and, for the summaries that have one, targets:")
+        for key in merged:
+            body = raw.get(key)
+            if body == {}:  # written empty, not left out: none of the files below
+                for gone in ("summaries", "targets") if key == "summaries" else (key,):
+                    merged[gone].clear()
+                    for k in [k for k in found if k[0] == gone]:
+                        del found[k]
+            body = body or {}
+            if not isinstance(body, dict):
+                raise SpecError(f"{path}: {key}: maps each name to its settings")
+            for name, entry in body.items():
+                if entry is None:
+                    merged[key].pop(str(name), None)
+                    found.pop((key, str(name)), None)
+                    if key == "summaries":
+                        merged["targets"].pop(str(name), None)
+                        found.pop(("targets", str(name)), None)
+                else:
+                    merged[key][str(name)] = entry
+                    found.setdefault((key, str(name)), []).append(path)
+    return merged
+
+
 def parse_summaries(raw, where: str) -> dict[str, Summary]:
-    if not isinstance(raw, dict) or set(raw) - {"summaries"}:
-        raise SpecError(f"{where}: holds one key, summaries:")
+    if not isinstance(raw, dict) or set(raw) - {"summaries", "targets"}:
+        raise SpecError(f"{where}: holds summaries: and, for the summaries that have one, targets:")
     body = raw.get("summaries") or {}
     if not isinstance(body, dict):
         raise SpecError(f"{where}: summaries: maps each summary's name to its settings")
@@ -374,7 +409,7 @@ def equal_bins(s: Summary, value: float | np.ndarray) -> np.ndarray:
     return np.maximum(np.ceil((np.maximum(value, start) - start) / width - 1e-9), 1).astype(np.int64)
 
 
-def bin_of(s: Summary, v: np.ndarray, where: str) -> np.ndarray:
+def bin_index(s: Summary, v: np.ndarray, where: str) -> np.ndarray:
     """The bin of each value, from 0. Bins hold values in (lo, hi]; the first also holds its lower edge. Equal bins are
     numbered from the edges these values reach, and not cut at the last of them: the bins of several blocks' rows line up."""
     edges = _edges(s, float(v.max()) if len(v) else None)
@@ -389,9 +424,9 @@ def bin_of(s: Summary, v: np.ndarray, where: str) -> np.ndarray:
 
 
 def _binned(s: Summary, df: pl.DataFrame, by: list[str], where: str) -> pl.DataFrame:
-    """Weighted counts by group and bin (`__bin`, see `bin_of`), and the largest value of each (`__max`). `merged` cuts equal
-    bins at the edges of all the rows."""
-    index = bin_of(s, df["__v"].to_numpy(), where)
+    """Weighted counts by group and bin (`__bin`, see `bin_index`), and the largest value of each (`__max`). `merged` cuts
+    equal bins at the edges of all the rows."""
+    index = bin_index(s, df["__v"].to_numpy(), where)
     return (
         df.with_columns(pl.Series("__bin", index, dtype=pl.Int64))
         .group_by([*by, "__bin"])
