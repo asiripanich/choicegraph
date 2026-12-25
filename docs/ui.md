@@ -132,7 +132,7 @@ starter, also one made by hand or before the app started. In
 a project that owns its files, it is any difference from what the file held before the app first wrote it, for as long as the app runs.
 That is so too for a step that `steps:` in project.yaml adds, with `use:`, `python:` or `model:` or by its place alone (`{after: cdap}`): that the step is there is no change, and a setting,
 a move or a take out of it that you make in the app is one. So is a move that changes only the order of the lines of `steps:`,
-as of two steps that both go `after: free_parking`. The order of the terms does not change the utility, so a
+as of two steps that both go `after: free_parking`: it is listed at the step that was moved, whoever moved the others. The order of the terms does not change the utility, so a
 term deleted and typed again elsewhere is no change. **Revert this model** and **Revert all** put what the list leaves out back as well:
 the term where it stood, with the comment that names it. **Revert this model** leaves the lines of other steps in project.yaml as they are.
 
@@ -178,7 +178,9 @@ Where it writes:
 - A move or a take out in a starter's package is one line of `steps:` in project.yaml
   ([changing one step](concepts/packages.md#changing-one-step)): `after:` the step before it, `first_in:` its stage when it is
   first, or `null` to take it out. The starter's `package.yaml` is not copied, so its later changes still reach
-  the project. A step moved back to where the starter has it loses its line.
+  the project. A step moved back to where the starter has it loses its line. A line that goes after the others, as they apply in the
+  order they are written, takes its comments with it, those right above it too. A move that would need the line of another step
+  is refused, and says which step to move instead.
 - In a package.yaml the project owns (and whose steps project.yaml does not move), a move or take out edits
   that file in place: the step's name moves in its stage's list. Such moves stay inside a stage.
 

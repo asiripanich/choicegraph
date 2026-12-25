@@ -245,6 +245,26 @@ def test_a_step_moved_again_after_others_moved_still_takes_one_line(tmp_path):
     assert (child / "project.yaml").read_text() == "name: child\nextends: ../city\n"
 
 
+def test_a_move_that_only_the_step_beside_it_can_make_says_so(tmp_path):
+    copy_city(tmp_path / "city")
+    project = tmp_path / "child" / "project.yaml"
+    project.parent.mkdir()
+    was = "name: child\nextends: ../city\nsteps:\n  accessibility: {after: make_tours}\n"
+    was += "  travel.count: {python: steps.count, after: accessibility, reads: [tours], writes: [tours.n]}\n"
+    project.write_text(was)
+    ws = Workspace(project.parent)
+    assert labels(ws) == ["make_tours", "accessibility", "count", "tour_mode"]
+    with pytest.raises(EditError, match="move count up instead, which gives the same order"):
+        ws.edit("travel.accessibility", None, "move_step", {"to": 2})
+    with pytest.raises(EditError, match="puts count right beside accessibility, so move count first"):
+        ws.edit("travel.accessibility", None, "move_step", {"to": 3})
+    with pytest.raises(EditError, match="this take out can't be .* so move count first"):
+        ws.edit("travel.accessibility", None, "take_out_step", {})
+    assert project.read_text() == was
+    ws.edit("travel.count", None, "move_step", {"to": 1})
+    assert labels(ws) == ["make_tours", "count", "accessibility", "tour_mode"]
+
+
 BY_STAGE = """\
 # the order
 steps:
@@ -312,6 +332,15 @@ def test_a_change_in_project_yaml_leaves_the_lines_and_comments_beside_it():
     out = set_step_change(TUNED, "trip_scheduling", {"with": was, "after": "cdap"})
     assert out == TUNED.replace("  free_parking", "    after: cdap\n  free_parking")
     assert set_step_change(TUNED, "trip_scheduling", {"with": was}) == TUNED
+
+
+def test_an_entry_that_goes_last_or_gets_another_place_keeps_its_comments():
+    text = "steps:\n  # why\n  a:\n    after: b   # memo\n    # end\n  # c\n  c: null   # out\n    # more\n"
+    a, c = text[len("steps:\n") : text.index("  # c\n")], text[text.index("  # c\n") :]
+    assert set_step_change(text, "a", {"after": "b"}, at_end=True) == "steps:\n" + c + a
+    out = set_step_change(text, "a", {"before": "d"}, at_end=True)
+    assert out == "steps:\n" + c + a.replace("after: b", "before: d")
+    assert set_step_change(text, "x", TAKE_OUT) == text + "  x: null\n"
 
 
 def test_comments_inside_a_value_that_becomes_one_line_go_above_it():

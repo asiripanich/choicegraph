@@ -119,6 +119,19 @@ def _comments(text: str) -> dict[int, tuple[int, str]]:
     return out
 
 
+def with_comments(text: str, first: int, last: int) -> tuple[int, int]:
+    """The lines of an entry, from `first` to before `last`, with those of the comments that go where it goes: right
+    above it, and at its end where they stand further in than it does."""
+    lines = text.splitlines()
+    alone = {n: at for n, (at, _) in _comments(text).items() if not lines[n][:at].strip()}
+    indent = len(_indent(lines[first]))
+    while alone.get(first - 1, indent + 1) <= indent:
+        first -= 1
+    while alone.get(last, indent) > indent:
+        last += 1
+    return first, last
+
+
 def _is_block(node: object) -> bool:
     """Whether a value is a mapping written one key to a line."""
     return isinstance(node, yaml.MappingNode) and not node.flow_style and bool(node.value)
@@ -219,9 +232,35 @@ def _children(text: str, path: tuple) -> dict[str, tuple[int, int]]:
     return out
 
 
-def set_step_change(text: str, name: str, change: object) -> str:
+def put_last(text: str, name: str) -> str:
+    """project.yaml's text with the entry of steps: of this name after the others, as it is written, with the comments
+    that go with it."""
+    text = _steps_as_block(text)
+    kids = _children(text, ("steps",))
+    if name not in kids:
+        raise EditError("write steps: in project.yaml as a block, one step to a key, to change it here")
+    spans = {k: with_comments(text, first - 1, last) for k, (first, last) in kids.items()}
+    first, last = spans[name]
+    end, lines = max(e for _, e in spans.values()), _lines(text)
+    if not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    return "".join([*lines[:first], *lines[last:end], *lines[first:last], *lines[end:]])
+
+
+def _with_place_named(text: str, name: str, held: dict, change: dict) -> tuple[str, dict]:
+    """The text, and what the step's entry, a block, holds then, with the word for its place (after:) the one that
+    change has (before:), so that the comments on that line stay."""
+    was, now = (next((k for k in step_changes.PLACES if k in side), None) for side in (held, change))
+    if was is None or now is None or was == now:
+        return text, held
+    lines, first = _lines(text), _children(text, ("steps", name))[was][0]
+    lines[first - 1] = lines[first - 1].replace(was, now, 1)
+    return "".join(lines), {now if k == was else k: v for k, v in held.items()}
+
+
+def set_step_change(text: str, name: str, change: object, at_end: bool = False) -> str:
     """project.yaml's text with `steps: name:` set to change: a mapping, TAKE_OUT (`name: null`, the step taken out
-    of the run) or None (the entry taken out; steps: goes when it is empty)."""
+    of the run) or None (the entry taken out; steps: goes when it is empty). at_end: the entry goes after the others."""
     raw = load_yaml(text) or {}
     if not isinstance(raw, dict):
         raise EditError("project.yaml is not a mapping")
@@ -235,6 +274,8 @@ def set_step_change(text: str, name: str, change: object) -> str:
         want[name] = change
     else:
         want.pop(name, None)
+    if at_end and steps and name in steps:
+        text = put_last(text, name)
     if want == (steps or {}):
         return text
     text = _steps_as_block(text)
@@ -242,7 +283,8 @@ def set_step_change(text: str, name: str, change: object) -> str:
     listed: Any = next((v for k, v in node.value if k.value == "steps"), None) if node is not None else None
     entry = next((v for k, v in listed.value if k.value == name), None) if _is_block(listed) else None
     if isinstance(change, dict) and change and _is_block(entry):
-        return _check(_rewritten(text, ("steps", name), (steps or {})[name], change), raw, "steps", want)
+        text, held = _with_place_named(text, name, (steps or {})[name], change)
+        return _check(_rewritten(text, ("steps", name), held, change), raw, "steps", want)
     lines, comments = _lines(text), _comments(text)
     kids = _children(text, ("steps",)) if steps else {}
     if steps and len(kids) != len(steps):
@@ -272,7 +314,7 @@ def set_step_change(text: str, name: str, change: object) -> str:
             lines[head - 1 : head] = [f"steps: {{}}{tail}\n"] if tail else []
     elif change:
         if head:
-            at = max((last for _, last in kids.values()), default=head)
+            at = max((with_comments(text, first - 1, last)[1] for first, last in kids.values()), default=head)
             if not kids:
                 lines[head - 1] = f"steps:{tail}\n"  # it was `steps:` or `steps: {}`
             if not lines[at - 1].endswith("\n"):

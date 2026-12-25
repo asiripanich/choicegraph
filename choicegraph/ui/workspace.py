@@ -875,11 +875,12 @@ class Workspace:
 
     def _place_change(
         self, loaded: _Loaded, package: str, index: int, step: "StepDecl", op: str, args: dict
-    ) -> tuple[object, bool]:
+    ) -> tuple[object, bool] | None:
         """What the project's own steps: entry of the step becomes for a move or a take out: TAKE_OUT, a mapping, or
         None (no entry: the order the project wants is the one the files give without it); and whether it goes
         after the other entries. They apply in the order they are written, so a second move of a step may only come
-        out right once the moves written after its first have been made."""
+        out right once the moves written after its first have been made. None when no entry of the step gives the
+        order."""
         from ..core import step_changes
         from .step_edits import TAKE_OUT
 
@@ -913,7 +914,27 @@ class Workspace:
             got = self._order(loaded, package, name, None if entry is TAKE_OUT else entry, last)
             if got == want:
                 return (None if entry is _GONE else entry), last
-        raise EditError("this move can't be written as one line of steps: in project.yaml; edit project.yaml")
+        return None
+
+    def _other_move(self, loaded: _Loaded, package: str, index: int, to: int) -> str:
+        """What to do in place of a move that no line of the step itself can say: the same change of places as a move
+        of the step beside it, else a move first of those whose own lines put them beside it."""
+        from ..core.step_changes import PLACES
+
+        steps = loaded.declarations.packages[package].steps
+        label = steps[index].label
+        if abs(to - index) == 1 and self._place_change(loaded, package, to, steps[to], "move_step", {"to": index}):
+            return f"move {steps[to].label} {'up' if to > index else 'down'} instead, which gives the same order"
+        held = [
+            name.partition(".")[2]
+            for name, entry in self._own_changes(loaded).items()
+            if name.startswith(f"{package}.") and isinstance(entry, dict)
+            if any(str(entry.get(word)).removeprefix(f"{package}.") == label for word in PLACES[:2])
+        ]
+        if held:
+            names = " and ".join(held)
+            return f"steps: puts {names} right beside {label}, so move {names} first, or edit project.yaml"
+        return "edit project.yaml"
 
     def step_edit(self, step_id: str, op: str, args: dict) -> dict:
         """A change of a step's settings or of its place in its package (step_edits.py), written, and the step as
@@ -1010,10 +1031,15 @@ class Workspace:
                 else:
                     made = change(self._list_file(pkg), lambda text: reorder(text, at[1], to))
             else:
-                place, last = self._place_change(loaded, package, index, step, op, args)
+                found = self._place_change(loaded, package, index, step, op, args)
+                if found is None:
+                    said = self._other_move(loaded, package, index, int(args.get("to", index)))
+                    what = "move" if op == "move_step" else "take out"
+                    raise EditError(f"this {what} can't be written as one line of steps: in project.yaml; {said}")
+                place, last = found
 
                 def put(text: str) -> str:
-                    return set_step_change(set_step_change(text, name, None) if last else text, name, place)
+                    return set_step_change(text, name, place, last)
 
                 made = change(project, put)
         else:
@@ -1046,9 +1072,9 @@ class Workspace:
         from ..core.step_changes import PLACES
         from .changes import as_it_stood
         from .files import put_back
-        from .history import entries_of
+        from .history import entries_of, moved_beside
         from .left_out import left_out
-        from .step_edits import set_step_change
+        from .step_edits import put_last, set_step_change
 
         loaded = self.state().loaded
         if loaded is None:
@@ -1070,14 +1096,19 @@ class Workspace:
         entry, last = next(reads, ways[0])
 
         def put(text: str) -> str:
-            back = set_step_change(set_step_change(text, key, None) if last else text, key, entry)
-            if last or entry != held:
+            back = in_place(text)
+            return put_last(back, key) if last else back
+
+        def in_place(text: str) -> str:
+            back = set_step_change(text, key, entry)
+            if entry != held:
                 return back
             whole = put_back(before, plain(out.after or ""), text, apart=False) if out else None  # comments and all
             with suppress(yaml.YAMLError):  # the lines beside it are others now
                 if whole is not None and load_yaml(whole) == load_yaml(back):
                     return whole
-            return as_it_stood(before, set_step_change(text, key, None), ("steps", key), back)
+            late = moved_beside(key, before, plain(self.session.mine(project) or text), text)
+            return as_it_stood(before, set_step_change(text, key, None), ("steps", key), back, late)
 
         return change(project, put)
 
