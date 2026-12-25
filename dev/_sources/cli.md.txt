@@ -202,7 +202,7 @@ With several runs, the command exits with 1 when one of them can't be shown.
 
 Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: every summary, the
 trip matrix totals, vehicle distance and hours on the roads, and each run's time, peak memory and loop passes.
-It writes them as CSV to `runs/NAME/compare/` and prints the run lines and the summaries that changed most.
+It writes them as CSV to `runs/NAME/compare/` and prints the totals and the summaries that changed most.
 Households that either run skipped are left out of both. It loads no model; it exits with 2 when a run is
 missing or did not finish, and when the runs are of different household samples or seeds (`--anyway` compares
 those too). A `note:` line names each other thing the runs were told differently, such as an option, a file edited
