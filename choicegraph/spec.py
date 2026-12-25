@@ -884,9 +884,13 @@ class _Attributes:
         return f"{self.model}.attributes"
 
     def named(self, model: str) -> _Attributes:
-        """These attributes in a spec under another model name, which only the messages say."""
+        """These attributes in a spec under another model name, which only the messages say. What the rest of that
+        spec reads of them is noted in the copy alone, as the next spec made from these may not read it."""
         out = copy.copy(self)
         out.model, out.skims_read, out.active = model, set(self.skims_read), []
+        out.memo = dict(self.memo)
+        out.parsed = {d: (reads, dict(trees)) for d, (reads, trees) in self.parsed.items()}
+        out.reads = {name: set(reads) for name, reads in self.reads.items()}
         return out
 
     def _check_name(self, name: str, sets: dict) -> None:

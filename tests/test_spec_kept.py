@@ -103,6 +103,26 @@ def test_what_is_wrong_names_the_model_that_reads_the_spec(tmp_path):
         assert f"{name}: attribute 'runs' is never used" in load_spec(tmp_path / "unused.yaml", name=name).notes
 
 
+def test_what_the_filter_of_one_step_reads_is_not_noted_of_another(tmp_path):
+    """Both filters read `far` as it is given for every alternative, which no utility does: each step's notes are those
+    of the spec on its own, whichever is read first."""
+    (tmp_path / "m.yaml").write_text("""
+model: mode
+unit: persons
+alternatives: [bus, car]
+skim_sets: {bus: {od: BUS, do: SUB}}
+attributes: {base: chooser.y, far: "od['bus'].TIME > base", bus: {far: chooser.x > 1}, car: {far: chooser.x > 2}}
+utilities: ["p.a[alt] * far"]
+""")
+
+    def notes(name, filter):
+        return load_spec(tmp_path / "m.yaml", name=name, filter=filter).notes
+
+    unread = ("{}: attribute 'base' is never used", "{}: skim_sets: bus is never read")
+    assert notes("first", "far") == notes("second", "far") == ()
+    assert notes("third", None) == tuple(n.format("third") for n in unread)
+
+
 # ---------------------------------------------------------------- handed to the processes a run starts
 def _fail(*_, **__):
     raise AssertionError("parsed or compiled again")
