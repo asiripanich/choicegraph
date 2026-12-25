@@ -9,9 +9,11 @@ and ``<!-- END GENERATED: name -->``:
 - ``map``: one line per folder. Top-level folders, packages under choicegraph/ and
   project folders (holding project.yaml) must be listed; descriptions are kept from
   the file, lines for paths that no longer exist are dropped, and new folders get a
-  placeholder that has to be replaced by hand.
+  placeholder that has to be replaced by hand. A folder of core, kernels or machine is
+  described by the first line of its own docstring.
 
-Everything outside the blocks is written by hand. Run from anywhere:
+Everything outside the blocks is written by hand; ``--check`` also lists each ``Class.name``
+there that choicegraph/ does not have. Run from anywhere:
 
     python scripts/update_agents_md.py          # rewrite AGENTS.md
     python scripts/update_agents_md.py --check  # exit 1 if AGENTS.md is stale (tests run this)
@@ -33,7 +35,9 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 AGENTS = ROOT / "AGENTS.md"
 PLACEHOLDER = "(describe this folder)"
+CODE_FOLDERS = ("choicegraph/core", "choicegraph/kernels", "choicegraph/machine")
 BLOCK = re.compile(r"(<!-- BEGIN GENERATED: (\w+) -->\n)(.*?)(<!-- END GENERATED: \2 -->)", re.S)
+CLASS_NAME = re.compile(r"(?<![\w./])([A-Z][a-z]\w*)\.(\w+)")  # World.load, but not AGENTS.md or a path's Name.ext
 
 
 def _code(lines: list[tuple[str, str]]) -> str:
@@ -58,9 +62,9 @@ def _step_run(workflow: dict, step_name: str, required: bool = True) -> str | No
 
 # CI checks listed in AGENTS.md, by step name in tests.yml; run them before pushing.
 CHECKS = {
-    "Lint": "lint (bug rules only); CI fails on any finding",
+    "Lint": "lint (bug rules, unused noqa comments, import order); CI fails on any finding",
     "Format check": "formatting; run `uv run ruff format .` to fix",
-    "Type check": "mypy on choicegraph/ at its default level; CI fails on any error",
+    "Type check": "mypy on choicegraph/, untyped functions included; CI fails on any error",
     "Coverage": "tests with coverage; a manual CI job fails below the floor in pyproject.toml",
 }
 
@@ -92,12 +96,7 @@ def commands() -> str:
     ]
     lines += [(f"uv run pytest {flag}", help_) for flag, help_ in _pytest_options()]
     tests = _workflow("tests.yml")
-    lines.append(
-        ("uv run pytest -q --runslow", "every test, as CI runs them on main (a PR runs the affected ones, below)")
-    )
-    lines.append(
-        (_step_run(tests, "Run tests"), "what CI runs: only the tests a PR's change affects, or every test (below)")
-    )
+    lines.append((_step_run(tests, "Run tests"), "every test, as CI runs them (Python versions below)"))
     lines += [(run, note) for name, note in CHECKS.items() if (run := _step_run(tests, name, required=False))]
 
     sys.path.insert(0, str(ROOT))
@@ -134,6 +133,10 @@ def folder_map(current: str) -> str:
         path, _, note = line.partition(" ")
         if path and _exists(path):
             entries[path] = note.strip().removeprefix("# ")
+    for path in CODE_FOLDERS:  # these say what they hold in their own docstring
+        for init in (ROOT / path).glob("**/__init__.py"):
+            if doc := ast.get_docstring(ast.parse(init.read_text(encoding="utf-8"))):
+                entries[f"{init.parent.relative_to(ROOT).as_posix()}/"] = doc.splitlines()[0]
     for path in _required_folders():
         entries.setdefault(path, PLACEHOLDER)
     return _code(sorted(entries.items()))
@@ -148,6 +151,27 @@ def render(text: str) -> str:
     return BLOCK.sub(fill, text)
 
 
+def unknown_names(text: str) -> list[str]:
+    """A problem for each ``Class.name`` in the text that choicegraph/ does not have, with its line. An inherited
+    name counts as missing: the text names the class that defines it."""
+    found = [(n, *m) for n, line in enumerate(text.splitlines(), 1) for m in CLASS_NAME.findall(line)]
+    classes = dict.fromkeys((cls for _, cls, _ in found), "")  # the source of every class of that name
+    for path in (ROOT / "choicegraph").rglob("*.py"):
+        source = path.read_text(encoding="utf-8")
+        if classes.keys().isdisjoint(re.findall(r"^class (\w+)", source, re.M)):
+            continue  # parsing every file takes seconds
+        for node in ast.parse(source).body:
+            if isinstance(node, ast.ClassDef) and node.name in classes:
+                classes[node.name] += (ast.get_source_segment(source, node) or "") + "\n"
+    problems = []
+    for n, cls, name in found:
+        # a method or a field in the class's body, or an attribute its methods use
+        if not re.search(rf"^    (def )?{name}\b|\bself\.{name}\b", classes[cls], re.M):
+            why = f"class {cls} has no {name}" if classes[cls] else f"no class {cls}"
+            problems.append(f"AGENTS.md line {n} names {cls}.{name}, which choicegraph/ does not have ({why})")
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="fail if AGENTS.md is stale instead of rewriting it")
@@ -160,6 +184,7 @@ def main(argv: list[str] | None = None) -> int:
             problems.append("AGENTS.md is stale: run python scripts/update_agents_md.py and commit the result")
         if PLACEHOLDER in new:
             problems.append(f"AGENTS.md map has a new folder marked {PLACEHOLDER}: describe it in a few words")
+        problems += unknown_names(text)
         for p in problems:
             print(p, file=sys.stderr)
         return 1 if problems else 0

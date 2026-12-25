@@ -20,7 +20,7 @@ from pathlib import Path
 import yaml
 
 from .._yaml import load_yaml
-from ..spec import CONSTANT, PARAM
+from ..spec_tree import CONSTANT, PARAM
 from ..yaml_lines import key_lines
 from .files import plain, read
 from .parts import Names, Part, alternatives_of, nest_tree, read_parts

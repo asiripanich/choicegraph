@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..engine import ANY, _covers, _wildness, index_patterns
-from ..spec import SpecError
+from ..errors import SpecError
 from .files import plain, read
 from .hours import BY, hours_of, lane
 from .model import ModelView, Term

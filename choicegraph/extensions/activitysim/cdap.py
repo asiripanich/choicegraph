@@ -28,10 +28,16 @@ import polars as pl
 from choicegraph.extend import Kind, SpecError, never
 
 from . import settings
+from .generation import numbers
 from .joint import run_joint
 
-_KEYS = {"workers", "children"}
+_KEYS = ("workers", "children")
 OPTION_COLUMN = "has_joint_tour"  # ActivitySim's households column for the J pick
+
+
+def options(model, given, decl) -> dict:
+    settings.takes(given, _KEYS, "the person types, {workers: [1, 2], children: [6, 7, 8]}", needs=_KEYS)
+    return given
 
 
 def cdap(step, model, compiled):
@@ -47,11 +53,11 @@ def cdap(step, model, compiled):
         if col not in members.columns:
             raise SpecError(f"{where}: ranking members reads {model.choosers}.{col}, which is missing")
     members = members.filter(pl.col(sp.group).is_not_null())
-    key = step.project.declarations.entities[model.choosers].key
+    key = step.key(model.choosers)
     # cdap_rank breaks a tie (equal age and type) by position, so fix the position by key:
     # the same households then rank the same whatever order their persons were read in.
     members = members.sort(key)
-    u = step.project.streams.step(f"{sp.name}.rank").uniform(members[key].to_numpy())[:, 0]
+    u = step.streams.step(f"{sp.name}.rank").uniform(members[key].to_numpy())[:, 0]
     rank = cdap_rank(
         members[sp.group].to_numpy(),
         members[sp.member_type].to_numpy(),
@@ -63,14 +69,14 @@ def cdap(step, model, compiled):
     )
     members = members.with_columns(pl.Series(sp.order, rank))
     data = step.snapshot.context(model.choosers, choosers=members, table=step.table)
-    result = run_joint(model, compiled, data, members, streams=step.project.streams, kind=step.mode)
+    result = run_joint(model, compiled, data, members, streams=step.streams, kind=step.mode)
     if sp.option is not None:
         _store_option(step, model, result.groups, where)
     return result
 
 
 def _store_option(step, model, groups, where: str) -> None:
-    decl = step.project.declarations
+    decl = step.declarations
     link = decl.link(model.choosers, model.spec.group)
     if link is None or link.target != "households":
         raise SpecError(f"{where}: group_option stores households.{OPTION_COLUMN}, so group: is the household link")
@@ -98,13 +104,7 @@ def reads(model, options) -> list[str]:
     return [f"{model.choosers}.{c}" for c in (sp.group, sp.member_type, "age")]
 
 
-def check(model, options) -> None:
-    """The step's with:, for lint and before the step runs."""
-    says = "the person types, {workers: [1, 2], children: [6, 7, 8]}"
-    settings.takes(options, _KEYS, says, needs=("workers", "children"))
-
-
-KIND = Kind(run=cdap, writes=writes, reads=reads, meets=never, check=check)
+KIND = Kind(run=cdap, options=options, writes=writes, reads=reads, meets=never)
 
 
 def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.ndarray:
@@ -116,18 +116,19 @@ def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.n
     def first(mask, by, k):  # the first k of each group in `mask`, ordered by `by`
         idx = pos[mask]
         idx = idx[np.lexsort((idx, by[idx], group[idx]))]
-        g = group[idx]
-        start = np.r_[0, np.flatnonzero(g[1:] != g[:-1]) + 1]
-        within = np.arange(len(idx)) - np.repeat(start, np.diff(np.r_[start, len(idx)]))
-        return idx[within < k]
+        return idx[numbers(_sizes(group[idx])) <= k]
 
     cat[first(np.isin(ptype, workers), ptype, 2)] = 1
     cat[first(np.isin(ptype, children), ptype, 3)] = 2
     picked = first(np.ones(n, bool), u, max_members)
     cat[picked[cat[picked] == 9]] = 3
     order = np.lexsort((pos, age, cat, group))
-    g = group[order]
-    start = np.r_[0, np.flatnonzero(g[1:] != g[:-1]) + 1]
     rank = np.empty(n, np.int64)
-    rank[order] = np.arange(n) - np.repeat(start, np.diff(np.r_[start, n])) + 1
+    rank[order] = numbers(_sizes(group[order]))
     return rank
+
+
+def _sizes(group: np.ndarray) -> np.ndarray:
+    """The rows of each group, where the rows of a group are next to each other."""
+    start = np.r_[0, np.flatnonzero(group[1:] != group[:-1]) + 1]
+    return np.diff(np.r_[start, len(group)])

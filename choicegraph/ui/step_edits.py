@@ -36,7 +36,7 @@ from typing import Any
 import yaml
 
 from .._yaml import STEP_KEYS, load_yaml
-from ..core import step_changes
+from ..core.packages import step_changes
 from ..yaml_lines import key_lines
 from .edits import EditError
 from .model import _term_spans

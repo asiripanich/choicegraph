@@ -1,27 +1,22 @@
 name: docs check
 
 # Builds the documentation with Sphinx in strict mode, so any warning, broken link or bad
-# docstring fails the PR. Runs only when a change could affect the docs: the docs
-# themselves, the package's sources (their docstrings are rendered), the project
-# metadata and lock file (the docs group's dependencies), the README or this workflow.
-# It does not publish anything; docs.yml does that, by hand.
+# docstring fails the PR, then runs the lint and the tests that read the docs, because
+# tests.yml skips a PR that changes only documentation. Runs only when a change could affect
+# the docs: the docs themselves, the package's sources (their docstrings are rendered), the
+# examples (pages quote their files), the project metadata and lock file (the docs group's
+# dependencies), the README, the changelog or this workflow.
+# It does not publish anything; docs.yml builds and publishes the site from main.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "docs/**"
-      - "choicegraph/**"
-      - "pyproject.toml"
-      - "uv.lock"
-      - "README.md"
-      - ".github/workflows/docs-check.yml"
   pull_request:
     paths:
       - "docs/**"
       - "choicegraph/**"
+      - "examples/**"
       - "pyproject.toml"
       - "uv.lock"
       - "README.md"
+      - "CHANGELOG.md"
       - ".github/workflows/docs-check.yml"
   workflow_dispatch:
 
@@ -35,23 +30,27 @@ permissions:
 jobs:
   build:
     name: sphinx build
-    # Runs on the self-hosted Docker runner, as tests.yml does, because Actions minutes
-    # are used up until about 1 Jan. Switch back to `runs-on: ubuntu-latest` and
-    # `enable-cache: true` (no volume cache) when minutes return.
-    runs-on: [self-hosted, linux, choicegraph]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           python-version: "3.11"
-          enable-cache: false   # the runner's volume keeps uv's cache
+          enable-cache: true
 
       - name: Install
         run: uv sync --locked --group docs
 
       - name: Build (strict)
         run: uv run sphinx-build -W --keep-going -b html docs docs/_build/html
+
+      # ruff formats the Python in Markdown files too
+      - name: Lint and the tests that read the docs
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run pytest -q tests/test_docs_examples.py tests/test_docs_examples_list.py tests/test_skills.py

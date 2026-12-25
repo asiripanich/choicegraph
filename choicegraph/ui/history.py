@@ -17,7 +17,8 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import load_yaml
-from ..spec import SpecError, named_file
+from ..errors import SpecError
+from ..spec_files import named_file
 from .changes import Difference, changes_between, same, without
 from .edits import Change, EditError
 from .files import as_was, plain, read
@@ -256,7 +257,7 @@ def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
 
 def _entry_parts(ws: "Workspace", loaded: "_Loaded", sid: str, entry: Any) -> Iterator[tuple[str, tuple]]:
     """(key, (kind, name, was, now)) of each thing a step's entry says; a step the project adds is not a change."""
-    from ..core.step_changes import PLACES
+    from ..core.packages.step_changes import PLACES
 
     if entry is None:
         yield "", ("place", "in the run", "runs", "taken out")

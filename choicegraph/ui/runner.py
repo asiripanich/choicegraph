@@ -15,7 +15,7 @@ run.json as it does when stopped in a shell; a run that goes on is asked again, 
 
 A run is never replaced by accident: with no name given it takes a free one (`free_name`), and a name that a saved
 run has is refused unless the request says it replaces that run by name. The run sets the old one aside (runs/NAME.before)
-and deletes it when it finishes (core.runs.prepare).
+and deletes it when it finishes (core.saved.runs.prepare).
 
 When the app has no run of its own going, it follows one that is: a run an earlier app started, or a shell. The run's
 run.json holds its process, so the page can show it and stop it.
@@ -35,7 +35,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from ..spec import SpecError
+from ..errors import SpecError
 
 STOP_WAIT = 20.0
 ASK_AGAIN = 3.0  # seconds before a run that goes on is interrupted again: Polars can lose an interrupt inside a query
@@ -46,7 +46,7 @@ NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123
 
 def free_name(root: Path) -> str:
     """A name no run folder has: base for the first run, then run-2, run-3 ..."""
-    from ..core import runs
+    from ..core.saved import runs
 
     names = itertools.chain(["base"], (f"run-{n}" for n in itertools.count(2)))
     return next(n for n in names if not runs.run_folder(root, n).exists())
@@ -138,7 +138,7 @@ def _meta(folder: Path) -> dict:
 def _is_run(pid: int) -> bool:
     """Whether the process is a choicegraph run: a number in an old run.json may be another program's by now."""
     try:
-        out = subprocess.run(  # noqa: S603
+        out = subprocess.run(
             ["ps", "-ww", "-p", str(pid), "-o", "command="],  # -ww: the whole line, however narrow the terminal is
             capture_output=True,
             text=True,
@@ -170,7 +170,7 @@ class Runner:
         return self.proc is not None and self.proc.poll() is None
 
     def start(self, args: dict) -> dict:
-        from ..core import runs
+        from ..core.saved import runs
 
         with self._lock:
             if self.running():
@@ -182,11 +182,11 @@ class Runner:
                     f"runs/{folder.name} holds a saved run; give this one another name, or say it replaces it"
                 )
             self.name, self.replaces = folder.name, _written(folder)
-            out = tempfile.NamedTemporaryFile(prefix="choicegraph-ui-run-", suffix=".txt", delete=False)  # noqa: SIM115
+            out = tempfile.NamedTemporaryFile(prefix="choicegraph-ui-run-", suffix=".txt", delete=False)
             self.output = Path(out.name)
             env = {**os.environ, "PYTHONUNBUFFERED": "1"}
             with out:  # a file, not a pipe: the run goes on writing when the app stops
-                self.proc = subprocess.Popen(  # noqa: S603 - our own command, built from checked values
+                self.proc = subprocess.Popen(
                     cmd,
                     cwd=self.root,
                     stdout=out,
@@ -233,7 +233,7 @@ class Runner:
     def _insist(self, name: str, going: Callable[[], bool], send: Callable[[int], None]) -> None:
         """See, in the background, that the interrupted run ends: ask again while its run.json does not say that it
         is stopping, and terminate it after STOP_WAIT seconds."""
-        from ..core import runs
+        from ..core.saved import runs
 
         folder = runs.run_folder(self.root, name)
 
@@ -256,7 +256,7 @@ class Runner:
 
     def _going(self) -> tuple[str, int] | None:
         """(name, process) of the newest run of the project that is going, whoever started it."""
-        from ..core import runs
+        from ..core.saved import runs
 
         found = []
         for path in runs.run_folder(self.root, "base").parent.glob("*/run.json"):
@@ -289,7 +289,7 @@ class Runner:
         """The run the app follows without having started it, or None."""
         from datetime import datetime
 
-        from ..core import runs
+        from ..core.saved import runs
 
         now = self._going()
         self.followed = now or self.followed  # one that ended stays shown, as the app's own does
@@ -320,7 +320,7 @@ class Runner:
 
     def status(self) -> dict:
         """The run the app started (or follows): its command, whether it goes, its output, and its steps so far."""
-        from ..core import runs
+        from ..core.saved import runs
 
         if not self.running():
             followed = self._follow()
@@ -332,7 +332,7 @@ class Runner:
         going = self.running()  # asked before the files are read: what an ended run left there is final
         meta = _meta(folder)
         if meta.get("status") == "running" and not going:
-            meta["status"] = "stopped"  # the process is gone and wrote no end, as core.runs.list_runs says it
+            meta["status"] = "stopped"  # the process is gone and wrote no end, as core.saved.runs.list_runs says it
         if self.ended is None and not going:
             self.ended = time.time()
         code = None if going else self.proc.poll()

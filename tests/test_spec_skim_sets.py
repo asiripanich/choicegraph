@@ -7,11 +7,11 @@ import numpy as np
 import pytest
 
 from choicegraph import SpecError
-from choicegraph.spec import parse_spec
 from choicegraph.cli import main
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
 from choicegraph.schema import problems
 from choicegraph.skimstore import SkimStoreWriter
+from choicegraph.spec import parse_spec
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
 
@@ -95,7 +95,7 @@ def test_lint_checks_skim_names_against_the_stores(tmp_path, capsys):
         f.write("skims: base\n")
     assert not describe(root).problems  # no store to ask
     with SkimStoreWriter(root / "full" / "base", [1, 2]) as w:
-        for name in sorted({n for n in _city_skims(root)}):
+        for name in sorted(set(_city_skims(root))):
             w.add(name, "AM", np.zeros((2, 2)))
     assert not describe(root, options={"skims_dir": "full"}).problems
     with SkimStoreWriter(root / "short" / "base", [1, 2]) as w:
@@ -105,8 +105,8 @@ def test_lint_checks_skim_names_against_the_stores(tmp_path, capsys):
 
 
 def _city_skims(root):
-    from choicegraph.core.choice import load_model
-    from choicegraph.spec import SKIM_NS
+    from choicegraph.core.choices.models import load_model
+    from choicegraph.spec_tree import SKIM_NS
 
     for path in root.glob("packages/*/models/*.yaml"):
         try:

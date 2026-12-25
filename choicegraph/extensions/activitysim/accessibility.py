@@ -30,8 +30,6 @@ import polars as pl
 
 from choicegraph.extend import CompiledModel, Kind, SpecError, never
 
-from . import settings
-
 
 def accessibility(step, model, compiled):
     zones = model.choosers
@@ -41,7 +39,7 @@ def accessibility(step, model, compiled):
             f"leave out alternatives_from, every {zones} row is a destination"
         )
     table = step.table(zones)
-    key = step.project.declarations.entities[zones].key
+    key = step.key(zones)
     data = step.snapshot.context(zones, choosers=table, table=step.table)
     out = {key: table[key]}
     for alt in model.alternatives:
@@ -51,7 +49,6 @@ def accessibility(step, model, compiled):
         each = CompiledModel(one, compiled.coefficients)
         out[alt.name] = np.concatenate([np.log1p(b.utilities().sum(axis=1)) for b in step.chunks(each, data, table)])
     step.attach(zones, pl.DataFrame(out))
-    return None
 
 
 def writes(model, options) -> list[str]:
@@ -59,9 +56,4 @@ def writes(model, options) -> list[str]:
     return [f"{model.choosers}.{a.name}" for a in model.alternatives]
 
 
-def check(model, options) -> None:
-    """The kind has no settings."""
-    settings.takes(options, (), "")
-
-
-KIND = Kind(run=accessibility, writes=writes, chooses=False, meets=never, check=check)
+KIND = Kind(run=accessibility, writes=writes, chooses=False, meets=never)

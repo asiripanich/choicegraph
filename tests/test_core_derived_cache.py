@@ -1,9 +1,13 @@
 """The world keeps a derived column between snapshots only while a step still to run reads it."""
 
+from dataclasses import replace
+
 from polars.testing import assert_frame_equal
 
-from choicegraph.core.store import World
-from test_core_step_columns import project
+from choicegraph.core.packages.depends import StepReads
+from choicegraph.core.packages.runplan import LoopDecl, PlanLoop
+from choicegraph.core.world.store import World
+from derived_project import project
 
 
 def watch(cg, monkeypatch) -> list[set[str]]:
@@ -31,6 +35,16 @@ def test_a_column_is_kept_only_until_the_last_step_that_reads_it(tmp_path, monke
     assert cg.world._derived == {}
 
 
+def test_a_step_leaves_no_snapshot_behind_with_the_columns_it_read(tmp_path, monkeypatch):
+    cg = project(tmp_path, ["adult", "*"])
+    snapshots = []
+    keep = World._keep_derived
+    monkeypatch.setattr(World, "_keep_derived", lambda world, w: (keep(world, w), snapshots.append(world._snapshot))[0])
+    cg.simulate()
+    assert snapshots == [None] * 4  # two entries per step
+    assert cg.view("persons")["adult"].to_list() == [False, True, True, True]
+
+
 def test_a_column_a_later_formula_is_worked_out_from_is_kept(tmp_path, monkeypatch):
     cg = project(tmp_path, ["elder", "senior", "elder"])  # elder = senior and adult
     held = watch(cg, monkeypatch)
@@ -40,11 +54,14 @@ def test_a_column_a_later_formula_is_worked_out_from_is_kept(tmp_path, monkeypat
     assert held[5] == set()
 
 
-def test_reading_a_whole_table_does_not_keep_its_derived_columns(tmp_path, monkeypatch):
-    cg = project(tmp_path, ["*", "*"])
-    held = watch(cg, monkeypatch)
+def test_the_derived_columns_of_a_table_read_whole_are_kept_for_the_next_step_that_does(tmp_path, monkeypatch):
+    cg = project(tmp_path, ["*", "*", "adult", "*"])
+    keep, wanted = World._keep_derived, []
+    monkeypatch.setattr(World, "_keep_derived", lambda world, w: (wanted.append({d for _, d in w}), keep(world, w))[1])
     cg.simulate()
-    assert all(h == set() for h in held)
+    assert wanted[1] == {"adult", "senior", "young", "elder"}  # step 2 reads them all again
+    assert wanted[3] == {"adult"}  # step 4 is not the next one
+    assert wanted[7] == set() == set(cg.world._derived)
 
 
 def test_a_step_that_reads_a_whole_table_keeps_its_derived_columns_while_it_runs(tmp_path, monkeypatch):
@@ -62,6 +79,19 @@ def test_a_step_that_reads_a_whole_table_keeps_its_derived_columns_while_it_runs
         "elder",
     }  # the step runs: it may read the table again after a write
     assert wanted[1] == {"senior"}  # it has run: only what a later step names stays
+
+
+def test_a_step_in_a_loop_counts_the_loops_steps_as_later_until_the_loop_ends(tmp_path):
+    cg = project(tmp_path, ["adult", "senior", "young"])
+    adult, senior, _ = cg.declarations.packages["p"].steps
+    plan = replace(cg.plan, loops=[PlanLoop(LoopDecl("again", 2), 0, 1)])
+    reads = StepReads(cg.declarations, cg.graph.touched)
+
+    def after(step):
+        return {d for _, d in reads.wanted(step, plan, after=True)}
+
+    assert after(adult) == {"adult", "senior", "young"}  # the loop's first step may run again
+    assert after(senior) == {"young"}  # the last one is dropped when it ends: the loop starts from its tables again
 
 
 def test_a_dropped_column_is_worked_out_again_with_the_same_values(tmp_path):

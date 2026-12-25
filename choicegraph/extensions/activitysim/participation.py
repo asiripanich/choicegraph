@@ -30,12 +30,23 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import Kind, SpecError, never
+from choicegraph.extend import Kind, SpecError, never, positions
 
 from . import settings
 
 TABLE = "joint_tour_participants"
 MAX_PNUM = 100  # ActivitySim's MAX_PARTICIPANT_PNUM
+
+
+def options(model, given, decl) -> dict:
+    says = "participate (the alternative that means taking part), max_iterations and, if wanted, force"
+    needs = ("participate", "max_iterations")
+    settings.takes(given, (*needs, "force"), says, needs)
+    settings.whole(given, "max_iterations")
+    settings.yes_no(given, "force")
+    if str(given["participate"]) not in map(str, model.alternative_names):
+        raise SpecError(f"participate: {given['participate']!r} is not an alternative of the spec")
+    return {"force": False, **given, "participate": str(given["participate"])}
 
 
 def participation(step, model, compiled):
@@ -48,17 +59,10 @@ def participation(step, model, compiled):
     cand = candidates(step)
     if not cand.height:
         return None
-    step.world.add(TABLE, cand.select("participant_id", pl.lit(None).alias("participant_num")))
-    step.world.link(f"{TABLE}.tour", cand["participant_id"].to_numpy(), cand["tour_id"].to_numpy())
-    step.world.link(f"{TABLE}.person", cand["participant_id"].to_numpy(), cand["person_id"].to_numpy())
+    step.world.add_rows(TABLE, cand.select("participant_id"), {"tour": cand["tour_id"], "person": cand["person_id"]})
 
-    labels = [str(a) for a in model.alternative_names]
-    if str(opts["participate"]) not in labels:
-        raise SpecError(f"{where}: participate: {opts['participate']!r} is not an alternative of the spec")
-    yes = labels.index(str(opts["participate"]))
-    redraw = _until_parties_fit(
-        cand, yes, int(opts["max_iterations"]), model.name, where, force=bool(opts.get("force", False))
-    )
+    yes = [str(a) for a in model.alternative_names].index(opts["participate"])
+    redraw = _until_parties_fit(cand, yes, opts["max_iterations"], model.name, where, force=opts["force"])
     result = step.run(
         model,
         compiled,
@@ -80,21 +84,12 @@ def reads(model, options) -> list[str]:
     return [*(f"tours.{c}" for c in tours), *(f"persons.{c}" for c in persons)]
 
 
-def check(model, options) -> None:
-    """The step's with:, for lint and before the step runs."""
-    says = "participate (the alternative that means taking part), max_iterations and, if wanted, force"
-    needs = ("participate", "max_iterations")
-    settings.takes(options, (*needs, "force"), says, needs=needs)
-    settings.whole(options, "max_iterations", 1)
-    settings.yes_no(options, "force")
-
-
-KIND = Kind(run=participation, writes=writes, reads=reads, meets=never, check=check)
+KIND = Kind(run=participation, options=options, writes=writes, reads=reads, meets=never)
 
 
 def candidates(step) -> pl.DataFrame:
     """participant_id, tour_id, person_id, adult, composition: each eligible member of each joint tour."""
-    decl = step.project.declarations
+    decl = step.declarations
     tkey, pkey = decl.entities["tours"].key, decl.entities["persons"].key
     tours = step.table("tours").filter(pl.col("tour_category") == "joint")
     persons = step.table("persons")
@@ -144,12 +139,12 @@ def fits(tour: np.ndarray, adult: np.ndarray, composition: np.ndarray, going: np
 
 
 def _until_parties_fit(cand, yes: int, max_iterations: int, name: str, where: str, force: bool = False):
-    by_id = {k: i for i, k in enumerate(cand["participant_id"].to_numpy())}
+    candidate = cand["participant_id"].to_numpy()
     tour_all, adult_all = cand["tour_id"].to_numpy(), cand["adult"].to_numpy().astype(bool)
     comp_all = cand["composition"].to_numpy()
 
     def redraw(again, j, ids, P):
-        rows = np.array([by_id[k] for k in ids])
+        rows = positions(candidate, ids)
         tour, adult, comp = tour_all[rows], adult_all[rows], comp_all[rows]
         j = j.copy()
         todo = np.unique(tour)
@@ -172,7 +167,7 @@ def _until_parties_fit(cand, yes: int, max_iterations: int, name: str, where: st
 
 
 def _keep_participants(step, cand, going_ids) -> None:
-    decl = step.project.declarations
+    decl = step.declarations
     tkey = decl.entities["tours"].key
     going = cand.filter(pl.col("participant_id").is_in(going_ids)).sort("tour_id", "person_id")
     going = going.with_columns(pl.int_range(1, pl.len() + 1).over("tour_id").alias("participant_num"))

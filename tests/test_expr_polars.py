@@ -4,7 +4,7 @@ import ast
 
 import polars as pl
 
-from choicegraph.core.expr import to_polars
+from choicegraph.core.tables.expr import to_polars
 
 
 def _filter(text: str, df: pl.DataFrame) -> list[int]:

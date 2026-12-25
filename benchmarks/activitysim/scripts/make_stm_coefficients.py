@@ -5,7 +5,10 @@ CONSTANTS (multipliers, thresholds) are written as numbers in the stmchoice spec
 just as they sit in ActivitySim's yaml.
 usage (ActivitySim env): make_stm_coefficients.py LITE_CFG FULL_CFG OUT_CSV"""
 
-import sys, csv, yaml
+import csv
+import sys
+
+import yaml
 from activitysim.core import workflow
 
 lite, full, out = sys.argv[1:4]

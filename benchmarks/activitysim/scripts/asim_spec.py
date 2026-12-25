@@ -9,8 +9,8 @@ Plain column names become chooser.<column> unless --name maps them (to household
 orig., alt. ...). --constants reads CONSTANTS from an ActivitySim model yaml. Each row
 becomes one term, and its cells one row of the coefficients CSV. Rows the
 importer cannot convert are printed, so they can be written by hand. The importer
-itself is choicegraph/extensions/activitysim/importer/spec.py (expression translation,
-unavailable cells, templates, nests).
+itself is choicegraph/extensions/activitysim/importer/spec.py (unavailable cells, templates,
+nests) and translator.py beside it (expressions).
 """
 
 from __future__ import annotations
@@ -21,6 +21,8 @@ from pathlib import Path
 import yaml
 
 from choicegraph.extensions.activitysim.importer import spec as imp
+from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
+from choicegraph.extensions.activitysim.importer.folder import ModelsFolder
 
 
 def main(argv=None):
@@ -39,8 +41,8 @@ def main(argv=None):
     names = dict(n.split("=", 1) for n in o.name)
     od = dict(n.split("=", 1) for n in o.od) or None
     got = imp.import_spec(
-        o.spec,
-        imp.read_coefficients(o.coefficients),
+        imp.read_spec(o.spec),
+        Coefficients.read(o.coefficients),
         model=o.model,
         unit=o.unit,
         constants=consts,
@@ -48,11 +50,10 @@ def main(argv=None):
         od=od,
         header=o.header or f"from ActivitySim's {Path(o.spec).name}",
     )
-    path = got.write(o.out)
-    text = path.read_text()
-    if text.startswith("'# ': "):  # the importer's header key, as a plain comment
-        path.write_text("# " + text[len("'# ': ") :])
-    print(f"{path}: {got.rows} rows, {len(got.skipped)} skipped")
+    folder = ModelsFolder()
+    folder.add_spec(got)
+    folder.write(Path(o.out))
+    print(f"{Path(o.out) / o.model}.yaml: {got.rows} rows, {len(got.skipped)} skipped")
     for label, expr, why in got.skipped:
         print(f"  skipped {label}: {expr}  ({why})")
 

@@ -4,6 +4,11 @@ A choice model is one YAML file with its coefficients in a CSV beside it. This p
 uses the tour mode model of the small test city, `tests/data/city`, which is shorter than the
 MTC example's models (they are written the same way).
 
+**Coming from ActivitySim:** one spec YAML replaces a model's settings YAML and its spec CSV. Each row of an
+ActivitySim spec sheet becomes one term under `utilities:`, and the coefficient names in its cells become
+rows of the coefficients CSV ([how the import converts them](../import-activitysim.md#how-a-spec-is-converted)).
+An `availability:` rule replaces a -999 term.
+
 ```{raw} html
 :file: ../_generated/showcase/spec-to-choice.html
 ```
@@ -60,6 +65,54 @@ nests:
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
 | `probabilities` | draw from a table of probabilities in place of `utilities:` (see below) |
 | `reasons` | whose reasons this model's choice log keeps, over `save: reasons:` in `project.yaml`: `all`, `none`, a percent such as `1%`, or `{households: [1001]}` (see [the choice log](../concepts/choice-log.md#whose-reasons-are-kept)) |
+
+## Attributes
+
+`attributes:` gives each alternative its own values under shared names, so a term is
+written once even when every alternative reads different data:
+
+```yaml
+alternatives: [car, bus, rail]
+sets:
+  transit: [bus, rail]
+attributes:
+  wait_weight: 2                     # every alternative
+  car: {time: od.car_time, cost: od.car_cost}
+  for alt in transit:
+    time: od[alt].ivt + wait_weight * od[alt].wait
+    cost: od[alt].fare
+utilities:
+  - p.b_time * time
+  - p.b_cost * cost
+```
+
+- A name with an expression is the same for every alternative. A mapping under an
+  alternative, or under `for alt in <set>`, gives those alternatives their own.
+- Entries add up. Where two give the same name, an alternative's own entry wins over
+  a set's, and a set's over a value given for every alternative. `choicegraph lint`
+  lists each override of a set's value. Two sets giving one alternative the same
+  name is an error.
+- **An attribute an alternative does not have is 0 for it.** A term that comes to 0
+  this way is left out of that alternative, so it needs no coefficient row there.
+  `lint` notes an attribute that only one alternative has, as that is often a
+  misspelt name, and `choicegraph spec show SPEC` prints the grid of alternatives by
+  attributes, where a blank is such a gap.
+- An attribute may read skims, chooser and zone columns, numbers and other
+  attributes, in any order; not parameters.
+- `utilities:` and `availability:` read any attribute. `filter:` and `shadow_pricing:`
+  are worked out once per chooser, so they read only names given for every
+  alternative.
+- An attribute can't have the name of a `prepare:` column.
+
+A model with `alternatives_from:` has one utility for every alternative, so its
+`attributes:` is names and expressions only, which can read `dest.`, `od.` and `alt.`.
+
+[`prepare:`](prepare.md) is for values that are one per chooser; `attributes:` for
+values per chooser and alternative.
+
+:::{note}
+**Planned for the grammar:** `bands()` and `cut()`, and aggregates over related rows such as `count(members, worker)`.
+:::
 
 ## Utilities
 
@@ -140,7 +193,12 @@ stops the run and says why. `choicegraph lint` notes each used coefficient at or
 `and`) is worked out on its own for the choosers that fail, and the error lists the
 clauses that matter most, for example `tt.fits leaves 0 of 190; the other clauses
 together leave 6`, with up to five chooser ids and their households. The file holds
-every stranded chooser and clause.
+every stranded chooser and clause (for a logsum or a sample worked out by a compiled
+kernel or by large zones, those of the first 1,000 that fail).
+
+A model that reads a logsum also stops when the logsum's own model has no available
+alternative or a blank utility: `allow_zero_probs` and `skip_failed_households` do not
+reach into it.
 
 **Minus infinity.** `log(dest.size)` of a size of 0 is minus infinity, which closes that
 zone to the chooser and leaves the others: it works like an availability clause. When it
@@ -195,6 +253,132 @@ by each alternative's coefficient. Explain output names a term at each alternati
 
 - the choice log's reasons, which `choicegraph explain` lists, by coefficient: `b_workers[alt] @ two`
 - `BoundModel.explain` by whole term: `b_workers[alt] * hh.workers @ two`
+
+## Names in expressions
+
+| name | reads |
+|---|---|
+| `p.name`, `p.name[hh.income_group, alt]` | a parameter from the coefficients CSV, indexed by data (a row per key) and by alternative (a column each) |
+| `chooser.x` | a column of the chooser |
+| `hh.x`, `person.x` | a column of a linked entity, by the short name its entity declares with `as:` |
+| `dest.x` | a column of the destination zone |
+| `alt.x` | a column of the alternatives table, in a model with `alternatives_from:` |
+| `od.x`, `do.x` | a skim on the outbound or return leg (below) |
+| `od[alt].x` | the skim `<alt>_x`, or `<prefix>_x` with a [skim set](#skim-sets), inside `for alt in <set>` |
+| `x` | the attribute `x` of the alternative (see [attributes](#attributes)) |
+| `logsum.tour_mode` | another model's logsum, from the spec named under `logsums:`; in a model with `alternatives_from:` it is worked out for each alternative, with that alternative as the other model's `od` destination |
+| `p.name[purpose]` | a parameter indexed by the data a [key](#keys) names |
+| `c.name`, `c.name[chooser.area]`, `c.name[alt]` | a named constant of `constants.yaml`: a number, or a table of numbers by code or by alternative (see [constants](inputs.md#constants)) |
+
+Functions: `log`, `exp`, `log1p`, `isnull` (a missing number), `sin`, `cos`, `abs`, `sqrt`, `min`, `max`,
+`clip`, `where` and `boxcox`; `min` and `max` take any number of values. The same functions work in entity
+expressions (`prepare:`, filters, derived attributes) and in the compiled kernels; they
+are one table, `choicegraph/expressions.py`, and a test runs each through every evaluator.
+Arithmetic is `+ - * / ** // %`. Use `and`, `or` and `not` for conditions; a comparison such as
+`hh.cars == 1` counts as 1 or 0 in a utility. `x in [6, 7, 8]` and `x not in [...]`
+test a list of values: `p.b_child * (person.ptype in [6, 7, 8])`.
+
+## `for alt in`
+
+`for alt in <set>:` writes one availability condition, or one block of attributes, for
+every alternative in a set. Inside it, `alt` stands for each alternative's name, so
+`od[alt].TOTIVT` reads that alternative's own skim.
+
+A mode choice with two walk to transit modes, local bus and light rail, on MTC's skims:
+
+```yaml
+alternatives: [DRIVEALONE, WALK_LOC, WALK_LRF]
+sets:
+  walk_transit: [WALK_LOC, WALK_LRF]
+skim_sets:                       # which skims each one reads (see below)
+  WALK_LOC: WLK_LOC_WLK
+  WALK_LRF: WLK_LRF_WLK
+availability:
+  for alt in walk_transit: od[alt].TOTIVT > 0 and do[alt].TOTIVT > 0
+attributes:
+  DRIVEALONE: {ivt: od.SOV_TIME + do.SOV_TIME}
+  for alt in walk_transit:
+    ivt: od[alt].TOTIVT + do[alt].TOTIVT
+    wait: od[alt].IWAIT + do[alt].IWAIT
+utilities:
+  - p.asc[alt]
+  - p.b_ivt * ivt
+  - p.b_wait * wait
+```
+
+The two `for alt in` entries expand to one line for each alternative in the set:
+
+| alternative | available when | `ivt` | `wait` |
+|---|---|---|---|
+| `DRIVEALONE` | always | `od.SOV_TIME + do.SOV_TIME` | (none: the term is left out) |
+| `WALK_LOC` | `od.WLK_LOC_WLK_TOTIVT > 0 and do.WLK_LOC_WLK_TOTIVT > 0` | `od.WLK_LOC_WLK_TOTIVT + do.WLK_LOC_WLK_TOTIVT` | `od.WLK_LOC_WLK_IWAIT + do.WLK_LOC_WLK_IWAIT` |
+| `WALK_LRF` | `od.WLK_LRF_WLK_TOTIVT > 0 and do.WLK_LRF_WLK_TOTIVT > 0` | `od.WLK_LRF_WLK_TOTIVT + do.WLK_LRF_WLK_TOTIVT` | `od.WLK_LRF_WLK_IWAIT + do.WLK_LRF_WLK_IWAIT` |
+
+Adding drive to transit means adding `DRIVE_LOC` to the set and its skims to
+`skim_sets:`; the availability and attributes stay as they are. `choicegraph spec show
+SPEC` prints the attribute columns of this table for any spec.
+
+## Skim sets
+
+Skims are rarely named after the alternatives. `skim_sets:` says once which skims
+each alternative reads, as the start of their names:
+
+```yaml
+sets:
+  transit: [WALK_LOC, DRIVE_LOC]
+skim_sets:
+  WALK_LOC: WLK_LOC_WLK
+  DRIVE_LOC: {od: DRV_LOC_WLK, do: WLK_LOC_DRV}   # drive to the train, drive home
+attributes:
+  for alt in transit:
+    ivt: od[alt].TOTIVT + do[alt].TOTIVT
+```
+
+For `WALK_LOC`, `od[alt].TOTIVT` reads the skim `WLK_LOC_WLK_TOTIVT`. A skim set
+is one prefix, or `od:` and `do:` prefixes for the two legs, given by alternative or
+for every alternative of a set (`for alt in ridehail: HOV2TOLL`). `od_back:` and `do_out:`
+name the prefixes of `od_back[alt]` and `do_out[alt]`. A trip model reads both halves of a
+tour from the trip's origin to its destination, so it gives `{od: DRV_LOC_WLK, od_back:
+WLK_LOC_DRV}` and picks one with `where(chooser.outbound, od[alt].TOTIVT, od_back[alt].TOTIVT)`. A leg with no
+prefix, and an alternative with no skim set, use the alternative's name.
+[`choicegraph lint`](../cli.md) checks the names against the skim stores.
+
+## Skims: `od.` and `do.`
+
+A tour has two legs. `od.X` reads skim X from origin to destination in the outbound
+period; `do.X` reads it from destination to origin in the return period. Name the
+return period in the `od` block:
+
+```yaml
+od: {orig: chooser.origin, dest: chooser.destination,
+     period: chooser.out_period, back_period: chooser.in_period}
+```
+
+| name | from | to | period |
+|---|---|---|---|
+| `od.X` | orig | dest | period |
+| `do.X` | dest | orig | back_period |
+| `od_back.X` | orig | dest | back_period |
+| `do_out.X` | dest | orig | period |
+| `dp.X` | each candidate destination | the `primary` destination in the `od` block | period |
+| `ov.X` | orig | via | period |
+| `vd.X` | via | dest | period |
+| `dv.X` | dest | via | back_period |
+| `vo.X` | via | orig | back_period |
+
+**A fixed period.** A skim name that ends in `__PERIOD`, as in the OMX file, is that skim at that period
+whatever the model's own periods are: `od.SOV_TIME__MD` is the midday time from origin to destination
+for every chooser, and `do.SOV_TIME__AM` the morning time back. Use it for a lookup the model does not
+make at the tour's period (an accessibility, a distance that a period does not change). A model whose
+legs are all fixed needs no `period` in its `od` block, and lint reports a period the store lacks.
+
+`od_back` and `do_out` cover tolls charged in one direction only. `dp` computes utilities for the
+second leg of a detour in stop location choice. The four via legs go through a zone
+on the way, such as a park and ride lot: `via:` in the `od` block is a chooser column
+(the tour's lot, in tour mode choice), or `alt` when each alternative zone is the via
+zone (choosing the lot). With `via: alt`, `od.`, `do.`, `dp.` and `dest.` have no
+alternative to read, so lint stops them; the lot's own columns are `alt.X`. A matrix stored without a period
+serves every period. See [the skim store](../skims.md) for how skims are stored.
 
 ## Keys
 
@@ -261,36 +445,13 @@ is the product of the coefficients down the path: `coef_nest_AUTO` 0.72 and
 give the same probabilities. `choicegraph lint` refuses a scale outside (0, 1] or above
 its parent's. A scale has one value; it cannot vary by segment.
 
-## Probability tables
+## Willingness-to-pay space
 
-Some models are tables of observed shares, not logits: the purpose of a stop by tour
-purpose, direction and person type, say. `probabilities:` takes the place of
-`utilities:` and `coefficients:`:
-
-```yaml
-model: trip_purpose
-unit: trips
-prepare:
-  derived:
-    person_type: person.ptype_name
-probabilities:
-  table: trip_purpose_probs.csv          # beside the spec
-  match: [primary_purpose, outbound, person_type]
-  between: {start: [depart_range_start, depart_range_end]}
-```
-
-Each chooser takes the one row of the table with the same values in the `match:`
-columns, and, for each `between:` column, a value from the row's low column to its
-high column, both included. A chooser that matches no row, or more than one, stops
-the run with the first such chooser's values. The alternatives are the table's other
-columns, or those listed under `alternatives:`, and each row is scaled to sum to 1.
-
-Before the model runs, each chooser gets its row as columns `probability_<alternative>`,
-and each alternative's utility is the log of its probability (unavailable where it is
-0). So the draw, fractional mode, `as:` and the choice log work as for any logit, and
-the log keeps each choice's probability. `prepare:` makes the columns to match on,
-and `filter:` picks the choosers, as for other models. Only the choosers the filter
-keeps need a row in the table.
+Utilities stay linear in parameters, even when written in willingness-to-pay space.
+`p.b_cost * (cost + p.wtp * time)` is read as `b_cost x cost + (b_cost x wtp) x
+time`, so explain, the design matrix and the compiled kernel all keep working.
+Parameters inside a data transform, such as `boxcox(od.dist, p.lambda_walk)`, are
+fixed when the model is bound to data.
 
 ## Sampling alternatives
 
@@ -394,139 +555,36 @@ over every zone.
 
 </details>
 
-## Names in expressions
+## Probability tables
 
-| name | reads |
-|---|---|
-| `p.name`, `p.name[hh.income_group, alt]` | a parameter from the coefficients CSV, indexed by data (a row per key) and by alternative (a column each) |
-| `chooser.x` | a column of the chooser |
-| `hh.x`, `person.x` | a column of a linked entity, by the short name its entity declares with `as:` |
-| `dest.x` | a column of the destination zone |
-| `alt.x` | a column of the alternatives table, in a model with `alternatives_from:` |
-| `od.x`, `do.x` | a skim on the outbound or return leg (below) |
-| `od[alt].x` | the skim `<alt>_x`, or `<prefix>_x` with a [skim set](#skim-sets), inside `for alt in <set>` |
-| `x` | the attribute `x` of the alternative (see [attributes](#attributes)) |
-| `logsum.tour_mode` | another model's logsum, from the spec named under `logsums:`; in a model with `alternatives_from:` it is worked out for each alternative, with that alternative as the other model's `od` destination |
-| `p.name[purpose]` | a parameter indexed by the data a [key](#keys) names |
-| `c.name`, `c.name[chooser.area]`, `c.name[alt]` | a named constant of `constants.yaml`: a number, or a table of numbers by code or by alternative (see [constants](inputs.md#constants)) |
-
-Functions: `log`, `exp`, `log1p`, `isnull` (a missing number), `sin`, `cos`, `abs`, `sqrt`, `min`, `max`,
-`clip`, `where` and `boxcox`; `min` and `max` take any number of values. The same functions work in entity
-expressions (`prepare:`, filters, derived attributes) and in the compiled kernels; they
-are one table, `choicegraph/expressions.py`, and a test runs each through every evaluator.
-Arithmetic is `+ - * / ** // %`. Use `and`, `or` and `not` for conditions; a comparison such as
-`hh.cars == 1` counts as 1 or 0 in a utility. `x in [6, 7, 8]` and `x not in [...]`
-test a list of values: `p.b_child * (person.ptype in [6, 7, 8])`.
-
-## `for alt in`
-
-`for alt in <set>:` writes one availability condition, or one block of attributes, for
-every alternative in a set. Inside it, `alt` stands for each alternative's name, so
-`od[alt].TOTIVT` reads that alternative's own skim.
-
-A mode choice with two walk to transit modes, local bus and light rail, on MTC's skims:
+Some models are tables of observed shares, not logits: the purpose of a stop by tour
+purpose, direction and person type, say. `probabilities:` takes the place of
+`utilities:` and `coefficients:`:
 
 ```yaml
-alternatives: [DRIVEALONE, WALK_LOC, WALK_LRF]
-sets:
-  walk_transit: [WALK_LOC, WALK_LRF]
-skim_sets:                       # which skims each one reads (see below)
-  WALK_LOC: WLK_LOC_WLK
-  WALK_LRF: WLK_LRF_WLK
-availability:
-  for alt in walk_transit: od[alt].TOTIVT > 0 and do[alt].TOTIVT > 0
-attributes:
-  DRIVEALONE: {ivt: od.SOV_TIME + do.SOV_TIME}
-  for alt in walk_transit:
-    ivt: od[alt].TOTIVT + do[alt].TOTIVT
-    wait: od[alt].IWAIT + do[alt].IWAIT
-utilities:
-  - p.asc[alt]
-  - p.b_ivt * ivt
-  - p.b_wait * wait
+model: trip_purpose
+unit: trips
+prepare:
+  derived:
+    person_type: person.ptype_name
+probabilities:
+  table: trip_purpose_probs.csv          # beside the spec
+  match: [primary_purpose, outbound, person_type]
+  between: {start: [depart_range_start, depart_range_end]}
 ```
 
-The two `for alt in` entries expand to one line for each alternative in the set:
+Each chooser takes the one row of the table with the same values in the `match:`
+columns, and, for each `between:` column, a value from the row's low column to its
+high column, both included. A chooser that matches no row, or more than one, stops
+the run with the first such chooser's values. The alternatives are the table's other
+columns, or those listed under `alternatives:`, and each row is scaled to sum to 1.
 
-| alternative | available when | `ivt` | `wait` |
-|---|---|---|---|
-| `DRIVEALONE` | always | `od.SOV_TIME + do.SOV_TIME` | (none: the term is left out) |
-| `WALK_LOC` | `od.WLK_LOC_WLK_TOTIVT > 0 and do.WLK_LOC_WLK_TOTIVT > 0` | `od.WLK_LOC_WLK_TOTIVT + do.WLK_LOC_WLK_TOTIVT` | `od.WLK_LOC_WLK_IWAIT + do.WLK_LOC_WLK_IWAIT` |
-| `WALK_LRF` | `od.WLK_LRF_WLK_TOTIVT > 0 and do.WLK_LRF_WLK_TOTIVT > 0` | `od.WLK_LRF_WLK_TOTIVT + do.WLK_LRF_WLK_TOTIVT` | `od.WLK_LRF_WLK_IWAIT + do.WLK_LRF_WLK_IWAIT` |
-
-Adding drive to transit means adding `DRIVE_LOC` to the set and its skims to
-`skim_sets:`; the availability and attributes stay as they are. `choicegraph spec show
-SPEC` prints the attribute columns of this table for any spec.
-
-## Skim sets
-
-Skims are rarely named after the alternatives. `skim_sets:` says once which skims
-each alternative reads, as the start of their names:
-
-```yaml
-sets:
-  transit: [WALK_LOC, DRIVE_LOC]
-skim_sets:
-  WALK_LOC: WLK_LOC_WLK
-  DRIVE_LOC: {od: DRV_LOC_WLK, do: WLK_LOC_DRV}   # drive to the train, drive home
-attributes:
-  for alt in transit:
-    ivt: od[alt].TOTIVT + do[alt].TOTIVT
-```
-
-For `WALK_LOC`, `od[alt].TOTIVT` reads the skim `WLK_LOC_WLK_TOTIVT`. A skim set
-is one prefix, or `od:` and `do:` prefixes for the two legs, given by alternative or
-for every alternative of a set (`for alt in ridehail: HOV2TOLL`). `od_back:` and `do_out:`
-name the prefixes of `od_back[alt]` and `do_out[alt]`. A trip model reads both halves of a
-tour from the trip's origin to its destination, so it gives `{od: DRV_LOC_WLK, od_back:
-WLK_LOC_DRV}` and picks one with `where(chooser.outbound, od[alt].TOTIVT, od_back[alt].TOTIVT)`. A leg with no
-prefix, and an alternative with no skim set, use the alternative's name.
-[`choicegraph lint`](../cli.md) checks the names against the skim stores.
-
-## Willingness-to-pay space
-
-Utilities stay linear in parameters, even when written in willingness-to-pay space.
-`p.b_cost * (cost + p.wtp * time)` is read as `b_cost x cost + (b_cost x wtp) x
-time`, so explain, the design matrix and the compiled kernel all keep working.
-Parameters inside a data transform, such as `boxcox(od.dist, p.lambda_walk)`, are
-fixed when the model is bound to data.
-
-## Skims: `od.` and `do.`
-
-A tour has two legs. `od.X` reads skim X from origin to destination in the outbound
-period; `do.X` reads it from destination to origin in the return period. Name the
-return period in the `od` block:
-
-```yaml
-od: {orig: chooser.origin, dest: chooser.destination,
-     period: chooser.out_period, back_period: chooser.in_period}
-```
-
-| name | from | to | period |
-|---|---|---|---|
-| `od.X` | orig | dest | period |
-| `do.X` | dest | orig | back_period |
-| `od_back.X` | orig | dest | back_period |
-| `do_out.X` | dest | orig | period |
-| `dp.X` | each candidate destination | the `primary` destination in the `od` block | period |
-| `ov.X` | orig | via | period |
-| `vd.X` | via | dest | period |
-| `dv.X` | dest | via | back_period |
-| `vo.X` | via | orig | back_period |
-
-**A fixed period.** A skim name that ends in `__PERIOD`, as in the OMX file, is that skim at that period
-whatever the model's own periods are: `od.SOV_TIME__MD` is the midday time from origin to destination
-for every chooser, and `do.SOV_TIME__AM` the morning time back. Use it for a lookup the model does not
-make at the tour's period (an accessibility, a distance that a period does not change). A model whose
-legs are all fixed needs no `period` in its `od` block, and lint reports a period the store lacks.
-
-`od_back` and `do_out` cover tolls charged in one direction only. `dp` computes utilities for the
-second leg of a detour in stop location choice. The four via legs go through a zone
-on the way, such as a park and ride lot: `via:` in the `od` block is a chooser column
-(the tour's lot, in tour mode choice), or `alt` when each alternative zone is the via
-zone (choosing the lot). With `via: alt`, `od.`, `do.`, `dp.` and `dest.` have no
-alternative to read, so lint stops them; the lot's own columns are `alt.X`. A matrix stored without a period
-serves every period. See [the skim store](../skims.md) for how skims are stored.
+Before the model runs, each chooser gets its row as columns `probability_<alternative>`,
+and each alternative's utility is the log of its probability (unavailable where it is
+0). So the draw, fractional mode, `as:` and the choice log work as for any logit, and
+the log keeps each choice's probability. `prepare:` makes the columns to match on,
+and `filter:` picks the choosers, as for other models. Only the choosers the filter
+keeps need a row in the table.
 
 ## Choosing among entities
 
@@ -607,51 +665,3 @@ the utility: `available: zone != chooser.home_zone`.
 
 A model that chooses from a table of alternatives, such as time-of-day options,
 names it with `alternatives_from:` and reads its columns as `alt.x`.
-
-## Attributes
-
-`attributes:` gives each alternative its own values under shared names, so a term is
-written once even when every alternative reads different data:
-
-```yaml
-alternatives: [car, bus, rail]
-sets:
-  transit: [bus, rail]
-attributes:
-  wait_weight: 2                     # every alternative
-  car: {time: od.car_time, cost: od.car_cost}
-  for alt in transit:
-    time: od[alt].ivt + wait_weight * od[alt].wait
-    cost: od[alt].fare
-utilities:
-  - p.b_time * time
-  - p.b_cost * cost
-```
-
-- A name with an expression is the same for every alternative. A mapping under an
-  alternative, or under `for alt in <set>`, gives those alternatives their own.
-- Entries add up. Where two give the same name, an alternative's own entry wins over
-  a set's, and a set's over a value given for every alternative. `choicegraph lint`
-  lists each override of a set's value. Two sets giving one alternative the same
-  name is an error.
-- **An attribute an alternative does not have is 0 for it.** A term that comes to 0
-  this way is left out of that alternative, so it needs no coefficient row there.
-  `lint` notes an attribute that only one alternative has, as that is often a
-  misspelt name, and `choicegraph spec show SPEC` prints the grid of alternatives by
-  attributes, where a blank is such a gap.
-- An attribute may read skims, chooser and zone columns, numbers and other
-  attributes, in any order; not parameters.
-- `utilities:` and `availability:` read any attribute. `filter:` and `shadow_pricing:`
-  are worked out once per chooser, so they read only names given for every
-  alternative.
-- An attribute can't have the name of a `prepare:` column.
-
-A model with `alternatives_from:` has one utility for every alternative, so its
-`attributes:` is names and expressions only, which can read `dest.`, `od.` and `alt.`.
-
-[`prepare:`](prepare.md) is for values that are one per chooser; `attributes:` for
-values per chooser and alternative.
-
-:::{note}
-**Planned for the grammar:** `bands()` and `cut()`, and aggregates over related rows such as `count(members, worker)`.
-:::

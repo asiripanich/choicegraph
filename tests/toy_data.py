@@ -194,3 +194,9 @@ def build_fractional_context(seed: int = 7, zones: int = 8) -> DataContext:
         skims=Skims(zone_ids, mats),
         zones="zones",
     )
+
+
+def tdd_alts(first=5, last=23):
+    rows = [(s, e) for s in range(first, last + 1) for e in range(s, last + 1)]
+    df = pl.DataFrame({"start": [r[0] for r in rows], "end": [r[1] for r in rows]})
+    return df.with_row_index("tdd").with_columns(pl.col("tdd").cast(pl.Int64), duration=pl.col("end") - pl.col("start"))

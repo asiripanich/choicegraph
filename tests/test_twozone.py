@@ -1,23 +1,24 @@
 """Two zone levels: skims between large zones, and a few between near pairs of small
 zones, read as if every one had been copied out to all pairs of small zones."""
 
+import numba
 import numpy as np
 import polars as pl
 import pytest
 
-
 import choicegraph
+import choicegraph.kernels.gather
 from choicegraph import SkimStore
-from choicegraph.data import DataContext
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.tables.matrices import sum_trips
+from choicegraph.core.world.catalog import build_catalog, parse_catalog
+from choicegraph.data import PARALLEL_GATHER_MIN, DataContext, PeriodGroups
 from choicegraph.engine import compile_model
-from choicegraph.skimstore import SkimStoreWriter
+from choicegraph.errors import DataError
+from choicegraph.skimstore import SkimStoreWriter, store_digest, sync_store
 from choicegraph.spec import parse_spec
-from choicegraph.core.catalog import build_catalog, parse_catalog
-from choicegraph.core.graph import describe
-from choicegraph.core.matrices import sum_trips
-from choicegraph.data import PARALLEL_GATHER_MIN, DataError, PeriodGroups
-from choicegraph.skimstore import store_digest, sync_store
-from choicegraph.twozone import SmallZones, SmallZonesWriter, TwoZoneSkims, _compiled_overlay, write_two_zone_store
+from choicegraph.twozone import SmallZones, SmallZonesWriter, TwoZoneSkims, write_two_zone_store
+from projects import write_project
 
 LARGE = np.array([70, 10, 40, 20])
 SMALL = np.array([301, 105, 222, 110, 190, 404, 250, 333, 127, 180, 290, 111])
@@ -106,7 +107,7 @@ def test_lookups_equal_skims_copied_out_to_every_pair(two, copied):
     for name in copied.names():
         for period in ("AM", np.broadcast_to(p[:, None], o.shape)):
             assert np.array_equal(two.lookup(name, o, d, period), copied.lookup(name, o, d, period))
-        one = lambda s: s.lookup(name, o, d, grouped.broadcast(o.shape))  # noqa: B023, E731
+        one = lambda s: s.lookup(name, o, d, grouped.broadcast(o.shape))  # noqa: B023
         assert np.array_equal(one(two), one(copied))
         every = np.arange(12)
         assert np.array_equal(two.block(name, "PM", slice(3, 8)), copied.block(name, "PM", slice(3, 8)))
@@ -115,8 +116,8 @@ def test_lookups_equal_skims_copied_out_to_every_pair(two, copied):
 
 
 def test_the_search_for_large_lookups_finds_the_same_pairs(two, copied, monkeypatch):
-    search = _compiled_overlay().py_func  # as plain Python; the slow test below compiles it
-    monkeypatch.setattr("choicegraph.twozone._compiled_overlay", lambda: search)
+    # as plain Python; the slow test below compiles it
+    monkeypatch.setattr("choicegraph.kernels.gather.overlay", choicegraph.kernels.gather.overlay.py_func)
     monkeypatch.setattr("choicegraph.twozone.PARALLEL_GATHER_MIN", 1)
     o, d = np.repeat(SMALL, 12), np.tile(SMALL, 12)
     for name in ("DISTWALK", "BIKE", "MINUTES"):
@@ -129,6 +130,22 @@ def test_large_lookups_run_the_compiled_search(two, copied):
     o, d = rng.choice(SMALL, (2, PARALLEL_GATHER_MIN + 1))
     for name in ("DISTWALK", "BIKE"):
         assert np.array_equal(two.lookup(name, o, d, "AM"), copied.lookup(name, o, d, "AM"))
+
+
+def test_compile_builds_the_search_for_the_types_a_lookup_gives_it(folders, two, monkeypatch):
+    from choicegraph.core.compile_kernels import Helper, _helper_call, helpers
+
+    given = []
+    monkeypatch.setattr("choicegraph.kernels.gather.overlay", lambda *args: given.append(args))
+    monkeypatch.setattr("choicegraph.twozone.PARALLEL_GATHER_MIN", 1)
+    two.lookup("DISTWALK", SMALL[:, None], SMALL, "AM")
+    types = lambda args: [numba.typeof(a) for a in args]
+    assert types(given[0]) == types(_helper_call(Helper("overlay"))[1])
+
+    for skims, two_zones in ({"store": "large", "small_zones": "small"}, True), ({"store": "large"}, False):
+        catalog = build_catalog(parse_catalog(skims, "p"), folders[0].parent, {})
+        assert catalog.two_zones is two_zones
+        assert (Helper("overlay") in helpers({}, catalog.two_zones)) is two_zones
 
 
 OD = {"orig": "chooser.home_zone", "period": "chooser.period"}
@@ -209,7 +226,7 @@ def test_the_catalog_lays_versions_over_the_large_zones(folders, tmp_path):
         w.add("TIME", "AM", np.full((4, 4), 99.0))
     cat.add_version(tmp_path / "v1")
     after = cat.current()
-    get = lambda s, name, p: s.lookup(name, SMALL, SMALL[::-1], p)  # noqa: E731
+    get = lambda s, name, p: s.lookup(name, SMALL, SMALL[::-1], p)
     assert (get(after, "TIME", "AM") == 99).all()
     for name, p in (("TIME", "PM"), ("DISTWALK", "AM"), ("BIKE", "AM")):
         assert np.array_equal(get(after, name, p), get(before, name, p))
@@ -229,34 +246,30 @@ def test_trips_between_small_zones_are_summed_between_the_large_ones(two):
 def test_a_project_reads_writes_and_lints_two_zone_levels(folders, tmp_path):
     """small_zones: in project.yaml, through a model step and a step that writes skims."""
     large, small = folders
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        f"data: data.py:build\nrun: [travel]\nskims: {{store: '{large}', small_zones: '{small}'}}\n"
-    )
-    (tmp_path / "data.py").write_text(
+    data = (
         "import polars as pl\n\ndef build(world, **_):\n"
         f"    zones = {SMALL.tolist()}\n"
         "    world.add('zones', pl.DataFrame({'zone_id': zones}))\n"
         "    world.add('persons', pl.DataFrame({'person_id': range(300), 'home': [zones[i % 12] for i in range(300)]}))\n"
     )
-    (pkg / "entities.yaml").write_text(
+    entities = (
         "entities:\n  zones: {key: zone_id, attrs: []}\n"
         "  persons: {key: person_id, attrs: [home], links: {work_zone: {to: zones}}}\n"
     )
-    (pkg / "steps.py").write_text(
+    code = (
         "import numpy as np\n\ndef assign(step):\n    with step.write_skims() as w:\n"
         "        w.add('TIME', 'AM', np.full((4, 4), 7.0))\n"
     )
-    (pkg / "models" / "place.yaml").write_text(
+    place = (
         "model: place\nunit: persons\nod: {orig: chooser.home, period: AM}\nalternatives_from: zones\n"
         "alternatives: [zone]\nutilities: [p.b * od.TIME, p.b * od.BIKE]\ncoefficients: coef.csv\n"
     )
-    (pkg / "models" / "coef.csv").write_text("name,value\nb,-0.1\n")
-    (pkg / "package.yaml").write_text(
-        "package: travel\nsteps:\n  - {python: steps.assign, reads: [], writes: [skims.TIME]}\n"
-        "  - {model: models/place.yaml, link: work_zone}\n"
+    steps = (
+        "  - {python: steps.assign, reads: [], writes: [skims.TIME]}\n  - {model: models/place.yaml, link: work_zone}\n"
     )
+    skims = f"skims: {{store: '{large}', small_zones: '{small}'}}\n"
+    models = {"place.yaml": place, "coef.csv": "name,value\nb,-0.1\n"}
+    write_project(tmp_path, data, entities, steps, models, code=code, project=skims)
     assert not describe(tmp_path).problems
     cg = choicegraph.open(tmp_path, run_dir=tmp_path / "run")
     cg.run_package("travel")

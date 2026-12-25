@@ -4,6 +4,7 @@
 import numpy as np
 
 import choicegraph
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -49,18 +50,13 @@ def build(world, **_):
 
 
 def test_tours_logsum_inside_a_persons_location_model(tmp_path):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "models" / "work_place.yaml").write_text(PLACE)
-    (pkg / "models" / "mode.yaml").write_text(MODE)
-    (pkg / "models" / "coef.csv").write_text("name,value\ntheta,1.0\n")
-    (pkg / "models" / "mode.csv").write_text("name,value\nb_fare,-1.0\n")
-    (pkg / "package.yaml").write_text(
-        "package: travel\nsteps:\n  - model: models/work_place.yaml\n    link: work_zone\n"
-    )
+    models = {
+        "work_place.yaml": PLACE,
+        "mode.yaml": MODE,
+        "coef.csv": "name,value\ntheta,1.0\n",
+        "mode.csv": "name,value\nb_fare,-1.0\n",
+    }
+    write_project(tmp_path, DATA, ENTITIES, "  - model: models/work_place.yaml\n    link: work_zone\n", models)
     cg = choicegraph.open(tmp_path)
     cg.run_package("travel")
     frame = cg.log.frame.filter(cg.log.frame["model"] == "work_place")

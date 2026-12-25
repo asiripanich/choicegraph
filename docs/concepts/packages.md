@@ -1,4 +1,12 @@
-# Packages and extensions
+# Projects and packages
+
+**A project is a folder; `project.yaml` says what runs and which files to read, and packages hold the
+models.** Most projects are a few lines of `project.yaml` that extend a starter and change what they need.
+
+**Coming from ActivitySim:** `project.yaml` does the job of `settings.yaml`, a package does the job of a configs
+folder, and `extends:` does the job of laying several `-c` folders over each other. This machine's folders,
+memory and cores go in [local.yaml](../cli.md#local-yaml), not in `project.yaml`, so a project runs the same
+on any machine.
 
 ## Projects
 
@@ -64,44 +72,59 @@ so that `--from` and `status` carry on with the same one.
 choices. `run --seed K` runs with another, and `run --seeds N` with N of them
 ([is the change real, or chance?](../scenarios.md#is-the-change-real-or-chance)).
 
-`method:` says how micro choices are drawn ([a picture of the two ways](micro-fractional.md#how-a-micro-choice-is-drawn)). The default, `eet`, draws them with explicit
-error terms: each chooser takes the alternative with the highest utility plus a random
-error, and the error belongs to the chooser and the alternative. A scenario that improves
-one alternative then moves choosers only to that alternative, and a demand and supply loop
-settles in fewer passes ([loops](../models/loops.md#when-it-stops)). `method: monte_carlo`
-draws as ActivitySim does, one draw against the running probabilities, which also shuffles
-some choosers between the alternatives that did not change; the ActivitySim starter
-projects set it, so their runs compare with ActivitySim's own. The shares are the same
-either way, and so is the run time. A location model step that
-samples its zones then takes a Poisson sample unless its spec names a method (see
-`sample:` in the spec reference). The log's `margin` column
-says how far ahead of the runner-up each choice came. The setting covers every micro choice a model step
-makes from utilities: models with named alternatives or alternatives from a table (mode,
-frequency and location models, sampled and shadow priced ones, models that run in rounds
-with `sequence:`, trip destinations), choices among entities with or without capacity,
-joint models such as CDAP (an error per group and combination of its members'
-alternatives), and the ActivitySim kinds for vehicle allocation, joint tour participation,
-origin and destination pairs and the hours of a leg's stops. A model that runs more than
-once in a run keeps one stream, so only what changed moves a chooser: shadow price
-iterations, and a tour that chooses a lot and a mode again when its park and ride lot is
-full, which then takes the best lot left. A joint tour's candidates who must choose again
-until the party fits do draw new errors each time, since the same ones would give the
-same party. These still draw one draw against the probabilities, and log no margin: a choice drawn from a table of probabilities (trip scheduling, the
-extra tours of a tour frequency) and a python step that runs a model
+`method:` says how micro choices are drawn ([a picture of the two ways](micro-fractional.md#how-a-micro-choice-is-drawn)):
+
+- **`eet` (the default)** draws with explicit error terms. Each chooser takes the alternative with the highest
+  utility plus a random error, and the error belongs to the chooser and the alternative. A scenario that
+  improves one alternative then moves choosers only to that alternative, and a demand and supply loop settles
+  in fewer passes ([loops](../models/loops.md#when-it-stops)).
+- **`monte_carlo`** draws as ActivitySim does: one draw against the running probabilities. This also shuffles
+  some choosers between the alternatives that did not change. The ActivitySim starter projects set it, so
+  their runs compare with ActivitySim's own.
+
+The shares are the same either way, and so is the run time. The log's `margin` column says how far ahead of
+the runner-up each choice came.
+
+<details>
+<summary>Which choices the method covers, and the exceptions</summary>
+
+The setting covers every micro choice a model step makes from utilities: models with named alternatives or
+alternatives from a table (mode, frequency and location models, sampled and shadow priced ones, models that
+run in rounds with `sequence:`, trip destinations), choices among entities with or without capacity, joint
+models such as CDAP (an error per group and combination of its members' alternatives), and the ActivitySim
+kinds for vehicle allocation, joint tour participation, origin and destination pairs and the hours of a leg's
+stops.
+
+A location model step that samples its zones takes a Poisson sample unless its spec names a method (see
+`sample:` in the spec reference).
+
+A model that runs more than once in a run keeps one stream, so only what changed moves a chooser: shadow
+price iterations, and a tour that chooses a lot and a mode again when its park and ride lot is full, which
+then takes the best lot left. A joint tour's candidates who must choose again until the party fits do draw
+new errors each time, since the same ones would give the same party.
+
+These still draw one draw against the probabilities, and log no margin: a choice drawn from a table of
+probabilities (trip scheduling, the extra tours of a tour frequency) and a python step that runs a model
 itself.
+
+</details>
 
 ### Memory
 
-Each model step works within a memory budget of 256 MB: it runs its choosers in chunks
-that fit, measured from one chooser's alternatives and terms. `chunk_mb: 500` in
-[local.yaml](../cli.md#local-yaml) sets another budget, and `chunk_mb: null` runs all the choosers at once. A model step can set
-its own `chunk_mb:` in the same way. Every draw is keyed by chooser, so the choices are
-the same for any chunk size. The budget covers a step's working arrays, not the tables,
-the skims or the results, and choosers that must be drawn together, such as a joint
-tour's party, stay in one chunk even when they go over it. The memory of the whole run is `memory:` in
-local.yaml too (see [performance](../performance.md)). Choices among entities run in
-chunks too, except with `shadow_pricing:` on a choice among entities, which balances every chooser at once. A step that binds every row at once says why in the `all_at_once`
-column of steps.csv.
+Each model step works within a memory budget of 256 MB: it runs its choosers in chunks that fit, measured from
+one chooser's alternatives and terms. Every draw is keyed by chooser, so the choices are the same for any
+chunk size.
+
+- `chunk_mb: 500` in [local.yaml](../cli.md#local-yaml) sets another budget, and `chunk_mb: null` runs all the
+  choosers at once. A model step can set its own `chunk_mb:` in the same way.
+- The budget covers a step's working arrays, not the tables, the skims or the results.
+- Choosers that must be drawn together, such as a joint tour's party, stay in one chunk even when they go over
+  it.
+- Choices among entities run in chunks too, except with `shadow_pricing:` on a choice among entities, which
+  balances every chooser at once. A step that binds every row at once says why in the `all_at_once` column of
+  steps.csv.
+- The memory of the whole run is `memory:` in local.yaml (see
+  [workers, memory and chunks](../workers-memory-chunks.md)).
 
 `skims:` names the run's skim store (see [the skims catalog](../skims.md)).
 
@@ -248,7 +271,7 @@ A run's folder has two parts. `outputs/` is what you open in other tools and is 
 
 By default a run also keeps the world and the choice log, which `choicegraph explain`
 reads and which take most of the disk. `state: false` leaves them out, and that run
-can't be explained or loaded again. To decide for one run, use
+can't be explained or loaded again (a checkpoint that `--until` saves has them all the same). To decide for one run, use
 `--option save.state=false`. A study can then keep its base run whole and only the
 tables of its scenarios. Everything in `outputs/` is always kept.
 
@@ -377,17 +400,18 @@ steps can read them.
 
 An extension lists its kinds in its module's `KINDS`, each a `choicegraph.extend.Kind`.
 `run(step, model, compiled)` runs the step. A kind that reads or writes more than its spec
-says tells `graph` and `lint` so, with functions of the step's parsed spec and `with:` options:
+says tells `graph` and `lint` so, with functions of the step's parsed spec and its settings:
 
 | field of `Kind` | is |
 |---|---|
 | `run` | `(step, model, compiled)`: the ChoiceResult to log, or `None` for a kind that only writes columns |
+| `options` | `(model, given, decl)` to the step's settings, checked and with the defaults filled in, from what it has under `with:` (`given`); a `SpecError` it raises is a problem in `lint` and stops the run. `run` gets the settings as `step.options`, the functions below as `options`. A kind without it takes no `with:` |
 | `writes` | `(model, options)` to the names a python step lists under `writes:`: `tours.stops` for a column or a link, `tours` for new rows |
 | `reads` | the same, for what the kind reads that the spec doesn't name |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` for a kind that makes one plain choice per chooser, so `cg.model` can compute utilities for it alone |
-| `check` | `(model, options)`: raises `SpecError` when the step's `with:` settings are not ones the kind takes. `lint` calls it, and a run calls it before the step, so a misspelt setting never waits until the step runs |
 | `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](../workers-memory-chunks.md) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here. Every kind gives it: `meets=never` when they never do |
+| `summed` | `True` when `run` adds up what they meet over with `step.team`, so that several processes can run the step together (default `False`: one process runs it) |
 
 ```python
 from choicegraph.extend import Kind, never
@@ -403,7 +427,7 @@ def writes(model, options):
 KINDS = {"my_kind": Kind(run=run, writes=writes, meets=never)}
 ```
 
-A `writes` or `reads` that raises, or returns anything but `{table: [names]}`, is an error, and so is a kind without `meets`:
+A `writes` or `reads` that raises, or returns anything but a list of names, is an error, and so is a kind without `meets`:
 `lint` reports it against the step, and a run stops with it.
 
 An extension can also add a type of spec that the core does not run. The module lists

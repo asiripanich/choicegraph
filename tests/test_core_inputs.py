@@ -5,9 +5,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.graph import describe
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
+from choicegraph.core.lint.graph import describe
+from choicegraph.errors import DataError, SpecError
 
 ENTITIES = """
 entities:
@@ -251,12 +250,12 @@ def test_a_run_stops_before_the_first_step_when_an_input_holds_nothing_a_step_re
 
 
 def test_tables_marks_what_an_input_must_fill(tmp_path):
-    from choicegraph.core.columns import to_markdown
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.packages.columns import to_markdown
+    from choicegraph.core.settings.project_decl import ProjectDecl
 
     root = project(tmp_path)
     g = describe(root)
-    text = to_markdown(ProjectDecl.load(root).declarations(), g.needs, g.nodes)
+    text = to_markdown(ProjectDecl.load(root).declarations(), g.needs)
     assert "| `income` |" in text and "yes, first read by use" in text
     assert "`work_zone` links to `zones` (input must fill it, first read by use)" in text
     assert "input must fill" not in to_markdown(ProjectDecl.load(root).declarations())
@@ -274,7 +273,7 @@ def test_a_column_a_location_step_keeps_is_not_asked_of_inputs():
 def test_the_run_command_describes_the_project_once(tmp_path, monkeypatch, capsys):
     """`choicegraph run` lints, then checks the inputs against what the steps read: one describe serves both."""
     from choicegraph.cli import main
-    from choicegraph.core import graph
+    from choicegraph.core.lint import graph
 
     root = project(tmp_path)
     calls = []

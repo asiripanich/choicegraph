@@ -12,10 +12,10 @@ from pathlib import Path
 import polars as pl
 import pytest
 import yaml
-from mtcdata import asim_configs, copy_slice, copy_starter
 
-from choicegraph.core.decl import load_package
+from choicegraph.core.steps.package_files import load_package
 from choicegraph.extensions.activitysim.importer.project import import_project
+from mtcdata import asim_configs, copy_slice, copy_starter
 
 pytestmark = pytest.mark.slow
 
@@ -256,6 +256,19 @@ def test_mwcog_imports_whole_and_lints_clean(tmp_path, capsys):
     assert "no problems" in capsys.readouterr().out
 
 
+def test_mwcog_does_not_ask_the_input_file_for_columns_a_python_hook_makes(tmp_path):
+    """joint_tour_frequency and joint_tour_composition get the time windows' overlaps from a python hook (ActivitySim's
+    preprocessor makes them from the persons' windows). The import took them for columns of the households file, so
+    entities.yaml declared them and write_tables listed them, and lint stopped the run: no file has them."""
+    out = tmp_path / "mwcog"
+    import_project([_configs("prototype_mwcog")], out)
+    package = out / "packages/activitysim"
+    for path in (package / "entities.yaml", package / "models/write_tables.yaml", out / "project.yaml"):
+        assert "time_window_overlap" not in path.read_text(), path.name
+    hook = yaml.safe_load((package / "models/joint_tour_frequency.yaml").read_text())["prepare"]
+    assert hook["python"] == "windows.household_overlaps" and "time_window_overlap_adult" in hook["adds"]
+
+
 def test_the_imported_mtc_project_runs_every_step_on_the_slice(tmp_path):
     """The project imported from prototype_mtc's configs runs end to end on the checked-in slice (200 households
     of its 25 zones): every step runs, the tables it fills have rows, and it writes ActivitySim's outputs."""
@@ -350,7 +363,7 @@ def test_arc_imports_whole_and_lints_clean(tmp_path):
     """ARC's stop frequency specs do not all list the same alternatives (a segment lacks 1out_2in): the merged
     spec has 0 for the segments that lack it. Its configs have no representative hours for the tour scheduling
     logsum (tour_departure_and_duration_segments.csv), so the logsum reads each alternative's own duration."""
-    from choicegraph.core.graph import describe
+    from choicegraph.core.lint.graph import describe
 
     report = import_project([_configs("prototype_arc")], tmp_path / "arc")
     stop = next(m for m in report.models if m.model == "stop_frequency")
@@ -361,7 +374,7 @@ def test_arc_imports_whole_and_lints_clean(tmp_path):
 def test_the_import_skill_works_on_prototype_mtc(tmp_path):
     """The commands of choicegraph-import-activitysim: import, a report with nothing left, the outputs it says are made, lint clean."""
     from choicegraph import cli
-    from choicegraph.core.graph import describe
+    from choicegraph.core.lint.graph import describe
 
     skill = Path(__file__).parents[1] / "choicegraph/skills/choicegraph-import-activitysim/SKILL.md"
     out = tmp_path / "prototype_mtc"

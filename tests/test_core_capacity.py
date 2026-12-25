@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from choicegraph.core.capacity import balance
-from choicegraph.data import DataError
+from choicegraph.core.choices.capacity import balance
+from choicegraph.errors import DataError
 from choicegraph.shadow import ShadowPrices
 
 
@@ -24,7 +24,7 @@ def test_match_balance_is_the_zone_update_rule():
     for _ in range(500):
         e = np.exp(U + sp.values[0][None, :])
         A = d @ (e / e.sum(axis=1, keepdims=True))
-        if ShadowPrices.max_relative_error(A[None], targets[None]) < 1e-9:
+        if np.abs(A / targets - 1).max() < 1e-9:
             break
         sp = sp.update(A[None], targets[None])
     assert res.converged

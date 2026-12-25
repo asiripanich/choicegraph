@@ -34,16 +34,25 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import ChoiceResult, Kind, SpecError, never
+from choicegraph.extend import ChoiceResult, Kind, SpecError, never, positions
 
 from . import settings
 
 _OPTS = {"first_hour": 5, "max_iterations": 1, "relative": False}
 
 
+def options(model, given, decl) -> dict:
+    says = "first_hour (the hour of the table's first column), max_iterations and relative"
+    settings.takes(given, _OPTS, says)
+    settings.whole(given, "first_hour")
+    settings.whole(given, "max_iterations", 1)
+    settings.yes_no(given, "relative")
+    return {**_OPTS, **given}
+
+
 def departures(step, model, compiled):
     where = f"{model.name} (kind activitysim.departures)"
-    opts = {**_OPTS, **step.options}
+    opts = step.options
     if step.mode != "micro":
         raise SpecError(f"{where}: each trip leaves after the one before, so it runs in micro mode only")
     if model.prepare is None or model.prepare.lookup is None:
@@ -51,7 +60,7 @@ def departures(step, model, compiled):
     trips = legs(step)
     if not trips.height:
         return None
-    hours = int(opts["first_hour"]) + np.arange(len(model.alternative_names))
+    hours = opts["first_hour"] + np.arange(len(model.alternative_names))
     if opts["relative"]:
         depart = relative(step, model, trips, hours, where)
         return _result(model, trips, depart)
@@ -71,14 +80,10 @@ def departures(step, model, compiled):
             f"{where}: the spec's filter: must pick the trips that draw an hour: all but the first "
             f"trip out, the last trip back and the trips of at-work subtours"
         )
-    # each trip's row of P, -1 for the trips that do not draw (the keys sorted, searched)
-    order = np.argsort(ids, kind="stable")
-    sorted_ids = ids[order]
-    trip_ids = trips["trip_id"].to_numpy()
-    at = np.minimum(np.searchsorted(sorted_ids, trip_ids), max(len(ids) - 1, 0))
-    rows = np.where(sorted_ids[at] == trip_ids, order[at], -1) if len(ids) else np.full(len(trip_ids), -1)
+    rows = np.full(trips.height, -1)  # each trip's row of P, -1 for the trips that do not draw
+    rows[positions(trips["trip_id"].to_numpy(), ids)] = np.arange(len(ids))
 
-    depart = schedule(trips, P, rows, hours, int(opts["max_iterations"]), step.project.streams, model.name)
+    depart = schedule(trips, P, rows, hours, opts["max_iterations"], step.streams, model.name)
     return _result(model, trips, depart)
 
 
@@ -99,7 +104,7 @@ def _result(model, trips, depart) -> ChoiceResult:
 
 def relative(step, model, trips, offsets, where) -> tuple[np.ndarray, np.ndarray]:
     """Each trip's hour and probability in relative mode, in the trips' order: one draw a trip, round by round."""
-    decl = step.project.declarations
+    decl = step.declarations
     key = decl.entities["trips"].key
     table = step.table("trips")
     t = {c: trips[c].to_numpy() for c in trips.columns}
@@ -108,7 +113,7 @@ def relative(step, model, trips, offsets, where) -> tuple[np.ndarray, np.ndarray
     earliest, latest = t["earliest"].astype(np.int64), t["latest"].astype(np.int64)
     hour, prob = np.full(len(ids), -1, dtype=np.int64), np.zeros(len(ids))
     hour[fixed], prob[fixed] = t["tour_hour"][fixed], 1.0
-    u = step.project.streams.step(f"{model.name}.i1")
+    u = step.streams.step(f"{model.name}.i1")
     columns = list(model.prepare.lookup.columns)
 
     def draw(sel):
@@ -157,22 +162,13 @@ def reads(model, options) -> list[str]:
     return [*(f"tours.{c}" for c in tours), *(f"trips.{c}" for c in trips)]
 
 
-def check(model, options) -> None:
-    """The step's with:, for lint and before the step runs."""
-    says = "first_hour (the hour of the table's first column), max_iterations and relative"
-    settings.takes(options, _OPTS, says)
-    settings.whole(options, "first_hour")
-    settings.whole(options, "max_iterations", 1)
-    settings.yes_no(options, "relative")
-
-
-KIND = Kind(run=departures, reads=reads, meets=never, check=check)
+KIND = Kind(run=departures, options=options, reads=reads, meets=never)
 
 
 def legs(step) -> pl.DataFrame:
     """trip_id, tour, outbound, trip_num, trip_count, tour_hour, earliest, latest, fixed:
     each trip with the hours its tour allows (ActivitySim's set_tour_hour)."""
-    decl = step.project.declarations
+    decl = step.declarations
     tkey = decl.entities["tours"].key
     tours = step.table("tours", small=True)  # as stored: the columns below are the ones the trips are given
     trips = step.table("trips", small=True)

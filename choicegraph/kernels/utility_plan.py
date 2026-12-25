@@ -1,0 +1,367 @@
+"""The utilities of a model over an alternatives table as a plan a backend can compile.
+
+`logsum_plan` plans the logsum of a model with named alternatives, for each pair of a
+chooser and a zone. This module plans the other shape: a model with `alternatives_from:`
+(destination models, scheduling, tour frequency, vehicle type) has one template
+alternative whose terms hold for every row of the table, and what a backend must produce
+is one utility and one availability for each chooser and each row. The NumPy engine
+evaluates each term over choosers by alternatives; a kernel loops over both instead
+and writes the three arrays `BoundModel._accumulate` returns (`fixed`, the linear part and
+`avail`). Nothing here knows Numba: `utility_numba` turns a plan into a kernel, and the tests
+hold a reference evaluator of a plan.
+
+Every value is sorted by what it varies with, as in `logsum_plan`:
+
+* row   : the chooser only (chooser columns, related tables, the origin's zone values, a
+          parameter indexed by data, a leg between two of the chooser's own zones). The
+          NumPy engine evaluates these once per chooser.
+* alt   : the alternative only (`alt.X`, `dest.X`). Evaluated once per row of the table.
+* skim  : one cell of one matrix between two zones, each the chooser's origin, one of its
+          other zone columns (`od.primary`, `od.via`) or the alternative.
+* pair  : anything that mixes those. Only these are compiled.
+
+A sub-expression of row and alternative values only, with enough operations to pay (the
+size term of a destination model: a coefficient looked up by the chooser's purpose times each
+size column of the zone, summed and logged), is a seventh kind, ("table", k): a kernel works it
+out once for each distinct combination of the row values it reads and each zone, and reads it
+as TB[k][code[i]][t]. `plan.tables` holds those sub-expressions.
+
+A value of the plan is ("const", x), ("row", k), ("alt", k), ("skim", k), ("coef", k) or
+(operation, *values). A sub-expression the plan cannot read is a sixth kind,
+("given", k): an array of choosers by alternatives the engine works out in NumPy and the
+kernel reads as G[k][i - base, c]. `plan.givens` holds those trees, each the smallest
+sub-expression that cannot be read: a sub-model's `logsum.X`, a timetable feature
+(`tt.X`), a comparison of text. The expression around a given stays in the kernel. A
+given is worked out a block of choosers at a time (`Givens`), so the arrays the kernel
+reads stay small.
+
+Whether a model holds every row of the table or only the rows each chooser drew is not in
+the plan: the alternative in column c of chooser i is row `drawn[i, c]` of the table when
+the bind has `Evaluator.drawn`, and row c otherwise.
+
+Text is a given when a comparison shows it: a string in a comparison with a value that
+varies with both choosers and alternatives, or, where only the data shows it (a chooser
+column compared with an alternatives column, both text), the comparison of the two values
+the data named (`text=` of `plan_utilities`; `TextValue` says which). What a plan still
+refuses, with the text of the sub-expression, is a model-level feature (nests, probabilities,
+a missing `od:` key, two zone skims), a parameter inside a given, a function with no
+`scalar` form in `expressions.py`.
+"""
+
+from __future__ import annotations
+
+import ast
+from dataclasses import dataclass, field
+from typing import Any, cast
+
+import numpy as np
+
+from ..evaluator import Evaluator, has_zone
+from ..spec import ChoiceModel
+from ..spec_tree import ALT, LEGS, PARAM, VIA_NS, leg_by_alternative
+from .plan import (
+    ALT_END,
+    GIVEN,
+    PAIR,
+    ROW,
+    KernelPlan,
+    Leg,
+    NotPlanned,
+    Planner,
+    Value,
+    as_columns,
+    by_periods,
+    coefficient_rows,
+)
+
+ALT_KIND = "alt"  # the kind and the tag of a value per row of the alternatives table
+TABLE_KIND = "table"  # the tag of a value read from a table of (distinct row values) by (table rows)
+MIN_TABLE_OPS = 5  # operations a sub-expression needs before a table read pays for itself
+GIVEN_NS = ("logsum", "tt")  # a sub-model's logsum and a timetable feature: worked out by the engine
+
+
+def reads_a_column(leg: Leg) -> bool:
+    """Whether a kernel reads the leg's matrix down a column: from each alternative to a
+    zone of the chooser's, so that the alternative is the row index. Such a leg is given as
+    the transposed matrix (`Skims.transposed`) and read along a row."""
+    return leg.frm == ALT_END and leg.to != ALT_END
+
+
+@dataclass
+class UtilityPlan(KernelPlan):
+    """What a backend compiles, and what `utility_data` evaluates for it."""
+
+    alts: list[ast.AST] = field(default_factory=list)  # one value per row of the alternatives table
+    givens: list[ast.AST] = field(default_factory=list)  # one value per chooser and column, from NumPy
+    ends: list[str] = field(default_factory=list)  # the chooser's zone columns the legs start or end at (od: keys)
+    # sub-expressions of row and alternative values only (no skim, coefficient or given): worked out once for
+    # each distinct combination of the row values they read and each row of the table, and read as ("table", k)
+    tables: list[Value] = field(default_factory=list)
+    available: Value | None = None
+    terms: tuple[tuple[int | None, Value], ...] = ()  # (coefficient or None for 1, value), in spec order
+
+
+@dataclass
+class UtilityPart:
+    """The choosers that share one combination of periods, and the matrices of their legs."""
+
+    rows: np.ndarray  # (m,) positions in the choosers
+    skims: tuple  # for each leg, its matrix or a coded one's (codes, values) (`plan.by_periods`)
+
+
+GIVEN_BLOCK_BYTES = 64 << 20  # the givens of one block of choosers hold at most this much
+
+
+class Givens:
+    """The plan's givens for the choosers of one bind: for each given, the engine's value for
+    every chooser and column, as float64. A sub-model's logsum is an array the bind holds
+    already, so it is read from there; the others (a timetable feature, a comparison of
+    text) are worked out a block of choosers at a time, so a model with many of them never
+    holds more than `GIVEN_BLOCK_BYTES` of them at once."""
+
+    def __init__(self, plan: UtilityPlan, bound: Evaluator):
+        self.trees, self.bound = plan.givens, bound
+        self.whole = [self._is_logsum(t) for t in self.trees]  # kept by the bind: its own array
+        held = sum(1 for w in self.whole if not w)
+        # choosers in a block: held float64 arrays of block x columns stay under the limit
+        self.block_rows = max(1, GIVEN_BLOCK_BYTES // (8 * max(bound.J, 1) * max(held, 1)))
+
+    @staticmethod
+    def _is_logsum(tree: ast.AST) -> bool:
+        return isinstance(tree, ast.Attribute) and isinstance(tree.value, ast.Name) and tree.value.id == "logsum"
+
+    def __len__(self) -> int:
+        return len(self.trees)
+
+    def block(self, first: int, last: int) -> tuple[np.ndarray, ...]:
+        """The givens of choosers first..last, each (last - first, columns)."""
+        bound, out = self.bound, []
+        view = None
+        for tree, whole in zip(self.trees, self.whole):
+            if whole:
+                value = self._floats(bound.eval(tree, True), bound.n, tree)[first:last]
+            else:
+                view = view or bound.take(slice(first, last))
+                value = self._floats(view.eval(tree, True), last - first, tree)
+            value = np.ascontiguousarray(value)
+            if value.flags.writeable:  # one type for Numba: a slice of the bind's own array is read-only too
+                value = value.view()
+                value.flags.writeable = False
+            out.append(value)
+        return tuple(out)
+
+    def _floats(self, value: Any, n: int, tree: ast.AST) -> np.ndarray:
+        try:
+            return np.broadcast_to(np.asarray(value).astype(float, copy=False), (n, self.bound.J))
+        except (TypeError, ValueError):
+            raise NotPlanned(f"{ast.unparse(tree)}: not a number") from None
+
+
+@dataclass
+class UtilityData:
+    """Everything a kernel reads but the coefficients: what a caller keeps when only the
+    coefficients change. Chooser i, column c is the alternative at row `drawn[i, c]` of
+    the table, or row c with no `drawn`."""
+
+    row_values: np.ndarray  # (choosers, len(plan.rows))
+    alt_values: np.ndarray  # (table rows, len(plan.alts))
+    alt_pos: np.ndarray  # (table rows,) position of each alternative's zone in the skims
+    ends: np.ndarray  # (choosers, len(plan.ends)) position in the skims of each end, -1 for no zone
+    drawn: np.ndarray | None  # (choosers, columns) table row of each column, None for every row
+    parts: list[UtilityPart]
+    givens: Givens | None = None  # the plan's givens, worked out as the kernel asks for a block
+
+
+@dataclass
+class UtilityCoefs:
+    """The coefficients: `coefs[group[i], k]` is coefficient `plan.coefs[k]` for chooser i."""
+
+    group: np.ndarray  # (choosers,) row of coefs
+    coefs: np.ndarray  # (groups, len(plan.coefs))
+
+
+@dataclass
+class UtilityInputs:
+    data: UtilityData
+    coefs: UtilityCoefs
+
+
+class _UtilityPlanner(Planner):
+    ALT = ALT_KIND
+    NOT_READ = "not read by a utility kernel"
+    plan: UtilityPlan
+
+    def __init__(self, spec: ChoiceModel, text: frozenset[str] = frozenset()):
+        plan = UtilityPlan(spec.name)
+        super().__init__(spec, plan, plan.alts)
+        self._given: dict[int, int] = {}
+        self._text = text  # ast.dump of the values the data showed to be text
+
+    # ---- text -----------------------------------------------------------------
+    def _compare(self, op: ast.cmpop, left: ast.AST, right: ast.AST) -> Value:
+        """A comparison of text is a given: NumPy compares, the kernel reads the answer."""
+        operands = [left, right]
+        if isinstance(right, ast.List):  # in and not in
+            operands = [left, *right.elts]
+        strings = any(isinstance(o, ast.Constant) and isinstance(o.value, str) for o in operands)
+        known = any(self.kind(o) in (ROW, ALT_KIND) and ast.dump(o) in self._text for o in operands)
+        if strings or known:
+            return self._lift(ast.Compare(left=cast(ast.expr, left), ops=[op], comparators=[cast(ast.expr, right)]))
+        return super()._compare(op, left, right)
+
+    def _lift(self, node: ast.AST) -> Value:
+        """node as a value the engine works out for each chooser and column ("given")."""
+        if _parameters(node):  # a given is worked out once, so it could not follow a parameter that changes
+            self._refuse(node, "a parameter inside a value the engine works out")
+        self._keep.append(node)
+        return ("given", self._slot(self._given, self.plan.givens, node))
+
+    # ---- legs ----------------------------------------------------------------
+    def _leg_of(self, ns: str) -> Leg | None:
+        """The skim leg `ns.X` reads, with no name yet, or None when ns is not a leg."""
+        return Leg("", *leg_by_alternative(ns, self.spec.od), partial=ns in VIA_NS) if ns in LEGS else None
+
+    def _attribute_kind(self, node: ast.Attribute, ns: str) -> str:
+        if ns in ("dest", ALT):
+            return ALT_KIND
+        if ns in GIVEN_NS:
+            return GIVEN
+        leg = self._leg_of(ns)
+        if leg is None:
+            return ROW
+        for end in (leg.frm, leg.to):
+            if end != ALT_END and self.spec.od.get(end) is None:
+                self._refuse(node, f"the model's od: has no {end}")
+        return PAIR if ALT_END in (leg.frm, leg.to) else ROW  # between two zones of the chooser's own
+
+    # ---- the model -------------------------------------------------------------
+    def build(self) -> UtilityPlan:
+        spec, plan = self.spec, self.plan
+        if not spec.alternatives_from:
+            raise NotPlanned("a model with named alternatives has no table of alternatives (plan_logsums plans it)")
+        if spec.kind == "probabilities":
+            raise NotPlanned("a model with probabilities has no utilities")
+        if spec.nests:
+            raise NotPlanned("a model over a table with nests")
+        available, terms = self.alternative(spec.alternatives[0])  # the template: it holds for every row of the table
+        tables: dict[Value, int] = {}
+        plan.terms = tuple((coef, _tabulate(value, tables)) for coef, value in terms)
+        plan.available = None if available is None else _tabulate(available, tables)
+        plan.tables = list(tables)
+        plan.ends = [*dict.fromkeys(end for leg in plan.legs for end in (leg.frm, leg.to) if end != ALT_END)]
+        self.finish()
+        return plan
+
+
+def _leaves(v: Value) -> tuple[set[str], int]:
+    """(the kinds of the leaves of a value, its operations)."""
+    if v[0] in ("const", "row", ALT_KIND, "coef", "skim", "given"):
+        return {v[0]}, 0
+    kinds, ops = set(), 1
+    for child in v[1:]:
+        k, o = _leaves(child)
+        kinds |= k
+        ops += o
+    return kinds, ops
+
+
+def _tabulate(v: Value, tables: dict[Value, int]) -> Value:
+    """`v` with each largest sub-expression of row and alternative values (at least one of
+    each, and MIN_TABLE_OPS operations) replaced by a read of its table, which `tables`
+    collects (the same sub-expression is one table)."""
+    kinds, ops = _leaves(v)
+    if kinds == {"row", ALT_KIND} or kinds == {"row", ALT_KIND, "const"}:
+        if ops >= MIN_TABLE_OPS:
+            return (TABLE_KIND, tables.setdefault(v, len(tables)))
+    if v[0] in ("const", "row", ALT_KIND, "coef", "skim", "given"):
+        return v
+    return (v[0], *(_tabulate(child, tables) for child in v[1:]))
+
+
+def table_rows(plan: UtilityPlan) -> list[int]:
+    """The row values (their positions in `plan.rows`) the plan's tables read, sorted."""
+
+    def rows(v: Value) -> set[int]:
+        if v[0] == "row":
+            return {v[1]}
+        return set().union(*(rows(c) for c in v[1:])) if v[0] not in ("const", ALT_KIND) else set()
+
+    return sorted(set().union(*(rows(t) for t in plan.tables)) if plan.tables else set())
+
+
+def _parameters(tree: ast.AST) -> set[str]:
+    """The names of the parameters (p.name, p.name[...]) an expression reads."""
+    return {
+        n.attr
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == PARAM
+    }
+
+
+def plan_utilities(spec: ChoiceModel, text: frozenset[str] = frozenset()) -> UtilityPlan:
+    """The plan of the utilities of spec, a model over an alternatives table, or NotPlanned
+    with the reason. It needs the spec only, no data. `text` names (by `ast.dump`) the row
+    and alternative values the data showed to be text (`TextValue.keys`): a comparison of
+    one of them is a given."""
+    return _UtilityPlanner(spec, text).build()
+
+
+# ---------------------------------------------------------------- the arrays
+def _positions(skims, zones: np.ndarray, whole: bool) -> np.ndarray:
+    """Where each zone is in the skims. A leg that may have no zone at an end (a tour with no
+    park and ride lot) gives -1 there; any other leg with a zone the skims lack is an error."""
+    zones = np.asarray(zones)
+    if whole:
+        return skims.positions(zones)
+    ok = has_zone(zones)
+    out = np.full(zones.shape, -1, dtype=np.int64)
+    if ok.any():
+        out[ok] = skims.positions(zones[ok].astype(np.int64))
+    return out
+
+
+def utility_data(plan: UtilityPlan, bound: Evaluator) -> UtilityData:
+    """The arrays a kernel reads for the choosers of `bound`, an evaluator of the plan's model: everything
+    but the coefficients. One that holds only the rows each chooser drew (`bound.drawn`) says so in the result.
+
+    Raises NotPlanned when a value turns out to be text, or the skims are not whole matrices
+    (two zone levels)."""
+    from ..twozone import TwoZoneSkims
+
+    compiled, ctx, n = bound.compiled, bound.ctx, bound.n
+    skims = ctx.skims
+    if plan.legs and (skims is None or isinstance(skims, TwoZoneSkims)):  # a model with no leg reads no skim
+        raise NotPlanned("the skims are not whole matrices")
+
+    row_values = as_columns(plan.rows, lambda tree: bound.eval(tree, False), n)
+
+    # one value per row of the table: a bind of one chooser that holds the whole table
+    table = bound.every_alt_id
+    one = Evaluator(compiled, ctx, bound.choosers[:1], bound.unit)
+    of_table = lambda tree: np.broadcast_to(np.asarray(one.eval(tree, True)), (1, len(table)))[0]
+    alt_values = as_columns(plan.alts, of_table, len(table))
+
+    ends = np.empty((n, len(plan.ends)), dtype=np.int64)
+    for k, key in enumerate(plan.ends):
+        whole = any(not leg.partial and key in (leg.frm, leg.to) for leg in plan.legs)
+        ends[:, k] = _positions(skims, bound.od(key), whole)
+    uses_alt = any(ALT_END in (leg.frm, leg.to) for leg in plan.legs)
+    alt_pos = _positions(skims, table, True) if uses_alt else np.zeros(len(table), dtype=np.int64)
+
+    parts = [UtilityPart(rows, matrices) for rows, matrices in by_periods(plan, bound, transposed=reads_a_column)]
+    drawn = None if bound.drawn is None else np.ascontiguousarray(bound.drawn, dtype=np.int64)
+    return UtilityData(
+        row_values, alt_values, alt_pos, ends, drawn, parts, Givens(plan, bound) if plan.givens else None
+    )
+
+
+def utility_coefficients(plan: UtilityPlan, compiled, bound: Evaluator) -> UtilityCoefs:
+    """The coefficients of `compiled` (the plan's model, with any coefficients) for the
+    choosers of `bound`. Calling this again with other coefficients is all a caller does
+    when only coefficients change."""
+    return UtilityCoefs(*coefficient_rows(plan, compiled, bound))
+
+
+def utility_inputs(plan: UtilityPlan, bound: Evaluator) -> UtilityInputs:
+    """`utility_data` and `utility_coefficients` of the bind's own model."""
+    return UtilityInputs(utility_data(plan, bound), utility_coefficients(plan, bound.compiled, bound))

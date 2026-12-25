@@ -5,14 +5,14 @@ from pathlib import Path
 import pytest
 
 import choicegraph
-from choicegraph.core.graph import describe
-from choicegraph.core.steps import ModelStep
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.steps.steps import ModelStep
 
 MTC = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
 
 
 def test_starter_project_runs_activitysim_models_in_order():
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.settings.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     assert decl.packages == ["activitysim"]
@@ -67,7 +67,7 @@ def test_starter_project_runs_activitysim_models_in_order():
 
 
 def test_use_step_takes_the_extensions_definition():
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.settings.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     steps = {s.label: s for s in decl.declarations(decl.packages).packages["activitysim"].steps}
@@ -80,7 +80,7 @@ def test_use_step_takes_the_extensions_definition():
 
 
 def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.settings.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     step = next(
@@ -90,8 +90,8 @@ def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
 
 
 def test_mandatory_tour_frequency_reads_the_projects_counts_table():
-    from choicegraph.core.choice import load_model
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.choices.models import load_model
+    from choicegraph.core.settings.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     steps = decl.declarations(decl.packages).packages["activitysim"].steps
@@ -104,37 +104,35 @@ def test_mandatory_tour_frequency_reads_the_projects_counts_table():
     assert Path(spec.files["mtf_alts"]).exists()
 
 
-def test_initialize_vehicles_makes_one_row_per_car():
+def test_initialize_vehicles_makes_one_row_per_car(tmp_path):
     from types import SimpleNamespace
 
     import polars as pl
 
+    from choicegraph.core.packages.decl import Declarations
+    from choicegraph.core.steps.package_files import load_package
+    from choicegraph.core.world.store import World
     from choicegraph.extensions.activitysim.vehicles import initialize_vehicles
 
-    calls = []
-    world = SimpleNamespace(
-        add=lambda *a: calls.append(("add", *a)),
-        link=lambda *a: calls.append(("link", *a)),
+    (tmp_path / "package.yaml").write_text(
+        "package: p\nentities:\n  households: {key: household_id, attrs: [auto_ownership]}\n"
+        "  vehicles: {key: vehicle_id, attrs: [vehicle_num, body_type], links: {household: {to: households}}}\n"
     )
+    decl = Declarations()
+    decl.add(load_package(tmp_path))
+    world = World(decl)
     hh = pl.DataFrame({"household_id": [1, 2, 3], "auto_ownership": [2, 0, 1], "weight": [1.0, 1.0, 2.0]})
-    vehicles = SimpleNamespace(attrs=["vehicle_num", "body_type"])
-    ctx = SimpleNamespace(
-        table=lambda name: hh,
-        world=world,
-        project=SimpleNamespace(declarations=SimpleNamespace(entities={"vehicles": vehicles})),
-    )
-    initialize_vehicles(ctx)
-    assert [c[0] for c in calls] == ["add", "link"]  # the rows stay
-    (_, table, df), (_, link, ids, parents) = calls
-    assert (table, link) == ("vehicles", "vehicles.household")
+    world.add("households", hh)
+    initialize_vehicles(SimpleNamespace(table=lambda name: hh, world=world))
+    df = world.snapshot().table("vehicles")
     assert df["vehicle_id"].to_list() == [11, 12, 31] and df["vehicle_num"].to_list() == [1, 2, 1]
     assert df["body_type"].null_count() == 3 and df["weight"].to_list() == [1.0, 1.0, 2.0]
-    assert parents.tolist() == [1, 1, 3] and ids.tolist() == [11, 12, 31]
+    assert df["household"].to_list() == [1, 1, 3]
 
 
 def test_joint_tour_frequency_composition_spec_compiles():
     from choicegraph.engine import compile_model
-    from choicegraph.spec import load_spec
+    from choicegraph.spec_files import load_spec
 
     model = load_spec(MTC / "packages/activitysim/models/joint_tour_frequency_composition.yaml")
     assert model.alternatives_from == "jtfc_alts"
@@ -177,7 +175,7 @@ def test_cdap_joint_tour_option_swaps_in_cleanly(tmp_path):
 def test_disaggregate_accessibility_is_ready_to_list_and_fits_the_projects_tables(tmp_path):
     import polars as pl
 
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.settings.project_decl import ProjectDecl
 
     (tmp_path / "project.yaml").write_text(
         "extends: activitysim/mtc\nsteps:\n"

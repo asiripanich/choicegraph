@@ -3,6 +3,10 @@
 Both are written in YAML like any other model. The code that runs them lives in the
 library, so no project writes its own loop.
 
+**Coming from ActivitySim:** these are ActivitySim's `cdap_simulate`, joint tour participation and the tour and
+trip scheduling models, with the same alternatives files, checked against ActivitySim
+([coverage](../extensions/activitysim/coverage.md)).
+
 ## Group choices
 
 `type: activitysim.joint` chooses one alternative for every member of a group at once,

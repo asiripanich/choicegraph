@@ -33,7 +33,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from ..spec import SpecError
+from ..errors import SpecError
 from .workspace import Workspace
 
 STATIC = Path(__file__).parent / "static"
@@ -65,7 +65,7 @@ class Handler(BaseHTTPRequestHandler):
     server: App
     server_version = "choicegraph-ui"
 
-    def log_message(self, format: str, *args) -> None:  # noqa: A002 - the base class names it so
+    def log_message(self, format: str, *args) -> None:
         pass  # the console is for the command's own lines
 
     def _send(self, status: int, body: bytes, content_type: str) -> None:
@@ -87,7 +87,7 @@ class Handler(BaseHTTPRequestHandler):
     def _refuse(self, status: int, why: str) -> None:
         self._json({"error": why}, status)
 
-    def do_GET(self) -> None:  # noqa: N802 - the base class names it so
+    def do_GET(self) -> None:
         if self.headers.get("Host", "") not in self.server.hosts():
             return self._refuse(HTTPStatus.FORBIDDEN, "unknown host")
         url = urlparse(self.path)
@@ -141,11 +141,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(ws.compare(query.get("base", ""), query.get("scenario", ""), anyway=anyway))
         except SpecError as exc:  # a run that cannot be read: the page says why
             return self._refuse(HTTPStatus.CONFLICT, str(exc))
-        except Exception as exc:  # noqa: BLE001 - the page shows it; the server keeps going
+        except Exception as exc:
             return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
         return self._refuse(HTTPStatus.NOT_FOUND, f"no route {route}")
 
-    def do_POST(self) -> None:  # noqa: N802 - the base class names it so
+    def do_POST(self) -> None:
         if self.headers.get("Host", "") not in self.server.hosts():
             return self._refuse(HTTPStatus.FORBIDDEN, "unknown host")
         if not self._knows(self.headers.get("X-Token", "")):
@@ -180,7 +180,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(ws.compare(base, scenario, save=True, anyway=bool(body.get("anyway"))))
         except SpecError as exc:  # an edit that cannot be made: nothing was written
             return self._refuse(HTTPStatus.CONFLICT, str(exc))
-        except Exception as exc:  # noqa: BLE001 - the page shows it; the server keeps going
+        except Exception as exc:
             return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
         return self._refuse(HTTPStatus.NOT_FOUND, f"no route {route}")
 

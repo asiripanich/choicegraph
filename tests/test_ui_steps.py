@@ -4,8 +4,8 @@ and a move or take out changes the step list, copying a starter's package.yaml o
 import pytest
 
 from choicegraph._yaml import load_yaml
-from choicegraph.ui.edits import EditError
 from choicegraph.cli import main
+from choicegraph.ui.edits import EditError
 from choicegraph.ui.step_edits import (
     flow,
     merge_patch,

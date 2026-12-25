@@ -16,7 +16,7 @@ import io
 import math
 from pathlib import Path
 
-from ..spec import SpecError
+from ..errors import SpecError
 
 ROWS = 300  # rows of a table sent to the page
 
@@ -55,7 +55,7 @@ def read_csv(path: Path, limit: int = ROWS) -> dict:
 
 def _folder(root: Path, name: str) -> Path:
     """A saved run's folder, by its name: base, or base/seed_0 for one run of several seeds."""
-    from ..core import runs, seeds
+    from ..core.saved import runs, seeds
 
     of, _, seed = name.partition("/")
     folder = runs.run_folder(root, of)
@@ -88,8 +88,8 @@ def _steps(folder: Path) -> list[dict]:
 
 def run_view(root: Path, name: str) -> dict:
     """One saved run: what run.json says, its steps, its summaries, and what an edit made stale."""
-    from ..core import runs
-    from ..core.layout import Layout
+    from ..core.saved import runs
+    from ..core.world.layout import Layout
 
     folder = _folder(root, name)
     meta = runs.read(folder)

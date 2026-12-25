@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 from choicegraph.ui.runner import Runner, command, free_name, summarise
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
@@ -41,16 +41,16 @@ def test_progress_lines_from_several_processes_become_one_row_per_step(tmp_path)
 
     lines = [
         line("start", "shared", 1), line("end", "shared", 1, seconds=2.0, rows=10, peak_gb=1.0),
-        line("start", "b1", 2), line("start", "b2", 2), line("end", "b1", 2, seconds=3.0, rows=5, peak_gb=0.5),
-        line("beat", "b2", 2, memory_gb=0.7), '{"event": "sta',  # a line being written
+        line("start", "block 1", 2), line("start", "block 2", 2), line("end", "block 1", 2, seconds=3.0, rows=5, peak_gb=0.5),
+        line("beat", "block 2", 2, memory_gb=0.7), '{"event": "sta',  # a line being written
     ]  # fmt: skip
     (tmp_path / "progress.jsonl").write_text("\n".join(lines))
     got = summarise(tmp_path / "progress.jsonl")
     first, second = got["steps"]
     assert first["status"] == "done" and first["seconds"] == 2.0 and first["rows"] == 10
-    assert second["status"] == "running" and second["where"] == ["b2"] and second["ended"] == 1
-    assert got["memory_gb"] == 0.7 and got["processes"] == 1  # b2's latest line; shared and b1 are done
-    ended = summarise(tmp_path / "progress.jsonl", going=False)  # killed: b2 wrote no end line
+    assert second["status"] == "running" and second["where"] == ["block 2"] and second["ended"] == 1
+    assert got["memory_gb"] == 0.7 and got["processes"] == 1  # block 2's latest line; shared and block 1 are done
+    ended = summarise(tmp_path / "progress.jsonl", going=False)  # killed: block 2 wrote no end line
     assert [s["status"] for s in ended["steps"]] == ["done", "stopped"]
     assert ended["steps"][1]["where"] == [] and ended["processes"] == 0 and ended["memory_gb"] is None
     assert summarise(tmp_path / "nothing.jsonl")["steps"] == []

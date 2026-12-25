@@ -1,29 +1,13 @@
 <!-- Copied from docs/models/inputs.md by scripts/update_skills.py. Edit that page, not this copy. -->
 
-# Inputs, constants and scenarios
+# Inputs and constants
 
-Inputs are the `inputs:` block of `project.yaml`. Constants have their own YAML file at the top of the
-project, and each scenario its own file under `scenarios/`. Options are passed with
-`choicegraph run --option name=value`.
+**`inputs:` in `project.yaml` says which file fills which table, and `constants.yaml` holds the numbers the
+specs read by name.** A run checks every input table before the first model runs.
 
-## Input checks
-
-A run checks its tables once they are loaded, before any model runs, against
-[what `entities.yaml` says each column holds](https://cg.amarin.dev/stable/concepts/entities.html#what-a-column-holds).
-One report lists every problem:
-
-```text
-input checks found 3 problems:
-  persons.age: 2 rows above 120, e.g. person_id 4, 88
-  persons.ptype: 1 row with a value that is not one of its codes (9), e.g. person_id 17
-  persons.household: 1 row points to households that don't exist (70001), e.g. person_id 5
-```
-
-It covers types, ranges, codes, missing values and the `checks:` formulas. Links need no
-declaration: each one must join rows that exist. An error stops the run. Problems
-found only by `level: warn` checks are printed, and the run goes on.
-
-The checks don't change the data. They cover the tables that `inputs:` fills, not the rows and columns that models make later.
+**Coming from ActivitySim:** `inputs:` does the job of `input_table_list`, and `constants.yaml` the job of each
+model YAML's `CONSTANTS:`. Each scenario has its own file under `scenarios/` ([below](#scenarios)), and
+options are passed with `choicegraph run --option name=value`.
 
 ## Inputs
 
@@ -148,6 +132,25 @@ assignment gets everyone's demand
 ([`expand: false`](loops.md#od_matrices) turns that off). Households picked by id are
 not scaled up.
 
+## Input checks
+
+A run checks its tables once they are loaded, before any model runs, against
+[what `entities.yaml` says each column holds](https://cg.amarin.dev/stable/concepts/entities.html#what-a-column-holds).
+One report lists every problem:
+
+```text
+input checks found 3 problems:
+  persons.age: 2 rows above 120, e.g. person_id 4, 88
+  persons.ptype: 1 row with a value that is not one of its codes (9), e.g. person_id 17
+  persons.household: 1 row points to households that don't exist (70001), e.g. person_id 5
+```
+
+It covers types, ranges, codes, missing values and the `checks:` formulas. Links need no
+declaration: each one must join rows that exist. An error stops the run. Problems
+found only by `level: warn` checks are printed, and the run goes on.
+
+The checks don't change the data. They cover the tables that `inputs:` fills, not the rows and columns that models make later.
+
 ## Constants
 
 `constants.yaml`, at the project root beside `project.yaml`, holds named numbers that aren't estimated.
@@ -170,9 +173,9 @@ utilities:
   - p.b_fare * c.fare_factor[alt] * od.FARE        # a table, by the alternative
 ```
 
-Where `c.name` can be read: spec utilities, attributes, availability, filters and `prepare:`
-formulas, and the derived columns and `checks:` of `entities.yaml`. A table needs a value for each key the
-data or the alternatives take; one with no value is an error that names the key.
+Where `c.name` can be read: spec utilities, attributes, availability, filters, the `supply:` of
+`shadow_pricing:` and `prepare:` formulas, and the derived columns and `checks:` of `entities.yaml`. A table needs
+a value for each key the data or the alternatives take; one with no value is an error that names the key.
 
 A constant is not an estimate. Calibration changes coefficients, never a constant, and `p.` is the
 name of a number to calibrate. A constant is read at run time from the same array as the coefficients, so a

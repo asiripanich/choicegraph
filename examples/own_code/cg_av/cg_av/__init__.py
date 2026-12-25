@@ -40,30 +40,26 @@ WITH = {"target": None, "constant": None, "tolerance": 0.001}
 ALTERNATIVE = "alt"  # the coefficient table's column that names the alternative of a cell
 
 
-def _options(model: Any, given: dict[str, Any] | None) -> dict[str, Any]:
-    """The step's `with:` checked: target (0 to 1), constant (a coefficient of the spec) and tolerance."""
-    where = f"{model.name} (kind av.target_share)"
-    given = given or {}
-    if not isinstance(given, dict):
-        raise SpecError(f"{where}: with: is a mapping, such as {{target: 0.10, constant: coef_av_target_share}}")
+def options(model: Any, given: dict[str, Any], decl: Any) -> dict[str, Any]:
+    """The step's `with:` checked, the tolerance filled in. choicegraph calls it when it lints the project and before
+    the step runs, and gives `target_share` what it returns as `step.options`."""
     unknown = sorted(set(given) - set(WITH))
     if unknown:
-        raise SpecError(f"{where}: with: takes target, constant and tolerance, not {unknown}")
+        raise SpecError(f"with: takes target, constant and tolerance, not {unknown}")
     missing = [k for k in ("target", "constant") if k not in given]
     if missing:
-        raise SpecError(f"{where}: with: needs {' and '.join(missing)}:")
-    target, constant = given["target"], given["constant"]
-    tolerance = given.get("tolerance", WITH["tolerance"])
+        raise SpecError(f"with: needs {' and '.join(missing)}:")
+    target, constant, tolerance = ({**WITH, **given}[k] for k in WITH)
     if isinstance(target, bool) or not isinstance(target, (int, float)) or not 0 <= target <= 1:
-        raise SpecError(f"{where}: target: is a share from 0 to 1, not {target!r}")
+        raise SpecError(f"target: is a share from 0 to 1, not {target!r}")
     if not isinstance(constant, str) or not constant:
-        raise SpecError(f"{where}: constant: names a coefficient of the spec, not {constant!r}")
+        raise SpecError(f"constant: names a coefficient of the spec, not {constant!r}")
     if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or not 0 < tolerance < 1:
-        raise SpecError(f"{where}: tolerance: is a share above 0 and below 1, not {tolerance!r}")
+        raise SpecError(f"tolerance: is a share above 0 and below 1, not {tolerance!r}")
     if model.nests or model.alternatives_from or len(model.alternative_names) < 2:
-        raise SpecError(f"{where}: the spec chooses among two or more named alternatives, with no nests")
+        raise SpecError("the spec chooses among two or more named alternatives, with no nests")
     if constant not in model.parameter_names():
-        raise SpecError(f"{where}: constant: {constant!r} is not a coefficient the spec reads")
+        raise SpecError(f"constant: {constant!r} is not a coefficient the spec reads")
     return {"target": float(target), "constant": constant, "tolerance": float(tolerance)}
 
 
@@ -103,14 +99,14 @@ def solve_shift(gap: np.ndarray, weight: np.ndarray, target: float, tolerance: f
 
 
 def target_share(step: Any, model: Any, compiled: Any) -> ChoiceResult:
-    options = _options(model, step.options)
+    opts = step.options
     where = f"{model.name} (kind av.target_share)"
     table = compiled.coefficients
-    cells = table.filter(pl.col("name") == options["constant"])
+    cells = table.filter(pl.col("name") == opts["constant"])
     first = model.alternative_names[0]
     if cells.height != 1 or cells["index"][0] != "" or cells[ALTERNATIVE][0] != first:
         raise SpecError(
-            f"{where}: constant: {options['constant']!r} is one row of the coefficients file with a value under the "
+            f"{where}: constant: {opts['constant']!r} is one row of the coefficients file with a value under the "
             f"column {first} (the alternative the target is the share of), and no index"
         )
     prepared = step.prepare(model)
@@ -131,10 +127,10 @@ def target_share(step: Any, model: Any, compiled: Any) -> ChoiceResult:
         )
         del bound
     gap, weight = np.concatenate(gaps), np.concatenate(weights)
-    shift, expected = solve_shift(gap, weight, options["target"], options["tolerance"])
+    shift, expected = solve_shift(gap, weight, opts["target"], opts["tolerance"])
     start = float(cells["value"][0])
     solved = table.with_columns(
-        pl.when(pl.col("name") == options["constant"]).then(start + shift).otherwise(pl.col("value")).alias("value")
+        pl.when(pl.col("name") == opts["constant"]).then(start + shift).otherwise(pl.col("value")).alias("value")
     )
     result = prepared.run(compiled.with_coefficients(solved))
     chosen = np.asarray(result.labels)[result.options] == first
@@ -142,29 +138,19 @@ def target_share(step: Any, model: Any, compiled: Any) -> ChoiceResult:
     logger.info(
         "      %s: %s %.4f -> %.4f; expected share %.4f, chosen %.4f (target %.4f)",
         model.name,
-        options["constant"],
+        opts["constant"],
         start,
         start + shift,
         expected,
         got,
-        options["target"],
+        opts["target"],
     )
     return result
 
 
 def meets(model: Any, options: dict[str, Any]) -> str:
     """The share is of all the choosers together."""
-    _options(model, options)
     return f"a target share of all {model.choosers}"
 
 
-def reads_and_writes(model: Any, options: dict[str, Any]) -> list[str]:
-    """Nothing besides the spec's own columns and the choice; checking the settings here (`options` is the step's
-    `with:`) makes lint refuse a bad one."""
-    _options(model, options)
-    return []
-
-
-KINDS = {
-    "target_share": Kind(run=target_share, reads=reads_and_writes, writes=reads_and_writes, plain=True, meets=meets)
-}
+KINDS = {"target_share": Kind(run=target_share, options=options, plain=True, meets=meets)}

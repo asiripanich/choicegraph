@@ -8,20 +8,21 @@ import numpy as np
 import polars as pl
 import pytest
 
+from choicegraph.errors import SpecError
 from choicegraph.extensions.aequilibrae.transit import (
+    Graph,
+    Riding,
+    Walks,
+    assign_class,
     check,
     check_skims,
-    graph_edges,
-    key_pairs,
-    optimal_strategies,
     skim_transit,
-    typed,
-    usable_by,
+    transit_graph,
+    transit_skims,
     walks,
     with_perceived,
     with_road_times,
 )
-from choicegraph.spec import SpecError
 
 needs_aequilibrae = pytest.mark.skipif(
     sys.platform == "darwin" and importlib.util.find_spec("aequilibrae") is None,
@@ -64,24 +65,22 @@ def trips(**cells) -> np.ndarray:
     return m
 
 
-def assign(demand: dict, headway_b: float = 30.0):
-    seg = segments(headway_b)
+def graph(headway_b: float = 30.0) -> Graph:
     near = walks(WALKS, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
-    edges, dest = graph_edges(seg, "AM", near, ZONES, wait=0.5)
-    types = edges.join(seg.select("segment_id", "type"), on="segment_id", how="left")["type"]
-    usable = {
-        name: (m, (edges["kind"].is_in(["access", "egress", "transfer"]) | types.is_in(lines)).to_numpy())
-        for name, (m, lines) in demand.items()
-    }
-    done = optimal_strategies(edges, dest, ZONES, usable, cores=1)
+    return transit_graph(segments(headway_b), "AM", near, ZONES, wait=0.5)
+
+
+def assign(demand: dict, headway_b: float = 30.0):
+    g = graph(headway_b)
+    done = {name: assign_class(g, m, g.usable(lines), {}, cores=1) for name, (m, lines) in demand.items()}
     by_segment: dict = {}
-    for name, riders in done.riders.items():
+    for name, (riders, _) in done.items():
         mine = by_segment.setdefault(name, {})
-        for kind, s, v in zip(edges["kind"], edges["segment_id"], riders, strict=True):
+        for kind, s, v in zip(g.edges["kind"], g.edges["segment_id"], riders, strict=True):
             if kind not in ("access", "egress", "transfer"):
                 key = ("board" if kind == "board again" else kind, int(s))  # from a zone or after changing
                 mine[key] = mine.get(key, 0.0) + float(v)
-    return by_segment, done.stranded
+    return by_segment, {name: lost for name, (_, lost) in done.items()}
 
 
 def test_walks_reach_stops_within_the_distance_and_a_stop_reaches_itself():
@@ -94,6 +93,48 @@ def test_walks_reach_stops_within_the_distance_and_a_stop_reaches_itself():
         (20, 20),
         (30, 30),
     ]  # the stops are more than half a mile apart
+
+
+def test_a_graphs_edges_are_the_walks_and_then_each_pieces_in_the_lines_order():
+    """A runs 10 -> 20 -> 30, misses a piece and runs 10 -> 30, B runs 20 -> 10 and C does not run."""
+    seg = pl.DataFrame(
+        [
+            (4, "B", "rail", 0, 20, 10, True, True, 7.0, 20.0),
+            (3, "A", "bus", 3, 10, 30, True, False, 6.0, 10.0),
+            (1, "A", "bus", 0, 10, 20, True, True, 4.0, 10.0),
+            (2, "A", "bus", 1, 20, 30, False, True, 5.0, 10.0),
+            (5, "C", "bus", 0, 10, 40, True, True, 9.0, 0.0),
+        ],
+        schema="segment_id line type seq from_node to_node board alight minutes headway_AM".split(),
+        orient="row",
+    )
+    walk = [([1, 2], [10, 20], [5.0, 6.0]), ([20, 30], [2, 1], [5.0, 7.0]), ([20], [20], [0.0])]
+    got = transit_graph(seg, "AM", Walks(*(tuple(map(np.array, w)) for w in walk)), np.array([1, 2]), wait=0.5)
+    # stops 10, 20 and 30: riders from a zone wait at nodes 3 to 5, those who changed at 6 to 8, and get off at 9 to 11;
+    # trips end at 12 and 13; the pieces start at 14 to 17, and those at a line's (or a gap's) end go on to 19 to 21
+    inf = np.inf
+    assert got.dest_node == 12
+    assert got.edges.columns == ["tail", "head", "minutes", "freq", "kind", "segment_id", "type", "link_id"]
+    assert got.edges.rows() == [
+        (1, 3, 5.0, inf, "access", 0, None, 1),
+        (2, 4, 6.0, inf, "access", 0, None, 2),
+        (10, 13, 5.0, inf, "egress", 0, None, 3),
+        (11, 12, 7.0, inf, "egress", 0, None, 4),
+        (10, 7, 0.0, inf, "transfer", 0, None, 5),
+        (3, 14, 0.0, 0.2, "board", 1, "bus", 6),
+        (6, 14, 0.0, 0.2, "board again", 1, "bus", 7),
+        (14, 15, 4.0, inf, "ride", 1, "bus", 8),
+        (15, 10, 0.0, inf, "alight", 1, "bus", 9),
+        (15, 19, 5.0, inf, "ride", 2, "bus", 10),
+        (19, 11, 0.0, inf, "alight", 2, "bus", 11),
+        (3, 16, 0.0, 0.2, "board", 3, "bus", 12),
+        (6, 16, 0.0, 0.2, "board again", 3, "bus", 13),
+        (16, 20, 6.0, inf, "ride", 3, "bus", 14),
+        (4, 17, 0.0, 0.1, "board", 4, "rail", 15),
+        (7, 17, 0.0, 0.1, "board again", 4, "rail", 16),
+        (17, 21, 7.0, inf, "ride", 4, "rail", 17),
+        (21, 9, 0.0, inf, "alight", 4, "rail", 18),
+    ]
 
 
 @needs_aequilibrae
@@ -148,7 +189,9 @@ def test_bad_settings_are_refused(changes, error):
         "walk": {"speed": 3, "access": 0.75, "transfer": 0.75},
         "cores": 1,
     }
-    check("p.transit_assign", good)
+    left_out = {"wait": 0.5, "ride_share": 0, "key_within": 0, "scale": 1}
+    assert check("p.transit_assign", good) == good | left_out
+    assert check("p.transit_assign", good | {"wait": 0.3})["wait"] == 0.3
     with pytest.raises(SpecError, match=error):
         check("p.transit_assign", {k: v for k, v in {**good, **changes}.items() if v is not None})
 
@@ -158,11 +201,13 @@ MEASURES += ["access", "egress", "transfer_walk", "boardings"]
 
 
 def skims(classes: dict, seg: pl.DataFrame | None = None, **more) -> dict:
-    near = walks(WALKS, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
-    settings = {"classes": {k: {"lines": v, "skims": dict.fromkeys(MEASURES, "X")} for k, v in classes.items()}}
-    settings.update(more)
-    found = dict(skim_transit({"AM": segments() if seg is None else seg}, near, ZONES, settings, cores=2))
-    return {name: found[("AM", name)] for name in classes}
+    """classes: the lines of each, or more of its settings."""
+    walk = {"speed": 3, "access": 0.5, "transfer": 0.5}
+    near = walks(WALKS, ZONES, np.array([10, 20, 30]), **walk)
+    given = {k: v if isinstance(v, dict) else {"lines": v} for k, v in classes.items()}
+    given = {k: {**c, "skims": {m: f"{k} {m}" for m in MEASURES}} for k, c in given.items()}
+    settings = check_skims("p.assign", {"classes": given, "walk": walk, **more})
+    return dict(skim_transit(segments() if seg is None else seg, "AM", near, ZONES, settings, cores=2))
 
 
 @needs_aequilibrae
@@ -234,7 +279,7 @@ def test_perceived_minutes_weigh_walks_waits_rides_and_later_boardings():
     got = with_perceived(edges, {"walk": 2, "wait": 2, "transfer": 20, "ride": {"local": 1.5}})
     assert got["cost"].to_list() == [10.0, 0.0, 20.0, 15.0, 10.0, 4.0]
     assert got["pfreq"].to_list() == pytest.approx([0.0, 0.05, 0.05, 0.0, 0.0, 0.0])  # waits feel twice as long
-    assert with_perceived(edges, None)["cost"].to_list() == edges["minutes"].to_list()
+    assert with_perceived(edges, {})["cost"].to_list() == edges["minutes"].to_list()
 
 
 @needs_aequilibrae
@@ -243,10 +288,8 @@ def test_a_class_takes_its_key_lines_alone_where_they_come_close():
     # a quarter of riders take B (heavy rail): under ride_share 0.5 the best strategy has no rail time; B
     # alone (a 15-minute wait for it) feels 11.25 minutes longer than taking the first to come
     def rail(within: float) -> dict:
-        near = walks(WALKS, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
-        c = {"lines": ["local", "heavy_rail"], "key": ["heavy_rail"], "skims": dict.fromkeys(MEASURES, "X")}
-        settings = {"classes": {"rail": c}, "ride_share": 0.5, "key_within": within}
-        return dict(skim_transit({"AM": segments()}, near, ZONES, settings, cores=2))[("AM", "rail")]
+        c = {"lines": ["local", "heavy_rail"], "key": ["heavy_rail"]}
+        return skims({"rail": c}, ride_share=0.5, key_within=within)["rail"]
 
     close = rail(12.0)
     assert close["in_vehicle on heavy_rail"][0, 1] == pytest.approx(15) and close["first_wait"][0, 1] == pytest.approx(
@@ -256,12 +299,8 @@ def test_a_class_takes_its_key_lines_alone_where_they_come_close():
     assert close["total"][0, 2] == pytest.approx(43.75)  # no rail to zone 3: the best strategy's skims
     far = rail(10.0)
     assert far["in_vehicle on heavy_rail"][0, 1] == 0 and far["total"][0, 1] == pytest.approx(28.75)
-    seg = segments()
-    near = walks(WALKS, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
-    edges, dest = graph_edges(seg, "AM", near, ZONES, wait=0.5)
-    edges = typed(edges, seg)
-    usable = usable_by(edges, ["local", "heavy_rail"])
-    use = key_pairs(edges, dest, ZONES, usable, ["heavy_rail"], 0.5, 12.0, None, cores=1)
+    how = Riding(["local", "heavy_rail"], key=["heavy_rail"], ride_share=0.5, key_within=12.0)
+    use = transit_skims(graph(), how, [])[1]
     assert use[0, 1] and use.sum() == 1  # only 1 -> 2 (the lines run one way): the riders transit_assign puts on B
 
 
@@ -299,6 +338,6 @@ def test_bad_transit_skim_settings_are_refused(changes, error):
         "walk": {"speed": 3, "access": 0.75, "transfer": 0.75},
         "per_minute": 100,
     }
-    check_skims("p.assign", good)
+    assert check_skims("p.assign", good) == good | {"wait": 0.5, "ride_share": 0, "key_within": 0}
     with pytest.raises(SpecError, match=error):
         check_skims("p.assign", {k: v for k, v in {**good, **changes}.items() if v is not None})

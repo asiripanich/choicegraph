@@ -7,11 +7,9 @@ import numpy as np
 import polars as pl
 import pytest
 
-
 from choicegraph import SpecError
-from choicegraph.engine import compile_model
+from choicegraph.engine import check_nest_scales, compile_model
 from choicegraph.spec import parse_spec
-from choicegraph.engine import check_nest_scales
 from toy_data import build_context
 
 U = {"a": 0.4, "b": -0.2, "c": 0.1, "d": 0.0}

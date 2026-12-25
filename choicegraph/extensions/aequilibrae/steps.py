@@ -1,5 +1,5 @@
 """The steps the extension ships, for a package's `use: aequilibrae.assign`,
-`use: aequilibrae.free_flow` and `use: aequilibrae.transit_assign` (see core.extensions, "Extension steps")."""
+`use: aequilibrae.free_flow` and `use: aequilibrae.transit_assign` (see core.packages.extensions, "Extension steps")."""
 
 from __future__ import annotations
 
@@ -9,9 +9,7 @@ from typing import Any
 
 from choicegraph.extend import ExtensionStep, SpecError, read_yaml
 
-from .roads import _check, assign_roads, transit_skim_names
-from .transit import assign_transit
-from .transit import check as _check_transit
+from . import roads, transit
 
 
 def _classes(opts: dict, find: Callable[[str], Path | None], where: str) -> dict:
@@ -43,27 +41,24 @@ def _settings(assigns: bool) -> Callable[[dict, Callable[[str], Path | None], st
             extra = sorted({"matrices", "scale"} & set(opts))
             if extra:
                 raise SpecError(f"{where}: aequilibrae.free_flow assigns no trips, so it takes no {', '.join(extra)}")
-        _check(f"{where} ({name})", opts)
-        return opts
+        return roads.check(f"{where} ({name})", opts)
 
     return options
 
 
 def _transit_settings(given: dict, find: Callable[[str], Path | None], where: str) -> dict:
-    opts = _classes(dict(given), find, where)
-    _check_transit(f"{where} (transit_assign)", opts)
-    return opts
+    return transit.check(f"{where} (transit_assign)", _classes(dict(given), find, where))
 
 
 def _reads(opts: dict[str, Any]) -> list[str]:
-    transit = ["transit_segments", "walk_links"] if "transit" in opts else []
-    return ["links", *transit] + ([f"od_matrices.{opts['matrices']}"] if "matrices" in opts else [])
+    lines = ["transit_segments", "walk_links"] if "transit" in opts else []
+    return ["links", *lines] + ([f"od_matrices.{opts['matrices']}"] if "matrices" in opts else [])
 
 
 def _writes(opts: dict[str, Any]) -> list[str]:
     """One skim for each name a class gives under skims:, in the classes' order, road classes first."""
-    roads = [skim for c in opts["classes"].values() for skim in c["skims"].values()]
-    return [f"skims.{skim}" for skim in roads + transit_skim_names(opts)]
+    by_road = [skim for c in opts["classes"].values() for skim in c["skims"].values()]
+    return [f"skims.{skim}" for skim in by_road + roads.transit_skim_names(opts)]
 
 
 def _transit_reads(opts: dict[str, Any]) -> list[str]:
@@ -72,7 +67,7 @@ def _transit_reads(opts: dict[str, Any]) -> list[str]:
 
 STEPS = {
     "assign": ExtensionStep(
-        assign_roads,
+        roads.assign_roads,
         _settings(True),
         _reads,
         _writes,
@@ -80,14 +75,14 @@ STEPS = {
         "(and, with transit:, the transit skims on those roads)",
     ),
     "free_flow": ExtensionStep(
-        assign_roads,
+        roads.assign_roads,
         _settings(False),
         _reads,
         _writes,
         "skims of the empty roads, so that every model reads skims of one network",
     ),
     "transit_assign": ExtensionStep(
-        assign_transit,
+        transit.assign_transit,
         _transit_settings,
         _transit_reads,
         lambda opts: [],

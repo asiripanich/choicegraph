@@ -24,7 +24,6 @@ from pathlib import Path
 
 import yaml
 
-
 # ActivitySim's own entry point, with numpy's np.NaN (gone in numpy 2) put back
 _START = (
     "import sys, numpy; numpy.NaN = numpy.nan; "

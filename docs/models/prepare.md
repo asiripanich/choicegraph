@@ -11,6 +11,10 @@ Each column lives in one place, chosen by who uses it:
 
 So when you read a column's name you can find where it comes from.
 
+**Coming from ActivitySim:** a model's preprocessor becomes its `prepare:` block, and an annotate file becomes
+derived columns of the entity in `entities.yaml`. The importer does both
+([how](../import-activitysim.md#what-becomes-what)).
+
 ## The `prepare:` block
 
 ```yaml

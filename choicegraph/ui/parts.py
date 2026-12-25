@@ -16,11 +16,12 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from ..spec import ALT, ROOT, SKIM_NS
+from ..spec import ROOT
+from ..spec_tree import ALT, SKIM_NS
 
 if TYPE_CHECKING:
-    from ..core.columns import ColumnDecl
-    from ..core.decl import Declarations
+    from ..core.packages.columns import ColumnDecl
+    from ..core.packages.decl import Declarations
     from .model import Token
 
 ATTRIBUTES, AVAILABILITY, PREPARE, NESTS = "attributes", "availability", "prepare", "nests"

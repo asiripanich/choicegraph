@@ -20,8 +20,12 @@ import polars as pl
 
 from . import spec as imp
 from .configs import Configs
+from .periods import Periods, by_value
+from .segments import segment_value
+from .translator import ImportError_
 
-SIZE = "chooser.size_term"  # as spec.py writes the column; a trip's is by its purpose, size_terms.get(zone, purpose)
+# as translator.py writes the column; a trip's is by its purpose, size_terms.get(zone, purpose)
+SIZE = "chooser.size_term"
 _SIZE = r"chooser\.size_term\b(?: \* chooser\.shadow_price_size_term_adjustment\b)?"
 SHADOW_PRICE = "chooser.shadow_price_utility_adjustment"
 CORRECTION = "log(chooser.pick_count / chooser.prob)"
@@ -76,16 +80,16 @@ def destination(got: imp.Imported, yml: dict, cfgs: Configs, *, selector: str | 
     one_column = len(alts) == 1 and alts[0] in sizes  # the only segment: its coefficients are plain
     key = {"from": f"chooser.{segment_col}"} if segment_col else None
     if by_segment and not key:
-        raise imp.ImportError_("a destination spec with a column per segment needs CHOOSER_SEGMENT_COLUMN_NAME")
+        raise ImportError_("a destination spec with a column per segment needs CHOOSER_SEGMENT_COLUMN_NAME")
     if by_segment and key:  # one spec column per segment: the coefficient is indexed by it
         got.coefficients = to_long(got.coefficients, index_of)
         got.yaml["utilities"] = [_by_key(u, str(segment_col)) for u in got.yaml["utilities"]]
-        got.yaml["keys"] = {segment_col: {**key, "values": [_number(i) for i in index_of.values()]}}
+        got.yaml["keys"] = {segment_col: {**key, "values": [segment_value(i) for i in index_of.values()]}}
     elif one_column:
         got.coefficients = to_long(got.coefficients, {alts[0]: ""})
         got.yaml["utilities"] = [u.replace("[alt]", "") for u in got.yaml["utilities"]]
     elif len(names) > 1 and key:
-        got.yaml["keys"] = {segment_col: {**key, "values": [_number(i) for i in index_of.values()]}}
+        got.yaml["keys"] = {segment_col: {**key, "values": [segment_value(i) for i in index_of.values()]}}
     else:
         got.coefficients = got.coefficients.with_columns(pl.col("index").fill_null(""))
     got.coefficients = got.coefficients.select("name", "index", "value")
@@ -124,8 +128,8 @@ def _size(
     that makes a zone available. None for a spec that reads no size term and a config that has none."""
     columns = sorted({c for s in sizes.values() for c in s})
     if not columns:
-        if any(SIZE in str(text) for text in (*got.yaml["utilities"], *got.conditions)):
-            raise imp.ImportError_(
+        if any(SIZE in str(text) for text in (*got.yaml["utilities"], *(u.condition for u in got.unavailable))):
+            raise ImportError_(
                 f"it reads the size term, and destination_choice_size_terms.csv has no size terms for {which}"
             )
         return None
@@ -171,25 +175,27 @@ def _rewrite(
     columns = [str(a) for a in got.yaml["alternatives"]]
     rules: dict[str, list[str]] = {}  # what makes a zone unavailable -> the spec's columns it does so in
     kept: dict[tuple[str, str, str], list[str]] = {}  # the same, a row of the spec at a time
-    for row, condition in zip(got.unavailable, got.conditions, strict=True):
+    for u in got.unavailable:
+        condition = u.condition
         if size is not None and _needs_no_size(ast.parse(condition, mode="eval").body):
             continue  # a zone with no size, which is not available to anyone
         if ENGINE.search(condition):
-            left = (row[0], condition, f"-999 where {_why(condition)}")
+            left = (u.label, condition, f"-999 where {_why(condition)}")
             if left not in got.skipped:
                 got.skipped.append(left)
             continue
         condition = condition.replace("chooser.mode_choice_logsum", logsum) if logsum else condition
-        rules.setdefault(condition, []).append(str(row[1]))
-        kept.setdefault((row[0], str(row[2]), condition), []).append(str(row[1]))
-    got.unavailable = [
-        (label, "zone", coefficient, None if key is None or set(those) == set(columns) else tuple(dict.fromkeys(those)))
-        for (label, coefficient, _), those in kept.items()
-    ]
+        rules.setdefault(condition, []).append(str(u.alternative))
+        kept.setdefault((u.label, u.coefficient, condition), []).append(str(u.alternative))
+    got.unavailable = []
+    for (label, coefficient, condition), those in kept.items():
+        everywhere = key is None or set(those) == set(columns)
+        where = None if everywhere else tuple(dict.fromkeys(those))
+        got.unavailable.append(imp.Unavailable(label, "zone", coefficient, where, condition))
     available = [size[1]] if size is not None else []
     for condition, those in rules.items():
         if key is not None and set(those) != set(columns):  # only for the choosers of some of the spec's columns
-            picked = " or ".join(f"chooser.{key} == {_number(str(value_of.get(a, a)))!r}" for a in those)
+            picked = " or ".join(f"chooser.{key} == {segment_value(str(value_of.get(a, a)))!r}" for a in those)
             condition = f"({condition}) and ({picked})"
         available.append(f"not ({condition})")
 
@@ -253,10 +259,6 @@ def trip_top_keys(yml: dict, model: str) -> dict:
     return top
 
 
-def _number(value: str):
-    return int(value) if re.fullmatch(r"-?\d+", value) else value
-
-
 def _by_key(utility: str, segment_col: str) -> str:
     return re.sub(r"\[alt\]", f"[{segment_col}]", utility)
 
@@ -272,20 +274,9 @@ def _available(sizes: dict, index_of: dict, segment_col: str | None) -> str:
     items = [(" + ".join(f"dest.{c}" for c in cols), values) for cols, values in by_set.items()]
     expr = items[-1][0]
     for total, values in reversed(items[:-1]):
-        cond = " or ".join(f"chooser.{segment_col} == {_number(v)!r}" for v in values)
+        cond = " or ".join(f"chooser.{segment_col} == {segment_value(v)!r}" for v in values)
         expr = f"where({cond}, {total}, {expr})"
     return expr + " > 0"
-
-
-def period_label(cfgs: Configs, hour: int) -> str:
-    """The skim period (network_los.yaml skim_time_periods) that an hour of the day falls in: ActivitySim puts
-    an hour in the period it ends, so hour 5 is in (3, 5]."""
-    spec = cfgs.yaml("network_los").get("skim_time_periods") or {}
-    edges, labels = spec.get("periods") or [], spec.get("labels") or []
-    for label, lo, hi in zip(labels, edges, edges[1:]):
-        if lo < hour <= hi or (hour == lo == edges[0]):
-            return str(label)
-    raise imp.ImportError_(f"hour {hour} is in no skim period of network_los.yaml")
 
 
 def top_keys(yml: dict, cfgs: Configs, *, unit: str, model: str) -> dict:
@@ -303,12 +294,12 @@ def top_keys(yml: dict, cfgs: Configs, *, unit: str, model: str) -> dict:
     return top
 
 
-def chooser_block(
-    yml: dict, cfgs: Configs, base: dict, extra: dict, segment_col: str | None, ids: dict, *, unit: str
-) -> tuple[dict, dict]:
+def chooser_block(yml: dict, cfgs: Configs, columns: dict, *, unit: str) -> tuple[dict, dict]:
     """prepare: derived: of a destination choice, and its logsum_inputs: what ActivitySim sets on the
-    choosers before it computes the tour mode logsum of each zone. `base` is the fixed columns of
-    wiring.yaml, `extra` the person and household columns the logsum's spec reads."""
+    choosers before it computes the tour mode logsum of each zone. `columns` are the ones that the configs do not
+    give: those of wiring.yaml, and the person's and household's that the logsum's spec reads."""
+    segment_col = yml.get("CHOOSER_SEGMENT_COLUMN_NAME")
+    ids = {str(k): str(v) for k, v in (yml.get("SEGMENT_IDS") or {}).items()}
     out_hour, in_hour = (_one(yml.get(k)) for k in ("OUT_PERIOD", "IN_PERIOD"))
     by_segment = (
         isinstance(yml.get("OUT_PERIOD"), dict) and isinstance(yml.get("IN_PERIOD"), dict) and out_hour is None
@@ -321,7 +312,7 @@ def chooser_block(
         items = list(groups.items())
         expr = f"'{items[-1][0]}'"
         for p, values in reversed(items[:-1]):
-            cond = " or ".join(f"{segment_col} == {_number(v)}" for v in values)
+            cond = " or ".join(f"{segment_col} == {segment_value(v)}" for v in values)
             expr = f"where({cond}, '{p}', {expr})"
     elif purpose:
         expr = f"'{purpose}'"
@@ -332,6 +323,7 @@ def chooser_block(
     orig = str(yml.get("CHOOSER_ORIG_COL_NAME", "home_zone_id"))
     if unit == "tours":  # a tour starts where its person is
         orig = f"person.{yml.get('ORIG_ZONE_ID') or orig}"
+    periods = Periods.read(cfgs)
     block: dict = {"tour_purpose": expr, "origin": orig}
     inputs: dict = {}
     if unit == "persons":
@@ -339,36 +331,26 @@ def chooser_block(
     if by_segment:
         col = "tour_type" if unit == "tours" else str(segment_col)
         out_h, in_h = yml["OUT_PERIOD"], yml["IN_PERIOD"]
-        block["out_period"] = _where_segment(col, {k: f"'{period_label(cfgs, int(v))}'" for k, v in out_h.items()})
-        block["in_period"] = _where_segment(col, {k: f"'{period_label(cfgs, int(v))}'" for k, v in in_h.items()})
-        durations = {k: str(int(in_h[k]) - int(out_h[k])) for k in out_h if k in in_h}
-        block["duration"] = _where_segment(col, durations)  # logsum_inputs: holds constants only
+        block["out_period"] = by_value(col, ((k, repr(periods.label(int(v)))) for k, v in out_h.items()))
+        block["in_period"] = by_value(col, ((k, repr(periods.label(int(v)))) for k, v in in_h.items()))
+        durations = [(k, str(int(in_h[k]) - int(out_h[k]))) for k in out_h if k in in_h]
+        block["duration"] = by_value(col, durations)  # logsum_inputs: holds constants only
         if unit == "persons":  # ARC's mode choice reads df.start/df.end when it has them (a tour's)
-            block["start"] = _where_segment(col, {k: str(int(v)) for k, v in out_h.items()})
-            block["end"] = _where_segment(col, {k: str(int(v)) for k, v in in_h.items()})
+            block["start"] = by_value(col, ((k, str(int(v))) for k, v in out_h.items()))
+            block["end"] = by_value(col, ((k, str(int(v))) for k, v in in_h.items()))
     elif out_hour is not None and in_hour is not None:
-        block["out_period"] = f"'{period_label(cfgs, out_hour)}'"
-        block["in_period"] = f"'{period_label(cfgs, in_hour)}'"
+        block["out_period"] = repr(periods.label(out_hour))
+        block["in_period"] = repr(periods.label(in_hour))
         if unit == "persons":
             block["duration"] = in_hour - out_hour
             block["start"], block["end"] = out_hour, in_hour
         else:
             inputs = {"duration": in_hour - out_hour}
-    block.update(extra)
-    block.update(base)
+    block.update(columns)
     if unit == "tours":
         inputs["number_of_participants"] = 1
         block.pop("number_of_participants", None)
     return block, inputs
-
-
-def _where_segment(col: str, by_segment: dict[str, str]) -> str:
-    """where(col == 'a', x, where(col == 'b', y, z)): one expression per segment, the last one the default."""
-    items = [(str(k), v) for k, v in by_segment.items()]
-    expr = items[-1][1]
-    for key, value in reversed(items[:-1]):
-        expr = f"where({col} == '{key}', {value}, {expr})"
-    return expr
 
 
 def _one(value) -> int | None:

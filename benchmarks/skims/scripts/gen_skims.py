@@ -7,7 +7,9 @@ third of pairs (stored as 0), stepped fares and integer transfers.
 usage: gen_skims.py OUT.omx [ZONES] [PERIODS]
 """
 
-import sys, time
+import sys
+import time
+
 import numpy as np
 import openmatrix as omx
 

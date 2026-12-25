@@ -5,26 +5,16 @@ from pathlib import Path
 import pytest
 import yaml
 
-from choicegraph.core import extends, step_changes
-from choicegraph.core.graph import describe
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.spec import SpecError
-from citydata import copy_city
-
-
-def child_of(parent: Path, folder: Path, **top) -> Path:
-    folder.mkdir(parents=True)
-    (folder / "project.yaml").write_text(yaml.safe_dump({"extends": str(parent), **top}, sort_keys=False))
-    return folder
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages import step_changes
+from choicegraph.core.settings import extends
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.errors import SpecError
+from citydata import child_of
 
 
 def steps_of(project: Path) -> dict:
     return {s.label: s for s in ProjectDecl.load(project).declarations().packages["travel"].steps}
-
-
-@pytest.fixture()
-def parent(tmp_path):
-    return copy_city(tmp_path / "parent")
 
 
 def test_merge_is_json_merge_patch():
@@ -56,6 +46,44 @@ def test_a_changed_step_is_checked_as_package_yaml_would_be(tmp_path, parent):
     child = child_of(parent, tmp_path / "c", steps={"travel.make_tours": {"writes": None}})
     with pytest.raises(SpecError, match=r"writes: is missing"):
         ProjectDecl.load(child).declarations()
+
+
+def test_a_mistake_in_a_change_is_placed_at_its_line_of_project_yaml(tmp_path, parent):
+    first = {"travel.make_tours": {"description": "tours"}}
+    for k, (name, change) in enumerate(
+        (
+            ("travel.tour_mode", {"chunk_mb": "lots"}),
+            ("travel.again", {"model": "models/nope.yaml", "after": "travel.tour_mode"}),
+        )
+    ):
+        child = child_of(parent, tmp_path / f"c{k}", steps={**first, name: change})
+        with pytest.raises(SpecError) as error:
+            ProjectDecl.load(child).declarations()
+        (problem,) = describe(child).problems
+        assert str(error.value).startswith(f"{child / 'project.yaml'}:5: ")
+        assert (problem.file, problem.line) == (str(child / "project.yaml"), 5)
+
+
+@pytest.mark.parametrize(
+    "above, both",
+    [
+        ({"description": "mine"}, False),
+        ({"after": "make_tours"}, False),
+        ({"reads": []}, False),
+        ({"chunk_mb": "few"}, True),
+    ],
+)
+def test_a_mistake_in_a_parents_change_is_placed_in_the_parents_project_yaml(tmp_path, parent, above, both):
+    mid = child_of(parent, tmp_path / "mid", steps={"travel.tour_mode": {"chunk_mb": "lots"}})
+    top = child_of(mid, tmp_path / "top", name="top", steps={"tour_mode": above})  # its step is a line further down
+    at, other = f"{mid / 'project.yaml'}:3", f"{top / 'project.yaml'}:4"
+    with pytest.raises(SpecError, match="chunk_mb: is a memory budget") as error:
+        ProjectDecl.load(top).declarations()
+    said = str(error.value)
+    if both:  # either can be at fault
+        assert said.startswith(f"{other}: ") and said.endswith(f"({at} gives it settings too)")
+    else:
+        assert said.startswith(f"{at}: ") and str(top) not in said
 
 
 def test_a_change_that_names_no_step_is_an_error_lint_reports(tmp_path, parent):
@@ -132,7 +160,7 @@ def test_the_mtc_starter_drops_one_setting_without_a_copy_of_its_package_yaml(tm
 
 
 def test_a_saved_runs_config_reads_the_same_changed_steps(tmp_path, parent):
-    from choicegraph.core import runs
+    from choicegraph.core.saved import runs
 
     child = child_of(parent, tmp_path / "c", steps={"travel.tour_mode": {"chunk_mb": 64}})
     config = runs.write_config(ProjectDecl.load(child), tmp_path / "run")
@@ -208,6 +236,9 @@ def test_a_name_that_is_no_step_adds_one_where_it_says(tmp_path, parent):
     assert (
         extends.report(decl.chain, ["travel"], decl.step_changes)[-1] == "packages/travel: steps: adds tour_mode_again"
     )
+    # a project that extends this one and changes the step does not write it
+    top = child_of(child, tmp_path / "top", name="top", steps={"travel.tour_mode_again": {"description": "again"}})
+    assert steps_of(top)["tour_mode_again"].file == str(child / "project.yaml")
 
 
 def test_an_added_step_goes_by_its_own_label(tmp_path, parent):

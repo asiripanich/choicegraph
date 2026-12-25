@@ -4,8 +4,9 @@ import pytest
 
 from choicegraph import SpecError
 from choicegraph.engine import compile_model
-from choicegraph.spec import parse_spec
 from choicegraph.schema import problems
+from choicegraph.spec import parse_spec
+from choicegraph.spec_tree import Ref
 
 
 def _raw(keys, utilities=("p.b[purpose]", "p.asc[purpose, alt]"), **extra):
@@ -45,6 +46,27 @@ def test_a_key_stands_for_its_data_reference(keys):
     assert compile_model(named, _table(*FULL))
 
 
+def test_param_reads_are_the_different_reads_of_each_parameter_with_their_keys():
+    m = parse_spec(
+        _raw(
+            SHORT,
+            ["p.b[purpose, 2] * time", "p.asc[purpose, alt]", "p.asc[purpose, alt] * boxcox(chooser.x, p.lam)"],
+            attributes={"time": "c.speed * chooser.x"},
+            availability={"bus": "chooser.x > c.speed"},
+        )
+    )
+    purpose = Ref("chooser", "tour_purpose")
+    assert {(r.name, r.index, r.by_alt) for r in m.param_reads} == {
+        ("b", (purpose, 2), False),
+        ("asc", (purpose, "car"), True),
+        ("asc", (purpose, "bus"), True),
+        ("lam", (), False),
+        ("c.speed", (), False),
+    }
+    assert len({r.text for r in m.param_reads}) == len(m.param_reads) == 5
+    assert m.parameter_names() == {"b", "asc", "lam", "c.speed"}
+
+
 def test_declared_values_need_a_row_each():
     rows = [("b", "work", 1.0), ("asc", "*", None, None, 0.5)]
     assert compile_model(parse_spec(_raw(SHORT)), _table(*rows))  # found when the model runs
@@ -64,6 +86,15 @@ def test_a_row_may_not_name_an_undeclared_value(index):
         compile_model(parse_spec(_raw(DECLARED)), _table(*FULL, ("b", index, 3.0)))
 
 
+@pytest.mark.parametrize("values", [[1, 2], [1.0, 2.0], ["1", "2.0"]])
+@pytest.mark.parametrize("rows", [("1", "2"), ("1.0", "2.0")])
+def test_declared_whole_numbers_are_the_codes_of_the_csv_in_either_form(values, rows):
+    keys = {"purpose": {"from": "chooser.tour_purpose", "values": values}}
+    spec = parse_spec(_raw(keys, ["p.b[purpose]"]))
+    model = compile_model(spec, _table(*((("b", row, float(i)) for i, row in enumerate(rows)))))
+    assert [model.parameter("b", (code,)) for code in ("1", "2")] == [0.0, 1.0]
+
+
 @pytest.mark.parametrize(
     ("keys", "message"),
     [
@@ -74,6 +105,7 @@ def test_a_row_may_not_name_an_undeclared_value(index):
         ({"purpose": {"from": "chooser.x"}}, "from: and values:"),
         ({"purpose": {"from": "chooser.x", "values": []}}, "give a list"),
         ({"purpose": {"from": "chooser.x", "values": ["a", "a"]}}, "listed twice"),
+        ({"purpose": {"from": "chooser.x", "values": [1, 1.0]}}, "listed twice"),
         (
             {k: {"from": "chooser.x", "values": ["a"]} for k in ("purpose", "other")},
             "declares values for chooser.x already",

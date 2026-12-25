@@ -106,7 +106,7 @@ def test_a_column_answers_with_the_step_that_writes_it_or_its_formula(ws):
 
 
 def test_a_prepared_column_of_the_same_name_reads_the_tables_own(tmp_path):
-    from choicegraph.core.decl import Declarations, EntityDecl
+    from choicegraph.core.packages.decl import Declarations, EntityDecl
     from choicegraph.ui.parts import Names
 
     (tmp_path / "m.yaml").write_text(SPEC)

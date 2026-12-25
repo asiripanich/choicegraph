@@ -1,8 +1,12 @@
 # ActivitySim models
 
-`choicegraph.extensions.activitysim` provides the models of ActivitySim's example
-model system (MTC) as a choicegraph extension: car ownership, work from home, daily
-activity patterns, tour frequency, destination, scheduling, mode choice and the rest.
+**`choicegraph.extensions.activitysim` holds every model ActivitySim 1.6.0 registers, written for
+choicegraph.** Car ownership, work from home, daily activity patterns, tour frequency, destination,
+scheduling, mode choice and the rest run from the same specs and coefficients as in ActivitySim. A project
+uses them by name, and changes only its own specs and coefficients.
+
+To bring your own ActivitySim configs, see [Import your ActivitySim configs](../../import-activitysim.md).
+To see where each ActivitySim step stands, see [Coverage](coverage.md).
 
 ```{raw} html
 :file: ../../_generated/showcase/asim-stages.html
@@ -11,6 +15,21 @@ activity patterns, tour frequency, destination, scheduling, mode choice and the 
 The MTC starter runs them in stages, from long-term choices down to single trips: `accessibility`,
 `long_term`, `vehicles`, `daily_pattern`, `school_escorting`, `joint_tours`, `non_mandatory_tours`,
 `tour_mode`, `atwork_subtours`, `trips` and `outputs`.
+
+## In this section
+
+| page | holds |
+| --- | --- |
+| [Coverage](coverage.md) | every model ActivitySim 1.6.0 registers, how choicegraph runs it, and the gaps |
+| [Location models and accessibility](location-models.md) | workplace, school and destination choice with sampling, shadow pricing, and disaggregate accessibility |
+| [Vehicles](vehicles.md) | vehicle type choice and vehicle allocation |
+| [School escorting](school-escorting.md) | the three escorting choices and the tours and trips they make |
+| [Tours](tours.md) | mandatory tour scheduling, cross-border tours and joint tours |
+| [Stops and trips](stops-and-trips.md) | stop frequency, trip purpose, destination, scheduling and mode |
+| [Final tables](final-tables.md) | the step that writes ActivitySim's final_households, final_persons, final_tours and final_trips |
+| [Kinds](kinds.md) | the options of each kind the extension's models run on |
+
+## How a project uses them
 
 The extension works like ActivitySim's own list of models. It defines each model in
 `models.yaml`: who chooses, where the choice goes and which kind runs it, for the
@@ -24,6 +43,8 @@ steps:
   long_term: [auto_ownership, free_parking]   # specs: models/auto_ownership.yaml, models/free_parking.yaml
   vehicles: [initialize_vehicles]
 ```
+
+## Steps that need no spec
 
 ActivitySim's code between its models ships whole too, as steps that need no spec, such as `initialize_vehicles`
 above. A package lists one by its name like any other; the step says what it reads and writes. One that has
@@ -45,11 +66,15 @@ with: {order: time_home_to_school}
 A project that extends a starter changes one of them, or any step, with `steps:` in its `project.yaml`
 ([changing one step](../../concepts/packages.md#extending-another-project)), not a copy of `package.yaml`.
 
+## Models that share a spec
+
 When a model's choosers are only some rows of a table, `models.yaml` says which with
 `filter:`, joined to the spec's own filter, and the choices are logged under the
 model's own name. That is how ActivitySim's tour mode choice
 and at-work subtour mode choice can share one `tour_mode_choice.yaml`, as they share it
 in ActivitySim.
+
+## The starters
 
 `projects/mtc` in the extension is a starter project on ActivitySim's prototype_mtc
 data, which `choicegraph new myregion --from mtc` extends (or copies, with `--copy`).
@@ -59,80 +84,91 @@ telecommute status), and `projects/sandag` is SANDAG's ABM3 resident model on it
 sample. They are demonstrations and parity checks, not the scope: the extension
 covers every model ActivitySim 1.6.0 registers.
 
-## Importing a configs folder
+## Models
 
-```
-choicegraph import activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...]
-```
+Every group below runs on the MTC starter unless it says otherwise. [Coverage](coverage.md) says how each was
+checked against ActivitySim.
 
-makes a project folder from an ActivitySim configs folder (the first of `activitysim run`'s `-c`
-flags; `--configs-dir` adds the later ones, and a file comes from the first folder that has it, as in
-ActivitySim). `settings.yaml`'s `input_table_list` becomes `inputs:`, its `models:` list the run order, and each
-model with a step here (`models.yaml`) gets its spec and coefficients imported, as below. Rows the importer
-cannot convert are listed in `OUT_DIR/import_report.md` with the reason, and that step's spec carries
-`not_imported:`, so `choicegraph lint` fails until you write them. The annotate files (`annotate_persons.csv`
-and the rest) and each model's preprocessor become derived columns of the entity and `prepare:` blocks of the
-spec: `persons.age` is `age`, a household's persons are `members`, `other_than(...)` is a household count,
-`reindex(land_use.area_type, persons.workplace_zone_id)` is `workplace_zone_id.area_type`. `OUT_DIR` is a new
-folder: the import refuses one that holds files.
+<details>
+<summary>Plain choices: car ownership, work from home, telecommute, transit pass, free parking, vehicles, tour, subtour and trip mode, trip purpose</summary>
 
-What the import leaves out is in the report. Read these parts of it before the first run:
+- Auto ownership, work from home, transit pass subsidy and ownership, free parking and telecommute frequency:
+  done (free parking also on MTC).
+- Telecommute status: done on MWCOG with SANDAG ABM3's spec, its 2-3 days a week counted as 2.5. Over 3 seeds
+  the share telecommuting by days a week is within 1.8 standard errors of days / 5.
+- Vehicle type choice: done on MTC, from prototype_mtc_extended, one vehicle at a time by rounds without a
+  timetable.
+- Vehicle allocation: done on MTC, from prototype_mtc_extended, kind `allocation`.
+- Joint tour composition: done on MTC.
+- Tour mode and at-work subtour mode: done on MTC.
+- Trip purpose: done on MTC, as a `probabilities:` table.
+- Trip mode: done on MTC.
 
-| part of the report | what it says |
-|---|---|
-| Models | each model of `models:` that has no step here, or that is not converted yet |
-| Rows not converted | each row left out, with its reason, and a nest coefficient at the top that is not 1 |
-| Notes | each setting that the import does not read, such as `FAILFIX: drop_and_cleanup`, and `use_shadow_pricing: True` |
+</details>
 
-Three of ActivitySim's ways to write a row need care:
+<details>
+<summary>Location: workplace, school, destinations, trip destination, parking, park and ride, tour origin and destination</summary>
 
-- **The size of a destination** (`size_term`, or `size_terms.get(...)` in trip destination) becomes the sum of land use
-  columns that `destination_choice_size_terms.csv` gives, with the row's own coefficient. A zone with no size is not
-  available.
-- **Blanks** are made and filled where pandas does it: `fillna(0)`, a `map` with no value for a key, `pd.cut` outside its
-  bins.
-- **`&` and `|` between two numbers**, which pandas takes bit by bit, are refused and reported. Between flags they are
-  `and` and `or`.
+- Workplace and school: done, as destination models with a sample of 30 zones and the tour mode logsum.
+  Shadow pricing is done for both (`location` kind: ctramp, daysim and simulation methods, checked on a small
+  project).
+- Joint tour, non-mandatory tour and subtour destination: done on MTC.
+- Trip destination: done on MTC (stops kind), with trip purpose and destination's further tries (step
+  `activitysim.trip_purpose_and_destination`).
+- Tour origin and destination: done (od kind, from SANDAG's cross-border model, tested on a small project).
+- Park and ride lot: done, as a plain location model through the lot (`od: via: alt` with the `ov.` `vd.` `dv.`
+  `vo.` legs). No example uses it, so it is checked against ActivitySim's own test data. Lot capacity is done:
+  the mode kind's `pnr:` option reruns lot and tour mode choice for tours at full lots, checked on a small
+  project. Transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the project gives.
+- Parking location: done, as a plain location model through the parking zone (`od: via: alt`). prototype_arc's
+  spec, which its example leaves switched off, is in tests/data/parking_location. It matches ActivitySim's
+  probabilities on that example with parking switched on and made-up parking zones: 3,705 trips, largest
+  difference 8.6e-8 (`benchmarks/activitysim/results/arc_parking_parity.json`).
 
-The run order ends with a stage `outputs`, so a run of the imported project writes what ActivitySim's does:
+</details>
 
-| in the configs | in the project | what a run writes to `outputs/activitysim/` |
-|---|---|---|
-| `output_tables:` in `settings.yaml` | `models/write_tables.yaml` | [`final_households`, `final_persons` and the rest](final-tables.md) |
-| `write_trip_matrices.yaml` and its preprocessor | `models/trip_matrices.yaml` | the same OMX files with the same matrix names |
-| (none) | `models/summaries.yaml` | the MTC starter's summaries whose columns the project has, for `choicegraph compare` |
+<details>
+<summary>Generation: mandatory, non-mandatory, joint and subtour frequency, stop frequency, school escorting</summary>
 
-The report's "What a run writes" section lists them, and what was left out and why. `summarize.csv` is not converted.
+- The generation kind is done.
+- Mandatory, joint, non-mandatory and at-work subtour frequency, and stop frequency: done on MTC.
+- Joint frequency with composition: done, with SANDAG ABM3's spec. It runs on MTC in place of joint frequency
+  and composition.
+- School escorting's three choices and its escort tours and trips: done on MTC, from prototype_mtc_extended.
 
-A number in a model yaml's `CONSTANTS` (`costPerMile`) becomes an entry of `OUT_DIR/constants.yaml` and is
-read as `c.costPerMile` in the specs, so a fuel cost is one number to change. One entry serves every model
-that gives the name the same value; where two models disagree (MTC's `walkThresh` is 1.5 for tour mode choice and
-1.0 for trip mode choice) each gets `<name>_<model yaml>`. A table of numbers is read as `c.name[column]` when
-a spec indexes it by a column. These stay plain values in the specs: the configs folder's own `constants.yaml`
-(`PTYPE_FULL` and other codes), lists, text, tables of whole numbers named `*_MAP` (a mode name to its code), a
-table indexed by a computed value, a number the accessibility step reads (that step does not read
-`constants.yaml` yet), and a constant a spec only compares with `==`, `!=` or `in` (`ID_SAN_FRANCISCO`). The
-report's Constants section lists what was made, renamed and left as plain values.
+</details>
 
-## Specs from ActivitySim's
+<details>
+<summary>Scheduling: tour scheduling, probabilistic tour scheduling, trip scheduling, trip departure</summary>
 
-ActivitySim writes most choice models as a sheet: one row per variable, one column per
-alternative, and in each cell the name of that alternative's coefficient.
-`choicegraph import activitysim` (or, for one spec,
-`benchmarks/activitysim/scripts/asim_spec.py`) turns such a sheet and its coefficients
-into a choicegraph spec and CSV. Each row of the sheet becomes one term, and its
-cells one row of the coefficients CSV:
+- The round runner is done.
+- Mandatory tour scheduling: done on MTC (a work step, then a school step).
+- Joint, non-mandatory and subtour scheduling: done on MTC.
+- Trip scheduling: done on MTC (departures kind).
+- Trip scheduling choice and trip departure: done with ARC's specs, run on MTC in place of trip scheduling
+  (leg_departures kind). `choicegraph import activitysim` writes both from ARC's configs (the alternatives file,
+  the stop counts and the main leg's skims included), and ARC's trips run to trip mode choice.
+- Probabilistic tour scheduling: done (start_end kind, from SANDAG's cross-border model, tested on a small
+  project).
 
-```yaml
-utilities:
-  - p.coef_drivers_2[alt] * (chooser.num_drivers == 2)
-  - p.coef_asc[alt]                    # coef_cars1_asc, coef_cars2_asc ... in one parameter
-```
+</details>
 
-A row whose cells all name one coefficient, in every alternative, reads it without
-`[alt]` and fills `value`. Otherwise the cells fill the alternatives' columns. A
-coefficient that the sheet repeats across alternatives or rows is then copied into
-each cell, so changing it, or estimating it, treats the copies as separate.
+<details>
+<summary>Group choices: daily activity pattern (CDAP), joint tour participation</summary>
+
+- CDAP: done on MTC (cdap kind).
+- Joint tour participation: done on MTC (participation kind).
+
+</details>
+
+<details>
+<summary>Accessibility: zone and disaggregate accessibility</summary>
+
+- Zone accessibility: done (accessibility kind).
+- Disaggregate accessibility: done on MTC, from prototype_mtc_extended (step
+  `activitysim.disaggregate_accessibility`, off by default).
+
+</details>
 
 ## Alternatives tables
 
@@ -170,30 +206,6 @@ the tour frequency alternatives. Specs choose among a table with
 | escort_alts | school_escorting_alts.csv |
 | jtfc_alts | joint_tour_frequency_composition_alternatives.csv |
 | schedule_alts | trip_scheduling_choice_alternatives.csv (every pair of hours out and back within 23; ActivitySim makes these in code) |
-
-## Models
-
-| group | models | status |
-| --- | --- | --- |
-| plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); telecommute status done on MWCOG (SANDAG ABM3's spec, its 2-3 days a week counted as 2.5; over 3 seeds the share telecommuting by days a week is within 1.8 standard errors of days / 5); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); vehicle allocation done on MTC (from prototype_mtc_extended, kind `allocation`); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table); trip mode done on MTC |
-| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind), with trip purpose and destination's further tries (step `activitysim.trip_purpose_and_destination`); tour origin and destination done (od kind, from SANDAG's cross-border model, tested on a small project); park and ride lot done (a plain location model through the lot: `od: via: alt` with the `ov.` `vd.` `dv.` `vo.` legs; no example uses it, so it is checked against ActivitySim's own test data; lot capacity done (the mode kind's `pnr:` option reruns lot and tour mode choice for tours at full lots, checked on a small project), and transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the project gives); parking location done (a plain location model through the parking zone, `od: via: alt`; prototype_arc's spec, which its example leaves switched off, is in tests/data/parking_location and matches ActivitySim's probabilities on that example with parking switched on and made-up parking zones: 3,705 trips, largest difference 8.6e-8, `benchmarks/activitysim/results/arc_parking_parity.json`); shadow pricing done for school and workplace location (`location` kind: ctramp, daysim and simulation methods, checked on a small project) |
-| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC; joint frequency with composition done (SANDAG ABM3's spec, runs on MTC in place of joint frequency and composition); school escorting's three choices and its escort tours and trips done on MTC (from prototype_mtc_extended) |
-| scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind); trip scheduling choice and trip departure done (ARC's specs, run on MTC in place of trip scheduling; leg_departures kind); `choicegraph import activitysim` writes both from ARC's configs (the alternatives file, the stop counts and the main leg's skims included), and ARC's trips run to trip mode choice; probabilistic tour scheduling done (start_end kind, from SANDAG's cross-border model, tested on a small project) |
-| group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
-| accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind); disaggregate accessibility done on MTC (from prototype_mtc_extended, step `activitysim.disaggregate_accessibility`, off by default) |
-
-## In this section
-
-| page | holds |
-| --- | --- |
-| [Coverage](coverage.md) | every model ActivitySim 1.6.0 registers, how choicegraph runs it, and the gaps |
-| [Location models and accessibility](location-models.md) | workplace, school and destination choice with sampling, shadow pricing, and disaggregate accessibility |
-| [Vehicles](vehicles.md) | vehicle type choice and vehicle allocation |
-| [School escorting](school-escorting.md) | the three escorting choices and the tours and trips they make |
-| [Tours](tours.md) | mandatory tour scheduling, cross-border tours and joint tours |
-| [Stops and trips](stops-and-trips.md) | stop frequency, trip purpose, destination, scheduling and mode |
-| [Final tables](final-tables.md) | the step that writes ActivitySim's final_households, final_persons, final_tours and final_trips |
-| [Kinds](kinds.md) | the options of each kind the extension's models run on |
 
 ```{toctree}
 :hidden:

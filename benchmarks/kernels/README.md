@@ -9,7 +9,7 @@ and records what `compare_runs.py` prints.
 | `region_project.py OUT` | Copies the MTC starter project for the whole region: 256 MB chunks, no shadow pricing |
 | `compare_runs.py BEFORE AFTER` | Counts the choices that differ between two saved runs (exit 1 if any) and lists each step's seconds and memory; several runs a side, separated by commas, give medians |
 | `profile_steps.py run PROJECT ...` | `choicegraph run` with a profile of the steps named in `PROFILE_STEPS` |
-| `compile_profile.py KERNEL.py` | Compiles a copy of a generated kernel and prints the Numba passes that took the time |
+| `compile_profile.py PROJECT MODEL` | Compiles each kernel of a model (named as `choicegraph compile PROJECT --list` does) into an empty cache and prints the Numba passes that took the time |
 
 ## The two data sets
 

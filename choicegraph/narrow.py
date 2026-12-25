@@ -18,6 +18,7 @@ import polars as pl
 
 _NARROW = (pl.Int8, pl.Int16, pl.Int32, pl.UInt8, pl.UInt16, pl.UInt32)
 _STEPS = ((np.int8, pl.Int8), (np.int16, pl.Int16), (np.int32, pl.Int32))
+WEIGHT = "weight"  # a table's column of weights, which is not stored while every weight is 1
 ENUM_FIRST = 255  # a column with at most this many labels becomes an Enum (one byte a row)
 ENUM_SHARE = 16  # or up to ENUM_MOST labels when each is on average used by this many rows or more
 ENUM_MOST = 65_535  # past this many labels a column is text again (an Enum is two bytes a row up to here)
@@ -88,6 +89,11 @@ def label_type(old: pl.DataType, new: pl.Series) -> pl.DataType | type[pl.DataTy
         return old
     labels = [*have, *more]
     return pl.Enum(labels) if len(labels) <= ENUM_MOST else pl.String
+
+
+def weighted(df: pl.DataFrame) -> pl.DataFrame:
+    """A stored table with its weight: a weight of 1.0 on every row is not stored, so it is made here."""
+    return df if WEIGHT in df.columns else df.with_columns(pl.lit(1.0).alias(WEIGHT))
 
 
 def widen(df: pl.DataFrame) -> pl.DataFrame:

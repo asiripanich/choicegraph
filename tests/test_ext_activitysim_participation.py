@@ -5,8 +5,9 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim.participation import fits
-from choicegraph.spec import SpecError
+from participation_project import SPEC, make
 
 
 def test_a_party_fits_its_composition():
@@ -25,65 +26,6 @@ def test_fits_answers_in_the_order_of_the_tours_asked_about_and_ignores_others()
     going = np.array([1, 1, 1, 1, 1]).astype(bool)
     # tour 5: an adult and a child; tour 7: two adults; tour 9: one person alone; tour 11 has no candidates
     assert fits(tour, adult, comp, going, np.array([9, 5, 11, 7])).tolist() == [False, True, False, True]
-
-
-ENTITIES = """
-entities:
-  households: {key: household_id, attrs: []}
-  persons:
-    key: person_id
-    attrs: [adult, PNUM, x]
-    links: {household: {to: households, back: members}}
-  tours:
-    key: tour_id
-    attrs: [tour_category, composition, number_of_participants]
-    links: {person: {to: persons}, participants: {to: persons, many: true}}
-  joint_tour_participants:
-    key: participant_id
-    attrs: [participant_num]
-    links: {tour: {to: tours}, person: {to: persons, back: joint_tours}}
-"""
-
-SPEC = """
-model: joint_tour_participation
-unit: joint_tour_participants
-alternatives: [participate, not_participate]
-attributes:
-  participate: {is_participate: 1}
-utilities:
-  - is_participate * p.b * person.x
-coefficients: coef.csv
-"""
-
-DATA = """
-import polars as pl
-
-def build(world, **_):
-    world.add("households", pl.DataFrame({"household_id": [10, 20, 30]}))
-    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4, 5, 6, 7, 8],
-                                       "adult": [True, True, False, True, True, True, False, False],
-                                       "PNUM": [1, 2, 3, 1, 2, 1, 2, 3],
-                                       "x": [0.0] * 8}))
-    world.link("persons.household", [1, 2, 3, 4, 5, 6, 7, 8], [10, 10, 10, 20, 20, 30, 30, 30])
-    world.add("tours", pl.DataFrame({"tour_id": [100, 200, 300, 301], "tour_category": ["joint"] * 4,
-                                     "composition": ["mixed", "adults", "children", "mixed"],
-                                     "number_of_participants": [None] * 4}))
-    world.link("tours.person", [100, 200, 300, 301], [2, 4, 6, 6])
-"""
-
-
-def make(tmp_path, with_="{participate: participate, max_iterations: 5000}"):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("seed: 3\ndata: data.py:build\nrun: [travel]\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "package.yaml").write_text(
-        f"package: travel\nsteps:\n  - model: models/jtp.yaml\n    kind: activitysim.participation\n    with: {with_}\n"
-    )
-    (pkg / "models" / "jtp.yaml").write_text(SPEC)
-    (pkg / "models" / "coef.csv").write_text("name,index,value,note\nb,*,1.0,\n")
-    return tmp_path
 
 
 def test_every_party_fits_and_tours_point_to_participant_one(tmp_path):

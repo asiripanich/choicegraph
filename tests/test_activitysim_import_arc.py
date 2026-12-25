@@ -10,9 +10,9 @@ from pathlib import Path
 import polars as pl
 import pytest
 import yaml
-from mtcdata import asim_configs
 
-from choicegraph.extensions.activitysim.importer import spec as imp
+from choicegraph.extensions.activitysim.importer.translator import ImportError_, Translator
+from mtcdata import asim_configs
 
 pytestmark = pytest.mark.slow
 
@@ -55,8 +55,8 @@ def test_every_spec_row_of_arc_translates_except_what_is_listed():
     fixed = 0
     for name, expr, constants in _rows(_configs()):
         try:
-            tree = imp.translate(expr, constants, {}, {}, "chooser", {}, ())
-        except (imp.ImportError_, SyntaxError, KeyError):
+            tree = Translator(constants).translate(expr)
+        except (ImportError_, SyntaxError, KeyError):
             refused[name] += 1
             continue
         import ast

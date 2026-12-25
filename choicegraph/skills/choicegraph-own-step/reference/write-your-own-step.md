@@ -201,9 +201,7 @@ av = "cg_av"
 `cg_av/cg_av/__init__.py`:
 
 ```python
-KINDS = {
-    "target_share": Kind(run=target_share, reads=reads_and_writes, writes=reads_and_writes, plain=True, meets=meets)
-}
+KINDS = {"target_share": Kind(run=target_share, options=options, plain=True, meets=meets)}
 ```
 
 `pip install -e examples/own_code/cg_av` (or `uv sync` in this repository) makes `av.target_share` known.
@@ -255,7 +253,7 @@ describes both.
 |---|---|
 | `@workflow.step` function | a Python step: a function that `models/<step>.yaml` names with `python:` |
 | `state.get_dataframe("households")` | the table named under `reads:` is the function's argument, or `step.table("households")` |
-| `state.add_table(...)`, or assigning a column to the frame | return the columns the step `writes:`, or `step.world.add` for new rows |
+| `state.add_table(...)`, or assigning a column to the frame | return the columns the step `writes:`, or `step.world.add_rows` for new rows |
 | a step that totals a column for a report | a summary in `models/summaries.yaml` |
 | `extensions/` folder and `--ext` | a package folder with a `.py` file (a step), or a pip package with an entry point (a kind or step shared across projects) |
 | `settings.yaml` `models:` list | `steps:` of `package.yaml`, arranged by `run:` in `project.yaml` |

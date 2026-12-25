@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 from .words import Words, plain_name
 
 if TYPE_CHECKING:
-    from ..core.decl import Declarations, StepDecl
+    from ..core.packages.decl import Declarations, StepDecl
 
 LOG = "log"  # what a step lists to read or write the choices themselves
 ROWS = "rows"

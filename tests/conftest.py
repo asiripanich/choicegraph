@@ -45,6 +45,9 @@ os.environ.setdefault("CHOICEGRAPH_CACHE", str(Path(tempfile.gettempdir()) / "ch
 # inherited by the workers.
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
+# the asserts of the helper modules say what differed too
+pytest.register_assert_rewrite("citydata", "kerneldata", "pnr_capacity_project")
+
 QUICK_LIMIT = 3.0  # CPU seconds, for the setup and call phases of an unmarked test
 
 
@@ -143,20 +146,9 @@ def pytest_runtest_call(item):
 def pytest_runtest_teardown(item, nextitem):
     yield
     if nextitem is None or nextitem.module is not item.module:  # the module's fixtures are gone too
-        _forget_parsed()
+        from choicegraph import spec_files
 
-
-def _forget_parsed() -> None:
-    """Drop the specs, compiled models and expression trees choicegraph keeps for files it read. A run reads one
-    project, but a test worker reads hundreds from temporary folders, and the ActivitySim imports alone would
-    leave millions of objects for every full garbage collection after them to walk."""
-    from choicegraph import spec
-    from choicegraph.core import expr, store
-
-    spec._KEPT.clear()
-    store._inner_reads.cache_clear()
-    for name in ("parse", "reads", "_constants_read", "_aggregates", "_inside_aggregates", "_names", "_paths"):
-        getattr(expr, name).cache_clear()
+        spec_files.forget()
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -180,3 +172,57 @@ def _numpy_logsums_in_quick_tests(request, monkeypatch):
         from choicegraph import engine
 
         monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", sys.maxsize)
+
+
+@pytest.fixture
+def plain_logsums(monkeypatch):
+    """Logsum kernels run as plain Python, which needs no compiling, for any number of pairs."""
+    from choicegraph import engine
+    from choicegraph.kernels import runtime
+    from kerneldata import run_plain
+
+    monkeypatch.setattr(runtime, "_load", run_plain)
+    monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", 0)
+
+
+@pytest.fixture
+def plain_utilities(monkeypatch):
+    """Utility kernels run as plain Python, which needs no compiling, for any number of cells."""
+    from choicegraph import engine
+    from choicegraph.kernels import runtime
+    from kerneldata import run_plain
+
+    monkeypatch.setattr(runtime, "_load", run_plain)
+    monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
+
+
+@pytest.fixture
+def nan_is_compared(monkeypatch):
+    """A blank (NaN) utility does not stop a bind, for tests that compare engines on such values too."""
+    from choicegraph import no_alternative
+
+    monkeypatch.setattr(no_alternative, "BLANK_STOPS", False)
+
+
+@pytest.fixture
+def city(tmp_path) -> Path:
+    """A copy of the test city's travel package, to edit and run."""
+    from citydata import copy_city
+
+    return copy_city(tmp_path / "city")
+
+
+@pytest.fixture
+def loop(tmp_path) -> Path:
+    """A copy of the city's travel package with its steps in a demand and supply loop."""
+    from citydata import copy_loop
+
+    return copy_loop(tmp_path / "loop")
+
+
+@pytest.fixture
+def parent(tmp_path) -> Path:
+    """A copy of the city for other projects of the test to extend."""
+    from citydata import copy_city
+
+    return copy_city(tmp_path / "parent")

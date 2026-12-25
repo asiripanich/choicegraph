@@ -1,6 +1,7 @@
 """Chart: full load time (cold, warm) and disk size per format, 5,000 zones x 60 matrices."""
 
 import json
+
 import matplotlib
 
 matplotlib.use("Agg")

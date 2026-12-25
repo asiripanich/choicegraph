@@ -5,7 +5,7 @@ import json
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.spec import SpecError
+from choicegraph.errors import SpecError
 from choicegraph.ui.results import read_csv
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_loop

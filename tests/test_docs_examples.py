@@ -6,9 +6,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from choicegraph.core.choice import parse_entity_choice
-from choicegraph.extensions.activitysim.joint import parse_joint_spec
-from choicegraph.spec import SpecError, parse_spec
+from choicegraph.core.choices.entity_choice import parse_entity_choice
+from choicegraph.errors import SpecError
+from choicegraph.extensions.activitysim.joint_spec import parse_joint_spec
+from choicegraph.spec import parse_spec
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 FENCE = re.compile(r"^```ya?ml\n(.*?)^```", re.S | re.M)

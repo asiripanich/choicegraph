@@ -3,10 +3,10 @@
 import pytest
 
 from choicegraph import SpecError
-from choicegraph.spec import parse_spec
-from choicegraph.core.choice import parse_entity_choice
+from choicegraph.core.choices.entity_choice import parse_entity_choice
 from choicegraph.schema import problems
-from choicegraph.spec import load_spec, split_terms
+from choicegraph.spec import parse_spec, split_terms
+from choicegraph.spec_files import load_spec
 
 DESCRIBED = "one list of terms for every alternative; p.name[alt] is a CSV column per alternative"
 
@@ -86,3 +86,73 @@ def test_a_utility_of_hundreds_of_terms_parses():
         }
     )
     assert len(spec.alternatives[0].terms) == 900
+
+
+def test_an_item_is_read_for_each_alternative_as_if_it_were_the_only_one():
+    """An item is parsed for the first alternative and given to the ones that read it alike, so whichever comes first,
+    each alternative has the same terms."""
+    raw = {
+        "model": "m",
+        "unit": "tours",
+        "alternatives": ["walk", "bus", "rail", "car"],
+        "sets": {"transit": ["bus", "rail"]},
+        "keys": {"purpose": "chooser.purpose"},
+        "attributes": {
+            "far": "od.DIST > 3",
+            "for alt in transit": {"wait": "od[alt].WAIT", "minutes": "wait + 5"},
+            "car": {"minutes": "od.TIME", "fee": "chooser.fee"},
+            "cost": "far + fee",  # only a car has a fee: for the others this is far itself
+        },
+        "utilities": [
+            "p.asc[purpose, alt]",
+            "p.b * p.c[alt] * minutes",
+            "p.d[alt] * boxcox(minutes, p.lam[alt])",
+            "p.h * boxcox(far, p.lam[alt])",
+            "where(p.i[alt] > 2 and not p.i[alt] > c.top, p.j[alt], p.k) * cost",
+            "p.e * (far and wait > 2)",
+            "p.f[alt] * far",
+            "p.g['@ walk @ bus'] * cost",
+            "p.s[alt] * ((p.r[alt] > 2) * far - (p.r['walk'] > 2) * cost)",  # told apart at walk as well
+            "minutes",
+        ],
+        "availability": {"for alt in transit": "od[alt].WAIT > 0"},
+    }
+
+    def read(alternatives):
+        m = parse_spec({**raw, "alternatives": alternatives})
+        terms = {a.name: [(t.coef, t.expr.source, t.source) for t in a.terms] for a in m.alternatives}
+        reads = {a.name: (a.utility.source, a.utility.params, a.utility.refs) for a in m.alternatives}
+        return terms, reads, {k: e.source for k, e in m.effective.items()}, m.requires()
+
+    names = raw["alternatives"]
+    first = read(names)
+    assert first[0]["rail"][0] == ("asc[chooser.purpose,alt] @ rail", "1.0", "asc[chooser.purpose,alt]")
+    assert ("f[alt] @ walk", "od.DIST > 3", "f[alt] * far") in first[0]["walk"]
+    for alt in ("walk", "bus"):  # each alternative's own coefficients, and the attributes that the item names
+        assert ("h", f"boxcox(far, p.lam['{alt}'])", f"h * boxcox(far, p.lam['{alt}'])") in first[0][alt]
+        condition = "where(i[alt] > 2 and (not i[alt] > c.top),j[alt],k)"
+        assert (f"{condition} @ {alt}", "od.DIST > 3", f"{condition} * cost") in first[0][alt]
+        assert {f"s[alt]*(r[alt] > 2) @ {alt}", f"s[alt]*(r[walk] > 2) @ {alt}"} <= {t[0] for t in first[0][alt]}
+    for i in range(1, len(names)):
+        assert read(names[i:] + names[:i]) == first
+
+
+@pytest.mark.parametrize(
+    ("item", "shown"),
+    [
+        ("(p.a > p.b) * chooser.x", "(a > b) * chooser.x"),
+        ("(p.a + p.b) * chooser.x", "(a+b) * chooser.x"),
+        ("p.a / p.b * chooser.x", "a/b * chooser.x"),
+        ("(p.a > p.b) * far", "(a > b) * far"),
+        ("p.a * far", "a * far"),
+        ("p.a * (chooser.x > 1)", "a * (chooser.x > 1)"),
+        ("p.a * (chooser.x > 1 and not chooser.y)", "a * (chooser.x > 1 and (not chooser.y))"),
+        ("p.a * (chooser.x + 1) * chooser.y", "a * (chooser.x + 1) * chooser.y"),
+        ("p.a * chooser.x / chooser.y", "a * chooser.x / chooser.y"),
+        ("p.a * -chooser.x", "a * -chooser.x"),
+        ("p.a * (chooser.x % 24) * chooser.y", "a * (chooser.x % 24 * chooser.y)"),
+    ],
+)
+def test_the_text_of_a_term_reads_as_the_term(item, shown):
+    m = parse_spec({**_spec([item]), "attributes": {"far": "chooser.x > 3"}})
+    assert [t.source for a in m.alternatives for t in a.terms] == [shown, shown]

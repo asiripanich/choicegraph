@@ -6,23 +6,10 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core import expected
-from choicegraph.core.graph import describe
-from choicegraph.spec import SpecError
-
-from test_ext_activitysim_shadow import TARGETS, counts, make
-
-
-def core(tmp_path, solve="method: expected", sample=True):
-    """The project with a core step (no kind) that links each worker to the zone chosen."""
-    proj = make(tmp_path, solve)
-    pkg = proj / "packages" / "work"
-    step = "  - model: models/workplace_location.yaml\n    link: workplace_zone_id\n"
-    (pkg / "package.yaml").write_text(f"package: work\nsteps:\n{step}")
-    if not sample:
-        spec = pkg / "models" / "workplace_location.yaml"
-        spec.write_text("\n".join(l for l in spec.read_text().splitlines() if not l.startswith("sample:")) + "\n")
-    return proj
+from choicegraph.core.choices import expected
+from choicegraph.core.lint.graph import describe
+from choicegraph.errors import SpecError
+from shadow_project import TARGET, TARGETS, core, counts, make
 
 
 def shares(got):
@@ -81,8 +68,6 @@ def test_the_location_kind_runs_the_expected_method_too(tmp_path):
 def test_segments_with_the_same_supply_share_one_price_per_zone(tmp_path, balance):
     """Both segments compete for the same jobs and only the first is pulled to zone 5: the zones' totals are held
     to the jobs, and the first segment still has more of zone 5 than the second."""
-    from test_ext_activitysim_shadow import TARGET
-
     jobs = np.array([200.0, 300.0, 400.0, 100.0, 100.0])
     scale = 1 if balance == "match" else 1000 / jobs.sum() * 1.2  # as a cap: a little more room than workers
 
@@ -128,11 +113,10 @@ def test_a_model_with_no_sample_too_big_to_hold_is_told_to_sample(tmp_path, monk
 def test_demand_is_each_choosers_probabilities_summed():
     held = [
         expected._Held(
-            keys=np.array([1, 2]),
             U=np.log(np.array([[1.0, 3.0], [1.0, 1.0]], np.float32)),
             cols=np.array([[0, 2], [1, 2]], np.int32),
-            labels=np.array([0, 0], np.int32),
             weight=np.ones(2, np.float32),
+            row=np.array([0, 0]),
         )
     ]
     d = expected._demand(held, np.zeros((1, 3)))
@@ -143,8 +127,6 @@ def test_demand_is_each_choosers_probabilities_summed():
 
 @pytest.mark.parametrize("sample", [True, False])
 def test_ceiling_holds_zone_5_to_its_supply_and_leaves_the_rest_alone(tmp_path, sample):
-    from test_ext_activitysim_shadow import TARGET
-
     def ceiling(proj):
         spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
         spec.write_text(
@@ -166,8 +148,6 @@ def test_ceiling_holds_zone_5_to_its_supply_and_leaves_the_rest_alone(tmp_path, 
 
 
 def test_activitysim_methods_take_only_match(tmp_path):
-    from test_ext_activitysim_shadow import TARGET
-
     proj = make(tmp_path, "method: ctramp")
     spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
     spec.write_text(spec.read_text().replace(f"  supply: {TARGET}\n", f"  supply: {TARGET}\n  balance: ceiling\n"))
