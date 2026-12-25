@@ -27,3 +27,4 @@ with:
     # after the first like 5 more (TransitSkims.job's comment; its walk-walk token says 20, but 5 gives
     # MTC's own boardings, 1.20 vs 1.19 a local bus trip); each class adds how its other lines feel
     perceived: {walk: 2, wait: 2, transfer: 5}
+    skim_again: 1        # a period keeps its skims while no line has become more than a minute slower or faster

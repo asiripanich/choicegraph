@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from ..packages.runplan import PlanLoop
 from ..tables.matrices import Msa, OdMatrices
 
@@ -15,6 +17,7 @@ class LoopState:
             block  # a block of a run in blocks: it runs one pass's steps and sees no other pass (core.parallel.passes)
         )
         self.msa: dict[str, Msa] = {}
+        self.kept: dict[tuple[str, str], Any] = {}  # (package, step) -> what it keeps for its next pass
         self.begin(k)
 
     def begin(self, k: int) -> None:
@@ -22,6 +25,11 @@ class LoopState:
         self.moved = self.base = 0.0
         self.skim_change: float | None = None
         self.reported: dict[str, float] = {}
+
+    @property
+    def goes_on(self) -> bool:
+        """Whether another pass is sure to follow this one: until: compares a pass with the one before."""
+        return self.iteration == 1 < self.loop.max_iterations
 
     def add(self, raw: OdMatrices) -> OdMatrices:
         msa = self.msa.setdefault(raw.name, Msa())

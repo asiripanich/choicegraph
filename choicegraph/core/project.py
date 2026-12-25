@@ -747,8 +747,8 @@ class Project:
     ) -> list[ChoiceResult]:
         """Run the loop's steps until the demand they sum stops changing or max_iterations.
         Every iteration starts from the tables as they stood before the loop, so a step
-        that makes tours makes them afresh; only skims, measures and the averaged matrices
-        carry over from one iteration to the next.
+        that makes tours makes them afresh; only skims, measures, the averaged matrices and what
+        steps keep (step.keep) carry over from one iteration to the next.
         Draws are keyed by step and chooser, not by iteration, so a chooser draws the same
         numbers each time and choices move only when utilities move. The log keeps the last
         iteration's choices (a re-run replaces a model's rows), one summary row per

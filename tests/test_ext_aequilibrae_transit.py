@@ -2,16 +2,22 @@
 classes ride only their lines, and trips that no line joins are counted, on networks worked out by hand."""
 
 import importlib.util
+import shutil
 import sys
+import threading
+from contextlib import nullcontext
+from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
 import pytest
 
 from choicegraph.errors import SpecError
+from choicegraph.extensions.aequilibrae import transit
 from choicegraph.extensions.aequilibrae.transit import (
     Graph,
     Riding,
+    Skimmed,
     Walks,
     assign_class,
     check,
@@ -240,6 +246,28 @@ def test_skims_add_up_the_walks_waits_and_rides_a_rider_expects():
 
 @needs_aequilibrae
 @pytest.mark.slow
+def test_a_search_does_not_wait_for_aequilibraes_progress_thread_and_finds_the_same(monkeypatch):
+    from aequilibrae.utils.cython import bridge
+
+    started = []
+
+    class Counted(threading.Thread):
+        def start(self):
+            started.append(self)
+            super().start()
+
+    counting = SimpleNamespace(Thread=Counted)
+    monkeypatch.setattr(bridge, "threading", counting)
+    at_once = skims({"bus": ["local"]})["bus"]
+    assert not started and bridge.threading is counting  # AequilibraE has its own thread back
+    monkeypatch.setattr(transit, "_at_once", nullcontext)
+    waited = skims({"bus": ["local"]})["bus"]
+    assert started  # AequilibraE still starts one, so the stand-in is still needed
+    assert at_once.keys() == waited.keys() and all(np.array_equal(at_once[k], m) for k, m in waited.items())
+
+
+@needs_aequilibrae
+@pytest.mark.slow
 def test_time_on_a_line_type_counts_where_enough_riders_take_it():
     got = skims({"all": ["local", "heavy_rail"]}, ride_share=0.5)["all"]  # a quarter of riders take B
     assert got["in_vehicle on heavy_rail"][0, 1] == 0 and got["in_vehicle"][0, 1] == pytest.approx(15)
@@ -324,6 +352,7 @@ def test_buses_on_roads_take_the_roads_times_plus_their_delay():
         ({"classes": {"bus": {"skims": {"total": "T", "wait": ["W", "T"]}}}}, r"two measures write the skims \['T'\]"),
         ({"perceived": {"walk": 0}}, "perceived: walk: is a number above 0"),
         ({"key_within": -1}, "key_within: is minutes, 0 or more"),
+        ({"skim_again": -1}, "transit: skim_again: is minutes, 0 or more"),
         ({"classes": {"bus": {"skims": {"total": "T"}, "key": "heavy_rail"}}}, "key: lists line types"),
         ({"perceived": {"stairs": 2}}, "perceived: is a mapping such as"),
         (
@@ -338,6 +367,45 @@ def test_bad_transit_skim_settings_are_refused(changes, error):
         "walk": {"speed": 3, "access": 0.75, "transfer": 0.75},
         "per_minute": 100,
     }
-    assert check_skims("p.assign", good) == good | {"wait": 0.5, "ride_share": 0, "key_within": 0}
+    assert check_skims("p.assign", good) == good | {"wait": 0.5, "ride_share": 0, "key_within": 0, "skim_again": 0}
     with pytest.raises(SpecError, match=error):
         check_skims("p.assign", {k: v for k, v in {**good, **changes}.items() if v is not None})
+
+
+def test_a_period_keeps_its_skims_until_a_line_takes_other_minutes(tmp_path):
+    near = walks(WALKS, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
+    pieces = segments().with_columns(
+        line=pl.Series(["A", "B", "A"]), headway_AM=pl.lit(10.0), headway_PM=pl.Series([10.0, 10.0, 0.0])
+    )
+    versions: list = []
+    step = SimpleNamespace(world=SimpleNamespace(skim_catalog=SimpleNamespace(versions=lambda: versions)))
+
+    def a_pass(a: float, b: float, a_too: float, wait=0.5, lines=pieces) -> list[bool]:
+        """Skim when the pieces take these minutes; whether AM and PM keep the last pass's skims."""
+        done = Skimmed(step, {"skim_again": 2, "wait": wait}, (lines, near))
+        kept = [done.keeps(lines.with_columns(minutes=pl.Series([a, b, a_too])), period) for period in ("AM", "PM")]
+        folder = tmp_path / str(len(versions))
+        folder.mkdir()
+        versions.append(SimpleNamespace(folder=folder, store=None, digest=folder.name))
+        done.save()
+        return kept
+
+    assert a_pass(15, 15, 5) == [False, False]  # there are none to keep
+    assert a_pass(16, 13, 6) == [True, True]  # each line changed by 2 minutes at most
+    assert a_pass(16.5, 13, 4) == [
+        False,
+        True,
+    ]  # A by 2.5, a piece of it slower and the other faster; no such piece in PM
+    assert a_pass(17.5, 13, 4) == [
+        True,
+        False,
+    ]  # AM's skims are those of the last pass now, and PM's still of the first
+    assert a_pass(17.5, 13, 4, wait=0.4) == [False, False]
+    assert a_pass(17.5, 13, 4, wait=0.4, lines=pieces.with_columns(headway_AM=pl.lit(9.0))) == [False, False]
+    # a checkpoint takes the minutes along with the skims, and they are not those of other skims
+    copy = shutil.copytree(tmp_path / "5", tmp_path / "checkpoint")
+    for digest, kept in (("5", True), ("other", False)):
+        versions.append(SimpleNamespace(folder=copy, store=None, digest=digest))
+        assert a_pass(17.5, 13, 4, wait=0.4, lines=pieces.with_columns(headway_AM=pl.lit(9.0))) == [kept, kept]
+    versions.append(SimpleNamespace(folder=tmp_path, store=None, digest="5"))  # skims of another step
+    assert a_pass(17.5, 13, 4) == [False, False]

@@ -63,6 +63,7 @@ from .machine.files import insist, note_mapped
 from .machine.limits import ensure_open_files
 from .machine.locks import lock_file
 
+FILES = {"manifest.json", "zones.npy", "skims.bin", "transposed"}  # a store's own; a step may keep others beside them
 ALIGN = 16384  # each matrix starts at a multiple of this many bytes in skims.bin
 VALUES_ALIGN = 64  # and each table of values at a multiple of this
 MAX_CODES = 1 << 16  # distinct values a matrix may have to be kept as codes

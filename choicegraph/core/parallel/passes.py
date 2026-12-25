@@ -17,8 +17,8 @@
                       then the combine phase as for a run without a loop (core.parallel.combine).
 
 What a pass carries to the next is what `Project._run_loop` carries and nothing else: the skim versions (files, the
-hub keeps their list), the averaged matrices (the hub holds them between the once-steps processes), the prices of
-the models in the shared phase (their save), and the households skipped so far. Draws are keyed by step and chooser, never by
+hub keeps their list), the averaged matrices and what a step keeps for its next pass (the hub holds them between the
+once-steps processes), the prices of the models in the shared phase (their save), and the households skipped so far. Draws are keyed by step and chooser, never by
 pass, so the choices equal a loop on one process. Every pass starts from the tables as they stood before the loop:
 each pass's block saves go to a new folder, and the pass before is deleted once the new one is whole.
 """
@@ -118,6 +118,8 @@ def _run_pass(hub: Hub, k: int, start: list[Path], last: _Pass, looped: Looped) 
     of_shared: list[Path] = []
     if meeting:
         state.msa = {n: last.state.msa[n] for n in last.summed}
+        if hub.shared_procs == 1:  # a step on one of several may not read it (StepContext.kept)
+            state.kept = last.state.kept
         prices = last.shared[0] if last.shared else None  # every process works out the same prices
         done, of_shared = hub.run(
             SharedPass(start[0], lp.first + len(meeting), prices),
@@ -146,6 +148,7 @@ def _run_pass(hub: Hub, k: int, start: list[Path], last: _Pass, looped: Looped) 
         rows += done.rows
         looped.take(saves)
     state.msa = {**last.state.msa, **state.msa}
+    state.kept = {**last.state.kept, **state.kept}
     done, _ = hub.run(OncePass(start[0], saves), f"{name}, once", len(once), loop=state, kind="loop once-steps")
     assert done.carried.loop is not None
     looped.made = done.made

@@ -3,8 +3,8 @@
 **This walkthrough runs the MTC models on the whole Bay Area, with demand and supply repeated until they
 agree.** The models make the day's trips, AequilibraE assigns the car trips to MTC's own 2015 road network, and
 the congested times go back to the models, until under 1% of the car trips move. The run below simulates 50,000
-households and settled in four passes: **4 minutes 14 seconds, with a peak of 3.5 GB** for the run itself, on a
-laptop in Docker.
+households and settled in four passes: **6 minutes 45 seconds, with a peak of 1.5 GB** for the run itself, on a cloud machine with
+4 cores and 16 GB.
 
 ```{raw} html
 :file: _generated/showcase/video-loop.html
@@ -24,19 +24,18 @@ folders are not in the pip package. To run the MTC models alone, from `pip insta
 
 | | |
 | --- | --- |
-| run time | 254 s: 12 s of set-up, four passes of about 60 s (29 s of models, 30 s of road assignment), 4 s of outputs |
-| memory | peak 3.5 GB by the run's own count; the 3.0 GB skim store is mapped from disk and shared with every other run on the machine |
-| passes | 4: 4.48%, 1.11% and 0.67% of the car trips moved after passes 2, 3 and 4, under the 1% that stops the loop |
-| every assignment | settled (gap under 1e-4, 45 to 54 AequilibraE iterations of the busiest period) |
+| run time | 405 s: 18 s of set-up, passes of 93, 110, 93 and 86 s (about 53 s of models, the rest road assignment), 4 s of outputs |
+| memory | peak 1.5 GB by the run's own count; the 3.0 GB skim store is mapped from disk and shared with every other run on the machine |
+| passes | 4: 4.49%, 1.13% and 0.66% of the car trips moved after passes 2, 3 and 4, under the 1% that stops the loop |
+| road assignment | settled in every pass (gap under 1e-4; under 1e-3 in the first, whose trips the second replaces), in 20, 45, 17 and 8 AequilibraE iterations of the busiest period: [a pass goes on from the last one's roads](extensions/aequilibrae.md#in-a-loop) |
 
 <details>
 <summary>How it was measured</summary>
 
-Measured on 2026-12-18 in a Docker container limited to 8 cores and 30 GB on a Mac laptop (arm64, Linux, Python 3.11),
-with warm kernels and a warm skim store. The first run on a machine also compiles the kernels and turns the 734 MB
-skims file into the 3.0 GB store: it took 316 s, with a 2.9 GB peak. The run's own count was 2.9 to 3.5 GB across three
-runs; the container as a whole peaked at 8 to 9 GB, which includes the operating system's file cache for the skims and
-the tables.
+Measured on 2026-12-25 on a cloud machine with 4 cores and 16 GB (Linux, Python 3.13), with warm kernels and a warm skim store.
+The first run on a machine also compiles the kernels and turns the 734 MB skims file into the 3.0 GB store, which adds a minute or
+two. The machine's own figure for memory is higher, because it counts the operating system's file cache for the skims and the
+tables.
 
 </details>
 
@@ -187,7 +186,7 @@ is the same graph).
 
 ## 4. One pass of the loop
 
-Each pass goes round four stops. A pass takes about a minute for 50,000 households, half of it the assignment.
+Each pass goes round four stops. A pass takes about a minute and a half for 50,000 households, a little under half of it the assignment.
 
 ```{raw} html
 :file: _generated/showcase/mtc-cycle.html
@@ -204,8 +203,8 @@ Each pass goes round four stops. A pass takes about a minute for 50,000 househol
    vehicles where occupancy is given. The loop averages them with the earlier passes' (the first pass, on empty
    roads, is left out of the average) and `scale` scales them up to the region's households.
 3. **They pass to AequilibraE.** `aequilibrae.assign` loads each period's matrices onto the
-   roads with the Frank-Wolfe variant `bfw`, until the gap is under 1e-4: 45 to 54 of its
-   own iterations in the busiest period, in each of the four passes.
+   roads with the Frank-Wolfe variant `bfw`, until the gap is under 1e-4. It starts from the roads of the pass before, so
+   the last pass takes 8 of its own iterations in the busiest period where empty roads would take 48.
 4. **AequilibraE feeds the skims back.** The congested times and distances between the
    zones become a new version of the skims (`SOV_TIME`, `HOV2_TIME` and the rest), and
    the next pass's models read them.
@@ -222,13 +221,13 @@ $ uv run choicegraph run WORK/project --out WORK/run
 ```
 
 This is what a file or a pipe gets: each step's time and memory as it ends (the middle passes are left out
-here). It is from a later run than the figures at the top, on 22 December 2026 on a 4-core cloud machine with 16 GB, which is much
-slower than the laptop. On a terminal you see [one screen](cli.md#run) instead, and these rows go to `run.log`. `run` lints first and stops if lint finds a problem. `--out` saves the run
+here). On a terminal you see [one screen](cli.md#run) instead, and these rows go to `run.log`. `run` lints first and stops if lint finds a problem. `--out` saves the run
 to that folder (`--name` saves it to `runs/NAME` in the project instead, `--no-save` keeps nothing): the world, the
 choice log and the project's [summaries](models/summaries.md), so you can query them later.
 
-The time chart above is made from the run's `steps.csv`. The assignment is a little over half of every pass, and the
-models for 50,000 households do not change much between passes, which is why every pass costs the same.
+The time chart above is made from the run's `steps.csv`. The models cost the same in every pass. The assignment costs the most in
+the second: the first pass's trips are made on empty roads and don't count, so the second works its roads out afresh, and the third
+and fourth go on from the last ones.
 
 ## 6. See the loop settle
 
@@ -240,7 +239,7 @@ The choice log keeps one row for each pass:
 
 `demand_change` is the share of car trips that moved since the average of the passes
 before. The loop stops when it falls under the `until:` in `project.yaml`'s `run:`: here it takes
-four passes: 4.5% of the car trips move after the second, 1.1% after the third and 0.67% after the fourth.
+four passes: 4.5% of the car trips move after the second, 1.1% after the third and 0.66% after the fourth.
 `skim_change` is the most minutes any skim cell moved (one of the 1,454 by 1,454 origin and destination pairs in one
 of the five periods, so a single route that flips counts), and `gap` is AequilibraE's own gap in the last
 assignment (the target is 1e-4). `trips` counts the sample's car trips a day, before the scaling: about 259,000, so a
@@ -251,12 +250,12 @@ single trip is 0.0004% of them.
 ```
 
 The roads show the same thing. The maps are the PM peak, on the region's whole network
-(33,815 links, 26,902 of which carry cars in some pass). The first three show how much each link's time moved: from
+(33,815 links, 26,979 of which carry cars in some pass). The first three show how much each link's time moved: from
 empty roads to the first pass, from the first pass to the second, and from the third to the fourth. Each map has its
 own colour scale, given under it, and a link that moved by less than a sixth of the scale keeps its grey: the biggest
-move is 8.1 minutes on one link in the first, 3.6 in the second and 0.19 in the last, with a mean of 0.001 minutes. The
+move is 8.2 minutes on one link in the first, 3.6 in the second and 0.25 in the last, with a mean of 0.0004 minutes. The
 last map shows where the roads end up, in the last pass: each link's width is its flow and its colour how full it is
-(volume over capacity). The busiest link carries 41,683 vehicles in the PM period (four hours), and 85 are over
+(volume over capacity). The busiest link carries 41,903 vehicles in the PM period (four hours), and 84 are over
 capacity.
 
 ```{image} mtc_loop_output/network.svg
@@ -279,13 +278,13 @@ runs stopped after one, two, three and four passes):
 
 | passes | workers who changed work zone | students who changed school | households who changed cars | vehicles of another type |
 | --- | --- | --- | --- | --- |
-| 1 to 2 | 538 of 69,795 (0.77%) | 107 of 37,187 (0.29%) | 31 of 50,000 (0.06%) | 7 of 86,975 |
-| 2 to 3 | 165 (0.24%) | 26 (0.07%) | 8 (0.02%) | 4 |
-| 3 to 4 | 38 (0.05%) | 10 (0.03%) | 2 | 0 |
+| 1 to 2 | 531 of 69,795 (0.76%) | 103 of 37,187 (0.28%) | 30 of 50,000 (0.06%) | 9 of 86,976 |
+| 2 to 3 | 157 (0.22%) | 27 (0.07%) | 10 (0.02%) | 4 |
+| 3 to 4 | 37 (0.05%) | 9 (0.02%) | 1 | 0 |
 
 Most people stay where they are, but some people's best option changes with the roads, and fewer do in every pass as the
-roads settle. Choosing them again costs about 5 seconds of a
-pass of about a minute (8%), with the same peak memory. A project that keeps them fixed puts their stages before the
+roads settle. Choosing them again costs about 7 seconds of a
+pass of about a minute and a half (8%), with the same peak memory. A project that keeps them fixed puts their stages before the
 loop.
 
 [Demand and supply loops](models/loops.md) has the details.
@@ -375,8 +374,8 @@ seconds); the pages of the guide that show its YAML say so.
 
 `examples/mtc_small` is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
 5,000 households, with the traffic scaled up by 120 to load its roads. It downloads ActivitySim's own
-4.7 MB of data and 14 MB for the roads and transit lines, takes about three minutes on 4 cores once its kernels are
-compiled, peaks just over 1 GB, and settles in three passes. Unlike the region's run it also assigns transit riders. It
+4.7 MB of data and 14 MB for the roads and transit lines, takes a little over a minute on 4 cores once its kernels are
+compiled, peaks near 1 GB, and settles in three passes. Unlike the region's run it also assigns transit riders. It
 shows that the parts fit and that times and trips answer each other; it says nothing about San Francisco. Its
 [README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_small) has the commands, and
 [Examples](examples.md#mtc_small) its expected output. `examples/mtc_region` extends it, so a change to the loop

@@ -117,6 +117,28 @@ with alpha 0 never slows. A time within a zone is half the time to the nearest o
 zone. A pair of zones with no open path stops the run, and an assignment that ends above
 its gap gives a warning.
 
+### In a loop
+
+A pass does not start afresh:
+
+```{raw} html
+:file: ../_generated/showcase/pass-start.html
+```
+
+```{raw} html
+:file: ../_generated/showcase/video-faster-loop.html
+```
+
+| pass | starts from | stops at |
+| --- | --- | --- |
+| first | empty roads | 10 times `gap:` (0.01 at most), since the second pass's trips [replace these](../models/loops.md#averaging) |
+| second | empty roads as a rule, since its trips are all new: the first pass's are not kept | `gap:` |
+| later ones | the last pass's volumes: the part of its trips that is still made stays where it is, and the new trips are spread over the paths that carried most of them | `gap:` |
+
+The less the trips change, the less there is left to do: on the Bay Area's roads with 50,000 households, AequilibraE needs 17
+iterations in the third pass and 8 in the fourth, where it needs 54 and 48 from empty roads. An assignment also starts from
+empty roads when the links, or the matrices of `trips:`, are not those of the last pass, and with `algorithm: msa`.
+
 Put an `aequilibrae.free_flow` step before the first model when the project's own
 skims come from another network or another program. Otherwise the first iteration reads
 one network's times and the second another's, and part of the change in demand is only
@@ -164,7 +186,7 @@ classes:
 
 With `transit:`, `aequilibrae.assign` (and `aequilibrae.free_flow`) also skims the transit lines in each period, on the
 roads as it just assigned them, and writes the transit skims into the same skim version as the road skims (the models
-read one version at a time, so the two always come from the same pass):
+read one version at a time, so the two always belong together):
 
 ```yaml
 # packages/aequilibrae/models/assign.yaml
@@ -181,6 +203,7 @@ with:
     per_minute: 100    # the skims' units a minute (MTC's are hundredths); boardings are counts
     ride_share: 0.4    # an `in_vehicle on` time counts where this many boardings a rider are on those lines
     key_within: 3      # or where riding a class's key lines alone feels at most 3 minutes slower
+    skim_again: 1      # a period keeps its skims while no line has become more than a minute slower or faster
     perceived: {walk: 2, wait: 2, transfer: 5}   # how minutes feel when riders pick a strategy
 ```
 
@@ -223,8 +246,31 @@ A piece of a line whose `road_link` names a link of the road network takes that 
 `delay` (the minutes a bus adds to a car's), so buses on streets slow down with the traffic; other pieces keep
 their `minutes`. Each class in each period is a run of optimal strategies to every zone, so the skims cost about
 1 s a class and period on 25 zones and about 9 s on 4 cores on MTC's 1,454 zones (MTC's 1,369 lines): five classes
-in five periods add close to 4 minutes to each pass of the region. Each class and period is written as soon as it is
-found, so the skims never sit in memory together (the region run peaks at 2.1 GB with 50,000 households).
+in five periods take 4 to 6 minutes on the region, before the loop. A pass then works out only the periods whose buses changed
+(`skim_again`, below). Each class and period is written as soon as it is
+found, so the skims never sit in memory together (the region run peaks at 2.6 GB with 50,000 households).
+
+Only the buses that share roads with cars change from pass to pass, and in quiet periods and later passes they hardly do.
+With `skim_again: 1`, a period keeps the skims it has until some line takes over a minute more or less than when they were
+made, all its pieces' changes added up. Left out it is 0, and every change counts. A period that is never skimmed again
+keeps the times of the empty roads, so its buses are up to that much too fast, never too slow: keep it small. A scenario that
+[starts from its base run](../scenarios.md) always skims the lines on its own roads first. To compare scenarios that change a
+line by less than this, set it to 0 in both.
+
+```{raw} html
+:file: ../_generated/showcase/skim-again.html
+```
+
+The picture is of the Bay Area with 50,000 households: the four passes skim 9 periods, where every pass used to skim all five.
+
+Both together, the start of the roads and the skims kept, on that run:
+
+```{raw} html
+:file: ../_generated/showcase/loop-before-after.html
+```
+
+The old run with transit took three passes and the new one four: its third pass ended right at the loop's limit, with 1.00% of the
+car trips moved, where the old run had 0.94%. The same machine ran both, at a speed that varies by about a tenth.
 
 ## Transit assignment
 

@@ -743,16 +743,33 @@ def check_loop_run(one, many, tables):
     ]
 
 
+KEEPS = """
+
+once = assign
+
+
+def assign(step):
+    passes = step.kept() or 0
+    step.report(before=passes, goes_on=step.goes_on)
+    step.keep(passes + 1)
+    once(step)
+"""
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("blocks_at_once", [(3, 2)])
 def test_a_loop_in_blocks_is_the_loop_of_one_process(tmp_path, blocks_at_once):
     n, k = blocks_at_once
     project = copy_loop(tmp_path / "city")
+    with (project / "packages" / "travel" / "steps.py").open("a") as f:
+        f.write(KEEPS)
     one = whole_run(project, tmp_path / "one")
     outcome = blocks.run(RunRequest(project, quiet=True), plan_of(project), n, k, out=tmp_path / "many")
     many = load(tmp_path / "many")
     assert outcome.loop_passes == len(one.log.loops) > 2 and outcome.rows == one.log.count() > 1000
     check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
+    assert many.log.loops["before"].to_list() == list(range(outcome.loop_passes))  # each pass has a process of its own
+    assert many.log.loops["goes_on"].to_list() == [1.0] + [0.0] * (outcome.loop_passes - 1)
     assert_frame_equal(
         one.log.choices("tour_mode").sort("key", "option"), many.log.choices("tour_mode").sort("key", "option")
     )
@@ -962,6 +979,8 @@ def test_a_scenario_in_blocks_starts_its_first_loop_and_its_prices_from_the_base
 def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process(tmp_path, method, blocks_at_once):
     n, k = blocks_at_once
     project = loop_with_shared_phase(tmp_path, method)
+    with (project / "packages" / "travel" / "steps.py").open("a") as f:
+        f.write(KEEPS)
     with (project / "packages" / "travel" / "package.yaml").open("a") as f:
         f.write("  - use: activitysim.write_tables\n    with: {tables: tables.yaml}\n")
     (project / "packages" / "travel" / "tables.yaml").write_text(LOGSUM_TABLES)
@@ -976,6 +995,7 @@ def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process
     assert outcome.shared_procs == {(6, 3): 3, (5, 2): 1}[blocks_at_once]
     assert outcome.loop_passes == len(one.log.loops) >= 2 and outcome.rows == one.log.count() > 1000
     check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
+    assert many.log.loops["before"].to_list() == list(range(outcome.loop_passes))
     for model in ("work_location", "tour_mode"):
         a, b = one.log.choices(model).sort("key", "option"), many.log.choices(model).sort("key", "option")
         assert a.height == b.height > 0, model

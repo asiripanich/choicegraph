@@ -72,6 +72,22 @@ did in 0.1.0, except where a fix below says otherwise. The first run after the u
 - `examples/mtc_region/build.py --other-traffic` puts trucks, commercial vehicles, cars from outside the region, ride hail and taxis on
   the roads, and [a new page](docs/bay-area-counts.md) sets the whole Bay Area beside the traffic counts of 2015.
 
+### Roads and transit in a loop
+
+- Each road assignment starts from the volumes that the last pass ended with, and AequilibraE goes on from there. The first pass, whose
+  trips the second replaces, stops at 10 times `gap:` (0.01 at most). The Bay Area's roads with 50,000 households need 17 and 8
+  iterations in the third and fourth pass, where they needed 54 and 48.
+- `skim_again:` under `transit:` keeps a period's transit skims until some line on the roads takes this many minutes more or less than
+  when they were made. The MTC examples set it to 1. With the roads' start it takes a whole run with transit from 41 minutes to 32.
+- `aequilibrae.transit_assign` finds only what it needs when a class has `key:` lines: 284 s for those riders, where it took 415 s.
+- A transit search no longer waits for the thread of AequilibraE's progress bar, which sleeps half a second at a time.
+  `examples/mtc_small` takes 71 s, where it took 91 s.
+- A road assignment frees its matrices before the next one starts. A run of 50,000 households peaks at
+  2.6 GB with transit and 1.5 GB without, where it was 3.8 and 2.0 GB.
+- The `aequilibrae` extra takes AequilibraE 2.0 only, not a later 2.x, until the start has been tried with it.
+- For steps: `step.keep(value)` keeps something for the step's next pass of a loop, `step.kept()` gives it back, and `step.goes_on` says
+  whether this is the first pass of a loop that may run more.
+
 ### Checked against ActivitySim, choice by choice
 
 - `choicegraph compare activitysim ASIM_OUTPUT PROJECT` lists every choice a project makes that ActivitySim did not, model by
