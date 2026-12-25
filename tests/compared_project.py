@@ -76,9 +76,12 @@ def make(folder, coefficients=COEFFICIENTS):
     return write_project(folder, DATA, ENTITIES, STEPS, models, project="seed: 1\n")
 
 
-def write_run(folder, log="", steps=None):
+CHOOSERS = {"auto_ownership_simulate": N, "free_parking": 2 * N}
+
+
+def write_run(folder, log=None, steps=None, choosers=CHOOSERS):
     """The run ActivitySim would have made of the project: its zones counted from 0, a file per table and step. steps:
-    its last steps, in place of those of the same names."""
+    its last steps, in place of those of the same names. log, choosers: as `save` takes them."""
     ids = np.arange(1, N + 1)
     urban = ids % 4 < 2
     size = ids % 4 + 1
@@ -99,7 +102,7 @@ def write_run(folder, log="", steps=None):
         "free_parking": {"persons": persons.with_columns(pl.Series("pass", free))},
     }
     steps = steps or {}
-    return save(folder, {**{k: v for k, v in made.items() if k not in steps}, **steps}, log)
+    return save(folder, {**{k: v for k, v in made.items() if k not in steps}, **steps}, log, choosers)
 
 
 def drawn(U, u):
@@ -107,7 +110,9 @@ def drawn(U, u):
     return (P.cumsum(axis=1) < u[:, None]).sum(axis=1)
 
 
-def save(folder, made: dict[str, dict[str, pl.DataFrame]], log: str):
+def save(folder, made: dict[str, dict[str, pl.DataFrame]], log: str | None = None, choosers=None):
+    """The output folder of a run with these tables after each step. log: its log, in place of one that names the steps
+    and, of those in `choosers`, how many chose."""
     held: dict[str, str] = {}
     checkpoints = []
     for step, tables in made.items():
@@ -119,5 +124,12 @@ def save(folder, made: dict[str, dict[str, pl.DataFrame]], log: str):
     names = {t for row in checkpoints for t in row}
     rows = [{**dict.fromkeys(sorted(names), ""), **row} for row in checkpoints]
     pl.DataFrame(rows).write_parquet(folder / "pipeline.parquetpipeline" / "checkpoints.parquet")
-    (folder / "activitysim.log").write_text(log)
+    if log is None:
+        choosers = choosers or {}
+        lines = ["SETTING multiprocess: False", "SETTING use_explicit_error_terms: False"]
+        for step in made:
+            lines.append(f"#run_model running step {step}")
+            lines += [f"Running {step} with {choosers[step]} choosers"] if step in choosers else []
+        log = "\n".join(lines)
+    (folder / "activitysim.log").write_text(log, encoding="utf-8")
     return folder

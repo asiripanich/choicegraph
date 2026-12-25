@@ -25,7 +25,7 @@ from choicegraph.errors import ChoicegraphError, DataError, SpecError
 from .check import WIRING, Alone, Checker, Matched, Steps
 from .columns import Columns
 from .found import Comparison
-from .run import AsimRun
+from .run import LOG, AsimRun
 from .tables import Tables
 
 SHOWN_IN_DETAIL = 3  # choosers whose utilities --model prints
@@ -90,8 +90,10 @@ def compare(
         why = "the project numbers the rows in the order of their ids, and ActivitySim's ids are in another"
         found.left_out[why] = [f"{table}.{column}" for table, column in sorted(columns.left_out)]
     found.left_out |= tables.left()
-    if priced and not run.shadow_prices:
+    if priced and run.shadow_prices is False:
         found.left_out["the ActivitySim run used none"] = [f"the shadow prices of {name}" for name in priced]
+    if unsaid := run.unsaid():
+        found.left_out[f"only the run's {LOG} says it, and {run.folder} has none that does"] = unsaid
     if not models:
         found.order = matched.out_of_order()
         _name_alone(found, tables, matched.alone)

@@ -6,6 +6,7 @@ prototype_mtc and holds it against ActivitySim 1.6.0's run on the test slice (te
 compared from ActivitySim's tables, so that each mistake shows in its own place."""
 
 import re
+from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
@@ -13,11 +14,13 @@ import pytest
 
 from choicegraph.cli import main
 from choicegraph.errors import DataError
-from choicegraph.extensions.activitysim.compare import report
+from choicegraph.extensions.activitysim.compare import comparison, known, report
 from choicegraph.extensions.activitysim.compare.comparison import compare
-from choicegraph.extensions.activitysim.compare.draws import uniforms
+from choicegraph.extensions.activitysim.compare.draws import Draws, uniforms
 from choicegraph.extensions.activitysim.compare.found import CHOICE_SCHEMA, ColumnFound, Comparison, ModelFound
-from compared_project import N, drawn, make, save, write_run
+from choicegraph.extensions.activitysim.compare.run import AsimRun
+from choicegraph.extensions.activitysim.departures import schedule
+from compared_project import CHOOSERS, N, drawn, make, save, write_run
 from mtcdata import ASIM_RUN, asim_configs, copy_slice
 from projects import write_project
 
@@ -265,7 +268,7 @@ def _mode_choices(tmp_path, *few: tuple[str, int], b=-1.0):
         persons = persons.with_columns(pl.when(pl.col("person_id") <= count).then(pl.Series(name, mode)).alias(name))
         steps[asim] = {"persons": persons}
         _model(project, name, MODES.replace("NAME", name) + f"filter: chooser.person_id <= {count}\n")
-    return write_run(tmp_path / "run", steps=steps), project
+    return write_run(tmp_path / "run", steps=steps, choosers={**CHOOSERS, **dict(few)}), project
 
 
 def test_the_waits_before_a_mode_choice_are_read_off_a_model_with_enough_choices(tmp_path):
@@ -382,6 +385,57 @@ def test_choosers_of_one_side_alone_are_counted(tmp_path, capsys):
     assert "30 of these had a choice here and none in ActivitySim" in said
     rows = pl.read_csv(tmp_path / "out/differences.csv")
     assert rows["choicegraph"].null_count() == rows["activitysim"].null_count() == 30
+
+
+# ---------------------------------------------------------------- the log of the run
+def test_what_only_the_log_can_say_is_said_to_be_unknown_without_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(comparison, "_without_shadow_prices", lambda project: ["workplace_location"])
+    project = make(tmp_path / "p")
+    found = compare(write_run(tmp_path / "run"), project)
+    assert found.left_out == {"the ActivitySim run used none": ["the shadow prices of workplace_location"]}
+    run = write_run(tmp_path / "run", log="")
+    found = compare(run, project)
+    [(why, unknown)] = found.left_out.items()
+    assert why == f"only the run's activitysim.log says it, and {run} has none that does"
+    assert unknown == [
+        "how many chose in each model",
+        "whether several processes shared the run",
+        "whether it chose with explicit error terms",
+        "whether it used shadow prices",
+    ]
+    assert not found.unexplained
+
+
+def test_the_log_is_found_in_its_own_folder_and_a_table_of_shadow_prices_says_what_it_would(tmp_path):
+    run = write_run(
+        tmp_path / "run", steps={"workplace_location": {"workplace_shadow_prices": pl.DataFrame({"zone_id": [1]})}}
+    )
+    assert not AsimRun(run).unsaid()
+    (run / "log").mkdir()
+    (run / "activitysim.log").rename(run / "log/activitysim.log")
+    assert AsimRun(run).choosers("free_parking", "pass") == 2 * N
+    (run / "log/activitysim.log").unlink()
+    assert AsimRun(run).shadow_prices and "whether it used shadow prices" not in AsimRun(run).unsaid()
+
+
+def test_the_number_of_choosers_is_read_from_the_line_of_the_choice():
+    """Not from those of its sample, its logsums, a segment or the debug level; a location model has a line for each segment."""
+    run = AsimRun.__new__(AsimRun)
+    run._log = """
+26/09/2026 10:00:00 - INFO - activitysim - #run_model running step school_location
+26/09/2026 10:00:00 - INFO - activitysim - Running school_location.i1.sample.university with 265 persons
+26/09/2026 10:00:00 - INFO - activitysim - Running school_location.i1.logsums.university with 741 rows
+26/09/2026 10:00:00 - INFO - activitysim - Running school_location.i1.simulate.university with 265 persons
+26/09/2026 10:00:00 - INFO - activitysim - Running school_location.i1.simulate.highschool with 69 persons
+26/09/2026 10:00:00 - INFO - activitysim - #run_model running step non_mandatory_tour_frequency
+26/09/2026 10:00:00 - DEBUG - activitysim - Running eval_interaction_utilities with 9 persons
+26/09/2026 10:00:00 - INFO - activitysim - Running non_mandatory_tour_frequency with 2796 persons
+26/09/2026 10:00:00 - INFO - activitysim - Running segment 'PTYPE_FULL' of size 1111
+26/09/2026 10:00:00 - INFO - activitysim - #run_model running step trip_scheduling_choice
+"""
+    assert run.choosers("school_location", "school_zone_id") == 265 + 69
+    assert run.choosers("non_mandatory_tour_frequency", "tour_frequency") == 2796
+    assert run.choosers("trip_scheduling_choice", "schedule") is None is run.choosers("cdap_simulate", "cdap_activity")
 
 
 # ---------------------------------------------------------------- the words
