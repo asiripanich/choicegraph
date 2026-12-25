@@ -269,6 +269,7 @@ class Model:
             skip={*windows.get("skip", []), *(over.get("skip") or [])},
             periods=Periods.read(self.cfgs),
             accessibility=set(targets(zones)) if zones else set(),
+            choosers=str((over.get("spec") or {}).get("filter") or "").replace("chooser.", ""),
         )
         self.prepare = result.columns
         links = self.tables.names_for(self.unit)
