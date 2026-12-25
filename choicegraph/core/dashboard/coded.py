@@ -88,7 +88,7 @@ def coded(s: Summary, rows: Rows, where: str, put: Callable[[np.ndarray], str]) 
     keys = [*s.by, s.share_of] if s.share_of is not None else list(s.by)
     parts: list[tuple[str, np.ndarray, pl.Series]] = [(k, *rows.numbered(df, k)) for k in keys]
     if bins is not None:
-        last = int(bins.max()) if n else 0
+        last = int(np.max(bins, initial=0))
         parts.append(("__bin", bins, pl.Series(np.arange(last + 1))))
     if value is not None and (few := _few(value, kept, DIRECT // _product(parts))) is not None:
         parts.append(("__v", *few))
