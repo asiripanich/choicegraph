@@ -34,10 +34,14 @@ def test_expected_brings_each_zones_share_to_its_supply(tmp_path, sample):
     assert (z5 < -1).all(), z5
 
 
-def test_a_zone_that_nobody_can_reach_gives_its_share_to_the_others(tmp_path):
+@pytest.mark.parametrize("ruled_out", ["availability", "utility"])
+def test_a_zone_that_nobody_can_reach_gives_its_share_to_the_others(tmp_path, ruled_out):
     proj = core(tmp_path, sample=False)
     spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
-    spec.write_text(spec.read_text().replace(f"zone: {TARGET} > 0", f"zone: {TARGET} > 0 and dest.zone_id != 4"))
+    if ruled_out == "availability":
+        spec.write_text(spec.read_text().replace(f"zone: {TARGET} > 0", f"zone: {TARGET} > 0 and dest.zone_id != 4"))
+    else:
+        spec.write_text(spec.read_text().replace("utilities:\n", "utilities:\n  - -999 * (dest.zone_id == 4)\n"))
     got, cg = counts(proj)
     table = cg.results["workplace_location"].shadow
     assert table["converged"].all() and table["iterations"].max() < 50
@@ -45,6 +49,38 @@ def test_a_zone_that_nobody_can_reach_gives_its_share_to_the_others(tmp_path):
     assert np.all(np.abs(shares(got) - shares(reached)) <= 0.04), shares(got)
     zones = table.filter(pl.col("zone") != 4)
     assert np.isclose(zones["target"].sum(), 1000)
+
+
+def test_a_zone_far_below_the_others_still_has_its_share(tmp_path):
+    """With no prices nobody takes zone 4, to the last chooser that the rounds can count, and yet anyone could."""
+    proj = core(tmp_path, sample=False)
+    spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
+    spec.write_text(spec.read_text().replace("utilities:\n", "utilities:\n  - -30 * (dest.zone_id == 4)\n"))
+    got, cg = counts(proj)
+    assert cg.results["workplace_location"].shadow["converged"].all()
+    assert np.all(np.abs(shares(got) - shares(TARGETS)) <= 0.04), shares(got)
+
+
+@pytest.mark.parametrize("balance", ["match", "ceiling"])
+def test_prices_far_too_low_in_another_run_leave_no_zone_out(tmp_path, balance):
+    """A run with too few jobs lowers its prices round after round. A run that starts from them, and has room in zone 4,
+    first sees all of the workers there and none in the zones that kept their price: those can be reached all the same."""
+    proj = core(tmp_path, sample=False)
+    spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
+    supply = f"  supply: 2 * {TARGET}\n  balance: {balance}\n"
+    spec.write_text(spec.read_text().replace(f"  supply: {TARGET}\n", supply))
+    cg = choicegraph.open(proj)
+    cg.simulate()
+    cg.save(proj / "runs" / "low")
+    file = proj / "runs" / "low" / "state" / "shadow_prices" / "workplace_location.parquet"
+    cold = pl.read_parquet(file)
+    cold.with_columns(value=pl.when(pl.col("zone") == 4).then(0.0).otherwise(pl.col("value") - 44)).write_parquet(file)
+    again = choicegraph.open(proj, options={"shadow_prices": "runs/low"})
+    again.simulate()
+    found = again.results["workplace_location"].shadow
+    assert cold["converged"].all() and found["converged"].all()
+    assert np.abs(found["target"] - cold["target"]).max() < 1e-6
+    assert np.abs(found["modelled"] - cold["modelled"]).max() <= 5  # the choosers whose draw is at the edge
 
 
 def test_the_prices_are_saved_and_a_call_uses_them(tmp_path):

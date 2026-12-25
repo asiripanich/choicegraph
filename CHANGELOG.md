@@ -31,10 +31,17 @@ can change between releases, and no compatibility shims are kept.
 
 ### Shadow prices
 
-- `balance: ceiling` started from saved prices (a loop, a scenario, `shadow_prices=`) gives back a price that is lower than the supply
-  asks for. It took any start for settled where no alternative was over its supply, so an earlier, larger demand left its prices behind.
-- `balance: match` settles when no chooser can reach some of the supply. The expected method and a choice among entities aimed at the
-  whole supply, so they never settled and ran every round; the others now get all of the demand.
+- `balance: ceiling` in a choice among entities (households choosing dwellings) gives back a price that is lower than the supply asks
+  for. In a loop such a choice starts from the prices of the iteration before, and it took them for settled wherever no alternative was
+  over its supply, so an earlier, larger demand left its prices behind.
+- The expected method finds its way back from saved prices that are far too low, such as those of a base run with fewer jobs than workers.
+  A zone whose price left it with no workers at all kept that price, so with `balance: ceiling` the run used all of its rounds, warned, and
+  left the zone empty.
+- `balance: match` settles when no chooser can take some of the supply, because it is unavailable or ruled out by a utility such as -999.
+  The expected method and a choice among entities aimed at the whole supply, so they never settled and ran every round; the others now
+  get all of the demand.
+- A choice among entities warns when its shadow prices have not settled after `max_iterations` rounds, as a zone model does. When its
+  demand is more than the supply that the choosers can take, the message says how much of the supply that is.
 
 ### Import from ActivitySim
 

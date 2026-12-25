@@ -176,5 +176,7 @@ def test_households_whose_dwellings_have_no_room_stop_the_run():
     keys = {"households": "household_id", "dwellings": "dwelling_id"}
     data = DataContext({"households": homes, "dwellings": dwellings}, keys, zones="dwellings")
     bound = compile_model(model.spec, {"b": -1.0}).bind(data, homes)
+    with pytest.warns(UserWarning, match="home: the expected demand is still more than 0.5% off .* max_iterations: in"):
+        found = prices(model, bound, dwellings, Solve())
     with choosing("eet"), pytest.raises(NoAlternative, match=r"home: 4 choosers .* ids \[7, 8, 9, 10\]"):
-        _choices(model, bound, RandomStreams(1), "micro", prices(model, bound, dwellings, Solve()))
+        _choices(model, bound, RandomStreams(1), "micro", found)

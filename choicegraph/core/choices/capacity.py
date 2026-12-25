@@ -10,8 +10,13 @@ alternative and adjusted until demand fits supply. The spec says what to fit
               alternative is over-subscribed (vacant floorspace, dwellings):
                  c = min(0, c + damping * ln(S / D))
 
-An alternative that no chooser can take is left out of the fit: its supply holds
-nobody, so `match` gives the others all of the demand.
+An alternative that no chooser can take (`can_take`) is left out of the fit: its
+supply holds nobody, so `match` gives the others all of the demand. One that can
+be taken and that nobody takes is held empty by its constant alone, and gets a
+new one (`moved`).
+
+The rules (`can_take`, `gaps`, `moved`) are also those of the expected method for
+a zone model (core.choices.expected), which has a row of prices per segment.
 
 The block also says how to solve it (`Solve`): the method, its rounds, its
 tolerance and its damping.
@@ -34,6 +39,10 @@ from ...errors import DataError, SpecError
 from ...shadow import BALANCES
 
 METHODS = ("expected",)  # the methods the core solves with; extensions add their own
+RULED_OUT = 50.0  # an alternative whose utility is this far below a chooser's best is not theirs to take, as with -999
+GRAIN = (
+    2.0**-24
+)  # the expected method rounds demand to a multiple of this (6e-8 choosers), so less than half of it is 0
 
 
 def check_balance(value, where: str) -> str:
@@ -104,6 +113,13 @@ class Solve:
     def of_step(cls, options: dict, where: str) -> "Solve":
         return cls.parse(options.get("shadow_pricing"), where)
 
+    def not_settled(self, model: str) -> str:
+        """The warning about a model whose prices are not found after every round."""
+        return (
+            f"{model}: the expected demand is still more than {self.tolerance:.1%} off the supply after "
+            f"{self.max_iterations} rounds of shadow prices; max_iterations: in its shadow_pricing: gives it more"
+        )
+
 
 @dataclass
 class CapacityResult:
@@ -124,6 +140,44 @@ class CapacityResult:
                 "constant": self.constants,
             }
         )
+
+
+def can_take(U: np.ndarray) -> np.ndarray:
+    """Which alternatives each chooser can take, from their utilities with no prices: not one that is unavailable, and
+    not one that a utility such as -999 rules out, which no price should bring back. It asks for no demand, which a
+    price takes away too."""
+    return U > U.max(axis=1, keepdims=True, initial=-np.inf) - RULED_OUT
+
+
+def gaps(demand: np.ndarray, target: np.ndarray, prices: np.ndarray, mode: str, reach: np.ndarray) -> np.ndarray:
+    """How far demand is off the target of each alternative, as a share of the target. More than the target is off.
+    Less is off only where some chooser can take the alternative (reach), and under a ceiling only where it has a
+    price, which holds them away for nothing."""
+    counted = (target > 0) & ((demand > 0) | (target > GRAIN))
+    off = np.zeros(np.shape(target))
+    off[counted] = (demand[counted] - target[counted]) / target[counted]
+    return np.where(reach if mode == "match" else reach & (prices != 0), np.abs(off), np.maximum(off, 0.0))
+
+
+def moved(
+    prices: np.ndarray, demand: np.ndarray, target: np.ndarray, mode: str, reach: np.ndarray, damping: float
+) -> np.ndarray:
+    """The prices of the next round: price + damping * ln(target / demand), and never above 0 under a ceiling. For a
+    logit choice of a destination these are the attraction balancing factors of a doubly constrained gravity model.
+
+    A demand of 0 where some chooser can take the alternative (reach) means a price far too low (from another run, or
+    from the loop's iteration before) or a utility far below the others'. The price goes up as for the most that rounds
+    to 0, and at least to where the alternative is on a par with the rest: the highest price of its segment, or 0 under
+    a ceiling."""
+    empty = reach & (demand == 0) & (target > GRAIN)
+    taken = (demand > 0) & (target > 0) & (reach | (demand > target))
+    new = prices.copy()
+    new[taken] += damping * np.log(target[taken] / demand[taken])
+    if mode == "ceiling":
+        return np.where(empty, 0.0, np.minimum(0.0, new))
+    new[empty] += damping * np.log(target[empty] / (GRAIN / 2))
+    highest = new.max(axis=-1, keepdims=True, initial=-np.inf, where=taken)
+    return np.where(empty, np.maximum(new, highest), new)
 
 
 def balance(
@@ -148,39 +202,43 @@ def balance(
     d = np.asarray(demand, float)
     if not np.isfinite(S).all() or (S < 0).any():
         raise DataError("shadow price supply must be finite and >= 0 for every alternative")
+    closed = np.where(S > 0, 0.0, -np.inf)
     asks = d > 0
-    reach = np.isfinite(U0).any(axis=0, where=asks[:, None]) if asks.any() else np.ones(len(S), bool)
-    if mode == "match":
-        if S[reach].sum() <= 0:
-            raise DataError("shadow price supply is zero for every alternative")
-        S = S / S[reach].sum() * d.sum()
-    elif d.sum() > S[reach].sum() * (1 + 1e-12):
-        raise DataError(
-            f"total demand {d.sum():,.1f} is more than total supply {S[reach].sum():,.1f}, so no prices can fit it"
-        )
-    ok = reach & (S > 0)
-    c = np.zeros(len(S)) if start is None else np.asarray(start, float).copy()
-    c = np.where(S > 0, np.nan_to_num(c, neginf=0.0), -np.inf)
+    reach = can_take(U0 + closed).any(axis=0, where=asks[:, None]) if asks.any() else S > 0
+    _check_supply(S, float(d.sum()), reach, mode)
+    T = S / np.where(reach, S, 0.0).sum() * d.sum() if mode == "match" else S
+    c = closed if start is None else np.where(S > 0, np.nan_to_num(np.asarray(start, float), neginf=0.0), -np.inf)
     history, converged, D = [], False, None
     for it in range(max_iter + 1):
         D = d @ softmax(U0 + c[None, :])
-        gaps = (D[ok] - S[ok]) / S[ok]
-        # under a ceiling, an alternative below its supply is right only without a price: one that a start has too low
-        # holds demand away for nothing
-        gaps = np.abs(gaps) if mode == "match" else np.where(c[ok] < 0, np.abs(gaps), np.maximum(gaps, 0.0))
-        err = float(gaps.max(initial=0.0))
-        history.append(err)
-        if err <= tol:
-            converged = True
+        history.append(float(gaps(D, T, c, mode, reach).max(initial=0.0)))
+        converged = history[-1] <= tol
+        if converged or it == max_iter:
             break
-        if it == max_iter:
-            break
-        step = np.zeros_like(c)
-        pos = (S > 0) & (D > 0)
-        step[pos] = damping * np.log(S[pos] / D[pos])
-        if mode == "match":
-            c = np.where(S > 0, c + step, -np.inf)
-        else:
-            c = np.where(S > 0, np.minimum(0.0, c + np.where(D > 0, step, -c)), -np.inf)
+        c = moved(c, D, T, mode, reach, damping)
     assert D is not None
-    return CapacityResult(c, S, D, it, converged, history, mode)
+    return CapacityResult(c, T, D, it, converged, history, mode)
+
+
+def _check_supply(supply: np.ndarray, demand: float, reach: np.ndarray, mode: str) -> None:
+    """Stop when no prices can fit the demand to the supply of the alternatives that can be taken."""
+    total, usable = supply.sum(), np.where(reach, supply, 0.0).sum()
+    away = (
+        "at alternatives that no chooser can take: unavailable, or with a utility such as -999, "
+        f"{RULED_OUT:.0f} or more below their best"
+    )
+    if total <= 0:
+        raise DataError("shadow price supply is zero for every alternative")
+    if usable <= 0:
+        raise DataError(
+            f"shadow price supply is zero for every alternative that can be taken; all {total:,.1f} is {away}"
+        )
+    if mode == "ceiling" and demand > usable * (1 + 1e-12):
+        if usable == total:
+            raise DataError(
+                f"total demand {demand:,.1f} is more than total supply {total:,.1f}, so no prices can fit it"
+            )
+        raise DataError(
+            f"total demand {demand:,.1f} is more than the supply that can be taken, {usable:,.1f}, so no prices can fit "
+            f"it; the rest of the total supply of {total:,.1f} is {away}"
+        )

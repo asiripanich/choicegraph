@@ -23,8 +23,9 @@ How it works, in three parts:
 2. The prices move on the expected demand, the sum of every chooser's probabilities, by segment and zone:
    `price += damping * ln(supply / demand)`, the supply scaled to each segment's choosers. Nothing is re-run in
    these rounds and no draw is made, so a model with no sample finds the same prices whatever the seed. A zone
-   that supplies nothing is closed to its segment. Segments with the same supply in every zone (income groups that
-   compete for the same jobs) share it, and one price per zone: only the sum of their demand is held to it.
+   that supplies nothing is closed to its segment, and one that no chooser can take is left out. Segments with
+   the same supply in every zone (income groups that compete for the same jobs) share it, and one price per
+   zone: only the sum of their demand is held to it.
 3. The model runs once more with the final prices and chooses as any run does. Its sample model draws without
    them, so each chooser has the sample the prices were found on: with the prices in the sample model too (as
    ActivitySim's methods have them), the sample correction gives back part of each price, and on a small sample
@@ -46,23 +47,22 @@ from __future__ import annotations
 
 import dataclasses
 import warnings
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 
+from ...engine import softmax
 from ...errors import SpecError
 from ...shadow import ShadowPrices
-from .capacity import Solve
+from .capacity import GRAIN, Solve, can_take, gaps, moved
 from .choice import ChoiceResult, _stream, weights_of
 from .shadow_targets import ShadowTargets, saved_values
 
 METHOD = "expected"
 HOLD_GB = 4.0  # the most a model with no sample may hold of every chooser's utilities, in GB
-# each chunk's demand is rounded to a multiple of this before it is added, so the sum is exact in any order: a run in
-# blocks, or in other chunks, adds up the same demand, finds the same prices and makes the same choices
-GRAIN = 2.0**-24
 
 
 @dataclass
@@ -93,49 +93,41 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
     # income groups, whose supply is every job)
     shared = np.zeros((int(group.max(initial=-1)) + 1, len(zone_ids)))
     shared[group] = S
-    prices = ShadowPrices(zone_ids, tuple(str(g) for g in range(len(shared))), np.where(shared > 0, 0.0, -np.inf))
-    ceiling = model.shadow_pricing.balance == "ceiling"
-    saved = targets.saved_prices(scaled=not ceiling)
+    values = np.where(shared > 0, 0.0, -np.inf)
+    balance = model.shadow_pricing.balance
+    # the zones that some chooser can take: the others' supply holds nobody
+    reach = team.sum("shadow: zones in reach", _demand(held, values, can_take)) > 0
+    saved = targets.saved_prices(scaled=balance == "match")
     if saved is not None:  # a closed zone stays closed; segments that share a row saved the same prices
         for row, was in zip(group, saved, strict=True):
-            values = prices.values[row]
-            values[:] = np.where(np.isfinite(values) & np.isfinite(was), was, values)
+            values[row] = np.where(np.isfinite(values[row]) & np.isfinite(was), was, values[row])
     converged, rounds, log = False, 0, []
-    reach = np.ones(shared.shape, bool)  # the zones that some chooser can take: the others' supply holds nobody
     for rounds in range(1, how.max_iterations + 1):
-        demand = team.sum("shadow: expected demand", _demand(held, prices.values))
-        reach = demand > 0
-        target = shared if ceiling else scaled(shared, demand, reach)
-        gaps = _over_gaps(demand, shared, prices.values) if ceiling else _off_gaps(demand, target)
-        worst = float(gaps.max(initial=0.0))
+        demand = team.sum("shadow: expected demand", _demand(held, values))
+        target = scaled(shared, demand, reach) if balance == "match" else shared
+        off = gaps(demand, target, values, balance, reach)
+        worst = float(off.max(initial=0.0))
         converged = worst <= how.tolerance
         log.append(
             {
                 "round": rounds,
-                "zones_off": int((gaps > how.tolerance).sum()),
+                "zones_off": int((off > how.tolerance).sum()),
                 "worst_gap": worst,
                 "converged": converged,
             }
         )
         if converged:
             break
-        if ceiling:
-            prices = _lowered(prices, demand, shared, how.damping)
-        else:
-            prices = prices.update(demand, target, how.damping)
+        values = moved(values, demand, target, balance, reach, how.damping)
     ctx.record_shadow(name, METHOD, log)
     del held
     if not converged:
-        warnings.warn(
-            f"{name}: the expected method's demand is still more than {how.tolerance:.1%} off the supply after "
-            f"{how.max_iterations} rounds; max_iterations: in its shadow_pricing: gives it more",
-            stacklevel=2,
-        )
+        warnings.warn(how.not_settled(name), stacklevel=2)
     # each segment has its group's prices; in_sample: the sample the prices were found on
-    prices = ShadowPrices(zone_ids, targets.segments, prices.values[group], in_sample=False)
+    prices = ShadowPrices(zone_ids, targets.segments, values[group], in_sample=False)
     final = prepared.run(compiled, shadow=prices)
     modelled = targets.chosen(final)
-    aim = S if ceiling else scaled(S, modelled, reach[group])
+    aim = scaled(S, modelled, reach[group]) if balance == "match" else S
     return dataclasses.replace(final, shadow=targets.table(prices.values, aim, modelled, rounds, converged))
 
 
@@ -145,34 +137,6 @@ def scaled(supply: np.ndarray, demand: np.ndarray, reach: np.ndarray) -> np.ndar
     have, given = demand.sum(axis=1, keepdims=True), np.where(reach, supply, 0.0).sum(axis=1, keepdims=True)
     with np.errstate(divide="ignore", invalid="ignore"):
         return np.where(given > 0, supply * have / given, 0.0)
-
-
-def _over_gaps(demand: np.ndarray, supply: np.ndarray, values: np.ndarray) -> np.ndarray:
-    """balance: ceiling. How far each segment and zone is off: over its supply, or held below it by a price it no
-    longer needs (a negative price on a zone under its supply). A zone that no chooser can reach is not off."""
-    with np.errstate(divide="ignore", invalid="ignore"):
-        over = np.where(supply > 0, (demand - supply) / supply, 0.0)
-    held = (values < 0) & np.isfinite(values) & (supply > 0) & (demand > 0)
-    return np.where(held, np.abs(over), np.maximum(over, 0.0))
-
-
-def _lowered(prices: ShadowPrices, demand: np.ndarray, supply: np.ndarray, damping: float) -> ShadowPrices:
-    """balance: ceiling. price = min(0, price + damping * ln(supply / demand)): a zone over its supply gets a
-    negative price, and a price comes back toward 0 as the zone falls under. A zone no one chooses keeps its price."""
-    values = prices.values
-    step = np.zeros_like(values)
-    ok = (supply > 0) & (demand > 0) & np.isfinite(values)
-    step[ok] = damping * np.log(supply[ok] / demand[ok])
-    new = np.where(ok, np.minimum(0.0, values + step), values)
-    return ShadowPrices(prices.zone_ids, prices.segments, new, prices.in_sample)
-
-
-def _off_gaps(demand: np.ndarray, target: np.ndarray) -> np.ndarray:
-    """The relative gap between demand and target of each segment and zone; 0 where no chooser can reach it."""
-    judged = (target > 0) & (demand > 0)
-    gaps = np.zeros(np.shape(target))
-    gaps[judged] = np.abs(demand[judged] - target[judged]) / target[judged]
-    return gaps
 
 
 def _hold(ctx, compiled, prepared) -> tuple[list[_Held], ShadowTargets]:
@@ -204,20 +168,17 @@ def _hold(ctx, compiled, prepared) -> tuple[list[_Held], ShadowTargets]:
     return held, targets
 
 
-def _demand(held: list[_Held], values: np.ndarray) -> np.ndarray:
-    """The expected choices by segment and zone with these prices: each chooser's probabilities, weighted."""
+def _demand(held: list[_Held], values: np.ndarray, of: Callable[[np.ndarray], np.ndarray] = softmax) -> np.ndarray:
+    """The expected choices by segment and zone with these prices: each chooser's probabilities, weighted. of: what to
+    add up from the utilities instead of the probabilities. Each chunk's demand is rounded to a multiple of GRAIN before
+    it is added, so the sum is exact in any order: a run in blocks, or in other chunks, adds up the same demand, finds
+    the same prices and makes the same choices."""
     S, Z = values.shape
     out = np.zeros(S * Z)
     for part in held:
         row = part.row
         price = values[row] if part.cols is None else values[row[:, None], part.cols]
-        V = part.U.astype(np.float64) + price
-        top = V.max(axis=1, keepdims=True)
-        reach = np.isfinite(top[:, 0])  # a chooser with no zone open to them chooses nothing
-        with np.errstate(invalid="ignore"):
-            E = np.where(reach[:, None], np.exp(V - np.where(reach[:, None], top, 0.0)), 0.0)
-        total = E.sum(axis=1, keepdims=True)
-        P = np.divide(E, total, out=np.zeros_like(E), where=total > 0) * part.weight[:, None]
+        P = of(part.U.astype(np.float64) + price) * part.weight[:, None]
         cols = np.broadcast_to(np.arange(Z), P.shape) if part.cols is None else part.cols
         part_demand = np.bincount((row[:, None] * Z + cols).ravel(), weights=P.ravel(), minlength=S * Z)
         out += np.round(part_demand / GRAIN) * GRAIN

@@ -2,13 +2,8 @@
 
 The spec says a destination model is constrained (``shadow_pricing:`` with a
 target column and an optional segment). This module holds the prices
-themselves, as a table by segment and zone, and the update rule
-
-    sp[s, z] += damping * ln(T[s, z] / A[s, z])
-
-For an MNL destination choice this is the same as the attraction balancing
-factors of a doubly constrained gravity model, so it converges cleanly. With
-fractional runs A is an exact expected value, not a noisy count.
+themselves, as a table by segment and zone; `core.choices.capacity` has the
+rule that moves them.
 
 Zones with a zero target get -inf, which makes them unavailable rather than
 taking log(0). The engine keeps the shadow price as its own named utility
@@ -42,21 +37,6 @@ class ShadowPrices:
         zone_ids = np.asarray(zone_ids)
         segments = tuple(str(s) for s in segments)
         return cls(zone_ids, segments, np.zeros((len(segments), len(zone_ids))))
-
-    # ---- the update ----------------------------------------------------
-    def update(self, modelled: np.ndarray, targets: np.ndarray, damping: float = 1.0) -> "ShadowPrices":
-        """sp += damping * ln(T / A). Zero-target zones stay unavailable; a zone
-        with a target but no modelled attractions keeps its price (it cannot be
-        reached, and no constant will change that)."""
-        A, T = np.asarray(modelled, float), np.asarray(targets, float)
-        if A.shape != self.values.shape or T.shape != self.values.shape:
-            raise ValueError(f"expected arrays of shape {self.values.shape}, got {A.shape} and {T.shape}")
-        step = np.zeros_like(self.values)
-        ok = (T > 0) & (A > 0)
-        step[ok] = damping * np.log(T[ok] / A[ok])
-        new = np.where(T > 0, self.values + step, -np.inf)
-        new = np.where(np.isfinite(self.values) | (T <= 0), new, step)  # a zone that gains a target
-        return ShadowPrices(self.zone_ids, self.segments, new, self.in_sample)
 
     # ---- alignment -----------------------------------------------------
     def segment_codes(self, labels) -> np.ndarray:

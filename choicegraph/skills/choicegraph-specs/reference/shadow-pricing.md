@@ -67,7 +67,9 @@ The expected method computes the utilities once and then works on numbers alone:
    share of the segment's choosers (the supply scaled to the number choosing); with
    `balance: ceiling` the target is the supply as written, and only a zone over it
    gets a price. Segments that share a supply share the target and the price. The supply of a
-   zone that no chooser can reach is left out of the scaling, as nobody can fill it.
+   zone that no chooser can take is left out of the scaling, as nobody can fill it: a zone
+   that is available to none of them, or ruled out by a utility such as -999 (50 or more
+   below each chooser's best zone).
 4. It repeats 2 and 3 on the held utilities until every zone is within `tolerance` of
    its target, then runs the model once with the prices and makes the choices.
 
@@ -136,4 +138,5 @@ before.
 A model that chooses among the rows of another entity (`alternatives: zones[...]`,
 households choosing dwellings, firms choosing sites) takes the same `shadow_pricing:`
 block and the expected method, with `balance: match` or `balance: ceiling`. It has one method, so the
-block needs no `method:`.
+block needs no `method:`. With `ceiling` the step stops when the choosers need more than the supply
+of the alternatives they can take, as no prices can fit that.

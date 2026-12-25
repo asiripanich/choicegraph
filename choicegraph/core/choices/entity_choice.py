@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import ast
 import re
+import warnings
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
@@ -271,7 +272,7 @@ def prices(
     cap = model.shadow_pricing
     assert cap is not None  # the caller asks only for a spec that has the block
     size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else 1.0
-    return balance(
+    found = balance(
         bound.utilities(),
         size * weights_of(bound),
         alternatives[cap.supply].to_numpy().astype(float),
@@ -281,6 +282,9 @@ def prices(
         max_iter=how.max_iterations,
         start=start,
     )
+    if not found.converged:
+        warnings.warn(how.not_settled(model.name), stacklevel=2)
+    return found
 
 
 def choose(ctx: StepContext, model: EntityChoice, compiled: CompiledModel) -> ChoiceResult:
