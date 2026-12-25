@@ -70,9 +70,13 @@ ALL = "ALL"
 # ------------------------------------------------------------------ reading
 def scaled(values: np.ndarray, factor: float) -> np.ndarray:
     """values times factor in float32, read-only as a store's own arrays are. Each product is worked out in double
-    precision and rounded once, a few cells at a time: 1.0 gives the same bits, and no float64 copy is held."""
+    precision and rounded once, a few cells at a time: 1.0 gives the same bits, and no float64 copy is held. inf, which
+    is no way at all, stays inf also times 0."""
     out = np.empty(values.shape, np.float32)
-    np.multiply(values, factor, out=out, dtype=np.float64, casting="same_kind")
+    with np.errstate(invalid="ignore"):  # inf times 0
+        np.multiply(values, factor, out=out, dtype=np.float64, casting="same_kind")
+    if not factor:
+        out[np.isinf(values)] = np.inf
     out.flags.writeable = False
     return out
 

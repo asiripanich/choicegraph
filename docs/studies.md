@@ -48,6 +48,9 @@ vary:
 **A percent is a change from the project's own value**, so it has a sign. A plain number is the value itself:
 `costPerMile: {from: 15, to: 27}`.
 
+In the runs of a scenario a percent is a change from the scenario's own value, and what the scenario sets to 0 or switches
+off stays as it is. A plain number would undo what the scenario changes, so the study refuses it there.
+
 ### What can vary
 
 | Under | Write |
@@ -56,6 +59,9 @@ vary:
 | `skims:` | skims by name without the period, `*` for any text and `a\|b` for either. Always a percent; the skim store stays shared, as when a scenario [scales skims](scenarios.md#scale-skims) |
 | `coefficients:` | by model: a coefficient with all its rows, `coef_ivt`, or some, `coef_ivt[work]` and `asc[*/walk]` (the last key is the alternative) |
 | `options:` | an option of the project, with `values:` |
+
+Every cell of a skim is scaled, also one that stands for "no path", such as 999: with a rule such as `ivt < 999`, a draw
+below 0% would open those pairs.
 
 Every entry is one **input** of the study: all numbers it stands for move by the same percent. `name:` is what the results
 call it. To move two entries together, give one the range and let the other follow it with `as:`:
@@ -119,7 +125,8 @@ The study's folder holds the rest:
 - **It is the range of your inputs' doubt.** What the study doesn't vary counts as certain, also the model itself.
 - The draws are spread evenly over each range ([randomised Halton
   points](https://en.wikipedia.org/wiki/Halton_sequence)), so fewer
-  runs are enough: in our tests 100 gave the range about as closely as 300 random ones.
+  runs are enough: in our tests 100 gave the range about as closely as 300 random ones with up to four inputs, and as 200
+  with ten.
 - A share is found by fitting each result to all inputs at once, with a line and, given enough runs, a curve for each input.
 
 ## Memory and disk

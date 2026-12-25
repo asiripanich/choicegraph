@@ -10,8 +10,9 @@ A percent is a change from the project's own value and has its sign: -20% is 0.8
 plain number is the value itself; a plain sd: without mean: is in the value's own unit. One range is all of one kind.
 
 **The draws.** `uniforms` gives each input a number between 0 and 1 for every run, a randomised Halton sequence: with
-100 runs each hundredth of an input's range has very nearly one run, and so have the squares, cubes ... of several
-inputs together, so fewer runs say as much as independent draws do. The first 100 runs of 200 are the 100 runs there
+100 runs each hundredth of an input's range has very nearly one run, and so have the squares, cubes ... of a few
+inputs together, so fewer runs say as much as independent draws do. For the ends of a range 100 of them are about as good
+as 300 independent draws with up to four inputs, and as 200 with ten. The first 100 runs of 200 are the 100 runs there
 were, and an input added at the end leaves the others' draws as they are. The sequence and its randomisation are those
 of Owen (2017), "A randomized Halton algorithm in R".
 """
@@ -98,6 +99,10 @@ def _is_number(value: object) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool)
 
 
+def _is_finite(value: object) -> bool:
+    return isinstance(value, int | float) and math.isfinite(value)
+
+
 def _short(x: float) -> float:
     """A drawn number without the digits nobody needs, so that a run's scenario file can be read."""
     return float(f"{x:.8g}")
@@ -106,7 +111,7 @@ def _short(x: float) -> float:
 def parse(raw: object, where: str) -> Range:
     """A range as a study writes it. `where` starts each message: the file, the line and the entry."""
     if not isinstance(raw, dict) or not raw:
-        raise SpecError(f"{where}: says how it varies, as {FORMS}, not {raw!r}")
+        raise SpecError(f"{where}: says how it varies, as {FORMS}{f', not {raw!r}' if raw else ''}")
     for key in raw:
         if key not in KEYS:
             raise SpecError(f"{where}: no key {key!r}" + near(str(key), KEYS, f"; a range is {FORMS}"))
@@ -128,7 +133,8 @@ def _values(raw: dict, where: str) -> Range:
     if len(raw) > 1:
         raise SpecError(f"{where}: values: stands alone, without {', '.join(f'{k}:' for k in raw if k != 'values')}")
     values = raw["values"]
-    if not isinstance(values, list) or len(values) < 2 or not all(isinstance(v, str | int | float) for v in values):
+    fine = isinstance(values, list) and all(isinstance(v, str | int) or _is_finite(v) for v in values)
+    if not fine or len(values) < 2:
         raise SpecError(f"{where}: values: is a list of two or more, as [low, high]; got {values!r}")
     share = [_percent(v, f"{where}: values:") if isinstance(v, str) and "%" in v else None for v in values]
     percent = [s is not None for s in share]
@@ -158,7 +164,7 @@ def _numbers(raw: dict, keys: list[str], where: str) -> tuple[list[float], bool]
         is_percent = isinstance(value, str) and "%" in value
         if is_percent:
             value = _percent(value, f"{where}: {key}:", signed=key != "sd")
-        if not _is_number(value) or not math.isfinite(value):
+        if not _is_number(value) or not _is_finite(value):
             raise SpecError(f"{where}: {key}: is a number or a percent, as 20 or +10%; got {raw[key]!r}")
         out.append(float(value))
         percent.append(is_percent)

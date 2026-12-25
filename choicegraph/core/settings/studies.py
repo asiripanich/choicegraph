@@ -53,6 +53,7 @@ SUFFIX = ".yaml"
 KEYS = ("description", "runs", "scenarios", "vary", "keep")
 CONSTANTS, SKIMS, COEFFICIENTS, OPTIONS = HEADINGS = ("constants", "skims", "coefficients", "options")
 RESULTS, RUNS = KEEP = ("results", "runs")
+_KEYS_SAID = ", ".join(KEYS)
 BASE = "base"  # what a study calls the project without a scenario
 _NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 
@@ -114,16 +115,17 @@ def read(chain: list[Layer], name: str) -> Study:
         raise SpecError(f"the project has no {FOLDER}/{name}{SUFFIX}{closest(name, have, others)}")
     where = f"{FOLDER}/{name}{SUFFIX}"
     raw = read_yaml(path, kind="study")  # which checks that runs: and vary: are there, and what type each value has
+    lines = key_lines(path.read_text())
     for key in raw:
         if key not in KEYS:
-            hint = near(str(key), KEYS, f"; a study holds {', '.join(KEYS)}")
-            raise SpecError(f"{where}: no key {key!r}{'; it goes under vary:' if key in HEADINGS else hint}")
+            hint = "; it goes under vary:" if key in HEADINGS else near(str(key), KEYS, f"; a study holds {_KEYS_SAID}")
+            raise SpecError(f"{where}:{lines.get((str(key),), 1)}: no key {key!r}{hint}")
     keep = raw.get("keep", RESULTS)
     if keep not in KEEP:
-        raise SpecError(f"{where}: keep: is {' or '.join(KEEP)}, not {keep!r}")
-    several = _scenarios(raw.get("scenarios", []), chain, where)
-    varied = _varied(raw["vary"], where, key_lines(path.read_text()))
-    draws = whole(raw["runs"], f"{where}: runs:")
+        raise SpecError(f"{where}:{lines[('keep',)]}: keep: is {' or '.join(KEEP)}, not {keep!r}")
+    several = _scenarios(raw.get("scenarios") or [], chain, where, lines)
+    varied = _varied(raw["vary"], where, lines)
+    draws = whole(raw["runs"], f"{where}:{lines[('runs',)]}: runs:")
     return Study(name, path, raw.get("description", "").strip(), draws, several, varied, keep)
 
 
@@ -134,25 +136,25 @@ def whole(value: int, where: str) -> int:
     return value
 
 
-def _scenarios(raw: list[str], chain: list[Layer], where: str) -> tuple[str, ...]:
-    if len(set(raw)) < len(raw):
-        raise SpecError(f"{where}: scenarios: names one twice: {', '.join(raw)}")
+def _scenarios(raw: list[str], chain: list[Layer], where: str, lines: dict[tuple, int]) -> tuple[str, ...]:
     have = scenarios.names(chain)
-    for name in raw:
+    for i, name in enumerate(raw):
+        at = f"{where}:{lines[('scenarios', i)]}: scenarios:"
+        if name in raw[:i]:
+            raise SpecError(f"{at} names {name} twice")
         if name == BASE:
-            raise SpecError(f"{where}: scenarios: {BASE} is the project itself, which every study runs; leave it out")
+            raise SpecError(f"{at} {BASE} is the project itself, which every study runs; leave it out")
         if name not in have:
             others = f"; it has {', '.join(have)}" if have else "; write the scenario first"
-            raise SpecError(
-                f"{where}: scenarios: the project has no {scenarios.shown(name)}{closest(name, have, others)}"
-            )
+            raise SpecError(f"{at} the project has no {scenarios.shown(name)}{closest(name, have, others)}")
     return tuple(raw)
 
 
 def _varied(raw: dict, where: str, lines: dict[tuple, int]) -> tuple[Varied, ...]:
     """The entries of vary:, each with its range and the name of its input."""
     if not raw:
-        raise SpecError(f"{where}: vary: says what varies, under {', '.join(f'{h}:' for h in HEADINGS)}")
+        headings = ", ".join(f"{h}:" for h in HEADINGS)
+        raise SpecError(f"{where}:{lines[('vary',)]}: vary: says what varies, under {headings}")
     found = list(_entries(raw, where, lines))
     # what the results call each input: its name:, else the entry's own name, with its model where two have the same
     count = Counter(e.get("name", what) for _, _, what, e, _ in found if "as" not in e)
@@ -198,8 +200,8 @@ def _entries(raw: dict, where: str, lines: dict[tuple, int]) -> Iterator[tuple[s
     for heading, entries in raw.items():
         if heading not in HEADINGS:
             hint = near(str(heading), HEADINGS, f"; it takes {', '.join(HEADINGS)}")
-            raise SpecError(f"{where}: vary: no key {heading!r}{hint}")
-        at = f"{where}:{lines.get(('vary', heading), 1)}: vary: {heading}"
+            raise SpecError(f"{where}:{lines.get(('vary', str(heading)), 1)}: vary: no key {heading!r}{hint}")
+        at = f"{where}:{lines[('vary', heading)]}: vary: {heading}"
         if not entries:
             what = "a model to its coefficients" if heading == COEFFICIENTS else "a name to its range"
             raise SpecError(f"{at}: maps {what}, as {{name: {{from: -20%, to: +20%}}}}")
@@ -210,7 +212,7 @@ def _entries(raw: dict, where: str, lines: dict[tuple, int]) -> Iterator[tuple[s
                 raise SpecError(f"{at}: {model}: maps a coefficient to its range, as {{coef_ivt: {{sd: 10%}}}}")
             for what, entry in those.items():
                 line = f"{where}:{lines.get((*path, str(what)), 1)}"
-                yield heading, None if model is None else str(model), str(what), entry, line
+                yield heading, None if model is None else str(model), str(what), entry or {}, line
 
 
 def _moves_with(entry: dict, heading: str, where: str, called: dict, by_full: dict[str, str]) -> str:
@@ -220,7 +222,7 @@ def _moves_with(entry: dict, heading: str, where: str, called: dict, by_full: di
     name = str(entry["as"])
     input_ = name if name in called else by_full.get(name)
     if input_ is None:
-        others = f"; the inputs are {', '.join(called)}"
+        others = f"; the inputs are {', '.join(called)}" if called else "; one entry at least has a range of its own"
         raise SpecError(f"{where}: as: no input {name!r}{closest(name, [*called, *by_full], others)}")
     if heading == OPTIONS or not called[input_][0].percent:
         raise SpecError(f"{where}: as: {name}: only entries that change by a percent can move together")

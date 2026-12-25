@@ -117,6 +117,14 @@ def test_a_scaled_store_shares_its_codes_and_copies_only_the_float_matrices_it_r
 
 
 # ------------------------------------------------------------------ a scenario
+def test_no_way_at_all_stays_so_also_times_0(tmp_path):
+    with SkimStoreWriter(tmp_path / "s", [1, 2]) as w:
+        w.add("TIME", None, np.array([[1.5, np.inf], [np.nan, 3]], np.float32))
+    with np.errstate(all="raise"):
+        none = SkimStore(tmp_path / "s", times={"TIME": 0}).matrix("TIME", None)
+    assert np.array_equal(none, [[0, np.inf], [np.nan, 0]], equal_nan=True)
+
+
 def test_times_one_makes_the_same_choices_and_a_scaled_run_those_of_a_store_multiplied_before(city, cells):
     matrices, zones = cells
     decoded = CodedMatrix.decoded

@@ -34,6 +34,7 @@ from ..choices.models import ExtensionModel, specs_of
 from ..packages.decl import PackageDecl
 
 if TYPE_CHECKING:
+    from ...coef_edit import Reads
     from .extends import Layer
 
 KEY = "coefficients"
@@ -149,7 +150,7 @@ def _parts(model, target, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, 
             raise SpecError(f"{where}: the model has no coefficients file to change")
         yield spec, _place(pkg, target, spec), changes
         return
-    specs = {_place(pkg, target, s): s for s in reversed(model.specs()) if getattr(s, "coefficients", None)}
+    specs = _files(model, target, pkg)
     names = {
         path: set((tables[path] if path in tables else load_coefficients(_found(pkg, path)))["name"]) for path in specs
     }
@@ -160,15 +161,23 @@ def _parts(model, target, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, 
         yield specs[path], path, changes.filter(pl.col("name") == name)
 
 
+def _files(model: ExtensionModel, target, pkg: PackageDecl) -> dict[Path, ChoiceModel]:
+    """The coefficients files of an extension's own kind of model, each with a spec that reads it, in the order that a
+    name is looked up in them."""
+    return {_place(pkg, target, s): s for s in reversed(model.specs()) if getattr(s, "coefficients", None)}
+
+
 # --------------------------------------------------------------------------- the coefficients there are
 @dataclass(frozen=True)
 class Cell:
-    """One number of a coefficients file, as the project has it."""
+    """One number of a coefficients file, as the project has it: a row that lists work|school is two, as a changed row
+    names one."""
 
     name: str  # as a CSV of changed rows gives it: with sample. or logsum.<name>. before it for the model's sub-models
-    index: str  # as the file writes it: work, work|school, *
+    index: str  # work, work/low, *
     alt: str  # the alternative of a coefficient that differs by alternative
     value: float
+    package: str
     file: Path  # by its path in the package
     rows: tuple[str, ...]  # the index of each row that a CSV of changed rows needs to change it
 
@@ -181,14 +190,13 @@ class Cell:
 def cells(pkg: PackageDecl, model: str) -> list[Cell]:
     """Every number of the coefficients of one of the package's models, of its sample and of its logsums, with the rows
     that the project and the scenario change in place."""
-    from ...coef_edit import reads_of
-    from ...engine import ALT_COLUMN, load_coefficients
+    from ...engine import ALT_COLUMN, ANY, KEY_SEP, index_patterns, load_coefficients
 
     step = next(s for s in pkg.models if s.label == model)
     loaded = step.load()
     parts: list[tuple[str, ChoiceModel, Path]] = []
     if isinstance(loaded, ExtensionModel):
-        parts += [("", s, _place(pkg, step.target, s)) for s in loaded.specs() if getattr(s, "coefficients", None)]
+        parts += [("", s, path) for path, s in _files(loaded, step.target, pkg).items()]
     else:
         parts += [("", s, _place(pkg, step.target, s)) for s in specs_of(loaded) if s.coefficients]
     if isinstance(loaded, ChoiceModel):
@@ -202,23 +210,23 @@ def cells(pkg: PackageDecl, model: str) -> list[Cell]:
     out: list[Cell] = []
     of: dict[str, Path] = {}  # name -> the file a changed row of that name goes to: the first that has it (`_parts`)
     for prefix, spec, path in parts:
-        reads = reads_of(spec) if isinstance(spec, ChoiceModel) else {}
         table = load_coefficients(pkg.changed.get(path) or _found(pkg, path))
-        for name, index, alt, value in table.select("name", "index", ALT_COLUMN, "value").iter_rows():
-            if of.setdefault(prefix + name, path) == path:
-                rows = _rows(index or "", alt or "", reads.get(name, (False, set()))[1])
-                out.append(Cell(prefix + name, index or "", alt or "", float(value), path, rows))
+        reads = _reads(spec, table)
+        each = table.select("name", "index", ALT_COLUMN, "value").rows()
+        given = {
+            (name, (*keys, alt) if alt else keys) for name, index, alt, _ in each for keys in index_patterns(index)
+        }
+        for name, index, alt, value in each:
+            if of.setdefault(prefix + name, path) != path:
+                continue
+            for keys in index_patterns(index):
+                rows = [(*keys, alt) if alt else keys]
+                if rows == [(ANY,)] and reads[name][1]:  # any number of keys: a changed row has a * for each
+                    each_length = [(ANY,) * n for n in sorted(reads[name][1])]
+                    rows = [k for k in each_length if len(k) == 1 or (name, k) not in given]
+                shown = tuple(KEY_SEP.join(k) for k in rows)
+                out.append(Cell(prefix + name, KEY_SEP.join(keys), alt, float(value), pkg.name, path, shown))
     return list(dict.fromkeys(out))
-
-
-def _rows(index: str, alt: str, lengths: set[int]) -> tuple[str, ...]:
-    """The rows that change the number of a row: one for each value it lists, and as many * as the spec gives keys for
-    the row that a lone * makes for any index."""
-    from ...engine import ANY, KEY_SEP, index_patterns
-
-    last = (alt,) if alt else ()
-    keys = [(ANY,) * (n - len(last)) for n in sorted(lengths)] if index == ANY and lengths else index_patterns(index)
-    return tuple(KEY_SEP.join((*k, *last)) for k in keys)
 
 
 def _sub(model, prefix: str, pkg: PackageDecl, where: str) -> tuple[ChoiceModel, Path]:
@@ -254,22 +262,30 @@ def _found(pkg: PackageDecl, path: Path) -> Path:
 
 
 def _changed(spec, table: pl.DataFrame, changes: pl.DataFrame, where: str) -> pl.DataFrame:
-    from ...coef_edit import Reads, override_table, reads_of
-    from ...engine import ALT_COLUMN, KEY_SEP
+    from ...coef_edit import override_table
+    from ...engine import ALT_COLUMN
 
     alternatives = [a for a in table[ALT_COLUMN].unique(maintain_order=True) if a]
-    reads: Reads = {}  # as the file's own rows give each coefficient; a named-alternative spec says it itself
-    for name, index, alt in table.select("name", "index", ALT_COLUMN).iter_rows():
-        by_alt, lengths = reads.get(name, (False, set()))
-        keys = (len(index.split(KEY_SEP)) if index else 0) + bool(alt)
-        reads[name] = (by_alt or bool(alt), lengths if index == "*" else lengths | {keys})
     if isinstance(spec, ChoiceModel):
-        reads |= reads_of(spec)
         alternatives = list(dict.fromkeys([*spec.alternative_names, *alternatives]))
     try:
-        return override_table(spec.name, table, reads, alternatives, changes)
+        return override_table(spec.name, table, _reads(spec, table), alternatives, changes)
     except SpecError as exc:
         raise SpecError(f"{where}: {exc}") from None
+
+
+def _reads(spec, table: pl.DataFrame) -> Reads:
+    """How a spec reads each coefficient of its file: as the file's own rows give it, but a named-alternative spec says
+    it itself."""
+    from ...coef_edit import reads_of
+    from ...engine import ALT_COLUMN, KEY_SEP
+
+    out: Reads = {}
+    for name, index, alt in table.select("name", "index", ALT_COLUMN).iter_rows():
+        by_alt, lengths = out.get(name, (False, set()))
+        keys = (len(index.split(KEY_SEP)) if index else 0) + bool(alt)
+        out[name] = (by_alt or bool(alt), lengths if index == "*" else lengths | {keys})
+    return out | reads_of(spec) if isinstance(spec, ChoiceModel) else out
 
 
 # --------------------------------------------------------------------------- the cache folder

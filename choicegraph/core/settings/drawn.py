@@ -13,7 +13,8 @@ drew written over it. So everything that reads a scenario reads a drawn run, and
 
 `Changes.of` finds what each entry varies in a project (`ProjectDecl`, with a scenario applied or not) and stops at what
 can't vary: a name the project does not have, a percent of 0, two entries for one number, a plain number where the
-scenario sets another. `Changes.files` is what the file of one run says.
+scenario sets another. A number that a scenario sets to 0 or switches off stays as the scenario has it. `Changes.files`
+is what the file of one run says.
 """
 
 from __future__ import annotations
@@ -22,14 +23,18 @@ import fnmatch
 import hashlib
 import re
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 import polars as pl
 import yaml
 
 from ..._near import closest
+from ...data import key_text
 from ...errors import SpecError
 from ...yaml_lines import key_lines
+from ..packages.depends import ALL
 from ..tables.constants import Constants
 from ..world.catalog import Scaling, parse_catalog
 from . import coefficient_rows, options
@@ -37,6 +42,9 @@ from .coefficient_rows import Cell
 from .project_decl import ProjectDecl
 from .ranges import Value
 from .studies import COEFFICIENTS, CONSTANTS, SKIMS, Study, Varied
+
+if TYPE_CHECKING:
+    from ..lint.graph import SystemGraph
 
 OFF = 999.0  # a coefficient at -999 or 999, or beyond, switches an alternative off: it never varies
 _KEYED = re.compile(r"\s*([^\[\]\s]+)\s*(?:\[(.*)\])?\s*")
@@ -73,32 +81,26 @@ class Changes:
     numbers: list[Number]  # constants, coefficients and options
     skims: list[tuple[Varied, list[str]]] = field(default_factory=list)  # each entry, and the skims it fits
     named: Collection[str] | None = None  # the skims of the project's store; None: it is not made yet
+    places: dict[tuple[str, str], tuple[str, Path]] = field(default_factory=dict)  # model, coefficient -> package, file
 
     @classmethod
     def of(cls, study: Study, decl: ProjectDecl, skims: Collection[str] | None) -> Changes:
         """skims: the names of the skims in the store that the runs read, None while it is not made (skims: is then
         not checked)."""
         numbers: list[Number] = []
-        packages = {name: decl.load_package(name) for name in decl.packages}
-        cells: dict[str, list[Cell]] = {}
+        cells = _cells(study, decl)
+        before = _cells(study, replace(decl, scenario=None)) if decl.scenario and decl.scenario.coefficients else cells
         for entry in study.varied:
             if entry.heading == CONSTANTS:
                 numbers += _constants(entry, decl)
             elif entry.heading == COEFFICIENTS:
                 assert entry.model is not None
-                if entry.model not in cells:
-                    pkg = next((p for p in packages.values() if entry.model in [s.label for s in p.models]), None)
-                    if pkg is None:
-                        have = [s.label for p in packages.values() for s in p.models]
-                        raise SpecError(
-                            f"{entry.where}: the project has no model {entry.model}{closest(entry.model, have)}"
-                        )
-                    cells[entry.model] = coefficient_rows.cells(pkg, entry.model)
-                numbers += _coefficients(entry, cells[entry.model])
+                numbers += _coefficients(entry, cells[entry.model], set(before[entry.model]), decl)
             elif entry.heading != SKIMS:
                 numbers.append(_option(entry, decl))
         _once(numbers)
-        out = cls(study, decl, numbers, named=skims)
+        places = {(model, c.name): (c.package, c.file) for model, mine in cells.items() for c in mine}
+        out = cls(study, decl, numbers, named=skims, places=places)
         entries = [e for e in study.varied if e.heading == SKIMS]
         if entries and decl.skims is None:
             raise SpecError(f"{entries[0].where}: project.yaml names no skims:")
@@ -119,7 +121,9 @@ class Changes:
         range_ = self.study.inputs[input_]
         if own is not None or not range_.percent:
             return range_.value(0.0 if own is None else own, drawn)
-        return range_.value(1.0, drawn)
+        times = range_.value(1.0, drawn)
+        skims_only = all(e.heading == SKIMS for e in self.study.varied if e.input == input_)
+        return max(0.0, float(times)) if skims_only else times
 
     def said(self, input_: str) -> str:
         """What an input is in the project, in words: its own value, or how many numbers it stands for."""
@@ -130,15 +134,24 @@ class Changes:
         for entry in (e for e in self.study.varied if e.input == input_):
             if entry.heading == SKIMS:
                 n = next((len(names) for e, names in self.skims if e is entry), 0)
-                parts.append(f"{n} skims" if self.named is not None else "skims")
+                parts.append(f"{n} skim{'s' if n != 1 else ''}" if self.named is not None else "skims")
             else:
                 n = sum(number.entry is entry for number in self.numbers)
                 parts.append(f"{n} number{'s' if n > 1 else ''} of {entry.model or entry.what.partition('[')[0]}")
         return ", ".join(parts)
 
     def notes(self, draws: Sequence[Draws]) -> list[str]:
-        """What the draws do that the study's author may not have meant: a number that changes its sign."""
+        """What the study's author may not have meant. For the project: the draws that change a number's sign. For a
+        scenario: the entries that vary nothing in it."""
         out = []
+        scenario = self.decl.scenario
+        if scenario is not None:
+            moved = {n.entry for n in self.numbers} | {e for e, _ in self.skims}
+            return [
+                f"{e.what}: {scenario.name} has it at 0 or switched off, so it does not vary there"
+                for e in self.study.varied
+                if e not in moved
+            ]
         for input_ in self.study.inputs:
             mine = [n for n in self.numbers if n.entry.input == input_ and _is_number(n.own) and n.own]
             turned = 0
@@ -151,17 +164,39 @@ class Changes:
                 out.append(f"{input_}: {below} of {len(draws)} draws go below 0, where a skim stays at 0")
         return out
 
+    def against(self, graph: SystemGraph) -> list[str]:
+        """Stop at a skim that a step of the run writes; a note for each entry that no step of the run reads. graph: the
+        project's, without a problem."""
+        run = graph.touched[: len(graph.plan.steps)]  # its first steps are those of the run
+        steps = {graph.nodes[t.step].label for t in run}
+        writes = {name: graph.nodes[t.step].label for t in run for where, name in t.writes if where == "skims"}
+        reads = {name for t in run for where, name in t.reads if where == "skims"}
+        out = []
+        for entry in self.study.varied:
+            if entry.heading == SKIMS:
+                own = Scaling({entry.what: 1.0}, entry.at)
+                written = next((n for n in sorted(writes) if own.written([n], writes[n])), None)
+                if written is not None:
+                    raise SpecError(
+                        f"{entry.where}: fits {written}, which the step {writes[written]} writes: only a skim that no "
+                        "step writes can vary"
+                    )
+                names = next(names for e, names in self.skims if e is entry)
+                if names and ALL not in reads and not reads & set(names):
+                    out.append(f"{entry.what}: no step of the run reads it, so no result moves with it")
+            elif entry.heading == CONSTANTS and _split(entry)[0] not in graph.constants_read:
+                out.append(f"{entry.what}: no step of the run reads it, so no result moves with it")
+            elif entry.heading == COEFFICIENTS and entry.model not in steps:
+                out.append(f"{entry.what}: {entry.model} is no step of the run, so only a logsum of it moves a result")
+        return out
+
     def files(self, draws: Draws | None, name: str, description: str) -> tuple[dict[str, str], str]:
         """The scenario file of the run that drew `draws`, <name>.yaml, and the coefficient CSVs beside it, by file name;
         and a digest of all they say but the description. None: nothing is drawn, so the file is the scenario's."""
         scenario = self.decl.scenario
-        constants: dict = dict(scenario.constants) if scenario is not None else {}
-        rows: dict[str, dict[tuple[str, str], float]] = {}  # model -> {(name, index): value}
+        constants: dict = {n: _by_code(v) for n, v in scenario.constants.items()} if scenario is not None else {}
+        rows = self._scenario_rows(drawn=draws is not None)
         given = dict(scenario.options) if scenario is not None else {}
-        for model in scenario.coefficients if scenario is not None else ():
-            assert scenario is not None
-            table = scenario.coefficient_changes(model)
-            rows[model] = {(name, index): value for name, index, value in table.iter_rows()}
         for number in self.numbers if draws is not None else ():
             assert draws is not None
             value = number.value(draws)
@@ -177,7 +212,7 @@ class Changes:
                 given[number.name] = value
         out: dict = {"constants": constants}
         texts: dict[str, str] = {}
-        for model, changed in rows.items():
+        for model, changed in ((m, c) for m, c in rows.items() if c):
             texts[f"{name}.{model}.csv"] = pl.DataFrame(
                 {
                     "name": [n for n, _ in changed],
@@ -193,6 +228,27 @@ class Changes:
         digest = hashlib.sha256("\0".join([*texts.values(), yaml.safe_dump(said)]).encode()).hexdigest()[:16]
         said = {"description": description, **said}
         return {f"{name}.yaml": yaml.safe_dump(said, sort_keys=False, width=120), **texts}, digest
+
+    def _scenario_rows(self, drawn: bool) -> dict[str, dict[tuple[str, str], float]]:
+        """The rows that the scenario changes, model -> {(name, index): value}. drawn: without those that a run draws
+        by another model's name for the same number, as a number is given once."""
+        scenario = self.decl.scenario
+        if scenario is None:
+            return {}
+        by: dict[tuple, tuple] = {}  # a row of a file -> the model and the name that the study varies it by
+        for number in self.numbers if drawn else ():
+            if number.cell is not None:
+                c, bare = number.cell, number.cell.name.rpartition(".")[2]
+                by |= {(c.package, c.file, bare, index): (number.entry.model, c.name) for index in c.rows}
+        out: dict[str, dict[tuple[str, str], float]] = {}
+        for model in scenario.coefficients:
+            mine = out.setdefault(model, {})
+            for name, index, value in scenario.coefficient_changes(model).iter_rows():
+                index = "/".join(key_text(k.strip()) for k in index.split("/"))
+                place = (*self.places.get((model, name), ()), name.rpartition(".")[2], index)
+                if by.get(place, (model, name)) == (model, name):
+                    mine[name, index] = value
+        return out
 
     def _skims(self, draws: Draws | None) -> object:
         """skims: of a run: the scenario's own store when it has one, and every skim that is read times a number."""
@@ -233,6 +289,11 @@ def _is_number(value: object) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool)
 
 
+def _by_code(constant: object) -> object:
+    """A constant as a scenario gives it, a table keyed by text: 1 and '1' are one code."""
+    return {str(k): v for k, v in constant.items()} if isinstance(constant, dict) else constant
+
+
 def _split(entry: Varied) -> tuple[str, str | None]:
     """name[key/key] as its name and what is in the brackets."""
     found = _KEYED.fullmatch(entry.what)
@@ -241,12 +302,12 @@ def _split(entry: Varied) -> tuple[str, str | None]:
     return found[1], found[2]
 
 
-def _checked(entry: Varied, found: list[Number]) -> list[Number]:
-    """The numbers of an entry, once its range can change them: a percent of 0 is 0, and one plain number cannot be the
-    value of numbers that differ."""
+def _checked(entry: Varied, found: list[Number], decl: ProjectDecl) -> list[Number]:
+    """The numbers of an entry that its range changes: a percent of 0 is 0, which is an error in the project and is as
+    meant in a scenario; and one plain number cannot be the value of numbers that differ."""
     if entry.range.percent:
         moving = [n for n in found if n.own != 0]
-        if not moving:
+        if not moving and decl.scenario is None:
             what = "is 0" if len(found) == 1 else f"has {len(found)} numbers, all 0"
             raise SpecError(f"{entry.where}: {what}, and a percent of 0 is 0: give the values themselves")
         return moving
@@ -278,22 +339,39 @@ def _constants(entry: Varied, decl: ProjectDecl) -> list[Number]:
     if scenario is not None and not (entry.range.percent or entry.range.around) and name in scenario.constants:
         given = scenario.constants[name]
         if not isinstance(given, dict) or {n.key for n in found} & {str(k) for k in given}:
-            raise _set_by(entry, decl, ("constants", name))
-    return _checked(entry, found)
+            raise _set_by(entry, decl, ("constants", name), name)
+    return _checked(entry, found, decl)
 
 
-def _set_by(entry: Varied, decl: ProjectDecl, key: tuple[str, str]) -> SpecError:
+def _set_by(entry: Varied, decl: ProjectDecl, key: tuple[str, str], what: str) -> SpecError:
     scenario = decl.scenario
     assert scenario is not None
     line = key_lines(scenario.file.read_text()).get(key, 1)
     how = "" if key[0] == "options" else ": vary it by a percent, which is taken from the scenario's own value"
     return SpecError(
-        f"{entry.where}: the scenario {scenario.name} sets {key[1]} itself ({scenario.label}:{line}), and a plain "
+        f"{entry.where}: the scenario {scenario.name} sets {what} itself ({scenario.label}:{line}), and a plain "
         f"value would undo what the scenario changes{how}"
     )
 
 
-def _coefficients(entry: Varied, cells: list[Cell]) -> list[Number]:
+def _cells(study: Study, decl: ProjectDecl) -> dict[str, list[Cell]]:
+    """The coefficients of each model that the study varies, and of each that the scenario changes."""
+    at: dict[str | None, str] = {e.model: e.where for e in study.varied if e.heading == COEFFICIENTS}
+    if not at:
+        return {}
+    packages = [decl.load_package(name) for name in decl.packages]
+    whose = {step.label: pkg for pkg in packages for step in pkg.models}
+    out = {}
+    for model in dict.fromkeys([*at, *(decl.scenario.coefficients if decl.scenario is not None else ())]):
+        if model in whose:
+            out[model] = coefficient_rows.cells(whose[model], model)
+        elif model in at:
+            raise SpecError(f"{at[model]}: the project has no model {model}{closest(str(model), whose)}")
+    return out
+
+
+def _coefficients(entry: Varied, cells: list[Cell], before: set[Cell], decl: ProjectDecl) -> list[Number]:
+    """before: the cells without the scenario."""
     name, keys = _split(entry)
     mine = [c for c in cells if _fits(name, c.name)]
     if not mine:
@@ -303,16 +381,20 @@ def _coefficients(entry: Varied, cells: list[Cell]) -> list[Number]:
     if not found:
         some = ", ".join(c.shown for c in mine[:4])
         raise SpecError(f"{entry.where}: no row fits [{keys}]; {name} has {some}{' ...' if len(mine) > 4 else ''}")
+    if not (entry.range.percent or entry.range.around):
+        given = next((c for c in found if c not in before), None)
+        if given is not None:
+            assert entry.model is not None
+            raise _set_by(entry, decl, (COEFFICIENTS, entry.model), given.shown)
     on = [Number(entry, c.name, c.value, cell=c) for c in found if abs(c.value) < OFF]
-    if not on:
+    if not on and decl.scenario is None:
         raise SpecError(f"{entry.where}: is at {found[0].value:g}, which switches an alternative off")
-    return _checked(entry, on)
+    return _checked(entry, on, decl)
 
 
 def _fits(pattern: str, value: str) -> bool:
-    """Whether a part of a pattern takes a value: * any text, a|b either; a key that lists several, by any of them."""
-    values = {value, *(v.strip() for v in value.split("|"))}
-    return any(fnmatch.fnmatchcase(v, p.strip()) for p in pattern.split("|") for v in values)
+    """Whether a part of a pattern takes a value: * any text, a|b either."""
+    return any(fnmatch.fnmatchcase(value, p.strip()) for p in pattern.split("|"))
 
 
 def _keys_fit(pattern: str, cell: Cell) -> bool:
@@ -323,9 +405,11 @@ def _keys_fit(pattern: str, cell: Cell) -> bool:
 
 
 def _option(entry: Varied, decl: ProjectDecl) -> Number:
+    if entry.what in options.RUN_OPTIONS:
+        raise SpecError(f"{entry.where}: says how a run is made, which is the same for every run of a study")
     options.check([entry.what], decl, f"{entry.where}: option")
     if decl.scenario is not None and entry.what in decl.scenario.options:
-        raise _set_by(entry, decl, ("options", entry.what))
+        raise _set_by(entry, decl, ("options", entry.what), entry.what)
     return Number(entry, entry.what, decl.options.get(entry.what, "not set"))
 
 
@@ -349,7 +433,11 @@ def _once(numbers: list[Number]) -> None:
     taken: dict[tuple, Number] = {}
     for n in numbers:
         c = n.cell
-        what = (n.entry.heading, n.name, n.key) if c is None else (c.file, c.name.rpartition(".")[2], c.index, c.alt)
+        what = (
+            (n.entry.heading, n.name, n.key)
+            if c is None
+            else (c.package, c.file, c.name.rpartition(".")[2], c.index, c.alt)
+        )
         first = taken.setdefault(what, n)
         if first.entry is not n.entry or first is not n:
             raise SpecError(

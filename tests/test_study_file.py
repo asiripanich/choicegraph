@@ -6,12 +6,13 @@ import polars as pl
 import pytest
 import yaml
 
+from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings import studies
 from choicegraph.core.settings.drawn import Changes
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.settings.ranges import parse, uniforms
 from choicegraph.errors import SpecError
-from citydata import copy_city
+from citydata import copy_city, copy_loop, copy_with_destination
 
 SKIMS = ["train_fare", "bus_fare", "car_time"]
 
@@ -60,6 +61,8 @@ def test_the_draws_of_a_range_where_the_project_has_10(raw, said, low, high, mea
         ({"values": [1, "+3%"]}, "all percents or all plain"),
         ({"values": [1, 1]}, "names one twice"),
         ({"values": [1, 2], "sd": 1}, "stands alone"),
+        ({"values": [1, float("inf")]}, "a list of two or more"),
+        (None, r"says how it varies, as \{from: -20%, to: \+50%\}, \{sd: 10%\} or \{values: \[a, b\]\}$"),
     ],
 )
 def test_a_range_that_is_not_one(raw, match):
@@ -132,11 +135,12 @@ def test_a_study_names_its_inputs(city):
 @pytest.mark.parametrize(
     ("body", "match"),
     [
-        ({"runs": 3, "vary": {}}, "s.yaml: vary: says what varies"),
+        ({"runs": 3, "vary": {}}, "s.yaml:2: vary: says what varies"),
+        ({"runs": 3, "vary": {"constants": {"walk_limit": None}}}, "s.yaml:4: .*walk_limit: says how it varies"),
         ({"runs": 3, "vary": {"coefficients": {"tour_mode": {}}}}, "tour_mode: maps a coefficient to its range"),
         ({"vary": {"constants": {"a": HALF}}}, "needs runs:"),
-        ({"runs": 0, "vary": {"constants": {"a": HALF}}}, "whole number of 1 or more"),
-        ({"runs": 3, "vary": {"constant": {"a": HALF}}}, "no key 'constant'.*constants"),
+        ({"runs": 0, "vary": {"constants": {"a": HALF}}}, "s.yaml:1: runs: is a whole number of 1 or more"),
+        ({"runs": 3, "vary": {"constant": {"a": HALF}}}, "s.yaml:3: vary: no key 'constant'.*constants"),
         ({"runs": 3, "constants": {"a": HALF}, "vary": {}}, "goes under vary:"),
         ({"runs": 3, "vary": {"constants": {"a": 5}}}, "vary.constants.a: expected a mapping"),
         ({"runs": 3, "vary": {"constants": {"a": {"as": "b"}, "b2": HALF}}}, "a: as: no input 'b'.*b2"),
@@ -153,7 +157,10 @@ def test_a_study_names_its_inputs(city):
             "s.yaml:8: vary: constants: b: studies/s.yaml:4: a is called 'b' too",
         ),
         ({"runs": 3, "scenarios": ["base"], "vary": {"constants": {"a": HALF}}}, "base is the project itself"),
-        ({"runs": 3, "scenarios": ["chaep"], "vary": {"constants": {"a": HALF}}}, "no scenarios/chaep.yaml.*cheap"),
+        (
+            {"runs": 3, "scenarios": ["cheap", "chaep"], "vary": {"constants": {"a": HALF}}},
+            "s.yaml:4: scenarios: the project has no scenarios/chaep.yaml.*cheap",
+        ),
         ({"runs": 3, "keep": "all", "vary": {"constants": {"a": HALF}}}, "keep: is results or runs"),
     ],
 )
@@ -226,7 +233,7 @@ def test_what_an_input_is_in_the_project(city):
     of = Changes.of(s, ProjectDecl.load(city), SKIMS)
     assert [of.said(i) for i in s.inputs] == ["3", "2 numbers of fares", "3 numbers of tour_mode", "2 skims"]
     assert [of.own(i) for i in s.inputs] == [3, None, None, None]
-    assert [of.seen(i, 0.5) for i in s.inputs] == [3.5, 1.5, 1.5, 1.5]
+    assert [of.seen(i, 0.5) for i in s.inputs] == [3.5, 1.5, 1.5, 1.5] and of.seen("*_fare", -2) == 0
     draws = [{"walk_limit": -4, "fares": 0, "ferries": -1.5, "*_fare": -2}, dict.fromkeys(s.inputs, 0)]
     assert of.notes(draws) == [
         "walk_limit: changes its sign in 1 of 2 draws",
@@ -255,6 +262,13 @@ def test_what_an_input_is_in_the_project(city):
         ({"skims": {"*_fare": HALF, "bus*": HALF}}, None, "fits bus_fare, and so does"),
         ({"options": {"cars": {"values": [1, 2]}}}, None, "option.*cars"),
         ({"options": {"firms": {"values": [1, 2]}}}, "cheap", "the scenario cheap sets firms itself"),
+        ({"options": {"sample": {"values": [1, 2]}}}, None, "sample: says how a run is made"),
+        ({"options": {"save.state": {"values": [True, False]}}}, None, "save.state: says how a run is made"),
+        (
+            {"coefficients": {"tour_mode": {"b_cost": {"from": -1, "to": 0}}}},
+            "cheap",
+            r"cheap sets b_cost itself \(scenarios/cheap.yaml:2\)",
+        ),
     ],
 )
 def test_an_entry_the_project_cannot_vary(city, vary, scenario, match):
@@ -268,3 +282,115 @@ def test_a_coefficient_of_a_logsum_varies_by_the_name_a_changed_row_has(city):
     s = study(city, {"coefficients": {"tour_mode": {"mu": {"sd": "5%"}}}})
     files, _ = Changes.of(s, ProjectDecl.load(city), None).files({"mu": 0.1}, "r", "")
     assert pl.read_csv(files["r.tour_mode.csv"].encode()).rows() == [("mu", "auto", 0.77), ("mu", "pt", 0.66)]
+
+
+def drawn(project, vary, draws, scenario=None, folder="travel"):
+    """What a run of the study reads: its project, and {(name, index): {column: value}} of each coefficients file that
+    it changes."""
+    of = Changes.of(study(project, vary), ProjectDecl.load(project, scenario=scenario), SKIMS)
+    for name, text in of.files(draws, "r_001", "")[0].items():
+        (project / name).write_text(text)
+    decl = ProjectDecl.load(project, scenario=str(project / "r_001.yaml"))
+    rows = {}
+    for file, changed in decl.load_package(folder).changed.items():
+        for row in pl.read_csv(changed, comment_prefix="#").rows(named=True):
+            key = row.pop("name"), row.pop("index") or ""
+            rows.setdefault(file.name, {})[key] = {k: v for k, v in row.items() if v is not None}
+    return of, decl, rows
+
+
+def test_what_a_scenario_sets_to_0_or_switches_off_does_not_vary_in_it(city):
+    (city / "scenarios" / "free.yaml").write_text(
+        "constants: {walk_limit: 0, fares: {bus: 0}}\ncoefficients: {tour_mode: free.csv}\n"
+    )
+    (city / "scenarios" / "free.csv").write_text("name,index,value\nb_cost,,0\nmu,pt,-999\n")
+    vary = {
+        "constants": {"walk_limit": HALF, "fares": HALF},
+        "coefficients": {"tour_mode": {"b_cost": HALF, "mu[pt]": {**HALF, "name": "pt"}}},
+    }
+    draws = {"walk_limit": 0.5, "fares": 0.5, "b_cost": 0.5, "pt": 0.5}
+    of, decl, rows = drawn(city, vary, draws, "free")
+    assert decl.constants.values == {"walk_limit": 0, "free": 0, "fares": {"train": 1.5, "bus": 0}}
+    assert [rows["tour_mode.csv"][r] for r in (("b_cost", ""), ("mu", "pt"))] == [{"value": 0}, {"value": -999}]
+    assert of.notes([draws]) == [
+        f"{what}: free has it at 0 or switched off, so it does not vary there"
+        for what in ("walk_limit", "b_cost", "mu[pt]")
+    ]
+
+
+def test_a_scenario_that_changes_the_same_number_in_other_words(city):
+    """1 and '1' are one key of a constant's table, and low / train is low/train."""
+    (city / "constants.yaml").write_text("by_size: {1: 2.0, 2: 3.0}\n")
+    (city / "scenarios" / "odd.yaml").write_text("constants: {by_size: {1: 5}}\ncoefficients: {tour_mode: odd.csv}\n")
+    (city / "scenarios" / "odd.csv").write_text("name,index,value\nasc,low / train,0.4\nb_pass,,0.1\n")
+    vary = {"constants": {"by_size": HALF}, "coefficients": {"tour_mode": {"asc[low/*]": {**HALF, "name": "low"}}}}
+    _, decl, rows = drawn(city, vary, {"by_size": 0.5, "low": -0.5}, "odd")
+    assert decl.constants.values == {"by_size": {"1": 7.5, "2": 4.5}}
+    assert rows["tour_mode.csv"]["asc", "low"] == {"shared_ride": -0.75, "train": 0.2, "bus": 0.15}
+    assert rows["tour_mode.csv"]["b_pass", ""] == {"value": 0.1}
+
+
+def test_a_scenario_that_changes_the_same_number_by_a_logsum(tmp_path):
+    project = copy_with_destination(tmp_path / "city")
+    (project / "scenarios").mkdir()
+    (project / "scenarios" / "a.yaml").write_text("coefficients: {tour_destination: a.csv}\n")
+    (project / "scenarios" / "a.csv").write_text("name,index,value\nlogsum.tour_mode.b_cost,,-0.7\n")
+    _, _, rows = drawn(project, {"coefficients": {"tour_mode": {"b_cost": HALF}}}, {"b_cost": 0.5}, "a")
+    assert rows["tour_mode.csv"]["b_cost", ""] == {"value": -1.05}
+
+
+def test_two_packages_with_a_file_of_one_name(tmp_path):
+    project = copy_city(tmp_path / "city", "travel", "landuse", "housing")
+    for package, model in (("landuse", "firm_relocation"), ("housing", "household_move")):
+        models = project / "packages" / package / "models"
+        (models / f"{model}.csv").rename(models / "move.csv")
+        for file in (models / f"{model}.yaml", models / "move.csv"):
+            file.write_text(file.read_text().replace(f"{model}.csv", "move.csv").replace("asc_move_home", "asc_move"))
+    vary = {"coefficients": {"firm_relocation": {"asc_move": HALF}, "household_move": {"asc_move": HALF}}}
+    draws = {"firm_relocation.asc_move": 0.5, "household_move.asc_move": -0.5}
+    _, _, rows = drawn(project, vary, draws, folder="housing")
+    assert rows == {"move.csv": {("asc_move", ""): {"move": -1.45}}}
+
+
+def test_one_of_the_values_a_row_lists_and_a_model_of_several_files(tmp_path):
+    """Of coef_ivt,work|univ only work changes; and income_under_30k is in two files of cdap: the one that is read."""
+    project = tmp_path / "sandag"
+    project.mkdir()
+    (project / "project.yaml").write_text("extends: activitysim/sandag\n")
+    vary = {"cdap": {"income_under_30k": HALF}, "trip_mode_choice": {"coef_ivt[work]": HALF}}
+    draws = {"income_under_30k": 0.5, "coef_ivt[work]": 0.5}
+    s = study(project, {"coefficients": vary})
+    decl = ProjectDecl.load(project)
+    of = Changes.of(s, decl, None)
+    assert [n.cell.file.name for n in of.numbers] == ["cdap_joint_tour.csv", "trip_mode_choice.csv"]
+    _, _, rows = drawn(project, {"coefficients": vary}, draws, folder="activitysim")
+    ivt = rows["trip_mode_choice.csv"]
+    assert (ivt["coef_ivt", "work"], ivt["coef_ivt", "univ"]) == ({"value": -0.048}, {"value": -0.032})
+
+
+def test_a_row_for_any_key_varies_beside_the_rows_that_are_nearer(city):
+    models = city / "packages" / "travel" / "models"
+    spec = models / "tour_mode.yaml"
+    reads = "\n  - (p.q[income_group] + p.q[income_group, income_group]) * cost\n"
+    spec.write_text(spec.read_text().replace("\nutilities:\n", f"\nutilities:{reads}"))
+    with (models / "tour_mode.csv").open("a") as f:
+        f.write("q,*/*,2\nq,*,1\n")
+    s = study(city, {"coefficients": {"tour_mode": {"q": HALF}}})
+    files, _ = Changes.of(s, ProjectDecl.load(city), SKIMS).files({"q": 0.5}, "r", "")
+    assert pl.read_csv(files["r.tour_mode.csv"].encode()).rows() == [("q", "*/*", 3.0), ("q", "*", 1.5)]
+
+
+def test_a_skim_that_a_step_writes_and_an_entry_that_nothing_reads(tmp_path):
+    project = copy_loop(tmp_path / "city")
+    (project / "constants.yaml").write_text("dead: 3\n")
+    with (project / "project.yaml").open("a") as f:
+        f.write("skims: skims\n")
+    graph = describe(project)
+    vary = {"skims": {"car_time": HALF}}
+    with pytest.raises(SpecError, match="s.yaml:4: vary: skims: car_time: fits car_time, which the step assign writes"):
+        Changes.of(study(project, vary), ProjectDecl.load(project), None).against(graph)
+    vary = {"skims": {"*_fare": HALF, "spare": HALF}, "constants": {"dead": HALF}}
+    of = Changes.of(study(project, vary), ProjectDecl.load(project), [*SKIMS, "spare"])
+    assert of.against(graph) == [
+        f"{n}: no step of the run reads it, so no result moves with it" for n in ("spare", "dead")
+    ]
