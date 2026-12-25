@@ -255,6 +255,10 @@ def test_choosers_without_a_link_or_a_period_are_left_out(ran, tours, tmp_path, 
     assert dict(left.select("tour_id", "reason").iter_rows()) == {k: bundle.BLANK for k in gone.values()}
     out = capsys.readouterr().out
     assert "tours.person is empty for 1\n" in out and "tours.period is empty for 1\n" in out
+    b = bundle.Written("m", 9, 9, 4, {bundle.BLANK: 2, bundle.NOT_AVAILABLE: 3}, blank=["tours.x is empty for 2"])
+    assert [line.split(":")[0].strip() for line in b.lines()[1:]] == [
+        "left out 2", "tours.x is empty for 2", "left out 3"
+    ]  # fmt: skip
 
 
 @pytest.mark.parametrize("weights, said", [(["NA"], "in 1 rows, such as 'NA'"), (["low"] * 291, "in 291 rows")])
@@ -350,6 +354,41 @@ def test_a_survey_that_runs_a_package_it_has_no_package_yaml_of(lint):
     assert "has no such file and names travel under run:" in said and "by make_tours. Write the file" in said
 
 
+def test_a_survey_with_the_projects_own_package_yaml(lint):
+    """Said before what the steps that should not run lack themselves."""
+
+    def copied(survey: Path) -> None:
+        ours = survey.parent / "city/packages/travel"
+        more = "  - python: steps.vigour\n    reads: [persons.vigour]\n    writes: [zones.vigour]\n"
+        (survey / "packages/travel/package.yaml").write_text((ours / "package.yaml").read_text() + more)
+        (survey / "packages/travel/steps.py").write_text(
+            (ours / "steps.py").read_text() + "\n\ndef vigour(step): ...\n"
+        )
+
+    said, code = lint(BODY + "  tour_mode: {observed: tours.purpose}\n", change=copied)
+    assert code == 1 and "modes: 1 problem\n" in said, said
+    assert "the survey project runs make_tours, which makes rows of tours" in said
+
+
+def test_a_column_that_a_model_chooses_is_the_surveys_to_hold(ran, tours, tmp_path, capsys):
+    """Running that model would fit the others to what it draws."""
+    city = make_city(tmp_path / "city")
+    models = city / "packages/travel/models"
+    (models / "days.yaml").write_text("model: days\nunit: tours\nalternatives: [one, two]\nutilities: ['0.5']\n")
+    package = city / "packages/travel/package.yaml"
+    text = package.read_text()
+    mode = "  - model: models/tour_mode.yaml\n"
+    package.write_text(text.replace(mode, "  - model: models/days.yaml\n    as: days\n" + mode))
+    spec = models / "tour_mode.yaml"
+    spec.write_text(spec.read_text().replace("* transit_pass", "* transit_pass * (chooser.days == 'two')"))
+    hold_every_table(make_survey(tmp_path / "survey", ran[1], tours, ", tour_mode, days"), ran[1])
+    ask(city, BODY + "  tour_mode:\n")
+    assert main(["lint", str(city), "--estimation", "modes"]) == 1
+    said = capsys.readouterr().out
+    assert "survey/project.yaml: inputs.tours: tours.parquet has no 'days'" in said, said
+    assert "days chooses it in a run, and the survey must hold it" in said and "under steps:" not in said
+
+
 def test_a_survey_needs_no_package_yaml_whatever_our_run_says(ran, tours, tmp_path, capsys):
     """The stages and loops of our run: are not the survey's."""
     city = copy_loop(tmp_path / "city")
@@ -362,6 +401,17 @@ def test_a_survey_needs_no_package_yaml_whatever_our_run_says(ran, tours, tmp_pa
     assert "runs first: nothing" in capsys.readouterr().out
     assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0
     assert f"tour_mode: {tours.height} of {tours.height} choosers written" in capsys.readouterr().out
+
+
+def hold_every_table(survey: Path, project: cg.Project) -> None:
+    """In files of the survey, but for the incomes of the households."""
+    inputs = "data: null\ninputs:\n"
+    for table, links in {"zones": "", "households": "home_zone: home_zone", "persons": "household: household"}.items():
+        df = project.view(table, derived=set())
+        df.drop("income", strict=False).write_parquet(survey / f"inputs/{table}.parquet")
+        inputs += f"  {table}: {{file: {table}.parquet, links: {{{links}}}}}\n"
+    path = survey / "project.yaml"
+    path.write_text(path.read_text().replace("inputs:\n", inputs))
 
 
 def test_what_the_survey_lacks_is_told_with_the_step_that_makes_it(ran, tours, tmp_path, capsys):
@@ -377,13 +427,7 @@ def test_what_the_survey_lacks_is_told_with_the_step_that_makes_it(ran, tours, t
     spec.write_text(spec.read_text().replace("(hh.cars == 1)", "(hh.cars == 1) * (hh.wealth > 0)"))
     survey = make_survey(tmp_path / "survey", ran[1], tours, ", tour_mode")
     (survey / "packages/travel/package.yaml").unlink()
-    inputs = "data: null\ninputs:\n"
-    for table, links in {"zones": "", "households": "home_zone: home_zone", "persons": "household: household"}.items():
-        df = ran[1].view(table, derived=set())
-        df.drop("income", strict=False).write_parquet(survey / f"inputs/{table}.parquet")
-        inputs += f"  {table}: {{file: {table}.parquet, links: {{{links}}}}}\n"
-    project = survey / "project.yaml"
-    project.write_text(project.read_text().replace("inputs:\n", inputs))
+    hold_every_table(survey, ran[1])
     ask(city, BODY + "  tour_mode:\n")
     assert main(["lint", str(city), "--estimation", "modes"]) == 1
     said = capsys.readouterr().out
@@ -502,7 +546,11 @@ def test_shadow_prices_left_out_of_a_choice_among_entities(tmp_path, capsys):
     ask(city, BODY + "  residential_location: {observed: households.went}\n")
     assert main(["lint", str(city), "--estimation", "modes"]) == 1
     said = capsys.readouterr().out
-    assert "household_move makes households.moving; vacant_dwellings makes zones.vacant_dwellings; write this" in said
+    assert "modes: 3 problems\n" in said and "lacks: vacant_dwellings makes zones.vacant_dwellings; write this" in said
+    # who moves is a choice too, which the survey observed
+    assert (
+        "entities.yaml: the models read households.moving, which this file must declare; household_move chooses" in said
+    )
     assert "no step of travel publishes it; list the one that does in the survey project's packages/travel" in said
     (survey / "entities.yaml").write_text(
         "entities:\n  households: {key: hh_id, attrs: [moving, went]}\n  zones: {key: zone_id, attrs: [vacant_dwellings]}\n"

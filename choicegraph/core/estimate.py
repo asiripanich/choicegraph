@@ -953,7 +953,7 @@ def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, fol
         "Rho-squared is against equal shares: everyone taking each alternative they have with the same chance.",
         "",
     ]
-    lines += ["What was not fitted:", ""]
+    lines += ["To know:", ""]
     says = {f.parent.name: json.loads(f.read_text()) for f in sorted(folder.glob("*/bundle.json"))}
     nested = any(b.get("nests") for b in says.values())
     scales = any(r.kind == NEST for lot in lots for r in lot.told)

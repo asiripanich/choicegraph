@@ -104,7 +104,8 @@ class Written:
         for reason, n in self.left_out.items():
             what = f": {self.examples[reason]}" if self.examples.get(reason) else ""
             out.append(f"  left out {n:,}: {reason}{what}")
-        out += [f"    {what}" for what in self.blank]
+            if reason == BLANK:
+                out += [f"    {what}" for what in self.blank]
         if self.never:
             out.append(f"  chosen by nobody in the bundle: {', '.join(self.never)}")
         if self.rows > self.choosers:

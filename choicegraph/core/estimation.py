@@ -60,7 +60,7 @@ from .project_decl import ProjectDecl
 from .runplan import Ref
 from .step_checks import step_id, table_id
 from .step_changes import Names
-from .steps import ModelStep
+from .steps import ModelStep, StepDecl
 from .unread import missing_files
 
 if TYPE_CHECKING:
@@ -312,11 +312,33 @@ def survey(root: str | Path, name: str) -> Survey:
     decl = replace(decl, inputs=_inputs_used(decl, _own(decl, here), graph))
     found = Survey(est, here, decl, graph, problems=wrong)
     if not wrong:
-        found.problems = [*_lacking(found), *graph.problems]
+        found.problems = _spoilers(found) or _lacking(found)
     found.missing = missing_files(decl.inputs, decl.skims, decl.root, decl.options)
     if not found.problems:
         _check(found, where)
+    found.problems = [_placed(p, decl) for p in found.problems]
     return found
+
+
+def _placed(problem: Problem, decl: ProjectDecl) -> Problem:
+    """The problem with the file of an `inputs:` entry it names: two projects have a project.yaml here."""
+    said = re.match(r"(.*?)project\.yaml: inputs(?:\.(\w+))?:", problem)
+    if said is None or said.group(1).endswith("/"):
+        return problem
+    origin = decl.origins.get(f"inputs.{said.group(2)}")
+    folder = next((layer.folder for layer in decl.chain if layer.label == origin), decl.root)
+    return problem.of(f"{said.group(1)}{shown(folder / 'project.yaml')}{problem[said.end(1) + len('project.yaml') :]}")
+
+
+def _spoilers(found: Survey) -> list[Problem]:
+    """The steps that would run and overwrite what the survey holds."""
+    files = {table: _columns(found.decl, table) for table in found.decl.inputs}
+    spoil: dict[str, list[tuple[str, str]]] = {}  # package -> its steps that do, and what they write
+    for t in (t for t in found.graph.touched if t.in_plan):
+        why = next((why for w in sorted(t.writes) if (why := _overwrites(*w, files))), None)
+        if why is not None:
+            spoil.setdefault(t.package, []).append((found.graph.nodes[t.step].label, why))
+    return [_spoils(found, package, those) for package, those in spoil.items()]
 
 
 def _own(decl: ProjectDecl, project: ProjectDecl) -> list[Layer]:
@@ -355,10 +377,11 @@ def _inputs_used(decl: ProjectDecl, own: list[Layer], graph: SystemGraph) -> dic
 
 
 def _lacking(found: Survey) -> list[Problem]:
-    """The columns that the models read and the survey's files lack, with the steps of our project that make them."""
-    lacking = found.graph.lacking
+    """The problems of the graph, those of columns that the survey's files lack with the steps of our project that make
+    them."""
+    lacking, others = found.graph.lacking, list(found.graph.problems)
     if not lacking:
-        return []
+        return others
     ours = describe(found.project.root, decl=found.project)
     makers = {pair: t for t in reversed(ours.touched) for pair in t.writes}
     listed = {(p, label) for p, labels in (found.decl.estimated or {}).items() for label in labels}
@@ -370,8 +393,15 @@ def _lacking(found: Survey) -> list[Problem]:
         if maker is None or label is None or not found.own or (maker.package, label) in listed:
             must = f"; {label} makes it in a run, and the survey must hold it" if label else ""
             out += [Problem(text + must).located()] if text else []
+            continue
+        if _draws(found.project, maker):
+            entities = shown(_package_file(found.own, maker.package).with_name("entities.yaml"))
+            what = f"{entities}: the models read {need.entity}.{need.column}, which this file must declare"
+            out.append(Problem(f"{text or what}; {label} chooses it in a run, and the survey must hold it").located())
         elif need.name not in steps.setdefault(maker.package, {}).setdefault(label, []):
             steps[maker.package][label].append(need.name)
+        undeclared = re.compile(rf"\b{re.escape(need.column)}'?, which {re.escape(need.entity)} does not declare")
+        others = [p for p in others if not undeclared.search(p)]  # said by the step that makes it
     for package, makes in steps.items():
         file = _package_file(found.own, package)
         what = "; ".join(f"{label} makes {_some(columns)}" for label, columns in makes.items())
@@ -383,7 +413,7 @@ def _lacking(found: Survey) -> list[Problem]:
                 f"the columns, declared in the entities.yaml beside it"
             )
         )
-    return out
+    return [*out, *others]
 
 
 def _some(names: list[str], most: int = 5) -> str:
@@ -395,6 +425,16 @@ def _is_model(decl: ProjectDecl, package: str, label: str) -> bool:
         return any(s.label == label and isinstance(s, ModelStep) for s in decl.load_package(package).steps)
     except (SpecError, OSError):  # describe() says what is wrong with the package
         return True
+
+
+def _chooses(step: StepDecl) -> bool:
+    """Whether what a step makes is a choice, which a survey observes, and not something it works out."""
+    return isinstance(step, ModelStep) and ("kind" not in step.options or find_kind(step.options["kind"]).chooses)
+
+
+def _draws(decl: ProjectDecl, maker: Any) -> bool:
+    steps = decl.load_package(maker.package).steps
+    return any(_chooses(s) for i, s in enumerate(steps) if step_id(maker.package, i) == maker.step)
 
 
 def _names(decl: ProjectDecl, package: str) -> Names | None:
@@ -456,11 +496,9 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
     steps = {step_id(p, i): project.declarations.packages[p].steps[i] for p, i in project.plan.steps}
     for t in running:
         found.runs.append(steps[t.step].label)
-        step = steps[t.step]
-        if isinstance(step, ModelStep) and ("kind" not in step.options or find_kind(step.options["kind"]).chooses):
-            found.draws.append(step.label)
+        if _chooses(steps[t.step]):
+            found.draws.append(steps[t.step].label)
     made = {pair for t in running for pair in t.writes}
-    files = {table: _columns(decl, table) for table in decl.inputs}
     for m in found.models:
         found.problems += _columns_there(found, m, made, project)
     notes, wrong = _own_values(found, project)
@@ -468,12 +506,6 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
     found.problems += wrong
     if found.problems:
         return
-    spoil: dict[str, list[tuple[str, str]]] = {}  # package -> its steps that write what the survey holds, and what
-    for t in running:
-        why = next((why for w in sorted(t.writes) if (why := _overwrites(*w, files))), None)
-        if why is not None:
-            spoil.setdefault(t.package, []).append((steps[t.step].label, why))
-    found.problems += [_spoils(found, package, those) for package, those in spoil.items()]
     # what a listed model writes in a run and another one reads: undeclared, no survey file can fill it
     writes = {w: m.model for m in found.models for w in graph.nodes[m.node].writes}
     for m in found.models:
@@ -555,12 +587,18 @@ def _constants(compiled: Any) -> list[str]:
 
 def _spoils(found: Survey, package: str, steps: list[tuple[str, str]]) -> Problem:
     """The problem of a package's steps that write what the survey holds."""
+    labels = [s for s, _ in steps]
     file = _package_file(found.own, package) if found.own else found.decl.root / "packages" / package / "package.yaml"
     if not file.is_file():
         return Problem(
             f"{shown(file)}: the survey project has no such file and names {package} under run:, so it runs every step of "
-            f"the project it extends. That would overwrite what the survey holds, by {_some([s for s, _ in steps])}. Write "
+            f"the project it extends. That would overwrite what the survey holds, by {_some(labels)}. Write "
             f"the file, with only the steps that make what the survey lacks"
+        )
+    if len(steps) > 3:
+        return Problem(
+            f"{shown(file)}: the survey project runs {_some(labels)}, which would overwrite what the survey holds "
+            f"({labels[0]} {steps[0][1]}); keep only the steps that make what the survey lacks"
         )
     said = ", and ".join(f"{label}, which {why}" for label, why in steps)
     return Problem(
