@@ -1,6 +1,8 @@
 """Moving, replacing and deleting files that are open (machine.files, the skim stores, the kernel sources), and whether a
 process is going (machine.spawn.alive)."""
 
+import contextlib
+import json
 import os
 import subprocess
 import sys
@@ -10,11 +12,14 @@ import numpy as np
 import pytest
 
 from choicegraph import DataError
+from choicegraph.cli import main
+from choicegraph.core.saved import state, study_runs
 from choicegraph.kernels import runtime
 from choicegraph.machine import files
 from choicegraph.machine.spawn import alive
 from choicegraph.skimstore import SkimStore, SkimStoreWriter, sync_store
 from choicegraph.twozone import SmallZones, SmallZonesWriter
+from citydata import copy_loop
 
 
 @pytest.fixture
@@ -61,15 +66,21 @@ def test_a_scratch_folder_goes_with_the_store_open_in_it():
 
 @pytest.fixture
 def held(monkeypatch):
-    """held(path): as on Windows while another program has the file open, it cannot be renamed, replaced or deleted."""
-    names: set[str] = set()
+    """held(path): as on Windows while another program has the file open, it cannot be renamed, replaced or deleted, by
+    this name or by another link to it."""
+    files_open: set[tuple[int, int]] = set()
+
+    def which(path, **at):
+        said = os.stat(path, **at)
+        return said.st_dev, said.st_ino
 
     def refusing(act):
-        def one(*paths, **kwargs):
-            for path in map(os.path.abspath, paths):
-                if path in names and os.path.exists(path):
-                    raise PermissionError(13, "Access is denied", path)
-            return act(*paths, **kwargs)
+        def one(*paths, **at):
+            for path in paths:
+                with contextlib.suppress(FileNotFoundError):
+                    if which(path, **at) in files_open:
+                        raise PermissionError(13, "Access is denied", str(path))
+            return act(*paths, **at)
 
         return one
 
@@ -77,7 +88,7 @@ def held(monkeypatch):
         monkeypatch.setattr(os, name, refusing(getattr(os, name)))
     monkeypatch.setattr(files, "sys", SimpleNamespace(platform="win32"))
     monkeypatch.setattr(files, "_WAITS", (0.0,))
-    return lambda path: names.add(os.path.abspath(path))
+    return lambda path: files_open.add(which(path))
 
 
 def _times(folder, value):
@@ -105,6 +116,32 @@ def test_a_copy_of_a_store_that_another_program_reads_is_refused_and_stays_whole
         sync_store(tmp_path / "share", copy)
     assert (SkimStore(copy).matrix("TIME", "AM") == 1).all()
     assert not list(copy.glob("*.partial"))
+
+
+def test_what_another_program_reads_stays_and_stops_nothing(tmp_path, held):
+    """Taking the state out of a finished run, and the room that a run of a study takes."""
+    for name, act in (("lean", state.drop), ("base_001", study_runs.thin)):
+        times = _times(tmp_path / name / "state" / "skims" / "iter_02", 1) / "skims.bin"
+        (tmp_path / name / "state" / "world").mkdir()
+        held(times)
+        act(tmp_path / name)
+        assert times.exists() and not (tmp_path / name / "state" / "world").exists()
+
+
+def test_a_scenario_leaves_the_road_times_of_the_base_that_another_run_reads(tmp_path, held):
+    """Its loop starts from links to them, and drops them once it has two versions of its own."""
+    loop = copy_loop(tmp_path / "loop")
+    (loop / "scenarios").mkdir()
+    (loop / "scenarios" / "one.yaml").write_text("coefficients: {tour_mode: one.csv}\n")
+    (loop / "scenarios" / "one.csv").write_text("name,index,value\nb_cost,,-0.7\n")
+    run = ["run", str(loop), "--option", "households=30", "-q", "--no-compile"]
+    assert main(run) == 0
+    [*_, last] = sorted((loop / "runs" / "base" / "state" / "skims").iterdir())
+    held(last / "skims.bin")
+    assert main([*run, "--scenario", "one"]) == 0
+    skims = loop / "runs" / "one" / "state" / "skims"
+    said = json.loads((loop / "runs" / "one" / "run.json").read_text())["state"]["skim_versions"]
+    assert (skims / "iter_01" / "skims.bin").exists() and all("iter_01" not in v["folder"] for v in said)
 
 
 def _walks(folder, value):

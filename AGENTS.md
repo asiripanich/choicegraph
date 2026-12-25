@@ -256,8 +256,9 @@ These were decided by the project owner. Don't change them without being asked.
   `dict.fromkeys`.
 - choicegraph runs on Windows too. Give every text file and every subprocess that you read or write `encoding="utf-8"` (a test fails on
   Linux when the package does not), and write a path in a message or a file with `yaml_lines.shown` or `.as_posix()`. Windows refuses to move
-  or delete a file that is open or mapped: rename and delete run folders and skim stores with `machine.files.insist` and `discard`. What only
-  one system has (a process's memory, a lock) is one function in `machine/`; `uv run mypy --platform win32` finds what Windows lacks.
+  or delete a file that is open or mapped: rename run folders and skim stores with `machine.files.insist`, and delete them with `delete`,
+  which leaves what another program reads, or `discard`. What only one system has (a process's memory, a lock) is one function in
+  `machine/`; `uv run mypy --platform win32` finds what Windows lacks.
 - To find the rows of ids use `data.RowIndex` (extensions: `extend.positions`), not another argsort and searchsorted. For sparse keys in random
   order a Polars join can be faster, so measure.
 - A value becomes the text it is looked up by (a coefficient's index, a segment, a period, a mode) through `data.key_text`, a column through

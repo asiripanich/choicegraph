@@ -1,7 +1,9 @@
 """save: {state: ...} in project.yaml (whether a run keeps the world and the choice log), and the tables a run writes, a step of
 the run (`write_tables`): chunked, in ActivitySim's names, and joined from the blocks of a run in blocks."""
 
+import gc
 from pathlib import Path
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
@@ -19,6 +21,7 @@ from choicegraph.core.saved import runs
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.core.steps.outputs import parse_tables
+from choicegraph.machine import files
 from citydata import copy_loop
 
 STEP = """  - stage: outputs
@@ -254,8 +257,29 @@ def test_a_project_that_keeps_its_results_only_runs_and_saves_again(tmp_path):
     cg.simulate()
     cg.save()
     cg.save(tmp_path / "copy")
+    del cg
+    gc.collect()  # Windows keeps the road times until the project goes
     for name in ("out", "copy"):
         assert read(tmp_path / name, "tours").height > 0 and not (tmp_path / name / "state").exists()
+
+
+def test_windows_keeps_the_road_times_that_a_project_still_reads(tmp_path, monkeypatch):
+    """Elsewhere a map outlives its file. There the file goes with the project, unless its folder is another run's by then."""
+    monkeypatch.setattr(files, "sys", SimpleNamespace(platform="win32"))
+    proj, out, lean = loop_project(tmp_path), tmp_path / "out", {"save.state": False}
+    cg = run(proj, out, **lean)
+    assert [p.name for p in (out / "state").iterdir()] == ["skims"]  # the rest went
+    assert cg.model("tour_mode").probabilities().height > 0
+    del cg
+    gc.collect()
+    assert not (out / "state").exists()
+    before = run(proj, out, **lean)
+    run(proj, out)
+    del before
+    gc.collect()
+    assert choicegraph.load(out).model("tour_mode").probabilities().height > 0
+    args = ["run", str(proj), "--option", "households=100", "-q", "--no-compile", "--option", "save.state=false"]
+    assert cli([*args, "--name", "one"]) == 0 and not (proj / "runs" / "one" / "state").exists()  # nobody reads on
 
 
 def test_the_command_line_says_how_many_tables_it_saved(tmp_path, capsys):

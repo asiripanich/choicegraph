@@ -28,19 +28,20 @@ This module alone knows these files: a run in blocks puts its blocks' states tog
 
 from __future__ import annotations
 
+import contextlib
 import shutil
 import warnings
+import weakref
 from collections.abc import Callable, Iterable
 from dataclasses import replace
-from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
 
-from ...errors import DataError
-from ...machine.files import insist
+from ...errors import DataError, SpecError
+from ...machine.files import delete, in_use
 from ...narrow import narrow_frame
 from ...timetable import Timetable
 from ..choices.rounds import Chain
@@ -299,19 +300,27 @@ def write(project: Project, folder: Path, part: bool, kept: bool = True) -> dict
     }
 
 
-def drop(folder: Path) -> None:
+def drop(folder: Path, by: Project | None = None) -> None:
     """Take out of a finished run what only a loaded, explained or resumed run reads: all of state/ but the shadow
-    prices, which a later run starts from, and checkpoints, which are saved runs of their own."""
+    prices, which a later run starts from, and checkpoints, which are saved runs of their own. by: the project that saved
+    the run, which may go on reading its skim versions there; where Windows would not let it, they go when it does."""
     here = Layout(folder)
+    keep = [here.shadow, here.checkpoints]
+    if by is not None and in_use(here.skims):
+        keep.append(here.skims)
+        weakref.finalize(by, _drop_ours, runs.claim(folder), folder)
     for path in list(here.state.iterdir()) if here.state.is_dir() else ():
-        if path in (here.shadow, here.checkpoints):
-            continue
-        if path.is_dir() and not path.is_symlink():
-            insist(partial(shutil.rmtree, path), path)
-        else:
-            path.unlink()
+        if path not in keep:
+            delete(path)
     if here.state.is_dir() and not any(here.state.iterdir()):
         here.state.rmdir()
+
+
+def _drop_ours(still_there: Callable[[], None], folder: Path) -> None:
+    """`drop`, if the run that was in the folder is still there (`runs.claim`)."""
+    with contextlib.suppress(SpecError):
+        still_there()
+        drop(folder)
 
 
 def merge(saves: list[Path], states: list[dict], out: Path, partitioned: frozenset[str]) -> dict:

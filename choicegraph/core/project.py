@@ -1127,7 +1127,7 @@ class Project:
             runs.write(folder, {**meta, "status": "running"})
             self._write_results(folder)
             if not kept:  # the summaries read the last road times
-                saved_state.drop(folder)
+                saved_state.drop(folder, by=self)
         runs.write(folder, meta)  # last: until here run.json says the run is being written
         return folder
 

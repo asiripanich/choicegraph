@@ -21,11 +21,10 @@ whether the project changed since.
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
 from ...errors import SpecError
-from ...machine.files import insist
+from ...machine.files import delete
 from ..world.layout import OUTPUTS, STATE
 from . import runs
 
@@ -106,17 +105,10 @@ def thin(folder: Path) -> None:
     and the small files of the run itself at the top of outputs/. The tables, the matrices, the state and the copy of
     the project go."""
     for name in _ROOM:
-        _remove(folder / name)
+        delete(folder / name)
     for path in (folder / OUTPUTS).glob("*/*"):
         if path.name != "summaries":
-            _remove(path)
-
-
-def _remove(path: Path) -> None:
-    if path.is_dir() and not path.is_symlink():
-        insist(lambda: shutil.rmtree(path), path)
-    else:
-        path.unlink(missing_ok=True)
+            delete(path)
 
 
 class Record:

@@ -28,7 +28,7 @@ from .reporting import failure, runlog
 from .reporting.board import Board
 from .reporting.progress import parse_heartbeat, rows_to, working
 from .reporting.screen import wanted
-from .saved import checkpoints, runs, seeds, warm
+from .saved import checkpoints, runs, seeds, state, warm
 from .settings import calibration, coefficient_rows, extends, local
 from .settings.options import given as given_options
 from .settings.project_decl import ProjectDecl
@@ -371,6 +371,8 @@ def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], 
             print(f"stopped before {request.until}; checkpoint saved to {saved.folder}")
             print(f"carry on with: choicegraph run --from {saved.folder} --name NAME")
         else:
+            if not project._save_state:
+                state.drop(saved.folder)  # nobody calls a model of this project any more
             kept = ["the world and the choice log"] if project._save_state else []
             written = len(list(Layout(saved.folder).tables()))
             kept += [f"{written} tables"] if written else []

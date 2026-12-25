@@ -2,7 +2,8 @@
 
 Windows refuses to rename, replace or delete a file that a program has open or mapped into memory, and to rename a folder
 that holds one. Elsewhere it is done, and who has the file open goes on with what it was. `insist` makes the two alike as
-far as this process can: it closes the skim stores that the process itself has open there.
+far as this process can: it closes the skim stores that the process itself has open there. What another process has open it
+cannot close, so what a run only wants out of the way goes with `delete`, which leaves it there.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import time
 import weakref
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from typing import Protocol, TypeVar
 
@@ -52,10 +54,37 @@ def insist(act: Callable[[], T], folder: Path) -> T:
             if sys.platform != "win32":  # no right to the file, which waiting does not give
                 raise
         gc.collect()  # a project that nothing uses any more may hold one
-        for it in [m for m in _MAPPED if folder.absolute() in (m.folder.absolute(), *m.folder.absolute().parents)]:
+        for it in _mapped(folder):
             it.release()
         time.sleep(wait)
     return act()
+
+
+def _mapped(folder: Path) -> list[Mapped]:
+    """What this process maps in the folder, or did before `release`."""
+    return [m for m in _MAPPED if folder.absolute() in (m.folder.absolute(), *m.folder.absolute().parents)]
+
+
+def in_use(folder: Path) -> bool:
+    """Whether to delete the folder takes from this process what it still reads there. Elsewhere than on Windows a mapped
+    file can be read after it is deleted."""
+    return sys.platform == "win32" and bool(_mapped(folder))
+
+
+def delete(path: Path) -> None:
+    """Delete a file or a folder that a run is done with. Windows refuses while another process maps a file of it, by that
+    name or by any other hard link to it, as the runs that start from one base run do with its road times. What cannot be
+    deleted then stays, which takes room on the disk and stops nothing."""
+    act = (
+        partial(shutil.rmtree, path)
+        if path.is_dir() and not path.is_symlink()
+        else partial(path.unlink, missing_ok=True)
+    )
+    try:
+        insist(act, path)
+    except PermissionError:
+        if sys.platform != "win32":
+            raise
 
 
 def discard(folder: str | Path) -> None:

@@ -150,6 +150,8 @@ Import a folder again to get the changes below: a project that an earlier versio
 - A project on another drive than its parent, or than the current folder, works. run.json and the messages about a file of a project (a spec,
   a coefficients file) write its path with `/`; the folder of a run is printed as Windows writes it, `myregion\runs\base`.
 - `status` and a resume take a file for unchanged when only its line ends differ, as git changes them on Windows.
+- Skims and runs that another program still reads no longer stop a run or a study that deletes them, on Windows: what can't be deleted
+  stays. So do the road times of a run in Python with `save: {state: false}`, until its project is gone.
 - Skims that a run still reads can't be made again on Windows: choicegraph stops with a message before it changes them, so the run can go
   on. On every system, small zones made again leave the old ones to a run that reads them; before, its skims changed under it.
 - Two runs started together with kernels that were never compiled no longer stop each other on Windows.
