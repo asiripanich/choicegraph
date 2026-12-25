@@ -242,6 +242,17 @@ def reads(
     return out
 
 
+def left_to_combine(decl: Declarations, packages: Sequence[str], segments: Mapping[str, Segment]) -> int:
+    """How many tables the combine phase counts from every household's rows, as no block can add them up."""
+    divided = partitioned_entities(decl)
+    counted = [p.summary for p in panels(decl, list(packages)).shown.values() if p.summary.table in divided]
+    out = 0
+    for _, filters in _sets(segments):
+        by_blocks = all(_by_blocks(_filter(t, text), decl, divided) for t, text in filters.items())
+        out += sum(not (by_blocks and _by_blocks(s, decl, divided)) for s in counted)
+    return out
+
+
 def _sets(segments: Mapping[str, Segment]) -> Iterator[tuple[str, Filters]]:
     """Everyone, and then each segment: its name and filters."""
     yield EVERYONE, {}

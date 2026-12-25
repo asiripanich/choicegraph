@@ -275,6 +275,8 @@ in `state/` goes but the shadow prices, which a later run can start from. `outpu
 and `run.log` are those of any run, so `choicegraph list`, `status` and `compare` read it as before. What it can't do:
 
 - It can't be loaded, explained or carried on from. The message says so.
+- The Compare screen of `choicegraph ui` shows it for everyone and for the segments that `segments.yaml` had when it ran, as
+  it leaves those tables in `outputs/panels.parquet`. No other filter reaches it.
 - A scenario's loop can't [start from its road times](../scenarios.md#memory-and-time). Keep the base run whole, and only
   the results of its scenarios.
 - `compare` can't leave out the households that either run skipped, as it works the summaries out again for that.
