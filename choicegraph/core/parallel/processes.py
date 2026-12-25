@@ -202,7 +202,7 @@ class _Process:
                 return self.conn.recv()
             except EOFError:
                 return "died", "", None
-        return ("died", "", None) if self.proc.sentinel in ready and not self.conn.poll() else None
+        return ("died", "", None) if not self.proc.is_alive() and not self.conn.poll() else None
 
 
 def _messages(processes: dict[int, _Process], board: Board | None) -> Iterator[tuple[int, str, str, Any]]:
@@ -210,7 +210,7 @@ def _messages(processes: dict[int, _Process], board: Board | None) -> Iterator[t
     its team. The step a process is in goes to the board, what it prints above the board, and the error of the first that
     fails or dies is raised here. The caller may add processes as it goes."""
     while alive := {rank: p for rank, p in processes.items() if not p.done}:
-        ready = wait([x for p in alive.values() for x in (p.conn, p.proc.sentinel)])
+        ready = wait([p.conn for p in alive.values()], 1.0)  # Windows hears Ctrl-C only between two waits
         for rank, p in sorted(alive.items()):
             message = p.receive(ready)
             if message is None:
