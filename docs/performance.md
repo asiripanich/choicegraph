@@ -378,6 +378,8 @@ loaded ActivitySim's tables from just before it, used ActivitySim's own random d
 chooser, and compared each choice. If the specs and the code agree, every choice is the same.
 They are the same in 20 of the 24 steps, including all the location,
 scheduling, tour mode and trip mode choices (logsums within 1e-6).
+[`choicegraph compare activitysim`](import-activitysim.md#6-check-that-it-chooses-the-same) makes the same check on your own
+project.
 
 The check found two real bugs in choicegraph's MTC starter, fixed in
 [PR 437](https://github.com/asiripanich/choicegraph/pull/437): school location computed its
