@@ -12,7 +12,7 @@ import polars as pl
 import pytest
 
 import dashboard_project
-from choicegraph.core.dashboard import arrays, coded, columns, counting, source
+from choicegraph.core.dashboard import arrays, coded, columns, counting, offered, source
 from choicegraph.core.dashboard.index import Index
 from choicegraph.core.dashboard.panels import panels
 from choicegraph.core.project import Project
@@ -502,6 +502,12 @@ def test_the_values_of_a_column(run, plain, monkeypatch):
         "value"
     ]
     assert [v["label"] for v in index.values("households", "home_zone.county", {})["values"]] == ["North", "South"]
+    # many numbers that each have a text are listed too, the most common first
+    monkeypatch.setattr(offered, "MOST", 2)
+    said = index.values("persons", "ptype", {})["values"]
+    assert {v["label"] for v in said} == {"works", "studies", "at home"}
+    assert [v["rows"] for v in said] == sorted((v["rows"] for v in said), reverse=True)
+    monkeypatch.undo()
     ends = plain.project.view("trips")["miles"].drop_nulls()
     assert index.values("trips", "miles", {}) == {"low": ends.min(), "high": ends.max()}
     monkeypatch.setattr(columns, "MOST", 5)
@@ -523,6 +529,11 @@ def test_every_panel_of_the_mtc_starter(tmp_path):
     run = root / "runs" / "base"
     plain, index = Plain(Project.load(run)), Index.open(run)
     assert set(index.shown.left_out) == {"accessibility_peak", "accessibility_offpeak"}
+    for name, table in index.tables({}).items():
+        panel = index.shown.shown[name]
+        if panel.step is not None:
+            assert table.rows, f"{name} counts nobody"
+            assert not table.frame.null_count().sum_horizontal().sum(), f"{name} counts rows it did not choose for"
     for filters in (
         {},
         {"households": "income < 50000 and home_zone_id.county_id == 1", "trips": "trip_mode != 'WALK'"},

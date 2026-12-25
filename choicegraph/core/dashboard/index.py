@@ -33,11 +33,12 @@ from ..saved import runs
 from ..tables import expr as cexpr
 from ..tables.summaries import compute, merged
 from ..world.layout import Layout
-from . import arrays, coded, columns, counting, offered, source
+from . import arrays, coded, columns, counting, meaning, offered, source
 from .arrays import Arrays, InFolder, InMemory
 from .coded import Coded
 from .columns import Columns
 from .levels import Hung, Level, hung, levels, narrow
+from .meaning import Meanings
 from .panels import Panel, Panels, panels
 
 if TYPE_CHECKING:
@@ -117,7 +118,7 @@ class Index:
         self._columns = Columns(self.decl, saved, files, self._skims)
         shown = [(name, p.package, repr(p.summary)) for name, p in self._asked_for.shown.items()]
         steps = [repr(s) for p in self.project.packages for s in self.decl.packages[p].steps]
-        code = Path(offered.__file__ or "").read_text(encoding="utf-8")
+        code = [Path(m.__file__ or "").read_text(encoding="utf-8") for m in (meaning, offered)]
         of["panels"] = _digest([shown, steps, {t: repr(e.attrs) for t, e in self.decl.entities.items()}, code])
         found = files.read(of)
         try:
@@ -143,6 +144,10 @@ class Index:
         links = [dataclasses.astuple(level) for level in self.tree.values()]
         code = [Path(m.__file__ or "").read_text(encoding="utf-8") for m in (arrays, coded, columns, source)]
         return _digest([derived, links, repr(self.decl.constants), code])
+
+    @cached_property
+    def _meanings(self) -> Meanings:
+        return Meanings(self.decl, self.project.packages)
 
     @property
     def _skims(self) -> Skims | None:
@@ -285,13 +290,13 @@ class Index:
             writers, zones = offered.writers_of(self.decl, self.project.graph.touched), str(self.project.world.zones)
             for each in self.tree:
                 self._made.offered[each] = offered.of_table(
-                    self.decl, writers, self._asked_for, self._columns.source, each, zones
+                    self._meanings, writers, self._asked_for, self._columns.source, each, zones
                 )
         return [dict(c) for c in self._made.offered[table]]
 
     def values(self, table: str, column: str, masks: Mapping[str, np.ndarray | None]) -> dict:
         """What the column holds in the rows the masks keep (core.dashboard.offered)."""
-        found = offered.held(self.decl, self._columns, self._arrays, table, column, masks.get(table))
+        found = offered.held(self._meanings, self._columns, self._arrays, table, column, masks.get(table))
         self._columns.rest()
         return found
 

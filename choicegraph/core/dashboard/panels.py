@@ -8,7 +8,9 @@ rows its `filter:` lets through, and the column it writes.
     mandatory_scheduling   {from: tours, where: tour_type == 'work', share_of: start}
 
 A model that chooses a zone is shown by how far away it is, by the distance its utilities read, as a table with a row for each zone
-says little. A model that writes several columns is shown by the first. The other steps and models have no table, and `left_out` says why.
+says little. A model that writes several columns is shown by the first. One that writes to the row its choosers belong to is shown by
+that column, for its choosers: joint_tour_participation counts the participants by how many go on their tour. The other steps and
+models have no table, and `left_out` says why.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from ..steps.steps import ModelStep, find_kind
 from ..tables import expr as cexpr
 from ..tables.summaries import Summary
 from ..world.links import partitioned_entities, relations_of
+from .meaning import Meanings
 
 MILES = (0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, float("inf"))  # the bins of a distance, whatever its unit
 
@@ -58,18 +61,18 @@ def panels(decl: Declarations, packages: list[str]) -> Panels:
     taken = {s for name in packages for s in decl.packages[name].summaries}
     shown: dict[str, Panel] = {}
     left_out: dict[str, str] = {}
-    distance = _distance_of([s for _, s in models])
+    distance, meanings = _distance_of([s for _, s in models]), Meanings(decl, packages)
     for package, step in models:
         name = step.label if step.label not in taken else f"{package}.{step.label}"
         taken.add(name)
         try:
-            shown[name] = _of_model(decl, package, step, name, divided, distance)
+            shown[name] = _of_model(meanings, package, step, name, divided, distance)
         except _None as why:
             left_out[name] = str(why)
     for package in packages:
         for s in decl.packages[package].summaries.values():
             name = s.name if s.name not in shown else f"{package}.{s.name}"
-            text = {} if s.share_of is None or s.table is None else _text(decl, s.table, s.share_of)
+            text = {} if s.share_of is None or s.table not in decl.entities else meanings.of(s.table, s.share_of)
             shown[name] = Panel(name, package, s, text=text)
     return Panels(shown, left_out)
 
@@ -79,33 +82,37 @@ class _None(Exception):
 
 
 def _of_model(
-    decl: Declarations, package: str, step: ModelStep, name: str, divided: frozenset[str], distance: str | None
+    meanings: Meanings, package: str, step: ModelStep, name: str, divided: frozenset[str], distance: str | None
 ) -> Panel:
-    model = step.load()
-    if not isinstance(model, ChoiceModel) and "kind" not in step.options:
-        raise _None(f"it chooses among the rows of {getattr(model, 'alternatives', None) or 'a table'}, one by one")
-    entity = getattr(model, "choosers", None)
+    decl, model = meanings.decl, step.load()
+    entity = getattr(model, "choosers", None) or getattr(model, "chooser", None)
     if entity not in divided:
         raise _None(f"its choosers ({entity}) belong to no household")
+    if not isinstance(model, ChoiceModel) and "kind" not in step.options:
+        raise _too_many(getattr(model, "alternatives", None) or "a table")
     where = _filter(decl, model, entity)
     link = decl.link(entity, step.options["link"]) if "link" in step.options else None
     if link is not None and isinstance(model, ChoiceModel) and model.od:
         value = _far(model, _Reads(decl, model, entity), link.name, distance)
-        both = f"({where}) and {link.name} >= 0" if where else f"{link.name} >= 0"
-        summary = Summary(name, "bins", table=entity, where=both, value=value, bins=MILES)
+        there = _all_of(where, f"{link.name} >= 0")
+        summary = Summary(name, "bins", table=entity, where=there, value=value, bins=MILES)
         return Panel(name, package, summary, step.label, step.stage)
-    table, column = entity, step.as_column[0] if step.as_column else link.name if link else ""
-    if not column:
-        table, column = _first_written(decl, step, model, entity, divided)
-    return Panel(
-        name,
-        package,
-        Summary(name, "share_of", table=table, where=where if table == entity else None, share_of=column),
-        step.label,
-        step.stage,
-        _text(decl, table, column),
-        _nests(model),
-    )
+    if step.as_column:
+        column = step.as_column[0]
+    elif link is not None:
+        if not meanings.lists(link.target):
+            raise _too_many(link.target)
+        column = link.name
+    else:
+        column = _first_written(decl, step, model, entity)
+        if where is None:  # rows made after the model ran hold nothing here, and nothing equals nothing
+            where = f"{column} == {column}"
+    summary = Summary(name, "share_of", table=entity, where=where, share_of=column)
+    return Panel(name, package, summary, step.label, step.stage, meanings.of(entity, column), _nests(model))
+
+
+def _too_many(rows: str) -> _None:
+    return _None(f"each choice is one of the rows of {rows}, and a table with a line for each of them says little")
 
 
 def _filter(decl: Declarations, model: object, entity: str) -> str | None:
@@ -113,44 +120,62 @@ def _filter(decl: Declarations, model: object, entity: str) -> str | None:
     condition = getattr(model, "filter", None)
     if condition is None:
         return None
-    return unparse(_Reads(decl, model, entity).table_of(condition.tree))
+    return _all_of(unparse(_Reads(decl, model, entity).table_of(condition.tree)))
 
 
-def _first_written(
-    decl: Declarations, step: ModelStep, model: object, entity: str, divided: frozenset[str]
-) -> tuple[str, str]:
-    """The first column that a model without as: or link: writes, of its choosers if it writes one, and its table: a
-    column its `sequence:` keeps, else one its kind says it writes."""
+def _all_of(*conditions: str | None) -> str | None:
+    """The conditions as one, each part of them said once: a spec and its step often name the same rows."""
+    parts: dict[str, ast.expr] = {}
+
+    def add(tree: ast.expr) -> None:
+        if isinstance(tree, ast.BoolOp) and isinstance(tree.op, ast.And):
+            for each in tree.values:
+                add(each)
+        else:
+            parts.setdefault(ast.unparse(tree), tree)
+
+    for condition in conditions:
+        if condition is not None:
+            add(ast.parse(condition, mode="eval").body)
+    if len(parts) < 2:
+        return next(iter(parts), None)
+    return ast.unparse(ast.BoolOp(ast.And(), list(parts.values())))
+
+
+def _first_written(decl: Declarations, step: ModelStep, model: object, entity: str) -> str:
+    """The first column that a model without as: or link: writes, one its `sequence:` keeps or its kind says it writes: of its choosers
+    if it writes one, else of the row that a link of theirs leads to (tour.number_of_participants)."""
     sequence = getattr(model, "sequence", None)
-    written = [f"{entity}.{c}" for c in (sequence.keep if sequence is not None else ())]
+    written = [(entity, str(c)) for c in (sequence.keep if sequence is not None else ())]
     if "kind" in step.options:
-        written += find_kind(step.options["kind"]).touches("writes", model, step.own_options(decl))
-    columns = [
-        (t, c) for t, _, c in (w.partition(".") for w in written) if c and t in divided and not _links(decl, t, c)
-    ]
-    if not columns:
-        raise _None("its choices stay in the choice log: an as: in its step would make them a column")
-    return next((at for at in columns if at[0] == entity), columns[0])
+        touched = find_kind(step.options["kind"]).touches("writes", model, step.own_options(decl))
+        written += [(table, column) for table, _, column in (t.partition(".") for t in touched) if column]
+    leads = {link.target: f"{link.name}." for link in reversed(decl.one_links(entity))}
+    for near in ([entity], leads):
+        for table, column in written:
+            if table in near and not _links(decl, table, column):
+                return column if table == entity else leads[table] + column
+    raise _None("its choices stay in the choice log: an as: in its step would make them a column")
 
 
 def _links(decl: Declarations, table: str, name: str) -> bool:
     return f"{table}.{name}" in decl.links
 
 
-def _text(decl: Declarations, entity: str, column: str) -> dict[object, str]:
-    declared = decl.entities[entity].attrs.get(column)
-    return {} if declared is None else {code: str(says) for code, says in declared.codes.items() if says}
-
-
 def _nests(model: object) -> dict[object, str]:
-    """alternative -> the nest at the top of the tree it is in, for a nested logit."""
+    """alternative -> the nest at the top of the tree it is in, for a nested logit. A nest that holds every alternative tells none
+    apart, so the nests in it count as the top."""
     nests = {n.name: n.members for n in getattr(model, "nests", ())}
     inside = {member for members in nests.values() for member in members}
 
     def leaves(name: str) -> list[str]:
         return [leaf for m in nests[name] for leaf in leaves(m)] if name in nests else [name]
 
-    return {leaf: top for top in nests if top not in inside for leaf in leaves(top)}
+    top = [name for name in nests if name not in inside]
+    everything = {a.name for a in getattr(model, "alternatives", ())}
+    while len(top) == 1 and set(leaves(top[0])) >= everything:
+        top = [name for name in nests[top[0]] if name in nests]
+    return {leaf: name for name in top for leaf in leaves(name)}
 
 
 # --------------------------------------------------------------------------- a model's formulas as a table's
