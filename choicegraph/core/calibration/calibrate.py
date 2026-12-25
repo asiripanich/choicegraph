@@ -630,7 +630,8 @@ class View:
         # rows that earlier models decide and no model here is worked out for: as drawn, weighted by those models
         weighed = np.setdiff1d(np.concatenate([w[key].to_numpy() for _, w in factors] or [empty]), stood)
         if weighed.size:
-            rows = summaries.counted_rows(s, table().filter(pl.col(key).is_in(weighed)), skims, self.where, constants)[0]
+            drawn = table().filter(pl.col(key).is_in(weighed))
+            rows, _ = summaries.counted_rows(s, drawn, skims, self.where, constants)
             rows = rows.with_columns(pl.lit(0, dtype=pl.Int64).alias("__cell"))
             part = self._part(None, [self._entries(rows, keys)], keys, weighted)
             if part is not None:
