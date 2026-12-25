@@ -84,6 +84,11 @@ except where a fix below says otherwise. The first run after the update compiles
 - `balance: match` settles when no chooser can take some of the supply, because it is unavailable or ruled out by a utility such as -999.
   The expected method and a choice among entities aimed at the whole supply, so they never settled and ran every round; the others now
   get all of the demand.
+- No shadow price of the expected method or of a choice among entities brings a chooser to an alternative that a utility such as -999
+  rules out for them. A price grew until it did, wherever a few choosers could take an alternative and its target was more than they are,
+  and the run called that settled.
+- No prices fit an alternative that should have more than all who can take it, nor a zone model with `balance: ceiling` and fewer places
+  than choosers. The rounds now stop at the nearest that prices come to, and the warning says why; they ran all of their rounds.
 - A choice among entities warns when its shadow prices have not settled after `max_iterations` rounds, as a zone model does. When its
   demand is more than the supply that the choosers can take, the message says how much of the supply that is.
 
@@ -321,6 +326,7 @@ Import a folder again to get the changes below: a project that an earlier versio
   runs on.
 - `Snapshot.path_values` takes all the link paths at once and returns `{path: values}`.
 - `choicegraph.spec_files.forget()` drops the specs, compiled models and expressions that a session keeps for the files it read.
+- `ShadowPrices(..., expected=True)` says that the expected method found the prices; it was `in_sample=False`.
 - `log.choices(model, run=..., columns=[...])` reads only the run and the columns named.
 - Removed, as nothing used them: `access=` and `memory_plan` of `SkimStore`; `dtype=` of `SkimStoreWriter`; `dtype=`, `sep=` and
   `check_precision=` of `convert_omx`; `sep=`, `compression=` and `dtype=` of `export_omx`; `compression=` of `write_omx`; `IndexedSkims`;

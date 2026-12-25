@@ -156,7 +156,7 @@ def test_shadow_prices_that_close_every_zone_in_reach_stop_and_say_so(ctx, sampl
         own = {k: raw[k] for k in ("unit", "od", "alternatives_from", "alternatives", "utilities")}
         subs = {SAMPLE_KEY: compile_model(parse_spec({"model": "place_sample", **own}), COEFS)}
     closed = np.where(np.arange(len(zones)) < len(zones) // 2, -np.inf, 0.0)[None, :]
-    prices = ShadowPrices(zones, ("*",), closed, in_sample=False)
+    prices = ShadowPrices(zones, ("*",), closed, expected=True)
     model, draws = compile_model(parse_spec(raw), COEFS, subs), RandomStreams(1).step("s")
     with pytest.raises(NoAlternative, match="the shadow price .minus infinity where there is no supply. leaves"):
         model.bind(ctx, shadow=prices, draws=draws)

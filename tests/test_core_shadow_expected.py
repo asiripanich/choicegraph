@@ -79,10 +79,10 @@ def test_a_run_finds_its_way_back_from_the_prices_of_one_with_too_few_jobs(tmp_p
     proj = core(tmp_path, sample=False)
     jobs(proj, 0.5)
     cg = choicegraph.open(proj)
-    with pytest.warns(UserWarning, match="still more than 0.5% off the supply after 200 rounds"):
+    with pytest.warns(UserWarning, match="add up to 600.0, and the supply they can take to 300.0"):
         cg.simulate()
     short = cg.results["workplace_location"].shadow
-    assert not short["converged"].any()
+    assert not short["converged"].any() and short["iterations"].max() < 10
     assert short.group_by("segment").agg(pl.col("value").max())["value"].to_list() == [0, 0]
     cg.save(proj / "runs" / "short")
     file = proj / "runs" / "short" / "state" / "shadow_prices" / "workplace_location.parquet"
@@ -97,6 +97,27 @@ def test_a_run_finds_its_way_back_from_the_prices_of_one_with_too_few_jobs(tmp_p
     assert cold["converged"].all() and warm["converged"].all() and warm["iterations"].max() < 10
     assert np.abs(cold["value"] - warm["value"]).max() < 0.02 and (cold["value"] < -1).any()
     assert np.abs(cold["modelled"] - warm["modelled"]).max() <= 5  # the choosers whose draw is at the edge
+
+
+def test_no_price_brings_a_worker_to_a_zone_that_is_ruled_out_for_them(tmp_path):
+    """Ten workers can take zone 4, which has jobs for fifty. A saved price of 2,000 for it is more than the -999 of the
+    others."""
+    proj = core(tmp_path, sample=False)
+    spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
+    out = "  - -999 * (dest.zone_id == 4) * (chooser.person_id > 10)\n"
+    spec.write_text(spec.read_text().replace("utilities:\n", "utilities:\n" + out))
+    for options in ({}, {"shadow_prices": "runs/high"}):
+        cg = choicegraph.open(proj, options=options)
+        with pytest.warns(UserWarning, match="more than all who can take them, such as 4 with 50.0 where 10.0"):
+            cg.simulate()
+        table = cg.results["workplace_location"].shadow
+        assert not table["converged"].any() and table["iterations"].max() < 20
+        assert cg.view("persons").filter(pl.col("workplace_zone_id") == 4)["person_id"].to_list() == [*range(1, 11)]
+        if not options:
+            cg.save(proj / "runs" / "high")
+            file = proj / "runs" / "high" / "state" / "shadow_prices" / "workplace_location.parquet"
+            high = pl.when(pl.col("zone") == 4).then(2000.0).otherwise(pl.col("value"))
+            table.with_columns(value=high).write_parquet(file)
 
 
 @pytest.mark.parametrize("balance", ["match", "ceiling"])

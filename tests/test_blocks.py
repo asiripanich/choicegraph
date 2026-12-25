@@ -168,6 +168,10 @@ def check_same_run(one, many, tables):
 def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, blocks_at_once):
     n, k = blocks_at_once
     project = shadow_with_tours(tmp_path / "project", method)
+    if method == "expected":  # with a zone that few can take, which has jobs for more
+        spec = project / "packages" / "work" / "models" / "workplace_location.yaml"
+        few = "utilities:\n  - -999 * (dest.zone_id == 4) * (chooser.person_id > 10)\n"
+        spec.write_text(spec.read_text().replace("utilities:\n", few))
     one = whole_run(project, tmp_path / "one")
     plan = plan_of(project)
     outcome = blocks.run(RunRequest(project, quiet=True), plan, n, k, out=tmp_path / "many")

@@ -1,10 +1,16 @@
 """Shadow prices for a choice among entities: balance match and ceiling."""
 
 import numpy as np
+import polars as pl
 import pytest
 
-from choicegraph.core.choices.capacity import balance
+from choicegraph.core.choices.capacity import Solve, balance, nearest
+from choicegraph.core.choices.choice import choosing
+from choicegraph.core.choices.entity_choice import _choices, parse_entity_choice, prices
+from choicegraph.data import DataContext
+from choicegraph.engine import compile_model
 from choicegraph.errors import DataError
+from choicegraph.rng import RandomStreams
 
 
 # ===================================================================== capacity
@@ -91,6 +97,51 @@ def test_the_prices_of_another_run_leave_no_alternative_out(mode, start):
     assert cold.converged and far.converged
     np.testing.assert_allclose(far.demand, cold.demand, rtol=1e-4)
     assert mode == "match" or (far.constants <= 0).all()
+
+
+@pytest.mark.parametrize("start", [None, np.array([0, 0, 0, 0, 959.0])])
+def test_an_alternative_with_fewer_takers_than_its_target_gets_them_and_no_more(start):
+    """Whatever its price, also one that an earlier run left, and it is not called settled."""
+    U = np.random.default_rng(0).normal(0, 1, (1000, 5))
+    U[15:, 4] = -999.0
+    res = balance(U, np.ones(1000), np.full(5, 200.0), "match", start=start)
+    assert not res.converged and res.iterations < 10 and res.supply.tolist() == [200] * 5
+    np.testing.assert_allclose(res.demand, [246.25] * 4 + [15], rtol=0.005)
+    said = Solve().not_settled("home", "match", np.arange(11, 16), res.supply, res.demand, res.takers)
+    assert "home: no shadow prices can fit the demand to the supply: 1 of its alternatives should have more" in said
+    assert "such as 15 with 200.0 where 15.0 can" in said
+
+
+def test_what_an_alternative_leaves_goes_to_the_others_as_far_as_they_can_take_it():
+    """The second has room for its share and not for its part of what the first leaves. A segment of its own is left as it
+    is, and one of a ceiling with too little room is over it everywhere by the same share."""
+    target, takers = np.array([[50.0, 30, 20], [50, 30, 20]]), np.array([[10.0, 40, 100], [100, 100, 100]])
+    need = target.sum(axis=1, keepdims=True)
+    aim, near = nearest(target, need, takers, "match")
+    assert near.tolist() == [[10, 40, 50], [50, 30, 20]] and aim[0].tolist() == [125, 75, 50]
+    assert nearest(target, need * 2, takers, "ceiling")[1].tolist() == (target * 2).tolist()
+
+
+def test_a_household_never_takes_a_dwelling_that_is_ruled_out_for_it():
+    """Three of ten can take the first two dwellings, which should have three each: their prices go up in every round."""
+    raw = {
+        "model": "home",
+        "chooser": "households",
+        "alternatives": "dwellings",
+        "utility": ["p.b * far * chooser.far"],
+    }
+    model = parse_entity_choice({**raw, "coefficients": "home.csv", "shadow_pricing": {"supply": "free"}})
+    homes = pl.DataFrame({"household_id": np.arange(1, 11), "far": [0] * 3 + [1] * 7, "weight": 1.0})
+    dwellings = pl.DataFrame({"dwelling_id": [11, 12, 21], "far": [1, 1, 0], "free": [3, 3, 4]})
+    keys = {"households": "household_id", "dwellings": "dwelling_id"}
+    data = DataContext({"households": homes, "dwellings": dwellings}, keys, zones="dwellings")
+    bound = compile_model(model.spec, {"b": -60.0}).bind(data, homes)
+    with pytest.warns(UserWarning, match="home: the expected demand is still more than 0.5% off"):
+        found = prices(model, bound, dwellings, Solve())
+    assert (found.constants[:2] > 60).all()
+    with choosing("eet"):
+        took = _choices(model, bound, RandomStreams(1), "micro", found)
+    assert took.options[3:].tolist() == [21] * 7
 
 
 def test_an_alternative_far_below_the_others_is_not_ruled_out():

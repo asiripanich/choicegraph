@@ -30,6 +30,7 @@ from ...engine import BoundModel, CompiledModel, probabilities_and_logsums
 from ...errors import DataError, SpecError
 from ...no_alternative import closed_by_prices
 from ...rng import RandomStreams, alt_keys, pick_with_errors
+from ...shadow import for_takers
 from ...spec import ChoiceModel, model_name, template_alternative, utility_terms
 from ...spec_tree import FUNCTIONS, PARAM
 from ..tables import expr as cexpr
@@ -283,7 +284,8 @@ def prices(
         start=start,
     )
     if not found.converged:
-        warnings.warn(how.not_settled(model.name), stacklevel=2)
+        said = how.not_settled(model.name, cap.balance, bound.alt_ids, found.supply, found.demand, found.takers)
+        warnings.warn(said, stacklevel=2)
     return found
 
 
@@ -321,7 +323,7 @@ def _choices(
     """The choices of the choosers bound, at the shadow prices found."""
     U, extra = bound.utilities(), None
     if found is not None:
-        U = U + found.constants[None, :]
+        U = U + for_takers(U, found.constants)
         extra = {"shadow_price": (np.where(np.isfinite(found.constants), found.constants, 0.0), True)}
     P, LS = probabilities_and_logsums(U)
     closed = np.isneginf(LS)

@@ -23,7 +23,8 @@ How it works, in three parts:
 2. The prices move on the expected demand, the sum of every chooser's probabilities, by segment and zone:
    `price += damping * ln(supply / demand)`, the supply scaled to each segment's choosers. Nothing is re-run in
    these rounds and no draw is made, so a model with no sample finds the same prices whatever the seed. A zone
-   that supplies nothing is closed to its segment, and one that no chooser can take is left out. Segments with
+   that supplies nothing is closed to its segment, and only the choosers who can take a zone count for it
+   (shadow.can_take): no price brings the others there, in these rounds and in the final run. Segments with
    the same supply in every zone (income groups that compete for the same jobs) share it, and one price per
    zone: only the sum of their demand is held to it.
 3. The model runs once more with the final prices and chooses as any run does. Its sample model draws without
@@ -34,7 +35,8 @@ How it works, in three parts:
 The result's `shadow` table (and `state/shadow_prices/<model>.parquet`) has the same columns as the ActivitySim
 methods': segment, zone, method, target (the supply scaled to the segment's choosers), modelled (the final run's
 choices), value (the price), iterations and converged (whether the expected demand came within `tolerance` of
-the supply in every zone that some chooser could reach). Of segments that share their supply, only the sums over
+the supply in every zone that some chooser could reach; not so when a zone's target is more than all who could, which
+a warning says). Of segments that share their supply, only the sums over
 them are comparable: each one's own choices follow the model, not the target.
 
 The spec's `balance:` says what the prices aim at. `match` (the default) gives each zone its share of the
@@ -56,8 +58,8 @@ import polars as pl
 
 from ...engine import softmax
 from ...errors import SpecError
-from ...shadow import ShadowPrices
-from .capacity import GRAIN, Solve, can_take, capped, gaps, moved
+from ...shadow import ShadowPrices, for_takers
+from .capacity import GRAIN, Solve, capped, gaps, moved, nearest
 from .choice import ChoiceResult, _stream, weights_of
 from .shadow_targets import ShadowTargets, saved_values
 
@@ -69,12 +71,16 @@ HOLD_GB = 4.0  # the most a model with no sample may hold of every chooser's uti
 class _Held:
     """One chunk of choosers, as the rounds need them."""
 
-    U: np.ndarray  # (n, J) float32: utilities without prices, sample correction included; -inf where not available
+    U: np.ndarray  # (n, J) float32: utilities without prices, sample correction included; -inf where not theirs to take
     cols: (
         np.ndarray | None
     )  # (n, J) int32: the zone (a column of the prices) of each utility; None: every zone in order
     weight: np.ndarray  # (n,) float32
     row: np.ndarray  # (n,) int64: the row of the prices each chooser's segment has
+
+    def prices(self, values: np.ndarray) -> np.ndarray:
+        """The price of each utility, from the prices by segment and zone."""
+        return values[self.row] if self.cols is None else values[self.row[:, None], self.cols]
 
 
 def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
@@ -95,17 +101,21 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
     shared[group] = S
     values = np.where(shared > 0, 0.0, -np.inf)
     balance = model.shadow_pricing.balance
-    # the zones that some chooser can take: the others' supply holds nobody
-    reach = team.sum("shadow: zones in reach", _demand(held, values, can_take)) > 0
+    for part in held:
+        part.U += for_takers(part.U, part.prices(values)).astype(np.float32)
+    takers = team.sum("shadow: who can take each zone", _demand(held, values, np.isfinite))
+    reach = takers > 0
     saved = targets.saved_prices(scaled=balance == "match")
     if saved is not None:  # a closed zone stays closed; segments that share a row saved the same prices
         for row, was in zip(group, saved, strict=True):
             values[row] = np.where(np.isfinite(values[row]) & np.isfinite(was), was, values[row])
         values = capped(values, reach) if balance == "ceiling" else values
     converged, rounds, log = False, 0, []
+    demand = target = np.zeros_like(shared)
     for rounds in range(1, how.max_iterations + 1):
         demand = team.sum("shadow: expected demand", _demand(held, values))
         target = scaled(shared, demand, reach) if balance == "match" else shared
+        aim, near = nearest(target, demand.sum(axis=1, keepdims=True), takers, balance)
         off = gaps(demand, target, values, balance, reach)
         worst = float(off.max(initial=0.0))
         converged = worst <= how.tolerance
@@ -117,15 +127,14 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
                 "converged": converged,
             }
         )
-        if converged:
+        if converged or gaps(demand, near, values, balance, reach).max(initial=0.0) <= how.tolerance:
             break
-        values = moved(values, demand, target, balance, reach, how.damping)
+        values = moved(values, demand, aim, balance, reach, how.damping)
     ctx.record_shadow(name, METHOD, log)
     del held
     if not converged:
-        warnings.warn(how.not_settled(name), stacklevel=2)
-    # each segment has its group's prices; in_sample: the sample the prices were found on
-    prices = ShadowPrices(zone_ids, targets.segments, values[group], in_sample=False)
+        warnings.warn(how.not_settled(name, balance, zone_ids, target, demand, takers), stacklevel=2)
+    prices = ShadowPrices(zone_ids, targets.segments, values[group], expected=True)  # each segment has its group's
     final = prepared.run(compiled, shadow=prices)
     modelled = targets.chosen(final)
     aim = scaled(S, modelled, reach[group]) if balance == "match" else S
@@ -179,8 +188,7 @@ def _demand(held: list[_Held], values: np.ndarray, of: Callable[[np.ndarray], np
     out = np.zeros(S * Z)
     for part in held:
         row = part.row
-        price = values[row] if part.cols is None else values[row[:, None], part.cols]
-        P = of(part.U.astype(np.float64) + price) * part.weight[:, None]
+        P = of(part.U.astype(np.float64) + part.prices(values)) * part.weight[:, None]
         cols = np.broadcast_to(np.arange(Z), P.shape) if part.cols is None else part.cols
         part_demand = np.bincount((row[:, None] * Z + cols).ravel(), weights=P.ravel(), minlength=S * Z)
         out += np.round(part_demand / GRAIN) * GRAIN
@@ -202,7 +210,7 @@ def prices_from(saved: pl.DataFrame, bound, term=as_terms) -> ShadowPrices:
     values = saved_values(saved, segments, zones)
     values[np.isnan(values)] = 0.0
     terms = term(methods[0], values, bound.shadow_supply_rows(segments))
-    return ShadowPrices(zones, segments, terms, in_sample=methods[0] != METHOD)
+    return ShadowPrices(zones, segments, terms, expected=methods[0] == METHOD)
 
 
 def saved_prices(project, name: str) -> pl.DataFrame | None:

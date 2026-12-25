@@ -8,6 +8,10 @@ rule that moves them.
 Zones with a zero target get -inf, which makes them unavailable rather than
 taking log(0). The engine keeps the shadow price as its own named utility
 term, so appraisal can count it, strip it from logsums, or freeze it.
+
+A price moves choosers among the alternatives they can take. One that their
+utilities rule out (`can_take`), as -999 does, stays out whatever its price
+(`for_takers`). ActivitySim's methods add their prices to every zone.
 """
 
 from __future__ import annotations
@@ -20,6 +24,20 @@ import polars as pl
 
 BALANCES = ("match", "ceiling")  # what a target is: met exactly, or not passed
 ALL = "*"  # segment label when the spec has no shadow_pricing.segment
+RULED_OUT = 50.0  # an alternative whose utility is this far below a chooser's best is not theirs to take, as with -999
+
+
+def can_take(U: np.ndarray) -> np.ndarray:
+    """Which alternatives each chooser can take, from their utilities with no prices: not one that is unavailable, and
+    not one that a utility such as -999 rules out. It asks for no demand, which a price takes away too."""
+    return U > U.max(axis=1, keepdims=True, initial=-np.inf) - RULED_OUT
+
+
+def for_takers(U: np.ndarray, prices: np.ndarray) -> np.ndarray:
+    """The prices as each chooser meets them: -inf, which closes an alternative, also where their utilities U rule it out
+    among the alternatives that are not closed. So no price, however high, brings it back."""
+    closed = np.isneginf(prices)
+    return np.where(can_take(np.where(closed, -np.inf, U) if closed.any() else U), prices, -np.inf)
 
 
 @dataclass(frozen=True)
@@ -27,9 +45,9 @@ class ShadowPrices:
     zone_ids: np.ndarray  # zone order of the columns of `values`
     segments: tuple[str, ...]  # row labels of `values`
     values: np.ndarray  # (segments, zones); -inf marks a zone with zero target
-    # whether the sample model (sample:) draws with the prices too, as ActivitySim's methods do; the expected
-    # method's prices were found on a sample drawn without them, so its final run draws that same sample
-    in_sample: bool = True
+    # whether the expected method found them: on a sample drawn without them, so its final run draws that same sample, and
+    # only for the choosers who can take a zone (for_takers). ActivitySim's methods draw the sample with their prices
+    expected: bool = False
 
     # ---- construction --------------------------------------------------
     @classmethod
