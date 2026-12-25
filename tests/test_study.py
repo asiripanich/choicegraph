@@ -295,9 +295,12 @@ def test_a_study_that_was_killed_before_the_new_one_had_a_run_comes_back(city, c
 def test_a_study_json_that_cannot_be_read_is_not_replaced(city, capsys, monkeypatch):
     assert city.study("--runs", "1") == 0
     file = city.folder / "study.json"
+    shutil.copytree(city.folder, before := city.root / "runs" / "limits.before")  # one that it replaces
     file.write_text(file.read_text()[:200])
     assert city.study("--runs", "1") == 2 and city.names() == []
     assert "study.json cannot be read, so its runs are not known" in capsys.readouterr().err
+    assert before.is_dir() and (city.folder / "runs" / "short_001").is_dir()
+    shutil.rmtree(before)
     file.write_text('{"status": "deleted"}')  # as one that was being removed
     monkeypatch.chdir(city.root)
     assert main(["study"]) == 0 and "0 runs finished" in capsys.readouterr().out

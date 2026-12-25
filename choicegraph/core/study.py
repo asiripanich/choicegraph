@@ -138,7 +138,10 @@ def _put_back(plan: Plan) -> None:
     if not study_runs.is_study(before) or not study_runs.finished(study_runs.read(before)):
         return
     if plan.folder.exists():
-        if not study_runs.is_study(plan.folder) or _ended(plan.folder, study_runs.read(plan.folder)):
+        if not study_runs.is_study(plan.folder):
+            return
+        there = study_runs.read(plan.folder)
+        if "status" not in there or _ended(plan.folder, there):  # one that can't be read may have runs too
             return
         runs.clear(plan.folder)
     before.rename(plan.folder)
