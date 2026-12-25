@@ -1054,16 +1054,19 @@ class Project:
         project: str | Path | None = None,
         *,
         only: dict[str, set[str] | None] | None = None,
+        links: bool = True,
         run_dir: str | Path | None = None,
         carried: Carried | None = None,
     ) -> "Project":
-        """load, for a run in blocks.
+        """load, for a run in blocks and for the dashboard.
 
         only: the tables to read and the columns of each besides its key and links (None: every column); the
         other tables are left out (what the summaries and tables of a run in blocks read, core.parallel.combine).
+        links: False leaves out the links that are not among these columns (World.load).
         run_dir: where the project writes files; the saved run's own folder by default.
         carried: what the phases before this one leave besides their saves (core.steps.team)."""
-        return cls._open(Path(folder), Path(run_dir or folder), None, project, only=only, carried=carried)[0]
+        to = Path(run_dir or folder)
+        return cls._open(Path(folder), to, None, project, only=only, links=links, carried=carried)[0]
 
     @classmethod
     def resume(cls, folder: str | Path, into: str | Path | None = None) -> "Project":
@@ -1157,6 +1160,7 @@ class Project:
         inputs: str | Path | None = None,
         team: Team = ALONE,
         only: dict[str, set[str] | None] | None = None,
+        links: bool = True,
         shared: bool = False,
         keep_log: bool = False,
         carried: Carried | None = None,
@@ -1199,7 +1203,9 @@ class Project:
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         here = Layout.of(folder)
         share = project.world._slice  # a block's share of the households, as the team made it
-        project.world = World.load(here.world, project.declarations, slice=share, streams=project.streams, only=only)
+        project.world = World.load(
+            here.world, project.declarations, slice=share, streams=project.streams, only=only, links=links
+        )
         project.world.skim_catalog, project.world.zones = catalog, zones
         if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
             scratch = World(project.declarations, streams=project.streams)
