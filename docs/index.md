@@ -17,6 +17,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | --- | --- |
 | see how ActivitySim's files and ideas map to choicegraph | [Coming from ActivitySim](activitysim-users.md) |
 | run something now | [Quickstart](quickstart.md) |
+| click through the app without installing it | [Try the app](demo.md) |
 | watch how it works | [Videos](videos.md), two to three minutes each |
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
 | see a demand and supply loop on the whole Bay Area | [Run the MTC loop example](mtc-loop.md) |
@@ -141,6 +142,7 @@ Each iteration moves fewer trips than the one before, until the run stops. This 
 :hidden:
 :caption: Get started
 
+demo
 install
 quickstart
 videos

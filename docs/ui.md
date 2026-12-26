@@ -7,6 +7,8 @@ project's own files, so you can go back and forth between it, an editor and the 
 :file: _generated/showcase/ui-flow.html
 ```
 
+**[Try it in this browser](demo.md)**, without installing anything: a demo with prepared results.
+
 The app is experimental: its screens and what they write may still change.
 
 ```console

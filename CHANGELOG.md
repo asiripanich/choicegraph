@@ -3,6 +3,11 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+- **A demo of the browser app** in the documentation (Try the app): change a number, run the model and compare the results with nothing
+  installed. The results are prepared: the docs site records them from the app at every build.
+
 ## 0.2.0 (unreleased)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with

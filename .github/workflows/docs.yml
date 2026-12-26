@@ -10,7 +10,7 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
-    paths: ["docs/**", "choicegraph/**", "examples/**", "pyproject.toml", "scripts/publish_docs.py", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "choicegraph/**", "examples/**", "pyproject.toml", "scripts/publish_docs.py", "scripts/ui_demo/**", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
 permissions:
@@ -44,6 +44,9 @@ jobs:
             echo "name=dev" >> "$GITHUB_OUTPUT"
             echo "stable=" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Record the demo of the browser app
+        run: uv run python scripts/ui_demo/record.py
 
       - name: Build
         env:
