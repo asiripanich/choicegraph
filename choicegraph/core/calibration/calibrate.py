@@ -1352,7 +1352,7 @@ def _held_by_few(at: Plan, table: np.ndarray | None, left_out: np.ndarray) -> li
             most = [labels[i] for i in np.argsort(-by) if warned[i] and by[i] > 0.1 * by.sum()]
             out.append(
                 f"the shift {shift.name} rests on few observations: {'; '.join(most[:3])}. It may follow what "
-                f"few people happened to do: give its cells one shift with others, or leave them out of parameters:"
+                f"few people happened to do: give its cells one shift with others, or leave them out of the calibration"
             )
     return out
 
