@@ -23,6 +23,11 @@ repeats until trips settle.
 > not all of it has been reviewed by a person. Tests and benchmarks were run, but check the results
 > against a model you trust before relying on them.
 
+<p align="center">
+  <a href="https://cg.amarin.dev/dev/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/promo.jpg" alt="Watch choicegraph in one minute" width="560"></a><br>
+  <a href="https://cg.amarin.dev/dev/">Watch choicegraph in one minute</a>
+</p>
+
 ## Faster than ActivitySim, in less memory
 
 On the MTC region, choicegraph ran 100,000 households **about 7 times faster** than ActivitySim with sharrow, in
