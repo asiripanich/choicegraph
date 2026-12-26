@@ -64,6 +64,9 @@ can change between releases, and no compatibility shims are kept.
 
 ### The browser app
 
+- **A loop has its own page**, opened by clicking it in the run order, where its two limits are edited: its most passes (`max_iterations`) and the share of demand it stops under
+  (`until: {demand_change}`, typed in percent). The numbers are changed where they stand in `run:` of project.yaml, listed with your other
+  changes, and undone like them.
 - **Start a calibration** in `choicegraph ui`: **Calibrate it** on the Run tab shows what a calibration will move, which steps it runs again and
   which targets it aims at, before it starts. Each pass then shows how many target rows it met. One that stopped, or used up
   its passes, has a button that carries it on.

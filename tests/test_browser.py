@@ -21,6 +21,7 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
+from citydata import copy_loop
 from projects import write_project
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ui_demo"))
@@ -577,3 +578,40 @@ def test_the_demo_leads_from_a_number_to_a_run_to_what_it_did(recorded, page):
     page.get_by_role("button", name=re.compile("^tour mode,")).click()
     page.get_by_role("button", name="Open the step").click()
     page.get_by_role("heading", name="tour_mode", exact=True).wait_for()
+
+
+@pytest.fixture
+def looped(tmp_path):
+    """The test city with its travel steps in a demand and supply loop."""
+    yield from served(copy_loop(tmp_path / "city"))
+
+
+def test_the_limits_of_a_loop_are_typed_on_its_page(looped, page):
+    project = looped.workspace.root / "project.yaml"
+    before = project.read_bytes()
+    go(page, looped)
+    head = page.locator(".loop-head")
+    head.click()
+    page.get_by_role("heading", name="demand_supply", exact=True).wait_for()
+    passes = page.get_by_label("Most passes of loop demand_supply")
+    under = page.get_by_label("Stop loop demand_supply once demand moves under, in percent")
+    passes.wait_for()
+    assert (passes.input_value(), under.input_value()) == ("12", "5")
+
+    passes.fill("7")
+    passes.press("Enter")
+    sees(page, "1 number changed", ".savebar")
+    under.fill("")
+    under.press("Enter")
+    sees(page, "2 numbers changed", ".savebar")
+    sees(page, "at most 7 passes", ".loop-head")
+    text = project.read_text(encoding="utf-8")
+    assert "max_iterations: 7" in text and "until: {}" in text
+
+    page.reload()  # the address keeps the loop's page
+    passes.wait_for()
+    assert passes.input_value() == "7"
+    page.get_by_role("button", name="Revert this loop").click()
+    sees(page, "Everything is back as it was.", ".savebar")
+    page.wait_for_function("() => document.querySelector('.looppage input').value === '12'")
+    assert under.input_value() == "5" and project.read_bytes() == before
