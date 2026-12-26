@@ -58,6 +58,35 @@ with 50,000 households (`examples/mtc_region`, which extends it). What needs no 
 (`lint`, `graph`, `coefficients`) the docs build runs itself; what needs a run is captured
 from one (`docs/capture_mtc_loop.py` makes it again).
 
+## Colours
+
+On a terminal, what a command prints is in colour, and a colour means the same in every command:
+
+```{raw} html
+:file: _generated/showcase/video-terminal-colours.html
+```
+
+```{raw} html
+:file: _generated/showcase/colours.html
+```
+
+Green is good or more, red is bad or less, yellow asks you to look, light blue is what to type or open next, and dim text can wait.
+`lint` on a project with a misspelt constant:
+
+```{literalinclude} _generated/showcase/lint-problems.txt
+:language: console
+:class: cg-wrap
+```
+
+| Where the output goes | What it gets |
+|---|---|
+| a terminal | colour |
+| a file, a pipe, a run's `run.log` | plain text, the same words |
+| a terminal, with `NO_COLOR=1` set | plain text |
+| a file or a pipe, with `FORCE_COLOR=1` set | colour, for a CI log that shows it |
+
+The words and the signs say everything by themselves, so nothing is lost without the colours.
+
 ## lint
 
 ```{literalinclude} mtc_loop_output/lint.txt
@@ -327,31 +356,29 @@ $ choicegraph graph examples/mtc_small --io -o mtc_small-io.svg
 
 Without `-o` it prints Mermaid text. With it, the format follows the file's extension, or `--format`: `.html` is an
 interactive page to explore, `.svg` a picture, and `.dot`, `.json`, `.mmd` and `.md` work too. No format needs Graphviz or a
-network: the SVG layout is built in, and the HTML page carries the library that draws it
-([vis-network](https://visjs.github.io/vis-network/)).
+network: the SVG layout is built in, and the HTML page carries all it needs.
 
 ### The interactive page
 
-`-o page.html` writes one file, about 700 KB, that opens in any browser.
-<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>.
+`-o page.html` writes one file, about 240 KB, that opens in any browser.
+<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>. The [Graph tab](ui.md#the-graph) of
+`choicegraph ui` has the same drawing, always up to date, and opens a step to edit it.
 
-An arrow says the second step reads what the first writes; hover over it for the
-columns. Steps are grouped into [stages](models/steps.md#stages), and a project of more
-than 15 steps opens with one box per stage.
+![the graph of the MTC example with the households table picked: the steps that write it in blue, the steps that only read it in orange](ui-graph-table.png)
+
+Every step stands on the page by name. Each card is a [stage](models/steps.md#stages); read down the columns for the order they
+run in. The colour before a step is the table that it writes.
 
 | to | do |
 |---|---|
-| see the steps of a stage | double-click it, or Open in the panel |
-| see what feeds a step and what it feeds | click it; the panel names the columns, and each name there is a link |
+| see what feeds a step (blue) and what it feeds (orange) | click it; the panel names the columns, and each name there is a link |
+| see everything it depends on and everything it changes | **All the way** adds the steps linked through others, with a dashed line around them |
+| see which steps write a table and which only read it | click the table above the drawing |
 | find a step or a table | type its name in the search box |
-| see the tables, measures and skims a step touches | Show tables, then click the step |
-| see every arrow | Show implied arrows: those left out because a longer path already joins the two steps |
 
-Dashed orange arrows point back in the run order: a skim or measure read in the next
-iteration of a [loop](models/loops.md). What a `prepare: python:` function reads besides
-the columns it is given has no arrow.
-
-The graph runs left to right in a wide window and top to bottom in a narrow one.
+↻ marks the stages that a [loop](models/loops.md) repeats, and a line above the drawing says what the next pass reads from the one
+before. A dashed wire is such a step back in the run order. What a `prepare: python:` function reads besides the columns it is given
+has no wire.
 
 ### Reading the SVG
 
@@ -428,11 +455,11 @@ built yet is built first, because a kernel compiles for the types of its skims.
 On a terminal, a run draws one screen and keeps it up to date:
 
 ```{literalinclude} mtc_loop_output/run-screen.txt
-:language: text
+:language: console
 ```
 
 The table of the steps goes to `run.log` in the run's folder. In a file or a pipe (`choicegraph run PROJECT | tee out.txt`),
-and with `--verbose`, a run in one piece prints that table instead:
+and with `--verbose`, which keeps the colours, a run in one piece prints that table instead:
 
 ```{literalinclude} mtc_loop_output/run-table.txt
 :language: console
@@ -494,7 +521,7 @@ relative to the run's folder, so a run folder can be moved and opened from anywh
 A run that fails says where on stderr, and exits with 1: the step, the block or phase it ran in, and the line of the project's own Python
 when there is one. `run.json` has the same message, and the whole traceback is at the end of `run.log` (printed instead with `--no-save`):
 
-```text
+```console
 FAILED in block 1, step 28 of 46: activitysim.cost_per_mile
   packages/activitysim/mine.py, line 2, in cost_per_mile
     return households.select("household_id", cost_per_mile=households["no_such_column"])

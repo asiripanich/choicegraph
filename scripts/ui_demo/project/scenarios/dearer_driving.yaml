@@ -1,0 +1,3 @@
+description: driving costs 40 cents a mile instead of 18.29
+constants:
+  costPerMile: 40

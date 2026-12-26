@@ -204,8 +204,8 @@ the skims), then calibrate with `run: {flow: NAME}`, a flow without the loop, an
 
 `choicegraph estimate NAME` (experimental) finds the coefficients that make what a survey's people chose most likely:
 plain and nested logit, with nest scales, size weights and destinations, and also tour scheduling, `cdap`, joint tour
-participation and trip destination. Vehicle type choice and vehicle allocation cannot be estimated yet
-(`reference/estimation.md`; for tours, read "Tours in rounds" and "What it cannot do yet" first).
+participation, trip destination, vehicle type and vehicle allocation (`reference/estimation.md`; for tours, read "Tours in
+rounds" and "What it cannot do yet" first, and for vehicles "Vehicles").
 
 1. The survey is a small project of its own that `extends:` yours. Its `inputs:` name the survey's tables, with the
    observed choices as columns, and the columns that an earlier model would have chosen (a work zone, a tour's start).

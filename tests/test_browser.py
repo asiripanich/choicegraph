@@ -5,19 +5,28 @@ the browser of `--browser NAME` only (tests/conftest.py)."""
 import json
 import re
 import shutil
+import sys
 import threading
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import polars as pl
 import pytest
 
 import dashboard_city
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.lint.render import to_html
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ui_demo"))
+import record  # the demo of the docs site; found on the path set above
+
 pytestmark = pytest.mark.browser
 
+OURS = ("http://127.0.0.1:", "file:")  # what a page may ask for
 SECONDS = 1000  # Playwright counts in milliseconds
 CSV = "packages/travel/models/tour_mode.csv"
 
@@ -49,7 +58,7 @@ def page(browser):
     cut_off = re.compile(r"/127\.0\.0\.1:\d+/api/\S+ due to access control checks\.$")
     page.on("pageerror", lambda e: None if cut_off.search(str(e)) else wrong.append(f"error: {e}"))
     page.on("console", lambda m: wrong.append(f"console: {m.text} {m.location}") if m.type == "error" else None)
-    page.on("request", lambda r: wrong.append(f"asked {r.url}") if urlsplit(r.url).hostname != "127.0.0.1" else None)
+    page.on("request", lambda r: wrong.append(f"asked {r.url}") if not r.url.startswith(OURS) else None)
     yield page
     print(page.url, page.inner_text("body"), sep="\n")  # pytest shows it when the test failed
     window.close()
@@ -116,6 +125,64 @@ def test_every_screen_opens_and_the_address_keeps_the_place(app, page):
     page.get_by_role("heading", name="Time per step").wait_for()
 
 
+def test_the_graph_shows_what_a_step_feeds_and_opens_it(app, page, city):
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="More about this step").click()
+    page.get_by_role("button", name="Show in the graph").click()
+    panel = page.get_by_role("region", name="What is picked")
+    panel.get_by_role("heading", name="tour_mode", exact=True).wait_for()
+    assert "accessibility" in panel.inner_text().split("It feeds")[1]
+    panel.get_by_role("button", name="make tours").click()  # from one step to the next
+    panel.get_by_role("heading", name="make_tours", exact=True).wait_for()
+    page.go_back()
+    panel.get_by_role("heading", name="tour_mode", exact=True).wait_for()
+    page.reload()
+    panel.get_by_role("heading", name="tour_mode", exact=True).wait_for()
+    find = page.get_by_label("Find a step or table")
+    find.fill("tours")
+    find.press("Enter")
+    panel.get_by_role("heading", name="tours", exact=True).wait_for()
+    assert "make tours" in panel.inner_text().split("Written by")[1].split("Only read by")[0]
+    # a file changes: the drawing follows, and says which step does not fit
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    spec.write_text(spec.read_text(encoding="utf-8").replace("transit_pass", "transit_past"), encoding="utf-8")
+    page.get_by_role("button", name=re.compile("^tour mode,")).get_by_text("!").wait_for()
+    page.get_by_role("button", name=re.compile("^tour mode,")).click()
+    panel.get_by_role("button", name="Open the step").click()
+    assert words(page, "main h1") == "tour_mode"
+
+
+def test_the_exported_graph_page_opens_on_the_table_of_its_address(page, city, tmp_path):
+    file = tmp_path / "graph.html"
+    file.write_text(to_html(describe(city)), encoding="utf-8")
+    page.goto(f"{file.as_uri()}#trace=tours.tour_mode")
+    panel = page.get_by_role("region", name="What is picked")
+    panel.get_by_role("heading", name="tours", exact=True).wait_for()
+    assert page.get_by_role("button", name="Open the step").count() == 0  # there is no app to open it in
+    page.get_by_role("button", name=re.compile("^tour mode,")).focus()
+    page.keyboard.press("Enter")
+    panel.get_by_role("heading", name="tour_mode", exact=True).wait_for()
+    page.keyboard.press("Escape")
+    panel.get_by_role("heading", name="The model").wait_for()
+
+
+def test_the_graph_of_a_starter_lights_what_is_linked(starter, page):
+    go(page, starter, "graph")
+
+    def lit(step: str) -> str:
+        return page.locator(".g-cards").get_by_role("button", name=re.compile(f"^{step}(,|$)")).get_attribute("class")
+
+    page.get_by_role("button", name=re.compile("^tour mode choice,")).click()
+    assert ("g-in" in lit("auto ownership"), "g-out" in lit("trip mode choice"), "g-off" in lit("school location")) == (
+        True,
+    ) * 3
+    page.get_by_role("button", name="All the way").click()
+    assert "g-far-in" in lit("school location")  # through the steps between them
+    page.get_by_role("group", name="Tables").get_by_role("button", name="households").click()
+    page.get_by_role("region", name="What is picked").get_by_role("heading", name="households", exact=True).wait_for()
+    assert ("g-in" in lit("auto ownership"), "g-off" in lit("tour mode choice")) == (True, True)
+
+
 def test_a_number_that_is_typed_is_in_the_file_until_it_is_undone(app, page, city):
     csv = city / CSV
     was = csv.read_bytes()
@@ -150,6 +217,20 @@ def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, cit
     page.get_by_role("button", name="Revert all").click()
     sees(page, "Every step fits", "header")
     assert spec.read_bytes() == was
+
+
+def test_a_comment_after_a_new_term_is_its_name(app, page, city):
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Add a term").click()
+    page.locator(".sheet textarea").fill(
+        "p.b_pass * transit_pass * 2  # Has a pass (p.or two"
+    )  # no coefficient, no open bracket
+    save = page.get_by_role("button", name="Save", exact=True)
+    assert save.is_enabled() and page.locator(".editor .warn").count() == 0
+    save.click()
+    sees(page, "Has a pass (p.or two", ".sheet .row.sel")
+    assert "  - p.b_pass * transit_pass * 2  # Has a pass (p.or two\n" in spec.read_text(encoding="utf-8")
 
 
 def test_what_is_typed_as_the_box_of_a_term_opens_takes_the_place_of_what_was_selected(app, page):
@@ -221,3 +302,140 @@ def test_every_step_and_tab_of_the_mtc_starter_opens(starter, page):
     # every kind of page was among them: of utilities, of shares, of a household's day, and of a schedule's hours
     assert tabs >= {"Utility", "Shares", "Each person", "Together", "Nests", "Attributes", "Availability", "Settings"}
     assert hours
+
+
+# ------------------------------------------------------------------ the demo of the docs site (scripts/ui_demo)
+TRY = {
+    "step": "travel.tour_mode",
+    "row": "Constant",
+    "option": "Shared ride",
+    "name": "asc",
+    "index": "low",
+    "column": "shared_ride",
+    "value": "2.5",
+}
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+
+@pytest.fixture(scope="module")
+def recorded(tmp_path_factory):
+    """The test city with the runs of a demo, and the address that serves the demo that was recorded of it."""
+    folder = tmp_path_factory.mktemp("demo")
+    city = dashboard_city.make(folder / "city")
+    shutil.rmtree(city / "runs")
+    runs = [
+        record.Run("base", saved=True),
+        record.Run("short_walks", "short_walks", saved=True),
+        record.Run("demo-again"),
+        record.Run("demo-changed", changed=True),
+    ]
+    record.record(folder / "site" / "demo", city, runs, TRY)
+    site = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(folder / "site")))
+    threading.Thread(target=site.serve_forever, daemon=True).start()
+    yield city, f"http://127.0.0.1:{site.server_address[1]}/demo/"
+    site.shutdown()
+    site.server_close()
+
+
+def asks(page):
+    """Ask the demo as its page does: (question, body) -> the answer."""
+
+    def ask(question: str, body: dict | None = None) -> dict:
+        return page.evaluate(
+            """async ([question, body]) => {
+                const init = body ? { method: "POST", body: JSON.stringify(body) } : {};
+                return (await fetch(`/api/${question}`, init)).json();
+            }""",
+            [question, body],
+        )
+
+    return ask
+
+
+def test_the_demo_answers_as_the_app_does(recorded, page, tmp_path):
+    """The demo has no server: demo.js says what the app says, of numbers that are changed and put back, of the steps that
+    are then out of date, and of some of the runs beside each other."""
+    city, address = recorded
+    copy = shutil.copytree(city, tmp_path / "city")
+    page.goto(address)
+    page.locator("main h1").wait_for()
+
+    def same(question: str, body: dict | None = None, but: tuple[str, ...] = ()) -> dict:
+        said = demo(question, body)
+        now = real.get(question) if body is None else real.post(question, body)
+        text = record.without_folders(json.dumps(now, ensure_ascii=False), copy)
+        assert record.differences(plain(json.loads(text), but), plain(said, but)) == [], question
+        return said
+
+    with contextmanager(served)(copy) as app:
+        demo, real = asks(page), record.Client(app.port, app.token)
+        step = "step?id=travel.tour_mode"
+        rows = {row["key"]: row for row in same(step)["model"]["rows"]}
+
+        def number(key: str, column: str, value: str) -> dict:
+            cell = {"line": rows[key]["line"], "expect": key, "column": column, "value": value}
+            return {"step": "travel.tour_mode", "file": None, "op": "set_cells", "cells": [cell]}
+
+        same("edit", number("asc/low", "shared_ride", "-1.25"))
+        same("edit", number("b_pass", "value", ".9"))
+        same("edit", number("asc/low", "shared_ride", "-1.0"))
+        assert same("changes")["changes"]["total"] == 2
+        assert same("run?name=base", but=("meta",))["stale"]
+        same(step)
+        opened = {"open": {"step": "travel.tour_mode", "file": None}}
+        backs = [asked("changes")["changes"]["groups"][0]["items"][0]["id"] for asked in (demo, real.get)]
+        said, now = demo("undo", {"items": backs[:1], **opened}), real.post("undo", {"items": backs[1:], **opened})
+        assert said["changes"]["total"] == now["changes"]["total"] == 1
+        same(step)
+        for back in ({"bring_back": True}, {"step": "travel.tour_mode"}, {"bring_back": True}, {"all": True}):
+            same("undo", {**back, **opened})
+        assert same("run?name=base", but=("meta",))["stale"] == []
+        same("graph")
+        same("edit", number("b_pass", "value", "1e-1"))
+        same("edit", number("b_pass", "value", "0.8"))
+        for filters in ({}, {"households": "income < 60000"}):
+            question = record.ask("dashboard", base="base", runs="short_walks", filters=json.dumps(filters))
+            same(question)
+        # nothing that it has no answer for is answered as if it had
+        for question, body in (
+            ("edit", {**number("b_pass", "value", "1"), "op": "delete_term"}),
+            ("edit", number("b_pass", "value", "much")),
+            ("dashboard?base=base&runs=short_walks&filters=" + '{"persons":"age > 50"}', None),
+            ("dashboard/save", {"base": "base", "runs": ["short_walks"]}),
+            ("run", {"name": "mine", "scenario": "short_walks"}),
+        ):
+            assert demo(question, body)["error"], question
+
+
+def plain(answer: object, but: tuple[str, ...] = ()) -> object:
+    """An answer without what differs from one start of the app to the next."""
+    if isinstance(answer, dict):
+        skip = ("signature", "since", "id", "checked", *but)
+        return {k: plain(v, but) for k, v in answer.items() if k not in skip}
+    return [plain(v, but) for v in answer] if isinstance(answer, list) else answer
+
+
+def test_the_demo_leads_from_a_number_to_a_run_to_what_it_did(recorded, page):
+    _, address = recorded
+    page.goto(address)
+    page.get_by_role("button", name="Show me the number").click()
+    page.wait_for_function("document.activeElement.matches('.sheet input.num')")
+    page.keyboard.type(TRY["value"])
+    page.keyboard.press("Enter")
+    page.get_by_role("button", name="Go to Run").click()
+    page.get_by_label("Name").fill("mine")
+    page.get_by_role("button", name="Start the run").click()
+    page.get_by_role("button", name="See the results").click(timeout=60 * SECONDS)
+    page.get_by_role("heading", name="runs/mine").wait_for()
+    page.get_by_role("button", name="Compare the two").click()
+    page.get_by_role("heading", name="mine beside base").wait_for()
+    sees(page, "That was a model changed, run and compared")
+    assert page.locator(".demo-go").count() == 1 and not page.locator(".demo-go").is_visible()
+    page.get_by_role("button", name="Graph", exact=True).click()
+    page.get_by_role("button", name=re.compile("^tour mode,")).click()
+    page.get_by_role("button", name="Open the step").click()
+    page.get_by_role("heading", name="tour_mode", exact=True).wait_for()

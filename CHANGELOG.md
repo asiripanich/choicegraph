@@ -29,6 +29,13 @@ they refuse, as a setting of its school escorting changed. Import ActivitySim co
   **Match by** strip says where the keys of a table of shares come from. Undo one change, revert a model or all of them. It
   also changes settings and the run order, starts and follows runs, and compares them. An extension's `words.yaml`
   gives its names in plain words.
+- **The Graph tab** of `choicegraph ui`: the whole model on one page, a card for each stage and every step by name. Click a step to see what
+  feeds it and what it feeds, **All the way** for all that a change to it can reach, or a table to see which steps write and read it. A step opens
+  from there to edit it, and **Show in the graph** in its menu leads back.
+- The page of `choicegraph graph -o page.html`, also the `graph.html` of a run, has the same drawing. It opens on a phone too, and is a third of the
+  size (240 KB, was 700 KB), as it no longer carries vis-network.
+- **Try the app** in the documentation: a demo of the browser app to click through with nothing installed. Change a number, run it and compare. Its
+  results are prepared: the docs site records them from the app at every build.
 - A saved run's folder has `progress.jsonl`: a line as each step starts and ends, also in each pass of a calibration, for a
   program that follows the run.
 - `choicegraph study NAME` runs `studies/NAME.yaml`: which constants, skims, coefficients and options are uncertain, and by how much. It
@@ -240,6 +247,9 @@ Import a folder again to get the changes below: a project that an earlier versio
 
 ### Added
 
+- Every command prints in colour on a terminal, and a colour means the same in each: green is good or more, red is bad or less, yellow
+  asks you to look, light blue is what to type or open next, and dim text can wait. A file, a pipe and `run.log` get plain text, and
+  `NO_COLOR=1` turns the colours off. The docs show the output in the same colours.
 - Targets: `targets:` in a package's `models/summaries.yaml` gives a summary the values it should have (a CSV with
   the summary's group columns and `target`, and a tolerance). Every run prints how many target rows are inside and
   writes `outputs/<package>/targets/<name>.csv`.
@@ -267,7 +277,10 @@ Import a folder again to get the changes below: a project that an earlier versio
   every zone, in memory that does not grow with the survey, or to a sample of zones for each chooser (`sample: 200`),
   corrected for the draws, for regions with tens of thousands of zones. Models that choose in rounds (tour scheduling,
   trip destination) see the hours that were free at their turn, and a household's day patterns and the party of a joint tour are fitted
-  as one choice. `examples/mtc_estimation` fits 24 models to the
+  as one choice. Each vehicle of a household sees only those before it, as in a run, and needs only what says its type: its range and
+  cost come from the table of types. The vehicle a tour used is fitted at the number of people who were in it. An extension's kind that
+  runs its model several times for each row says how a survey holds those choices: `Kind.seen` and `Kind.seen_in`.
+  `examples/mtc_estimation` fits 24 models to the
   survey of ActivitySim's estimation example and compares the answers with ActivitySim's.
 - `--accept` is the same code for `calibrate` and `estimate`: both write to the same files in the same way, say which rows of each
   file changed, and put every file back when the project does not read as it should with them.

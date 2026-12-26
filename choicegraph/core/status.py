@@ -32,6 +32,7 @@ from .choices.models import Models
 from .packages.decl import StepDecl
 from .packages.depends import Dependency, node_id
 from .packages.runplan import RunPlan, first_change, make_run_plan, saved as saved_plan, step_id
+from .reporting.colour import mark
 from .saved import resume, runs
 
 
@@ -184,17 +185,20 @@ def _diff(saved: dict[str, str], now: dict[str, str]) -> str:
 
 
 def format_text(s: Status) -> str:
+    """What `choicegraph status` prints, with marks (core.reporting.colour)."""
     if not s.stale and not s.gone:
-        lines = [f"{s.run}: up to date with {s.project} ({s.steps} steps; data and skims are not checked)"]
+        checked = mark("quiet", f"({s.steps} steps; data and skims are not checked)")
+        lines = [f"{s.run}: {mark('good', 'up to date')} with {s.project} {checked}"]
     else:
-        lines = [f"{s.run}: {len(s.stale)} of {s.steps} steps stale against {s.project}"]
+        lines = [f"{s.run}: {mark('care', f'{len(s.stale)} of {s.steps} steps stale')} against {s.project}"]
     width = max((len(f"{x.step}") for x in s.stale), default=0)
     reasons = {x.reason for x in s.stale}
     if len(s.stale) == s.steps and len(reasons) == 1:
-        lines.append(f"  every step  {reasons.pop()}")
+        lines.append(f"  {mark('strong', 'every step')}  {reasons.pop()}")
     else:
-        lines += [f"  {x.step:<{width}}  {x.reason}" for x in s.stale]
-    lines += [f"  {g}  no longer in the project" for g in s.gone]
+        # a step that was edited itself, then those that only read what it makes
+        lines += [f"  {mark('strong' if x.own else 'quiet', f'{x.step:<{width}}  {x.reason}')}" for x in s.stale]
+    lines += [f"  {g}  {mark('care', 'no longer in the project')}" for g in s.gone]
     if s.made_with and s.made_with != runs.version():
         lines.append(f"  made with choicegraph {s.made_with}; this is {runs.version()}, whose results may differ")
     return "\n".join(lines)

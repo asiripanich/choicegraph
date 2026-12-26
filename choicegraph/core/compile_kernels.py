@@ -38,6 +38,7 @@ from ..skimstore import SkimStore
 from ..spec import ChoiceModel
 from ..spec_tree import Ref
 from .project import Project
+from .reporting.colour import mark, show
 
 MAX_PROCESSES = 4  # compiles at once by default: each needs about 0.7 GB
 
@@ -276,7 +277,7 @@ class Background:
             two_zones = project.world.skim_catalog.two_zones
             self.kernels = missing([*kernels, *(helpers(coding, two_zones) if kernels else [])], coding)
             if self.kernels:
-                print(f"kernels: compiling the {len(self.kernels)} the cache lacks while the data loads", flush=True)
+                show(mark("quiet", f"kernels: compiling the {len(self.kernels)} the cache lacks while the data loads"))
                 for done in compile_all(self.kernels, processes, coding):
                     self.results.append(done)
         except Exception as exc:  # reported by `wait`: the run goes on and compiles what is left when a step needs it

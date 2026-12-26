@@ -177,6 +177,12 @@ class Kind:
     take in the column the step writes; None for a step with no `as:`, whose kind reads who was seen where from the
     survey's own rows. `group(model, decl)` names the table with a row for each group.
 
+    `seen(step, model)` is for a kind that runs a plain model several times for each row, each time with other values in
+    columns of the prepared row (a tour's vehicle, for each number of people in it). It returns, from a survey, a row for
+    each choice that was seen: `key`, the chooser's; `observed`, the name of the alternative it took, null when that is
+    not known; and the columns the kind sets. `choicegraph estimate` fits each as one plain choice. `seen_in(model,
+    options)` names the columns of the choosers in which the survey may hold those choices.
+
     `call_inputs(call, shadow)` is for a plain kind that adds terms to the project's spec when it
     runs (shadow prices): it returns the extra keyword arguments `cg.model` binds the
     model with, `{"shadow": ShadowPrices}`, or {} for none. `shadow` is what the caller passed:
@@ -210,6 +216,8 @@ class Kind:
     on_survey: Callable[..., None] | None = None
     together: Callable[..., Any] | None = None
     group: Callable[..., str] | None = None
+    seen: Callable[..., Any] | None = None
+    seen_in: Callable[..., list[str]] | None = None
     call_inputs: Callable[..., dict[str, Any]] | None = None
     meets: WhyMeet | None = None
     summed: bool = False

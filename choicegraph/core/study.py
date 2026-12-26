@@ -43,6 +43,8 @@ from .dashboard.opened import opened
 from .dashboard.studies import FOLDER as PANELS, segments_of
 from .launch import NotRun, option_pairs
 from .panels.kept import filters_of
+from .reporting.colour import mark, show
+from .reporting.words import note
 from .saved import runs, study_runs
 from .saved.results import Results
 from .saved.study_ranges import Found, Grid, beside, changes, numbers, ranges
@@ -67,20 +69,21 @@ def run_study(args) -> int:
     given = option_pairs(args.option, "--option")
     plan = Plan.of(args.project, args.study, args.flow, given, args.runs, make_skims=not args.plan)
     for line in plan.lines():
-        print(line, flush=True)
+        show(line)
     if args.plan:
-        for note in [*plan.lint(), *_without_segments(plan, _kept(plan, args.again))]:
-            print(f"note: {note}")
+        for more in [*plan.lint(), *_without_segments(plan, _kept(plan, args.again))]:
+            show(note(more))
         if any(plan.skims[s] is None and c.skims for s, c in plan.changes.items()):
-            print("note: the skim store is not made yet, so the names under skims: are not checked; the study makes it")
+            show(note("the skim store is not made yet, so the names under skims: are not checked; the study makes it"))
         done = len(_finished(plan, _kept(plan, args.again)))
-        print(f"nothing was run (--plan); {done} of {len(plan.runs)} runs are there")
+        show(f"nothing was run (--plan); {done} of {len(plan.runs)} runs are there")
         return 0
     try:
         with _alone(plan.folder), interrupt.when_ended():
             return _go(plan, args)
     except OSError as exc:  # a full disk
-        print(f"the study stopped: {exc}. {_carries_on(args)} carries on from the runs that finished", file=sys.stderr)
+        stopped = mark("bad", "the study stopped:")
+        show(f"{stopped} {exc}. {_carries_on(args)} carries on from the runs that finished", sys.stderr)
         return 1
 
 
@@ -88,15 +91,15 @@ def _go(plan: Plan, args) -> int:
     _put_back(plan)
     kept = _kept(plan, args.again)
     if kept is not None and kept["keep"] != plan.study.keep:
-        print(f"note: the runs that are there were made with keep: {kept['keep']}, and stay as they are", flush=True)
-    for note in _without_segments(plan, kept):
-        print(f"note: {note}", flush=True)
+        show(note(f"the runs that are there were made with keep: {kept['keep']}, and stay as they are"))
+    for more in _without_segments(plan, kept):
+        show(note(more))
     if len(_finished(plan, kept)) < len(plan.runs):
-        for note in plan.lint():
-            print(f"note: {note}")
+        for more in plan.lint():
+            show(note(more))
         replaced = runs.prepare(plan.folder, study=True) if kept is None else None
         if replaced is not None:
-            print(replaced.note, flush=True)
+            show(replaced.note)
         record = study_runs.Record(plan.folder, plan.decl.root, plan.settings, kept)
         ended = "stopped"
         try:
@@ -157,7 +160,7 @@ def _put_back(plan: Plan) -> None:
             return
         runs.clear(plan.folder)
     insist(lambda: before.rename(plan.folder), before)
-    print(f"no run of the study that was to replace it had finished, so {plan.folder} is as it was", flush=True)
+    show(f"no run of the study that was to replace it had finished, so {plan.folder} is as it was")
 
 
 def _ended(folder: Path, meta: dict) -> list[str]:
@@ -179,11 +182,11 @@ def _settle(plan: Plan, record: study_runs.Record) -> None:
     if len(_finished(plan, record.meta)) == len(plan.runs) or not study_runs.finished(study_runs.read(before)):
         runs.clear(before)
     elif _ended(plan.folder, record.meta):
-        print(f"the study it replaces is kept in {before} until this one has all its runs")
+        show(f"the study it replaces is kept in {before} until this one has all its runs")
     else:
         runs.clear(plan.folder)
         insist(lambda: before.rename(plan.folder), before)
-        print(f"no run finished, so {plan.folder} is left as it was")
+        show(f"no run finished, so {plan.folder} is left as it was")
 
 
 def _kept(plan: Plan, again: bool) -> dict | None:
@@ -323,7 +326,7 @@ class _Making:
         now, left = time.perf_counter(), self.todo - self.done
         if left and (self.done == 1 or now - self.said >= SAID_EVERY):
             wait = self.seconds / self.done * left / min(self.most, left)
-            print(f"{self.done} of {self.todo} runs done, about {_time(wait)} left", flush=True)
+            show(f"{self.done} of {self.todo} runs done, {mark('next', f'about {_time(wait)} left')}")
             self.said = now
 
 
@@ -368,7 +371,7 @@ def _make(plan: Plan, record: study_runs.Record, args) -> str:
         there = {run.name for run in _finished(plan, record.meta)}
         todo = [run for run in plan.runs if run.name not in there]
         if there:
-            print(f"{len(there)} of {len(plan.runs)} runs are there already; {len(todo)} to go", flush=True)
+            show(f"{len(there)} of {len(plan.runs)} runs are there already; {len(todo)} to go")
         for run in plan.runs:
             run.write(plan.folder / study_runs.CHANGES)
         _write_inputs(plan)
@@ -378,12 +381,13 @@ def _make(plan: Plan, record: study_runs.Record, args) -> str:
         if todo and todo[0].name == FIRST:
             first = todo.pop(0)
             log = study_runs.run_folder(plan.folder, FIRST) / "run.log"
-            print(f"{FIRST}, the project as it is; how far it is: {log}", flush=True)
+            show(f"{mark('strong', FIRST)}, the project as it is; how far it is: {mark('next', str(log))}")
             _run(plan, record, [first], argv, replace(machine, at_once=1))
             one = record.meta["runs"][FIRST]
             if one["status"] != "finished":
                 raise _Stop(f"{FIRST}, the project as it is, failed, so the study stops here")
-            print(f"{FIRST}: finished in {_time(one['seconds'])}, {one['peak_gb'] or 0:.1f} GB", flush=True)
+            finished = mark("good", "finished")
+            show(f"{FIRST}: {finished} in {_time(one['seconds'])}, {one['peak_gb'] or 0:.1f} GB")
         if todo:
             _try_segments(plan)
         peaks = [run.get("peak_gb") or 0 for run in record.meta["runs"].values()]
@@ -392,11 +396,11 @@ def _make(plan: Plan, record: study_runs.Record, args) -> str:
         todo.sort(key=lambda run: run.name in failed)  # the others first: they may well do better
         _run(plan, record, todo, argv, machine)
     except _Stop as why:
-        print(why, flush=True)
+        show(mark("bad", str(why)))
         return "failed"
     except KeyboardInterrupt:
         done = len(_finished(plan, record.meta))
-        print(f"\nstopped; {done} of {len(plan.runs)} runs are kept, and {_carries_on(args)} carries on from them")
+        show(f"\nstopped; {done} of {len(plan.runs)} runs are kept, and {_carries_on(args)} carries on from them")
         raise
     return "failed" if any(run["status"] == "failed" for run in record.meta["runs"].values()) else "finished"
 
@@ -480,16 +484,17 @@ def _tell(plan: Plan, kept: dict, args) -> int:
     failed = [run for run in plan.runs if (kept["runs"].get(run.name) or {}).get("status") == "failed"]
     if any(run.draw for run in there):
         found = results(plan, there)
-        print()
+        show("")
         for line in study_results.lines(found):
-            print(line)
-        print()
-        print(f"the results as a page: {plan.folder / study_results.REPORT}")
+            show(line)
+        show("")
+        show(f"the results as a page: {mark('next', str(plan.folder / study_results.REPORT))}")
     if failed:
-        print(f"{len(failed)} of {len(plan.runs)} runs failed and are left out; {_carries_on(args)} tries them again:")
+        lost = mark("bad", f"{len(failed)} of {len(plan.runs)} runs failed")
+        show(f"{lost} and are left out; {_carries_on(args)} tries them again:")
         for run in failed[:5]:
             said = (kept["runs"][run.name].get("message") or "see its run.log").splitlines()[0]
-            print(f"  {run.name}: {said}")
+            show(f"  {run.name}: {said}")
     return 1 if failed or len(there) < len(plan.runs) else 0
 
 
@@ -564,4 +569,7 @@ def format_studies(project: str, flow: str | None) -> list[str]:
         inputs = f"{study.runs} draws of {', '.join(study.inputs)}"
         rows.append((name, inputs, there, study.description))
     width = [max(len(row[i]) for row in rows) for i in range(3)]
-    return ["  ".join(c.ljust(w) for c, w in zip(row, [*width, 0])).rstrip() for row in rows]
+    return [
+        f"{mark('strong', name.ljust(width[0]))}  {'  '.join(c.ljust(w) for c, w in zip(row, [*width[1:], 0]))}".rstrip()
+        for name, *row in rows
+    ]

@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING
 from ..packages.phases import BLOCKS, COMBINE, SHARED
 from ..panels.kept import to_keep
 from ..reporting.board import Board
+from ..reporting.colour import mark
 from ..saved import runs
 from ..saved.warm import COLD, Warm
 from .block_plan import Plan
@@ -91,7 +92,7 @@ def _run_phases(job: Job, board: Board) -> Outcome:
         place="shared phase",
         processes=hub.shared_procs,
     )
-    board.say(f"shared done in {hub.seconds} s ({len(first.steps)} steps)")
+    board.say(f"{mark('good', 'shared done')} in {hub.seconds} s ({len(first.steps)} steps)")
     steps = len(plan.in_phase(BLOCKS)) + len(plan.in_phase(COMBINE))  # a block passes those it puts off
     done, saves = hub.blocks(Block(before), "blocks", steps)
     hub.combine(before, saves)

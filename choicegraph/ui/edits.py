@@ -245,6 +245,25 @@ def _terms_of(text: str) -> tuple[str, list]:
     return key, list(raw[key])
 
 
+# quoted text, or a comment: a # at the start of a line or after a space
+_QUOTE_OR_COMMENT = re.compile(r"""'[^']*'|"[^"]*"|(?:^|(?<=\s))#(.*)""", re.MULTILINE)
+
+
+def _split_comment(text: str) -> tuple[str, str]:
+    """What was typed for a term, as (the term, the comment to write at the end of its line: `  # why`, or "")."""
+    said = []
+
+    def take(m: re.Match) -> str:
+        if m[1] is None:
+            return m[0]
+        said.append(m[1].lstrip("#").strip())
+        return ""
+
+    term = _QUOTE_OR_COMMENT.sub(take, text)
+    words = " ".join(" ".join(said).split())
+    return term, f"  # {words}" if words else ""
+
+
 def _check_term(text: str) -> str:
     words = " ".join(str(text).split())
     if not words:
@@ -282,7 +301,8 @@ def _indent(line: str) -> str:
 
 
 def edit_terms(text: str, op: str, index: int | None, new: str | None, expect: str | None) -> str:
-    """The spec's text with one term edit made. expect: the term's text as the page read it (refused if it changed)."""
+    """The spec's text with one term edit made. new: the term, and after a # the comment that names it; without one, a
+    changed term keeps its own. expect: the term's text as the page read it (refused if it changed)."""
     key, items = _terms_of(text)
     lines = text.splitlines(keepends=True)
     spans = _term_spans(text, key, len(items))
@@ -291,16 +311,16 @@ def edit_terms(text: str, op: str, index: int | None, new: str | None, expect: s
     if expect is not None and index is not None and " ".join(str(items[index]).split()) != expect:
         raise EditError("the spec changed since the page read it; it has been read again")
     want = list(items)
+    new, comment = _split_comment(new or "")
     if op == "set_term":
-        assert index is not None and new is not None
+        assert index is not None
         words = _check_term(new)
         first, last = spans[index]
-        comment = item_comment(lines[first - 1 : last], items[index])
+        comment = comment or item_comment(lines[first - 1 : last], items[index])
         body = [s + "\n" for s in _item(_indent(lines[first - 1]), words, comment)]
         lines[first - 1 : last] = body
         want[index] = words
     elif op == "add_term":
-        assert new is not None
         words = _check_term(new)
         at = spans[index][1] if index is not None else spans[-1][1] if spans else None
         if at is None:
@@ -308,7 +328,7 @@ def edit_terms(text: str, op: str, index: int | None, new: str | None, expect: s
         ref = lines[spans[index if index is not None else -1][0] - 1]
         if lines and not lines[at - 1].endswith("\n"):
             lines[at - 1] += "\n"
-        lines[at:at] = [s + "\n" for s in _item(_indent(ref), words)]
+        lines[at:at] = [s + "\n" for s in _item(_indent(ref), words, comment)]
         want.insert((index + 1) if index is not None else len(want), words)
     elif op == "delete_term":
         assert index is not None

@@ -83,6 +83,10 @@ Before a release is uploaded to PyPI, its wheel is installed in a new environmen
 `uv run sphinx-build -W --keep-going -b html docs docs/_build/html`. Pages lead with a
 picture or a two-sentence summary and keep the detail in collapsed blocks like this one.
 
+The [demo of the browser app](../demo.md) is recorded by `uv run python scripts/ui_demo/record.py` into `docs/_generated/demo`, which the site
+serves at `demo/`. `docs.yml` does that before it builds the site; a build without it is complete but for the demo, whose links then lead nowhere.
+It takes about three minutes and downloads ActivitySim's example data (18 MB). `tests/test_browser.py` holds the demo to the app.
+
 </details>
 
 ## Figures
