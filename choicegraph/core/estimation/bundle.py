@@ -62,6 +62,7 @@ from ...spec_tree import (
     _refs,
     is_constant_name,
     is_param_leaf,
+    of_alternative,
     param_read,
     param_reads_in,
 )
@@ -179,7 +180,7 @@ def size_terms(spec: ChoiceModel) -> list[Size]:
                 weights[key] = weight
                 data[key] = ast.BinOp(data[key], ast.Add(), what) if key in data else what
         simple = all(map(is_param_leaf, weights.values())) and not any(map(param_reads_in, (*base, *data.values())))
-        if weights and simple and all(r.ns in ("dest", "alt") for n in (*base, *data.values()) for r in _refs(n)):
+        if weights and simple and all(of_alternative(r, spec.od) for n in (*base, *data.values()) for r in _refs(n)):
             reads = {key: param_read(node) for key, node in weights.items()}
             out.append(Size(term.source, term.coef, tuple(base), reads, data))
     named = [{name for n in s.weights if not is_constant_name(name := n.partition("[")[0])} for s in out]
