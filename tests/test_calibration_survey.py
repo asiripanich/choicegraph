@@ -66,9 +66,12 @@ def rows(city: Path, targets: str, survey: str = SURVEY) -> dict[str, pl.DataFra
 def test_a_share_is_of_those_who_told_and_has_the_observations_behind_it(city, tours):
     told = tours[1].drop_nulls("tour_mode")
     got = rows(city, MODES)["modes"]
-    want = told.group_by("tour_mode").agg(target=pl.len() / told.height).sort("tour_mode")
+    want = told.group_by("tour_mode").agg(target=pl.len() / told.height, count=pl.len()).sort("tour_mode")
     assert got["tour_mode"].to_list() == want["tour_mode"].to_list()
     assert got["target"].to_list() == pytest.approx(want["target"].to_list())
+    assert (
+        got["count"].to_list() == want["count"].to_list()
+    )  # of the row itself, and n of all the rows it is a share of
     assert got["n"].to_list() == [195] * got.height
 
 
@@ -84,12 +87,15 @@ def test_weights_count_and_make_n_the_observations_that_say_as_much(city, tours)
     )
     train = told.filter(pl.col("tour_mode") == "train")["expansion"].sum() / w.sum()
     assert dict(got["modes"].select("tour_mode", "target").iter_rows())["train"] == pytest.approx(train)
+    own = told.group_by("tour_mode").len().sort("tour_mode")
+    assert got["modes"]["count"].to_list() == own["len"].to_list()  # each tour as one, whatever its weight
     assert got["modes"]["n"][0] == round(w.sum() ** 2 / (w**2).sum(), 1) < 195
     every = tours[1].group_by("period").agg(pl.col("expansion").sum(), k=pl.len()).sort("period")
     assert got["busy"]["target"].to_list() == every["expansion"].to_list()  # a count is of all, told or not
     assert all(n < k for n, k in zip(got["busy"]["n"], every["k"]))
     assert got["incomes"].columns == ["target", "n"] and got["incomes"].height == 1
-    assert got["cars"].columns == ["lo", "hi", "target", "n"] and got["cars"]["target"].sum() == pytest.approx(1)
+    assert got["cars"].columns == ["lo", "hi", "target", "count", "n"]
+    assert got["cars"]["target"].sum() == pytest.approx(1) and got["cars"]["count"].sum() == told.height + 5
     # one number for them all: a survey of one tour in 20
     twenty = WEIGHTED.replace("expansion", "20")
     counts = rows(city, "  tour_count: {tolerance: 5%}\n", twenty)["tour_count"]
@@ -169,15 +175,16 @@ def test_the_project_is_calibrated_to_the_survey(city, capsys):
     out = capsys.readouterr().out
     assert "modes: its target is from 195 tours of the survey project survey; left out 5 with no tour_mode" in out
     assert "target modes: " in out and "(n 195;" in out
-    assert "few observations: an error of 25% to 50% of the target: bus (n 195" in out
+    assert "few observations: an error of 25% to 50% of the target: bus (" in out
     assert "copy calibrations/modes/survey/modes.csv beside calibration.yaml" in out
     assert main(["calibrate", "modes", str(city), "--passes", "2"]) == 0
     assert "every calibrated target row is inside" in capsys.readouterr().out
     kept = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")
-    assert set(kept["n"]) == {195}
+    assert set(kept["n"]) == {195} and kept["count"].sum() == 195
     assert main(["calibrate", "modes", str(city), "--accept"]) == 0
     made = city / "calibrations" / "modes" / "survey" / "modes.csv"
     assert made.read_text().startswith("# written by choicegraph from 195 tours of the survey project survey\n")
+    assert "# count: the tours of the row; n: all the tours its share is of\n" in made.read_text()
     (made.parent.parent / "mine.csv").write_text(made.read_text())
     mine = MODES.replace("tolerance", "file: mine.csv, tolerance")
     assert main(["lint", str(city), "--calibration", "modes"]) == 0

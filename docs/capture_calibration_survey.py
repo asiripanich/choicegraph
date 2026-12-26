@@ -60,7 +60,9 @@ def main(work: Path, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     (out / "from_survey.txt").write_text(run.stdout.replace(str(work), "WORK"), encoding="utf-8")
     kept = pl.read_csv(project / "runs" / "work_modes" / "calibration" / "targets.csv")
-    kept.select("row", "target", "tolerance", "n", "error", "before", "after").write_csv(out / "from_survey.csv")
+    kept.select("row", "target", "tolerance", "count", "n", "error", "before", "after").write_csv(
+        out / "from_survey.csv"
+    )
 
 
 if __name__ == "__main__":

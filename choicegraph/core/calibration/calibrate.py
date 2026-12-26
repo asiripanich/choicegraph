@@ -73,7 +73,7 @@ from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep
 from ..tables import expr as cexpr, summaries
 from ..tables.summaries import Summary
-from ..tables.targets import Target, against, few, one_target, scaled, used
+from ..tables.targets import COUNT, Target, against, few, one_target, scaled, used
 from ..world.log import choice_column
 from .report import page
 from .solve import SMALL, Solved, SpsaState, log_ratio, loss, reason_text, solve, spsa
@@ -1417,8 +1417,12 @@ def _few(wanted: list[Matched], cal: Calibration) -> list[str]:
         ):
             at = np.flatnonzero(rows)
             if at.size:
-                n, error = m.rows["n"].to_list(), m.rows["error"].to_list()
-                shown = "; ".join(f"{m.labels[i]} (n {n[i]:,.0f}, error {100 * error[i]:.0f}%)" for i in at[:5])
+                count, error = _counted(m).to_list(), m.rows["error"].to_list()
+                shown = "; ".join(
+                    f"{m.labels[i]} ({count[i]:,.0f} observation{'' if round(count[i]) == 1 else 's'}, "
+                    f"error {100 * error[i]:.0f}%)"
+                    for i in at[:5]
+                )
                 out.append(
                     f"{m.name}: {at.size} of {m.rows.height} rows have {why}: {shown}"
                     + (f"; and {at.size - 5} more" if at.size > 5 else "")
@@ -2456,6 +2460,7 @@ def write(result: Result, folder: Path) -> Path:
             "loss": [m.loss if isinstance(m, Matched) else "" for m in every for _ in m.labels],
             "target": target,
             "tolerance": tolerance,
+            "count": pl.concat([_counted(m) for m in every]) if every else pl.Series(dtype=pl.Float64),
             "n": pl.concat([_sample(m.rows) for m in every]) if every else pl.Series(dtype=pl.Float64),
             "before": before,
             "after": after,
@@ -2527,6 +2532,13 @@ def _sample(rows: pl.DataFrame) -> pl.Series:
     if "n" not in rows.columns:
         return pl.Series([None] * rows.height, dtype=pl.Float64)
     return rows["n"].cast(pl.Float64, strict=False)
+
+
+def _counted(m: Matched | Reported) -> pl.Series:
+    """The observations of each target row itself: of a share, those of its `n` that are in the row; else all of `n`."""
+    if "n" in m.rows.columns and COUNT in m.rows.columns and COUNT not in m.target.groups(m.summary, m.rows.columns):
+        return m.rows[COUNT].cast(pl.Float64, strict=False)
+    return _sample(m.rows)
 
 
 def _about(result: Result, targets: Sequence[Matched | Reported]) -> dict:

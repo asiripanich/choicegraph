@@ -8,7 +8,8 @@ calibration.yaml names under survey:, as an estimation does.
 
 A target with tolerance: and no file: is one of these. The survey project `extends:` this one, so the tables have the
 same columns and one summary fits both. The CSV of each target is written to calibrations/<name>/survey/<target>.csv,
-with `n`, the observations behind each row, and is then read as any target's is (core.tables.targets).
+with `n`, the observations behind each row (of a share, also `count`, those of the row itself), and is then read as any
+target's is (core.tables.targets).
 
 With weights, `n` is the number of observations that would say as much if all had one weight, (Σw)² / Σw²: a survey
 whose weights differ a lot knows less than its number of rows.
@@ -40,7 +41,7 @@ from ..settings.calibration import Calibration, Goal
 from ..settings.project_decl import ProjectDecl
 from ..tables import expr as cexpr, summaries
 from ..tables.summaries import Summary
-from ..tables.targets import EXTRA, Target, one_target
+from ..tables.targets import COUNT, EXTRA, Target, one_target
 
 if TYPE_CHECKING:
     from ..packages.decl import PackageDecl
@@ -231,6 +232,14 @@ def _write(survey: Project, a: _Asked, asked: calibration.Survey, say: Callable[
                 f"column of theirs, or a number for all of them"
             )
         rows = _with_n(out, counted, value, a.target, s)
+        groups = a.target.groups(s, out.columns)
+        if value == "share" and COUNT not in groups:  # each observation as one, whatever its weight
+            ones = given.with_columns(weight=pl.lit(1.0))
+            own = summaries.compute(s, a.package, lambda *_: ones, skims, None, constants)
+            rows = rows.join(
+                own.select(*groups, pl.col(COUNT).cast(pl.Int64)), on=groups, how="left", maintain_order="left"
+            )
+            rows = rows.select(*groups, "target", COUNT, "n")
         seen = counted.height
     if not rows.height or not seen:
         raise DataError(f"{a.goal.where}: the survey has no rows that this summary counts, so it gives no target")
@@ -243,6 +252,10 @@ def _write(survey: Project, a: _Asked, asked: calibration.Survey, say: Callable[
         source += f", weighted by {weight}"
     with file.open("w", encoding="utf-8", newline="\n") as f:
         f.write(f"# written by choicegraph from {source}\n")
+        if COUNT in rows.columns:
+            whole = f" in {', '.join(s.by)}" if s.by else ""
+            worth = ", as many as they are worth with their weights" if weight is not None else ""
+            f.write(f"# count: the {s.table} of the row; n: all the {s.table}{whole} its share is of{worth}\n")
         f.write(f"# to change it, copy it beside {calibration.FILE} and name the copy with file:\n")
         rows.write_csv(f)
     say(

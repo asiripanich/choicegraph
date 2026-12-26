@@ -75,7 +75,12 @@ def _gaps(targets: pl.DataFrame) -> str:
     left, width, line = 260, 560, 20
     height = 34 + line * rows.height
     x = lambda v: left + width * (v + reach) / (2 * reach)
-    out = [f'<svg viewBox="0 0 {left + width + 90} {height}" width="100%" role="img" aria-label="gaps to target">']
+    ends = {"count": left + width + 84, "n": left + width + 154} if "count" in rows.columns else {}
+    if "n" in rows.columns and not ends:
+        ends = {"n": left + width + 84}
+    out = [
+        f'<svg viewBox="0 0 {max(ends.values(), default=left + width + 84) + 6} {height}" width="100%" role="img" aria-label="gaps to target">'
+    ]
     out.append(
         f'<rect x="{x(-1):.1f}" y="22" width="{x(1) - x(-1):.1f}" height="{line * rows.height}" fill="#e3f3ea"/>'
     )
@@ -86,8 +91,7 @@ def _gaps(targets: pl.DataFrame) -> str:
         (reach, f"{reach:.3g} tolerances over", "end"),
     ):
         out.append(f'<text x="{x(tick):.1f}" y="14" text-anchor="{anchor}">{label}</text>')
-    if "n" in rows.columns:
-        out.append(f'<text x="{left + width + 84}" y="14" text-anchor="end">n</text>')
+    out += [f'<text x="{end}" y="14" text-anchor="end">{name}</text>' for name, end in ends.items()]
     last = None
     for i, r in enumerate(rows.iter_rows(named=True)):
         y = 22 + line * i + line / 2
@@ -98,8 +102,9 @@ def _gaps(targets: pl.DataFrame) -> str:
         out.append(f'<circle cx="{x(r["b"]):.1f}" cy="{y}" r="4" fill="#fff" stroke="#6b7a89"/>')
         colour = "#1a7f4b" if r["inside"] else "#b4541a"
         out.append(f'<circle cx="{x(r["a"]):.1f}" cy="{y}" r="4.5" fill="{colour}"/>')
-        if r.get("n") is not None:
-            out.append(f'<text x="{left + width + 84}" y="{y + 4:.1f}" text-anchor="end">{r["n"]:,.0f}</text>')
+        for column, end in ends.items():
+            if r[column] is not None:
+                out.append(f'<text x="{end}" y="{y + 4:.1f}" text-anchor="end">{r[column]:,.0f}</text>')
     out.append("</svg>")
     return "".join(out)
 
@@ -114,7 +119,9 @@ def page(
 ) -> str:
     cal = result.plan.cal
     if targets["n"].is_null().all():
-        targets = targets.drop("n")
+        targets = targets.drop("count", "n")
+    elif targets["count"].equals(targets["n"]):
+        targets = targets.drop("count")
     targets = _shown(targets)
     only = targets.filter(~pl.col("objective")).drop("objective", "loss")
     targets = targets.filter(pl.col("objective")).drop("objective")
@@ -147,7 +154,9 @@ def page(
         "what the models' probabilities give, so they carry no drawing noise; the run's drawn values are in "
         "<code>outputs/&lt;package&gt;/targets/</code>."
         + (f" Counted from each rerun instead, as drawn: {html.escape(', '.join(counted))}." if counted else "")
-        + (" On the right, <code>n</code>: the observations behind the target." if "n" in targets.columns else "")
+        + (" On the right, " if "n" in targets.columns else "")
+        + ("<code>count</code>: the observations of the row; " if "count" in targets.columns else "")
+        + ("<code>n</code>: all the observations behind the target." if "n" in targets.columns else "")
         + "</p>",
         _gaps(targets),
         "<details><summary>the numbers</summary>",

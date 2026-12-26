@@ -132,7 +132,7 @@ def test_a_row_with_few_observations_is_warned_of_and_one_not_used_is_only_shown
     lint = ["lint", str(city), "--calibration", "modes"]
     assert main(lint) == 0
     out = capsys.readouterr().out
-    assert "warning: mode_shares: 1 of" in out and "bike (n 9,000, error 33%)" in out
+    assert "warning: mode_shares: 1 of" in out and "bike (9 observations, error 33%)" in out
     assert "write no under a use column of mode_shares.csv" in out and "rows (n 9,000" in out
     pl.read_csv(file).with_columns(
         use=pl.when(pl.col("tour_mode") == "bike").then(pl.lit("no")).otherwise(pl.lit("yes"))
