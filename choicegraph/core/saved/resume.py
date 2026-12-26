@@ -57,6 +57,7 @@ from ..choices.skip import OPTION as SKIP_OPTION
 from ..packages import runplan
 from ..packages.decl import StepDecl
 from ..packages.depends import ALL, Touched, node_id, stored
+from ..reporting.words import and_
 from ..settings.options import KERNELS_OPTION, MARGIN_OPTION, REASONS_OPTION, STATE_OPTION
 from ..steps.steps import models_run
 from ..tables import expr as cexpr
@@ -376,4 +377,27 @@ def check(project: Project, saved: dict, folder: Path) -> None:
             f"{folder}: the skim store is not the one that the steps before the checkpoint read (it was changed or made "
             "again), so the steps after it may read other skims",
             stacklevel=4,  # who called resume
+        )
+
+
+def check_packages(project: Project, had: Collection[str], folder: Path) -> None:
+    """Refuse to carry on with packages that the project's run: has got since when they declare a table or a column that
+    the run has not: it is read from the inputs, as a run starts. had: the packages the run had."""
+    new = [project.declarations.packages[name] for name in project.packages if name not in had]
+    if not new:
+        return
+    rows, links = project.world._rows, project.world._links
+    made = {table for t in project.graph.touched for table, column in t.writes if column == ALL}
+    lacks = []
+    for pkg in new:
+        lacks += [table for table in pkg.entities if table not in rows and table not in made]
+        lacks += [f"{t}.{c}" for t, e in pkg.entities.items() if t in rows for c in e.attrs if c not in rows[t].columns]
+        for link in pkg.links.values():
+            if link.source in rows and link.id not in links and link.name not in rows[link.source].columns:
+                lacks.append(link.id)
+    if lacks:
+        raise SpecError(
+            f"cannot resume {folder}: it has no {', '.join(dict.fromkeys(lacks))}, which "
+            f"{and_([pkg.name for pkg in new])}, new in the project's run:, declare{'s' * (len(new) == 1)}. A run reads its "
+            "tables as it starts: run the project from its start"
         )

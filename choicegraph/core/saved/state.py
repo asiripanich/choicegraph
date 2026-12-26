@@ -13,6 +13,7 @@ part that is small and not tables in run.json under "state":
                                              finished; a finished run's loops keep theirs in the log (demand.parquet)
     run.json state.upto                      the step the run stopped before (run_until), or null
     run.json state.given                     what the command set for the run over project.yaml (--option save.reasons, ...)
+    run.json state.packages                  the packages the command named (--packages), or null: all of the project's
     state/skims/iter_NN/                     the skim versions the run wrote and still has, reopened from there
     run.json state.skim_versions             their folders, relative to the save's own
     run.json state.reads, state.steps        what the steps run so far read (core.saved.resume), checked on resume
@@ -270,6 +271,7 @@ def write(project: Project, folder: Path, part: bool, kept: bool = True) -> dict
     said = {
         **resume.record(project),
         "given": project._given,
+        "packages": project._packages_named,
         "mode": project._mode,
         "upto": project._upto,
         "ran": list(project._ran),

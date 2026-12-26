@@ -12,7 +12,7 @@ state.reads). Status hashes those files again, without loading any data, and mar
       entities.yaml or the package.yaml of any package (of any column for a step whose code may read every table),
     - a constant it reads changed (constants.yaml, c.name; the run kept each step's constants by value), by itself or in
       the formula of a derived column,
-    - it is new, or
+    - it is new, also as one of a package that project.yaml's run: got since (unless the command named the packages), or
     - a step it depends on is stale (the columns that pass between steps, core.packages.depends, now or in the run; every
       step before it that writes something, for a step whose code may read every table).
 
@@ -112,29 +112,32 @@ def status(
         kept = runs.read(made[-1][0])
         saved = kept["state"]
     root = Path(project) if project else runs.project_of(folder, meta)
-    packages = list(kept["packages"])
     flow = flow or kept.get("flow")  # a run from before flows ran the first one
     scenario = scenario or runs.scenario_of(folder, meta, root)
     decl = ProjectDecl.load(root, None, flow, scenario)
+    named = saved.get("packages", kept["packages"])  # by the command; None: all of the project's, as they are now
+    packages = list(named or decl.packages)
     models = Models(decl, decl.declarations(packages))
     if graph is None or scenario or (graph.flow, graph.packages) != (decl.flow, packages):
         graph = describe(root, packages, flow=flow, scenario=scenario)
 
     declared = models.declarations.packages
-    steps = {node_id(name, i): step for name in packages for i, step in enumerate(declared[name].steps)}
-    own = _own_changes(saved, models, steps, {t.step: t for t in graph.touched})
+    every = {node_id(name, i): step for name in packages for i, step in enumerate(declared[name].steps)}
     plan = make_run_plan(models.declarations, decl.run, packages, packages=decl.packages)
+    planned = {node_id(*at) for at in plan.steps}  # a step that the run leaves out, as one of another flow, is not new
+    steps = {sid: step for sid, step in every.items() if sid in planned or step_id(step) in saved["reads"]}
+    own = _own_changes(saved, models, steps, {t.step: t for t in graph.touched})
     was = saved.get("plan")
     parts_at = first_change(was, saved_plan(models.declarations, plan)) if was else None
     # what a step wrote in the run too: a step that read it reads something else once an edit takes the write away
-    wrote = {sid: _pairs((saved.get("writes") or {}).get(step_id(step), ())) for sid, step in steps.items()}
+    wrote = {sid: _pairs((saved.get("writes") or {}).get(step_id(step), ())) for sid, step in every.items()}
     touched = [replace(t, writes=t.writes | wrote[t.step]) for t in graph.touched]
     # code that nobody can say what it reads of may read whatever the steps before it write
     everything = {(where, ALL) for t in touched for where, _ in t.writes}
     touched = [replace(t, reads=t.reads | everything) if t.any_table else t for t in touched]
     stale = _spread(own, steps, plan, parts_at, dependencies(models.declarations, touched))
 
-    now = {step_id(step) for step in steps.values()}
+    now = {step_id(step) for step in every.values()}
     where = {node_id(*at): k for k, at in enumerate(plan.steps)}
     order = sorted(steps, key=lambda sid: where.get(sid, len(where)))  # the plan's steps, then any the run leaves out
     return Status(

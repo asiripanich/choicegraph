@@ -288,7 +288,8 @@ $ choicegraph run --from runs/ck --out runs/rest
   function, which may read any column, those in the formulas of every table). A resume refuses when one changed or is
   gone, and names the file and the step. Files only steps still to run read may change:
   that is what a checkpoint is for. A run order or step list that changed before the
-  checkpoint is refused too, and so is a setting of the whole run in `project.yaml`, such as `seed:`,
+  checkpoint is refused too, and so is a package added to `run:` that declares a table or a column the checkpoint does
+  not have, as a run reads its tables when it starts (one that declares none runs with the rest), and a setting of the whole run in `project.yaml`, such as `seed:`,
   `method:`, `options:`, `inputs:` or `skims:`, unless the command gave it.
 - **Not covered:** what `entities.yaml` declares, and what is in the input data. After an edit to a derived column the
   resume runs, and [`choicegraph status`](../cli.md#status) lists the saved steps that read the column as it was, or may have. A skim store that was changed or made again, and a

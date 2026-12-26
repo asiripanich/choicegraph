@@ -173,7 +173,9 @@ class Project:
         self._still_there: Callable[[], None] = lambda: None  # raises once run_dir is another run's (_take)
         self.warm = warm.COLD  # where a scenario's loop and its shadow prices start: what its base run ended on
         self._clean_up: weakref.finalize | None = None  # removes that folder
-        self.packages = [packages] if isinstance(packages, str) else packages or decl.packages
+        named = [packages] if isinstance(packages, str) else packages
+        self._packages_named = named or None  # those the command named (--packages); None: all of the project's
+        self.packages = named or decl.packages
         self.declarations = decl.declarations(self.packages)
         self.streams = RandomStreams(decl.seed)
         self.world = World(self.declarations, streams=self.streams)
@@ -1357,6 +1359,7 @@ class Project:
                     f"resume that: the loop then runs from its start"
                 )
             saved_resume.check(project, meta["state"], folder)
+            saved_resume.check_packages(project, meta["packages"], folder)
         except Exception:
             if temporary:
                 discard(into)
@@ -1406,6 +1409,7 @@ class Project:
         use = kept if kept.is_dir() and not Layout.of(folder).flat else None
         saved = meta.get("state")  # None: a run saved before state was kept, which can be read but not resumed
         root = Path(inputs) if inputs else runs.project_of(folder, meta)
+        named = (saved or {}).get("packages", meta["packages"])
         project = cls(
             ProjectDecl.load(
                 root,
@@ -1414,13 +1418,14 @@ class Project:
                 scenario=scenario or (meta.get("scenario") if use else runs.scenario_of(folder, meta, root)),
                 seed=meta.get("seed"),  # the run may have been given --seed
             ),
-            meta["packages"],
+            meta["packages"] if use else named,
             {**meta["options"], **(saved or {}).get("given", {})},
             run_id=meta["run_id"],
             build=False,
             run_dir=run_dir,
             team=team,
         )
+        project._packages_named = named
         project._option_sources = meta["option_sources"]
         if saved is not None:
             project.settings = saved.get("project", project.settings)

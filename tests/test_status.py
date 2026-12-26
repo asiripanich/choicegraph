@@ -1,6 +1,7 @@
 """choicegraph status RUN: which steps an edit made stale, from the hashes a saved run kept."""
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -414,6 +415,85 @@ def test_run_from_a_run_starts_at_the_latest_checkpoint_before_the_first_stale_s
     assert cli.main(["run", "--from", str(run), "--out", str(tmp_path / "early"), "-q"]) == 2
     out = capsys.readouterr().err
     assert "no checkpoint" in out and "--checkpoint all" in out
+
+
+BUSY = """import polars as pl
+
+
+def busy(step):
+    step.project.attach("zones", step.table("zones").select("zone_id", busy=pl.lit(step.table("tours").height)))
+"""
+QUICK = ["--checkpoint", "all", "--option", "households=30", "-q", "--no-compile"]
+
+
+@pytest.fixture()
+def travel_alone(tmp_path):
+    """The city, whose run: names the package travel alone, and a run of it."""
+    proj = copy_city(tmp_path / "city")
+    assert cli.main(["run", str(proj), *QUICK]) == 0
+    return proj, proj / "runs" / "base"
+
+
+def _add_packages(proj, *names):
+    """More packages after travel in the city: landuse, which has tables of its own, or `busy`, which reads the tours."""
+    file = proj / "project.yaml"
+    file.write_text(file.read_text().replace("run: [travel]", f"run: [travel, {', '.join(names)}]"))
+    for name in names:
+        folder = proj / "packages" / name
+        if name != "busy":
+            shutil.copytree(CITY / "packages" / name, folder)
+            continue
+        folder.mkdir()
+        step = "{python: steps.busy, reads: [tours, zones], writes: [zones.busy]}"
+        (folder / "package.yaml").write_text(f"package: busy\nsteps:\n  - {step}\n")
+        (folder / "steps.py").write_text(BUSY)
+
+
+def test_the_steps_of_a_package_added_to_the_run_are_new(travel_alone, tmp_path, capsys):
+    proj, run = travel_alone
+    before = (proj / "project.yaml").read_text()
+    _add_packages(proj, "busy")
+    assert stale(proj, run) == {"busy": "new step"}
+    assert run_view(proj, "base")["stale"] == [{"step": "busy.busy", "reason": "new step", "own": True}]
+    capsys.readouterr()
+    assert cli.main(["run", "--from", str(run), "--out", str(tmp_path / "again"), "-q"]) == 0
+    assert "latest checkpoint before busy" in capsys.readouterr().out
+    assert choicegraph.load(tmp_path / "again").view("zones")["busy"][0] > 0
+    assert stale(proj, tmp_path / "again") == {}
+    (proj / "project.yaml").write_text(before)  # and taken out again
+    shutil.rmtree(proj / "packages" / "busy")
+    got = status(tmp_path / "again", proj)
+    assert got.stale == [] and got.gone == ["busy.busy"]
+
+
+def test_a_run_is_not_carried_on_with_a_package_whose_inputs_it_did_not_read(travel_alone):
+    proj, run = travel_alone
+    _add_packages(proj, "landuse")
+    assert stale(proj, run)["firm_relocation"] == "new step"
+    last = max((run / "state" / "checkpoints").iterdir())
+    with pytest.raises(SpecError, match="has no parcels, buildings, firms, zones.jobs, .* which landuse, new in the"):
+        choicegraph.resume(last)
+
+
+def test_a_run_of_named_packages_is_compared_with_those_alone(tmp_path):
+    proj, run = copy_city(tmp_path / "city"), tmp_path / "run"
+    _add_packages(proj, "landuse", "busy")
+    assert cli.main(["run", str(proj), "--packages", "travel", "--out", str(run), *QUICK]) == 0
+    assert stale(proj, run) == {}
+    assert choicegraph.resume(max((run / "state" / "checkpoints").iterdir())).packages == ["travel"]
+
+
+def test_the_steps_that_another_flow_alone_runs_are_not_new(travel_alone, capsys):
+    proj, run = travel_alone
+    _add_packages(proj, "landuse", "busy")
+    file = proj / "project.yaml"
+    flows = "run: {default: [travel], whole: [travel, landuse, busy]}"
+    file.write_text(file.read_text().replace("run: [travel, landuse, busy]", flows))
+    assert stale(proj, run) == {"accessibility": "declarations changed: zones"}  # landuse gives the zones more columns
+    assert cli.main(["run", str(proj), *QUICK]) == 0  # and of a run that knows of the other flow
+    capsys.readouterr()
+    assert cli.main(["status", str(run)]) == 0
+    assert "(3 steps;" in capsys.readouterr().out
 
 
 def test_a_finished_run_folder_holds_its_step_graph_page(run):

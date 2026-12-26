@@ -342,6 +342,7 @@ lists a step when they changed or a step it depends on is stale (the arrows of [
 | a step's spec, a CSV or another spec that it names (coefficients, probabilities, alternatives, logsums, a sample), its Python, its settings | the step, and what depends on it |
 | a constant | the steps that read it: by name, in their Python, or in the formula of a derived column |
 | what a table declares, in the `entities.yaml` or `package.yaml` of any package: a derived column's formula, a link, a `draw:` | the steps of any package that read it, and a step with a `prepare: python:` function, which counts as reading every table |
+| `run:`, to add a package | each of its steps (`new step`), and the steps that read a whole table to which it adds a column. A run of `--packages` is compared with those packages alone, and the steps that only another flow runs are left out |
 | a column's unit, limits or description, a table's `checks:`, a comment in `entities.yaml` | nothing: they change no result |
 | project.yaml's `seed:`, `method:`, `sample:`, `options:`, `skip_failed_households:`, `inputs:`, `skims:`, or the Python that reads the data | every step, unless the command gave the seed or the option |
 | the input data, the skims, `summaries.yaml` | nothing: status does not look at them |
