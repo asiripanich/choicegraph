@@ -453,6 +453,12 @@ extension ships, with its own <code class="docutils literal notranslate"><span c
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">group(model,</span> <span class="pre">decl)</span></code></p></td>
 <td><p>with <code class="docutils literal notranslate"><span class="pre">together</span></code>: the table with a row for each group (<code class="docutils literal notranslate"><span class="pre">&quot;households&quot;</span></code>)</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">seen(step,</span> <span class="pre">model)</span></code></p></td>
+<td><p>for a kind that runs a plain model several times for each row, each time with other values in a column (a tour's vehicle, by the number of people in it): from a survey, a row for each choice that was seen, with its chooser's <code class="docutils literal notranslate"><span class="pre">key</span></code>, <code class="docutils literal notranslate"><span class="pre">observed</span></code> (the alternative's name, or empty) and the columns the kind sets. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> fits each as one plain choice</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">seen_in(model,</span> <span class="pre">options)</span></code></p></td>
+<td><p>with <code class="docutils literal notranslate"><span class="pre">seen</span></code>: the columns of the choosers in which a survey may hold those choices</p></td>
+</tr>
 </tbody>
 </table>
 </div>

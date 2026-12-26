@@ -1155,8 +1155,176 @@ scheduled. <code class="docutils literal notranslate"><span class="pre">examples
 for each person on each joint tour. Lint asks for the table when a model needs it.</p></li>
 <li><p><strong>A stop is chosen on the way to the end of its leg</strong>, so trip destination reads the time from there to where the leg ends.
 Give the trips their own start (<code class="docutils literal notranslate"><span class="pre">trips.origin</span></code>) and <code class="docutils literal notranslate"><span class="pre">trips.school_escort</span></code>, true or false, when the project has escorting.</p></li>
-<li><p>A model that chooses in rounds with no <code class="docutils literal notranslate"><span class="pre">timetable:</span></code>, such as a household's vehicles one by one, cannot be fitted yet.</p></li>
 </ul>
+</section>
+<section id="vehicles">
+<h3>Vehicles<a class="headerlink" href="#vehicles" title="Link to this heading">¶</a></h3>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/estimate-vehicles.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/6896f9e83016ef8c7c71e2af65626e0363522aa4/videos/estimate-vehicles.mp4" aria-label="Video: Fit the vehicles of your survey, 1:29"></video>
+<figcaption><strong>Video, 1:29.</strong> The types of vehicle a household owns, chosen one by one, and the vehicle each tour uses. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>A household's vehicles are chosen one by one, and each depends on those before it: a household with an SUV may want no
+second one. A survey has them all at once, so each is fitted with only the earlier ones in view:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 226" role="img" aria-label="The vehicles of a household as each is fitted. The survey holds all three: an SUV, a car and a van. When the first is fitted the household has none yet. When the second is fitted it has the SUV. When the third is fitted it has the SUV and the car.">
+  <text class="cg-sub" x="390.0" y="16" text-anchor="middle">vehicle 1</text>
+  <text class="cg-sub" x="576.0" y="16" text-anchor="middle">vehicle 2</text>
+  <text class="cg-sub" x="762.0" y="16" text-anchor="middle">vehicle 3</text>
+  <text class="cg-name" x="10" y="41">What the household told us</text>
+  <text class="cg-sub" x="10" y="58">every vehicle at once</text>
+  <rect class="cg-box" x="301" y="28" width="178" height="34" rx="3"/>
+  <text class="cg-sub" x="390.0" y="49" text-anchor="middle">SUV, 4 years, gas</text>
+  <rect class="cg-box" x="487" y="28" width="178" height="34" rx="3"/>
+  <text class="cg-sub" x="576.0" y="49" text-anchor="middle">Car, 10 years, gas</text>
+  <rect class="cg-box" x="673" y="28" width="178" height="34" rx="3"/>
+  <text class="cg-sub" x="762.0" y="49" text-anchor="middle">Van, 2 years, hybrid</text>
+  <line class="cg-zoomline" x1="10" y1="76" x2="850" y2="76"/>
+  <text class="cg-name" x="10" y="103">Fit vehicle 1</text>
+  <text class="cg-sub" x="10" y="120">the household has none yet</text>
+  <rect class="cg-on" x="301" y="90" width="178" height="34" rx="3"/>
+  <text class="cg-name" x="390.0" y="111" text-anchor="middle">chosen of 500 types</text>
+  <rect class="cg-cell" x="487" y="90" width="178" height="34" rx="3"/>
+  <rect class="cg-cell" x="673" y="90" width="178" height="34" rx="3"/>
+  <text class="cg-name" x="10" y="149">Fit vehicle 2</text>
+  <text class="cg-sub" x="10" y="166">it has an SUV</text>
+  <rect class="cg-box" x="301" y="136" width="178" height="34" rx="3"/>
+  <text class="cg-sub" x="390.0" y="157" text-anchor="middle">SUV, 4 years, gas</text>
+  <rect class="cg-on" x="487" y="136" width="178" height="34" rx="3"/>
+  <text class="cg-name" x="576.0" y="157" text-anchor="middle">chosen of 500 types</text>
+  <rect class="cg-cell" x="673" y="136" width="178" height="34" rx="3"/>
+  <text class="cg-name" x="10" y="195">Fit vehicle 3</text>
+  <text class="cg-sub" x="10" y="212">an SUV and a car</text>
+  <rect class="cg-box" x="301" y="182" width="178" height="34" rx="3"/>
+  <text class="cg-sub" x="390.0" y="203" text-anchor="middle">SUV, 4 years, gas</text>
+  <rect class="cg-box" x="487" y="182" width="178" height="34" rx="3"/>
+  <text class="cg-sub" x="576.0" y="203" text-anchor="middle">Car, 10 years, gas</text>
+  <rect class="cg-on" x="673" y="182" width="178" height="34" rx="3"/>
+  <text class="cg-name" x="762.0" y="203" text-anchor="middle">chosen of 500 types</text>
+</svg>
+</div>
+<p>Then each tour takes one of them. A run asks this three times, as it does not know yet how many will be in the vehicle. A
+survey knows, so it fills one cell for a tour:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 212" role="img" aria-label="Four tours of a household and the vehicle each used, in the column of the number of people in it. Work was driven alone in the car. Two went shopping in the SUV. All four went to dinner in the van. School was walked, so its row is empty and it is left out. Each filled cell is fitted as one choice among the vehicles of the household and another vehicle.">
+  <text class="cg-sub" x="236.0" y="16" text-anchor="middle">1 person</text>
+  <text class="cg-sub" x="356.0" y="16" text-anchor="middle">2 people</text>
+  <text class="cg-sub" x="476.0" y="16" text-anchor="middle">3 or more</text>
+  <text class="cg-sub" x="560" y="16">what is fitted</text>
+  <text class="cg-name" x="10" y="41">Work</text>
+  <text class="cg-sub" x="10" y="58">drove alone</text>
+  <rect class="cg-on" x="180" y="28" width="112" height="34" rx="3"/>
+  <text class="cg-name" x="236.0" y="49" text-anchor="middle">the car</text>
+  <rect class="cg-cell" x="300" y="28" width="112" height="34" rx="3"/>
+  <rect class="cg-cell" x="420" y="28" width="112" height="34" rx="3"/>
+  <text class="cg-sub" x="560" y="49">1 in it: car, SUV, van or another?</text>
+  <text class="cg-name" x="10" y="87">Shopping</text>
+  <text class="cg-sub" x="10" y="104">two went</text>
+  <rect class="cg-cell" x="180" y="74" width="112" height="34" rx="3"/>
+  <rect class="cg-on" x="300" y="74" width="112" height="34" rx="3"/>
+  <text class="cg-name" x="356.0" y="95" text-anchor="middle">the SUV</text>
+  <rect class="cg-cell" x="420" y="74" width="112" height="34" rx="3"/>
+  <text class="cg-sub" x="560" y="95">2 in it: car, SUV, van or another?</text>
+  <text class="cg-name" x="10" y="133">Dinner</text>
+  <text class="cg-sub" x="10" y="150">all four went</text>
+  <rect class="cg-cell" x="180" y="120" width="112" height="34" rx="3"/>
+  <rect class="cg-cell" x="300" y="120" width="112" height="34" rx="3"/>
+  <rect class="cg-on" x="420" y="120" width="112" height="34" rx="3"/>
+  <text class="cg-name" x="476.0" y="141" text-anchor="middle">the van</text>
+  <text class="cg-sub" x="560" y="141">3 or more: car, SUV, van or another?</text>
+  <text class="cg-name" x="10" y="179">School</text>
+  <text class="cg-sub" x="10" y="196">walked</text>
+  <rect class="cg-cell" x="180" y="166" width="112" height="34" rx="3"/>
+  <rect class="cg-cell" x="300" y="166" width="112" height="34" rx="3"/>
+  <rect class="cg-cell" x="420" y="166" width="112" height="34" rx="3"/>
+  <text class="cg-sub" x="560" y="187">no vehicle: left out</text>
+</svg>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">models</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">vehicle_type_choice</span><span class="p">:</span><span class="w">    </span><span class="c1"># observed: vehicles.body_type, age, fuel_type</span>
+<span class="w">  </span><span class="nt">vehicle_allocation</span><span class="p">:</span><span class="w">     </span><span class="c1"># observed: tours.vehicle_occup_1, _2 and _3_5</span>
+</pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>The survey's table</p></th>
+<th class="head"><p>Holds</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">vehicles</span></code></p></td>
+<td><p>a row for each vehicle: its <code class="docutils literal notranslate"><span class="pre">household</span></code>, its number there (<code class="docutils literal notranslate"><span class="pre">vehicle_num</span></code>, from 1), and <code class="docutils literal notranslate"><span class="pre">body_type</span></code>, <code class="docutils literal notranslate"><span class="pre">age</span></code> and <code class="docutils literal notranslate"><span class="pre">fuel_type</span></code>, which say its type</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tours</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">vehicle_occup_1</span></code>, <code class="docutils literal notranslate"><span class="pre">vehicle_occup_2</span></code> and <code class="docutils literal notranslate"><span class="pre">vehicle_occup_3_5</span></code>, the vehicle by the number of people in it. Declare them in the survey's entities.yaml, and leave out a column you have nothing for</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>A cell of <code class="docutils literal notranslate"><span class="pre">tours</span></code> holds</strong> the vehicle's number (<code class="docutils literal notranslate"><span class="pre">2</span></code>), its type as a run writes it (<code class="docutils literal notranslate"><span class="pre">SUV_4_Gas</span></code>), or <code class="docutils literal notranslate"><span class="pre">non_hh_veh</span></code> for a vehicle
+from outside the household. A tour with no vehicle has empty cells, and is left out.</p></li>
+<li><p><strong>What follows from the type is filled in</strong>: a vehicle's range, fuel use and cost per mile come from the table of types.</p></li>
+<li><p><strong>A vehicle whose type is not in that table</strong> is left out, and still counts for the ones after it.</p></li>
+<li><p><strong>Number the vehicles in the order your model takes them.</strong> The survey rarely says which was bought first, and the terms on
+what the household already has are read in that order.</p></li>
+</ul>
+<details>
+<summary>Make the columns from a survey that has a vehicle number and a number of people</summary>
+<p>In the survey's <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, give tours a function, <code class="docutils literal notranslate"><span class="pre">python:</span> <span class="pre">adapters.py:tours</span></code>, and write it beside project.yaml:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">tours</span><span class="p">(</span><span class="n">world</span><span class="p">,</span> <span class="n">df</span><span class="p">):</span>
+    <span class="n">people</span><span class="p">,</span> <span class="n">vehicle</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"people_in_vehicle"</span><span class="p">),</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"vehicle_num"</span><span class="p">)</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">String</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">df</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
+        <span class="n">vehicle_occup_1</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">people</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="n">vehicle</span><span class="p">),</span>
+        <span class="n">vehicle_occup_2</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">people</span> <span class="o">==</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="n">vehicle</span><span class="p">),</span>
+        <span class="n">vehicle_occup_3_5</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">people</span> <span class="o">&gt;=</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="n">vehicle</span><span class="p">),</span>
+    <span class="p">)</span>
+</pre></div>
+</div>
+</details>
+<details>
+<summary>Does it find the right values? 5,000 households of the Bay Area example</summary>
+<p>A run of the MTC starter chose 8,667 vehicles, and one for each tour at each number of people. We took these for a survey
+and fitted every coefficient, on 4 cores:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Model</p></th>
+<th class="head"><p>Choices</p></th>
+<th class="head"><p>Alternatives</p></th>
+<th class="head"><p>Fitted</p></th>
+<th class="head"><p>Within 1.96 standard errors of the run's value</p></th>
+<th class="head"><p>Bundle</p></th>
+<th class="head"><p>Fit</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Vehicle type</p></td>
+<td><p>8,667</p></td>
+<td><p>500</p></td>
+<td><p>100 of 124</p></td>
+<td><p>98</p></td>
+<td><p>12 s</p></td>
+<td><p>44 s</p></td>
+</tr>
+<tr class="row-odd"><td><p>Vehicle allocation</p></td>
+<td><p>51,456</p></td>
+<td><p>up to 5</p></td>
+<td><p>43 of 44</p></td>
+<td><p>43</p></td>
+<td><p>0.6 s</p></td>
+<td><p>2 s</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>By chance alone about 1 in 20 would fall outside. The other coefficients are held, as these choices cannot tell them.</p>
+</details>
 </section>
 <section id="choices-made-together">
 <h3>Choices made together<a class="headerlink" href="#choices-made-together" title="Link to this heading">¶</a></h3>
@@ -1786,8 +1954,6 @@ of <code class="docutils literal notranslate"><span class="pre">logsums_with_fit
 <section id="what-it-cannot-do-yet">
 <h2>What it cannot do yet<a class="headerlink" href="#what-it-cannot-do-yet" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>Vehicle type choice and vehicle allocation.</strong> The first chooses in rounds with no <code class="docutils literal notranslate"><span class="pre">timetable:</span></code>, and the second cannot be
-<a class="reference internal" href="models/call.html"><span class="std std-doc">called on its own</span></a> as a plain choice.</p></li>
 <li><p><strong>A Python function of <code class="docutils literal notranslate"><span class="pre">prepare:</span></code></strong> reads the survey's tables whole. The hours that later models choose are empty for
 it, as in a run, but the tours they make are there. Lint names the models that have one.</p></li>
 <li><p><strong>Escorted schoolchildren.</strong> In a project with ActivitySim's school escorting, a step after tour mode choice gives a child who is
@@ -1857,6 +2023,7 @@ own choice, and the school coefficients come out wrong.</p></li>
 <li><a class="reference internal" href="#what-is-fitted">What is fitted</a><ul>
 <li><a class="reference internal" href="#several-models-in-order">Several models, in order</a></li>
 <li><a class="reference internal" href="#tours-in-rounds">Tours in rounds</a></li>
+<li><a class="reference internal" href="#vehicles">Vehicles</a></li>
 <li><a class="reference internal" href="#choices-made-together">Choices made together</a></li>
 <li><a class="reference internal" href="#destinations">Destinations</a><ul>
 <li><a class="reference internal" href="#a-sample-of-zones">A sample of zones</a></li>
