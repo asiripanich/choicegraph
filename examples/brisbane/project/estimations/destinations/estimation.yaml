@@ -11,3 +11,5 @@ parameters:   # each coefficient by itself
 - {rows: {workplace_location: "*"}, group: each}
 - {rows: {non_mandatory_tour_destination: "*"}, group: each}
 - {rows: {atwork_subtour_destination: "*"}, group: each}
+fixed:
+  atwork_subtour_destination: ["mode_logsum"]   # fitted, it is 1.03 (0.15), and it may not be more than 1

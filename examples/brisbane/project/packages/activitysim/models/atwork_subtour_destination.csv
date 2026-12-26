@@ -19,4 +19,4 @@ size_shops,,0.3
 size_offices,,0.3
 size_errands,,0.3
 size_residents,,0.0001
-mode_logsum,,0.5
+mode_logsum,,1

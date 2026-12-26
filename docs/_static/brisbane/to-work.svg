@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 284" width="720" height="284" role="img" aria-label="Share of workers by distance to work, survey and model" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="284" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">How far from home people work (17,100 workers)</text>
+<rect x="16" y="38" width="11" height="11" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="33.0" y="48.0" text-anchor="start">Survey, 2017 to 2024</text>
+<rect x="184" y="38" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="201.0" y="48.0" text-anchor="start">Model</text>
+<path d="M16,250h688" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M28.0,250.0V208.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="43.0" y="201.6" text-anchor="middle" font-size="10.5">5%</text>
+<path d="M60.0,250.0V210.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="75.0" y="203.0" text-anchor="middle" font-size="10.5">5%</text>
+<text x="59.0" y="266.0" text-anchor="middle">under 2</text>
+<path d="M114.0,250.0V141.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="129.0" y="134.4" text-anchor="middle" font-size="10.5">13%</text>
+<path d="M146.0,250.0V139.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="161.0" y="132.8" text-anchor="middle" font-size="10.5">13%</text>
+<text x="145.0" y="266.0" text-anchor="middle">2 to 5</text>
+<path d="M200.0,250.0V86.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="215.0" y="79.7" text-anchor="middle" font-size="10.5">19%</text>
+<path d="M232.0,250.0V83.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="247.0" y="76.0" text-anchor="middle" font-size="10.5">19%</text>
+<text x="231.0" y="266.0" text-anchor="middle">5 to 10</text>
+<path d="M286.0,250.0V118.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="301.0" y="111.7" text-anchor="middle" font-size="10.5">15%</text>
+<path d="M318.0,250.0V122.3q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="333.0" y="115.3" text-anchor="middle" font-size="10.5">15%</text>
+<text x="317.0" y="266.0" text-anchor="middle">10 to 15</text>
+<path d="M372.0,250.0V150.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="387.0" y="143.7" text-anchor="middle" font-size="10.5">12%</text>
+<path d="M404.0,250.0V150.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="419.0" y="143.7" text-anchor="middle" font-size="10.5">12%</text>
+<text x="403.0" y="266.0" text-anchor="middle">15 to 20</text>
+<path d="M458.0,250.0V103.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="473.0" y="96.8" text-anchor="middle" font-size="10.5">17%</text>
+<path d="M490.0,250.0V110.2q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="505.0" y="103.2" text-anchor="middle" font-size="10.5">16%</text>
+<text x="489.0" y="266.0" text-anchor="middle">20 to 30</text>
+<path d="M544.0,250.0V133.1q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="559.0" y="126.1" text-anchor="middle" font-size="10.5">14%</text>
+<path d="M576.0,250.0V129.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="591.0" y="122.4" text-anchor="middle" font-size="10.5">14%</text>
+<text x="575.0" y="266.0" text-anchor="middle">30 to 50</text>
+<path d="M630.0,250.0V209.2q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="645.0" y="202.2" text-anchor="middle" font-size="10.5">5%</text>
+<path d="M662.0,250.0V206.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="677.0" y="199.9" text-anchor="middle" font-size="10.5">5%</text>
+<text x="661.0" y="266.0" text-anchor="middle">over 50 km</text>
+</svg>

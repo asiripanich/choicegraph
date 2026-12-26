@@ -1,0 +1,17 @@
+name,index,value
+km_0_2,,-0.07656783182
+km_2_10,,-0.04455908858
+km_10_25,,-0.01443428846
+km_25_up,,-0.001694666928
+same_zone,,0.05853250955
+size_shops,,0.3410855337
+size_food,,0.5594885821
+size_health,,1.330899326
+size_personal,,0.0005
+size_leisure,,0.3277583934
+size_schools,,11.12208979
+size_colleges,,15.49245516
+part_time_km,,-0.02836019955
+female_km,,-0.02841652627
+to_city,,-0.3310549005
+mode_logsum,,0.8119225038

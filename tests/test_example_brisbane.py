@@ -1,6 +1,7 @@
 """examples/brisbane: its estimations read as they should, who counts as having travelled together, and a build that stops when a
 publisher has replaced a file. The data are downloads, so the build itself is not run here (docs/brisbane-reproduce.md)."""
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -21,10 +22,27 @@ def scripts(monkeypatch):
         sys.modules.pop(name, None)
 
 
+@pytest.fixture(scope="module")
+def unfitted(tmp_path_factory):
+    """The example at its starting values: without the fitted ones, which take longer to check."""
+    folder = tmp_path_factory.mktemp("brisbane")
+    for name in ("project", "survey"):
+        shutil.copytree(CITY / name, folder / name, ignore=shutil.ignore_patterns("inputs", "runs", "coefficients"))
+    settings = folder / "project/project.yaml"
+    settings.write_text(settings.read_text(encoding="utf-8").split("\ncoefficients:")[0] + "\n", encoding="utf-8")
+    return folder / "project"
+
+
 @pytest.mark.parametrize("name", ESTIMATIONS)
-def test_an_estimation_has_no_problems(name, capsys):
-    assert main(["lint", str(CITY / "project"), "--estimation", name]) == 0
+def test_an_estimation_has_no_problems(name, unfitted, capsys):
+    assert main(["lint", str(unfitted), "--estimation", name]) == 0
     assert f"{name}: no problems" in capsys.readouterr().out
+
+
+@pytest.mark.slow
+def test_the_fitted_values_belong_to_the_models(capsys):
+    assert main(["lint", str(CITY / "project"), "--estimation", "modes"]) == 0
+    assert "modes: no problems" in capsys.readouterr().out
 
 
 def _tours(*rows: tuple[int, str, str, str]) -> pl.DataFrame:

@@ -5,6 +5,12 @@ skims: skims.omx
 inputs:
   zones: {file: zones}
 coefficients:
+  atwork_subtour_destination: coefficients/atwork_subtour_destination.csv
+  non_mandatory_tour_destination: coefficients/non_mandatory_tour_destination.csv
+  workplace_location: coefficients/workplace_location.csv
+  school_location: coefficients/school_location.csv
+  trip_destination: coefficients/trip_destination.csv
+  mandatory_tour_scheduling_work: coefficients/mandatory_tour_scheduling_work.csv
   stop_frequency: coefficients/stop_frequency.csv
   atwork_subtour_frequency: coefficients/atwork_subtour_frequency.csv
   atwork_subtour_scheduling: coefficients/atwork_subtour_scheduling.csv

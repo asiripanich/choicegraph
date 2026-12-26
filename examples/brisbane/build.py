@@ -10,7 +10,7 @@ times, and the survey's tables. They go to `project/inputs/` and `survey/inputs/
 `--copies` says where the old ones are (a folder or a web address), `--new FILE` takes today's instead.
 
 `--estimate` fits every model from its starting values in the order they need each other, in a copy of the project under WORK, and
-says how far the result is from the values in `project/coefficients/`. About 15 minutes."""
+says how far the result is from the values in `project/coefficients/`. About 6 minutes."""
 
 from __future__ import annotations
 
