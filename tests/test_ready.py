@@ -122,6 +122,17 @@ def test_lint_passes_and_a_run_stops_before_it_makes_a_folder(tmp_path, capsys):
     assert not (tmp_path / "runs").exists()
 
 
+def test_a_run_from_a_checkpoint_needs_no_input_file(tmp_path):
+    project(tmp_path, steps=PLAIN % "first" + PLAIN.replace("nothing", "more") % "second")
+    (tmp_path / "packages/travel/steps.py").write_text(CODE + CODE.replace("nothing", "more"), encoding="utf-8")
+    bring(tmp_path)
+    execute(RunRequest(tmp_path, compile=False, name="part", until="nothing"))
+    for file in ("zones.csv", "households.csv"):
+        (tmp_path / "inputs" / file).unlink()
+    rest = RunRequest(compile=False, resume_from=tmp_path / "runs/part", name="rest")
+    assert execute(rest).status == "finished"
+
+
 def test_a_package_that_is_not_installed_is_named_with_the_steps_that_need_it(tmp_path, needy, monkeypatch):
     project(tmp_path, steps=PLAIN % "first" + "  - {use: activitysim.needy}\n")
     bring(tmp_path)

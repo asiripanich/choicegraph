@@ -236,7 +236,8 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
     aside = [] if _leaves_tables(request) else [p for p in graph.problems if Path(p.file or "").name == segments.FILE]
     if len(aside) < len(graph.problems):
         raise NotRun("lint found problems, so nothing was run:", graph.problems)
-    refuse_unready(graph, _last_step(request, graph))
+    if not request.resume_from:  # a checkpoint holds the tables, and was made with the files there
+        refuse_unready(graph, _last_step(request, graph))
     for problem in aside:
         runlog.say(note(f"{problem}; the run goes on, as it does not read that file"))
     for line in graph.said_by_run:
