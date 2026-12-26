@@ -308,6 +308,42 @@ def test_a_step_that_reads_the_log_alone_and_changes_nothing_waits_for_every_blo
     assert not plan.problems and [s.label for s in plan.in_phase(COMBINE)] == ["car_tours"]
 
 
+KEEP = """
+
+{top}
+
+
+def keep(step):
+    chosen = {chosen}
+    drives = pl.col("commute_mode") == 0
+    step.attach("tours", step.table("tours").select("tour_id", drives=drives, chosen=pl.lit(chosen)))
+"""
+
+
+WORK = "the choices of workplace_location"
+READS_THE_LOG = {  # what is at the top of the file, what the step reads of the log, and what blocks say of it
+    "constant": ('OF = ["workplace_location"]', "sum(step.log.where(model=m).count() for m in OF)", WORK),
+    "constant of constants": ('A, B = "workplace_location", 1\nOF = [A]', "step.log.choices(OF[0]).height", WORK),
+    "function": ('def f(log):\n    return log.choices("workplace_location").height', "f(step.log)", WORK),
+    "every model": ("", "sum(step.log.where(model=m).count() for m in step.log.models)", "the choice log"),
+    "all choices": ("", "step.log.count()", "the choice log"),
+    "a block's own": ("", 'len(step.log.models["commute_mode"].labels)', None),
+}
+
+
+@pytest.mark.parametrize("how", READS_THE_LOG)
+def test_a_step_that_reads_a_model_of_the_shared_phase_is_refused_however_it_names_it(tmp_path, how):
+    """The one name in the function itself is of a column, which has the name of the model that makes it."""
+    top, chosen, refused = READS_THE_LOG[how]
+    work = shadow_with_tours(tmp_path / "project", "ctramp") / "packages" / "work"
+    step = "  - python: steps.keep\n    reads: [log, tours]\n    writes: [tours.drives, tours.chosen]\n"
+    edit(work / "package.yaml", more=step)
+    edit(work / "steps.py", more=KEEP.format(top=top, chosen=chosen))
+    problems = plan_of(work.parent.parent).problems
+    assert len(problems) == (refused is not None), problems
+    assert all(f"work.keep reads {refused}" in p and "workplace_location" in p for p in problems), problems
+
+
 COUNTS = """
 
 def car_tours(step):

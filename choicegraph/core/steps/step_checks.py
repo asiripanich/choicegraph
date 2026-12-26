@@ -65,15 +65,47 @@ class Code:
     skims: list[str] = field(default_factory=list)  # names passed to .matrix / .lookup
     skim_writes: list[str] = field(default_factory=list)  # names added to a step.write_skims() writer
     world_skims: bool = False  # touches world.skims, current_skims or skim_catalog
-    strings: set[str] = field(default_factory=set)
+    strings: set[str] = field(default_factory=set)  # its texts, and those of what it names at the top of its file
     doc: str = ""
     params: list[str] = field(default_factory=list)  # the function's arguments
     log_reads: bool = False  # step.log
+    every_model: bool = False  # goes through the choices of every model in the log
     log_records: bool = False  # step.record
     records_on_log: bool = False  # step.log.record, which there is not
     writes_files: bool = False  # step.outputs
     reports: bool = False  # step.report
     runs_models: bool = False  # step.sandbox or step.other_step: the models of other steps
+
+
+def _with_named(tree: ast.Module, func: ast.FunctionDef) -> list[ast.AST]:
+    """The code of a function and of what it names at the top of its file, constants and other functions, and of what those
+    name."""
+    top: dict[str, list[ast.AST]] = {}
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+            top.setdefault(node.name, []).append(node)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)) and node.value is not None:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for name in (n for target in targets for n in ast.walk(target)):
+                if isinstance(name, ast.Name):
+                    top.setdefault(name.id, []).append(node.value)
+    parts: list[ast.AST] = [func]
+    out: list[ast.AST] = []
+    for part in parts:  # which grows
+        for each in ast.walk(part):
+            out.append(each)
+            if isinstance(each, ast.Name):
+                parts += top.pop(each.id, [])
+    return out
+
+
+def _every_model(code: list[ast.AST]) -> bool:
+    """Whether it goes through every model of the choice log: step.log.count(), or step.log.models but to look one up
+    (models["mode"], models.get("mode"), "mode" in models)."""
+    one = [n.value for n in code if isinstance(n, ast.Subscript) or (isinstance(n, ast.Attribute) and n.attr == "get")]
+    one += [each for n in code if isinstance(n, ast.Compare) for each in n.comparators]
+    reads = [n for n in code if isinstance(n, ast.Attribute) and n.attr in ("models", "count") and n not in one]
+    return any(re.search(r"\blog\.models$|\.log\.count$", ast.unparse(n)) for n in reads)
 
 
 def read_code(pkg: PackageDecl, dotted: str) -> Code:
@@ -93,6 +125,9 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     out.found = True
     out.doc = (ast.get_docstring(func) or "").split("\n\n")[0].replace("\n", " ")
     out.params = [a.arg for a in func.args.args]
+    code = _with_named(tree, func)
+    out.strings = {n.value for n in code if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    out.every_model = _every_model(code)
     writers = {  # names bound by `with step.write_skims() as w`
         item.optional_vars.id
         for node in ast.walk(func)
@@ -146,8 +181,6 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
             out.reports |= of_step and node.attr == "report"
         if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Attribute):
             out.records_on_log |= (node.value.attr, node.attr) == ("log", "record")
-        if isinstance(node, ast.Constant) and isinstance(node.value, str):
-            out.strings.add(node.value)
         if (
             isinstance(node, ast.Attribute)
             and node.attr in ("skims", "current_skims", "skim_catalog")
@@ -319,10 +352,10 @@ class StepChecks:
         problems where its names don't fit the declarations or its code touches more."""
         c, problems = self.step.contract(self.decl, self.where)
         self.report(*problems)
-        # a step that reads the choice log reads the models its code or its with: options name
+        # a step that reads the choice log reads the models its code or its with: options name, or goes through them all
         s = self.code
         self.touched.any_table |= s.runs_models
-        self.touch(c, (self.named | s.strings) & self.made.get(MODELS, set()))
+        self.touch(c, None if s.every_model else (self.named | s.strings) & self.made.get(MODELS, set()))
         for name in sorted(c.reads):
             if name in self.decl.entities:
                 self.g.edge(table_id(name), self.sid, "uses", "reads")
