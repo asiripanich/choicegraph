@@ -33,6 +33,10 @@ $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane
 **Everyone took 7 minutes and 4.3 GB of memory** on a machine with 4 cores: 3,884,487 people, 3.94 million tours and 9.17 million
 trips. The last command compares the run with what no model was fitted on, and writes every number to `check.csv` in the run's folder.
 
+**In blocks it is faster and smaller, and the same.** With `--blocks 4 --workers 2`, everyone took 5.4 minutes and 2.8 GB on that machine (the
+calibrated models, against 8 minutes and 4.2 GB in one piece). We compared all of them: every person, tour and trip came out the
+same. On a machine with less memory a run [splits itself](workers-memory-chunks.md).
+
 ## Is it any good?
 
 This is the run of the models as they were estimated, before [the calibration](brisbane-calibration.md).
