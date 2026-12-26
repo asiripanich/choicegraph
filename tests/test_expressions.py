@@ -307,6 +307,37 @@ def test_polars_reads_the_list_after_in():
         assert got == [name == "in", name == "in", name != "in", name == "in"]
 
 
+def test_in_is_a_list_of_equals_for_any_column_of_numbers_or_flags():
+    big = 2**60 + 1  # a real number cannot tell it from 2**60
+    df = pl.DataFrame({"n": [1, 2, big, None], "x": [1.0, 2.5, NAN, None], "f": [True, False, True, None]})
+    for text, want in (
+        ("{x} in [1, 2]", [True, False, False]),
+        ("{x} in [1, 2.5]", [True, True, False]),
+        ("{x} not in [1, 2]", [False, True, True]),
+        ("{n} in [1.0, 2.5]", [True, False, False]),
+        (f"{{n}} in [2, {big}]", [False, True, True]),
+        (f"{{n}} in [2, {big - 1}]", [False, True, False]),
+        (f"{{n}} not in [{big}]", [True, True, False]),
+        (f"{{x}} in [1, {2**53}]", [True, False, False]),
+        ("{n} in [True, 2]", [True, True, False]),
+        ("{f} in [1]", [True, False, True]),
+        ("{f} in [True]", [True, False, True]),
+        ("({n} > 1) in [0]", [True, False, False]),
+    ):
+        tree = expr.parse(text.format(n="n", x="x", f="f"), "t")
+        got = df.select(expr.to_polars(tree, None, df.schema).alias("v"))["v"]
+        assert got.to_list() == [*want, None], text
+        engine = bind(text.format(n="chooser.n", x="chooser.x", f="chooser.f"), df.head(3)).utilities()[:, 0]
+        assert engine.tolist() == want, text
+
+
+def test_numbers_are_not_looked_for_in_a_column_of_text():
+    df = pl.DataFrame({"code": ["1", "2"]})
+    for text in ("code in [1, 2]", f"code not in [1, {2**53}]"):
+        with pytest.raises(pl.exceptions.PolarsError, match="^'is_in' cannot check for .*String"):
+            df.select(expr.to_polars(expr.parse(text, "t"), None, df.schema))
+
+
 def test_min_and_max_take_any_number_of_values_in_polars():
     df = pl.DataFrame({"a": [3.0, 1.0], "b": [2.0, 5.0], "c": [4.0, 0.0]})
     got = df.select(

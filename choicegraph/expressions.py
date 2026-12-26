@@ -140,7 +140,14 @@ _pl_min, _pl_max = _pl_extreme(pl.min_horizontal), _pl_extreme(pl.max_horizontal
 
 
 def _pl_in(left: pl.Expr, values: Sequence[Any]) -> pl.Expr:
-    return left.is_in(list(values))
+    """left == value for any of the values. Polars looks only for values of the column's own type, and a list may hold
+    whole numbers for a column of real ones or of flags, so all are compared as real numbers. (Beside an empty real
+    number a column of numbers or flags is real and one of text stays text, where a cast would read '1' as 1.) Past
+    2**53 real numbers are not exact: those values are compared one by one."""
+    if not values or not all(isinstance(v, int | float) for v in values):
+        return left.is_in(list(values))
+    found = pl.coalesce(left, pl.lit(None, pl.Float64)).is_in([float(v) for v in values if abs(v) < 2**53])
+    return functools.reduce(operator.or_, [left == v for v in values if abs(v) >= 2**53], found)
 
 
 def _pl_isnull(x: pl.Expr) -> pl.Expr:
