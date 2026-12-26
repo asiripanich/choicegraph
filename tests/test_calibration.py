@@ -21,7 +21,7 @@ from choicegraph.core.settings import calibration, coefficient_rows, fitted, par
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.tables import summaries
 from choicegraph.core.tables.summaries import _parse, merge_files, parse_summaries
-from choicegraph.core.tables.targets import Target, against, parse_targets, sample_scale
+from choicegraph.core.tables.targets import Target, against, lines_of, parse_targets, sample_scale
 from choicegraph.core.world.catalog import INPUTS_OPTION
 from citydata import copy_city
 
@@ -107,6 +107,113 @@ def test_a_target_that_cannot_be_read_says_why(tmp_path, body, csv, problem):
         parse_targets({"s": body}, {"s": s}, lambda rel: tmp_path / rel, "summaries.yaml")
     with pytest.raises(SpecError, match="there is no summary other"):
         parse_targets({"other": {"file": "t.csv", "tolerance": 1}}, {"s": s}, lambda rel: tmp_path / rel, "x")
+
+
+def _rows(tmp_path, csv, summary, **body):
+    (tmp_path / "models").mkdir(exist_ok=True)
+    (tmp_path / "models" / "t.csv").write_text(csv)
+    s = _summary(summary)
+    return parse_targets({"s": {"file": "t.csv", "tolerance": 0.01, **body}}, {"s": s}, lambda r: tmp_path / r, "x")[
+        "s"
+    ].rows(s)
+
+
+def test_n_gives_a_row_its_sampling_error_and_a_tolerance_no_tighter(tmp_path):
+    csv = "mode,target,n,use\ncar,0.9,100,\nbike,0.1,100,no\nboat,0,100,yes\n"
+    shares = {"from": "trips", "share_of": "mode"}
+    rows = _rows(tmp_path, csv, shares)
+    assert rows["error"].to_list() == [pytest.approx(0.03 / 0.9), pytest.approx(0.3), None]  # no share of a 0
+    assert rows["tolerance"].to_list()[:2] == [pytest.approx(0.06), pytest.approx(0.06)]  # two errors
+    assert rows["tolerance"][2] == pytest.approx(0.0199, abs=1e-4)  # none of 100 seen is not 0 for certain
+    assert rows["asked"].to_list() == [0.01] * 3 and rows["use"].to_list() == [True, False, True]
+    assert _rows(tmp_path, csv, shares, widen=False)["tolerance"].to_list() == [0.01] * 3
+    # a row's own tolerance is kept, and a row with no n has no error
+    own = _rows(tmp_path, "mode,target,tolerance,n\ncar,0.5,0.002,100\nbike,0.1,,\n", shares)
+    assert own["tolerance"].to_list() == [0.002, 0.01] and own["error"].to_list() == [pytest.approx(0.1), None]
+    # a count's error is one over the root of what was counted; a mean's is not known from n
+    counts = _rows(tmp_path, "mode,target,n\ncar,5000,100\n", {"from": "trips", "stat": "count", "by": ["mode"]})
+    assert counts["error"].to_list() == [pytest.approx(0.1)] and counts["tolerance"].to_list() == [pytest.approx(1000)]
+    means = _rows(tmp_path, "target,n\n3.5,4\n", {"from": "trips", "value": "x", "stat": "mean"})
+    assert means["error"].to_list() == [None] and means["tolerance"].to_list() == [0.01]
+
+
+@pytest.mark.parametrize(
+    "csv, body, problem",
+    [
+        ("mode,target,n\ncar,0.5,many\n", {}, "n: is the number of observations"),
+        ("mode,target,n\ncar,0.5,0\n", {}, "n: is above 0"),
+        ("mode,target,n\ncar,0.5,40\nbike,0.1,8\n", {}, "one number for all the shares"),
+        ("mode,target,use\ncar,0.5,maybe\n", {}, "use: is yes or no"),
+        ("mode,target\ncar,0.5\n", {"warn": "25%"}, "is two errors"),
+        ("mode,target\ncar,0.5\n", {"warn": ["50%", "25%"]}, "is two errors"),
+        ("mode,target\ncar,0.5\n", {"widen": "no"}, "widen: is true"),
+    ],
+)
+def test_a_targets_n_use_widen_and_warn_say_what_is_wrong(tmp_path, csv, body, problem):
+    with pytest.raises(SpecError, match=problem):
+        _rows(tmp_path, csv, {"from": "trips", "share_of": "mode"}, **body)
+
+
+def test_a_row_with_few_observations_is_warned_of_and_one_not_used_is_only_shown(city, capsys):
+    """The target of bike is far off and has few observations behind it; the modeler takes it out in the CSV."""
+    file = city / "packages" / "travel" / "models" / "targets" / "mode_shares.csv"
+    good = pl.read_csv(file)
+    wrong = pl.when(pl.col("tour_mode") == "bike").then(0.001).otherwise("target")
+    good.with_columns(target=wrong, n=pl.lit(9000)).write_csv(file)
+    lint = ["lint", str(city), "--calibration", "modes"]
+    assert main(lint) == 0
+    out = capsys.readouterr().out
+    assert "warning: mode_shares: 1 of" in out and "bike (n 9,000, error 33%)" in out
+    assert "write no under a use column of mode_shares.csv" in out and "rows (n 9,000" in out
+    pl.read_csv(file).with_columns(
+        use=pl.when(pl.col("tour_mode") == "bike").then(pl.lit("no")).otherwise(pl.lit("yes"))
+    ).write_csv(file)
+    assert main(lint) == 0
+    assert "warning:" not in capsys.readouterr().out
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "; 1 not used)" in out and "every calibrated target row is inside" in out
+    kept = city / "runs" / "modes"
+    rows = {r["row"]: r for r in pl.read_csv(kept / "calibration" / "targets.csv").iter_rows(named=True)}
+    assert rows["bike"]["use"] == "no" and rows["bike"]["objective"] is False and not rows["bike"]["inside"]
+    assert all(r["inside"] and r["objective"] for name, r in rows.items() if name != "bike")
+    beside = pl.read_csv(kept / "outputs" / "travel" / "targets" / "mode_shares.csv")
+    assert {"asked", "n", "error", "use"} <= set(beside.columns)
+    assert "(1 more not used)" in "".join(lines_of(kept))
+    page = (kept / "calibration" / "report.html").read_text(encoding="utf-8")
+    assert ">9,000<" in page and "Few observations" not in page
+
+
+def test_a_calibration_whose_rows_are_all_unused_is_refused(city, capsys):
+    file = city / "packages" / "travel" / "models" / "targets" / "mode_shares.csv"
+    pl.read_csv(file).with_columns(use=pl.lit("no")).write_csv(file)
+    assert main(["lint", str(city), "--calibration", "modes"]) == 1
+    assert "every row of its targets says use: no" in "".join(capsys.readouterr())
+
+
+def test_a_shift_that_only_few_observations_hold_is_named(city, capsys):
+    """A constant of its own for each income group: the poor group's rows have few observations behind them."""
+    folder = city / "calibrations" / "groups"
+    folder.mkdir()
+    assert main(["run", str(city), *OPT, "-q", "--no-compile"]) == 0
+    shares = pl.read_csv(city / "runs" / "base" / "outputs" / "travel" / "summaries" / "modes_by_income.csv")
+    shares = shares.select("income_group", "tour_mode", target="share")
+    rare = pl.when(pl.col("tour_mode").is_in(["bus", "bike"]))
+    moved = shares.with_columns(target=rare.then(0.6 * pl.col("target")).otherwise("target"))
+    moved.with_columns(n=pl.when(pl.col("income_group") == "low").then(30).otherwise(9000)).write_csv(
+        folder / "modes.csv"
+    )
+    (folder / "calibration.yaml").write_text(
+        "targets:\n  by_income: {summary: {from: tours, share_of: tour_mode, within: [income_group]}, "
+        "file: modes.csv, tolerance: 0.005}\n"
+        'parameters:\n  - {rows: {tour_mode: "asc[low/bus]"}, name: low bus}\n'
+        '  - {rows: {tour_mode: "asc[high/bike]"}, name: high bike}\n'
+    )
+    assert main(["calibrate", "groups", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "warning: the shift low bus rests on few observations: by_income low, bus" in out
+    assert "the shift high bike rests" not in out
+    assert "Few observations" in (city / "runs" / "groups" / "calibration" / "report.html").read_text(encoding="utf-8")
 
 
 def test_lint_checks_a_targets_file_against_its_summary(city):

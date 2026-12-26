@@ -8,8 +8,17 @@
 
 A target belongs to a summary of the same name. Its CSV, beside summaries.yaml, has the summary's group columns
 (a share's `within:` columns and its `share_of:` column; `by:`; `lo` and `hi` of a histogram's bins), then `target`,
-and optionally `tolerance` (that row's own), `n` (the observations behind the value) and `note`. A group with no
-row has no target.
+and optionally `tolerance` (that row's own), `n` (the observations behind the value), `use` and `note`. A group with
+no row has no target.
+
+`n` is how many observations a value was worked out from: for a share, all those of its group (every work tour of
+the survey, not the ones by bike); for a count, those counted. It gives the row's `error`, one standard error of a
+simple random sample as a share of the target: 10% from 100 observations is 0.10 give or take 0.03, an error of 30%.
+A row with no tolerance of its own is then held no tighter than two of those errors, which the truth is within 19 times in
+20, so a target nobody knows well pulls less
+(`widen: false` keeps `tolerance:` for every row), and a calibration warns of the rows whose error is large (`warn: [25%, 50%]`). A sum or a
+mean needs the spread of its values, which `n` does not say, so its `n` is only shown. `use` is yes or no: a row that
+is not used is shown beside the others and counts for nothing.
 
 `tolerance:` is how far the model may be from the target and still be inside: a number in the value's own unit
 (0.01 of a share is one percentage point), or `5%` of the target. `value:` names the summary's column the target is
@@ -35,8 +44,11 @@ from ...errors import SpecError
 from .summaries import Summary
 
 FOLDER = "targets"  # outputs/<package>/targets/<name>.csv
-KEYS = {"file", "tolerance", "source", "value", "description"}
-EXTRA = ("tolerance", "n", "note")  # a target CSV's optional columns
+KEYS = {"file", "tolerance", "source", "value", "description", "widen", "warn"}
+EXTRA = ("tolerance", "n", "use", "note")  # a target CSV's optional columns
+MADE = ("asked", "error")  # what `rows` adds where the CSV has n: the tolerance before it was widened, and the error
+SURE = 2  # the standard errors a row's tolerance is at least
+WARN = (0.25, 0.5)  # an error to warn of, and one to warn of strongly, as shares of the target
 _PERCENT = re.compile(r"^\s*([0-9]*\.?[0-9]+)\s*%\s*$")
 
 
@@ -51,6 +63,8 @@ class Target:
     source: str | None = None
     value: str | None = None  # the summary's column (None: the usual one)
     where: str = ""  # how messages name the entry
+    widen: bool = True  # a row is held no tighter than SURE of its own errors
+    warn: tuple[float, float] = WARN
 
     def column(self, summary: Summary) -> str:
         """The summary's column the target is for."""
@@ -70,10 +84,11 @@ class Target:
             return [*summary.by, "lo", "hi"]
         if summary.kind == "stat":
             return list(summary.by)
-        return [c for c in columns if c not in ("target", *EXTRA)]
+        return [c for c in columns if c not in ("target", *EXTRA, *MADE)]
 
     def rows(self, summary: Summary) -> pl.DataFrame:
-        """The target CSV: its group columns, `target`, and `tolerance` as a number in the value's unit on every row."""
+        """The target CSV: its group columns, `target`, and `tolerance` as a number in the value's unit on every row;
+        `use` as true or false, and `asked` and `error` (MADE), where the CSV has `use` and `n`."""
         try:
             df = pl.read_csv(self.file, comment_prefix="#", infer_schema_length=None)
         except (pl.exceptions.PolarsError, OSError) as exc:
@@ -94,12 +109,14 @@ class Target:
             raise SpecError(f"{self.where}: {self.file.name}: target is a number on every row") from None
         if df["target"].is_null().any() or (groups and df.select(groups).is_duplicated().any()):
             raise SpecError(f"{self.where}: {self.file.name}: every row has a target, and each group has one row")
+        own = pl.Series([False] * df.height)
         default = pl.col("target").abs() * self.tolerance if self.relative else pl.lit(self.tolerance)
         if "tolerance" in df.columns:  # a row's own: a number, or 5%
-            own = [_tolerance(v, f"{self.where}: {self.file.name}: tolerance") for v in df["tolerance"].to_list()]
+            said = [_tolerance(v, f"{self.where}: {self.file.name}: tolerance") for v in df["tolerance"].to_list()]
+            own = pl.Series([t is not None for t in said])
             df = df.with_columns(
-                __tol=pl.Series([None if t is None else t[0] for t in own], dtype=pl.Float64),
-                __rel=pl.Series([None if t is None else t[1] for t in own], dtype=pl.Boolean),
+                __tol=pl.Series([None if t is None else t[0] for t in said], dtype=pl.Float64),
+                __rel=pl.Series([None if t is None else t[1] for t in said], dtype=pl.Boolean),
             )
             df = df.with_columns(
                 tolerance=pl.when(pl.col("__tol").is_null())
@@ -125,7 +142,43 @@ class Target:
                     f"{self.where}: {self.file.name}: target shares are between 0 and 1 and add up to at most 1 "
                     f"within {', '.join(by) if by else 'the table'}"
                 )
-        return df
+        if "use" in df.columns and "use" not in groups:
+            df = df.with_columns(use=pl.Series([_use(v, f"{self.where}: {self.file.name}") for v in df["use"]]))
+        return self._with_error(summary, df, own) if "n" in df.columns and "n" not in groups else df
+
+    def _with_error(self, summary: Summary, df: pl.DataFrame, own: pl.Series) -> pl.DataFrame:
+        """The rows with the `error` their `n` gives them, and a tolerance no tighter than SURE of them but where
+        the row has its own."""
+        at = f"{self.where}: {self.file.name}: n"
+        try:
+            df = df.with_columns(pl.col("n").cast(pl.Float64, strict=True))
+        except pl.exceptions.PolarsError:
+            raise SpecError(f"{at}: is the number of observations behind the row, or blank") from None
+        if (df["n"] <= 0).any():
+            raise SpecError(f"{at}: is above 0; leave it blank where it is not known")
+        p, n = pl.col("target"), pl.col("n")
+        column = self.column(summary)
+        if column == "share" and summary.kind in ("share_of", "bins"):
+            by = list(summary.by)
+            each = df.group_by(by).agg(n.drop_nulls().n_unique()) if by else df.select(n.drop_nulls().n_unique())
+            if (each["n"] > 1).any():
+                raise SpecError(
+                    f"{at}: is one number for all the shares of {'a group' if by else 'the table'}: the observations "
+                    f"they are shares of, not the ones that chose each"
+                )
+            least = pl.min_horizontal(1 / n, pl.lit(0.5))  # none or all of n observed is not known for certain
+            q = pl.when(p <= 0).then(least).when(p >= 1).then(1 - least).otherwise(p)
+            spread = (q * (1 - q) / n).sqrt()
+        elif column == "count":
+            spread = p.abs() / n.sqrt()
+        else:
+            spread = pl.lit(None, dtype=pl.Float64)
+        df = df.with_columns(asked=pl.col("tolerance"), error=pl.when(p != 0).then(spread / p.abs()))
+        if not self.widen:
+            return df
+        return df.with_columns(
+            tolerance=pl.when(own).then("tolerance").otherwise(pl.max_horizontal("tolerance", SURE * spread))
+        )
 
 
 def _tolerance(raw, where: str) -> tuple[float, bool] | None:
@@ -149,6 +202,35 @@ def _tolerance(raw, where: str) -> tuple[float, bool] | None:
     return value, relative
 
 
+def _use(raw, where: str) -> bool:
+    """use: of a row as written: yes, no, true, false, or blank for yes."""
+    if raw is None or isinstance(raw, bool):
+        return raw is not False
+    said = {"": True, "yes": True, "true": True, "no": False, "false": False}.get(str(raw).strip().lower())
+    if said is None:
+        raise SpecError(f"{where}: use: is yes or no (blank: yes); got {raw!r}")
+    return said
+
+
+def _warn(raw, where: str) -> tuple[float, float]:
+    """warn: [25%, 50%]: the errors a calibration warns of, and warns of strongly, as shares of the target."""
+    if raw is None:
+        return WARN
+    out = []
+    for v in raw if isinstance(raw, (list, tuple)) else ():
+        m = _PERCENT.match(v) if isinstance(v, str) else None
+        if m:
+            out.append(float(m[1]) / 100)
+        elif isinstance(v, (int, float)) and not isinstance(v, bool):
+            out.append(float(v))
+    if len(out) != 2 or not 0 < out[0] <= out[1]:
+        raise SpecError(
+            f"{where}: is two errors as shares of the target, the one to warn of and the one to warn of strongly, "
+            f"such as [25%, 50%]; got {raw!r}"
+        )
+    return out[0], out[1]
+
+
 def one_target(name: str, body: dict, file: Path, at: str) -> Target:
     """One target from its settings (tolerance:, and optionally value: and source:) and its CSV, found already."""
     if "tolerance" not in body or body["tolerance"] is None:
@@ -159,6 +241,11 @@ def one_target(name: str, body: dict, file: Path, at: str) -> Target:
     found = _tolerance(body["tolerance"], f"{at}.tolerance")
     if found is None:
         raise SpecError(f"{at}.tolerance: is a number such as 0.01, or a share of the target such as 5%")
+    widen = body.get("widen")
+    if widen is not None and not isinstance(widen, bool):
+        raise SpecError(
+            f"{at}.widen: is true (a row with n and no tolerance of its own is held no tighter than twice its sampling error) or false; got {widen!r}"
+        )
     return Target(
         name,
         file.resolve(),
@@ -167,6 +254,8 @@ def one_target(name: str, body: dict, file: Path, at: str) -> Target:
         None if body.get("source") is None else str(body["source"]),
         None if body.get("value") is None else str(body["value"]),
         at,
+        widen is not False,
+        _warn(body.get("warn"), f"{at}.warn"),
     )
 
 
@@ -207,7 +296,20 @@ def scaled(rows: pl.DataFrame, scale: float) -> pl.DataFrame:
     """Target rows with their target and tolerance multiplied by scale (sample_scale)."""
     if scale == 1:
         return rows
-    return rows.with_columns(pl.col("target") * scale, pl.col("tolerance") * scale)
+    return rows.with_columns(pl.col(c) * scale for c in ("target", "tolerance", "asked") if c in rows.columns)
+
+
+def used(rows: pl.DataFrame) -> np.ndarray:
+    """The target rows that count: all but those whose CSV says `use` is no."""
+    return rows["use"].to_numpy().astype(bool) if "use" in rows.columns else np.ones(rows.height, bool)
+
+
+def few(target: Target, rows: pl.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    """(the used rows with an error to warn of, the ones of them to warn of strongly), by the target's warn:."""
+    if "error" not in rows.columns:
+        return np.zeros(rows.height, bool), np.zeros(rows.height, bool)
+    error = np.where(used(rows), rows["error"].fill_null(0.0).to_numpy(), 0.0)
+    return error >= target.warn[0], error > target.warn[1]
 
 
 def against(
@@ -219,7 +321,7 @@ def against(
     scale: float = 1.0,
 ) -> pl.DataFrame:
     """The summary's table beside its target: one row per target row, with the group columns, model, target, gap,
-    tolerance, inside and noise, and the CSV's n and note. rows: target.rows(summary), when the caller has them.
+    tolerance, inside and noise, and what the CSV and `rows` have of asked, n, error, use and note. rows: target.rows(summary), when the caller has them.
     expected: the value of each row before drawing, which then gives the noise (the drawn one gives none at 0).
     scale: what targets and tolerances are multiplied by: a sample's share, for a count or a sum (sample_scale)."""
     rows = scaled(target.rows(summary) if rows is None else rows, scale)
@@ -265,14 +367,18 @@ def against(
         noise = pl.when(n > 0).then(spread if value == "share" else spread * n if value == "count" else None)
     out = out.with_columns(gap=pl.col("model") - pl.col("target"), noise=noise)
     out = out.with_columns(inside=(pl.col("gap").abs() <= pl.col("tolerance")).fill_null(False))
-    kept = [c for c in ("n", "note") if c in out.columns]
+    kept = [c for c in ("asked", "n", "error", "use", "note") if c in out.columns and c not in groups]
     return out.select(*groups, "model", "target", "gap", "tolerance", "inside", "noise", *kept)
 
 
 def line(name: str, table: pl.DataFrame, groups: list[str]) -> str:
-    """One line on a summary against its target: how many rows are inside, and the worst row."""
+    """One line on a summary against its target: how many of the used rows are inside, and the worst of them."""
+    every = table.height
+    table = table.filter(used(table)) if "use" not in groups else table
     inside = int(table["inside"].sum())
     text = f"{name}: {inside} of {table.height} target rows inside"
+    if table.height < every:
+        text += f" ({every - table.height} more not used)"
     off = table.filter(~pl.col("inside") & pl.col("gap").is_not_null())
     if off.height:
         worst = (
