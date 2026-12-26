@@ -256,6 +256,22 @@ def test_a_comment_after_a_new_term_is_its_name(app, page, city):
     assert "  - p.b_pass * transit_pass * 2  # Has a pass (p.or two\n" in spec.read_text(encoding="utf-8")
 
 
+def test_a_term_that_is_saved_stays_open_with_two_spaces_in_a_text(app, page, city):
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Add a term").click()
+    page.locator(".sheet textarea").fill("p.b_pass  * (chooser.band ==\n '20  to 30')  # Has a band")
+    page.get_by_role("button", name="Save", exact=True).click()
+    sees(page, "to 30", ".sheet .row.sel")
+    page.get_by_role("button", name=re.compile("^Edit term ")).click()
+    box = page.locator(".sheet textarea")
+    assert box.input_value() == "p.b_pass * (chooser.band == '20  to 30')"
+    box.fill("p.b_pass * (chooser.band == '20  to 35')")
+    page.get_by_role("button", name="Save", exact=True).click()
+    sees(page, "to 35", ".sheet .row.sel")
+    text = (city / "packages/travel/models/tour_mode.yaml").read_text(encoding="utf-8")
+    assert "  - p.b_pass * (chooser.band == '20  to 35')  # Has a band\n" in text
+
+
 def test_what_is_typed_as_the_box_of_a_term_opens_takes_the_place_of_what_was_selected(app, page):
     go(page, app, "travel.tour_mode")
     page.get_by_role("button", name="p.b_pass * transit_pass").click()

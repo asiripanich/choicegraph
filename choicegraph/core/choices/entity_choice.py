@@ -161,7 +161,7 @@ def _entity_spec(
 
     def rewritten(text: str, at: str) -> str:
         try:
-            tree = ast.parse(" ".join(text.split()), mode="eval").body
+            tree = ast.parse(cexpr.one_line(text), mode="eval").body
         except SyntaxError as exc:
             raise SpecError(f"{at}: cannot parse: {exc.msg}") from None
         return ast.unparse(rw.visit(tree))

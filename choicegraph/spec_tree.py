@@ -220,6 +220,14 @@ class Names(Protocol):
         """What od[name].X (leg: od) puts before _X."""
 
 
+_SPACES = re.compile(r"""('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\s+""", re.DOTALL)
+
+
+def one_line(text: object) -> str:
+    """A formula with one space where it has several, or starts a new line; what stands in quotes keeps its own."""
+    return _SPACES.sub(lambda m: re.sub(r"\s*\n\s*", " ", m[1]) if m[1] else " ", str(text)).strip()
+
+
 def parse_expr(
     source: object,
     where: str,
@@ -230,7 +238,7 @@ def parse_expr(
 ) -> ast.AST:
     """source as a checked tree, with the attributes in names put in, and the value of the loop variable (loop: its
     name and value). terms: an item of utilities:, where alt only indexes a coefficient. keys: what may index one."""
-    text = " ".join(str(source).split())
+    text = one_line(source)
     try:
         tree = ast.parse(text, mode="eval")
     except SyntaxError as exc:

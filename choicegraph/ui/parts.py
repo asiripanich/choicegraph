@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from ..spec import ROOT
-from ..spec_tree import ALT, SKIM_NS
+from ..spec_tree import ALT, SKIM_NS, one_line
 
 if TYPE_CHECKING:
     from ..core.packages.columns import ColumnDecl
@@ -157,10 +157,10 @@ def _leaves(node: yaml.Node, name: str, line: int) -> Iterator[tuple[str, yaml.N
 
 def _written(text: str, node: yaml.Node) -> str:
     if isinstance(node, yaml.ScalarNode):
-        return " ".join(node.value.split())
+        return one_line(node.value)
     if isinstance(node, yaml.SequenceNode) and not node.flow_style:
         return ", ".join(str(v.value) for v in node.value)
-    return " ".join(text[node.start_mark.index : node.end_mark.index].split())
+    return one_line(text[node.start_mark.index : node.end_mark.index])
 
 
 def nest_tree(raw: dict) -> dict | None:
@@ -196,7 +196,7 @@ def given_by(own: dict, file: str) -> dict[str, str]:
         for name, spec in logsums.items():
             if spec == file and isinstance(inputs.get(name), dict):
                 out.update(inputs[name])
-    return {str(k): " ".join(str(v).split()) for k, v in out.items()}
+    return {str(k): one_line(v) for k, v in out.items()}
 
 
 class Names:

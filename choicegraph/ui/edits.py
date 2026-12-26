@@ -41,6 +41,7 @@ from .._yaml import load_yaml
 from ..errors import SpecError
 from ..machine.files import insist
 from ..spec import split_terms
+from ..spec_tree import one_line
 from . import files
 from .model import NOTE, TERM_KEYS, _term_spans, item_comment
 
@@ -265,7 +266,7 @@ def _split_comment(text: str) -> tuple[str, str]:
 
 
 def _check_term(text: str) -> str:
-    words = " ".join(str(text).split())
+    words = one_line(text)
     if not words:
         raise EditError("a term cannot be empty")
     depth = 0
@@ -308,7 +309,7 @@ def edit_terms(text: str, op: str, index: int | None, new: str | None, expect: s
     spans = _term_spans(text, key, len(items))
     if index is not None and not 0 <= index < len(items):
         raise EditError(f"the spec has no term {index + 1}")
-    if expect is not None and index is not None and " ".join(str(items[index]).split()) != expect:
+    if expect is not None and index is not None and one_line(items[index]) != expect:
         raise EditError("the spec changed since the page read it; it has been read again")
     want = list(items)
     new, comment = _split_comment(new or "")
@@ -343,7 +344,7 @@ def edit_terms(text: str, op: str, index: int | None, new: str | None, expect: s
     if out.endswith("\n") and not text.endswith("\n"):
         out = out[:-1]
     got = _terms_of(out)[1]
-    if [" ".join(str(t).split()) for t in got] != [" ".join(str(t).split()) for t in want]:
+    if [one_line(t) for t in got] != [one_line(t) for t in want]:
         raise EditError("the edit did not read back as meant; nothing was written")
     return out
 

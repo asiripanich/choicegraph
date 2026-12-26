@@ -20,7 +20,7 @@ from pathlib import Path
 import yaml
 
 from .._yaml import load_yaml
-from ..spec_tree import CONSTANT, PARAM
+from ..spec_tree import CONSTANT, PARAM, one_line
 from ..yaml_lines import key_lines
 from .files import header_at, plain, read
 from .parts import Names, Part, alternatives_of, nest_tree, read_parts
@@ -221,7 +221,7 @@ def read_model(spec: Path, find_coefficients, shown: str) -> ModelView:
         items = raw[key]
         file_lines = text.splitlines(keepends=True)
         for i, (item, span) in enumerate(zip(items, _term_spans(text, key, len(items)))):
-            words = " ".join(str(item).split())
+            words = one_line(item)
             toks = tokens(words)
             coefs = list(dict.fromkeys(t.name for t in toks if t.kind == "coefficient" and t.name))
             written = file_lines[span[0] - 1 : span[1]]

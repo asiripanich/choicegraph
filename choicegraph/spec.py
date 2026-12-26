@@ -66,6 +66,7 @@ from .spec_tree import (
     Term,
     attribute_tree,
     is_zero,
+    one_line,
     own_destination,
     parse_expr,
     reads_coefficients,
@@ -1335,7 +1336,7 @@ def split_terms(text: str) -> list[str]:
     - gets the minus). Text that does not parse comes back whole."""
     if "+" not in text and "-" not in text:
         return [text]
-    flat = " ".join(text.split())
+    flat = one_line(text)
     try:
         node = ast.parse(flat, mode="eval").body
     except SyntaxError:

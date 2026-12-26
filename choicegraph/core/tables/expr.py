@@ -21,7 +21,6 @@ store before the expression runs, so they never reach this module.
 from __future__ import annotations
 
 import ast
-import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, NamedTuple, cast
 
@@ -33,7 +32,7 @@ from ...errors import SpecError
 from ...expressions import FUNCTIONS, apply_polars, function_names
 from ...narrow import wide_type
 from ...spec_files import until_forgotten
-from ...spec_tree import CONSTANT, child_nodes
+from ...spec_tree import CONSTANT, child_nodes, one_line
 
 if TYPE_CHECKING:
     from .constants import Constants
@@ -41,14 +40,6 @@ if TYPE_CHECKING:
 _FUNCS = function_names() | {"skim"}  # skim reads a table, so it is not in the registry
 # aggregates over related rows: count(members, worker), sum(members, age >= 65), mean(participants, age)
 AGGREGATES = {"count", "sum", "any", "mean"}
-
-
-_SPACES = re.compile(r"""('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\s+""", re.DOTALL)
-
-
-def one_line(text: object) -> str:
-    """A formula with one space where it has several, or starts a new line; what stands in quotes keeps its own."""
-    return _SPACES.sub(lambda m: re.sub(r"\s*\n\s*", " ", m[1]) if m[1] else " ", str(text)).strip()
 
 
 @until_forgotten

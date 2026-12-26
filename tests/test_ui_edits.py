@@ -13,6 +13,7 @@ from choicegraph.ui.changes import changes_between
 from choicegraph.ui.edits import EditError, edit_rows, edit_terms
 from choicegraph.ui.model import read_rows
 from choicegraph.ui.server import App
+from choicegraph.ui.step_edits import entry_value
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
@@ -49,6 +50,14 @@ def test_set_term_replaces_only_that_terms_lines_and_keeps_comments():
 def test_a_term_that_would_not_read_back_plainly_is_written_as_a_block():
     out = edit_terms(SPEC, "set_term", 0, "p.asc[alt] * where(x, 'a: b', 1)", expect=None)
     assert "  - >-\n    p.asc[alt] * where(x, 'a: b', 1)\n" in out
+
+
+def test_a_term_keeps_the_spaces_of_a_text_in_quotes():
+    out = edit_terms(SPEC, "set_term", 2, "p.b_x  * (chooser.band == '20  to 30')", expect=None)
+    assert "  - p.b_x * (chooser.band == '20  to 30')  # per x\n" in out
+    again = edit_terms(out, "set_term", 2, "p.b_x", expect="p.b_x * (chooser.band == '20  to 30')")
+    assert "  - p.b_x  # per x\n" in again
+    assert entry_value("chooser.band  == '20  to 30'", words=True) == "chooser.band == '20  to 30'"
 
 
 def test_add_and_delete_term():

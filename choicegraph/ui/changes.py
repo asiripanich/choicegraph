@@ -29,6 +29,7 @@ from typing import Any, NamedTuple
 import yaml
 
 from .._yaml import load_yaml
+from ..spec_tree import one_line
 from ..yaml_lines import key_lines
 from .edits import EditError, _written
 from .files import carried, header_at, plain
@@ -360,7 +361,7 @@ def _entries(text: str) -> _Yaml:
         spans = _term_spans(text, terms_key, len(raw[terms_key]))
         for i, (item, (first, last)) in enumerate(zip(raw[terms_key], spans)):
             written = tuple(s.strip() for s in lines[first - 1 : last])
-            terms.append(_Entry((terms_key, i), first - 1, last, " ".join(str(item).split()), written))
+            terms.append(_Entry((terms_key, i), first - 1, last, one_line(item), written))
     return _Yaml(raw, out, terms, terms_key)
 
 
@@ -555,7 +556,7 @@ def _dotted(path: Path_) -> str:
 def _flow(entry: _Entry | None) -> str | None:
     if entry is None:
         return None
-    return " ".join(entry.value.split()) if isinstance(entry.value, str) else flow(entry.value)
+    return one_line(entry.value) if isinstance(entry.value, str) else flow(entry.value)
 
 
 def _yaml_without(base: str, now: str, back: list[Difference], through: str | None) -> str:

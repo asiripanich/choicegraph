@@ -158,7 +158,7 @@ def parse_checks(raw: object, where: str) -> list[CheckDecl]:
         if level not in LEVELS:
             raise SpecError(f"{at}: level: is {' or '.join(LEVELS)}, not {level!r}")
         cexpr.parse(body["that"], f"{at}.that")
-        out.append(CheckDecl(" ".join(str(body["that"]).split()), level, str(body.get("says") or "")))
+        out.append(CheckDecl(cexpr.one_line(body["that"]), level, str(body.get("says") or "")))
     return out
 
 
@@ -204,7 +204,7 @@ def to_markdown(decl: Declarations, needs: list | None = None) -> str:
             ] + [""]
         if e.derived:
             out.append("| derived column | formula |\n|---|---|")
-            out += [f"| `{n}` | `{' '.join(f.split())}` |" for n, f in e.derived.items()] + [""]
+            out += [f"| `{n}` | `{cexpr.one_line(f)}` |" for n, f in e.derived.items()] + [""]
         if e.checks:
             out += [f"- check ({c.level}): `{c.that}`" + (f", {c.says}" if c.says else "") for c in e.checks] + [""]
     return "\n".join(out).rstrip() + "\n"
