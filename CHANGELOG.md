@@ -3,11 +3,6 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
-## Unreleased
-
-- **A demo of the browser app** in the documentation (Try the app): change a number, run the model and compare the results with nothing
-  installed. The results are prepared: the docs site records them from the app at every build.
-
 ## 0.2.0 (unreleased)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with
@@ -34,6 +29,8 @@ they refuse, as a setting of its school escorting changed. Import ActivitySim co
   **Match by** strip says where the keys of a table of shares come from. Undo one change, revert a model or all of them. It
   also changes settings and the run order, starts and follows runs, and compares them. An extension's `words.yaml`
   gives its names in plain words.
+- **Try the app** in the documentation: a demo of the browser app to click through with nothing installed. Change a number, run it and compare. Its
+  results are prepared: the docs site records them from the app at every build.
 - A saved run's folder has `progress.jsonl`: a line as each step starts and ends, also in each pass of a calibration, for a
   program that follows the run.
 - `choicegraph study NAME` runs `studies/NAME.yaml`: which constants, skims, coefficients and options are uncertain, and by how much. It

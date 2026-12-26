@@ -14,8 +14,7 @@ from html import escape
 from pathlib import Path
 
 RAW = "https://raw.githubusercontent.com/asiripanich/choicegraph/"
-PR_603 = "bdca33e900be98d4af864529a8670a51545407b2"  # the commit that holds the first eight videos
-CHOICE_LOG = "fe47aa7b003f0e6f40ef549d04a708e02f3e8382"  # the second video made again, and the choice log
+DECEMBER = "eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc"  # the commit that holds the videos of December 2026
 
 
 @dataclass(frozen=True)
@@ -26,15 +25,16 @@ class Video:
     page: str  # the page that plays it, without .md
     about: str
     recorded: str = "Recorded with the development version, December 2026"
-    commit: str = PR_603  # that holds the file
+    commit: str = DECEMBER  # that holds the file
     section: str = ""  # of the page, where it does not play near the top
+    group: str = "videos"  # the list on videos.md that it stands in: _generated/showcase/GROUP.html
 
     @property
     def src(self) -> str:
         return f"{RAW}{self.commit}/videos/{self.name}.mp4"
 
 
-# A new video goes at the end: its place is its number, and some videos say their number aloud.
+# Videos have no numbers, on screen or spoken, because a page plays one on its own. A new one goes where it is best found.
 VIDEOS = (
     Video(
         "getting-started",
@@ -47,36 +47,35 @@ VIDEOS = (
     Video(
         "import",
         "Bring your ActivitySim model",
-        "2:43",
+        "2:37",
         "import-activitysim",
         "One command converts a configs folder; then read the report, run it and check it.",
-        commit=CHOICE_LOG,
     ),
     Video(
         "scenarios",
         "Scenarios",
-        "2:16",
+        "2:12",
         "scenarios",
         "Double the transit fares in a small file, compare with the base run, and see how sure the answer is.",
     ),
     Video(
         "read-a-model",
         "Read and change a model",
-        "2:19",
+        "2:15",
         "models/spec",
         "Open the car ownership model, read one line of it, and change a few numbers.",
     ),
     Video(
         "explain",
         "Why did they choose that?",
-        "2:10",
+        "2:04",
         "explain",
         "Ask why one person drove, what everyone who drove has in common, and what would have changed it.",
     ),
     Video(
         "whole-region",
         "A whole region, on one machine",
-        "2:07",
+        "2:03",
         "workers-memory-chunks",
         "2.9 million households on 4 cores: say how much memory the run may use, look at the plan, and run.",
         "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
@@ -84,7 +83,7 @@ VIDEOS = (
     Video(
         "loop",
         "Demand and roads in a loop",
-        "1:53",
+        "1:49",
         "mtc-loop",
         "The models and the roads take turns until they agree.",
         "Recorded on a cloud machine with 4 cores, December 2026, so it takes longer there than in the figures on this page",
@@ -92,71 +91,64 @@ VIDEOS = (
     Video(
         "own-step",
         "Write your own step",
-        "1:48",
+        "1:44",
         "models/write-your-own-step",
         "A few lines of Python become a step of the run, and lint checks them.",
     ),
     Video(
         "switching",
         "Does it choose the same?",
-        "2:12",
+        "2:17",
         "import-activitysim",
         "Compare every choice with your own ActivitySim run, find a wrong sign, and see how six example regions do.",
-        commit="f278b2a2280dfb3e01a2ea0f809a487f13ae2c31",
         section="#check-that-it-chooses-the-same",
     ),
     Video(
         "choice-log",
         "The choice log",
-        "1:57",
+        "1:55",
         "concepts/choice-log",
         "What a run keeps of every choice, and what that is good for: ask why, carry on, see who is better off.",
-        commit=CHOICE_LOG,
     ),
     Video(
         "faster-loop",
         "A faster loop",
-        "1:12",
+        "1:15",
         "extensions/aequilibrae",
         "Roads go on from the last pass, and transit is worked out again only where buses changed.",
         "Measured on a cloud machine with 4 cores, December 2026",
-        commit="2fed5e93e7cc3b87091437f7b24f10c6746f064f",
         section="#in-a-loop",
     ),
     Video(
         "bay-area",
         "Calibrate a region to its surveys",
-        "1:37",
+        "1:43",
         "bay-area",
         "The Bay Area's models meet 182 survey targets, and the traffic counts test the result.",
         "Made with the development version, December 2026",
-        commit="eff4d1e57cb28c0ba2abbf09c491660845f22439",
     ),
     Video(
         "shadow-prices",
         "Shadow prices come over too",
-        "1:04",
+        "1:09",
         "import-activitysim",
         "The import writes ActivitySim's shadow pricing settings into each location model, and the zones fill as well.",
-        commit="52fb0d89c7ef4f8b0fdbee78f4d3befdaffe997c",
         section="#shadow-prices",
     ),
     Video(
         "telework",
         "Two telework models",
-        "0:55",
+        "0:59",
         "extensions/activitysim/telework",
         "Who does some of the day's work at home, and for how long, with the same choices as ActivitySim.",
         "Made with the development version, December 2026",
-        commit="7e5a282f8656f0a3edec16ea5021b2314c1c844a",
     ),
     Video(
         "estimate-day",
         "Fit a whole day to your survey",
-        "1:40",
+        "1:48",
         "estimation",
         "Day patterns, joint tours, tour times and stops, each fitted to what its turn in a run would see.",
-        commit="49711aa85b725f5dfd39e37161324eb21106607d",
         section="#tours-in-rounds",
     ),
     Video(
@@ -166,14 +158,60 @@ VIDEOS = (
         "demo",
         "Change a number, run it and compare, in a demo with nothing to install.",
         commit="9e46f19ea9871625ce310b5bd124bc2128ba1bb7",
+        group="videos-app",
+    ),
+    Video(
+        "app-read",
+        "Read a model on one page",
+        "1:02",
+        "ui",
+        "One table shows every term, option and coefficient, with what each name means.",
+        section="#reading-a-model",
+        group="videos-app",
+    ),
+    Video(
+        "app-edit",
+        "Change a model, and take it back",
+        "0:55",
+        "ui",
+        "Type a new number, add a term, and undo what you did not mean.",
+        section="#editing-a-model",
+        group="videos-app",
+    ),
+    Video(
+        "app-steps",
+        "Settings and run order",
+        "0:50",
+        "ui",
+        "Change a setting, drag a step to another place, and see at once when it does not fit there.",
+        section="#settings-and-run-order",
+        group="videos-app",
+    ),
+    Video(
+        "app-run",
+        "Start a run and follow it",
+        "0:47",
+        "ui",
+        "Pick a scenario, watch each step, and open the results.",
+        section="#running",
+        group="videos-app",
+    ),
+    Video(
+        "app-compare",
+        "Compare runs in the browser",
+        "1:06",
+        "ui",
+        "Free transit beside the base, for everyone and for the poorer households.",
+        section="#compare",
+        group="videos-app",
     ),
 )
 
 
 def build(out: Path) -> None:
-    """Write video-NAME.html for each page, and videos.html, the list."""
-    cards = []
-    for number, v in enumerate(VIDEOS, 1):
+    """Write video-NAME.html for each page, and the lists of videos.md: videos.html, and videos-app.html for the app."""
+    lists: dict[str, list[str]] = {}
+    for v in VIDEOS:
         up = "../" * v.page.count("/")  # from the page to the top of the site
         player = f"""<figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="{up}_static/video/{v.name}.jpg"
@@ -183,9 +221,10 @@ and every sentence is also on screen. <a href="{up}videos.html">All videos</a></
 </figure>
 """
         (out / f"video-{v.name}.html").write_text(player, encoding="utf-8")
-        cards.append(f"""<a class="cg-video-card" href="{v.page}.html{v.section}">
+        lists.setdefault(v.group, []).append(f"""<a class="cg-video-card" href="{v.page}.html{v.section}">
 <img src="_static/video/{v.name}.jpg" alt="" width="1280" height="720" loading="lazy">
-<strong>{number}. {escape(v.title)}</strong> <span>{v.length}</span>
+<strong>{escape(v.title)}</strong> <span>{v.length}</span>
 <p>{escape(v.about)}</p></a>
 """)
-    (out / "videos.html").write_text(f'<div class="cg-video-grid">\n{"".join(cards)}</div>\n', encoding="utf-8")
+    for name, cards in lists.items():
+        (out / f"{name}.html").write_text(f'<div class="cg-video-grid">\n{"".join(cards)}</div>\n', encoding="utf-8")

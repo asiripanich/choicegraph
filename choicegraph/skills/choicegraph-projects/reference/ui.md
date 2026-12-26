@@ -23,6 +23,7 @@ rest of the page.
 
 ## Reading a model
 
+
 - **One table is the model.** A row is a term of the utility, a column is an option, and a cell is the coefficient:
   blue makes the option more likely, orange less. Click a number to change it.
 - **The colour is what the term does**, not the sign of the number: a coefficient that the term takes away, or that
@@ -125,6 +126,7 @@ Nothing in a run reads these words.
 
 ## Editing a model
 
+
 ![Four numbers changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo](https://cg.amarin.dev/stable/_images/ui-edit.png)
 
 - **Change a number**: click it, type, and press Enter to go to the one below. Leave it empty for a blank cell, or press
@@ -182,6 +184,7 @@ project. When a revert leaves the copy the same as the starter's file, the copy 
 
 ## Settings and run order
 
+
 ![school_location with its shadow pricing changed and its menu open; free_parking, moved before the step it needs, has a mark in the run order](https://cg.amarin.dev/stable/_images/ui-steps.png)
 
 - **Settings** are the step's `with:`, and `shadow_pricing` for a step that finds shadow prices. Change a value (written as YAML: `10`, `[1, 2]`),
@@ -215,6 +218,7 @@ the lines go, and back with **Put back**, **Undo** and **Bring my changes back**
 move past the starter's place, where it needs no line, has them again on its next line. A comment that a blank line sets apart stays where it is, as does one right above a `- stage:` line.
 
 ## Running
+
 
 ![the Run screen while non_mandatory_tour_frequency runs: steps done and running, and what the run prints](https://cg.amarin.dev/stable/_images/ui-run.png)
 
@@ -265,6 +269,7 @@ has the steps so far, and its summaries once it has ended. A run of several seed
 any other run as the base.
 
 ## Compare
+
 
 ![a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures](https://cg.amarin.dev/stable/_images/ui-compare.png)
 
