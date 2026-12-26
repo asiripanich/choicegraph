@@ -3,6 +3,12 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## After 0.2.0 (unreleased)
+
+- Every command prints in colour on a terminal, and a colour means the same in each: green is good or more, red is bad or less, yellow
+  asks you to look, light blue is what to type or open next, and dim text can wait. A file, a pipe and `run.log` get plain text, and
+  `NO_COLOR=1` turns the colours off. The docs show the output in the same colours.
+
 ## 0.2.0 (unreleased)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with

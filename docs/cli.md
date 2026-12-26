@@ -63,6 +63,10 @@ from one (`docs/capture_mtc_loop.py` makes it again).
 On a terminal, what a command prints is in colour, and a colour means the same in every command:
 
 ```{raw} html
+:file: _generated/showcase/video-terminal-colours.html
+```
+
+```{raw} html
 :file: _generated/showcase/colours.html
 ```
 
