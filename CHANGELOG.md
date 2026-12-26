@@ -44,6 +44,9 @@ can change between releases, and no compatibility shims are kept.
 
 - Work and school tour scheduling take about a sixth less time: a tour's own values are looked up once for its mode choice logsums, not again
   for every pair of periods. Models choose as before.
+- School and workplace location with `ctramp` or `daysim` shadow prices read the mode choice logsum of a zone that a person draws again from the
+  round before. Over 10 rounds for 500,000 MTC households the two steps took 132 s in place of 190 s, and 141 s in place of 160 s with
+  `method: monte_carlo`. The choices are the same. An extension's kind that runs its model in rounds can do so too, with `KeptLogsums`.
 
 ## 0.2.0 (2026-12-26)
 
