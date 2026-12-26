@@ -271,7 +271,7 @@ def write(project: Project, folder: Path, part: bool, kept: bool = True) -> dict
     said = {
         **resume.record(project),
         "given": project._given,
-        "packages": project._packages_named,
+        **({"packages": project._packages_named} if project._packages_told else {}),
         "mode": project._mode,
         "upto": project._upto,
         "ran": list(project._ran),

@@ -433,6 +433,10 @@ def test_a_run_carried_on_from_a_checkpoint_of_0_2_0_says_what_its_first_steps_d
     ent.write_text(was)  # a step that ran after the checkpoint has its record
     got = stale(proj, proj / "runs" / "edited")
     assert got == {"accessibility": "declarations changed: households", "firm_location": "after accessibility"}
+    _add_packages(proj, "busy")  # 0.2.0 kept no record of whether the command named the packages (--packages)
+    (proj / "project.yaml").write_text((proj / "project.yaml").read_text().replace("landuse]", "landuse, busy]"))
+    for name in ("same", "again"):
+        assert "whether the project got package busy since" in status(proj / "runs" / name, proj).unseen
 
 
 def test_what_a_run_kept_no_record_of_is_said(by_0_2_0, capsys):

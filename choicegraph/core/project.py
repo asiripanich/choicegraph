@@ -175,6 +175,7 @@ class Project:
         self._clean_up: weakref.finalize | None = None  # removes that folder
         named = [packages] if isinstance(packages, str) else packages
         self._packages_named = named or None  # those the command named (--packages); None: all of the project's
+        self._packages_told = True  # False: carried on from a run of choicegraph 0.2.0, which kept no record of that
         self.packages = named or decl.packages
         self.declarations = decl.declarations(self.packages)
         self.streams = RandomStreams(decl.seed)
@@ -1425,7 +1426,7 @@ class Project:
             run_dir=run_dir,
             team=team,
         )
-        project._packages_named = named
+        project._packages_named, project._packages_told = named, saved is None or "packages" in saved
         project._option_sources = meta["option_sources"]
         if saved is not None:
             project.settings = saved.get("project", project.settings)
