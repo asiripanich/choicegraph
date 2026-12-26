@@ -345,6 +345,10 @@ summary of the project. Those with a row for each zone are folded at the end.
 
 ### How sure the numbers are
 
+```{raw} html
+:file: _generated/showcase/video-compare-studies.html
+```
+
 Tick a [study](studies.md), or several. **What is uncertain** says what each one takes as unsure, and how far its runs went from the
 project's own value. Read it before the ranges: a study that varies less has narrower ranges, and is no surer for it.
 
