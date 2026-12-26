@@ -1,0 +1,24 @@
+# Roadmap
+
+**First results you can trust, then a model that can forecast.** No release has a date: each one waits for a test.
+
+![Four releases in order. 0.3, the next release: Brisbane, a new city from open data; runs in blocks choose the same as in one piece.
+0.4, results you can trust: repairs and checks, and the settings files settled; no known fault that gives no message. 0.5, a model that can
+forecast: Brisbane on census people and its own traffic; it meets counts it was not calibrated to. 1.0, safe to build on: file formats and names
+stop changing; a model is built from these docs alone](_static/roadmap.svg)
+
+| Release | What it brings | What it means for you |
+| --- | --- | --- |
+| [0.3](https://github.com/asiripanich/choicegraph/milestone/2) | A model of Brisbane made only from open data, and more ways to [calibrate](calibration.md) | A whole example to follow, from downloads to a calibrated run |
+| [0.4](https://github.com/asiripanich/choicegraph/milestone/3) | Repairs, with no new kinds of model. Speed and the match with ActivitySim are measured again, and a whole region is run on Windows | The settings files change here for the last time before 1.0, so expect to edit your project once |
+| [0.5](https://github.com/asiripanich/choicegraph/milestone/4) | Brisbane gets its people and jobs from the census and its road times from its own trips, and is then tested on traffic counts it has not seen | A forecast comes with a range, and a map shows what a policy changes |
+| [1.0](https://github.com/asiripanich/choicegraph/milestone/5) | File formats and names stop changing, and [estimation](estimation.md) and the [browser app](ui.md) are no longer experimental | A project you write keeps working in every later 1.x version |
+
+Work on 0.5 can start before 0.4 is out. [Status](status.md) says what works today.
+
+## Not planned
+
+- **Our own road assignment.** choicegraph is for choice models, and [AequilibraE](extensions/aequilibrae.md) assigns the traffic.
+- **Running on graphics cards.** It would be a large rewrite, for speed that is not what is missing.
+- **Three-zone transit.** ActivitySim itself has removed it.
+- **Translating a region's own Python** in an ActivitySim import. The region [writes its own steps](models/write-your-own-step.md) instead.

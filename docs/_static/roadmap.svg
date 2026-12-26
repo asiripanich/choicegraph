@@ -1,0 +1,43 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 262" role="img" aria-label="Four releases in order, 0.3, 0.4, 0.5 and 1.0, each with the test it has to pass before it goes out.">
+  <defs><marker id="cg-rmhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="6" y="10" width="194" height="124" rx="10"/>
+  <text class="cg-title" x="103.0" y="42" text-anchor="middle">0.3</text>
+  <text class="cg-name" x="103.0" y="68" text-anchor="middle">The next release</text>
+  <text class="cg-sub" x="103.0" y="94" text-anchor="middle">Brisbane, a new city</text>
+  <text class="cg-sub" x="103.0" y="112" text-anchor="middle">from open data</text>
+  <path class="cg-arrow" d="M202,72 L221,72" marker-end="url(#cg-rmhead)"/>
+  <path class="cg-arrow" d="M103.0,136 L103.0,158"/>
+  <path d="M103.0,158 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-label" x="103.0" y="200" text-anchor="middle">Runs in blocks choose</text>
+  <text class="cg-label" x="103.0" y="218" text-anchor="middle">the same as in one piece</text>
+  <rect class="cg-box" x="224" y="10" width="194" height="124" rx="10"/>
+  <text class="cg-title" x="321.0" y="42" text-anchor="middle">0.4</text>
+  <text class="cg-name" x="321.0" y="68" text-anchor="middle">Results you can trust</text>
+  <text class="cg-sub" x="321.0" y="94" text-anchor="middle">Repairs and checks,</text>
+  <text class="cg-sub" x="321.0" y="112" text-anchor="middle">settings files settled</text>
+  <path class="cg-arrow" d="M420,72 L439,72" marker-end="url(#cg-rmhead)"/>
+  <path class="cg-arrow" d="M321.0,136 L321.0,158"/>
+  <path d="M321.0,158 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-label" x="321.0" y="200" text-anchor="middle">No known fault that</text>
+  <text class="cg-label" x="321.0" y="218" text-anchor="middle">gives no message</text>
+  <rect class="cg-box" x="442" y="10" width="194" height="124" rx="10"/>
+  <text class="cg-title" x="539.0" y="42" text-anchor="middle">0.5</text>
+  <text class="cg-name" x="539.0" y="68" text-anchor="middle">A model that can forecast</text>
+  <text class="cg-sub" x="539.0" y="94" text-anchor="middle">Brisbane on census</text>
+  <text class="cg-sub" x="539.0" y="112" text-anchor="middle">people and its own traffic</text>
+  <path class="cg-arrow" d="M638,72 L657,72" marker-end="url(#cg-rmhead)"/>
+  <path class="cg-arrow" d="M539.0,136 L539.0,158"/>
+  <path d="M539.0,158 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-label" x="539.0" y="200" text-anchor="middle">Meets counts it was</text>
+  <text class="cg-label" x="539.0" y="218" text-anchor="middle">not calibrated to</text>
+  <rect class="cg-box" x="660" y="10" width="194" height="124" rx="10"/>
+  <text class="cg-title" x="757.0" y="42" text-anchor="middle">1.0</text>
+  <text class="cg-name" x="757.0" y="68" text-anchor="middle">Safe to build on</text>
+  <text class="cg-sub" x="757.0" y="94" text-anchor="middle">File formats and</text>
+  <text class="cg-sub" x="757.0" y="112" text-anchor="middle">names stop changing</text>
+  <path class="cg-arrow" d="M757.0,136 L757.0,158"/>
+  <path d="M757.0,158 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-label" x="757.0" y="200" text-anchor="middle">A model is built from</text>
+  <text class="cg-label" x="757.0" y="218" text-anchor="middle">these docs alone</text>
+  <text class="cg-sub" x="430" y="252" text-anchor="middle">◆ what has to be true before the release goes out</text>
+</svg>
