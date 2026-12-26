@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Collection, Iterable
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
@@ -29,7 +30,7 @@ from ...yaml_lines import shown
 from ..choices.models import constants_of, overlay_constants
 from ..packages.contract import LOG, LOG_IS_READ, Contract
 from ..packages.decl import Declarations, PackageDecl, StepDecl
-from ..packages.depends import ALL, Touched, label, measure_id, read_by, table_id
+from ..packages.depends import ALL, Names, Touched, label, measure_id, read_by, stored, table_id
 from ..packages.own_code import constants_read, leaves
 from ..tables import expr as cexpr
 from ..tables.matrices import OD_MATRICES
@@ -67,6 +68,7 @@ class Code:
     skim_writes: list[str] = field(default_factory=list)  # names added to a step.write_skims() writer
     world_skims: bool = False  # touches world.skims, current_skims or skim_catalog
     strings: set[str] = field(default_factory=set)  # its texts, and those of what it names at the top of its file
+    words: set[str] = field(default_factory=set)  # the names in those texts, docstrings aside, and of its attributes
     doc: str = ""
     params: list[str] = field(default_factory=list)  # the function's arguments
     log_reads: bool = False  # step.log
@@ -100,6 +102,11 @@ def _with_named(tree: ast.Module, func: ast.FunctionDef) -> list[ast.AST]:
             if isinstance(each, ast.Name):
                 parts += top.pop(each.id, [])
     return out
+
+
+def _words(values: Iterable[object]) -> set[str]:
+    """The names in the texts among these values: friend and age of "friend.age > 30"."""
+    return {word for v in values if isinstance(v, str) for word in re.findall(r"[^\W\d]\w*", v)}
 
 
 Values = dict[str, list[ast.AST]]  # a name in a step's code -> what it may hold
@@ -340,6 +347,9 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     out.strings = {n.value for n in code if isinstance(n, ast.Constant) and isinstance(n.value, str)}
     out.strings |= {name for text in out.strings if _QUERY.search(text) for name in _QUOTED.findall(text)}
     values = _values(code, tree)
+    docs = {id(n.value) for n in code if isinstance(n, ast.Expr)}  # a text that is a line of its own is a docstring
+    out.words = _words(n.value for n in code if isinstance(n, ast.Constant) and id(n) not in docs)
+    out.words |= {n.attr for n in code if isinstance(n, ast.Attribute)}
     out.runs_models = any(isinstance(n, ast.Attribute) and n.attr in ("sandbox", "other_step") for n in code)
     out.model_names = _model_names(code, values)
     writers = {  # names bound by `with step.write_skims() as w`
@@ -500,6 +510,8 @@ class StepChecks:
     made: dict[str, set[str]]  # columns that steps make, by table ("*": any table), shared by the project's steps
     own: dict[str, set[str]] = field(default_factory=dict)  # columns the step has while it runs, for itself alone
     code: Code = field(default_factory=lambda: Code())  # its function, or its then: hook
+    words: set[str] = field(default_factory=set)  # the names in its Python and in its settings
+    spec_links: Names = field(default_factory=set)  # those its spec goes by: persons.household in household.income
     says: Contract | None = None  # what its model kind reads and writes
 
     @property
@@ -543,6 +555,7 @@ class StepChecks:
             self.report(str(exc))
             return
         self._note_code(function)
+        self.words |= self.code.words
         if not self.code.found:
             self.report(f"{self.where}: python function {function!r} not found in the package folder")
         for table, verb in self.code.writes:
@@ -847,10 +860,12 @@ class StepChecks:
         self.touched.any_table |= bool(prep.python)  # it is given whole tables
         if prep.python:
             self._note_code(prep.python)
-        if prep.python and not read_code(self.pkg, prep.python).found:
-            self.report(
-                f"{self.where} {model.name}: prepare python function {prep.python!r} not found in the package folder"
-            )
+            code = read_code(self.pkg, prep.python)
+            self.words |= code.words
+            if not code.found:
+                self.report(
+                    f"{self.where} {model.name}: prepare python function {prep.python!r} not found in the package folder"
+                )
         return reads.reads
 
     def check_attrs(self, model: str, entity: str, names, role: str) -> None:
@@ -912,8 +927,32 @@ class StepChecks:
                     if line not in self.g.problems:
                         self.report(line)
 
+    def links_read(self) -> Names:
+        """The links a step goes by to other rows, once it is described: those in its spec, in the formulas and the derived
+        columns it reads, and in what its Python and its settings name of the tables they are given. A step of an
+        extension may read every derived column of a table that it reads whole."""
+        t, tables, read = self.touched, self.decl.entities, set(self.spec_links)
+        self.words |= _words(leaves(self.step.options.get("with")))
+        given = {table: {name for at, name in t.reads if at == table} for table, _ in t.reads if table in tables}
+        for table in tables if t.any_table else given:
+            names = given.get(table, set())
+            for path in (name for name in names if "." in name):
+                with suppress(SpecError):  # not one
+                    read |= read_by(self.decl, table, cexpr.parse(path))
+            named = {link.name for link in self.decl.links.values() if link.source == table}
+            if ALL in names or t.any_table:
+                named |= tables[table].derived.keys()
+            if ALL in names and (self.says is not None or not self.code.found):
+                names = names | tables[table].derived.keys()
+            read |= {(table, name) for name in names | (named & self.words)}
+        return {(table, name) for table, name in stored(self.decl, read) if self.decl.link(table, name)}
+
     def check_refs(self, where: str, model: ChoiceModel, refs) -> None:
         tables = self._tables_of(model, refs)
+        if model.choosers in self.decl.entities:
+            for ns, (_, path) in relations_of(self.decl, model.choosers).items():
+                if ns in tables:
+                    self.spec_links |= read_by(self.decl, model.choosers, cexpr.parse(path))
         for r in sorted(refs, key=lambda r: (r.ns, r.name)):
             entity = tables[r.ns]
             if entity is None and r.ns in SKIM_NS:

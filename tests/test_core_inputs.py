@@ -215,20 +215,27 @@ def each_process(root, **options):
 
 
 @pytest.mark.parametrize("table, link", [("lifts", "rider"), ("visits", "guest")])
-def test_a_row_of_two_households_that_two_processes_hold_is_an_error(tmp_path, table, link):
-    """Neither can hold it whole, and to leave it out would change the run."""
+def test_a_row_of_two_households_that_two_processes_hold_keeps_its_link(tmp_path, table, link):
+    """It is in the process of the first, which knows that what the other link leads to is missing there."""
     with_two_links(tmp_path, [2, 3, 4, 5, 6])
     other = "visits" if table == "lifts" else "lifts"
     settings = tmp_path / "project.yaml"
     settings.write_text(settings.read_text().replace(f"  {other}: {{file: {other}.csv}}\n", ""))
-    assert rows(choicegraph.open(tmp_path), table).height == 5
-    with pytest.raises(DataError, match=f"{table}.{link} leads to a household that another process .* --blocks 1"):
+    one, parts = rows(choicegraph.open(tmp_path), table), each_process(tmp_path)
+    assert one.height == 5 and one[link].null_count() == 0
+    assert pl.concat([rows(part, table) for part in parts]).sort(one.columns[0]).equals(one)
+    assert {name for part in parts for name in part.world._crossing} == {f"{table}.{link}"}
+    check = f"{link}.{'person_id' if table == 'lifts' else 'household_id'} > 0"
+    entities = tmp_path / "packages" / "base" / "entities.yaml"
+    entities.write_text(entities.read_text().replace(f"  {table}: {{", f"  {table}: {{checks: [{{that: {check}}}], "))
+    assert rows(choicegraph.open(tmp_path), table).equals(one)
+    with pytest.raises(DataError, match=f"check '{check}' reads through {table}.{link}, which leads to rows that an"):
         each_process(tmp_path)
 
 
 @pytest.mark.parametrize("own", [False, True])
-def test_a_row_of_two_households_that_a_data_function_makes_is_an_error_too(tmp_path, own):
-    """Also by a link from a table to itself, which it may not lose without a word either."""
+def test_a_row_of_two_households_that_a_data_function_makes_keeps_its_link_too(tmp_path, own):
+    """Also by a link from a table to itself."""
     project(tmp_path, more="data: data.py:build\n")
     link = "bikes.same_as" if own else "bikes.lender"
     more = "  bikes: {key: bike_id, links: {person: {to: persons}, lender: {to: persons}, same_as: {to: bikes}}}\n"
@@ -239,9 +246,10 @@ def test_a_row_of_two_households_that_a_data_function_makes_is_an_error_too(tmp_
         f"    links = {{'person': ids, '{link[6:]}': ids + 1 - ids // {N - 1}}}\n"
         "    world.add_rows('bikes', pl.DataFrame([ids]), links)\n"
     )
-    assert rows(choicegraph.open(tmp_path), "bikes").height == N - 1
-    with pytest.raises(DataError, match=f"^{link} leads to a household that another process holds"):
-        each_process(tmp_path)
+    one, parts = rows(choicegraph.open(tmp_path), "bikes"), each_process(tmp_path)
+    assert one.height == N - 1
+    assert pl.concat([rows(part, "bikes") for part in parts]).sort("bike_id").equals(one)
+    assert all(part.world._crossing.keys() == {link} for part in parts)
 
 
 BIKES = """import polars as pl

@@ -288,6 +288,8 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
 
     _draw_tables(g, decl)
     checks, made = _describe_steps(g, decl, whole_run=estimated is None)
+    if not g.problems:  # else a formula may not be one
+        _note_links(checks)
     for pkg in decl.packages.values() if estimated is None else ():  # an estimation makes no summaries
         _check_summaries(g, decl, pkg, made)
         _check_targets(g, pkg)
@@ -442,6 +444,14 @@ def _describe_steps(
             if whole_run and measure_id(r) in g.nodes and pkg.name not in read_by:
                 g.report(f"package {pkg.name} lists {r} under reads but no model in it reads it")
     return checks, made
+
+
+def _note_links(checks: dict[str, StepChecks]) -> None:
+    """The links each step goes by to other rows: one whose code runs the models of other steps, by those of any step."""
+    links = {sid: c.links_read() for sid, c in checks.items()}
+    every = set().union(*links.values())
+    for sid, c in checks.items():
+        c.touched.links = every if c.code.runs_models else links[sid]
 
 
 def _put_in_order(g: SystemGraph, checks: dict[str, StepChecks]) -> list[Touched]:

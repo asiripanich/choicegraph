@@ -50,7 +50,8 @@ from ...errors import DataError, SpecError
 from ..packages.decl import HOUSEHOLDS
 from ..packages.own_code import load_file
 from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
-from .links import check_whole, end_households, household_links, of_households, partitioned_entities
+from .crossing import crossings
+from .links import end_households, household_links, of_households, partitioned_entities
 
 if TYPE_CHECKING:
     from .store import World
@@ -311,13 +312,14 @@ def load_inputs(
     return left
 
 
-def keep_share(world: World, left: LeftOut) -> None:
+def keep_share(world: World, left: LeftOut) -> dict[str, pl.Series]:
     """Once every table is filled: end the rows that a data: function, which may know nothing of the sample and of the
     share of the households that this process holds, made for the others. They go as the rows of a file do
     (`load_inputs`). The rows of no household are left to the first process. A link that leads to a row out of the sample
-    from one that stays is unset."""
+    from one that stays is unset; one that leads to a row of another process stays (`World._crossing`). The keys of the
+    rows that the other processes hold, by table."""
     if HOUSEHOLDS not in world._rows or (world._slice is None and not any(k.len() for k in left.dropped.values())):
-        return
+        return {}
     decl, first = world.decl, world._slice is None or world._slice[0] == 0
     held: dict[str, pl.Series] = {}  # the keys that stay, by table
     others: dict[str, pl.Series] = {}  # those in other processes
@@ -343,10 +345,11 @@ def keep_share(world: World, left: LeftOut) -> None:
         others[table] = pl.concat([left.elsewhere.get(table, keys.clear()), keys.filter(~gone & ~mine)])
         held[table], ends[table] = keys.filter(~gone & mine), keys.filter(gone | ~mine)
     if world._slice is not None:
-        check_whole(world, held, others.__getitem__, "process")
-    for table, keys in ends.items():  # last: ending a row ends the links to it
-        world.remove(table, keys)
+        world._crossing = crossings(world, held, others.__getitem__)
+    for table, keys in ends.items():  # last, as the links say whose a row is
+        world.remove(table, keys, unlink=False)
         world.unlink_from(table, dropped[table])
+    return others
 
 
 def check_numbered(world: World, data: str, gather: Callable[[str, dict], list[dict]]) -> None:

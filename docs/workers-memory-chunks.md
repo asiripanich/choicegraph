@@ -107,9 +107,15 @@ names each of them, and why ([what a step of your own may do](models/write-your-
 
 A row goes with one household, the one its first link leads to. A row that also links to a person of another household,
 such as a lift with a driver and a rider or a person with a friend, may be in one block and what it links to in another.
-Such a run stops and names the link. With `--workers`, so does one in which persons of several households move to one new
-household (a care home, say) before the blocks: each process holds some of the movers, and the household is in one block.
-`--blocks 1` runs the project in one piece, whatever the memory, also one with a step that can't run in blocks.
+The run keeps such a link, and goes on while no step of the blocks reads through it. A step that does, by `friend.age` or
+by a derived column worked out from it, stops the run, which names the step and the link: before the first step, unless a
+step makes the link or its rows on the way. So does a step of the shared phase that several processes run, and a check of
+the input tables. For a step in Python, the names in its code and under its `with:` count as what it reads. A summary may
+read through the link: the combine phase works it out from every household's rows.
+
+With `--workers`, a run also stops when persons of several households move to one new household (a care home, say) before
+the blocks: each process holds some of the movers, and the household is in one block. `--blocks 1` runs the project in one
+piece, whatever the memory, also one with a step that can't run in blocks.
 
 A [demand and supply loop](models/loops.md) repeats the shared and blocks phases in every pass. Blocks do not go with `--from`,
 `--until` or `--checkpoint`.

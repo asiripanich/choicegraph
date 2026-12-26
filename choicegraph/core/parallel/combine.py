@@ -32,6 +32,7 @@ from ..saved import resume, runs, state
 from ..settings.options import STATE_OPTION
 from ..tables import expr as cexpr
 from ..tables.summaries import Summary, merged, partial, whole_region
+from ..world.crossing import read_across
 from ..world.layout import WORKING, Layout
 from ..world.links import partitioned_entities
 from .merge import merge, read_skipped, read_steps, write_skipped
@@ -48,14 +49,17 @@ def blockwise(s: Summary, decl: Declarations, partitioned: frozenset[str]) -> bo
 
 def write_sums(project: Project, folder: Path) -> None:
     """A block's share of every summary blocks add up, of the packages it ran: sums/summaries/<package>/<name>.parquet
-    in its save `folder`, from its own households' rows."""
+    in its save `folder`, from its own households' rows. One that reads the rows of another block is left to the combine
+    phase."""
     decl = project.declarations
     partitioned = partitioned_entities(decl)
     skims = project.world.current_skims()
     for name in project._ran:
         pkg = decl.packages[name]
         for s in pkg.summaries.values():
-            if blockwise(s, decl, partitioned) and s.table is not None:
+            if not blockwise(s, decl, partitioned) or s.table is None:
+                continue
+            if not read_across(project.world, s.table, s.columns()):
                 out = _sums_file(folder, name, s.name)
                 out.parent.mkdir(parents=True, exist_ok=True)
                 rows = project._summary_table(s, s.table)

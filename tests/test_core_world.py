@@ -8,6 +8,7 @@ import pytest
 
 from choicegraph.core.packages.decl import Declarations
 from choicegraph.core.steps.package_files import load_package
+from choicegraph.core.world.crossing import crossings_of_blocks
 from choicegraph.core.world.links import end_households, end_others, household_links, households_of, linked_keys
 from choicegraph.core.world.store import World, child_keys
 from choicegraph.errors import DataError, SpecError
@@ -295,8 +296,9 @@ def test_a_row_of_a_saved_world_is_in_its_households_share_or_the_first(tmp_path
 
 
 @pytest.mark.parametrize("link", ["trips.tour", "tours.parent", "households.head"])
-def test_a_row_that_leads_to_another_household_has_no_share(tmp_path, link):
-    """By a second link, by one to its own table and by one to a table further down: what it leads to would be missing."""
+def test_a_share_knows_the_links_that_lead_out_of_it(tmp_path, link):
+    """By a second link, by one to its own table and by one to a table further down: what it leads to is missing there. The
+    link itself stays."""
     w, own = _people(tmp_path), np.arange(1, 21)
     w.link("trips.person", own, own)
     w.link(link, own, own)
@@ -304,10 +306,15 @@ def test_a_row_that_leads_to_another_household_has_no_share(tmp_path, link):
     _in_shares(w, tmp_path / "saved")
     w.link(link, own, np.roll(own, 1))
     w.save(tmp_path / "crossed")
-    with pytest.raises(DataError, match=f"^{link} leads to a household that another block holds, in .* --blocks 1$"):
-        for i in range(3):
-            World.load(tmp_path / "crossed", w.decl, slice=(i, 3))
+    parts = [World.load(tmp_path / "crossed", w.decl, slice=(i, 3)) for i in range(3)]
+    assert {name for part in parts for name in part._crossing} == {link}
+    known = crossings_of_blocks(w, [link], 3)[link]
+    assert sum(part._crossing[link].rows for part in parts if part._crossing) == known.rows > 0
+    for part in parts:
+        for name, rows in part._rows.items():  # each block's rows are those of the whole, with their links
+            assert rows.equals(w._rows[name].join(rows.select(w.decl.entities[name].key), on=w.decl.entities[name].key))
     whole = World.load(tmp_path / "crossed", w.decl, slice=(0, 1))
+    assert not whole._crossing and not crossings_of_blocks(w, [link], 1)
     assert all(whole._rows[name].equals(rows) for name, rows in w._rows.items())
 
 

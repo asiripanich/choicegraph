@@ -28,7 +28,7 @@ import json
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import polars as pl
@@ -43,6 +43,9 @@ from ..packages.depends import ALL, Names, stored
 from ..tables.stack import is_empty, mixes, sort_of
 from .catalog import SkimCatalog, SkimSource
 from .snapshot import Snapshot
+
+if TYPE_CHECKING:
+    from .crossing import Crossing
 
 # A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)
 KEY_BASE = 1000
@@ -226,6 +229,7 @@ class World:
         self._links: dict[str, pl.DataFrame] = {}
         self._measures: dict[str, pl.DataFrame] = {}
         self._max_key: dict[str, int] = {}
+        self._crossing: dict[str, Crossing] = {}  # the links that lead from its share to rows of another, by their ids
         self._numbered: dict[str, list[np.ndarray]] | None = None  # the keys new_keys counted on to, where they matter
         self._snapshot: Snapshot | None = None
         self._skims = self.skim_catalog.copy()  # the skims that the snapshot and the derived columns kept read
@@ -277,8 +281,11 @@ class World:
         keys, share = np.asarray(keys, np.int64), share or self._slice
         if share is None:
             return np.ones(len(keys), dtype=bool)
-        rank, size = share
-        return np.minimum((self.draw("slice", keys) * size).astype(np.int64), size - 1) == rank
+        return self._block_of(keys, share[1]) == share[0]
+
+    def _block_of(self, households: np.ndarray, blocks: int) -> np.ndarray:
+        """Which of this many blocks each of these households goes to."""
+        return np.minimum((self.draw("slice", households) * blocks).astype(np.int64), blocks - 1)
 
     def sample(self, name: str, df: pl.DataFrame, which) -> pl.DataFrame:
         """The rows of an input table that a run uses, for an input adapter, and in a run in blocks
@@ -540,9 +547,10 @@ class World:
         self._put(name, df, "update")
         self._changed({(name, c) for c in df.columns if c != e.key})
 
-    def remove(self, name: str, keys) -> None:
+    def remove(self, name: str, keys, unlink: bool = True) -> None:
         """Remove entities (a death, a demolition) and every link that touches them: the links
-        to them from other rows become null, and pairs of links to many rows go."""
+        to them from other rows become null, and pairs of links to many rows go. unlink: False for rows that another
+        process holds, where the links to them lead."""
         e = self._entity(name)
         rows = self._rows.get(name)
         if rows is None:
@@ -553,7 +561,8 @@ class World:
             return
         dead = rows.filter(gone)[e.key]
         self._rows[name] = rows.filter(~gone)
-        self.unlink_from(name, dead)
+        if unlink:
+            self.unlink_from(name, dead)
         for lname, link in self.decl.links.items():
             pairs = self._links.get(lname) if link.many and link.source == name else None
             if pairs is not None and (drop := pairs["source"].is_in(dead.implode())).any():
@@ -729,7 +738,6 @@ class World:
         world = cls(decl, skims, streams=streams)
         keep: dict[str, np.ndarray] = {}
         if slice is not None:
-            from .links import check_whole
             from .share import share_keys
 
             world._slice = slice
@@ -752,8 +760,13 @@ class World:
                 tables[name] = lazy.collect()
         world._max_key = {k: int(v) for k, v in json.loads((folder / "keys.json").read_bytes()).items()}
         if slice is not None and only is None:
-            keys = lambda k: pl.read_parquet(folder / "entity" / f"{k}.parquet", columns=[decl.entities[k].key])
-            check_whole(world, {k: pl.Series(v) for k, v in keep.items()}, lambda k: keys(k).to_series(), "block")
+            from .crossing import crossings
+
+            def everywhere(table: str) -> pl.Series:
+                files = [f for save in saves or [folder] if (f := Path(save) / "entity" / f"{table}.parquet").exists()]
+                return pl.concat([pl.read_parquet(f, columns=[decl.entities[table].key]).to_series() for f in files])
+
+            world._crossing = crossings(world, {k: pl.Series(v) for k, v in keep.items()}, everywhere)
         return world
 
     def memory(self) -> dict[str, int]:

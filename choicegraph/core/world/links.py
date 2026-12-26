@@ -3,13 +3,12 @@ belong to a household."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
 
-from ...errors import DataError
 from ...spec_tree import NAMESPACES, PARAM
 from ..packages.decl import HOUSEHOLDS, Declarations, LinkDecl
 
@@ -85,27 +84,6 @@ def of_households(links: list[LinkDecl], held: Mapping[str, pl.Series], no_link:
     none = pl.Series([], dtype=pl.Int64)
     of_link = [pl.col(link.name).is_in(held.get(link.target, none).implode()) for link in links]
     return pl.coalesce(of_link).fill_null(no_link)
-
-
-def check_whole(world: World, held: Mapping[str, pl.Series], others: Callable[[str], pl.Series], part: str) -> None:
-    """Raise DataError when a row of this share of the households links to a row of another share: what is read through
-    the link would be missing here, and is there in one piece. held: the keys of the share's rows, by table; others: those
-    of the rows of a table that the other shares hold; part: what has a share each, process or block."""
-    snap = world.snapshot()
-    for link in world.decl.links.values():
-        if link.source not in held or link.target not in held:
-            continue
-        away = snap.links(link.id).filter(
-            pl.col("source").is_in(held[link.source].implode()), ~pl.col("target").is_in(held[link.target].implode())
-        )
-        if away.height:  # to a row of another share, or to no row, as a step may leave a link
-            away = away.filter(pl.col("target").is_in(others(link.target).implode()))
-        if away.height:
-            raise DataError(
-                f"{link.id} leads to a household that another {part} holds, in {away.height:,} rows, e.g. "
-                f"{world.decl.entities[link.source].key} {', '.join(map(str, away['source'].head(5)))}. A row is in one "
-                f"{part}, with a whole household: run the project in one piece, with --blocks 1"
-            )
 
 
 def partitioned_entities(decl: Declarations) -> frozenset[str]:

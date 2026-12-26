@@ -21,15 +21,16 @@ import polars as pl
 from ...machine.memory import memory
 from ..choices.choice import ChoiceSummary
 from ..packages.decl import HOUSEHOLDS
-from ..packages.depends import node_id
+from ..packages.depends import ALL, node_id
 from ..packages.phases import BLOCKS, ONCE
 from ..panels import kept
 from ..project import Project
 from ..saved import runs
 from ..saved.resume import Made
 from ..steps.team import Carried, Team
+from ..world.crossing import crossings_of_blocks, links_of
 from ..world.layout import Layout, block_saves, shared_saves
-from ..world.links import partitioned_entities
+from ..world.links import household_links, partitioned_entities
 from .block_plan import Plan
 from .combine import write_sums
 from .processes import Job
@@ -106,11 +107,33 @@ def shared(rank: int, size: int, job: Job, team: Team) -> PhaseResult:
     _watched(project, job).warm = job.warm
     project.log._stream_to(where / "log")
     project._skip.total()  # worked out before any household is skipped, for the phases after this one
+    _refuse_crossing(project, plan, job.blocks)
     project._run_to(plan.split.position if plan.loop is None else plan.loop.first, job.mode)
     project.save(where, final=False)
     if plan.loop is not None:
         project._start_loop(plan.loop)
     return _result(project)
+
+
+def _refuse_crossing(project: Project, plan: Plan, blocks: int) -> None:
+    """Stop before the first step, and not once the shared phase is done, when a step of the blocks reads through a link of
+    the inputs that leads from one block to another. What a step of the shared phase changes on the way, the blocks see
+    for themselves (`Project._run_to`)."""
+    decl, world, whose = project.declarations, project.world, household_links(project.declarations)
+    places = [s.position for s in plan.in_phase(BLOCKS)]
+    noted = {t.step: t for t in plan.graph.touched}
+    steps = [noted[node_id(*at)] for at in project.plan.steps]
+    before = set().union(*(t.writes for t in steps[: min(places, default=0)]))
+    if any((table, link.name) in before for table, links in whose.items() for link in links):
+        return  # persons move
+    first = {links[0].id for links in whose.values()}  # they say whose a row is, so they lead to no other block
+    links = []
+    for link in (decl.links[name] for name in set().union(*(links_of(decl, steps[k]) for k in places)) - first):
+        ends = {link.source, link.target}
+        if ends <= {HOUSEHOLDS, *whose} and before.isdisjoint({(link.source, link.name), *((e, ALL) for e in ends)}):
+            links.append(link.id)
+    found = {name: some for name, some in world._crossing.items() if name in links}
+    project._refuse_crossing(crossings_of_blocks(world, links, blocks) | found, places, blocks=True)
 
 
 # --------------------------------------------------------------------------- a loop in passes

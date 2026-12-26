@@ -14,7 +14,7 @@ Tables the models make (tours, trips) are empty then, and are not checked.
 from __future__ import annotations
 
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
 import polars as pl
@@ -22,6 +22,7 @@ import polars as pl
 from ...errors import DataError, SpecError
 from ...narrow import widen_series
 from ..packages.columns import ColumnDecl
+from .crossing import read_across
 
 if TYPE_CHECKING:
     from .store import World
@@ -29,10 +30,11 @@ if TYPE_CHECKING:
 EXAMPLES = 5  # ids and values named per problem
 
 
-def check_inputs(world: World) -> None:
+def check_inputs(world: World, elsewhere: Mapping[str, pl.Series] | None = None) -> None:
     """Raise DataError with every problem in the tables as they stand.
-    Checks of level warn never stop a run; on their own they are a warning."""
-    errors, notes = problems(world)
+    Checks of level warn never stop a run; on their own they are a warning.
+    elsewhere: the keys of the rows that other processes hold, by table: a link may lead to them."""
+    errors, notes = problems(world, elsewhere)
     if errors:
         raise DataError(_report(errors + [f"{n} (warning)" for n in notes]))
     if notes:
@@ -58,7 +60,7 @@ def _report(found: list[str]) -> str:
     return f"input checks found {len(found)} problem{'s' * (len(found) != 1)}:\n  " + "\n  ".join(found)
 
 
-def problems(world: World) -> tuple[list[str], list[str]]:
+def problems(world: World, elsewhere: Mapping[str, pl.Series] | None = None) -> tuple[list[str], list[str]]:
     """(errors, warnings), one line each."""
     snap, decl = world.snapshot(), world.decl
     errors: list[str] = []
@@ -75,6 +77,8 @@ def problems(world: World) -> tuple[list[str], list[str]]:
         for side, entity in (("source", link.source), ("target", link.target)):
             ids = snap.raw(entity)[decl.entities[entity].key]
             lost = rows.filter(~pl.col(side).is_in(ids.implode()))
+            if lost.height and elsewhere and entity in elsewhere:
+                lost = lost.filter(~pl.col(side).is_in(elsewhere[entity].implode()))
             if lost.height and side == "target":
                 errors.append(
                     f"{link.id}: {_rows(lost.height)} {'point' if lost.height > 1 else 'points'} to {entity} that "
@@ -88,6 +92,12 @@ def problems(world: World) -> tuple[list[str], list[str]]:
             if not snap.raw(e.name).height:
                 continue
             says = f": {check.says}" if check.says else ""
+            if across := read_across(world, e.name, [check.that]):
+                errors.append(
+                    f"{e.name}: check {check.that!r} reads through {across[0]}, which leads to rows that another process "
+                    "holds: run the project in one piece, with --blocks 1"
+                )
+                continue
             try:
                 good = snap.formula(e.name, check.that).cast(pl.Boolean)
             except (pl.exceptions.PolarsError, SpecError, DataError) as exc:
