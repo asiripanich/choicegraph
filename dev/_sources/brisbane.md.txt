@@ -8,7 +8,7 @@ did at each step, so that you can do the same for your city.
 :file: _generated/showcase/video-brisbane.html
 ```
 
-![Six steps: find the data, turn the survey into tables, build the network, estimate the models, run them on synthetic people, and calibrate them to the newest survey](_static/brisbane/steps.svg)
+![Six steps: find the data, turn the survey into tables, build the network, estimate the models, run them on people who add up to the census, and calibrate them to the newest survey](_static/brisbane/steps.svg)
 
 | Step | What happens | Read more |
 | --- | --- | --- |
@@ -16,14 +16,15 @@ did at each step, so that you can do the same for your city.
 | **2. Survey** | The survey's answers become households, people, tours and trips, with what each person chose. | [From survey to tables](brisbane-survey.md) |
 | **3. Network** | Roads, walks and transit lines give the time between any two zones. | [Network and travel times](brisbane-network.md) |
 | **4. Estimate** | `choicegraph estimate` fits every model to what the survey's people chose. | [The estimates](brisbane-estimates.md) |
-| **5. Run** | The models choose a day for 3.88 million **synthetic** people. A first run finds the faults that no fit shows. | [The first run](brisbane-run.md) |
+| **5. Run** | Households of the survey are repeated until they add up to the census of each zone: 3.78 million people. The models choose a day for each. A first run finds the faults that no fit shows. | [The first run](brisbane-run.md) |
 | **6. Calibrate** | `choicegraph calibrate` moves constants until a run does what the newest survey found. Then we test it on what it has not seen. | [Calibrate and test](brisbane-calibration.md) |
 
-**This model cannot forecast yet.** The people in it are synthetic until the census tables are in, and its roads are as busy as we guess, not as its own trips make them.
+**This model cannot forecast yet.** Its roads are as busy as we guess, not as its own trips make them, and the number of jobs in each suburb is
+known only for the City of Brisbane.
 
 ## Try it
 
-You need a clone of the repository, 3 GB of disk and 16 GB of memory. The first command downloads 420 MB and makes all the tables in
+You need a clone of the repository, 3 GB of disk and 16 GB of memory. The first command downloads 430 MB and makes all the tables in
 about 7 minutes. The second fits the mode choice models to 63,000 tours and 148,000 trips.
 
 ```console
@@ -46,7 +47,7 @@ areas too large to tell a walk from a drive.
 | **Small areas** | zones | the census's own, as the survey names them | 8,131 areas, joined into 2,121 zones |
 | **Roads and places** | times, and what draws people | OpenStreetMap, anywhere in the world | [Overture Maps](https://overturemaps.org) |
 | **A timetable** | transit times | a GTFS file, which most operators publish | [Translink](https://www.data.qld.gov.au/dataset/general-transit-feed-specification-gtfs-translink), 1,422 lines |
-| **People and jobs** | whom to run it for | how many live and work in each small area, from the census or its yearly estimates | [Queensland Government Statistician](https://www.qgso.qld.gov.au) and [Brisbane City Council](https://data.brisbane.qld.gov.au), until the census's own tables are in |
+| **People and jobs** | whom to run it for | how many live and work in each small area, by age, work and size of household, from a census | the 2021 census of the [Australian Bureau of Statistics](https://www.abs.gov.au/census), its [estimates for 2025](https://www.qgso.qld.gov.au), and [Brisbane City Council](https://data.brisbane.qld.gov.au) for jobs |
 
 Read the licence of each before you publish anything made from it. All of them here allow it, if you name the publisher.
 

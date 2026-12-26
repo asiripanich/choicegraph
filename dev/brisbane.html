@@ -364,12 +364,12 @@ Brisbane. We made one for the whole of South East Queensland, from a travel surv
 did at each step, so that you can do the same for your city.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/brisbane.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/9efc6943a4102aa94d178cb557f5ba33ba64c475/videos/brisbane.mp4" aria-label="Video: A model of Brisbane, from open data, 2:50"></video>
-<figcaption><strong>Video, 2:50.</strong> From a travel survey, a map and a timetable to a calibrated model of a whole region, tested on what it has not seen. Recorded on a cloud machine with 4 cores and 16 GB, December 2026; the voice is computer-generated,
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/a839d62b7608b523cf1cbc2d9f49672ceb6c10e6/videos/brisbane.mp4" aria-label="Video: A model of Brisbane, from open data, 2:51"></video>
+<figcaption><strong>Video, 2:51.</strong> From a travel survey, a map and a timetable to a calibrated model of a whole region, tested on what it has not seen. Recorded on a cloud machine with 4 cores and 16 GB, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <div class="cg-figure">
-<svg role="img" aria-label="Six steps: find the data, turn the survey into tables, build the network, estimate the models, run them on synthetic people, and calibrate them to the newest survey" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 196" font-family="Inter, system-ui, sans-serif" font-size="12" fill="var(--cg-mid, #5e596b)">
+<svg role="img" aria-label="Six steps: find the data, turn the survey into tables, build the network, estimate the models, run them on people who add up to the census, and calibrate them to the newest survey" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 196" font-family="Inter, system-ui, sans-serif" font-size="12" fill="var(--cg-mid, #5e596b)">
   <defs><marker id="steps-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
   <rect width="720" height="196" rx="6" fill="var(--cg-paper, #ffffff)"/>
   <rect x="12.0" y="16" width="104" height="86" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
@@ -395,7 +395,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
   <path d="M471.2 59h13.4" stroke="var(--cg-mid, #5e596b)" marker-end="url(#steps-b)"/>
   <text x="537.6" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">5  Run</text>
   <text x="537.6" y="66" text-anchor="middle">choose a day for</text><text x="537.6" y="84" text-anchor="middle">everybody</text>
-  <text x="537.6" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-focus, #6d28e8)">3.88 m</text><text x="537.6" y="168" text-anchor="middle">synthetic people</text>
+  <text x="537.6" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-focus, #6d28e8)">3.78 m</text><text x="537.6" y="168" text-anchor="middle">people, by the census</text>
   <rect x="604.0" y="16" width="104" height="86" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
   <path d="M589.6 59h13.4" stroke="var(--cg-mid, #5e596b)" marker-end="url(#steps-b)"/>
   <text x="656.0" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">6  Calibrate</text>
@@ -429,7 +429,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <td><p><a class="reference internal" href="brisbane-estimates.html"><span class="std std-doc">The estimates</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><strong>5. Run</strong></p></td>
-<td><p>The models choose a day for 3.88 million <strong>synthetic</strong> people. A first run finds the faults that no fit shows.</p></td>
+<td><p>Households of the survey are repeated until they add up to the census of each zone: 3.78 million people. The models choose a day for each. A first run finds the faults that no fit shows.</p></td>
 <td><p><a class="reference internal" href="brisbane-run.html"><span class="std std-doc">The first run</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>6. Calibrate</strong></p></td>
@@ -439,10 +439,11 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </tbody>
 </table>
 </div>
-<p><strong>This model cannot forecast yet.</strong> The people in it are synthetic until the census tables are in, and its roads are as busy as we guess, not as its own trips make them.</p>
+<p><strong>This model cannot forecast yet.</strong> Its roads are as busy as we guess, not as its own trips make them, and the number of jobs in each suburb is
+known only for the City of Brisbane.</p>
 <section id="try-it">
 <h2>Try it<a class="headerlink" href="#try-it" title="Link to this heading">¶</a></h2>
-<p>You need a clone of the repository, 3 GB of disk and 16 GB of memory. The first command downloads 420 MB and makes all the tables in
+<p>You need a clone of the repository, 3 GB of disk and 16 GB of memory. The first command downloads 430 MB and makes all the tables in
 about 7 minutes. The second fits the mode choice models to 63,000 tours and 148,000 trips.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--extra</span> <span class="k">aequilibrae</span> <span class="na">--with</span> access-parser==0.0.6 <span class="na">--with</span> rdata==1.1.0 <span class="na">--with</span> fastexcel==0.22.0 \
     <span class="k">python</span> examples/brisbane/build.py
@@ -488,8 +489,8 @@ areas too large to tell a walk from a drive.</p>
 </tr>
 <tr class="row-even"><td><p><strong>People and jobs</strong></p></td>
 <td><p>whom to run it for</p></td>
-<td><p>how many live and work in each small area, from the census or its yearly estimates</p></td>
-<td><p><a class="reference external" href="https://www.qgso.qld.gov.au">Queensland Government Statistician</a> and <a class="reference external" href="https://data.brisbane.qld.gov.au">Brisbane City Council</a>, until the census's own tables are in</p></td>
+<td><p>how many live and work in each small area, by age, work and size of household, from a census</p></td>
+<td><p>the 2021 census of the <a class="reference external" href="https://www.abs.gov.au/census">Australian Bureau of Statistics</a>, its <a class="reference external" href="https://www.qgso.qld.gov.au">estimates for 2025</a>, and <a class="reference external" href="https://data.brisbane.qld.gov.au">Brisbane City Council</a> for jobs</p></td>
 </tr>
 </tbody>
 </table>

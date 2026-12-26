@@ -10,14 +10,14 @@ $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --w
     python examples/brisbane/build.py --estimate --calibrate
 ```
 
-It downloads the files, makes the tables (7 minutes), fits all the models in order from their starting values (6 minutes more),
+It downloads the files, makes the tables (7 minutes), fits all the models in order from their starting values (7 minutes more),
 calibrates them in five stages (17 minutes more), and prints the largest difference from the values in the repository, model by model.
 
 ## Will the numbers be the same?
 
 | Files | Numbers |
 | --- | --- |
-| **The same as ours** | All the same. We did it in a fresh copy of the repository: all 1,304 estimated and all 501 calibrated coefficients came out the same. On another kind of machine the last digits may differ. |
+| **The same as ours** | All the same. We did it in a fresh copy of the repository: all 1,303 estimated and all 501 calibrated coefficients came out the same. On another kind of machine the last digits may differ. |
 | **Others** | A little different. We tried it with a timetable of one day later and a map of one month earlier: 95% of the estimates moved by less than half their standard error. In a run, the share of every mode stayed within 0.3 points, and boardings of transit within 2%. |
 
 **Yours will most likely be newer.** Two publishers do not keep their old files, so the build takes what they have today, warns, and goes on.
@@ -28,6 +28,7 @@ SHA-256 checksum of each file that we used.
 | --- | --- |
 | Travel survey | has kept its old releases so far |
 | Census areas | a file in a public repository |
+| Census counts of people and households | a copy in a public repository. The Bureau's own site is closed until January 2027 |
 | People, ages and commutes | has a new address for each year |
 | Jobs in Brisbane | one table, last changed in 2025 |
 | Tickets | has a file for each month |

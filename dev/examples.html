@@ -384,7 +384,7 @@ then <code class="docutils literal notranslate"><span class="pre">uv</span> <spa
 <td><p><a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#brisbane"><code class="docutils literal notranslate"><span class="pre">brisbane</span></code></a></p></td>
-<td><p>a new city from open data: survey, map and timetable to fitted and calibrated models and a run on synthetic people</p></td>
+<td><p>a new city from open data: survey, map and timetable to fitted and calibrated models and a run of the whole region</p></td>
 <td><p><a class="reference internal" href="brisbane.html"><span class="std std-doc">Brisbane, step by step</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#own-code"><code class="docutils literal notranslate"><span class="pre">own_code</span></code></a></p></td>
@@ -480,10 +480,10 @@ and puts the survey beside it.</p>
 <section id="brisbane">
 <h2>brisbane<a class="headerlink" href="#brisbane" title="Link to this heading">¶</a></h2>
 <p><strong>What it shows.</strong> How a city that has no model gets one, from files that anyone can download: a household travel survey, the
-street map and a transit timetable of South East Queensland. The models are fitted, calibrated to the newest survey, and run on synthetic
-people until the census's tables are in, so nothing here is a forecast.</p>
+street map and a transit timetable of South East Queensland. The models are fitted, calibrated to the newest survey, and run on
+people who add up to the 2021 census of each zone. Its roads don't yet carry its own traffic, so nothing here is a forecast.</p>
 <p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">build.py</span></code>, which downloads and checks the files (<code class="docutils literal notranslate"><span class="pre">sources.csv</span></code>) and makes the zones, the network, the travel times
-and the survey's tables. <code class="docutils literal notranslate"><span class="pre">survey.py</span></code> turns a survey's trips into tours and finds who travelled together. <code class="docutils literal notranslate"><span class="pre">population.py</span></code> makes the synthetic people. <code class="docutils literal notranslate"><span class="pre">project/</span></code> has the models'
+and the survey's tables. <code class="docutils literal notranslate"><span class="pre">survey.py</span></code> turns a survey's trips into tours and finds who travelled together. <code class="docutils literal notranslate"><span class="pre">census.py</span></code> reads what the census says of each zone, and <code class="docutils literal notranslate"><span class="pre">population.py</span></code> makes the people who add up to it. <code class="docutils literal notranslate"><span class="pre">project/</span></code> has the models'
 specs, eight <code class="docutils literal notranslate"><span class="pre">estimations/</span></code> and the fitted <code class="docutils literal notranslate"><span class="pre">coefficients/</span></code>, and <code class="docutils literal notranslate"><span class="pre">calibrated/</span></code> the five <code class="docutils literal notranslate"><span class="pre">calibrations/</span></code> and the constants that they moved. <a class="reference internal" href="brisbane.html"><span class="std std-doc">These pages</span></a> explain each step.</p>
 <p><strong>How to run it.</strong></p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--extra</span> <span class="k">aequilibrae</span> <span class="na">--with</span> access-parser==0.0.6 <span class="na">--with</span> rdata==1.1.0 <span class="na">--with</span> fastexcel==0.22.0 \
@@ -492,7 +492,7 @@ specs, eight <code class="docutils literal notranslate"><span class="pre">estima
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/brisbane/calibrated <span class="na">--sample</span> <span class="m">100000</span>
 </pre></div>
 </div>
-<p><strong>Expected output.</strong> The build downloads 420 MB and takes about 7 minutes on 4 cores, and the estimation about a minute and a half.
+<p><strong>Expected output.</strong> The build downloads 430 MB and takes about 7 minutes on 4 cores, and the estimation about a minute and a half.
 <code class="docutils literal notranslate"><span class="pre">examples/brisbane/project/runs/modes/estimation/report.md</span></code> has each coefficient and the share of each mode before and after. The run
 takes about a minute, and <a class="reference internal" href="brisbane-calibration.html"><span class="std std-doc">this page</span></a> shows how the whole region compares with households, tickets and a census it has not seen.</p>
 </section>

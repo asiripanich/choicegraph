@@ -396,7 +396,7 @@ check these numbers, change a step, and see what moves.</p>
     <span class="k">python</span> examples/brisbane/build.py <span class="na">--estimate</span> <span class="na">--calibrate</span>
 </pre></div>
 </div>
-<p>It downloads the files, makes the tables (7 minutes), fits all the models in order from their starting values (6 minutes more),
+<p>It downloads the files, makes the tables (7 minutes), fits all the models in order from their starting values (7 minutes more),
 calibrates them in five stages (17 minutes more), and prints the largest difference from the values in the repository, model by model.</p>
 <section id="will-the-numbers-be-the-same">
 <h2>Will the numbers be the same?<a class="headerlink" href="#will-the-numbers-be-the-same" title="Link to this heading">¶</a></h2>
@@ -409,7 +409,7 @@ calibrates them in five stages (17 minutes more), and prints the largest differe
 </thead>
 <tbody>
 <tr class="row-even"><td><p><strong>The same as ours</strong></p></td>
-<td><p>All the same. We did it in a fresh copy of the repository: all 1,304 estimated and all 501 calibrated coefficients came out the same. On another kind of machine the last digits may differ.</p></td>
+<td><p>All the same. We did it in a fresh copy of the repository: all 1,303 estimated and all 501 calibrated coefficients came out the same. On another kind of machine the last digits may differ.</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Others</strong></p></td>
 <td><p>A little different. We tried it with a timetable of one day later and a map of one month earlier: 95% of the estimates moved by less than half their standard error. In a run, the share of every mode stayed within 0.3 points, and boardings of transit within 2%.</p></td>
@@ -434,19 +434,22 @@ SHA-256 checksum of each file that we used.</p>
 <tr class="row-odd"><td><p>Census areas</p></td>
 <td><p>a file in a public repository</p></td>
 </tr>
-<tr class="row-even"><td><p>People, ages and commutes</p></td>
+<tr class="row-even"><td><p>Census counts of people and households</p></td>
+<td><p>a copy in a public repository. The Bureau's own site is closed until January 2027</p></td>
+</tr>
+<tr class="row-odd"><td><p>People, ages and commutes</p></td>
 <td><p>has a new address for each year</p></td>
 </tr>
-<tr class="row-odd"><td><p>Jobs in Brisbane</p></td>
+<tr class="row-even"><td><p>Jobs in Brisbane</p></td>
 <td><p>one table, last changed in 2025</p></td>
 </tr>
-<tr class="row-even"><td><p>Tickets</p></td>
+<tr class="row-odd"><td><p>Tickets</p></td>
 <td><p>has a file for each month</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Timetable</strong></p></td>
+<tr class="row-even"><td><p><strong>Timetable</strong></p></td>
 <td><p>writes a new one <strong>over the last every day</strong></p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Roads and places</strong></p></td>
+<tr class="row-odd"><td><p><strong>Roads and places</strong></p></td>
 <td><p>deletes a release after <strong>about two months</strong></p></td>
 </tr>
 </tbody>
