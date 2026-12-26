@@ -442,8 +442,7 @@ in fewer passes (<a class="reference internal" href="../models/loops.html#when-i
 some choosers between the alternatives that did not change. The ActivitySim starter projects set it, so
 their runs compare with ActivitySim's own.</p></li>
 </ul>
-<p>The shares are the same either way, and so is the run time. The log's <code class="docutils literal notranslate"><span class="pre">margin</span></code> column says how far ahead of
-the runner-up each choice came.</p>
+<p>The shares are the same either way, and so is the run time.</p>
 <details>
 <summary>Which choices the method covers, and the exceptions</summary>
 <p>The setting covers every micro choice a model step makes from utilities: models with named alternatives or
@@ -647,6 +646,7 @@ run writes only what its <code class="docutils literal notranslate"><span class=
 <span class="w">  </span><span class="nt">reasons</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1%</span><span class="w">            </span><span class="c1"># whose reasons to keep, for `choicegraph explain`; default: none</span>
 <span class="w">  </span><span class="nt">checkpoints</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">all</span><span class="w">       </span><span class="c1"># save the run after each step, to carry on from; default: none</span>
 <span class="w">  </span><span class="nt">state</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span><span class="w">           </span><span class="c1"># keep the results only, not what `state/` holds to read back; default: true</span>
+<span class="w">  </span><span class="nt">margin</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">           </span><span class="c1"># keep how far ahead of the runner-up each choice came; default: false</span>
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -670,10 +670,14 @@ run writes only what its <code class="docutils literal notranslate"><span class=
 <td><p><code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
 <td><p>below</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">margin</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p><a class="reference internal" href="choice-log.html#how-big-it-is"><span class="std std-ref">the choice log</span></a></p></td>
+</tr>
 </tbody>
 </table>
 </div>
-<p>Leave <code class="docutils literal notranslate"><span class="pre">save:</span></code> out and a run keeps its state, no reasons and no checkpoints.</p>
+<p>Leave <code class="docutils literal notranslate"><span class="pre">save:</span></code> out and a run keeps its state, no reasons, no checkpoints and no margins.</p>
 <p>The tables are the step <code class="docutils literal notranslate"><span class="pre">write_tables</span></code>, which an ActivitySim starter lists in
 its <code class="docutils literal notranslate"><span class="pre">outputs</span></code> stage. It reads the package's <code class="docutils literal notranslate"><span class="pre">models/write_tables.yaml</span></code>, in ActivitySim's names, with the id columns first
 (see <a class="reference internal" href="../extensions/activitysim/final-tables.html"><span class="std std-doc">Final tables</span></a>); a project that drops the step

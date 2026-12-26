@@ -371,7 +371,7 @@ and every sentence is also on screen. <a href="../videos.html">All videos</a></f
   <text class="cg-name" x="290" y="72">choices</text>
   <text class="cg-sub" x="290" y="92">one row per choice:</text>
   <text class="cg-code" x="290" y="110">model, chooser, key, option,</text>
-  <text class="cg-code" x="290" y="127">prob, logsum, weight, margin</text>
+  <text class="cg-code" x="290" y="127">prob, logsum, weight</text>
   <rect class="cg-box" x="275" y="156" width="270" height="78" rx="8"/>
   <text class="cg-name" x="290" y="178">reasons <tspan class="cg-sub">(only if asked for)</tspan></text>
   <text class="cg-sub" x="290" y="198">how much each utility term pushed</text>
@@ -439,11 +439,13 @@ fractional run:</p>
 <td><p>the chooser's weight</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">margin</span></code></p></td>
-<td><p>with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, the chosen option's utility plus error less the runner-up's (<code class="docutils literal notranslate"><span class="pre">inf</span></code> when the chooser had one option); empty for a choice drawn another way</p></td>
+<td><p>how far ahead of the runner-up the choice came, kept only <a class="reference internal" href="#how-big-it-is">when asked for</a>; empty otherwise</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">prob</span></code>, <code class="docutils literal notranslate"><span class="pre">logsum</span></code> and <code class="docutils literal notranslate"><span class="pre">margin</span></code> are kept with seven digits. The choice is drawn before that, from all sixteen, so no choice
+depends on it.</p>
 <p>A second table, the <strong>reasons</strong>, holds for each chosen option and utility term the
 term's value at the chosen option minus its probability-weighted mean over all
 options. A term that adds nothing to a choice has no row for it. <code class="docutils literal notranslate"><span class="pre">explain</span></code> needs them only for the few models it
@@ -513,7 +515,7 @@ the prices settled or ran out of rounds.</p>
 the step logs them, and keeps none of them in memory, so a run holds one step's
 choices at a time however long it runs. They go into the run's folder (<code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code>, or <code class="docutils literal notranslate"><span class="pre">--out</span></code>), or to a
 folder that is deleted when the run ends with <code class="docutils literal notranslate"><span class="pre">--no-save</span></code>:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>runs/base/state/log/choices/iteration=0/model=tour_mode/part.parquet
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>runs/base/state/log/choices/iteration=0/model=tour_mode/part.parquet     # one file for each model
 runs/base/state/log/reasons/iteration=0/model=tour_mode/part.parquet
 runs/base/state/log/models.json, skims.parquet
 runs/base/state/log/demand.parquet, shadow_rounds.parquet
@@ -530,6 +532,49 @@ need, so explaining one model of a long run reads that model
 alone. A saved run, opened with <code class="docutils literal notranslate"><span class="pre">choicegraph.load</span></code>, reads the same way. In Python,
 <code class="docutils literal notranslate"><span class="pre">project.log.stream_to(folder)</span></code> streams a run the same way; without it the log stays
 in memory until <code class="docutils literal notranslate"><span class="pre">save</span></code>.</p>
+<p>A run <a class="reference internal" href="../workers-memory-chunks.html"><span class="std std-doc">in blocks</span></a> ends with the same files: while it goes, each block writes its own, and they
+are put together when the last block is done.</p>
+</section>
+<section id="how-big-it-is">
+<h2>How big it is<a class="headerlink" href="#how-big-it-is" title="Link to this heading">¶</a></h2>
+<p>A run of the whole Bay Area with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, 2.9 million households, makes 174 million choices. Their log takes 1.34 GB on the disk; in
+0.2.0 it took 3.26 GB, a third of it <code class="docutils literal notranslate"><span class="pre">margin</span></code>.</p>
+<div class="cg-figure">
+<svg role="img" aria-label="The choice log of that run by what it holds: 3.26 GB in 0.2.0, 1.34 GB now, without the margin and with half the bytes for probabilities and logsums" class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 196">
+  <text class="cg-title" x="20" y="28">The choice log on the disk, by what it holds</text>
+  <text class="cg-name" x="20" y="70">Before</text>
+  <text class="cg-sub" x="20" y="88">0.2.0</text>
+  <rect x="110.0" y="50" width="78.9" height="34" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+  <text class="cg-sub" x="149.4" y="101" text-anchor="middle">who, what</text>
+  <rect x="190.9" y="50" width="151.3" height="34" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
+  <text class="cg-sub" x="266.5" y="101" text-anchor="middle">probability</text>
+  <rect x="344.2" y="50" width="136.6" height="34" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
+  <text class="cg-sub" x="412.5" y="101" text-anchor="middle">logsum</text>
+  <rect x="482.8" y="50" width="185.2" height="34" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
+  <text class="cg-sub" x="575.4" y="101" text-anchor="middle">margin</text>
+  <text class="cg-name" x="676.0" y="72">3.26 GB</text>
+  <text class="cg-name" x="20" y="152">Now</text>
+  <text class="cg-sub" x="20" y="170"></text>
+  <rect x="110.0" y="132" width="78.7" height="34" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-sub" x="149.3" y="183" text-anchor="middle">who, what</text>
+  <rect x="190.7" y="132" width="76.8" height="34" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+  <text class="cg-sub" x="229.0" y="183" text-anchor="middle">probability</text>
+  <rect x="269.4" y="132" width="69.6" height="34" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+  <text class="cg-sub" x="304.2" y="183" text-anchor="middle">logsum</text>
+  <text class="cg-name" x="347.0" y="154">1.34 GB</text>
+</svg>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">margin</span></code> is left out because it takes the most room and is seldom asked for. It is the chosen option's utility plus its random error, less the
+runner-up's, so it says how close a call each choice was (<code class="docutils literal notranslate"><span class="pre">inf</span></code> when the chooser had one option). Only <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code> has it: a
+choice drawn against probabilities has no runner-up, and its log is 39% smaller than in 0.2.0. To keep it, ask before the run:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">save</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">margin</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">          </span><span class="c1"># or, for one run: choicegraph run --option save.margin=true</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">explain</span></code> works without it. The one difference is in <a class="reference internal" href="../explain.html#what-would-have-changed-it"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">--what-if</span></code></span></a>, for a model that reads
+what a later step changed: without the margins it can make fewer of those choices again, and its note says how many it left as they were.</p>
+<p>A run that will be neither explained nor carried on from can <a class="reference internal" href="packages.html#what-a-run-keeps"><span class="std std-ref">drop its log when it ends</span></a>, with
+<code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code>.</p>
 </section>
 <section id="planned">
 <h2>Planned<a class="headerlink" href="#planned" title="Link to this heading">¶</a></h2>
@@ -606,6 +651,7 @@ its own name.</p></li>
 <li><a class="reference internal" href="#ask-why">Ask why</a></li>
 <li><a class="reference internal" href="#what-else-the-log-holds">What else the log holds</a></li>
 <li><a class="reference internal" href="#on-disk">On disk</a></li>
+<li><a class="reference internal" href="#how-big-it-is">How big it is</a></li>
 <li><a class="reference internal" href="#planned">Planned</a></li>
 </ul>
 </li>

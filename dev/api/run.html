@@ -890,7 +890,7 @@ only the partitions they need. A saved run has the same layout:</p>
 log/reasons/iteration=0/model=tour_mode/part.parquet
 log/models.json, log/skims.parquet</p>
 </div></blockquote>
-<p>A run in blocks has a file from each block there, block-N.parquet (_merge).</p>
+<p>A run in blocks ends with the same files: those of its blocks are put together (_merge).</p>
 <p>The loops' iterations (loop.parquet) go to <cite>record_to</cite>, a run's outputs folder, where that is not set beside
 the choices; their final matrices (demand.parquet) always go beside the choices. Each is written only when
 the run has a loop. The rounds of each model's shadow pricing (shadow_rounds.parquet) go beside the choices
