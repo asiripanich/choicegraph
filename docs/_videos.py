@@ -75,6 +75,14 @@ VIDEOS = (
         "Open the car ownership model, read one line of it, and change a few numbers.",
     ),
     Video(
+        "simpler-settings",
+        "Simpler settings files",
+        "2:10",
+        "concepts/packages",
+        "A new project lists what you can change, a model's file says each thing once, and a scenario names only what differs.",
+        commit="1cfc4485e325f990bc47c57407411bff01022a68",
+    ),
+    Video(
         "explain",
         "Why did they choose that?",
         "2:04",

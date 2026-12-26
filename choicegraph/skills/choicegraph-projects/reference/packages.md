@@ -10,6 +10,7 @@ folder, and `extends:` does the job of laying several `-c` folders over each oth
 memory and cores go in [local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml), not in `project.yaml`, so a project runs the same
 on any machine.
 
+
 ## Projects
 
 A project folder holds `project.yaml`, its data in `inputs/` and one folder per package. `project.yaml` says which

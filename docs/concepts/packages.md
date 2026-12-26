@@ -8,6 +8,10 @@ folder, and `extends:` does the job of laying several `-c` folders over each oth
 memory and cores go in [local.yaml](../cli.md#local-yaml), not in `project.yaml`, so a project runs the same
 on any machine.
 
+```{raw} html
+:file: ../_generated/showcase/video-simpler-settings.html
+```
+
 ## Projects
 
 A project folder holds `project.yaml`, its data in `inputs/` and one folder per package. `project.yaml` says which
