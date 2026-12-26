@@ -3,19 +3,15 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
-## Unreleased
-
-- **The Graph tab** of `choicegraph ui`: the whole model on one page, a card for each stage and every step by name. Click a step to see what
-  feeds it and what it feeds, **All the way** for all that a change to it can reach, or a table to see which steps write and read it. A step opens
-  from there to edit it, and **Show in the graph** in its menu leads back.
-- The page of `choicegraph graph -o page.html`, also the `graph.html` of a run, has the same drawing. It opens on a phone too, and is a third of the
-  size (240 KB, was 700 KB), as it no longer carries vis-network.
-
 ## 0.2.0 (unreleased)
 
-Calibration, estimation, uncertainty studies, `explain` in plain sentences, a comparison with ActivitySim choice by choice,
-Windows, and a review of the whole code: bugs put right, faster start and lookups, and modules in folders. Models choose as they
-did in 0.1.0, except where a fix below says otherwise. The first run after the update compiles the kernels once more.
+Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with
+ActivitySim choice by choice, Windows, a faster demand and supply loop, and a review of the whole code: bugs put right, faster
+start and lookups, and modules in folders. Models choose as they did in 0.1.0, except where a fix below says otherwise. The
+first run after the update compiles the kernels once more.
+
+**Run your base again after the update.** `explain` and `compare` may not read a run that 0.1.0 saved: a run of the MTC starter
+they refuse, as a setting of its school escorting changed. Import ActivitySim configs again too, to get the import's fixes.
 
 ### Studies and scenarios
 
@@ -33,6 +29,11 @@ did in 0.1.0, except where a fix below says otherwise. The first run after the u
   **Match by** strip says where the keys of a table of shares come from. Undo one change, revert a model or all of them. It
   also changes settings and the run order, starts and follows runs, and compares them. An extension's `words.yaml`
   gives its names in plain words.
+- **The Graph tab** of `choicegraph ui`: the whole model on one page, a card for each stage and every step by name. Click a step to see what
+  feeds it and what it feeds, **All the way** for all that a change to it can reach, or a table to see which steps write and read it. A step opens
+  from there to edit it, and **Show in the graph** in its menu leads back.
+- The page of `choicegraph graph -o page.html`, also the `graph.html` of a run, has the same drawing. It opens on a phone too, and is a third of the
+  size (240 KB, was 700 KB), as it no longer carries vis-network.
 - A saved run's folder has `progress.jsonl`: a line as each step starts and ends, also in each pass of a calibration, for a
   program that follows the run.
 - `choicegraph study NAME` runs `studies/NAME.yaml`: which constants, skims, coefficients and options are uncertain, and by how much. It
@@ -223,9 +224,9 @@ Import a folder again to get the changes below: a project that an earlier versio
 
 ### Windows
 
-- choicegraph runs on Windows. For each change the tests run on Linux, Windows and macOS, but on Windows without about 20 of some 4,500, which
+- choicegraph runs on Windows. The tests of each change run on Linux and Windows, and on macOS once it is merged, but on Windows without about 20 of some 4,500, which
   test what only Unix has, such as the owner of a file or a bash script. With the same seed a run chooses the same as on Linux: compared on the MTC starter and
-  ActivitySim's 5,000 households, in one process and in four blocks. The install page says [what differs](docs/install.md#on-windows): a run
+  ActivitySim's 5,000 households, in one process and in four blocks. What differs: a run
   cannot replace one that another program has open, paths of over about 250 characters need long paths turned on, a run holds more memory,
   and with Python 3.11 and 3.12 a larger `--workers` is cut to 60 blocks at once.
 - `list`, `status` and a new run no longer stop their own process, which was how Python on Windows answered whether an earlier run is alive.
@@ -276,6 +277,8 @@ Import a folder again to get the changes below: a project that an earlier versio
 - `--accept` is the same code for `calibrate` and `estimate`: both write to the same files in the same way, say which rows of each
   file changed, and put every file back when the project does not read as it should with them.
 - `choicegraph schema` writes schemas for `estimation.yaml` and `<spec>.parameters.yaml` too.
+- The skills that `choicegraph skills install` gives an AI agent cover calibration, estimation, `explain`, the browser app
+  and telework. Install them again after the update.
 - `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
   same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.
   `summaries: {}` takes none of the parent's. A parent's summary that the project's run cannot work out (it reads
@@ -287,6 +290,9 @@ Import a folder again to get the changes below: a project that an earlier versio
 
 ### Results that change
 
+- A demand and supply loop ends a little apart from where 0.1.0's did, within what the loop leaves open: each road assignment
+  starts from the last one ([above](#roads-and-transit-in-a-loop)). On the Bay Area with 50,000 households 0.2% of the car
+  trips differ with roads only and 0.3% with transit, where the loop stops while up to 1% still move.
 - Runs in blocks (`--workers`, `--blocks`, `--memory`) with loops: a loop before the one that runs in passes is iterated (it ran
   once); skims and trip matrices made in the shared phase count in the same pass; a scenario's loop starts from the base run's
   road times. The choices are now those of the run in one piece.

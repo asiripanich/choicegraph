@@ -16,15 +16,17 @@ $ choicegraph --help
 | [`lint`](#lint) | YAML only | checks declarations, models, links and measures; loads no data |
 | [`config`](#config) | YAML only | prints what project.yaml resolves to and which file each value came from |
 | [`graph`](#graph) | YAML only | draws the model system |
-| [`ui`](ui.md) | YAML only | opens the project in a local browser app: the run order, each model's utilities and coefficients |
+| [`ui`](ui.md) | YAML only | opens the project in your browser: read and edit models, run them and compare the results |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`study`](#study) | everything | runs the project many times with uncertain numbers drawn, and says how far its results can move and why |
 | [`new`](#new) | a starter | makes a project folder that extends a starter (or copies it) |
+| [`copy`](#copy) | YAML only | brings one model's files from the starter into the project, to edit there |
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
 | [`list`](#list) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
 | [`compare`](#compare) | saved runs | puts the results of scenarios beside their base run's |
 | [`compare activitysim`](#compare-activitysim) | a finished ActivitySim run | lists the choices that differ from ActivitySim's, model by model |
+| [`calibrate`](#calibrate) | everything | moves coefficients until the summaries you name meet their targets |
 | [`estimate`](#estimate) | a survey project | experimental: fits the models' coefficients to what its people chose |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML only | builds the kernels the project's models need, so that runs start warm |
@@ -48,7 +50,8 @@ A script can tell how a command ended from its exit code. Errors go to stderr, a
 | 2 | was refused, and nothing was done: a misspelt name or flag, options that do not go together, a project with lint problems |
 | 130 | was stopped with Ctrl-C |
 
-A flag is written in full: `--sample`, not `--samp`.
+A flag is written in full: `--sample`, not `--samp`. A command that reads a project takes the flags of [`run`](#run) that change what it
+reads, such as `--flow`, `--scenario`, `--option`, `--sample`, `--inputs-dir` and `--skims-dir`; `choicegraph COMMAND --help` lists the ones it takes.
 
 The output on this page is from `examples/mtc_small`, the MTC example, run on the whole region
 with 50,000 households (`examples/mtc_region`, which extends it). What needs no data
@@ -230,6 +233,7 @@ be compared. The first lines say how many models were not compared, and the end 
 known of a run without its `activitysim.log`: a 0 says nothing of those.
 [Check that it chooses the same](import-activitysim.md#6-check-that-it-chooses-the-same) says how to run ActivitySim for
 it, how to find a difference's cause, and what it does not compare.
+
 ## estimate
 
 ```console
@@ -349,7 +353,7 @@ has no wire.
 
 ### Reading the SVG
 
-The SVG is for projects of a few steps; a project of 47 steps such as the MTC example is
+The SVG is for projects of a few steps; a project of dozens of steps, such as the MTC example, is
 easier to read in the interactive page. Left to right: inputs (skims, published measures), one lane per package with its
 steps numbered in run order, then the entities with link arcs between them.
 
@@ -376,13 +380,14 @@ With `--packages`, the graph shows the packages named.
 ## compile
 
 ```console
-$ choicegraph compile choicegraph/extensions/activitysim/projects/mtc
-activitysim_mtc: 2 kernels and 5 helpers to build
-  trip_mode_out, trip_mode_back: compiled in 32.6 s
-  tour_mode_choice: compiled in 37.8 s
-  gather: compiled in 0.2 s
+$ choicegraph compile .
+my_region: 29 kernels and 5 helpers to build
+  school_location: compiled in 1.2 s
+  mandatory_tour_scheduling_work: compiled in 1.1 s
+  sample_rows: compiled in 0.9 s
   ...
-7 of 7 kernels compiled in 39.4 s, kept in ~/.cache/choicegraph; a run on this machine now loads them (a new CPU model compiles them again)
+  trip_mode_out, trip_mode_back, trip_mode_choice: compiled in 27.7 s
+34 of 34 kernels compiled in 56.3 s, kept in ~/.cache/choicegraph; a run on this machine now loads them (a new CPU model compiles them again)
 ```
 
 Builds, before a run, every compiled [kernel](models/spec.md) the project's models use. It reads the specs and
@@ -390,15 +395,14 @@ loads no data. The first call of a kernel compiles it, about 40 s and 0.7 GB for
 region, so a run on a cold cache pays that inside its first steps, and so would each of several scenarios
 started together.
 
-- **What it builds.** The kernel of every model whose logsum has a plan, and the four small helper kernels every
-  run shares (skim lookups, draws of choices and of zone samples), with a fifth for the pairs of small zones where
-  the skims have [two zone levels](two-zone.md). Models whose specs give one source share a kernel.
+- **What it builds.** The kernel of every model whose logsum has a plan, and the few small helper kernels every
+  run shares (skim lookups, draws of choices and of zone samples). Models whose specs give one source share a kernel.
 - **How.** In separate processes at once: `--processes N`, default 4 or the number of cores if fewer.
   `--cores N` caps the processes and their threads at N.
 - **The skim store first.** `compile` builds the skim store if it is not built yet, as a run does, because a
   kernel is built for the types of the skims a run reads and a store keeps them as small codes. With no store
   and nothing to build it from, it stops and says so.
-- **Where they go.** The [cache folder](install.md), so the runs that follow load them in a fraction of a
+- **Where they go.** The [cache folder](performance.md#compiled-kernels), so the runs that follow load them in a fraction of a
   second: the first run of the MTC project takes as long as the second.
 - **After a spec edit.** Run it again to see the compile cost of the edit once, up front. A kernel already in
   the cache is reported as such.

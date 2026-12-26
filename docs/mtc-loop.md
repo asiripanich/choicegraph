@@ -149,7 +149,8 @@ writes one skim for each name a class gives. Between the two, in the `assign` st
 :caption: examples/mtc_small/packages/aequilibrae/models/assign.yaml
 ```
 
-The region differs from this in one number, the assignment's `scale:`, which its project.yaml sets under `steps:`.
+The region differs from this in two settings, which its project.yaml sets under `steps:`: the assignment's `scale:`, and no
+`transit:`, as `build.py` puts the transit lines in only with `--transit`.
 
 `classes.yaml` is the one file of classes. Each class names the modes it sums (the six that
 drive, so that the loop stops when the *car* trips settle; walking and transit trips are left out) and what the

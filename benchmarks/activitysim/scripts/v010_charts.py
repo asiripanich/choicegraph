@@ -7,7 +7,11 @@ median runs of 17 and 18 December 2026.
 import sys
 from pathlib import Path
 
-CG, ASIM = "#257de0", "#f47230"
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs"))
+from _look import FONT, token
+
+CG, ASIM, SOFT = token("focus"), token("rest"), token("rest-soft")
+TEXT, LINE, PAPER = token("mid"), token("line"), token("paper")
 TESTS = [  # label, (choicegraph, ActivitySim): seconds, GB (peak with skim files)
     ("MTC 100,000 households, 1 core", (65, 5.1), (437, 13.6)),
     ("MTC 100,000 households, 4 cores", (32, 7.1), (222, 14.3)),
@@ -318,9 +322,9 @@ def chart(path, title, idx, unit, fmt):
     mx = max(v[idx] for _, a, b in TESTS for v in (a, b))
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-        'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
-        f'<rect width="{w}" height="{h}" rx="6" fill="#fff"/>',
-        f'<text x="16" y="24" font-weight="600">{title}</text>',
+        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
+        f'<rect width="{w}" height="{h}" rx="6" fill="{PAPER}"/>',
+        f'<text class="cg-title" x="16" y="24">{title}</text>',
     ]
     y = top
     for label, a, b in TESTS:
@@ -342,9 +346,9 @@ def region(path):
     rows = [("1 core", 31, 19.4), ("8 cores", 6.3, 25.4)]
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 {h}" width="720" height="{h}" '
-        'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
-        f'<rect width="720" height="{h}" rx="6" fill="#fff"/>',
-        '<text x="16" y="24" font-weight="600">Whole MTC region, 2.9 million households (choicegraph)</text>',
+        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
+        f'<rect width="720" height="{h}" rx="6" fill="{PAPER}"/>',
+        '<text class="cg-title" x="16" y="24">Whole MTC region, 2.9 million households (choicegraph)</text>',
     ]
     y = 44
     for label, mins, gb in rows:
@@ -367,7 +371,7 @@ def region_vs(path):
             "Ours with shadow pricing on, and ActivitySim's published run",
             [
                 ("choicegraph 0.1", 6.3, CG, "6.3 min"),
-                ("ActivitySim, published figure*", 160.6, "#f9b48f", "2.7 hours"),
+                ("ActivitySim, published figure*", 160.6, SOFT, "2.7 hours"),
             ],
         ),
         (
@@ -382,9 +386,9 @@ def region_vs(path):
     h = top + len(groups) * (22 + 2 * 28 + 10) + 50
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 {h}" width="720" height="{h}" '
-        'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
-        f'<rect width="720" height="{h}" rx="6" fill="#fff"/>',
-        '<text x="16" y="24" font-weight="600">Whole MTC region, 2.9 million households, 8 cores (shorter is faster)</text>',
+        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
+        f'<rect width="720" height="{h}" rx="6" fill="{PAPER}"/>',
+        '<text class="cg-title" x="16" y="24">Whole MTC region, 2.9 million households, 8 cores (shorter is faster)</text>',
     ]
     y = top
     for title, rows in groups:
@@ -418,13 +422,13 @@ GAPS = [  # gap in standard errors, expected by chance, seen as run, seen with t
 def gaps(path):
     """Figures (of about 3,780) that differ by more than N standard errors, full region."""
     w, left, plot = 720, 120, 360
-    cols = [("expected by chance", "#9aa4b2"), ("as run", ASIM), ("four causes removed", CG)]
+    cols = [("expected by chance", SOFT), ("as run", ASIM), ("four causes removed", CG)]
     h = 70 + len(GAPS) * 4 * 20 + 16
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-        'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
-        f'<rect width="{w}" height="{h}" rx="6" fill="#fff"/>',
-        '<text x="16" y="24" font-weight="600">Whole region: figures that differ from ActivitySim by more than N standard errors</text>',
+        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
+        f'<rect width="{w}" height="{h}" rx="6" fill="{PAPER}"/>',
+        '<text class="cg-title" x="16" y="24">Whole region: figures that differ from ActivitySim by more than N standard errors</text>',
     ]
     x = 16
     for name, col in cols:
@@ -451,9 +455,9 @@ def _lines(path, title, sub, series, tmax, xticks, bands=(), fill=None, notes=()
     ys = lambda v: yb - v / 34 * ph
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-        'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#444">',
-        f'<rect width="{w}" height="{h}" rx="6" fill="#fff"/>',
-        f'<text x="16" y="24" font-size="13" font-weight="600">{title}</text>',
+        f'font-family="{FONT}" font-size="12" fill="{TEXT}">',
+        f'<rect width="{w}" height="{h}" rx="6" fill="{PAPER}"/>',
+        f'<text class="cg-title" x="16" y="24">{title}</text>',
         f'<text x="16" y="44">{sub}</text>',
     ]
     x = 16
@@ -464,18 +468,23 @@ def _lines(path, title, sub, series, tmax, xticks, bands=(), fill=None, notes=()
         x += 30 + 7 * len(name)
     for i, (name, a, b) in enumerate(bands):
         out.append(
-            f'<rect x="{xs(a):.1f}" y="78" width="{xs(b) - xs(a):.1f}" height="{yb - 78}" fill="#eef1f5" fill-opacity="{0.9 if i % 2 == 0 else 0.4}"/>'
+            f'<rect x="{xs(a):.1f}" y="78" width="{xs(b) - xs(a):.1f}" height="{yb - 78}" fill="{LINE}" fill-opacity="{0.9 if i % 2 == 0 else 0.4}"/>'
         )
-        out.append(f'<text x="{xs(a) + 4:.1f}" y="92" font-size="11">{name}</text>')
+        if i < len(bands) - 1:
+            out.append(f'<text x="{xs(a) + 4:.1f}" y="92" font-size="11">{name}</text>')
+        else:  # the last band is narrower than its name
+            out.append(f'<text x="{xs(b) - 4:.1f}" y="92" font-size="11" text-anchor="end">{name}</text>')
     for v in (0, 8, 16, 24, 32):
-        out.append(f'<line x1="{x0}" x2="{x0 + pw}" y1="{ys(v):.1f}" y2="{ys(v):.1f}" stroke="#e3e6ea"/>')
+        out.append(f'<line x1="{x0}" x2="{x0 + pw}" y1="{ys(v):.1f}" y2="{ys(v):.1f}" stroke="{LINE}"/>')
         out.append(f'<text x="{x0 - 8}" y="{ys(v) + 4:.1f}" text-anchor="end">{v} GB</text>')
     for t in xticks:
         out.append(f'<text x="{xs(t * 60):.1f}" y="{yb + 18}" text-anchor="middle">{t} min</text>')
     out.append(
-        f'<line x1="{x0}" x2="{x0 + pw}" y1="{ys(32):.1f}" y2="{ys(32):.1f}" stroke="#9aa4b2" stroke-dasharray="5 4"/>'
+        f'<line x1="{x0}" x2="{x0 + pw}" y1="{ys(32):.1f}" y2="{ys(32):.1f}" stroke="{ASIM}" stroke-dasharray="5 4"/>'
     )
     out.append(f'<text x="{x0 + pw / 2:.1f}" y="{ys(32) - 6:.1f}" text-anchor="middle">32 GB limit</text>')
+    halo = f'stroke="{PAPER}" stroke-width="4" paint-order="stroke"'  # a label stays readable over a line
+    peaks = []
     for k, (name, col, pts, peak_label) in enumerate(series):
         d = " ".join(f"{'ML'[i > 0]}{xs(t):.1f} {ys(v):.1f}" for i, (t, v) in enumerate(pts))
         if fill == k:
@@ -485,7 +494,8 @@ def _lines(path, title, sub, series, tmax, xticks, bands=(), fill=None, notes=()
         out.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="2"/>')
         t, v = max(pts, key=lambda p: p[1])
         out.append(f'<circle cx="{xs(t):.1f}" cy="{ys(v):.1f}" r="4" fill="{col}"/>')
-        out.append(f'<text x="{min(xs(t) + 8, x0 + pw - 150):.1f}" y="{ys(v) - 8:.1f}">{peak_label}</text>')
+        peaks.append(f'<text x="{min(xs(t) + 8, x0 + pw - 150):.1f}" y="{ys(v) - 8:.1f}" {halo}>{peak_label}</text>')
+    out += peaks
     for i, line in enumerate(notes):
         out.append(f'<text x="16" y="{yb + 40 + 15 * i}" font-size="11">{line}</text>')
     out.append("</svg>")
@@ -502,7 +512,7 @@ def memory_profile(path):
         "8 cores, 2,875,192 households, shadow pricing on. The container adds file cache: skims (3.2 GB) and output files.",
         [
             ("Processes", CG, p8, f"{max(CORES8_PROC):.1f} GB"),
-            ("Whole container, with file cache", "#9aa4b2", tot, f"{max(CORES8_TOTAL):.1f} GB"),
+            ("Whole container, with file cache", ASIM, tot, f"{max(CORES8_TOTAL):.1f} GB"),
         ],
         380,
         range(7),
@@ -521,7 +531,7 @@ def memory_1v8(path):
         f"8 cores finish 4.9 times faster and peak {max(CORES8_PROC) - max(CORE1_PROC):.1f} GB higher than 1 core",
         "Processes' memory over time, whole region, shadow pricing on.",
         [
-            ("1 core", "#9aa4b2", one, f"1 core: {max(CORE1_PROC):.1f} GB peak, ends at 31 min"),
+            ("1 core", ASIM, one, f"1 core: {max(CORE1_PROC):.1f} GB peak, ends at 31 min"),
             ("8 cores", CG, eight, f"8 cores: {max(CORES8_PROC):.1f} GB peak, ends at 6 min"),
         ],
         1865,

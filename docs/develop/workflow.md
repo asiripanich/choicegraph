@@ -82,7 +82,39 @@ Before a release is uploaded to PyPI, its wheel is installed in a new environmen
 `uv sync --group docs`, then
 `uv run sphinx-build -W --keep-going -b html docs docs/_build/html`. Pages lead with a
 picture or a two-sentence summary and keep the detail in collapsed blocks like this one.
-Diagrams are SVG files in `docs/_static/`, drawn with the classes in `showcase.css` so
-they follow the light and dark themes.
+
+</details>
+
+## Figures
+
+Every figure of these docs has the same letters and colours, and both follow the light and the dark theme. They are set in one
+file, `docs/_static/style.css`: change a colour there and every page and figure changes with it.
+
+![The colours of a figure: grey boxes and bars for what is there, violet for what to look at, violet with orange and teal for
+things of equal weight, and orange to violet for less and more than a middle](../_static/figure-style.svg)
+
+- **Grey is what is there, violet is what to look at.** In a chart of us and them, we are violet and they are grey.
+- **Orange and teal** only tell things of equal weight apart, such as three scenarios.
+- **Titles and names** are in Outfit, everything else in Inter, and what is typed in JetBrains Mono.
+- **Write the numbers** beside the bars, so that no colour has to be read alone.
+
+<details>
+<summary>Draw one</summary>
+
+Write an SVG in `docs/_static/` with the names of the colours, each with its light value for when the picture stands alone:
+`fill="var(--cg-focus, #6d28e8)"`. A title takes `class="cg-title"` and the name of a box `class="cg-name"`. Name it in the page as any
+image, `![what it shows](../_static/NAME.svg)`: the build puts it into the page, where the colours reach it. A Python script gets
+them from `docs/_look.py`: `token("focus")`.
+
+Look at it in both themes before you open the pull request, and check that no text runs out of its box.
+
+</details>
+
+<details>
+<summary>Colour code</summary>
+
+Name the language of a block: `yaml`, `python`, `csv`, `console` for what goes in a terminal, or `text` for no colour. In a `console` block
+put `$ ` before a command: it gets its colours, what it printed stays plain, and the copy button takes the commands alone.
+`docs/_highlight.py` reads the blocks, and `style.css` has their colours.
 
 </details>

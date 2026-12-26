@@ -22,6 +22,10 @@ rest of the page.
 
 ## Reading a model
 
+```{raw} html
+:file: _generated/showcase/video-app-read.html
+```
+
 - **One table is the model.** A row is a term of the utility, a column is an option, and a cell is the coefficient:
   blue makes the option more likely, orange less. Click a number to change it.
 - **The colour is what the term does**, not the sign of the number: a coefficient that the term takes away, or that
@@ -144,6 +148,10 @@ The drawing follows your files as the other screens do, and the address keeps wh
 
 ## Editing a model
 
+```{raw} html
+:file: _generated/showcase/video-app-edit.html
+```
+
 ![Four numbers changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo](ui-edit.png)
 
 - **Change a number**: click it, type, and press Enter to go to the one below. Leave it empty for a blank cell, or press
@@ -204,6 +212,10 @@ project. When a revert leaves the copy the same as the starter's file, the copy 
 
 ## Settings and run order
 
+```{raw} html
+:file: _generated/showcase/video-app-steps.html
+```
+
 ![school_location with its shadow pricing changed and its menu open; free_parking, moved before the step it needs, has a mark in the run order](ui-steps.png)
 
 - **Settings** are the step's `with:`, and `shadow_pricing` for a step that finds shadow prices. Change a value (written as YAML: `10`, `[1, 2]`),
@@ -237,6 +249,10 @@ the lines go, and back with **Put back**, **Undo** and **Bring my changes back**
 move past the starter's place, where it needs no line, has them again on its next line. A comment that a blank line sets apart stays where it is, as does one right above a `- stage:` line.
 
 ## Running
+
+```{raw} html
+:file: _generated/showcase/video-app-run.html
+```
 
 ![the Run screen while non_mandatory_tour_frequency runs: steps done and running, and what the run prints](ui-run.png)
 
@@ -288,6 +304,10 @@ any other run as the base.
 
 ## Compare
 
+```{raw} html
+:file: _generated/showcase/video-app-compare.html
+```
+
 ![a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures](ui-compare.png)
 
 The **Compare** tab puts saved runs beside a base, for everyone or for one part of the population. Each run that you
@@ -338,7 +358,7 @@ The app keeps nothing of its own: every edit is a change to a file you could mak
 one changes, so an edit made by hand or by an agent shows within a few seconds. A file that does not read, halfway
 through an edit by hand, is named with its line, and the page goes on once it reads again. When the app itself stops, the
 page says so and its numbers can only be read, until you start it again and open the new address. Everything it shows is also on the
-command line: `lint`, `graph`, `spec show`, `coefficients`.
+command line: `lint`, `graph`, `spec show`, `coefficients`, `run`, `status` and `compare`.
 
 ## Safety
 

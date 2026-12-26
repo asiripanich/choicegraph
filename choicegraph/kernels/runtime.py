@@ -62,15 +62,19 @@ def _write(path: Path, text: str) -> None:
     nobody can change the file between the check and the load."""
     if _holds(path, text):  # only ever run what was written here
         return
-    handle, scratch = tempfile.mkstemp(dir=path.parent, suffix=".tmp")  # new, mode 0600
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as out:
-            out.write(text)
-        os.replace(scratch, path)
-    except BaseException as error:
-        Path(scratch).unlink(missing_ok=True)
-        # Windows replaces no file that is open: a process started together with this one wrote the same and loads it
-        if not (isinstance(error, PermissionError) and _holds(path, text)):
+    # One writer at a time, and none once the source is there: Windows opens no file while another process replaces
+    # it, so of processes started together one that wrote late made another fail to load the kernel. This is not the
+    # lock a compile holds, which would keep the rest waiting here for as long as it takes.
+    with _cache.lock(f"{path.stem}.write"):
+        if _holds(path, text):
+            return
+        handle, scratch = tempfile.mkstemp(dir=path.parent, suffix=".tmp")  # new, mode 0600
+        try:
+            with os.fdopen(handle, "w", encoding="utf-8") as out:
+                out.write(text)
+            os.replace(scratch, path)
+        except BaseException:
+            Path(scratch).unlink(missing_ok=True)
             raise
 
 

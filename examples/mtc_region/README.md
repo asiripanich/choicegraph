@@ -3,7 +3,7 @@
 The larger twin of [`examples/mtc_small`](../mtc_small/README.md): all 1,454 zones of the
 Bay Area on ActivitySim's prototype_mtc_full data, the same models, and the same demand and
 supply loop with AequilibraE assigning the car trips to MTC's 2015 road network. You choose
-how many households to simulate. The default is a random 50,000 of the 2.8 million.
+how many households to simulate. The default is a random 50,000 of the 2.9 million.
 
 ```bash
 uv sync --extra aequilibrae
