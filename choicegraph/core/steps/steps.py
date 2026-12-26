@@ -434,6 +434,9 @@ class ModelStep(StepDecl):
             checks.check_attrs(spec.name, alts, reads["alternatives"], "alternatives")
         if chooser in checks.decl.entities:
             checks.check_attrs(spec.name, chooser, reads["chooser"], "chooser")
+        for entity, keep in ((chooser, model.chooser_filter), (alts, model.alt_filter)):
+            if keep is not None and entity in checks.decl.entities:
+                checks.check_filter(spec.name, entity, keep)
         for ref in model.measures:
             if ref.measure not in checks.decl.measures:
                 checks.report(f"{where} {spec.name}: reads {ref.measure}, which no loaded package publishes")

@@ -590,6 +590,17 @@ class StepChecks:
                 f"declare and no earlier step makes{near(n, known)}"
             )
 
+    def check_filter(self, model: str, entity: str, keep: str) -> None:
+        """What a filter of the choosers or the alternatives of a choice among entities reads through links."""
+        tree = cexpr.parse(keep)
+        self.touched.reads |= read_by(self.decl, entity, tree)
+        made = {table: self.known(table) for table in self.decl.entities}
+        for path in sorted(cexpr.paths(tree)):
+            if self.decl.resolve_path(entity, path, made) is None:
+                self.report(
+                    f"{self.where} {model}: {self._line(path)}{entity}[{keep}]: link path {path!r} does not resolve"
+                )
+
     def _tables_of(self, model: ChoiceModel, refs: Iterable[Ref]) -> dict[str, str | None]:
         """The table each namespace of refs stands for in a spec (None: no table): person.age -> persons;
         household.income from a vehicle, by the link vehicles.household (through any number of one-target links)."""

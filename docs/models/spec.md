@@ -685,6 +685,9 @@ utility:
 coefficients: residential_location.csv
 ```
 
+A filter reads the columns of its table and, through links, those of others (`households[home_zone.is_cbd == 1]`). A count
+or a sum of other rows is a [derived column](../concepts/entities.md#links-to-many-rows) first.
+
 Such a model takes a `shadow_pricing:` block too
 ([shadow pricing](shadow-pricing.md#choices-among-other-entities)).
 

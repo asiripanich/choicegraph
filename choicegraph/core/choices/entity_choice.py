@@ -103,8 +103,11 @@ def _split_target(text: str, where: str) -> tuple[str, str | None]:
     if not m:
         raise SpecError(f"{where}: expected entity or entity[filter], got {text!r}")
     f = m.group(2)
-    if f is not None:
-        cexpr.parse(f, where)
+    if f is not None and (counts := cexpr.aggregates(cexpr.parse(f, where))):
+        raise SpecError(
+            f"{where}: a filter cannot count or sum other rows: {ast.unparse(counts[0])!r}; make it a derived column of "
+            f"{m.group(1)} in entities.yaml and filter on that"
+        )
     return m.group(1), f
 
 
@@ -239,6 +242,16 @@ def _with_measures(name: str, measures, table: pl.DataFrame, entity: str, world)
     return table
 
 
+def _passing(ctx: StepContext, entity: str, table: pl.DataFrame, keep: str | None) -> pl.DataFrame:
+    """The rows of the entity that pass a filter, which may read through links (home.cbd == 1)."""
+    if keep is None:
+        return table
+    world, tree = ctx.project.world, cexpr.parse(keep)
+    read = table.with_columns(world.snapshot().path_values(entity, table, cexpr.paths(tree), ctx.table).values())
+    kept = read.filter(cexpr.to_polars(tree, schema=read.schema, constants=world.decl.constants))
+    return kept.select(table.columns)
+
+
 def inputs(
     ctx: StepContext, model: EntityChoice, only: pl.DataFrame | None = None
 ) -> tuple[DataContext, pl.DataFrame, pl.DataFrame]:
@@ -250,12 +263,8 @@ def inputs(
     choosers, alternatives = ctx.table(model.chooser), ctx.table(model.alternatives)
     if only is not None:
         choosers = choosers.join(only, on=world.decl.entities[model.chooser].key, how="semi", maintain_order="left")
-    choosers, alternatives = (
-        table
-        if keep is None
-        else table.filter(cexpr.to_polars(cexpr.parse(keep), schema=table.schema, constants=world.decl.constants))
-        for table, keep in ((choosers, model.chooser_filter), (alternatives, model.alt_filter))
-    )
+    choosers = _passing(ctx, model.chooser, choosers, model.chooser_filter)
+    alternatives = _passing(ctx, model.alternatives, alternatives, model.alt_filter)
     if not alternatives.height:
         raise DataError(f"{model.name}: no {model.alternatives} pass the filter {model.alt_filter!r}")
     alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world)
