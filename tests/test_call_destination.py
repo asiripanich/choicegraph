@@ -12,6 +12,7 @@ from choicegraph import coef_edit
 from choicegraph.core.steps import call
 from choicegraph.core.steps.call import ModelCall
 from choicegraph.errors import DataError, SpecError
+from choicegraph.testing import LOG_DIGITS
 from citydata import CITY, DESTINATION, copy_with_destination
 
 
@@ -35,9 +36,9 @@ def test_a_destination_call_gives_what_the_run_logged(made, stopped):
     assert m._streamed and len(m.alternatives) == 25
     got = m.probabilities().join(logged, left_on=["key", "alternative"], right_on=["key", "option"])
     assert got.height == logged.height
-    assert np.allclose(got["prob"], got["prob_right"], rtol=0, atol=1e-12)
+    assert np.allclose(got["prob"], got["prob_right"], rtol=0, atol=LOG_DIGITS)
     ls = m.logsums().join(logged, on="key")
-    assert np.allclose(ls["logsum"], ls["logsum_right"], rtol=0, atol=1e-12)
+    assert np.allclose(ls["logsum"], ls["logsum_right"], rtol=0, atol=LOG_DIGITS)
 
 
 def test_chunks_give_the_same_results_as_one_piece(stopped, monkeypatch):
@@ -176,9 +177,9 @@ def test_a_choice_among_entities_gives_what_the_run_logged():
     logged = firms.log.choices("firm_location")
     both = P.join(logged, left_on=["key", "alternative"], right_on=["key", "option"])
     assert both.height == logged.height and logged.height > 0
-    assert np.allclose(both["prob"], both["prob_right"], rtol=0, atol=1e-9)
+    assert np.allclose(both["prob"], both["prob_right"], rtol=0, atol=LOG_DIGITS)
     ls = f.logsums().join(logged, on="key")
-    assert np.allclose(ls["logsum"], ls["logsum_right"], rtol=0, atol=1e-9)
+    assert np.allclose(ls["logsum"], ls["logsum_right"], rtol=0, atol=LOG_DIGITS)
 
 
 def test_shadow_prices_among_entities_are_found_as_a_run_finds_them():
@@ -200,7 +201,7 @@ def test_shadow_prices_among_entities_are_found_as_a_run_finds_them():
     logged = cg.log.choices("residential_location")
     both = P.join(logged, left_on=["key", "alternative"], right_on=["key", "option"])
     assert both.height == logged.height > 0
-    assert np.allclose(both["prob"], both["prob_right"], rtol=0, atol=1e-9)
+    assert np.allclose(both["prob"], both["prob_right"], rtol=0, atol=LOG_DIGITS)
 
 
 def test_a_choice_among_entities_changes_by_coefficient_and_has_no_sample(city):

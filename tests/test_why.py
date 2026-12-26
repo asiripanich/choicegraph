@@ -23,11 +23,14 @@ labels:
 
 @pytest.fixture(scope="module")
 def runs(tmp_path_factory):
-    """The test city run twice alike: one keeps its reasons, the other keeps none."""
+    """The test city run twice alike: one keeps its reasons and margins, the other keeps none."""
     proj = copy_city(tmp_path_factory.mktemp("why") / "city")
     spec = proj / "packages" / "travel" / "models" / "tour_mode.yaml"
     spec.write_text(spec.read_text() + LABELS)
-    assert main(["run", str(proj), "--name", "kept", "--option", "save.reasons=all", *OPT]) == 0
+    assert (
+        main(["run", str(proj), "--name", "kept", "--option", "save.reasons=all", "--option", "save.margin=true", *OPT])
+        == 0
+    )
     assert main(["run", str(proj), "--name", "plain", "--option", "save.reasons=none", *OPT]) == 0
     return proj / "runs"
 
@@ -37,11 +40,14 @@ def plain(runs):
     return choicegraph.load(runs / "plain")
 
 
-def test_the_answer_does_not_depend_on_the_reasons_a_run_kept(runs, plain):
+def test_the_answer_does_not_depend_on_the_reasons_and_margins_a_run_kept(runs, plain):
     kept = choicegraph.load(runs / "kept")
     assert kept.log.reasons.height and not plain.log.reasons.height
-    for where in ({}, {"option": "walk"}, {"key": plain.log.choices("tour_mode")["key"][0]}):
-        assert kept.explain("tour_mode", **where).text == plain.explain("tour_mode", **where).text
+    margins = [cg.log.choices("tour_mode")["margin"] for cg in (kept, plain)]
+    assert not margins[0].null_count() and margins[1].is_null().all()
+    key = {"key": plain.log.choices("tour_mode")["key"][0]}
+    for ask in ({}, {"option": "walk"}, key, {**key, "detail": True}, {"what_if": True}, {**key, "what_if": True}):
+        assert kept.explain("tour_mode", **ask).text == plain.explain("tour_mode", **ask).text
     assert "Note:" not in plain.explain("tour_mode").text  # nothing after the model changed what it reads
 
 
@@ -62,7 +68,7 @@ def test_one_choice_beside_its_best_rival(plain):
 
 
 def test_detail_is_a_table_of_every_term(plain):
-    key = plain.log.choices("tour_mode").filter(pl.col("margin").is_finite())["key"][0]
+    key = plain.log.choices("tour_mode").filter(pl.col("prob") < 1)["key"][0]
     text = plain.explain("tour_mode", key=key, detail=True).text
     rows = {line.split("  ")[0]: line.split()[-3:] for line in text.splitlines()}
     assert {"travel time", "utility", "random draw", "total, the highest wins", "probability"} <= set(rows)
@@ -258,6 +264,8 @@ def test_what_if_needs_the_draws_of_a_run(tmp_path):
     cg.run_package("travel")
     with pytest.raises(SpecError, match="needs one with method: eet"):
         cg.explain("tour_mode", what_if=True)
+    key = cg.log.choices("tour_mode").filter(pl.col("prob") < 1)["key"][0]
+    assert "random draw" not in cg.explain("tour_mode", key=key, detail=True).text  # it drew another way
     cg = choicegraph.open(CITY, options={"households": 60})
     cg.run_package("travel", mode="fractional")
     with pytest.raises(SpecError, match="a fractional run draws no choices"):
