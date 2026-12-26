@@ -16,6 +16,8 @@ can change between releases, and no compatibility shims are kept.
 
 ### The browser app
 
+- **Start a calibration** in `choicegraph ui`: **Calibrate it** on the Run tab shows what a calibration will move, which steps it runs again and
+  which targets it aims at, before it starts. Each pass then shows how many target rows it met.
 - **The report of a calibration** in `choicegraph ui`: open its run on the Results tab. It says how many target rows are met and which are still
   off, draws every row before and after beside its target, and shows what the calibration changed. Click a row to see which changes moved it, and
   by how much. The sample behind each target is beside it, marked where it is small.

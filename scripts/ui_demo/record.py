@@ -74,7 +74,7 @@ RUNS = (
     Run("demo-again"),
     Run("demo-changed", changed=True),
 )
-PLAIN = ("project", "steps", "changes", "signature", "graph")  # asked for as they are
+PLAIN = ("project", "steps", "changes", "signature", "graph", "calibrations")  # asked for as they are
 
 
 class Client:

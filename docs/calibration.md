@@ -14,6 +14,11 @@ $ choicegraph compare work_modes                 # what else moved, beside the b
 $ choicegraph calibrate work_modes --accept      # make the result the project's own
 ```
 
+Or use the [browser app](ui.md#a-calibration): it shows what a calibration will move, starts it, draws each pass while it runs, and
+opens the report.
+
+[![A calibration running in the browser app: a bar for each pass, with 16, 24 and 25 of 27 target rows met, and pass 4 running](ui-calibrate.png)](ui.md#a-calibration)
+
 ## How to
 
 The example is a project made with `choicegraph new myregion`, so it extends the MTC starter, with 5,000 households of

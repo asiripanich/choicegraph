@@ -265,11 +265,25 @@ A [study](studies.md) made by `choicegraph study` is listed too; it opens on the
 
 ### A calibration
 
-![the Run screen while a calibration goes on: the steps of pass 1 done, mandatory_tour_scheduling_work of pass 2 running, and what the calibration prints](https://cg.amarin.dev/stable/_images/ui-calibrate.png)
+**Calibrate it**, beside **Run the model**, starts a [calibration](calibration.md). You write its file and its targets first
+([how to](calibration.md#1-write-the-calibration)); the app lists what it finds in `calibrations/`. The targets in these pictures are made up.
 
-Start a [calibration](calibration.md) from the command line; the app does not start one. The Run screen follows it as it
-follows any run, with each step's pass beside its name, and **Stop** puts the last result back. A finished calibration
-is a run and a scenario of its name: the Results tab opens [its report](#the-report-of-a-calibration), and the Compare tab puts it beside other runs.
+![the calibrations of a project, one picked, and what it will do: move 31 numbers of tour_mode_choice, run 31 of 45 steps, compare 27 target rows, again until every row is met](https://cg.amarin.dev/stable/_images/ui-calibrate-plan.png)
+
+**Before it starts**, pick one to see what it will do, in three boxes: the numbers it may **move**, the steps it then **runs** again
+(marked in the run order), and the target rows it **compares** with. Open a line under them for each target with its sample, how far
+each number may move, and the warnings about targets that rest on few observations. When something in the file is wrong, it says what, and the
+button waits. For a quick try, type a number of households.
+
+![a calibration while it runs: a bar for each pass, with 16, 24 and 25 of 27 target rows met, and pass 4 running](https://cg.amarin.dev/stable/_images/ui-calibrate.png)
+
+**While it runs**, each pass has a bar with how many target rows it met. The pass that it keeps at the end is marked. **See the report**
+opens [its report](#the-report-of-a-calibration) once it is done. Your project does not change until you accept the result, with the command that the report shows.
+
+**Stop** ends it, and the last result is back as it was.
+
+A finished calibration is a run and a scenario of its name, so the Compare tab puts it beside other runs. **Calibrate again**, on its results, comes back here.
+A calibration started from a shell shows here too.
 
 After `choicegraph calibrate NAME --accept`, a model shows its calibrated numbers. In a project that extends a starter they
 are rows of `coefficients/<model>.csv`, which `coefficients:` in project.yaml names. The app does not change the numbers of such a model

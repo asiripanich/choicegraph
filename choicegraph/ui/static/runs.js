@@ -218,7 +218,7 @@ function RunNow({ run, stop, stopping, seeResults, open, here }) {
     ${run.followed ? html`<p class="mut">This page did not start this run: it was started from a shell, or before the app was last started.</p>` : null}
     ${run.calibration ? html`<${Going} c=${run.calibration} running=${run.running} part=${part} busy=${now.length > 0} putBack=${run.put_back} name=${run.name} />` : null}
     ${now.length ? html`<p>Now: ${now.map((s) => html`<span class="chip">${s.name}${passOf(s) ? `, ${passOf(s)}` : ""}${places(s) ? ` (${places(s)})` : ""}</span> `)}</p>` : null}
-    ${!steps.length ? html`<p class="mut">${run.running ? "Reading the project and the inputs…" : "No step ran."}</p>` : run.calibration ?
+    ${!steps.length && run.put_back && run.calibration ? null : !steps.length ? html`<p class="mut">${run.running ? "Reading the project and the inputs…" : "No step ran."}</p>` : run.calibration ?
       html`<details class="summary" open=${run.running}><summary>Steps of ${part.replace(" again", ", run again")}</summary>${table}</details>` : table}
     <h3>What the run prints</h3>
     <pre class="console" ref=${box}>${run.console.map((line) => html`<div class=${/\S {4}/.test(line) ? "" : "wrap"}>${line || " "}</div>`)}</pre>

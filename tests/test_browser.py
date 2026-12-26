@@ -489,6 +489,12 @@ def plain(answer: object, but: tuple[str, ...] = ()) -> object:
     return [plain(v, but) for v in answer] if isinstance(answer, list) else answer
 
 
+def test_the_demo_has_no_calibration_and_says_what_one_is(recorded, page):
+    _, address = recorded
+    page.goto(f"{address}#run/calibrate")
+    sees(page, "This project has no calibration yet")
+
+
 def test_the_demo_leads_from_a_number_to_a_run_to_what_it_did(recorded, page):
     _, address = recorded
     page.goto(address)
